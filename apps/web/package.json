@@ -1,0 +1,34 @@
+{
+  "name": "@fryto/ops-web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "prebuild": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs && node ../../../../../manovaspace/ts/scripts/ensure-build.mjs",
+    "predev": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs",
+    "dev": "next dev --port 16001 --webpack",
+    "build": "next build --webpack",
+    "start": "next start --port 16001",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "clean": "rm -rf .next"
+  },
+  "dependencies": {
+    "@fryto/ops-core": "workspace:*",
+    "@manovaspace/tokens": "link:../../../../../manovaspace/design-system/packages/tokens",
+    "@manovaspace/ui": "link:../../../../../manovaspace/design-system/packages/ui",
+    "next": "16.2.10",
+    "next-themes": "^0.4.6",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "@manovaspace/tsconfig": "^0.1.0",
+    "@tailwindcss/postcss": "^4.3.2",
+    "@types/node": "^26.1.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "tailwindcss": "^4.3.2",
+    "typescript": "^6.0.3"
+  }
+}
