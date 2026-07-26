@@ -44,6 +44,8 @@ PIN gate is **local demo gate only — not real security**.
 | Manager | `1111` |
 | Staff | `2222` |
 
+Production (`fryto-ops.manova.space`) adds **Caddy HTTP Basic Auth** at the edge (`FRYTO_BASICAUTH_*` in orbit-infra `.env`). See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
+
 ## Docs
 
 | Topic | Path |
@@ -60,7 +62,9 @@ PIN gate is **local demo gate only — not real security**.
 fryto-ops/
 ├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
 │   └── src/app|components|styles
-└── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
+├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
+├── Dockerfile          # Coolify image (npm @manovaspace/*; no link:)
+└── docker-compose.yml  # host 16001 → container 3000
 ```
 
 ## Do / don't

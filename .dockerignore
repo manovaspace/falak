@@ -1,0 +1,15 @@
+.git
+.next
+**/node_modules
+**/.next
+**/dist
+**/*.md
+!AGENTS.md
+.env
+.env.*
+!.env.example
+Dockerfile*
+docker-compose*.yml
+.biome*
+*.log
+.DS_Store
