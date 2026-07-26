@@ -22,6 +22,7 @@ export default function HomePage() {
     { href: "/catalog", label: "Catalog" },
     { href: "/locations", label: "Locations" },
     ...staffLinks,
+    { href: "/data", label: "Data" },
   ] as const;
 
   const links = canManageCatalog ? managerLinks : staffLinks;

@@ -12,6 +12,7 @@ pnpm start
 pnpm typecheck
 pnpm lint
 pnpm format
+pnpm selfcheck
 pnpm clean
 ```
 
@@ -36,7 +37,7 @@ Dev server runs on **port 16001**.
 
 ## Access (demo only)
 
-PIN gate is **local demo only — not real security**.
+PIN gate is **local demo gate only — not real security**.
 
 | Role | PIN |
 | --- | --- |
@@ -59,13 +60,23 @@ Staff cannot mutate catalog or locations.
 
 | Path | Role |
 | --- | --- |
-| `src/app/page.tsx` | Placeholder home |
+| `src/app/page.tsx` | Role-aware home |
+| `src/app/catalog/` | Item catalog CRUD (manager) |
+| `src/app/locations/` | Location tree CRUD (manager) |
+| `src/app/movements/*` | Receive / transfer / waste / adjust / issue |
+| `src/app/balances/` | Derived balances |
+| `src/app/audit/` | Movement audit filters |
+| `src/app/data/` | Export / import / reset (manager) |
+| `src/domain/` | Enums, types, balances, applyMovement, session |
+| `src/storage/` | localStorage repo, seed, backup |
+| `src/components/` | Ops provider, auth PIN, forms |
 | `src/styles/fryto-ops.css` | Brand CSS variables |
 
 ## Do / don't
 
-- Import UI from `@manovaspace/ui` only
+- Import UI from `@manovaspace/ui` when buttons/inputs fit; else accessible HTML + brand vars
 - Keep phone-first; max content width ~`max-w-lg`
 - Anabi red for brand signals; charcoal for body type; steel for secondary/hairlines
-- No API routes or localStorage until later leaves
+- No API routes; persist via localStorage only
+- English only
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
