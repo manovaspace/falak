@@ -1,0 +1,42 @@
+{
+  "item-chicken-breast": {
+    "en": "Chicken breast",
+    "fa": "سینه مرغ"
+  },
+  "item-salmon": {
+    "en": "Salmon fillet",
+    "fa": "فیله سالمون"
+  },
+  "item-eggs": {
+    "en": "Eggs",
+    "fa": "تخم‌مرغ"
+  },
+  "item-lettuce": {
+    "en": "Romaine lettuce",
+    "fa": "کاهو رومن"
+  },
+  "item-burger-bun": {
+    "en": "Burger bun",
+    "fa": "نان همبرگر"
+  },
+  "item-rice": {
+    "en": "Basmati rice",
+    "fa": "برنج باسماتی"
+  },
+  "item-oil": {
+    "en": "Frying oil",
+    "fa": "روغن سرخ‌کردنی"
+  },
+  "item-ketchup": {
+    "en": "Ketchup",
+    "fa": "سس کچاپ"
+  },
+  "item-napkins": {
+    "en": "Napkins",
+    "fa": "دستمال کاغذی"
+  },
+  "item-sanitizer": {
+    "en": "Surface sanitizer",
+    "fa": "ضدعفونی‌کننده سطوح"
+  }
+}

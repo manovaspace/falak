@@ -1,9 +1,23 @@
 "use client";
 
 import type { ClassSlug, Location, ZoneSlug } from "@fryto/ops-core";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  buttonVariants,
+  cn,
+  toast,
+} from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useT } from "@/components/i18n/locale-provider";
 import {
   emptyLocationForm,
   LocationForm,
@@ -22,24 +36,28 @@ function newId(): string {
 export default function LocationsPage() {
   const { state, ready, setState } = useOps();
   const { canManageCatalog } = useAuth();
+  const t = useT();
   const [mode, setMode] = useState<"tree" | "create" | "edit">("tree");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<LocationFormValues>(emptyLocationForm());
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
+  const [pendingDeactivate, setPendingDeactivate] = useState<Location | null>(
+    null,
+  );
 
   if (!canManageCatalog) {
     return (
-      <AppShell title="Locations">
+      <AppShell>
         <p style={{ color: "var(--fryto-charcoal)" }}>
-          Staff cannot change locations. Ask a manager (PIN 1111).
+          {t("locations.staffDenied")}
         </p>
         <Link
           href="/"
           className="underline"
           style={{ color: "var(--fryto-anabi)" }}
         >
-          Back home
+          {t("common.backHome")}
         </Link>
       </AppShell>
     );
@@ -67,16 +85,16 @@ export default function LocationsPage() {
 
   function save() {
     if (!canManageCatalog) {
-      setError("Staff cannot mutate locations.");
+      setError(t("locations.staffMutate"));
       return;
     }
     const parsed = parseLocationForm(form);
     if (!parsed) {
-      setError("Enter a name and a valid zone/class pair.");
+      setError(t("locations.invalidForm"));
       return;
     }
     if (parsed.parentId === editingId) {
-      setError("A location cannot be its own parent.");
+      setError(t("locations.selfParent"));
       return;
     }
 
@@ -93,22 +111,26 @@ export default function LocationsPage() {
       };
     });
     cancel();
+    toast({ title: t("locations.saved"), variant: "success" });
   }
 
-  function deactivate(loc: Location) {
-    if (!canManageCatalog) return;
+  function confirmDeactivate() {
+    const loc = pendingDeactivate;
+    if (!loc || !canManageCatalog) return;
     setState((prev) => ({
       ...prev,
       locations: prev.locations.map((l) =>
         l.id === loc.id ? { ...l, active: false } : l,
       ),
     }));
+    setPendingDeactivate(null);
+    toast({ title: t("locations.deactivated"), variant: "success" });
   }
 
   return (
-    <AppShell title="Locations">
+    <AppShell>
       {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>Loading…</p>
+        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
       ) : mode === "tree" ? (
         <>
           <label
@@ -120,13 +142,13 @@ export default function LocationsPage() {
               checked={showInactive}
               onChange={(e) => setShowInactive(e.target.checked)}
             />
-            Show inactive
+            {t("locations.showInactive")}
           </label>
           <LocationTree
             locations={state.locations}
             showInactive={showInactive}
             onEdit={startEdit}
-            onDeactivate={deactivate}
+            onDeactivate={setPendingDeactivate}
             onAddUnderClass={(zone, cls) => startCreate(zone, cls)}
             onAddChild={(parent) =>
               startCreate(parent.zoneSlug, parent.classSlug, parent.id)
@@ -139,7 +161,9 @@ export default function LocationsPage() {
             className="text-lg font-semibold"
             style={{ color: "var(--fryto-charcoal)" }}
           >
-            {mode === "create" ? "New location" : "Edit location"}
+            {mode === "create"
+              ? t("locations.newLocation")
+              : t("locations.editLocation")}
           </h2>
           {error ? (
             <p
@@ -157,10 +181,39 @@ export default function LocationsPage() {
             onChange={setForm}
             onSubmit={save}
             onCancel={cancel}
-            submitLabel={mode === "create" ? "Create" : "Save"}
+            submitLabel={
+              mode === "create" ? t("common.create") : t("common.save")
+            }
           />
         </>
       )}
+
+      <AlertDialog
+        open={pendingDeactivate !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeactivate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("locations.deactivateTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("locations.deactivateConfirm", {
+                name: pendingDeactivate?.name ?? "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className={cn(buttonVariants({ variant: "destructive" }))}
+              onClick={confirmDeactivate}
+            >
+              {t("common.deactivate")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

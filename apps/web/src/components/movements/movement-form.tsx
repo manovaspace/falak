@@ -6,12 +6,13 @@ import {
   MovementError,
   type MovementType,
   WASTE_REASON_CODES,
-  WASTE_REASON_LABELS,
   type WasteReasonCode,
 } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
+import { Button, toast } from "@manovaspace/ui";
 import { useEffect, useMemo, useState } from "react";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
+import { displayItemName, type MessageKey } from "@/i18n";
 
 const fieldClass =
   "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";
@@ -21,6 +22,21 @@ const fieldStyle = {
   background: "var(--fryto-white)",
 } as const;
 
+const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
+  receive: "movement.receive",
+  transfer: "movement.transfer",
+  waste: "movement.waste",
+  adjust: "movement.adjust",
+  issue: "movement.issue",
+};
+
+const WASTE_KEYS: Record<WasteReasonCode, MessageKey> = {
+  spoiled: "wasteReason.spoiled",
+  damaged: "wasteReason.damaged",
+  prep_error: "wasteReason.prep_error",
+  other: "wasteReason.other",
+};
+
 export function MovementForm({
   type,
   onSuccess,
@@ -29,12 +45,19 @@ export function MovementForm({
   onSuccess?: () => void;
 }) {
   const { state, setState } = useOps();
+  const t = useT();
+  const { locale } = useLocale();
   const items = useMemo(
     () =>
       state.items
         .filter((i) => i.active)
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [state.items],
+        .sort((a, b) =>
+          displayItemName(a, locale).localeCompare(
+            displayItemName(b, locale),
+            locale,
+          ),
+        ),
+    [state.items, locale],
   );
   const locations = useMemo(
     () =>
@@ -52,7 +75,6 @@ export function MovementForm({
   const [lineTotal, setLineTotal] = useState("");
   const [reasonCode, setReasonCode] = useState<WasteReasonCode>("spoiled");
   const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
 
   useEffect(() => {
     if (!itemId && items[0]) setItemId(items[0].id);
@@ -67,7 +89,6 @@ export function MovementForm({
 
   function submit() {
     setError(null);
-    setOk(null);
     const n = Number(qty);
     const actor = currentActor();
     try {
@@ -97,10 +118,12 @@ export function MovementForm({
       });
       setState(next);
       setQty("");
-      setOk("Saved.");
+      toast({ title: t("move.saved"), variant: "success" });
       onSuccess?.();
     } catch (err) {
-      setError(err instanceof MovementError ? err.message : "Save failed");
+      setError(
+        err instanceof MovementError ? err.message : t("move.saveFailed"),
+      );
     }
   }
 
@@ -116,7 +139,7 @@ export function MovementForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Item
+        {t("move.item")}
         <select
           className={fieldClass}
           style={fieldStyle}
@@ -126,7 +149,7 @@ export function MovementForm({
         >
           {items.map((i) => (
             <option key={i.id} value={i.id}>
-              {i.name}
+              {displayItemName(i, locale)}
             </option>
           ))}
         </select>
@@ -136,7 +159,7 @@ export function MovementForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Quantity{type === "adjust" ? " (signed)" : ""}
+        {type === "adjust" ? t("move.quantitySigned") : t("move.quantity")}
         <input
           className={fieldClass}
           style={fieldStyle}
@@ -153,7 +176,7 @@ export function MovementForm({
           className="block text-sm font-medium"
           style={{ color: "var(--fryto-charcoal)" }}
         >
-          From location
+          {t("move.fromLocation")}
           <select
             className={fieldClass}
             style={fieldStyle}
@@ -175,7 +198,7 @@ export function MovementForm({
           className="block text-sm font-medium"
           style={{ color: "var(--fryto-charcoal)" }}
         >
-          {type === "adjust" ? "Location" : "To location"}
+          {type === "adjust" ? t("move.location") : t("move.toLocation")}
           <select
             className={fieldClass}
             style={fieldStyle}
@@ -198,7 +221,7 @@ export function MovementForm({
             className="block text-sm font-medium"
             style={{ color: "var(--fryto-charcoal)" }}
           >
-            Unit price (optional)
+            {t("move.unitPrice")}
             <input
               className={fieldClass}
               style={fieldStyle}
@@ -213,7 +236,7 @@ export function MovementForm({
             className="block text-sm font-medium"
             style={{ color: "var(--fryto-charcoal)" }}
           >
-            Line total (optional)
+            {t("move.lineTotal")}
             <input
               className={fieldClass}
               style={fieldStyle}
@@ -232,7 +255,7 @@ export function MovementForm({
           className="block text-sm font-medium"
           style={{ color: "var(--fryto-charcoal)" }}
         >
-          Reason
+          {t("move.reason")}
           <select
             className={fieldClass}
             style={fieldStyle}
@@ -242,7 +265,7 @@ export function MovementForm({
           >
             {WASTE_REASON_CODES.map((code) => (
               <option key={code} value={code}>
-                {WASTE_REASON_LABELS[code]}
+                {t(WASTE_KEYS[code])}
               </option>
             ))}
           </select>
@@ -258,13 +281,10 @@ export function MovementForm({
           {error}
         </p>
       ) : null}
-      {ok ? (
-        <p className="text-sm" style={{ color: "var(--fryto-charcoal)" }}>
-          {ok}
-        </p>
-      ) : null}
 
-      <Button type="submit">Save {type}</Button>
+      <Button type="submit">
+        {t("move.saveType", { type: t(MOVEMENT_KEYS[type]) })}
+      </Button>
     </form>
   );
 }

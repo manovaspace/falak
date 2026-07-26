@@ -1,11 +1,18 @@
 "use client";
 
 import type { OrbitTokensRaw } from "@manovaspace/tokens";
-import { ThemeColorSync, ThemeProvider, TokenProvider } from "@manovaspace/ui";
+import {
+  ThemeColorSync,
+  ThemeProvider,
+  Toaster,
+  TokenProvider,
+} from "@manovaspace/ui";
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { PinGate } from "@/components/auth/pin-gate";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
+import { OpsChromeProvider } from "@/components/ops/ops-chrome";
 import { OpsProvider } from "@/components/ops/ops-provider";
 
 export function PersistentProviders({
@@ -16,14 +23,19 @@ export function PersistentProviders({
   initialTokens?: OrbitTokensRaw;
 }) {
   return (
-    <TokenProvider initialTokens={initialTokens}>
+    <TokenProvider initialTokens={initialTokens} overridePath="/theme.json">
       <ThemeProvider defaultTheme="light">
         <ThemeColorSync />
-        <AuthProvider>
-          <PinGate>
-            <OpsProvider>{children}</OpsProvider>
-          </PinGate>
-        </AuthProvider>
+        <Toaster />
+        <LocaleProvider>
+          <AuthProvider>
+            <PinGate>
+              <OpsProvider>
+                <OpsChromeProvider>{children}</OpsChromeProvider>
+              </OpsProvider>
+            </PinGate>
+          </AuthProvider>
+        </LocaleProvider>
       </ThemeProvider>
     </TokenProvider>
   );

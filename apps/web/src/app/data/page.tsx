@@ -5,24 +5,39 @@ import {
   parseImportJson,
   resetAndReseed,
 } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  buttonVariants,
+  cn,
+  toast,
+} from "@manovaspace/ui";
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 
 export default function DataPage() {
   const { state, ready, setState, refresh } = useOps();
   const { canManageCatalog } = useAuth();
+  const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
 
   if (!canManageCatalog) {
     return (
-      <AppShell title="Data">
+      <AppShell>
         <p style={{ color: "var(--fryto-charcoal)" }}>
-          Export, import, and reset are manager-only.
+          {t("data.managerOnly")}
         </p>
       </AppShell>
     );
@@ -38,8 +53,8 @@ export default function DataPage() {
     a.download = `fryto-ops-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setMessage("Exported JSON downloaded.");
     setError(null);
+    toast({ title: t("data.exported"), variant: "success" });
   }
 
   async function onImportFile(file: File | null) {
@@ -48,51 +63,47 @@ export default function DataPage() {
       const text = await file.text();
       const next = parseImportJson(text);
       setState(next);
-      setMessage("Import applied.");
       setError(null);
+      toast({ title: t("data.imported"), variant: "success" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
-      setMessage(null);
+      setError(err instanceof Error ? err.message : t("data.importFailed"));
     }
   }
 
-  function onReset() {
-    if (
-      !window.confirm(
-        "Reset clears all movements and restores seed items/locations. Continue?",
-      )
-    ) {
-      return;
-    }
+  function confirmReset() {
     const next = resetAndReseed();
     setState(next);
     refresh();
-    setMessage("Reset and re-seeded.");
     setError(null);
+    toast({ title: t("data.resetDone"), variant: "success" });
   }
 
   return (
-    <AppShell title="Data">
+    <AppShell>
       {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>Loading…</p>
+        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
       ) : (
         <div className="space-y-4">
           <p className="text-sm" style={{ color: "var(--fryto-steel)" }}>
-            Backup and restore OpsState JSON. Manager only.
+            {t("data.intro")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={download}>
-              Export JSON
+              {t("data.export")}
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={() => fileRef.current?.click()}
             >
-              Import JSON
+              {t("data.import")}
             </Button>
-            <Button type="button" variant="outline" onClick={onReset}>
-              Reset + re-seed
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResetOpen(true)}
+            >
+              {t("data.reset")}
             </Button>
           </div>
           <input
@@ -105,11 +116,6 @@ export default function DataPage() {
               e.target.value = "";
             }}
           />
-          {message ? (
-            <p className="text-sm" style={{ color: "var(--fryto-charcoal)" }}>
-              {message}
-            </p>
-          ) : null}
           {error ? (
             <p
               className="text-sm"
@@ -119,6 +125,26 @@ export default function DataPage() {
               {error}
             </p>
           ) : null}
+
+          <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("data.resetTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("data.resetConfirm")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  className={cn(buttonVariants({ variant: "destructive" }))}
+                  onClick={confirmReset}
+                >
+                  {t("common.continue")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
     </AppShell>
