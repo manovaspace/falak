@@ -16,6 +16,7 @@ const LANG_OPTIONS = [
 const MANAGE_LINKS = [
   { href: "/catalog", labelKey: "settings.catalog" as const },
   { href: "/locations", labelKey: "settings.locations" as const },
+  { href: "/people", labelKey: "settings.people" as const },
   { href: "/data", labelKey: "settings.data" as const },
 ] as const;
 

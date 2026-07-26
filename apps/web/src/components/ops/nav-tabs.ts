@@ -48,7 +48,9 @@ export const NAV_TABS: NavTab[] = [
       p === "/data" ||
       p.startsWith("/data/") ||
       p === "/alerts" ||
-      p.startsWith("/alerts/"),
+      p.startsWith("/alerts/") ||
+      p === "/people" ||
+      p.startsWith("/people/"),
   },
 ];
 
@@ -82,6 +84,21 @@ const BACK_NAV: Array<{ match: (pathname: string) => boolean } & BackNav> = [
     match: (p) => p === "/data" || p.startsWith("/data/"),
     href: "/settings",
     titleKey: "settings.data",
+  },
+  {
+    match: (p) => p === "/people/config" || p.startsWith("/people/config/"),
+    href: "/people",
+    titleKey: "people.config",
+  },
+  {
+    match: (p) => /^\/people\/[^/]+/.test(p),
+    href: "/people",
+    titleKey: "people.detail",
+  },
+  {
+    match: (p) => p === "/people" || p.startsWith("/people/"),
+    href: "/settings",
+    titleKey: "settings.people",
   },
   {
     match: (p) =>

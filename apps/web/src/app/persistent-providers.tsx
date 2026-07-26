@@ -14,6 +14,7 @@ import { PersonaGate } from "@/components/auth/persona-gate";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { OpsChromeProvider } from "@/components/ops/ops-chrome";
 import { OpsProvider } from "@/components/ops/ops-provider";
+import { PeopleProvider } from "@/components/people/people-provider";
 
 export function PersistentProviders({
   children,
@@ -31,7 +32,9 @@ export function PersistentProviders({
           <AuthProvider>
             <PersonaGate>
               <OpsProvider>
-                <OpsChromeProvider>{children}</OpsChromeProvider>
+                <PeopleProvider>
+                  <OpsChromeProvider>{children}</OpsChromeProvider>
+                </PeopleProvider>
               </OpsProvider>
             </PersonaGate>
           </AuthProvider>
