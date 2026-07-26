@@ -44,7 +44,7 @@ PIN gate is **local demo gate only — not real security**.
 | Manager | `1111` |
 | Staff | `2222` |
 
-Production (`fryto-ops.manova.space`) adds **Caddy HTTP Basic Auth** at the edge (`FRYTO_BASICAUTH_*` in orbit-infra `.env`). See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
+Production host: [`fryto-ops.dev.manova.space`](https://fryto-ops.dev.manova.space) — staff dev zone (VPN allowlist + Authelia). See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 
 ## Docs
 
