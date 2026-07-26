@@ -1,29 +1,44 @@
 "use client";
 
-import type { Item } from "@fryto/ops-core";
-
+import type { Item, Location, LocationPar } from "@fryto/ops-core";
 import {
-  CATEGORY_LABELS,
   CATEGORY_SLUGS,
   type CategorySlug,
   UNIT_SLUGS,
   type UnitSlug,
+  validateParThresholds,
 } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
+import { ItemHeroPreview } from "@/components/catalog/item-thumb";
+import { useT } from "@/components/i18n/locale-provider";
+import { type MessageKey, UNIT_KEYS } from "@/i18n";
 
 export interface ItemFormValues {
   name: string;
   categorySlug: CategorySlug;
   unit: UnitSlug;
-  unitCostIRR: string;
+  unitCostToman: string;
+  minQty: string;
+  warnQty: string;
+  imageSlug: string;
   active: boolean;
+}
+
+export interface LocationParFormRow {
+  key: string;
+  locationId: string;
+  minQty: string;
+  warnQty: string;
 }
 
 export const emptyItemForm = (): ItemFormValues => ({
   name: "",
   categorySlug: "protein",
   unit: "kg",
-  unitCostIRR: "",
+  unitCostToman: "",
+  minQty: "",
+  warnQty: "",
+  imageSlug: "",
   active: true,
 });
 
@@ -32,28 +47,87 @@ export function itemToForm(item: Item): ItemFormValues {
     name: item.name,
     categorySlug: item.categorySlug,
     unit: item.unit,
-    unitCostIRR: item.unitCostIRR !== undefined ? String(item.unitCostIRR) : "",
+    unitCostToman:
+      item.unitCostToman !== undefined ? String(item.unitCostToman) : "",
+    minQty: item.minQty !== undefined ? String(item.minQty) : "",
+    warnQty: item.warnQty !== undefined ? String(item.warnQty) : "",
+    imageSlug: item.imageSlug ?? "",
     active: item.active,
   };
+}
+
+function parseOptionalNonNeg(raw: string): number | undefined | "invalid" {
+  const t = raw.trim();
+  if (!t) return undefined;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0) return "invalid";
+  return n;
 }
 
 export function parseItemForm(values: ItemFormValues): Omit<Item, "id"> | null {
   const name = values.name.trim();
   if (!name) return null;
-  const costRaw = values.unitCostIRR.trim();
-  let unitCostIRR: number | undefined;
+  const costRaw = values.unitCostToman.trim();
+  let unitCostToman: number | undefined;
   if (costRaw) {
     const n = Number(costRaw);
     if (!Number.isFinite(n) || n < 0) return null;
-    unitCostIRR = n;
+    unitCostToman = n;
+  }
+  const minQty = parseOptionalNonNeg(values.minQty);
+  const warnQty = parseOptionalNonNeg(values.warnQty);
+  if (minQty === "invalid" || warnQty === "invalid") return null;
+  if (validateParThresholds(minQty, warnQty)) return null;
+  const imageSlugRaw = values.imageSlug.trim();
+  let imageSlug: string | undefined;
+  if (imageSlugRaw) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(imageSlugRaw)) return null;
+    imageSlug = imageSlugRaw;
   }
   return {
     name,
     categorySlug: values.categorySlug,
     unit: values.unit,
-    unitCostIRR,
+    unitCostToman,
+    minQty,
+    warnQty,
+    imageSlug,
     active: values.active,
   };
+}
+
+export function locationParsToForm(
+  itemId: string,
+  pars: LocationPar[],
+): LocationParFormRow[] {
+  return pars
+    .filter((p) => p.itemId === itemId)
+    .map((p) => ({
+      key: `par-${p.itemId}-${p.locationId}`,
+      locationId: p.locationId,
+      minQty: p.minQty !== undefined ? String(p.minQty) : "",
+      warnQty: p.warnQty !== undefined ? String(p.warnQty) : "",
+    }));
+}
+
+export function parseLocationParForms(
+  itemId: string,
+  rows: LocationParFormRow[],
+): LocationPar[] | null {
+  const out: LocationPar[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row.locationId) continue;
+    if (seen.has(row.locationId)) return null;
+    seen.add(row.locationId);
+    const minQty = parseOptionalNonNeg(row.minQty);
+    const warnQty = parseOptionalNonNeg(row.warnQty);
+    if (minQty === "invalid" || warnQty === "invalid") return null;
+    if (minQty === undefined && warnQty === undefined) continue;
+    if (validateParThresholds(minQty, warnQty)) return null;
+    out.push({ itemId, locationId: row.locationId, minQty, warnQty });
+  }
+  return out;
 }
 
 const fieldClass =
@@ -64,19 +138,51 @@ const fieldStyle = {
   background: "var(--fryto-white)",
 } as const;
 
+const CATEGORY_KEYS: Record<CategorySlug, MessageKey> = {
+  protein: "category.protein",
+  seafood: "category.seafood",
+  dairy_eggs: "category.dairy_eggs",
+  produce: "category.produce",
+  bakery: "category.bakery",
+  dry_goods: "category.dry_goods",
+  oils_fats: "category.oils_fats",
+  sauces_condiments: "category.sauces_condiments",
+  spices: "category.spices",
+  beverages: "category.beverages",
+  disposables: "category.disposables",
+  packaging: "category.packaging",
+  cleaning_chemicals: "category.cleaning_chemicals",
+  smallwares: "category.smallwares",
+  equipment: "category.equipment",
+  uniforms: "category.uniforms",
+  office: "category.office",
+  other: "category.other",
+};
+
 export function ItemForm({
   values,
   onChange,
   onSubmit,
   onCancel,
   submitLabel,
+  locations,
+  locationPars,
+  onLocationParsChange,
+  showLocationPars,
 }: {
   values: ItemFormValues;
   onChange: (next: ItemFormValues) => void;
   onSubmit: () => void;
   onCancel?: () => void;
   submitLabel: string;
+  locations?: Location[];
+  locationPars?: LocationParFormRow[];
+  onLocationParsChange?: (next: LocationParFormRow[]) => void;
+  showLocationPars?: boolean;
 }) {
+  const t = useT();
+  const activeLocations = (locations ?? []).filter((l) => l.active);
+
   return (
     <form
       className="space-y-4"
@@ -89,7 +195,7 @@ export function ItemForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Name
+        {t("common.name")}
         <input
           className={fieldClass}
           style={fieldStyle}
@@ -99,12 +205,15 @@ export function ItemForm({
           autoComplete="off"
         />
       </label>
+      <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+        {t("catalog.nameHelp")}
+      </p>
 
       <label
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Category
+        {t("catalog.category")}
         <select
           className={fieldClass}
           style={fieldStyle}
@@ -118,7 +227,7 @@ export function ItemForm({
         >
           {CATEGORY_SLUGS.map((slug) => (
             <option key={slug} value={slug}>
-              {CATEGORY_LABELS[slug]}
+              {t(CATEGORY_KEYS[slug])}
             </option>
           ))}
         </select>
@@ -128,7 +237,7 @@ export function ItemForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Unit
+        {t("catalog.unit")}
         <select
           className={fieldClass}
           style={fieldStyle}
@@ -139,7 +248,7 @@ export function ItemForm({
         >
           {UNIT_SLUGS.map((slug) => (
             <option key={slug} value={slug}>
-              {slug}
+              {t(UNIT_KEYS[slug])}
             </option>
           ))}
         </select>
@@ -149,7 +258,7 @@ export function ItemForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Unit cost (IRR, optional)
+        {t("catalog.unitCost")}
         <input
           className={fieldClass}
           style={fieldStyle}
@@ -157,10 +266,200 @@ export function ItemForm({
           min={0}
           step={1}
           inputMode="numeric"
-          value={values.unitCostIRR}
-          onChange={(e) => onChange({ ...values, unitCostIRR: e.target.value })}
+          value={values.unitCostToman}
+          onChange={(e) =>
+            onChange({ ...values, unitCostToman: e.target.value })
+          }
         />
       </label>
+
+      <label
+        className="block text-sm font-medium"
+        style={{ color: "var(--fryto-charcoal)" }}
+      >
+        {t("catalog.imageSlug")}
+        <input
+          className={fieldClass}
+          style={fieldStyle}
+          value={values.imageSlug}
+          onChange={(e) => onChange({ ...values, imageSlug: e.target.value })}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="chicken-breast"
+        />
+      </label>
+      <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+        {t("catalog.imageSlugHelp")}
+      </p>
+      <ItemHeroPreview
+        imageSlug={values.imageSlug.trim() || undefined}
+        name={values.name}
+      />
+
+      <fieldset className="space-y-3 border-0 p-0">
+        <legend
+          className="text-sm font-medium"
+          style={{ color: "var(--fryto-charcoal)" }}
+        >
+          {t("catalog.housePars")}
+        </legend>
+        <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+          {t("catalog.houseParsHelp")}
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <label
+            className="block text-sm font-medium"
+            style={{ color: "var(--fryto-charcoal)" }}
+          >
+            {t("catalog.minQty")}
+            <input
+              className={fieldClass}
+              style={fieldStyle}
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={values.minQty}
+              onChange={(e) => onChange({ ...values, minQty: e.target.value })}
+            />
+          </label>
+          <label
+            className="block text-sm font-medium"
+            style={{ color: "var(--fryto-charcoal)" }}
+          >
+            {t("catalog.warnQty")}
+            <input
+              className={fieldClass}
+              style={fieldStyle}
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={values.warnQty}
+              onChange={(e) => onChange({ ...values, warnQty: e.target.value })}
+            />
+          </label>
+        </div>
+      </fieldset>
+
+      {showLocationPars && onLocationParsChange && locationPars ? (
+        <fieldset className="space-y-3 border-0 p-0">
+          <legend
+            className="text-sm font-medium"
+            style={{ color: "var(--fryto-charcoal)" }}
+          >
+            {t("catalog.locationPars")}
+          </legend>
+          <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+            {t("catalog.locationParsHelp")}
+          </p>
+          <ul className="space-y-3">
+            {locationPars.map((row, idx) => (
+              <li
+                key={row.key}
+                className="space-y-2 rounded-md border p-3"
+                style={{ borderColor: "var(--fryto-steel)" }}
+              >
+                <label
+                  className="block text-sm font-medium"
+                  style={{ color: "var(--fryto-charcoal)" }}
+                >
+                  {t("move.location")}
+                  <select
+                    className={fieldClass}
+                    style={fieldStyle}
+                    value={row.locationId}
+                    onChange={(e) => {
+                      const next = [...locationPars];
+                      next[idx] = { ...row, locationId: e.target.value };
+                      onLocationParsChange(next);
+                    }}
+                  >
+                    <option value="">{t("catalog.pickLocation")}</option>
+                    {activeLocations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label
+                    className="block text-sm font-medium"
+                    style={{ color: "var(--fryto-charcoal)" }}
+                  >
+                    {t("catalog.minQty")}
+                    <input
+                      className={fieldClass}
+                      style={fieldStyle}
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      value={row.minQty}
+                      onChange={(e) => {
+                        const next = [...locationPars];
+                        next[idx] = { ...row, minQty: e.target.value };
+                        onLocationParsChange(next);
+                      }}
+                    />
+                  </label>
+                  <label
+                    className="block text-sm font-medium"
+                    style={{ color: "var(--fryto-charcoal)" }}
+                  >
+                    {t("catalog.warnQty")}
+                    <input
+                      className={fieldClass}
+                      style={fieldStyle}
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      value={row.warnQty}
+                      onChange={(e) => {
+                        const next = [...locationPars];
+                        next[idx] = { ...row, warnQty: e.target.value };
+                        onLocationParsChange(next);
+                      }}
+                    />
+                  </label>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    onLocationParsChange(
+                      locationPars.filter((_, i) => i !== idx),
+                    )
+                  }
+                >
+                  {t("catalog.removePar")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              onLocationParsChange([
+                ...locationPars,
+                {
+                  key: `new-${crypto.randomUUID()}`,
+                  locationId: "",
+                  minQty: "",
+                  warnQty: "",
+                },
+              ])
+            }
+          >
+            {t("catalog.addLocationPar")}
+          </Button>
+        </fieldset>
+      ) : null}
 
       <label
         className="flex items-center gap-2 text-sm font-medium"
@@ -171,14 +470,14 @@ export function ItemForm({
           checked={values.active}
           onChange={(e) => onChange({ ...values, active: e.target.checked })}
         />
-        Active
+        {t("common.active")}
       </label>
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit">{submitLabel}</Button>
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         ) : null}
       </div>

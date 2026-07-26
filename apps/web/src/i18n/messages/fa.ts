@@ -112,6 +112,10 @@ export const fa: Messages = {
   home: {
     signedIn: "ورود به‌عنوان {label}. دفتر موجودی موبایل‌محور.",
     seedStatus: "وضعیت داده اولیه",
+    seedProfile: "پروفایل: {profile}",
+    profileStory: "داستان دمو",
+    profileQa: "ماتریس QA",
+    profileUnknown: "سفارشی / واردشده",
     items: "اقلام: {n}",
     locations: "محل‌ها: {n}",
     movements: "حرکت‌ها: {n}",
@@ -203,8 +207,7 @@ export const fa: Messages = {
     saved: "قلم ذخیره شد.",
     deactivated: "قلم غیرفعال شد.",
     deactivateTitle: "قلم غیرفعال شود؟",
-    deactivateConfirm:
-      "{name} غیرفعال می‌شود و از فهرست پیش‌فرض پنهان می‌گردد.",
+    deactivateConfirm: "{name} غیرفعال می‌شود و از فهرست پیش‌فرض پنهان می‌گردد.",
   },
   alerts: {
     title: "هشدارها",
@@ -236,21 +239,30 @@ export const fa: Messages = {
     saved: "محل ذخیره شد.",
     deactivated: "محل غیرفعال شد.",
     deactivateTitle: "محل غیرفعال شود؟",
-    deactivateConfirm:
-      "{name} غیرفعال می‌شود و از درخت پیش‌فرض پنهان می‌گردد.",
+    deactivateConfirm: "{name} غیرفعال می‌شود و از درخت پیش‌فرض پنهان می‌گردد.",
   },
   data: {
     managerOnly: "خروجی، ورود و بازنشانی فقط برای مدیر است.",
-    intro: "پشتیبان و بازیابی JSON وضعیت اپس. فقط مدیر.",
+    intro:
+      "پشتیبان و بازیابی JSON وضعیت اپس، یا بازنشانی به دادهٔ دمو. فقط مدیر.",
+    currentProfile: "دادهٔ فعلی: {profile}",
+    profileStory: "داستان دمو",
+    profileQa: "ماتریس QA",
+    profileUnknown: "سفارشی / واردشده",
     export: "خروجی JSON",
     import: "ورود JSON",
-    reset: "بازنشانی + داده اولیه",
+    resetStory: "بازنشانی به داستان دمو",
+    resetQa: "بازنشانی به ماتریس QA",
     exported: "فایل JSON دانلود شد.",
     imported: "ورود اعمال شد.",
     importFailed: "ورود ناموفق",
-    resetTitle: "داده اپس بازنشانی شود؟",
-    resetConfirm:
-      "بازنشانی همه حرکت‌ها را پاک می‌کند و اقلام/محل‌های اولیه (شامل شناسه تصاویر دمو) را برمی‌گرداند.",
-    resetDone: "بازنشانی و داده اولیه انجام شد.",
+    resetStoryTitle: "به داستان دمو بازنشانی شود؟",
+    resetStoryConfirm:
+      "دفتر را پاک می‌کند و کاتالوگ مشترک به‌همراه داستان کوتاه حرکت‌های دمو را برمی‌گرداند.",
+    resetQaTitle: "به ماتریس QA بازنشانی شود؟",
+    resetQaConfirm:
+      "دفتر را پاک می‌کند و کاتالوگ مشترک به‌همراه پلی‌لیست کامل QA (شامل داستان دمو) را برمی‌گرداند.",
+    resetStoryDone: "به داستان دمو بازنشانی شد.",
+    resetQaDone: "به ماتریس QA بازنشانی شد.",
   },
 };

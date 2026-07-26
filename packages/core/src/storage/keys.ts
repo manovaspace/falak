@@ -1,2 +1,2 @@
-/** localStorage key for OpsState (v1). */
+/** localStorage key for OpsState. */
 export const STORAGE_KEY = "fryto-ops:v1";

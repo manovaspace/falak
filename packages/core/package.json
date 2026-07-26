@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "selfcheck": "tsx src/domain/movements.selfcheck.ts",
+    "selfcheck": "tsx src/domain/movements.selfcheck.ts && tsx src/domain/alerts.selfcheck.ts && tsx src/storage/seed.selfcheck.ts",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "tokens": {
+    "color": {
+      "primary": {
+        "50": "#fafafa",
+        "100": "#f4f4f4",
+        "200": "#e5e5e5",
+        "300": "#d4d4d4",
+        "400": "#a3a3a3",
+        "500": "#737373",
+        "600": "#9aa1a8",
+        "700": "#404040",
+        "800": "#262626",
+        "900": "#1a1a1a",
+        "950": "#0a0a0a"
+      },
+      "action": {
+        "50": "#fdf2f3",
+        "100": "#fce7e9",
+        "200": "#f9d0d5",
+        "300": "#f2a8b1",
+        "400": "#e66f7d",
+        "500": "#b82132",
+        "600": "#a01c2b",
+        "700": "#851724",
+        "800": "#6f1521",
+        "900": "#5e1520",
+        "950": "#33080f"
+      }
+    },
+    "semantic": {
+      "light": {
+        "background": "#ffffff",
+        "foreground": "#1a1a1a",
+        "card": "#ffffff",
+        "card-foreground": "#1a1a1a",
+        "popover": "#ffffff",
+        "popover-foreground": "#1a1a1a",
+        "primary": "{color.action.500}",
+        "primary-foreground": "#ffffff",
+        "secondary": "{color.primary.100}",
+        "secondary-foreground": "{color.primary.900}",
+        "muted": "{color.primary.100}",
+        "muted-foreground": "{color.primary.600}",
+        "accent": "{color.primary.100}",
+        "accent-foreground": "{color.primary.900}",
+        "border": "{color.primary.600}",
+        "input": "{color.primary.600}",
+        "ring": "{color.action.500}",
+        "sidebar": "{color.primary.50}",
+        "sidebar-foreground": "{color.primary.900}",
+        "sidebar-primary": "{color.action.500}",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "{color.primary.100}",
+        "sidebar-accent-foreground": "{color.primary.900}",
+        "sidebar-border": "{semantic.light.border}",
+        "sidebar-ring": "{semantic.light.ring}"
+      }
+    }
+  }
+}

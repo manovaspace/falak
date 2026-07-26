@@ -3,15 +3,15 @@
 import type { Location } from "@fryto/ops-core";
 
 import {
-  CLASS_LABELS,
   CLASS_SLUGS,
   CLASS_ZONE,
   type ClassSlug,
-  ZONE_LABELS,
   ZONE_SLUGS,
   type ZoneSlug,
 } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 function childrenOf(
   locations: Location[],
@@ -26,6 +26,24 @@ function childrenOf(
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+const ZONE_KEYS: Record<ZoneSlug, MessageKey> = {
+  inventory_storage: "zone.inventory_storage",
+  active_service: "zone.active_service",
+  operational_utility: "zone.operational_utility",
+};
+
+const CLASS_KEYS: Record<ClassSlug, MessageKey> = {
+  perishable: "class.perishable",
+  non_perishable: "class.non_perishable",
+  controlled_access: "class.controlled_access",
+  cold_line: "class.cold_line",
+  hot_line: "class.hot_line",
+  foh_station: "class.foh_station",
+  chemical_hazardous: "class.chemical_hazardous",
+  packaging_paper: "class.packaging_paper",
+  hardware_ffe: "class.hardware_ffe",
+};
 
 function LocationNode({
   loc,
@@ -42,6 +60,7 @@ function LocationNode({
   onDeactivate: (loc: Location) => void;
   onAddChild: (parent: Location) => void;
 }) {
+  const t = useT();
   const kids = childrenOf(locations, loc.zoneSlug, loc.classSlug, loc.id);
 
   return (
@@ -64,7 +83,7 @@ function LocationNode({
           </p>
           {!loc.active ? (
             <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
-              inactive
+              {t("common.inactive")}
             </p>
           ) : null}
         </div>
@@ -75,7 +94,7 @@ function LocationNode({
             variant="outline"
             onClick={() => onEdit(loc)}
           >
-            Edit
+            {t("common.edit")}
           </Button>
           <Button
             type="button"
@@ -83,7 +102,7 @@ function LocationNode({
             variant="outline"
             onClick={() => onAddChild(loc)}
           >
-            Add child
+            {t("common.addChild")}
           </Button>
           {loc.active ? (
             <Button
@@ -92,7 +111,7 @@ function LocationNode({
               variant="outline"
               onClick={() => onDeactivate(loc)}
             >
-              Deactivate
+              {t("common.deactivate")}
             </Button>
           ) : null}
         </div>
@@ -131,6 +150,7 @@ export function LocationTree({
   onAddUnderClass: (zone: ZoneSlug, cls: ClassSlug) => void;
   onAddChild: (parent: Location) => void;
 }) {
+  const t = useT();
   const visible = showInactive ? locations : locations.filter((l) => l.active);
 
   return (
@@ -143,7 +163,7 @@ export function LocationTree({
               className="text-base font-semibold"
               style={{ color: "var(--fryto-anabi)" }}
             >
-              {ZONE_LABELS[zone]}
+              {t(ZONE_KEYS[zone])}
             </h2>
             {classes.map((cls) => {
               const roots = childrenOf(visible, zone, cls, null);
@@ -158,7 +178,7 @@ export function LocationTree({
                       className="text-sm font-medium"
                       style={{ color: "var(--fryto-charcoal)" }}
                     >
-                      {CLASS_LABELS[cls]}
+                      {t(CLASS_KEYS[cls])}
                     </h3>
                     <Button
                       type="button"
@@ -166,7 +186,7 @@ export function LocationTree({
                       variant="outline"
                       onClick={() => onAddUnderClass(zone, cls)}
                     >
-                      Add location
+                      {t("locations.addLocation")}
                     </Button>
                   </div>
                   {roots.length === 0 ? (
@@ -174,7 +194,7 @@ export function LocationTree({
                       className="text-sm"
                       style={{ color: "var(--fryto-steel)" }}
                     >
-                      No named locations
+                      {t("locations.emptyZone")}
                     </p>
                   ) : (
                     <ul className="space-y-2">

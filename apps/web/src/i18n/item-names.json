@@ -38,5 +38,45 @@
   "item-sanitizer": {
     "en": "Surface sanitizer",
     "fa": "ضدعفونی‌کننده سطوح"
+  },
+  "item-paprika": {
+    "en": "Smoked paprika",
+    "fa": "پاپریکای دودی"
+  },
+  "item-cola-syrup": {
+    "en": "Cola syrup",
+    "fa": "شربت کولا"
+  },
+  "item-takeout-box": {
+    "en": "Takeout box",
+    "fa": "جعبه بیرون‌بر"
+  },
+  "item-tongs": {
+    "en": "Service tongs",
+    "fa": "انبر سرویس"
+  },
+  "item-thermometer": {
+    "en": "Probe thermometer",
+    "fa": "دماسنج میله‌ای"
+  },
+  "item-apron": {
+    "en": "Kitchen apron",
+    "fa": "پیش‌بند آشپزخانه"
+  },
+  "item-printer-paper": {
+    "en": "Printer paper",
+    "fa": "کاغذ چاپگر"
+  },
+  "item-zip-ties": {
+    "en": "Zip ties",
+    "fa": "بست کمربندی"
+  },
+  "item-portion-cup": {
+    "en": "Portion cup",
+    "fa": "جام سهمیه‌ای"
+  },
+  "item-old-mustard": {
+    "en": "Old mustard",
+    "fa": "خردل قدیمی"
   }
 }

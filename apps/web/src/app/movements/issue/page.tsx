@@ -1,15 +1,17 @@
 "use client";
 
+import { useT } from "@/components/i18n/locale-provider";
 import { MovementForm } from "@/components/movements/movement-form";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 
 export default function IssuePage() {
   const { ready } = useOps();
+  const t = useT();
   return (
-    <AppShell title="Issue">
+    <AppShell>
       {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>Loading…</p>
+        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
       ) : (
         <MovementForm type="issue" />
       )}

@@ -196,7 +196,9 @@ export default function LocationsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("locations.deactivateTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("locations.deactivateTitle")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {t("locations.deactivateConfirm", {
                 name: pendingDeactivate?.name ?? "",

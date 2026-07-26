@@ -4,10 +4,18 @@ import {
   resolveInitialTokens,
 } from "@manovaspace/ui/server";
 import type { Metadata } from "next";
+import { Silkscreen } from "next/font/google";
 
 import { PersistentProviders } from "@/app/persistent-providers";
 
 import "./globals.css";
+
+const frytoPixel = Silkscreen({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--fryto-font-pixel",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Fryto Ops",
@@ -19,12 +27,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialTokens = resolveInitialTokens();
+  const initialTokens = resolveInitialTokens({ overrideFile: "theme.json" });
 
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
+    <html
+      lang="en"
+      dir="ltr"
+      className={frytoPixel.variable}
+      suppressHydrationWarning
+    >
       <head>
         <OrbitFontsHead locale="en" />
+        <OrbitFontsHead locale="fa" />
       </head>
       <body suppressHydrationWarning>
         <OrbitTokensHead tokens={initialTokens} />

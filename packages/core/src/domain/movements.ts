@@ -194,7 +194,7 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
     Number.isFinite(unitPrice)
   ) {
     items = items.map((it) =>
-      it.id === input.itemId ? { ...it, unitCostIRR: unitPrice } : it,
+      it.id === input.itemId ? { ...it, unitCostToman: unitPrice } : it,
     );
   }
 

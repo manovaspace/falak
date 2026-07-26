@@ -3,7 +3,8 @@
 import {
   exportStateJson,
   parseImportJson,
-  resetAndReseed,
+  resetAndReseedQa,
+  resetAndReseedStory,
 } from "@fryto/ops-core";
 import {
   AlertDialog,
@@ -25,13 +26,15 @@ import { useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 
+type ResetKind = "story" | "qa" | null;
+
 export default function DataPage() {
   const { state, ready, setState, refresh } = useOps();
   const { canManageCatalog } = useAuth();
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
+  const [resetKind, setResetKind] = useState<ResetKind>(null);
 
   if (!canManageCatalog) {
     return (
@@ -71,12 +74,24 @@ export default function DataPage() {
   }
 
   function confirmReset() {
-    const next = resetAndReseed();
+    const kind = resetKind ?? "story";
+    const next = kind === "qa" ? resetAndReseedQa() : resetAndReseedStory();
     setState(next);
     refresh();
     setError(null);
-    toast({ title: t("data.resetDone"), variant: "success" });
+    toast({
+      title: kind === "qa" ? t("data.resetQaDone") : t("data.resetStoryDone"),
+      variant: "success",
+    });
+    setResetKind(null);
   }
+
+  const profileLabel =
+    state.meta.seedProfile === "qa"
+      ? t("data.profileQa")
+      : state.meta.seedProfile === "story"
+        ? t("data.profileStory")
+        : t("data.profileUnknown");
 
   return (
     <AppShell>
@@ -86,6 +101,9 @@ export default function DataPage() {
         <div className="space-y-4">
           <p className="text-sm" style={{ color: "var(--fryto-steel)" }}>
             {t("data.intro")}
+          </p>
+          <p className="text-sm" style={{ color: "var(--fryto-charcoal)" }}>
+            {t("data.currentProfile", { profile: profileLabel })}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={download}>
@@ -101,9 +119,16 @@ export default function DataPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setResetOpen(true)}
+              onClick={() => setResetKind("story")}
             >
-              {t("data.reset")}
+              {t("data.resetStory")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResetKind("qa")}
+            >
+              {t("data.resetQa")}
             </Button>
           </div>
           <input
@@ -126,12 +151,23 @@ export default function DataPage() {
             </p>
           ) : null}
 
-          <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+          <AlertDialog
+            open={resetKind !== null}
+            onOpenChange={(open) => {
+              if (!open) setResetKind(null);
+            }}
+          >
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t("data.resetTitle")}</AlertDialogTitle>
+                <AlertDialogTitle>
+                  {resetKind === "qa"
+                    ? t("data.resetQaTitle")
+                    : t("data.resetStoryTitle")}
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {t("data.resetConfirm")}
+                  {resetKind === "qa"
+                    ? t("data.resetQaConfirm")
+                    : t("data.resetStoryConfirm")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -3,15 +3,15 @@
 import type { Location } from "@fryto/ops-core";
 
 import {
-  CLASS_LABELS,
   CLASS_SLUGS,
   CLASS_ZONE,
   type ClassSlug,
-  ZONE_LABELS,
   ZONE_SLUGS,
   type ZoneSlug,
 } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export interface LocationFormValues {
   name: string;
@@ -68,6 +68,24 @@ const fieldStyle = {
   background: "var(--fryto-white)",
 } as const;
 
+const ZONE_KEYS: Record<ZoneSlug, MessageKey> = {
+  inventory_storage: "zone.inventory_storage",
+  active_service: "zone.active_service",
+  operational_utility: "zone.operational_utility",
+};
+
+const CLASS_KEYS: Record<ClassSlug, MessageKey> = {
+  perishable: "class.perishable",
+  non_perishable: "class.non_perishable",
+  controlled_access: "class.controlled_access",
+  cold_line: "class.cold_line",
+  hot_line: "class.hot_line",
+  foh_station: "class.foh_station",
+  chemical_hazardous: "class.chemical_hazardous",
+  packaging_paper: "class.packaging_paper",
+  hardware_ffe: "class.hardware_ffe",
+};
+
 export function LocationForm({
   values,
   parentOptions,
@@ -85,6 +103,7 @@ export function LocationForm({
   onCancel?: () => void;
   submitLabel: string;
 }) {
+  const t = useT();
   const classesForZone = CLASS_SLUGS.filter(
     (c) => CLASS_ZONE[c] === values.zoneSlug,
   );
@@ -108,7 +127,7 @@ export function LocationForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Name
+        {t("common.name")}
         <input
           className={fieldClass}
           style={fieldStyle}
@@ -123,7 +142,7 @@ export function LocationForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Zone (fixed)
+        {t("locations.zone")}
         <select
           className={fieldClass}
           style={fieldStyle}
@@ -143,7 +162,7 @@ export function LocationForm({
         >
           {ZONE_SLUGS.map((slug) => (
             <option key={slug} value={slug}>
-              {ZONE_LABELS[slug]}
+              {t(ZONE_KEYS[slug])}
             </option>
           ))}
         </select>
@@ -153,7 +172,7 @@ export function LocationForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Class (fixed)
+        {t("locations.class")}
         <select
           className={fieldClass}
           style={fieldStyle}
@@ -170,7 +189,7 @@ export function LocationForm({
         >
           {classesForZone.map((slug) => (
             <option key={slug} value={slug}>
-              {CLASS_LABELS[slug]}
+              {t(CLASS_KEYS[slug])}
             </option>
           ))}
         </select>
@@ -180,14 +199,14 @@ export function LocationForm({
         className="block text-sm font-medium"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Parent location (optional)
+        {t("locations.parent")}
         <select
           className={fieldClass}
           style={fieldStyle}
           value={values.parentId}
           onChange={(e) => onChange({ ...values, parentId: e.target.value })}
         >
-          <option value="">— Direct under class —</option>
+          <option value="">{t("locations.parentNone")}</option>
           {parents.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -205,14 +224,14 @@ export function LocationForm({
           checked={values.active}
           onChange={(e) => onChange({ ...values, active: e.target.checked })}
         />
-        Active
+        {t("common.active")}
       </label>
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit">{submitLabel}</Button>
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         ) : null}
       </div>

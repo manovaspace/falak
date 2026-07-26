@@ -3,7 +3,10 @@ import { fileURLToPath } from "node:url";
 
 import type { NextConfig } from "next";
 
-const monorepoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const monorepoRoot = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
 
 // ponytail: webpack — Turbopack fails on link:/workspace packages (vercel/next.js#92060)
 const nextConfig: NextConfig = {
@@ -14,7 +17,30 @@ const nextConfig: NextConfig = {
     "@manovaspace/ui",
     "@manovaspace/tokens",
   ],
-  allowedDevOrigins: ["127.0.0.1"],
+  // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "localhost",
+    "192.168.1.121",
+    "192.168.*.*",
+    "10.*.*.*",
+    "172.16.*.*",
+    "172.17.*.*",
+    "172.18.*.*",
+    "172.19.*.*",
+    "172.20.*.*",
+    "172.21.*.*",
+    "172.22.*.*",
+    "172.23.*.*",
+    "172.24.*.*",
+    "172.25.*.*",
+    "172.26.*.*",
+    "172.27.*.*",
+    "172.28.*.*",
+    "172.29.*.*",
+    "172.30.*.*",
+    "172.31.*.*",
+  ],
   webpack(config) {
     config.module.rules.push({
       test: /\.woff2$/i,

@@ -20,7 +20,7 @@ Dev server runs on **port 16001**.
 
 ## Stack
 
-- Next.js 16 App Router (`apps/web`) — English only, no `next-intl`
+- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
 - `@fryto/ops-core` — domain ledger + localStorage (workspace package)
 - `@manovaspace/tokens` / `@manovaspace/ui` via **`link:`** to Manova design-system (switch to `^` for CI/production)
 - Biome, Tailwind 4, TypeScript, pnpm 11 · Node ≥24
@@ -43,6 +43,15 @@ PIN gate is **local demo gate only — not real security**.
 | --- | --- |
 | Manager | `1111` |
 | Staff | `2222` |
+
+### Seed profiles (Data page, manager)
+
+| Profile | Trigger |
+| --- | --- |
+| Demo story | First empty load; **Reset to demo story** |
+| QA matrix | **Reset to QA matrix** (story playlist + coverage extras) |
+
+Shared catalog for both; only the movement playlist differs (`meta.seedProfile`).
 
 Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 

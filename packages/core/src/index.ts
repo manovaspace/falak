@@ -1,3 +1,4 @@
+export * from "./domain/alerts";
 export * from "./domain/balances";
 export * from "./domain/enums";
 export * from "./domain/movements";

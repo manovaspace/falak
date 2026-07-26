@@ -28,6 +28,7 @@ const emptyState = (): OpsState => ({
   schemaVersion: OPS_SCHEMA_VERSION,
   items: [],
   locations: [],
+  locationPars: [],
   movements: [],
   meta: { seededAt: "" },
 });

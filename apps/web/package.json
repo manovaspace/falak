@@ -5,10 +5,11 @@
   "scripts": {
     "prebuild": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs && node ../../../../../manovaspace/ts/scripts/ensure-build.mjs",
     "predev": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs",
-    "dev": "next dev --port 16001 --webpack",
+    "dev": "next dev --hostname 0.0.0.0 --port 16001 --webpack",
     "build": "next build --webpack",
     "start": "next start --port 16001",
     "typecheck": "tsc --noEmit",
+    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts",
     "lint": "biome check .",
     "clean": "rm -rf .next"
   },
@@ -29,6 +30,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "tailwindcss": "^4.3.2",
+    "tsx": "^4.23.1",
     "typescript": "^6.0.3"
   }
 }

@@ -4,6 +4,7 @@ import { Button } from "@manovaspace/ui";
 import { type ReactNode, useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { useT } from "@/components/i18n/locale-provider";
 
 const fieldClass =
   "mt-1 w-full rounded-md border px-3 py-2 text-center text-2xl tracking-[0.4em] outline-none";
@@ -15,13 +16,14 @@ const fieldStyle = {
 
 export function PinGate({ children }: { children: ReactNode }) {
   const { session, ready, unlock } = useAuth();
+  const t = useT();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   if (!ready) {
     return (
       <main className="fryto-ops mx-auto flex min-h-dvh w-full max-w-lg items-center px-4">
-        <p style={{ color: "var(--fryto-steel)" }}>Loading…</p>
+        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
       </main>
     );
   }
@@ -36,24 +38,23 @@ export function PinGate({ children }: { children: ReactNode }) {
         className="text-sm font-semibold tracking-wide uppercase"
         style={{ color: "var(--fryto-anabi)" }}
       >
-        Fryto Ops
+        {t("pin.brand")}
       </p>
       <h1
         className="mt-2 text-3xl font-bold"
         style={{ color: "var(--fryto-charcoal)" }}
       >
-        Enter PIN
+        {t("pin.title")}
       </h1>
       <p className="mt-2 text-sm" style={{ color: "var(--fryto-steel)" }}>
-        Local demo gate only — not real security. Manager <code>1111</code>,
-        Staff <code>2222</code>.
+        {t("pin.hint")}
       </p>
       <form
         className="mt-8 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!unlock(pin)) {
-            setError("Wrong PIN");
+            setError(t("pin.wrong"));
             setPin("");
             return;
           }
@@ -64,7 +65,7 @@ export function PinGate({ children }: { children: ReactNode }) {
           className="block text-sm font-medium"
           style={{ color: "var(--fryto-charcoal)" }}
         >
-          PIN
+          {t("pin.label")}
           <input
             className={fieldClass}
             style={fieldStyle}
@@ -89,7 +90,7 @@ export function PinGate({ children }: { children: ReactNode }) {
           </p>
         ) : null}
         <Button type="submit" className="w-full">
-          Unlock
+          {t("pin.unlock")}
         </Button>
       </form>
     </main>

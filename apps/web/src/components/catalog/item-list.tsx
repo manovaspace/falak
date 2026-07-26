@@ -1,9 +1,32 @@
 "use client";
 
-import type { Item } from "@fryto/ops-core";
-
-import { CATEGORY_LABELS } from "@fryto/ops-core";
+import type { CategorySlug, Item } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
+import { ItemThumb } from "@/components/catalog/item-thumb";
+import { TomanAmount } from "@/components/currency";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
+import { displayItemName, type MessageKey, UNIT_KEYS } from "@/i18n";
+
+const CATEGORY_KEYS: Record<CategorySlug, MessageKey> = {
+  protein: "category.protein",
+  seafood: "category.seafood",
+  dairy_eggs: "category.dairy_eggs",
+  produce: "category.produce",
+  bakery: "category.bakery",
+  dry_goods: "category.dry_goods",
+  oils_fats: "category.oils_fats",
+  sauces_condiments: "category.sauces_condiments",
+  spices: "category.spices",
+  beverages: "category.beverages",
+  disposables: "category.disposables",
+  packaging: "category.packaging",
+  cleaning_chemicals: "category.cleaning_chemicals",
+  smallwares: "category.smallwares",
+  equipment: "category.equipment",
+  uniforms: "category.uniforms",
+  office: "category.office",
+  other: "category.other",
+};
 
 export function ItemList({
   items,
@@ -14,8 +37,13 @@ export function ItemList({
   onEdit: (item: Item) => void;
   onDeactivate: (item: Item) => void;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
+
   if (items.length === 0) {
-    return <p style={{ color: "var(--fryto-steel)" }}>No items yet.</p>;
+    return (
+      <p style={{ color: "var(--fryto-steel)" }}>{t("catalog.noItems")}</p>
+    );
   }
 
   return (
@@ -26,25 +54,46 @@ export function ItemList({
           className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
           style={{ borderColor: "var(--fryto-steel)" }}
         >
-          <div>
-            <p
-              className="font-medium"
-              style={{
-                color: item.active
-                  ? "var(--fryto-charcoal)"
-                  : "var(--fryto-steel)",
-                textDecoration: item.active ? undefined : "line-through",
-              }}
-            >
-              {item.name}
-            </p>
-            <p className="text-sm" style={{ color: "var(--fryto-steel)" }}>
-              {CATEGORY_LABELS[item.categorySlug]} · {item.unit}
-              {item.unitCostIRR !== undefined
-                ? ` · ${item.unitCostIRR.toLocaleString()} IRR`
-                : ""}
-              {!item.active ? " · inactive" : ""}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <ItemThumb imageSlug={item.imageSlug} size={44} />
+            <div className="min-w-0">
+              <p
+                className="font-medium"
+                style={{
+                  color: item.active
+                    ? "var(--fryto-charcoal)"
+                    : "var(--fryto-steel)",
+                  textDecoration: item.active ? undefined : "line-through",
+                }}
+              >
+                {displayItemName(item, locale)}
+              </p>
+              <p
+                className="flex flex-wrap items-center gap-x-1 text-sm"
+                style={{ color: "var(--fryto-steel)" }}
+              >
+                <span>
+                  {t(CATEGORY_KEYS[item.categorySlug])}
+                  {" / "}
+                  {t(UNIT_KEYS[item.unit])}
+                </span>
+                {item.unitCostToman !== undefined ? (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    <TomanAmount
+                      amountToman={item.unitCostToman}
+                      size="0.9em"
+                    />
+                  </>
+                ) : null}
+                {!item.active ? (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    <span>{t("common.inactive")}</span>
+                  </>
+                ) : null}
+              </p>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button
@@ -53,7 +102,7 @@ export function ItemList({
               variant="outline"
               onClick={() => onEdit(item)}
             >
-              Edit
+              {t("common.edit")}
             </Button>
             {item.active ? (
               <Button
@@ -62,7 +111,7 @@ export function ItemList({
                 variant="outline"
                 onClick={() => onDeactivate(item)}
               >
-                Deactivate
+                {t("common.deactivate")}
               </Button>
             ) : null}
           </div>

@@ -115,6 +115,10 @@ const enMessages = {
   home: {
     signedIn: "Signed in as {label}. Phone-first inventory ledger.",
     seedStatus: "Seed status",
+    seedProfile: "Profile: {profile}",
+    profileStory: "Demo story",
+    profileQa: "QA matrix",
+    profileUnknown: "Custom / imported",
     items: "Items: {n}",
     locations: "Locations: {n}",
     movements: "Movements: {n}",
@@ -190,7 +194,7 @@ const enMessages = {
       "Canonical / English name stored on the item. Known seed ids also show localized labels from item-names.json.",
     imageSlug: "Image slug (optional)",
     imageSlugHelp:
-      "Kebab-case folder under /items/{slug}/ with hero.webp and logo.webp. Leave blank for no image. Reset + re-seed to refresh demo assets on old local data.",
+      "Kebab-case folder under /items/{slug}/ with hero.webp and logo.webp. Leave blank for no image. Reset to demo story/QA on Data to refresh seed assets on old local data.",
     housePars: "House pars (optional)",
     houseParsHelp:
       "Min = critical for total stock across locations. Warn = approaching. Leave blank for no house alert.",
@@ -242,17 +246,27 @@ const enMessages = {
   },
   data: {
     managerOnly: "Export, import, and reset are manager-only.",
-    intro: "Backup and restore OpsState JSON. Manager only.",
+    intro:
+      "Backup and restore OpsState JSON, or reset to a demo seed. Manager only.",
+    currentProfile: "Current seed: {profile}",
+    profileStory: "Demo story",
+    profileQa: "QA matrix",
+    profileUnknown: "Custom / imported",
     export: "Export JSON",
     import: "Import JSON",
-    reset: "Reset + re-seed",
+    resetStory: "Reset to demo story",
+    resetQa: "Reset to QA matrix",
     exported: "Exported JSON downloaded.",
     imported: "Import applied.",
     importFailed: "Import failed",
-    resetTitle: "Reset Ops data?",
-    resetConfirm:
-      "Reset clears all movements and restores seed items/locations (including demo image slugs).",
-    resetDone: "Reset and re-seeded.",
+    resetStoryTitle: "Reset to demo story?",
+    resetStoryConfirm:
+      "Clears the ledger and restores the shared catalog plus the short demo movement story.",
+    resetQaTitle: "Reset to QA matrix?",
+    resetQaConfirm:
+      "Clears the ledger and restores the shared catalog plus the full QA movement playlist (includes the demo story).",
+    resetStoryDone: "Reset to demo story.",
+    resetQaDone: "Reset to QA matrix.",
   },
 } as const;
 

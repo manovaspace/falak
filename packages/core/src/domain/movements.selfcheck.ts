@@ -38,6 +38,7 @@ function baseState(): OpsState {
         active: true,
       },
     ],
+    locationPars: [],
     movements: [],
     meta: { seededAt: "2026-01-01T00:00:00.000Z" },
   };
@@ -59,7 +60,7 @@ function run(): void {
 
   let bal = computeBalances(state);
   assert.equal(getBalance(bal, "item-a", "loc-from"), 10);
-  assert.equal(state.items[0]?.unitCostIRR, 100);
+  assert.equal(state.items[0]?.unitCostToman, 100);
 
   state = applyMovement(state, {
     type: "transfer",
