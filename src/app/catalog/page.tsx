@@ -1,8 +1,10 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   emptyItemForm,
   ItemForm,
@@ -21,6 +23,7 @@ function newId(): string {
 
 export default function CatalogPage() {
   const { state, ready, setState } = useOps();
+  const { canManageCatalog } = useAuth();
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ItemFormValues>(emptyItemForm);
@@ -33,6 +36,23 @@ export default function CatalogPage() {
       : state.items.filter((i) => i.active);
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [state.items, showInactive]);
+
+  if (!canManageCatalog) {
+    return (
+      <AppShell title="Catalog">
+        <p style={{ color: "var(--fryto-charcoal)" }}>
+          Staff cannot change the catalog. Ask a manager (PIN 1111).
+        </p>
+        <Link
+          href="/"
+          className="underline"
+          style={{ color: "var(--fryto-anabi)" }}
+        >
+          Back home
+        </Link>
+      </AppShell>
+    );
+  }
 
   function startCreate() {
     setEditingId(null);
@@ -55,6 +75,10 @@ export default function CatalogPage() {
   }
 
   function save() {
+    if (!canManageCatalog) {
+      setError("Staff cannot mutate catalog.");
+      return;
+    }
     const parsed = parseItemForm(form);
     if (!parsed) {
       setError("Enter a name and a valid optional cost.");
@@ -77,6 +101,7 @@ export default function CatalogPage() {
   }
 
   function deactivate(item: Item) {
+    if (!canManageCatalog) return;
     setState((prev) => ({
       ...prev,
       items: prev.items.map((it) =>
