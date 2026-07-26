@@ -1,0 +1,36 @@
+{
+  "name": "fryto-ops",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 16001 --webpack",
+    "build": "next build --webpack",
+    "start": "next start --port 16001",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "clean": "rm -rf .next"
+  },
+  "dependencies": {
+    "@manovaspace/tokens": "^0.1.2",
+    "@manovaspace/tsconfig": "^0.1.0",
+    "@manovaspace/ui": "^0.2.2",
+    "next": "16.2.10",
+    "next-themes": "^0.4.6",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "@tailwindcss/postcss": "^4.3.2",
+    "@types/node": "^26.1.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "tailwindcss": "^4.3.2",
+    "typescript": "^6.0.3"
+  },
+  "packageManager": "pnpm@11.10.0",
+  "engines": {
+    "node": ">=24"
+  }
+}
