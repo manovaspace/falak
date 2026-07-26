@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
-import { PinGate } from "@/components/auth/pin-gate";
+import { PersonaGate } from "@/components/auth/persona-gate";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { OpsChromeProvider } from "@/components/ops/ops-chrome";
 import { OpsProvider } from "@/components/ops/ops-provider";
@@ -29,11 +29,11 @@ export function PersistentProviders({
         <Toaster />
         <LocaleProvider>
           <AuthProvider>
-            <PinGate>
+            <PersonaGate>
               <OpsProvider>
                 <OpsChromeProvider>{children}</OpsChromeProvider>
               </OpsProvider>
-            </PinGate>
+            </PersonaGate>
           </AuthProvider>
         </LocaleProvider>
       </ThemeProvider>

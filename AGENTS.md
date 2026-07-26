@@ -1,6 +1,6 @@
 # fryto-ops
 
-Fryto Ops — phone-first inventory ledger (localStorage MVP). pnpm monorepo: `apps/web` + `packages/core`, following Orbit frontend product conventions.
+Fryto Ops — phone-first inventory ledger (localStorage MVP). pnpm monorepo: `apps/web` + `packages/core` + `packages/people`, following Orbit frontend product conventions.
 
 ## Commands
 
@@ -12,7 +12,7 @@ pnpm start
 pnpm typecheck
 pnpm lint
 pnpm format
-pnpm selfcheck   # @fryto/ops-core balance engine asserts
+pnpm selfcheck   # @fryto/ops-core + @fryto/ops-people asserts
 pnpm clean
 ```
 
@@ -21,7 +21,8 @@ Dev server runs on **port 16001**.
 ## Stack
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
-- `@fryto/ops-core` — domain ledger + localStorage (workspace package)
+- `@fryto/ops-core` — inventory domain + localStorage (workspace package)
+- `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
 - `@manovaspace/tokens` / `@manovaspace/ui` via **`link:`** to Manova design-system (switch to `^` for CI/production)
 - Biome, Tailwind 4, TypeScript, pnpm 11 · Node ≥24
 - `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
@@ -37,12 +38,12 @@ Dev server runs on **port 16001**.
 
 ## Access (demo only)
 
-PIN gate is **local demo gate only — not real security**.
+Persona picker on login is **local demo gate only — not real security**.
 
-| Role | PIN |
+| Role | How |
 | --- | --- |
-| Manager | `1111` |
-| Staff | `2222` |
+| Manager | Choose **Alireza Jafartash (Manager)** |
+| Staff | Choose any other named persona |
 
 ### Seed profiles (Data page, manager)
 
@@ -61,7 +62,8 @@ Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) 
 | --- | --- |
 | Ops overview | `handbook/docs/clients/fryto/products/ops/overview.md` |
 | Ops MVP local design | `handbook/docs/clients/fryto/products/ops/design-mvp-local.md` |
-| Ops PRD | `handbook/docs/clients/fryto/prd/ops-v1-mvp.md` |
+| Ops PRD (Inventory) | `handbook/docs/clients/fryto/prd/ops-v1-mvp.md` |
+| Ops People PRD (Payroll & KPI) | `handbook/docs/clients/fryto/prd/ops-people-v1.md` |
 | Ports | `handbook/docs/clients/fryto/ports.md` |
 | Orbit frontend setup | `handbook/docs/orbit/guides/orbit-frontend-setup.md` |
 
@@ -72,6 +74,7 @@ fryto-ops/
 ├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
 │   └── src/app|components|styles
 ├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
+├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
 ├── Dockerfile          # Coolify image (npm @manovaspace/*; no link:)
 └── docker-compose.yml  # host 16001 → container 3000
 ```
@@ -83,4 +86,5 @@ fryto-ops/
 - Keep phone-first; max content width ~`max-w-lg`
 - No API routes; persist via localStorage only
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path
+- Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD)
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)

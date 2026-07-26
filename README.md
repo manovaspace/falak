@@ -19,11 +19,8 @@ pnpm install
 pnpm dev   # http://localhost:16001
 ```
 
-### Demo PINs
+### Demo login
 
-| Role | PIN |
-| --- | --- |
-| Manager | `1111` |
-| Staff | `2222` |
+Pick a **persona** from the dropdown (no PIN). Manager = Alireza Jafartash; other names are Staff.
 
-Demo path: unlock → receive → transfer → waste → balances / audit. Manager: **Data** for export/import/reset.
+Demo path: continue → receive → transfer → waste → balances / audit. Manager: **People** + **Data**.

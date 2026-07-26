@@ -2,6 +2,7 @@ export * from "./domain/alerts";
 export * from "./domain/balances";
 export * from "./domain/enums";
 export * from "./domain/movements";
+export * from "./domain/personas";
 export * from "./domain/session";
 export * from "./domain/types";
 export * from "./storage/backup";

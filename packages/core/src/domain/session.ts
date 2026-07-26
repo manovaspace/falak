@@ -1,10 +1,12 @@
 import type { SessionRole } from "./enums";
+import type { DemoPersona } from "./personas";
 
 const SESSION_KEY = "fryto-ops:session";
 
 export interface OpsSession {
   role: SessionRole;
   label: string;
+  personaId?: string;
 }
 
 export function roleLabel(role: SessionRole): string {
@@ -20,14 +22,26 @@ export function loadSession(): OpsSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<OpsSession>;
     if (parsed.role !== "manager" && parsed.role !== "staff") return null;
-    return { role: parsed.role, label: roleLabel(parsed.role) };
+    const label =
+      typeof parsed.label === "string" && parsed.label.trim()
+        ? parsed.label
+        : roleLabel(parsed.role);
+    const session: OpsSession = { role: parsed.role, label };
+    if (typeof parsed.personaId === "string" && parsed.personaId) {
+      session.personaId = parsed.personaId;
+    }
+    return session;
   } catch {
     return null;
   }
 }
 
-export function saveSession(role: SessionRole): OpsSession {
-  const session: OpsSession = { role, label: roleLabel(role) };
+export function saveSession(persona: DemoPersona): OpsSession {
+  const session: OpsSession = {
+    role: persona.role,
+    label: persona.name,
+    personaId: persona.id,
+  };
   if (typeof window !== "undefined" && window.sessionStorage) {
     window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
@@ -40,7 +54,7 @@ export function clearSession(): void {
   }
 }
 
-/** Actor for movements before PIN gate — defaults to Manager. */
+/** Actor for movements before login gate — defaults to Manager. */
 export function currentActor(): OpsSession {
   return loadSession() ?? { role: "manager", label: "Manager" };
 }

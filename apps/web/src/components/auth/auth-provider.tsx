@@ -1,8 +1,8 @@
 "use client";
 
-import type { SessionRole } from "@fryto/ops-core";
 import {
   clearSession,
+  findPersona,
   loadSession,
   type OpsSession,
   saveSession,
@@ -17,18 +17,13 @@ import {
   useState,
 } from "react";
 
-/** Demo-only PINs — not real security. */
-export const DEMO_PINS: Record<string, SessionRole> = {
-  "1111": "manager",
-  "2222": "staff",
-};
-
 interface AuthContextValue {
   session: OpsSession | null;
   ready: boolean;
-  unlock: (pin: string) => boolean;
+  unlockPersona: (personaId: string) => boolean;
   lock: () => void;
   canManageCatalog: boolean;
+  canManagePeople: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -42,10 +37,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
-  const unlock = useCallback((pin: string) => {
-    const role = DEMO_PINS[pin.trim()];
-    if (!role) return false;
-    setSession(saveSession(role));
+  const unlockPersona = useCallback((personaId: string) => {
+    const persona = findPersona(personaId);
+    if (!persona) return false;
+    setSession(saveSession(persona));
     return true;
   }, []);
 
@@ -54,15 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, []);
 
+  const isManager = session?.role === "manager";
   const value = useMemo(
     () => ({
       session,
       ready,
-      unlock,
+      unlockPersona,
       lock,
-      canManageCatalog: session?.role === "manager",
+      canManageCatalog: isManager,
+      canManagePeople: isManager,
     }),
-    [session, ready, unlock, lock],
+    [session, ready, unlockPersona, lock, isManager],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
