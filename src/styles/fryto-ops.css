@@ -1,0 +1,18 @@
+/* Fryto Ops brand system
+ * White field · anabi red · charcoal type · steel accents
+ */
+:root {
+  --fryto-white: #ffffff;
+  --fryto-anabi: #b82132;
+  --fryto-charcoal: #1a1a1a;
+  --fryto-steel: #9aa1a8;
+
+  --fryto-font: Estedad, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.fryto-ops {
+  background: var(--fryto-white);
+  color: var(--fryto-charcoal);
+  font-family: var(--fryto-font);
+  -webkit-font-smoothing: antialiased;
+}

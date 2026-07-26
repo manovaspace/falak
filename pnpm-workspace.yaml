@@ -1,0 +1,8 @@
+allowBuilds:
+  sharp: true
+  "@swc/core": true
+  "@parcel/watcher": true
+minimumReleaseAgeExclude:
+  - '@manovaspace/tsconfig@0.1.0'
+  - '@manovaspace/tokens@0.1.2'
+  - '@manovaspace/ui@0.2.2'
