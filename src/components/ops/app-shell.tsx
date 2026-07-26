@@ -19,6 +19,7 @@ const NAV: NavItem[] = [
   { href: "/movements/issue", label: "Issue" },
   { href: "/balances", label: "Balances" },
   { href: "/audit", label: "Audit" },
+  { href: "/data", label: "Data", managerOnly: true },
 ];
 
 export function AppShell({
