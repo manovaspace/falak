@@ -20,6 +20,9 @@ importers:
       '@fryto/ops-core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@fryto/ops-people':
+        specifier: workspace:*
+        version: link:../../packages/people
       '@manovaspace/tokens':
         specifier: link:../../../../../manovaspace/design-system/packages/tokens
         version: link:../../../../../manovaspace/design-system/packages/tokens
@@ -68,6 +71,21 @@ importers:
         version: 6.0.3
 
   packages/core:
+    devDependencies:
+      '@manovaspace/tsconfig':
+        specifier: ^0.1.0
+        version: 0.1.2
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.1.1
+      tsx:
+        specifier: ^4.23.1
+        version: 4.23.1
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/people:
     devDependencies:
       '@manovaspace/tsconfig':
         specifier: ^0.1.0

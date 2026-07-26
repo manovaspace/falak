@@ -9,7 +9,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "selfcheck": "pnpm --filter @fryto/ops-core selfcheck && pnpm --filter @fryto/ops-web selfcheck",
+    "selfcheck": "pnpm --filter @fryto/ops-core selfcheck && pnpm --filter @fryto/ops-people selfcheck && pnpm --filter @fryto/ops-web selfcheck",
     "clean": "pnpm -r clean && rm -rf node_modules"
   },
   "devDependencies": {

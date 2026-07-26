@@ -10,7 +10,7 @@ import {
   buildSeedState,
   QA_MOVEMENT_TEMPLATES,
   STORY_MOVEMENT_TEMPLATES,
-} from "./seed";
+} from "./seed/index";
 
 const FIXED_NOW = Date.parse("2026-07-26T12:00:00.000Z");
 

@@ -1,7 +1,7 @@
 import { OPS_SCHEMA_VERSION, type OpsState } from "../domain/types";
 
 import { migrate } from "./repo";
-import { reseedQa, reseedStory } from "./seed";
+import { reseedQa, reseedStory } from "./seed/index";
 
 export function exportStateJson(state: OpsState): string {
   return JSON.stringify(state, null, 2);
