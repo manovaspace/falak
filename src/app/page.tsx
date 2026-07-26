@@ -1,31 +1,20 @@
 "use client";
 
+import Link from "next/link";
+
+import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 
 export default function HomePage() {
   const { state, ready } = useOps();
 
   return (
-    <main className="fryto-ops mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-8">
-      <header className="space-y-2">
-        <p
-          className="text-sm font-semibold tracking-wide uppercase"
-          style={{ color: "var(--fryto-anabi)" }}
-        >
-          Fryto
-        </p>
-        <h1
-          className="text-3xl font-bold tracking-tight"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
-          Fryto Ops
-        </h1>
-        <p className="text-base" style={{ color: "var(--fryto-steel)" }}>
-          Phone-first inventory ledger.
-        </p>
-      </header>
+    <AppShell title="Home">
+      <p className="text-base" style={{ color: "var(--fryto-steel)" }}>
+        Phone-first inventory ledger.
+      </p>
 
-      <section className="mt-8 space-y-2" aria-live="polite">
+      <section className="space-y-2" aria-live="polite">
         <h2
           className="text-lg font-semibold"
           style={{ color: "var(--fryto-charcoal)" }}
@@ -50,6 +39,16 @@ export default function HomePage() {
           </ul>
         )}
       </section>
-    </main>
+
+      <p className="text-sm" style={{ color: "var(--fryto-steel)" }}>
+        <Link
+          href="/catalog"
+          className="underline"
+          style={{ color: "var(--fryto-anabi)" }}
+        >
+          Open catalog
+        </Link>
+      </p>
+    </AppShell>
   );
 }
