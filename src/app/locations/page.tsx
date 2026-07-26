@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   emptyLocationForm,
   LocationForm,
@@ -21,11 +23,29 @@ function newId(): string {
 
 export default function LocationsPage() {
   const { state, ready, setState } = useOps();
+  const { canManageCatalog } = useAuth();
   const [mode, setMode] = useState<"tree" | "create" | "edit">("tree");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<LocationFormValues>(emptyLocationForm());
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
+
+  if (!canManageCatalog) {
+    return (
+      <AppShell title="Locations">
+        <p style={{ color: "var(--fryto-charcoal)" }}>
+          Staff cannot change locations. Ask a manager (PIN 1111).
+        </p>
+        <Link
+          href="/"
+          className="underline"
+          style={{ color: "var(--fryto-anabi)" }}
+        >
+          Back home
+        </Link>
+      </AppShell>
+    );
+  }
 
   function startCreate(zone: ZoneSlug, cls: ClassSlug, parentId = "") {
     setEditingId(null);
@@ -48,6 +68,10 @@ export default function LocationsPage() {
   }
 
   function save() {
+    if (!canManageCatalog) {
+      setError("Staff cannot mutate locations.");
+      return;
+    }
     const parsed = parseLocationForm(form);
     if (!parsed) {
       setError("Enter a name and a valid zone/class pair.");
@@ -74,6 +98,7 @@ export default function LocationsPage() {
   }
 
   function deactivate(loc: Location) {
+    if (!canManageCatalog) return;
     setState((prev) => ({
       ...prev,
       locations: prev.locations.map((l) =>

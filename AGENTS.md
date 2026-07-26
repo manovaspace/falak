@@ -34,6 +34,17 @@ Dev server runs on **port 16001**.
 | Structure | `#1A1A1A` | Charcoal (`--fryto-charcoal`) |
 | Material | `#9AA1A8` | Steel (`--fryto-steel`) |
 
+## Access (demo only)
+
+PIN gate is **local demo only — not real security**.
+
+| Role | PIN |
+| --- | --- |
+| Manager | `1111` |
+| Staff | `2222` |
+
+Staff cannot mutate catalog or locations.
+
 ## Docs
 
 | Topic | Path |
