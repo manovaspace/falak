@@ -8,6 +8,13 @@ const NAV = [
   { href: "/", label: "Home" },
   { href: "/catalog", label: "Catalog" },
   { href: "/locations", label: "Locations" },
+  { href: "/movements/receive", label: "Receive" },
+  { href: "/movements/transfer", label: "Transfer" },
+  { href: "/movements/waste", label: "Waste" },
+  { href: "/movements/adjust", label: "Adjust" },
+  { href: "/movements/issue", label: "Issue" },
+  { href: "/balances", label: "Balances" },
+  { href: "/audit", label: "Audit" },
 ] as const;
 
 export function AppShell({
@@ -42,7 +49,8 @@ export function AppShell({
             const active =
               item.href === "/"
                 ? pathname === "/"
-                : pathname.startsWith(item.href);
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
