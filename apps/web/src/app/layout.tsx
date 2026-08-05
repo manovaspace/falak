@@ -31,8 +31,8 @@ export default function RootLayout({
 
   return (
     <html
-      lang="en"
-      dir="ltr"
+      lang="fa"
+      dir="rtl"
       className={frytoPixel.variable}
       suppressHydrationWarning
     >

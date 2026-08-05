@@ -6,7 +6,6 @@ import {
   resetAndReseedQa,
   resetAndReseedStory,
 } from "@fryto/ops-core";
-import { resetPeopleDemo } from "@fryto/ops-people";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,13 +25,11 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
-import { usePeople } from "@/components/people/people-provider";
 
 type ResetKind = "story" | "qa" | null;
 
 export default function DataPage() {
   const { state, ready, setState, refresh } = useOps();
-  const { refresh: refreshPeople } = usePeople();
   const { canManageCatalog } = useAuth();
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -89,13 +86,6 @@ export default function DataPage() {
     setResetKind(null);
   }
 
-  function resetPeople() {
-    resetPeopleDemo();
-    refreshPeople();
-    setError(null);
-    toast({ title: t("data.resetPeopleDone"), variant: "success" });
-  }
-
   const profileLabel =
     state.meta.seedProfile === "qa"
       ? t("data.profileQa")
@@ -139,9 +129,6 @@ export default function DataPage() {
               onClick={() => setResetKind("qa")}
             >
               {t("data.resetQa")}
-            </Button>
-            <Button type="button" variant="outline" onClick={resetPeople}>
-              {t("data.resetPeople")}
             </Button>
           </div>
           <input

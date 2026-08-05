@@ -1,3 +1,4 @@
+@import url("https://cdn.jsdelivr.net/gh/rastikerdar/estedad-font@v5.0.0/dist/estedad-font-face.css");
 @import "tailwindcss";
 @import "@manovaspace/tokens/fonts.css";
 @import "@manovaspace/tokens/tokens.css";
@@ -9,11 +10,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:root {
+  --font-estedad: "Estedad", "Vazirmatn", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-estedad);
+  --anabi-red: #B82132;
+  --anabi-red-hover: #9E1B2B;
+}
+
+body,
+[dir="rtl"],
+.font-estedad {
+  font-family: var(--font-estedad);
+}
+
 @theme inline {
+  --font-estedad: var(--font-estedad);
+  --font-sans: var(--font-estedad);
+  --color-anabi: #B82132;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);

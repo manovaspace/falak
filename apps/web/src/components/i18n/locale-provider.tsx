@@ -60,7 +60,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     <LocalePreferenceProvider
       storageKey={LOCALE_STORAGE_KEY}
       locales={LOCALES}
-      defaultLocale="en"
+      defaultLocale="fa"
       rtlLocales={["fa"]}
     >
       <LocaleMessagesBridge>{children}</LocaleMessagesBridge>
