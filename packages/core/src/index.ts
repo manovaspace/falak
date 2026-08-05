@@ -9,3 +9,4 @@ export * from "./storage/backup";
 export * from "./storage/keys";
 export * from "./storage/repo";
 export * from "./storage/seed/index";
+export * from "./api/client";
