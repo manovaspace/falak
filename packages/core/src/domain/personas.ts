@@ -1,3 +1,5 @@
+import type { StaffAvatar } from "./types";
+
 export type DemoPersona = {
   id: string;
   role: "manager" | "staff";
@@ -16,6 +18,32 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   { id: "staff-pouya", role: "staff", name: "Pouya Rostami" },
 ];
 
+export const STAFF_AVATARS: StaffAvatar[] = [
+  {
+    id: "alireza",
+    name: "Alireza",
+    role: "manager",
+    title: "Manager",
+  },
+  {
+    id: "reza",
+    name: "Reza",
+    role: "chef",
+    title: "Kitchen Chef",
+  },
+  {
+    id: "sara",
+    name: "Sara",
+    role: "bar_lead",
+    title: "Bar Lead",
+  },
+];
+
 export function findPersona(id: string): DemoPersona | undefined {
   return DEMO_PERSONAS.find((p) => p.id === id);
 }
+
+export function findStaffAvatar(id: string): StaffAvatar | undefined {
+  return STAFF_AVATARS.find((s) => s.id === id);
+}
+

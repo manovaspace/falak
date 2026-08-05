@@ -9,6 +9,65 @@ import type {
   ZoneSlug,
 } from "./enums";
 
+export type StockMovementType =
+  | "INBOUND"
+  | "OUTBOUND"
+  | "WASTE"
+  | "ADJUSTMENT"
+  | "TRANSFER_IN"
+  | "TRANSFER_OUT";
+
+export interface InventoryItem {
+  id: string;
+  sku?: string;
+  name: string;
+  category_id?: string;
+  categorySlug?: CategorySlug;
+  unit: UnitSlug | string;
+  min_qty?: number;
+  warn_qty?: number;
+  unit_cost?: number;
+  unitCostToman?: number;
+  image_slug?: string;
+  active: boolean;
+  current_balance?: number;
+}
+
+export interface LocationTree {
+  id: string;
+  name: string;
+  zone_slug?: ZoneSlug | string;
+  class_slug?: ClassSlug | string;
+  parent_id: string | null;
+  path: string;
+  active: boolean;
+  children?: LocationTree[];
+}
+
+export interface StockMovement {
+  id: string;
+  type: StockMovementType;
+  item_id: string;
+  qty: number;
+  from_location_id?: string;
+  to_location_id?: string;
+  unit_price?: number;
+  line_total?: number;
+  reason_code?: WasteReasonCode | string;
+  notes?: string;
+  operator_id?: string;
+  operator_name?: string;
+  created_at: string;
+}
+
+export interface StaffAvatar {
+  id: string;
+  name: string;
+  role: string;
+  title: string;
+  avatar_url?: string;
+}
+
 export interface Item {
   id: string;
   name: string;
@@ -80,3 +139,4 @@ export interface OpsState {
 }
 
 export const OPS_SCHEMA_VERSION = 3;
+
