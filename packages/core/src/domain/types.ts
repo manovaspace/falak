@@ -138,5 +138,4 @@ export interface OpsState {
   meta: OpsMeta;
 }
 
-export const OPS_SCHEMA_VERSION = 3;
-
+export const OPS_SCHEMA_VERSION = 4;

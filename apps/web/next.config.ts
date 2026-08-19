@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
+    "ops.fryto.localhost",
+    "*.fryto.localhost",
     "127.0.0.1",
     "localhost",
     "192.168.1.121",

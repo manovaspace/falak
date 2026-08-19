@@ -7,24 +7,22 @@ import {
   resetAndReseedStory,
 } from "@fryto/ops-core";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   buttonVariants,
   cn,
-  toast,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@manovaspace/ui";
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
+import { toast } from "@/lib/toast";
 
 type ResetKind = "story" | "qa" | null;
 
@@ -151,36 +149,43 @@ export default function DataPage() {
             </p>
           ) : null}
 
-          <AlertDialog
+          <Dialog
             open={resetKind !== null}
-            onOpenChange={(open) => {
+            onOpenChange={(open: boolean) => {
               if (!open) setResetKind(null);
             }}
           >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
                   {resetKind === "qa"
                     ? t("data.resetQaTitle")
                     : t("data.resetStoryTitle")}
-                </AlertDialogTitle>
-                <AlertDialogDescription>
+                </DialogTitle>
+                <DialogDescription>
                   {resetKind === "qa"
                     ? t("data.resetQaConfirm")
                     : t("data.resetStoryConfirm")}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                <AlertDialogAction
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setResetKind(null)}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
                   className={cn(buttonVariants({ variant: "destructive" }))}
+                  type="button"
                   onClick={confirmReset}
                 >
                   {t("common.continue")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
     </AppShell>

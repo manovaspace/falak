@@ -52,5 +52,6 @@ export function localeDir(locale: Locale): "ltr" | "rtl" {
   return locale === "fa" ? "rtl" : "ltr";
 }
 
+export { CATEGORY_KEYS } from "./category-keys";
 export { displayItemName } from "./item-name";
 export { UNIT_KEYS } from "./unit-keys";

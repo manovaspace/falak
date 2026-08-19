@@ -1,24 +1,17 @@
 "use client";
 
 import { DEMO_PERSONAS } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { PersonaCard } from "@/components/auth/persona-card";
 import { useT } from "@/components/i18n/locale-provider";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
 
 export function PersonaGate({ children }: { children: ReactNode }) {
   const { session, ready, unlockPersona } = useAuth();
   const t = useT();
-  const [personaId, setPersonaId] = useState(DEMO_PERSONAS[0]?.id ?? "");
+  const leadPersona = DEMO_PERSONAS[0];
+  const otherPersonas = DEMO_PERSONAS.slice(1);
 
   if (!ready) {
     return (
@@ -49,35 +42,24 @@ export function PersonaGate({ children }: { children: ReactNode }) {
       <p className="mt-2 text-sm" style={{ color: "var(--fryto-steel)" }}>
         {t("login.hint")}
       </p>
-      <form
-        className="mt-8 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          unlockPersona(personaId);
-        }}
-      >
-        <label
-          className="block text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
-          {t("login.label")}
-          <select
-            className={fieldClass}
-            style={fieldStyle}
-            value={personaId}
-            onChange={(e) => setPersonaId(e.target.value)}
-          >
-            {DEMO_PERSONAS.map((persona) => (
-              <option key={persona.id} value={persona.id}>
-                {persona.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="submit" className="w-full">
-          {t("login.continue")}
-        </Button>
-      </form>
+      <div className="mt-8 space-y-3">
+        {leadPersona ? (
+          <PersonaCard
+            persona={leadPersona}
+            onSelect={(persona) => unlockPersona(persona.id)}
+            wide
+          />
+        ) : null}
+        <div className="grid grid-cols-2 gap-3">
+          {otherPersonas.map((persona) => (
+            <PersonaCard
+              key={persona.id}
+              persona={persona}
+              onSelect={(nextPersona) => unlockPersona(nextPersona.id)}
+            />
+          ))}
+        </div>
+      </div>
     </main>
   );
 }

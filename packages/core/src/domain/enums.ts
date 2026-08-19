@@ -138,6 +138,24 @@ export const UNIT_SLUGS = [
 
 export type UnitSlug = (typeof UNIT_SLUGS)[number];
 
+export const UNIT_LABELS_FA: Record<UnitSlug, string> = {
+  kg: "کیلوگرم",
+  g: "گرم",
+  l: "لیتر",
+  ml: "میلی‌لیتر",
+  each: "عدد",
+  pack: "بسته",
+  box: "جعبه",
+  portion: "پیاله",
+};
+
+export function formatUnitFa(unit: string): string {
+  if (unit in UNIT_LABELS_FA) {
+    return UNIT_LABELS_FA[unit as UnitSlug];
+  }
+  return unit;
+}
+
 export const MOVEMENT_TYPES = [
   "receive",
   "transfer",

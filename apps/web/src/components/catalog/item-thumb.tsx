@@ -10,7 +10,17 @@ export function ItemThumb({
   imageSlug?: string;
   size?: number;
 }) {
-  if (!imageSlug) return null;
+  if (!imageSlug) {
+    return (
+      <div
+        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800"
+        style={{ width: size, height: size }}
+        aria-hidden
+      >
+        <span className="text-lg">📦</span>
+      </div>
+    );
+  }
   return (
     <Image
       src={itemImagePath(imageSlug, "logo")}

@@ -9,8 +9,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { InventoryList } from "@/components/inventory/inventory-list";
 import {
-  StockMovementSheet,
   type StockMovementPayload,
+  StockMovementSheet,
 } from "@/components/inventory/stock-movement-sheet";
 import { StaffPickerModal } from "@/components/layout/staff-picker-modal";
 import { TopHeader } from "@/components/layout/top-header";
@@ -19,14 +19,16 @@ import { useOps } from "@/components/ops/ops-provider";
 export default function HomePage() {
   const { state, ready, setState } = useOps();
   const { session } = useAuth();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, t } = useLocale();
 
-  const [activeTab, setActiveTab] = useState<"inventory" | "audit" | "settings">(
-    "inventory"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "inventory" | "audit" | "settings"
+  >("inventory");
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [isActionSheetOpen, setIsActionSheetOpen] = useState(false);
-  const [selectedSheetItemId, setSelectedSheetItemId] = useState<string | undefined>();
+  const [selectedSheetItemId, setSelectedSheetItemId] = useState<
+    string | undefined
+  >();
 
   // Low stock summary
   const alertSummary = useMemo(() => {
@@ -51,7 +53,7 @@ export default function HomePage() {
       toLocationId: payload.toLocationId,
       source: "manual",
       actorRole: session?.role || "staff",
-      actorLabel: session?.label || "علیرضا جعفری‌تاش",
+      actorLabel: session?.label || t("audit.defaultActor"),
       createdAt: new Date().toISOString(),
     };
 
@@ -77,7 +79,9 @@ export default function HomePage() {
           {!ready ? (
             <div className="flex flex-col items-center justify-center py-20 space-y-3">
               <div className="w-8 h-8 border-4 border-[#B82132] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs text-slate-400 font-medium">در حال بارگذاری داده‌های انبار...</p>
+              <p className="text-xs text-slate-400 font-medium">
+                {t("common.loading")}
+              </p>
             </div>
           ) : (
             <>
@@ -105,15 +109,18 @@ export default function HomePage() {
                   <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
                     <h3 className="text-base font-bold flex items-center gap-2">
                       <span>⚙️</span>
-                      <span>تنظیمات سیستم (System Settings)</span>
+                      <span>{t("nav.settings")}</span>
                     </h3>
 
-                    {/* Locale Switcher (Persian RTL default / English LTR toggle) */}
                     <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-sm font-bold block">زبان برنامه (Locale)</span>
+                        <span className="text-sm font-bold block">
+                          {t("shell.localeLabel")}
+                        </span>
                         <span className="text-xs text-slate-400">
-                          {locale === "fa" ? "فارسی راست‌چین (Estedad RTL)" : "English Left-to-Right (LTR)"}
+                          {locale === "fa"
+                            ? t("shell.localeFa")
+                            : t("shell.localeEn")}
                         </span>
                       </div>
                       <button
@@ -121,16 +128,19 @@ export default function HomePage() {
                         onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
                         className="px-3.5 py-1.5 bg-[#B82132]/10 text-[#B82132] dark:bg-[#B82132]/20 font-bold text-xs rounded-xl border border-[#B82132]/30 hover:bg-[#B82132] hover:text-white transition-all"
                       >
-                        {locale === "fa" ? "تغییر به English (LTR)" : "تغییر به فارسی (RTL)"}
+                        {locale === "fa"
+                          ? t("shell.switchToEn")
+                          : t("shell.switchToFa")}
                       </button>
                     </div>
 
-                    {/* Active Staff Operator info */}
                     <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-sm font-bold block">اپراتور فعال</span>
+                        <span className="text-sm font-bold block">
+                          {t("shell.operator")}
+                        </span>
                         <span className="text-xs text-slate-400">
-                          {session?.label || "علیرضا جعفری‌تاش"}
+                          {session?.label || t("audit.defaultActor")}
                         </span>
                       </div>
                       <button
@@ -138,27 +148,34 @@ export default function HomePage() {
                         onClick={() => setIsStaffModalOpen(true)}
                         className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
                       >
-                        👥 تغییر اپراتور
+                        {t("shell.changeOperator")}
                       </button>
                     </div>
 
-                    {/* Go Fiber API Endpoint info */}
                     <div className="space-y-1 py-1">
-                      <span className="text-xs font-bold text-slate-500">آدرس API سرور Go Fiber:</span>
+                      <span className="text-xs font-bold text-slate-500">
+                        {t("shell.api")}
+                      </span>
                       <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-3 py-2 rounded-xl text-xs font-mono">
                         <span>http://localhost:16000/api/v1</span>
-                        <span className="text-emerald-500 font-bold">● آنلاین</span>
+                        <span className="text-emerald-500 font-bold">
+                          ● {t("shell.online")}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* System Metadata Info */}
                   <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-500">
-                    <p className="font-bold text-slate-800 dark:text-slate-200">اطلاعات سامانه Fryto Ops:</p>
-                    <p>• تعداد کالاهای ثبت‌شده: {state.items.length}</p>
-                    <p>• تعداد موقعیت‌های انبار (ltree): {state.locations.length}</p>
-                    <p>• کل رکورد‌های لجر: {state.movements.length}</p>
-                    <p>• نسخه طراحی UI: Next.js 16 + Estedad Font + Fryto Anabi Red (#B82132)</p>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">
+                      {t("login.brand")}
+                    </p>
+                    <p>
+                      {t("shell.stats", {
+                        items: state.items.length,
+                        locations: state.locations.length,
+                        movements: state.movements.length,
+                      })}
+                    </p>
                   </div>
                 </div>
               )}
@@ -179,7 +196,7 @@ export default function HomePage() {
             }`}
           >
             <span className="text-lg">📦</span>
-            <span>موجودی</span>
+            <span>{t("nav.balance")}</span>
           </button>
 
           {/* Central Floating Action Button (+) */}
@@ -187,7 +204,7 @@ export default function HomePage() {
             type="button"
             onClick={() => handleOpenActionSheet()}
             className="w-14 h-14 rounded-full bg-[#B82132] hover:bg-[#9E1B2B] text-white shadow-xl shadow-red-900/30 flex items-center justify-center -mt-7 border-4 border-slate-50 dark:border-slate-950 active:scale-90 hover:scale-105 transition-all z-50 group"
-            title="ثبت سریع حرکت انبار (Quick Stock Action)"
+            title={t("header.logMovement")}
           >
             <span className="text-2xl font-bold group-hover:rotate-90 transition-transform duration-200">
               +
@@ -205,7 +222,7 @@ export default function HomePage() {
             }`}
           >
             <span className="text-lg">📜</span>
-            <span>لجر انبار</span>
+            <span>{t("nav.audit")}</span>
           </button>
 
           {/* Tab 3: Settings */}
@@ -219,7 +236,7 @@ export default function HomePage() {
             }`}
           >
             <span className="text-lg">⚙️</span>
-            <span>تنظیمات</span>
+            <span>{t("nav.settings")}</span>
           </button>
         </nav>
 

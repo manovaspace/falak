@@ -1,6 +1,6 @@
 # fryto-ops
 
-Fryto Ops — phone-first inventory ledger (localStorage MVP). pnpm monorepo: `apps/web` + `packages/core` + `packages/people`, following Orbit frontend product conventions.
+Fryto Ops — phone-first inventory ledger and management system. pnpm monorepo: `apps/web` + `apps/api` + `packages/core`, following Orbit frontend product conventions.
 
 ## Commands
 
@@ -9,23 +9,28 @@ pnpm install
 pnpm dev         # http://localhost:16001 (@fryto/ops-web)
 pnpm build
 pnpm start
-pnpm typecheck
-pnpm lint
-pnpm format
-pnpm selfcheck   # @fryto/ops-core + @fryto/ops-people asserts
+pnpm typecheck   # TypeScript check across all packages
+pnpm lint        # Biome lint check
+pnpm format      # Biome format write
+pnpm selfcheck   # All core domain & web utility self-checks
 pnpm clean
+
+# Go API server (optional backend)
+cd apps/api
+go run ./cmd/server/main.go   # http://localhost:16000
+go test ./...
+go vet ./...
 ```
 
-Dev server runs on **port 16001**.
+Dev server runs on **port 16001** (web) and **port 16000** (Go API).
 
 ## Stack
 
-- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
-- `@fryto/ops-core` — inventory domain + localStorage (workspace package)
-- `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` via **`link:`** to Manova design-system (switch to `^` for CI/production)
-- Biome, Tailwind 4, TypeScript, pnpm 11 · Node ≥24
-- `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
+- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); custom i18n
+- `@fryto/ops-core` — inventory domain models, movement ledger, seed data, and sync engine
+- `apps/api` — Go Fiber v2 REST API with PostgreSQL/ltree and in-memory store
+- `@manovaspace/tokens` (0.1.2) / `@manovaspace/ui` (0.2.2) via npm semver
+- Biome, Tailwind 4, TypeScript, pnpm 11 · Node ≥24, Go ≥1.25
 
 ## Brand tokens
 
@@ -40,10 +45,10 @@ Dev server runs on **port 16001**.
 
 Persona picker on login is **local demo gate only — not real security**.
 
-| Role | How |
-| --- | --- |
-| Manager | Choose **Alireza Jafartash (Manager)** |
-| Staff | Choose any other named persona |
+| Role | Personas | Capabilities |
+| --- | --- | --- |
+| Manager | **Alireza Jafartash** | Full inventory operations, catalog management, audit logs, and data resets |
+| Staff | **Sara**, **Reza**, **Hossein**, **Leila**, **Amir**, **Maryam**, **Neda**, **Pouya** | Receive, transfer, waste, adjust, and stock count flows |
 
 ### Seed profiles (Data page, manager)
 
@@ -54,37 +59,29 @@ Persona picker on login is **local demo gate only — not real security**.
 
 Shared catalog for both; only the movement playlist differs (`meta.seedProfile`).
 
-Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
-
-## Docs
-
-| Topic | Path |
-| --- | --- |
-| Ops overview | `handbook/docs/clients/fryto/products/ops/overview.md` |
-| Ops MVP local design | `handbook/docs/clients/fryto/products/ops/design-mvp-local.md` |
-| Ops PRD (Inventory) | `handbook/docs/clients/fryto/prd/ops-v1-mvp.md` |
-| Ops People PRD (Payroll & KPI) | `handbook/docs/clients/fryto/prd/ops-people-v1.md` |
-| Ports | `handbook/docs/clients/fryto/ports.md` |
-| Orbit frontend setup | `handbook/docs/orbit/guides/orbit-frontend-setup.md` |
+Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge.
 
 ## Structure
 
 ```
 fryto-ops/
 ├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
-│   └── src/app|components|styles
-├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
-├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
-├── Dockerfile          # Coolify image (npm @manovaspace/*; no link:)
+│   └── src/app|components|i18n|lib|styles|utils
+├── apps/api/           # Go Fiber REST API & database seed CLI (port 16000)
+│   ├── cmd/server|seed
+│   └── internal/handlers|middleware|models|store
+├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage, sync
+├── scripts/            # Image asset pipeline & automation tools
+├── Dockerfile          # Standalone production container
 └── docker-compose.yml  # host 16001 → container 3000
 ```
 
 ## Do / don't
 
-- Import UI from `@manovaspace/ui` when it fits; else accessible HTML + brand vars
-- Import domain/storage from `@fryto/ops-core` — not duplicated under the app
-- Keep phone-first; max content width ~`max-w-lg`
-- No API routes; persist via localStorage only
-- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path
-- Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD)
+- Import UI from `@manovaspace/ui` when it fits; else accessible HTML + brand tokens
+- Import domain models and storage logic from `@fryto/ops-core` — do not duplicate under `apps/web`
+- Keep phone-first responsive layout; max content width ~`max-w-lg`
+- Support offline-first operation via localStorage and local domain logic
+- Use published npm semver for `@manovaspace/*` dependencies
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
+

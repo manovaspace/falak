@@ -2,17 +2,15 @@
 
 import type { ClassSlug, Location, ZoneSlug } from "@fryto/ops-core";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  Button,
   buttonVariants,
   cn,
-  toast,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,6 +26,7 @@ import {
 import { LocationTree } from "@/components/locations/location-tree";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
+import { toast } from "@/lib/toast";
 
 function newId(): string {
   return `loc-${crypto.randomUUID()}`;
@@ -188,34 +187,39 @@ export default function LocationsPage() {
         </>
       )}
 
-      <AlertDialog
+      <Dialog
         open={pendingDeactivate !== null}
-        onOpenChange={(open) => {
+        onOpenChange={(open: boolean) => {
           if (!open) setPendingDeactivate(null);
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("locations.deactivateTitle")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("locations.deactivateTitle")}</DialogTitle>
+            <DialogDescription>
               {t("locations.deactivateConfirm", {
                 name: pendingDeactivate?.name ?? "",
               })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setPendingDeactivate(null)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
               className={cn(buttonVariants({ variant: "destructive" }))}
+              type="button"
               onClick={confirmDeactivate}
             >
               {t("common.deactivate")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

@@ -26,7 +26,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     unitPrice: 280_000,
     lineTotal: 3_360_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -5 * DAY,
   },
   {
@@ -38,7 +38,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     unitPrice: 450_000,
     lineTotal: 675_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -5 * DAY + HOUR,
   },
   {
@@ -49,7 +49,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-walk-in-cooler",
     unitPrice: 42_000,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -4 * DAY,
   },
   {
@@ -60,7 +60,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 65_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -4 * DAY + 2 * HOUR,
   },
   {
@@ -71,7 +71,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 3_500,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -4 * DAY + 3 * HOUR,
   },
   {
@@ -82,7 +82,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 38_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -3 * DAY,
   },
   {
@@ -93,7 +93,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-walk-in-cooler",
     unitPrice: 4_500,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -3 * DAY + HOUR,
   },
   {
@@ -104,7 +104,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-walk-in-cooler",
     toLocationId: "loc-fry-station",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -2 * DAY,
   },
   {
@@ -115,7 +115,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-walk-in-cooler",
     toLocationId: "loc-cold-prep",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -2 * DAY + HOUR,
   },
   {
@@ -126,7 +126,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     toLocationId: "loc-fry-station",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -2 * DAY + 2 * HOUR,
   },
   {
@@ -136,7 +136,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: 2.5,
     fromLocationId: "loc-fry-station",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -1 * DAY,
   },
   {
@@ -147,7 +147,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-cold-prep",
     reasonCode: "spoiled",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -1 * DAY + 2 * HOUR,
   },
   {
@@ -158,7 +158,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     reasonCode: "damaged",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -12 * HOUR,
   },
   {
@@ -168,7 +168,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: 12,
     toLocationId: "loc-walk-in-cooler",
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -6 * HOUR,
   },
   {
@@ -180,7 +180,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     unitPrice: 320_000,
     lineTotal: 128_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -2 * HOUR,
   },
 ];
@@ -195,7 +195,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 120,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -14 * DAY,
   },
   {
@@ -206,7 +206,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 45,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -13 * DAY,
   },
   {
@@ -217,7 +217,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-pack-shelf",
     unitPrice: 85_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -13 * DAY + HOUR,
   },
   {
@@ -228,7 +228,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-tool-cage",
     unitPrice: 95_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -12 * DAY,
   },
   {
@@ -239,7 +239,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-secure-locker",
     unitPrice: 1_200_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -12 * DAY + HOUR,
   },
   {
@@ -250,7 +250,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-secure-locker",
     unitPrice: 280_000,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -11 * DAY,
   },
   {
@@ -261,7 +261,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 95_000,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -11 * DAY + HOUR,
   },
   {
@@ -271,7 +271,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: 3,
     toLocationId: "loc-tool-cage",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -10 * DAY,
   },
   {
@@ -282,7 +282,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-pack-shelf",
     unitPrice: 800,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -10 * DAY + HOUR,
   },
   {
@@ -293,7 +293,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-dry-store",
     unitPrice: 52_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -9 * DAY,
   },
   {
@@ -304,7 +304,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-pack-shelf",
     unitPrice: 18_000,
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -9 * DAY + HOUR,
   },
   {
@@ -315,7 +315,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     toLocationId: "loc-chem-shelf",
     unitPrice: 41_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -8 * DAY,
   },
   {
@@ -326,7 +326,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     reasonCode: "prep_error",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -7 * DAY,
   },
   {
@@ -337,7 +337,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     reasonCode: "other",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -7 * DAY + HOUR,
   },
   {
@@ -348,7 +348,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-walk-in-cooler",
     toLocationId: "loc-cooler-shelf-b",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -6 * DAY,
   },
   {
@@ -359,7 +359,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-cooler-shelf-b",
     toLocationId: "loc-cold-prep",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -6 * DAY + HOUR,
   },
   {
@@ -370,7 +370,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     toLocationId: "loc-expo",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -5 * DAY,
   },
   {
@@ -380,7 +380,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: 1.5,
     fromLocationId: "loc-expo",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -5 * DAY + 2 * HOUR,
   },
   {
@@ -392,7 +392,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     unitPrice: 460_000,
     lineTotal: 920_000,
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -4 * DAY,
   },
   {
@@ -403,7 +403,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     fromLocationId: "loc-dry-store",
     toLocationId: "loc-fry-station",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -3 * DAY,
   },
   {
@@ -413,7 +413,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: 0.5,
     fromLocationId: "loc-fry-station",
     actorRole: "staff",
-    actorLabel: "Staff",
+    actorLabel: "رضا (کاربر انبار)",
     createdAtOffsetMs: -1 * DAY + 4 * HOUR,
   },
   {
@@ -423,7 +423,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: -1,
     toLocationId: "loc-tool-cage",
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -5 * HOUR,
   },
   {
@@ -433,7 +433,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
     qty: -1,
     toLocationId: "loc-secure-locker",
     actorRole: "manager",
-    actorLabel: "Manager",
+    actorLabel: "علیرضا (مدیر)",
     createdAtOffsetMs: -30 * 60_000,
   },
 ];

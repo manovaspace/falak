@@ -1,3 +1,4 @@
+export * from "./api/client";
 export * from "./domain/alerts";
 export * from "./domain/balances";
 export * from "./domain/enums";
@@ -9,4 +10,3 @@ export * from "./storage/backup";
 export * from "./storage/keys";
 export * from "./storage/repo";
 export * from "./storage/seed/index";
-export * from "./api/client";

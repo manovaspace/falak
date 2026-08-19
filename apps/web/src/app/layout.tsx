@@ -5,8 +5,8 @@ import {
 } from "@manovaspace/ui/server";
 import type { Metadata } from "next";
 import { Silkscreen } from "next/font/google";
-
 import { PersistentProviders } from "@/app/persistent-providers";
+import { estedadFontClass } from "@/styles/fonts";
 
 import "./globals.css";
 
@@ -40,7 +40,7 @@ export default function RootLayout({
         <OrbitFontsHead locale="en" />
         <OrbitFontsHead locale="fa" />
       </head>
-      <body suppressHydrationWarning>
+      <body className={estedadFontClass} suppressHydrationWarning>
         <OrbitTokensHead tokens={initialTokens} />
         <PersistentProviders initialTokens={initialTokens}>
           {children}

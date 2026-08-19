@@ -13,6 +13,11 @@ import { AppShell } from "@/components/ops/app-shell";
 import { useOpsChrome } from "@/components/ops/ops-chrome";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName } from "@/i18n";
+import {
+  includesNormalizedText,
+  normalizeSearchText,
+} from "@/lib/normalize-search-text";
+import { formatLocaleNumber } from "@/utils/persianDigits";
 
 export default function BalancesPage() {
   const { state, ready } = useOps();
@@ -47,7 +52,7 @@ export default function BalancesPage() {
 
     const itemById = new Map(state.items.map((i) => [i.id, i]));
     const locName = new Map(state.locations.map((l) => [l.id, l.name]));
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(searchQuery);
     return [...bal.entries()]
       .filter(([, qty]) => qty !== 0)
       .map(([key, qty]) => {
@@ -57,9 +62,7 @@ export default function BalancesPage() {
         return {
           key,
           item: label,
-          searchHay: item
-            ? `${label} ${item.name}`.toLowerCase()
-            : itemId.toLowerCase(),
+          searchHay: item ? `${label} ${item.name}` : itemId,
           imageSlug: item?.imageSlug,
           location: locName.get(locationId) ?? locationId,
           qty,
@@ -69,7 +72,8 @@ export default function BalancesPage() {
       .filter((row) => {
         if (!q) return true;
         return (
-          row.searchHay.includes(q) || row.location.toLowerCase().includes(q)
+          includesNormalizedText(row.searchHay, q) ||
+          includesNormalizedText(row.location, q)
         );
       })
       .sort((a, b) =>
@@ -136,7 +140,7 @@ export default function BalancesPage() {
                       : "var(--fryto-charcoal)",
                 }}
               >
-                {row.qty}
+                {formatLocaleNumber(row.qty, locale)}
               </p>
             </li>
           ))}

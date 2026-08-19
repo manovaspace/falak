@@ -13,6 +13,26 @@ import {
   STORY_MOVEMENT_TEMPLATES,
 } from "./playlists";
 
+const seedImageSlugByItemId = new Map(
+  SEED_ITEMS.filter((item) => item.imageSlug).map((item) => [
+    item.id,
+    item.imageSlug!,
+  ]),
+);
+
+/** Fill catalog fields (e.g. imageSlug) from seed when missing on stored items. */
+export function backfillItemCatalogFields(state: OpsState): OpsState {
+  let changed = false;
+  const items = state.items.map((item) => {
+    if (item.imageSlug) return item;
+    const imageSlug = seedImageSlugByItemId.get(item.id);
+    if (!imageSlug) return item;
+    changed = true;
+    return { ...item, imageSlug };
+  });
+  return changed ? { ...state, items } : state;
+}
+
 function catalogState(): OpsState {
   return {
     schemaVersion: OPS_SCHEMA_VERSION,
@@ -61,6 +81,11 @@ export function ensureSeeded(): OpsState {
     Boolean(current.meta.seededAt);
 
   if (hasData) {
+    const backfilled = backfillItemCatalogFields(current);
+    if (backfilled !== current) {
+      saveState(backfilled);
+      return backfilled;
+    }
     return current;
   }
 

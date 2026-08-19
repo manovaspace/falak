@@ -1,18 +1,18 @@
 "use client";
 
-import { LocalePreferenceProvider, useLocalePreference } from "@manovaspace/ui";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
 } from "react";
 
 import {
   isLocale,
   LOCALE_STORAGE_KEY,
-  LOCALES,
   type Locale,
   type MessageKey,
   translate,
@@ -27,44 +27,56 @@ type LocaleContextValue = {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-function LocaleMessagesBridge({ children }: { children: ReactNode }) {
-  const { locale, setLocale: setPrefLocale, ready } = useLocalePreference();
+export function LocaleProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>("fa");
+  const [ready, setReady] = useState(false);
 
-  const setLocale = useCallback(
-    (next: Locale) => {
-      setPrefLocale(next);
-    },
-    [setPrefLocale],
-  );
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
+      if (stored && isLocale(stored)) {
+        setLocaleState(stored);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setReady(true);
+    }
+  }, []);
 
-  const safeLocale: Locale = isLocale(locale) ? locale : "en";
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = next;
+      document.documentElement.dir = next === "fa" ? "rtl" : "ltr";
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+      document.documentElement.dir = locale === "fa" ? "rtl" : "ltr";
+    }
+  }, [locale]);
 
   const t = useCallback(
     (key: MessageKey, vars?: Record<string, string | number>) =>
-      translate(safeLocale, key, vars),
-    [safeLocale],
+      translate(locale, key, vars),
+    [locale],
   );
 
   const value = useMemo(
-    () => ({ locale: safeLocale, setLocale, t, ready }),
-    [safeLocale, setLocale, t, ready],
+    () => ({ locale, setLocale, t, ready }),
+    [locale, setLocale, t, ready],
   );
 
   return (
     <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
-  );
-}
-
-export function LocaleProvider({ children }: { children: ReactNode }) {
-  return (
-    <LocalePreferenceProvider
-      storageKey={LOCALE_STORAGE_KEY}
-      locales={LOCALES}
-      defaultLocale="fa"
-      rtlLocales={["fa"]}
-    >
-      <LocaleMessagesBridge>{children}</LocaleMessagesBridge>
-    </LocalePreferenceProvider>
   );
 }
 

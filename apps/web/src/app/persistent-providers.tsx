@@ -1,12 +1,7 @@
 "use client";
 
 import type { OrbitTokensRaw } from "@manovaspace/tokens";
-import {
-  ThemeColorSync,
-  ThemeProvider,
-  Toaster,
-  TokenProvider,
-} from "@manovaspace/ui";
+import { ThemeColorSync, ThemeProvider, TokenProvider } from "@manovaspace/ui";
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
@@ -26,7 +21,6 @@ export function PersistentProviders({
     <TokenProvider initialTokens={initialTokens} overridePath="/theme.json">
       <ThemeProvider defaultTheme="light">
         <ThemeColorSync />
-        <Toaster />
         <LocaleProvider>
           <AuthProvider>
             <PersonaGate>

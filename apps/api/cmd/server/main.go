@@ -16,7 +16,7 @@ func main() {
 	dbURL := os.Getenv("DATABASE_URL")
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8080"
+		port = "16000"
 	}
 
 	s, err := store.NewStore(dbURL)

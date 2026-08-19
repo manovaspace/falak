@@ -3,6 +3,9 @@
 import type { Item, Location, MovementType } from "@fryto/ops-core";
 import { useState } from "react";
 
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
+
 export interface StockMovementPayload {
   type: MovementType;
   itemId: string;
@@ -26,8 +29,7 @@ type UIActionType = "INBOUND" | "OUTBOUND" | "WASTE" | "TRANSFER";
 const ACTION_TYPES: {
   key: UIActionType;
   movementType: MovementType;
-  labelFa: string;
-  labelEn: string;
+  labelKey: MessageKey;
   icon: string;
   colorClass: string;
   activeBorder: string;
@@ -36,8 +38,7 @@ const ACTION_TYPES: {
   {
     key: "INBOUND",
     movementType: "receive",
-    labelFa: "➕ ورودی (Inbound)",
-    labelEn: "Inbound",
+    labelKey: "movement.receive",
     icon: "➕",
     colorClass: "text-emerald-600 dark:text-emerald-400",
     activeBorder: "border-emerald-500 ring-2 ring-emerald-500/20",
@@ -46,8 +47,7 @@ const ACTION_TYPES: {
   {
     key: "OUTBOUND",
     movementType: "issue",
-    labelFa: "➖ خروجی آشپزخانه (Kitchen Use)",
-    labelEn: "Kitchen Use",
+    labelKey: "movement.issue",
     icon: "➖",
     colorClass: "text-blue-600 dark:text-blue-400",
     activeBorder: "border-blue-500 ring-2 ring-blue-500/20",
@@ -56,8 +56,7 @@ const ACTION_TYPES: {
   {
     key: "WASTE",
     movementType: "waste",
-    labelFa: "🗑️ ضایعات (Waste)",
-    labelEn: "Waste",
+    labelKey: "movement.waste",
     icon: "🗑️",
     colorClass: "text-amber-600 dark:text-amber-400",
     activeBorder: "border-amber-500 ring-2 ring-amber-500/20",
@@ -66,8 +65,7 @@ const ACTION_TYPES: {
   {
     key: "TRANSFER",
     movementType: "transfer",
-    labelFa: "🔄 انتقال (Transfer)",
-    labelEn: "Transfer",
+    labelKey: "movement.transfer",
     icon: "🔄",
     colorClass: "text-purple-600 dark:text-purple-400",
     activeBorder: "border-purple-500 ring-2 ring-purple-500/20",
@@ -83,9 +81,11 @@ export function StockMovementSheet({
   initialItemId,
   onSubmit,
 }: StockMovementSheetProps) {
-  const [selectedTypeKey, setSelectedTypeKey] = useState<UIActionType>("OUTBOUND");
+  const t = useT();
+  const [selectedTypeKey, setSelectedTypeKey] =
+    useState<UIActionType>("OUTBOUND");
   const [selectedItemId, setSelectedItemId] = useState<string>(
-    initialItemId ?? (items[0]?.id || "")
+    initialItemId ?? (items[0]?.id || ""),
   );
   const [qty, setQty] = useState<number>(1);
   const [fromLocId, setFromLocId] = useState<string>("");
@@ -96,6 +96,7 @@ export function StockMovementSheet({
 
   const currentAction = ACTION_TYPES.find((a) => a.key === selectedTypeKey)!;
   const selectedItem = items.find((i) => i.id === selectedItemId);
+  const currentTypeLabel = t(currentAction.labelKey);
 
   const handleStepper = (delta: number) => {
     setQty((prev) => Math.max(1, prev + delta));
@@ -114,7 +115,6 @@ export function StockMovementSheet({
       notes: notes.trim() || undefined,
     });
 
-    // Reset and close
     setNotes("");
     setQty(1);
     onClose();
@@ -124,44 +124,48 @@ export function StockMovementSheet({
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
       onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      tabIndex={-1}
       aria-modal="true"
       role="dialog"
     >
       <div
         className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl border-t border-x border-slate-200 dark:border-slate-800 p-5 space-y-5 max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom duration-300"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
-        {/* Bottom Sheet Handle */}
         <div className="flex justify-center -mt-2">
           <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
 
-        {/* Title */}
         <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <span>📋</span>
-              <span>ثبت جدید حرکت انبار (Quick Stock Action)</span>
+              <span>{t("movementSheet.title")}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              ثبت آنی و کسر/افزایش موجودی در لجر
+              {t("movementSheet.subtitle")}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            aria-label={t("common.cancel")}
           >
             ✕
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Movement Type Buttons */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              نوع جابه‌جایی / حرکت:
-            </label>
+            <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t("movementSheet.movementType")}
+            </span>
             <div className="grid grid-cols-2 gap-2">
               {ACTION_TYPES.map((action) => {
                 const isSelected = selectedTypeKey === action.key;
@@ -177,19 +181,22 @@ export function StockMovementSheet({
                     }`}
                   >
                     <span className="text-base">{action.icon}</span>
-                    <span className="truncate">{action.labelFa}</span>
+                    <span className="truncate">{t(action.labelKey)}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* SKU / Item Selection */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              انتخاب کالا (SKU Item):
+            <label
+              htmlFor="sheet-select-item"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              {t("movementSheet.selectItem")}
             </label>
             <select
+              id="sheet-select-item"
               value={selectedItemId}
               onChange={(e) => setSelectedItemId(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B82132]"
@@ -202,18 +209,20 @@ export function StockMovementSheet({
             </select>
           </div>
 
-          {/* Quantity Stepper */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                مقدار ({selectedItem?.unit || "واحد"}):
+              <label
+                htmlFor="sheet-qty-input"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                {t("movementSheet.quantity")} (
+                {selectedItem?.unit || t("movementSheet.unitFallback")})
               </label>
               <span className="text-xs font-bold text-[#B82132]">
                 {qty} {selectedItem?.unit || ""}
               </span>
             </div>
 
-            {/* Stepper Input Bar */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -223,11 +232,14 @@ export function StockMovementSheet({
                 -
               </button>
               <input
+                id="sheet-qty-input"
                 type="number"
                 min="0.1"
                 step="any"
                 value={qty}
-                onChange={(e) => setQty(Math.max(0.1, parseFloat(e.target.value) || 1))}
+                onChange={(e) =>
+                  setQty(Math.max(0.1, parseFloat(e.target.value) || 1))
+                }
                 className="flex-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-center text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B82132]"
               />
               <button
@@ -239,9 +251,10 @@ export function StockMovementSheet({
               </button>
             </div>
 
-            {/* Quick Numeric Steppers (+1, +5, +10) */}
             <div className="flex items-center gap-2 pt-1">
-              <span className="text-[11px] text-slate-400">افزایش سریع:</span>
+              <span className="text-[11px] text-slate-400">
+                {t("movementSheet.quickAdd")}:
+              </span>
               {[1, 5, 10, 25].map((step) => (
                 <button
                   key={step}
@@ -255,19 +268,22 @@ export function StockMovementSheet({
             </div>
           </div>
 
-          {/* Locations selection if needed */}
-          {locations.length > 0 && (
+          {locations.length > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-[11px] text-slate-500 dark:text-slate-400">
-                  موقعیت مبدأ (از):
+                <label
+                  htmlFor="sheet-from-loc"
+                  className="block text-[11px] text-slate-500 dark:text-slate-400"
+                >
+                  {t("movementSheet.fromLocation")}
                 </label>
                 <select
+                  id="sheet-from-loc"
                   value={fromLocId}
                   onChange={(e) => setFromLocId(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-1.5 text-xs text-slate-800 dark:text-slate-200"
                 >
-                  <option value="">انتخاب اولیه...</option>
+                  <option value="">{t("movementSheet.pickLocation")}</option>
                   {locations.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name}
@@ -276,15 +292,19 @@ export function StockMovementSheet({
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-slate-500 dark:text-slate-400">
-                  موقعیت مقصد (به):
+                <label
+                  htmlFor="sheet-to-loc"
+                  className="block text-[11px] text-slate-500 dark:text-slate-400"
+                >
+                  {t("movementSheet.toLocation")}
                 </label>
                 <select
+                  id="sheet-to-loc"
                   value={toLocId}
                   onChange={(e) => setToLocId(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-1.5 text-xs text-slate-800 dark:text-slate-200"
                 >
-                  <option value="">انتخاب اولیه...</option>
+                  <option value="">{t("movementSheet.pickLocation")}</option>
                   {locations.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name}
@@ -293,29 +313,33 @@ export function StockMovementSheet({
                 </select>
               </div>
             </div>
-          )}
+          ) : null}
 
-          {/* Notes */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              توضیحات (یادداشت شیفت):
+            <label
+              htmlFor="sheet-notes"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              {t("movementSheet.notes")}
             </label>
             <input
+              id="sheet-notes"
               type="text"
-              placeholder="مثال: ضایعات پایان شیفت شب..."
+              placeholder={t("movementSheet.notesPlaceholder")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B82132]"
             />
           </div>
 
-          {/* Primary Confirm Button in Fryto Anabi Red #B82132 */}
           <button
             type="submit"
             className="w-full py-3.5 px-4 bg-[#B82132] hover:bg-[#9E1B2B] text-white font-bold text-sm rounded-xl shadow-lg shadow-red-900/20 active:scale-98 transition-all flex items-center justify-center gap-2 mt-2"
           >
             <span>✓</span>
-            <span>تأیید و ثبت حرکت انبار ({currentAction.labelFa})</span>
+            <span>
+              {t("movementSheet.confirm", { type: currentTypeLabel })}
+            </span>
           </button>
         </form>
       </div>

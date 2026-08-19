@@ -3,20 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "prebuild": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs && node ../../../../../manovaspace/ts/scripts/ensure-build.mjs",
-    "predev": "node ../../../../../manovaspace/design-system/scripts/ensure-build.mjs",
     "dev": "next dev --hostname 0.0.0.0 --port 16001 --webpack",
     "build": "next build --webpack",
     "start": "next start --port 16001",
     "typecheck": "tsc --noEmit",
-    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts",
+    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts && tsx src/lib/normalize-search-text.selfcheck.ts && tsx src/components/ops/nav-tabs.back.selfcheck.ts",
     "lint": "biome check .",
     "clean": "rm -rf .next"
   },
   "dependencies": {
     "@fryto/ops-core": "workspace:*",
-    "@manovaspace/tokens": "link:../../../../../manovaspace/design-system/packages/tokens",
-    "@manovaspace/ui": "link:../../../../../manovaspace/design-system/packages/ui",
+    "@manovaspace/tokens": "0.1.2",
+    "@manovaspace/ui": "0.2.2",
     "next": "16.2.10",
     "next-themes": "^0.4.6",
     "react": "^19.2.7",

@@ -33,7 +33,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setSession(loadSession());
+    let s = loadSession();
+    if (!s) {
+      const defaultPersona = findPersona("mgr-alireza");
+      if (defaultPersona) {
+        s = saveSession(defaultPersona);
+      }
+    }
+    setSession(s);
     setReady(true);
   }, []);
 
