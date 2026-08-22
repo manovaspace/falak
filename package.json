@@ -3,21 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "pnpm --filter @fryto/ops-web dev",
-    "build": "pnpm --filter @fryto/ops-web build",
-    "start": "pnpm --filter @fryto/ops-web start",
-    "typecheck": "pnpm -r typecheck",
+    "dev": "bun --filter @fryto/ops-web dev",
+    "build": "bun --filter @fryto/ops-web build",
+    "start": "bun --filter @fryto/ops-web start",
+    "typecheck": "bun --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "selfcheck": "pnpm -r selfcheck",
-    "clean": "pnpm -r clean && rm -rf node_modules"
+    "selfcheck": "bun --filter '*' selfcheck",
+    "clean": "bun --filter '*' clean && rm -rf node_modules"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
     "typescript": "^6.0.3"
   },
-  "packageManager": "pnpm@11.10.0",
+  "packageManager": "bun@1.3.14",
   "engines": {
     "node": ">=24"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

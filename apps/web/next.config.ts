@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
     "@manovaspace/ui",
     "@manovaspace/tokens",
   ],
+  experimental: {
+    optimizePackageImports: ["@manovaspace/ui", "@manovaspace/tokens"],
+  },
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
     "ops.fryto.localhost",

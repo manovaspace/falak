@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/store"
+	"git.dev.manova.space/manova/fryto-ops-api/internal/store"
 )
 
 func main() {
