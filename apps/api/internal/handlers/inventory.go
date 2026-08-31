@@ -4,8 +4,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/models"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/store"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/store"
 )
 
 type InventoryHandler struct {

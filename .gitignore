@@ -7,4 +7,3 @@ next-env.d.ts
 .vercel
 .env*
 .venv-img
-.superpowers

@@ -1,4 +1,4 @@
-# Coolify: Docker Compose resource → host port 16001 (ADR-006 fryto block)
+# Host port 16001 (ADR-006 fryto block)
 services:
   web:
     build: .

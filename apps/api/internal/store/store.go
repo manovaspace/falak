@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 )
 
 type Store struct {

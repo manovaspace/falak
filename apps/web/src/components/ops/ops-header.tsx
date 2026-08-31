@@ -1,6 +1,14 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import {
+  ArrowLeftIcon,
+  Button,
+  FunnelIcon,
+  iconProps,
+  MagnifyingGlassIcon,
+  MobileTopBar,
+  PlusIcon,
+} from "@manovaspace/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,73 +18,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useT } from "@/components/i18n/locale-provider";
 import { resolveBackNav, resolveNavTab } from "@/components/ops/nav-tabs";
 import { useOpsChrome } from "@/components/ops/ops-chrome";
-
-function ArrowLeftIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m12 19-7-7 7-7" />
-      <path d="M19 12H5" />
-    </svg>
-  );
-}
-
-function PlusIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </svg>
-  );
-}
-
-function SearchIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
-}
-
-function FilterIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-    </svg>
-  );
-}
 
 const MOVEMENT_OPTIONS = [
   { href: "/movements/receive", typeKey: "movement.receive" as const },
@@ -114,7 +55,9 @@ function BackLink({ href }: { href: string }) {
   return (
     <Button asChild variant="ghost" size="icon" className="text-foreground">
       <Link href={href} aria-label={t("header.back")}>
-        <ArrowLeftIcon className="size-5 rtl:rotate-180" />
+        <ArrowLeftIcon
+          {...iconProps({ size: "md", className: "rtl:rotate-180" })}
+        />
       </Link>
     </Button>
   );
@@ -189,7 +132,7 @@ function MovePlusMenu() {
         pressed={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <PlusIcon className="size-5" />
+        <PlusIcon {...iconProps({ size: "md" })} />
       </IconButton>
       {open ? (
         <div
@@ -227,7 +170,7 @@ function HeaderRight({ tabId }: { tabId: string }) {
           pressed={searchOpen}
           onClick={toggleSearch}
         >
-          <SearchIcon className="size-5" />
+          <MagnifyingGlassIcon {...iconProps({ size: "md" })} />
         </IconButton>
       );
     case "move":
@@ -239,7 +182,7 @@ function HeaderRight({ tabId }: { tabId: string }) {
           pressed={filtersOpen}
           onClick={toggleFilters}
         >
-          <FilterIcon className="size-5" />
+          <FunnelIcon {...iconProps({ size: "md" })} />
         </IconButton>
       );
     default:
@@ -257,33 +200,28 @@ export function OpsHeader() {
   const title = back ? t(back.titleKey) : t(tab.labelKey);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 mx-auto flex w-full max-w-lg flex-col border-b border-border bg-background/95 backdrop-blur-md text-foreground">
-      <div className="flex h-14 items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          {back ? <BackLink href={back.href} /> : <Mark />}
-        </div>
-        <h1 className="text-base font-bold truncate max-w-[200px] text-center">
-          {title}
-        </h1>
-        <div className="flex items-center justify-end">
-          <HeaderRight tabId={tab.id} />
-        </div>
-      </div>
-      {showSearchField ? (
-        <div className="border-t border-border px-4 py-2">
-          <label className="sr-only" htmlFor="ops-balance-search">
-            {t("header.searchBalances")}
-          </label>
-          <input
-            id="ops-balance-search"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("header.searchPlaceholder")}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          />
-        </div>
-      ) : null}
-    </header>
+    <MobileTopBar
+      className="border-border bg-background text-foreground"
+      start={back ? <BackLink href={back.href} /> : <Mark />}
+      title={title}
+      end={<HeaderRight tabId={tab.id} />}
+      below={
+        showSearchField ? (
+          <>
+            <label className="sr-only" htmlFor="ops-balance-search">
+              {t("header.searchBalances")}
+            </label>
+            <input
+              id="ops-balance-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("header.searchPlaceholder")}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+          </>
+        ) : undefined
+      }
+    />
   );
 }

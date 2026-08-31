@@ -8,12 +8,11 @@ import {
   WASTE_REASON_CODES,
   type WasteReasonCode,
 } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
+import { Button, toast } from "@manovaspace/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
-import { toast } from "@/lib/toast";
 
 const fieldClass =
   "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";

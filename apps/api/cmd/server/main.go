@@ -7,9 +7,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/logger"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/handlers"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/middleware"
-	"git.dev.manova.space/manova/fryto-ops-api/internal/store"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/handlers"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/store"
 )
 
 func main() {
@@ -27,7 +27,6 @@ func main() {
 	app := fiber.New(fiber.Config{
 		ErrorHandler: middleware.ErrorHandler,
 		AppName:      "Fryto Ops API v1.0",
-		BodyLimit:    4 * 1024 * 1024, // 4MB maximum payload size
 	})
 
 	app.Use(logger.New())

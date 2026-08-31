@@ -55,15 +55,14 @@ const MOVEMENT_LABEL_KEYS = {
   adjust: "movement.adjust",
 } as const;
 
-export function AuditTimeline({
-  movements,
-  items,
-  locations,
-}: AuditTimelineProps) {
+export function AuditTimeline({ movements, items, locations }: AuditTimelineProps) {
   const { t, locale } = useLocale();
   const [filterQuery, setFilterQuery] = useState("");
 
-  const itemsMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const itemsMap = useMemo(
+    () => new Map(items.map((i) => [i.id, i])),
+    [items],
+  );
   const locsMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
     [locations],
@@ -71,8 +70,7 @@ export function AuditTimeline({
 
   const sortedMovements = useMemo(() => {
     return [...movements].sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [movements]);
 
@@ -186,9 +184,7 @@ export function AuditTimeline({
                       </span>
                       {fromLoc || toLoc ? (
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {fromLoc
-                            ? t("audit.from", { name: fromLoc.name })
-                            : ""}
+                          {fromLoc ? t("audit.from", { name: fromLoc.name }) : ""}
                           {fromLoc && toLoc ? " · " : ""}
                           {toLoc ? t("audit.to", { name: toLoc.name }) : ""}
                         </p>
