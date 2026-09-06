@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@fryto/ops-core": "workspace:*",
-    "@manovaspace/tokens": "link:../../../../../manovaspace/design-system/packages/tokens",
-    "@manovaspace/ui": "link:../../../../../manovaspace/design-system/packages/ui",
+    "@manovaspace/tokens": "^0.1.3",
+    "@manovaspace/ui": "^0.3.0",
     "next": "16.2.10",
     "next-themes": "^0.4.6",
     "react": "^19.2.7",
