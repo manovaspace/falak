@@ -8,14 +8,22 @@ import {
   WASTE_REASON_CODES,
   type WasteReasonCode,
 } from "@fryto/ops-core";
-import { Button, toast } from "@manovaspace/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  toast,
+} from "@manovaspace/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
 
-const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";
 const fieldStyle = {
   borderColor: "var(--fryto-steel)",
   color: "var(--fryto-charcoal)",
@@ -121,9 +129,10 @@ export function MovementForm({
       toast({ title: t("move.saved"), variant: "success" });
       onSuccess?.();
     } catch (err) {
-      setError(
-        err instanceof MovementError ? err.message : t("move.saveFailed"),
-      );
+      const message =
+        err instanceof MovementError ? err.message : t("move.saveFailed");
+      setError(message);
+      toast({ title: message, variant: "destructive" });
     }
   }
 
@@ -135,33 +144,32 @@ export function MovementForm({
         submit();
       }}
     >
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
-        {t("move.item")}
-        <select
-          className={fieldClass}
-          style={fieldStyle}
-          value={itemId}
-          onChange={(e) => setItemId(e.target.value)}
-          required
-        >
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {displayItemName(i, locale)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="space-y-1">
+        <Label htmlFor="movement-item">{t("move.item")}</Label>
+        <Select value={itemId} onValueChange={setItemId}>
+          <SelectTrigger
+            id="movement-item"
+            className="w-full"
+            style={fieldStyle}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((i) => (
+              <SelectItem key={i.id} value={i.id}>
+                {displayItemName(i, locale)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
-        {type === "adjust" ? t("move.quantitySigned") : t("move.quantity")}
-        <input
-          className={fieldClass}
+      <div className="space-y-1">
+        <Label htmlFor="movement-quantity">
+          {type === "adjust" ? t("move.quantitySigned") : t("move.quantity")}
+        </Label>
+        <Input
+          id="movement-quantity"
           style={fieldStyle}
           type="number"
           step="any"
@@ -169,61 +177,60 @@ export function MovementForm({
           onChange={(e) => setQty(e.target.value)}
           required
         />
-      </label>
+      </div>
 
       {type === "transfer" || type === "waste" || type === "issue" ? (
-        <label
-          className="block text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
-          {t("move.fromLocation")}
-          <select
-            className={fieldClass}
-            style={fieldStyle}
-            value={fromLocationId}
-            onChange={(e) => setFromLocationId(e.target.value)}
-            required
-          >
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="space-y-1">
+          <Label htmlFor="movement-from">{t("move.fromLocation")}</Label>
+          <Select value={fromLocationId} onValueChange={setFromLocationId}>
+            <SelectTrigger
+              id="movement-from"
+              className="w-full"
+              style={fieldStyle}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       ) : null}
 
       {type === "receive" || type === "transfer" || type === "adjust" ? (
-        <label
-          className="block text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
-          {type === "adjust" ? t("move.location") : t("move.toLocation")}
-          <select
-            className={fieldClass}
-            style={fieldStyle}
-            value={toLocationId}
-            onChange={(e) => setToLocationId(e.target.value)}
-            required
-          >
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="space-y-1">
+          <Label htmlFor="movement-to">
+            {type === "adjust" ? t("move.location") : t("move.toLocation")}
+          </Label>
+          <Select value={toLocationId} onValueChange={setToLocationId}>
+            <SelectTrigger
+              id="movement-to"
+              className="w-full"
+              style={fieldStyle}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       ) : null}
 
       {type === "receive" ? (
         <>
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
-            {t("move.unitPrice")}
-            <input
-              className={fieldClass}
+          <div className="space-y-1">
+            <Label htmlFor="movement-unit-price">{t("move.unitPrice")}</Label>
+            <Input
+              id="movement-unit-price"
               style={fieldStyle}
               type="number"
               min={0}
@@ -231,14 +238,11 @@ export function MovementForm({
               value={unitPrice}
               onChange={(e) => setUnitPrice(e.target.value)}
             />
-          </label>
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
-            {t("move.lineTotal")}
-            <input
-              className={fieldClass}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="movement-line-total">{t("move.lineTotal")}</Label>
+            <Input
+              id="movement-line-total"
               style={fieldStyle}
               type="number"
               min={0}
@@ -246,30 +250,33 @@ export function MovementForm({
               value={lineTotal}
               onChange={(e) => setLineTotal(e.target.value)}
             />
-          </label>
+          </div>
         </>
       ) : null}
 
       {type === "waste" ? (
-        <label
-          className="block text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
-          {t("move.reason")}
-          <select
-            className={fieldClass}
-            style={fieldStyle}
+        <div className="space-y-1">
+          <Label htmlFor="movement-reason">{t("move.reason")}</Label>
+          <Select
             value={reasonCode}
-            onChange={(e) => setReasonCode(e.target.value as WasteReasonCode)}
-            required
+            onValueChange={(value) => setReasonCode(value as WasteReasonCode)}
           >
-            {WASTE_REASON_CODES.map((code) => (
-              <option key={code} value={code}>
-                {t(WASTE_KEYS[code])}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger
+              id="movement-reason"
+              className="w-full"
+              style={fieldStyle}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WASTE_REASON_CODES.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {t(WASTE_KEYS[code])}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       ) : null}
 
       {error ? (

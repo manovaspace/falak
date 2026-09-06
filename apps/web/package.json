@@ -9,14 +9,14 @@
     "build": "next build --webpack",
     "start": "next start --port 16001",
     "typecheck": "tsc --noEmit",
-    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts",
+    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts && tsx src/lib/locale-tag.selfcheck.ts",
     "lint": "biome check .",
     "clean": "rm -rf .next"
   },
   "dependencies": {
     "@fryto/ops-core": "workspace:*",
-    "@manovaspace/tokens": "workspace:*",
-    "@manovaspace/ui": "workspace:*",
+    "@manovaspace/tokens": "link:../../../../../manovaspace/design-system/packages/tokens",
+    "@manovaspace/ui": "link:../../../../../manovaspace/design-system/packages/ui",
     "next": "16.2.10",
     "next-themes": "^0.4.6",
     "react": "^19.2.7",

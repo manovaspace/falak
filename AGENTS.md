@@ -82,9 +82,26 @@ fryto-ops/
 ## Do / don't
 
 - Import UI from `@manovaspace/ui` when it fits; else accessible HTML + brand vars
+- **Pilot conventions** (inventory sheet + balances readout):
+  - **Sheet** — bottom `SheetContent` for phone-first movement logging (`stock-movement-sheet.tsx`); control via `open` / `onOpenChange`
+  - **Forms** — `Button`, `Input`, `Label`, `Select` (+ `SelectTrigger` / `SelectContent` / `SelectItem`), `Textarea`; no react-hook-form in MVP
+  - **ConfirmDialog** — destructive confirms (e.g. catalog deactivate) with translated `title`, `description`, `confirmLabel`, `cancelLabel`, `variant="destructive"`
+  - **toast** — `toast({ title, variant: "success" | "destructive" })` for save/reset/import outcomes; `Toaster` in `persistent-providers.tsx`
+  - **DataValue** — locale-aware numeric readouts via `localeToBcp47(locale)` from `@/lib/locale-tag` (balances qty, sheet qty preview)
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app
 - Keep phone-first; max content width ~`max-w-lg`
 - No API routes; persist via localStorage only
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path
 - Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD)
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
+
+## Verification (UI pilot)
+
+```bash
+bun install
+bun run selfcheck          # @fryto/ops-core asserts
+bun --filter @fryto/ops-web selfcheck   # locale-tag + format-toman
+bun run typecheck
+bun run lint
+bun run build
+```

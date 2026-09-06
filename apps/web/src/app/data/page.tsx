@@ -69,7 +69,10 @@ export default function DataPage() {
       setError(null);
       toast({ title: t("data.imported"), variant: "success" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("data.importFailed"));
+      const message =
+        err instanceof Error ? err.message : t("data.importFailed");
+      setError(message);
+      toast({ title: message, variant: "destructive" });
     }
   }
 

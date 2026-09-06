@@ -1,20 +1,7 @@
 "use client";
 
 import type { Item } from "@fryto/ops-core";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
-  buttonVariants,
-  cn,
-  toast,
-} from "@manovaspace/ui";
+import { Button, ConfirmDialog, toast } from "@manovaspace/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -212,32 +199,20 @@ export default function CatalogPage() {
         </>
       )}
 
-      <AlertDialog
+      <ConfirmDialog
         open={pendingDeactivate !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDeactivate(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("catalog.deactivateTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("catalog.deactivateConfirm", {
-                name: pendingDeactivate?.name ?? "",
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className={cn(buttonVariants({ variant: "destructive" }))}
-              onClick={confirmDeactivate}
-            >
-              {t("common.deactivate")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("catalog.deactivateTitle")}
+        description={t("catalog.deactivateConfirm", {
+          name: pendingDeactivate?.name ?? "",
+        })}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("common.deactivate")}
+        variant="destructive"
+        onConfirm={confirmDeactivate}
+      />
     </AppShell>
   );
 }

@@ -6,6 +6,7 @@ import {
   computeStockAlerts,
   parseBalanceKey,
 } from "@fryto/ops-core";
+import { DataValue, EmptyState } from "@manovaspace/ui";
 import { useMemo } from "react";
 import { ItemThumb } from "@/components/catalog/item-thumb";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
@@ -13,11 +14,11 @@ import { AppShell } from "@/components/ops/app-shell";
 import { useOpsChrome } from "@/components/ops/ops-chrome";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName } from "@/i18n";
+import { localeToBcp47 } from "@/lib/locale-tag";
 import {
   includesNormalizedText,
   normalizeSearchText,
 } from "@/lib/normalize-search-text";
-import { formatLocaleNumber } from "@/utils/persianDigits";
 
 export default function BalancesPage() {
   const { state, ready } = useOps();
@@ -88,9 +89,11 @@ export default function BalancesPage() {
       {!ready ? (
         <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
       ) : rows.length === 0 ? (
-        <p style={{ color: "var(--fryto-steel)" }}>
-          {searchQuery.trim() ? t("balance.noMatch") : t("balance.empty")}
-        </p>
+        <EmptyState
+          title={searchQuery.trim() ? t("balance.noMatch") : t("balance.empty")}
+          description={t("balance.empty")}
+          className="border-[var(--fryto-steel)]"
+        />
       ) : (
         <ul className="divide-y" style={{ borderColor: "var(--fryto-steel)" }}>
           {rows.map((row) => (
@@ -131,17 +134,18 @@ export default function BalancesPage() {
                   </p>
                 </div>
               </div>
-              <p
-                className="text-lg font-semibold tabular-nums"
+              <DataValue
+                value={row.qty}
+                locale={localeToBcp47(locale)}
+                format={{ maximumFractionDigits: 10 }}
+                className="text-lg font-semibold"
                 style={{
                   color:
                     row.severity === "critical"
                       ? "var(--fryto-anabi)"
                       : "var(--fryto-charcoal)",
                 }}
-              >
-                {formatLocaleNumber(row.qty, locale)}
-              </p>
+              />
             </li>
           ))}
         </ul>
