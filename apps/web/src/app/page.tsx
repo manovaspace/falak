@@ -1,12 +1,19 @@
 "use client";
 
 import type { Movement } from "@fryto/ops-core";
-import { computeStockAlerts, summarizeAlerts } from "@fryto/ops-core";
+import {
+  applyMovement,
+  computeBalances,
+  computeStockAlerts,
+  summarizeAlerts,
+} from "@fryto/ops-core";
+import { toast } from "@manovaspace/ui";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { AuditTimeline } from "@/components/audit/audit-timeline";
 import { useAuth } from "@/components/auth/auth-provider";
-import { useLocale, useT } from "@/components/i18n/locale-provider";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { InventoryList } from "@/components/inventory/inventory-list";
 import {
   type StockMovementPayload,
@@ -15,17 +22,30 @@ import {
 import { StaffPickerModal } from "@/components/layout/staff-picker-modal";
 import { TopHeader } from "@/components/layout/top-header";
 import { useOps } from "@/components/ops/ops-provider";
+import {
+  ActionHub,
+  IntakeWizard,
+  TransferWizard,
+  UsageWizard,
+  WasteWizard,
+  type WizardActionType,
+} from "@/components/wizard";
 
 export default function HomePage() {
   const { state, ready, setState } = useOps();
   const { session } = useAuth();
   const { locale, setLocale, t } = useLocale();
 
+  const isStaffRole = session?.role !== "manager";
+
   const [activeTab, setActiveTab] = useState<
-    "inventory" | "audit" | "settings"
-  >("inventory");
+    "hub" | "inventory" | "audit" | "settings"
+  >("hub");
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [isActionSheetOpen, setIsActionSheetOpen] = useState(false);
+  const [activeWizard, setActiveWizard] = useState<WizardActionType | null>(
+    null,
+  );
   const [selectedSheetItemId, setSelectedSheetItemId] = useState<
     string | undefined
   >();
@@ -38,9 +58,34 @@ export default function HomePage() {
 
   const lowStockCount = alertSummary.critical + alertSummary.approaching;
 
+  const balances = useMemo(() => {
+    return computeBalances(state);
+  }, [state]);
+
   const handleOpenActionSheet = (itemId?: string) => {
     setSelectedSheetItemId(itemId);
     setIsActionSheetOpen(true);
+  };
+
+  const handleSelectWizardAction = (action: WizardActionType) => {
+    setActiveWizard(action);
+  };
+
+  const handleWizardSuccess = (movement: Movement) => {
+    try {
+      const next = applyMovement(state, movement);
+      setState(next);
+      setActiveWizard(null);
+      toast({
+        title: t("wizard.successRecorded"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Error saving movement",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleAddMovement = (payload: StockMovementPayload) => {
@@ -57,11 +102,25 @@ export default function HomePage() {
       createdAt: new Date().toISOString(),
     };
 
-    setState((prev) => ({
-      ...prev,
-      movements: [newMovement, ...prev.movements],
-    }));
+    try {
+      const next = applyMovement(state, newMovement);
+      setState(next);
+      setIsActionSheetOpen(false);
+      toast({
+        title: t("wizard.successRecorded"),
+        variant: "success",
+      });
+    } catch {
+      setState((prev) => ({
+        ...prev,
+        movements: [newMovement, ...prev.movements],
+      }));
+      setIsActionSheetOpen(false);
+    }
   };
+
+  const actorRole = session?.role || "staff";
+  const actorLabel = session?.label || t("audit.defaultActor");
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-estedad flex justify-center selection:bg-[#B82132] selection:text-white">
@@ -85,7 +144,67 @@ export default function HomePage() {
             </div>
           ) : (
             <>
-              {/* Tab 1: Inventory Balances */}
+              {/* Tab 1: Global Action Hub (2x2 Wizard Entry) */}
+              {activeTab === "hub" && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <ActionHub
+                    onSelectAction={handleSelectWizardAction}
+                    operatorName={actorLabel}
+                    isStaffRole={isStaffRole}
+                  />
+
+                  {/* Quick Status / Alerts teaser */}
+                  <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-500">
+                        {t("nav.balance")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("inventory")}
+                        className="text-xs font-bold text-[#B82132] hover:underline"
+                      >
+                        {t("common.all")} →
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-xs text-slate-400 block">
+                          {t("common.active")}
+                        </span>
+                        <span className="text-sm font-bold font-mono text-slate-800 dark:text-slate-200">
+                          {state.items.filter((i) => i.active).length}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-xs text-slate-400 block">
+                          {t("locations.title")}
+                        </span>
+                        <span className="text-sm font-bold font-mono text-slate-800 dark:text-slate-200">
+                          {state.locations.filter((l) => l.active).length}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-xs text-slate-400 block">
+                          {t("alerts.critical")}
+                        </span>
+                        <span
+                          className={`text-sm font-bold font-mono ${
+                            alertSummary.critical > 0
+                              ? "text-red-600 dark:text-red-400"
+                              : "text-emerald-600 dark:text-emerald-400"
+                          }`}
+                        >
+                          {alertSummary.critical}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Inventory Balances */}
               {activeTab === "inventory" && (
                 <InventoryList
                   items={state.items}
@@ -94,7 +213,7 @@ export default function HomePage() {
                 />
               )}
 
-              {/* Tab 2: Audit Ledger Timeline Stream */}
+              {/* Tab 3: Audit Ledger Timeline Stream */}
               {activeTab === "audit" && (
                 <AuditTimeline
                   movements={state.movements}
@@ -103,7 +222,7 @@ export default function HomePage() {
                 />
               )}
 
-              {/* Tab 3: Settings (Language, API, Persona info) */}
+              {/* Tab 4: Settings & Admin shortcuts */}
               {activeTab === "settings" && (
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
@@ -140,7 +259,7 @@ export default function HomePage() {
                           {t("shell.operator")}
                         </span>
                         <span className="text-xs text-slate-400">
-                          {session?.label || t("audit.defaultActor")}
+                          {actorLabel}
                         </span>
                       </div>
                       <button
@@ -152,17 +271,44 @@ export default function HomePage() {
                       </button>
                     </div>
 
-                    <div className="space-y-1 py-1">
-                      <span className="text-xs font-bold text-slate-500">
-                        {t("shell.api")}
-                      </span>
-                      <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-3 py-2 rounded-xl text-xs font-mono">
-                        <span>http://localhost:16000/api/v1</span>
-                        <span className="text-emerald-500 font-bold">
-                          ● {t("shell.online")}
+                    {/* Admin Management Links (for Manager role) */}
+                    {!isStaffRole && (
+                      <div className="pt-2 space-y-2">
+                        <span className="text-xs font-bold text-slate-400 block">
+                          {t("roles.manager")} Console
                         </span>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Link
+                            href="/locations"
+                            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold flex items-center gap-2 hover:border-[#B82132] transition-colors"
+                          >
+                            <span>📍</span>
+                            <span>{t("locations.title")}</span>
+                          </Link>
+                          <Link
+                            href="/catalog"
+                            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold flex items-center gap-2 hover:border-[#B82132] transition-colors"
+                          >
+                            <span>📑</span>
+                            <span>{t("nav.catalog")}</span>
+                          </Link>
+                          <Link
+                            href="/data"
+                            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold flex items-center gap-2 hover:border-[#B82132] transition-colors"
+                          >
+                            <span>💾</span>
+                            <span>{t("nav.data")}</span>
+                          </Link>
+                          <Link
+                            href="/alerts"
+                            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold flex items-center gap-2 hover:border-[#B82132] transition-colors"
+                          >
+                            <span>🔔</span>
+                            <span>{t("nav.alerts")}</span>
+                          </Link>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-500">
@@ -184,8 +330,22 @@ export default function HomePage() {
         </main>
 
         {/* Floating Action Button (FAB) & Bottom Tab Bar */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-around z-40 shadow-lg">
-          {/* Tab 1: Inventory */}
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-around z-40 shadow-lg">
+          {/* Tab 1: Hub */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("hub")}
+            className={`flex flex-col items-center gap-1 text-xs font-bold transition-colors ${
+              activeTab === "hub"
+                ? "text-[#B82132]"
+                : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            }`}
+          >
+            <span className="text-lg">⚡</span>
+            <span>{t("wizard.hubTitle")}</span>
+          </button>
+
+          {/* Tab 2: Inventory */}
           <button
             type="button"
             onClick={() => setActiveTab("inventory")}
@@ -202,7 +362,13 @@ export default function HomePage() {
           {/* Central Floating Action Button (+) */}
           <button
             type="button"
-            onClick={() => handleOpenActionSheet()}
+            onClick={() => {
+              if (activeTab !== "hub") {
+                setActiveTab("hub");
+              } else {
+                handleSelectWizardAction("intake");
+              }
+            }}
             className="w-14 h-14 rounded-full bg-[#B82132] hover:bg-[#9E1B2B] text-white shadow-xl shadow-red-900/30 flex items-center justify-center -mt-7 border-4 border-slate-50 dark:border-slate-950 active:scale-90 hover:scale-105 transition-all z-50 group"
             title={t("header.logMovement")}
           >
@@ -211,7 +377,7 @@ export default function HomePage() {
             </span>
           </button>
 
-          {/* Tab 2: Audit Ledger */}
+          {/* Tab 3: Audit Ledger */}
           <button
             type="button"
             onClick={() => setActiveTab("audit")}
@@ -225,7 +391,7 @@ export default function HomePage() {
             <span>{t("nav.audit")}</span>
           </button>
 
-          {/* Tab 3: Settings */}
+          {/* Tab 4: Settings */}
           <button
             type="button"
             onClick={() => setActiveTab("settings")}
@@ -247,7 +413,7 @@ export default function HomePage() {
           activeOperatorName={session?.label}
         />
 
-        {/* Stock Action Bottom Sheet Modal */}
+        {/* Stock Action Bottom Sheet Modal (legacy/fallback) */}
         <StockMovementSheet
           isOpen={isActionSheetOpen}
           onClose={() => setIsActionSheetOpen(false)}
@@ -256,6 +422,57 @@ export default function HomePage() {
           initialItemId={selectedSheetItemId}
           onSubmit={handleAddMovement}
         />
+
+        {/* Action 1: Intake Wizard */}
+        {activeWizard === "intake" && (
+          <IntakeWizard
+            items={state.items}
+            locations={state.locations}
+            actorRole={actorRole}
+            actorLabel={actorLabel}
+            onSuccess={handleWizardSuccess}
+            onClose={() => setActiveWizard(null)}
+          />
+        )}
+
+        {/* Action 2: Transfer Wizard */}
+        {activeWizard === "transfer" && (
+          <TransferWizard
+            items={state.items}
+            locations={state.locations}
+            balances={balances}
+            actorRole={actorRole}
+            actorLabel={actorLabel}
+            onSuccess={handleWizardSuccess}
+            onClose={() => setActiveWizard(null)}
+          />
+        )}
+
+        {/* Action 3: Waste Wizard */}
+        {activeWizard === "waste" && (
+          <WasteWizard
+            items={state.items}
+            locations={state.locations}
+            balances={balances}
+            actorRole={actorRole}
+            actorLabel={actorLabel}
+            onSuccess={handleWizardSuccess}
+            onClose={() => setActiveWizard(null)}
+          />
+        )}
+
+        {/* Action 4: Usage Wizard */}
+        {activeWizard === "usage" && (
+          <UsageWizard
+            items={state.items}
+            locations={state.locations}
+            balances={balances}
+            actorRole={actorRole}
+            actorLabel={actorLabel}
+            onSuccess={handleWizardSuccess}
+            onClose={() => setActiveWizard(null)}
+          />
+        )}
       </div>
     </div>
   );

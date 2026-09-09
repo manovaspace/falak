@@ -2,7 +2,7 @@
 
 import type { CategorySlug, Item, Movement } from "@fryto/ops-core";
 import { computeBalances, formatUnitFa } from "@fryto/ops-core";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ItemThumb } from "@/components/catalog/item-thumb";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
@@ -66,10 +66,13 @@ export function InventoryList({
     return Array.from(set);
   }, [items]);
 
-  const categoryLabel = (slug: string) => {
-    const key = CATEGORY_KEYS[slug as CategorySlug];
-    return key ? t(key) : slug;
-  };
+  const categoryLabel = useCallback(
+    (slug: string) => {
+      const key = CATEGORY_KEYS[slug as CategorySlug];
+      return key ? t(key) : slug;
+    },
+    [t],
+  );
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -83,7 +86,7 @@ export function InventoryList({
 
       return matchesSearch && matchesCat;
     });
-  }, [items, search, selectedCategory, t]);
+  }, [items, search, selectedCategory, categoryLabel]);
 
   return (
     <div className="space-y-3">

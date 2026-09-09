@@ -1,0 +1,437 @@
+"use client";
+
+import type {
+  Item,
+  Location,
+  Movement,
+  MovementSource,
+  SessionRole,
+  WasteReasonCode,
+} from "@fryto/ops-core";
+import {
+  DataValue,
+  DecimalInput,
+  SelectableOptionCard,
+  toLatinDigits,
+} from "@manovaspace/ui";
+import * as React from "react";
+import { useLocale } from "@/components/i18n/locale-provider";
+import { StorageBadge } from "../storage-badge";
+import { WizardContainer } from "../wizard-container";
+
+export interface WasteWizardProps {
+  items: Item[];
+  locations: Location[];
+  balances: Map<string, number>;
+  actorRole: SessionRole;
+  actorLabel: string;
+  onSuccess: (movement: Movement) => void;
+  onClose: () => void;
+}
+
+export function WasteWizard({
+  items,
+  locations,
+  balances,
+  actorRole,
+  actorLabel,
+  onSuccess,
+  onClose,
+}: WasteWizardProps) {
+  const { t, locale } = useLocale();
+
+  const [step, setStep] = React.useState(1);
+  const [selectedItemId, setSelectedItemId] = React.useState<string>("");
+  const [selectedLocationId, setSelectedLocationId] =
+    React.useState<string>("");
+  const [qty, setQty] = React.useState<string>("");
+  const [reasonCode, setReasonCode] =
+    React.useState<WasteReasonCode>("spoiled");
+  const [notes, setNotes] = React.useState<string>("");
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const selectedItem = items.find((i) => i.id === selectedItemId);
+  const selectedLocation = locations.find((l) => l.id === selectedLocationId);
+
+  // Active items
+  const activeItems = React.useMemo(() => {
+    return items.filter((item) => {
+      if (!item.active) return false;
+      if (!searchQuery.trim()) return true;
+      return item.name.toLowerCase().includes(searchQuery.toLowerCase());
+    });
+  }, [items, searchQuery]);
+
+  // Active locations
+  const activeLocations = React.useMemo(() => {
+    return locations.filter((l) => l.active);
+  }, [locations]);
+
+  // Balance at selected location
+  const locationBalance = React.useMemo(() => {
+    if (!selectedItemId || !selectedLocationId) return 0;
+    return balances.get(`${selectedItemId}:${selectedLocationId}`) ?? 0;
+  }, [selectedItemId, selectedLocationId, balances]);
+
+  // Step validation
+  const canGoNext = React.useMemo(() => {
+    if (step === 1) return Boolean(selectedItemId);
+    if (step === 2) return Boolean(selectedLocationId);
+    if (step === 3) {
+      const num = Number(toLatinDigits(qty));
+      return Number.isFinite(num) && num > 0;
+    }
+    if (step === 4) return Boolean(reasonCode);
+    if (step === 5) return true;
+    return false;
+  }, [step, selectedItemId, selectedLocationId, qty, reasonCode]);
+
+  const stepTitles = [
+    t("wizard.stepItem"),
+    t("wizard.stepLocation"),
+    t("wizard.stepQuantity"),
+    t("wizard.stepReason"),
+    t("wizard.stepReview"),
+  ];
+
+  const handleNext = () => {
+    if (step < 5) {
+      setStep((s) => s + 1);
+    } else {
+      handleCommit();
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep((s) => s - 1);
+    }
+  };
+
+  const handleCommit = () => {
+    if (!selectedItem || !selectedLocation) return;
+    setIsSubmitting(true);
+
+    const parsedQty = Number(toLatinDigits(qty));
+
+    const movement: Movement = {
+      id: `mov-${Date.now()}`,
+      type: "waste",
+      itemId: selectedItem.id,
+      qty: parsedQty,
+      fromLocationId: selectedLocation.id,
+      reasonCode,
+      source: "manual" as MovementSource,
+      actorRole,
+      actorLabel,
+      createdAt: new Date().toISOString(),
+    };
+
+    onSuccess(movement);
+  };
+
+  return (
+    <WizardContainer
+      title={t("wizard.wasteTitle")}
+      icon="🗑️"
+      currentStep={step}
+      totalSteps={5}
+      stepTitle={stepTitles[step - 1] ?? ""}
+      canGoNext={canGoNext}
+      onNext={handleNext}
+      onBack={handleBack}
+      onClose={onClose}
+      isLastStep={step === 5}
+      nextLabel={step === 5 ? t("wizard.confirmWaste") : undefined}
+      isLoading={isSubmitting}
+    >
+      {/* STEP 1: Select Wasted Item */}
+      {step === 1 && (
+        <div className="space-y-3">
+          <div className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("wizard.searchPlaceholder")}
+              className="w-full h-12 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#B82132]/30"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2 max-h-[50vh] overflow-y-auto pt-1">
+            {activeItems.map((item) => {
+              const isSelected = item.id === selectedItemId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedItemId(item.id)}
+                  className={`w-full p-3.5 rounded-2xl border text-start flex items-center justify-between transition-all ${
+                    isSelected
+                      ? "border-[#B82132] bg-[#B82132]/5 ring-2 ring-[#B82132]/20 shadow-xs"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900"
+                  }`}
+                >
+                  <div className="flex-1 min-w-0 me-3">
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {item.name}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <StorageBadge requirement={item.storageRequirement} />
+                      <span className="text-[11px] text-slate-400 font-mono">
+                        {item.unit}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold shrink-0 transition-all ${
+                      isSelected
+                        ? "bg-[#B82132] border-[#B82132] text-white"
+                        : "border-slate-300 dark:border-slate-700 text-transparent"
+                    }`}
+                  >
+                    ✓
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 2: Location Where Waste Occurred */}
+      {step === 2 && selectedItem && (
+        <div className="space-y-4">
+          <div className="p-3 bg-slate-100 dark:bg-slate-900 rounded-xl flex items-center justify-between">
+            <div>
+              <span className="text-xs text-slate-500 block">
+                {t("wizard.stepItem")}
+              </span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {selectedItem.name}
+              </span>
+            </div>
+            <StorageBadge requirement={selectedItem.storageRequirement} />
+          </div>
+
+          <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+            {t("wizard.sourceLocation")}
+          </p>
+
+          <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+            {activeLocations.map((loc) => {
+              const isSelected = loc.id === selectedLocationId;
+              const curBal = balances.get(`${selectedItem.id}:${loc.id}`) ?? 0;
+              return (
+                <button
+                  key={loc.id}
+                  type="button"
+                  onClick={() => setSelectedLocationId(loc.id)}
+                  className={`w-full p-3.5 rounded-2xl border text-start flex items-center justify-between transition-all ${
+                    isSelected
+                      ? "border-[#B82132] bg-[#B82132]/5 ring-2 ring-[#B82132]/20 shadow-xs"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900"
+                  }`}
+                >
+                  <div className="flex-1 min-w-0 me-3">
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {loc.name}
+                    </p>
+                    <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                      {loc.path || `/${loc.id}`}
+                    </p>
+                    {curBal > 0 && (
+                      <span className="text-xs font-mono font-bold text-slate-500 block mt-1">
+                        {t("wizard.inStock")}:{" "}
+                        <DataValue
+                          value={curBal}
+                          unit={selectedItem.unit}
+                          locale={locale === "fa" ? "fa-IR" : "en-US"}
+                        />
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold shrink-0 transition-all ${
+                      isSelected
+                        ? "bg-[#B82132] border-[#B82132] text-white"
+                        : "border-slate-300 dark:border-slate-700 text-transparent"
+                    }`}
+                  >
+                    ✓
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: Quantity Discarded */}
+      {step === 3 && selectedItem && (
+        <div className="space-y-4">
+          <div className="p-3 bg-slate-100 dark:bg-slate-900 rounded-xl flex items-center justify-between">
+            <div>
+              <span className="text-xs text-slate-500 block">
+                {t("wizard.stepItem")}
+              </span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {selectedItem.name}
+              </span>
+            </div>
+            <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+              {selectedItem.unit}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              {t("wizard.enterQuantity")} ({selectedItem.unit}) *
+            </span>
+            <DecimalInput
+              value={qty}
+              onValueChange={setQty}
+              unitLabel={selectedItem.unit}
+              placeholder="0.0"
+            />
+
+            {locationBalance > 0 && (
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setQty(String(locationBalance))}
+                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-bold rounded-xl border border-red-200 dark:border-red-800 font-mono"
+                >
+                  {t("wizard.transferCapAll", { max: locationBalance })}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4: Reason Code Selection (SelectableOptionCard Grid) */}
+      {step === 4 && (
+        <div className="space-y-3">
+          <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+            {t("wizard.wasteReasonTitle")}
+          </p>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            <SelectableOptionCard
+              name="wasteReason"
+              value="spoiled"
+              selected={reasonCode === "spoiled"}
+              onSelect={() => setReasonCode("spoiled")}
+              icon={<span className="text-xl">🥩</span>}
+              label={t("wizard.wasteSpoiled")}
+              description={t("wizard.wasteSpoiledDesc")}
+            />
+
+            <SelectableOptionCard
+              name="wasteReason"
+              value="damaged"
+              selected={reasonCode === "damaged"}
+              onSelect={() => setReasonCode("damaged")}
+              icon={<span className="text-xl">💥</span>}
+              label={t("wizard.wasteDamaged")}
+              description={t("wizard.wasteDamagedDesc")}
+            />
+
+            <SelectableOptionCard
+              name="wasteReason"
+              value="prep_error"
+              selected={reasonCode === "prep_error"}
+              onSelect={() => setReasonCode("prep_error")}
+              icon={<span className="text-xl">🔥</span>}
+              label={t("wizard.wastePrepError")}
+              description={t("wizard.wastePrepErrorDesc")}
+            />
+
+            <SelectableOptionCard
+              name="wasteReason"
+              value="other"
+              selected={reasonCode === "other"}
+              onSelect={() => setReasonCode("other")}
+              icon={<span className="text-xl">❓</span>}
+              label={t("wizard.wasteOther")}
+              description={t("wizard.wasteOtherDesc")}
+            />
+          </div>
+
+          {reasonCode === "other" && (
+            <div className="pt-2">
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t("wizard.notesPlaceholder")}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#B82132]/30"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* STEP 5: High-Alert Review & Confirm */}
+      {step === 5 && selectedItem && selectedLocation && (
+        <div className="space-y-4">
+          <div className="p-4 bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl border-2 border-amber-300/80 dark:border-amber-700/80 space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-amber-200 dark:border-amber-800">
+              <span className="text-xs text-amber-800 dark:text-amber-300 font-bold">
+                {t("wizard.stepItem")}
+              </span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {selectedItem.name}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between pb-3 border-b border-amber-200 dark:border-amber-800">
+              <span className="text-xs text-amber-800 dark:text-amber-300 font-bold">
+                {t("wizard.sourceLocation")}
+              </span>
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                {selectedLocation.name}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between pb-3 border-b border-amber-200 dark:border-amber-800">
+              <span className="text-xs text-amber-800 dark:text-amber-300 font-bold">
+                {t("wizard.stepQuantity")}
+              </span>
+              <div className="text-base font-bold text-red-600 dark:text-red-400">
+                -
+                <DataValue
+                  value={qty}
+                  unit={selectedItem.unit}
+                  locale={locale === "fa" ? "fa-IR" : "en-US"}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-amber-800 dark:text-amber-300 font-bold">
+                {t("wizard.stepReason")}
+              </span>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
+                {reasonCode}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </WizardContainer>
+  );
+}

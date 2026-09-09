@@ -11,9 +11,9 @@ interface TopHeaderProps {
 }
 
 export function TopHeader({
-  lowStockCount,
-  onOpenStaffPicker,
-  onOpenAlerts,
+  lowStockCount: _lowStockCount,
+  onOpenStaffPicker: _onOpenStaffPicker,
+  onOpenAlerts: _onOpenAlerts,
 }: TopHeaderProps) {
   const { session } = useAuth();
   const t = useT();
