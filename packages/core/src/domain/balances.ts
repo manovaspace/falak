@@ -29,6 +29,7 @@ export function computeBalances(state: OpsState): Map<BalanceKey, number> {
 
   for (const m of state.movements) {
     switch (m.type) {
+      case "intake":
       case "receive":
         if (m.toLocationId) add(m.itemId, m.toLocationId, m.qty);
         break;
@@ -37,6 +38,7 @@ export function computeBalances(state: OpsState): Map<BalanceKey, number> {
         if (m.toLocationId) add(m.itemId, m.toLocationId, m.qty);
         break;
       case "waste":
+      case "usage":
       case "issue":
         if (m.fromLocationId) add(m.itemId, m.fromLocationId, -m.qty);
         break;

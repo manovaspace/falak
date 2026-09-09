@@ -6,31 +6,73 @@ import {
 } from "../../domain/types";
 
 import { loadState, saveState } from "../repo";
-import { SEED_ITEMS, SEED_LOCATION_PARS, SEED_LOCATIONS } from "./catalog";
+import {
+  SEED_CATEGORIES,
+  SEED_ITEMS,
+  SEED_LOCATION_PARS,
+  SEED_LOCATIONS,
+} from "./catalog";
 import {
   QA_MOVEMENT_TEMPLATES,
   type SeedMovementTemplate,
   STORY_MOVEMENT_TEMPLATES,
 } from "./playlists";
 
-const seedImageSlugByItemId = new Map(
-  SEED_ITEMS.filter((item) => item.imageSlug).map((item) => [
-    item.id,
-    item.imageSlug!,
-  ]),
-);
+const seedItemById = new Map(SEED_ITEMS.map((item) => [item.id, item]));
 
-/** Fill catalog fields (e.g. imageSlug) from seed when missing on stored items. */
+/** Fill catalog fields (e.g. imageSlug, storageRequirement, categoryId) from seed when missing on stored items. */
 export function backfillItemCatalogFields(state: OpsState): OpsState {
   let changed = false;
   const items = state.items.map((item) => {
-    if (item.imageSlug) return item;
-    const imageSlug = seedImageSlugByItemId.get(item.id);
-    if (!imageSlug) return item;
-    changed = true;
-    return { ...item, imageSlug };
+    let next = item;
+    const seed = seedItemById.get(item.id);
+    if (!item.imageSlug && seed?.imageSlug) {
+      changed = true;
+      next = { ...next, imageSlug: seed.imageSlug };
+    }
+    if (!next.categoryId) {
+      changed = true;
+      next = {
+        ...next,
+        categoryId:
+          seed?.categoryId ??
+          (item.categorySlug ? `cat-${item.categorySlug}` : "cat-other"),
+      };
+    }
+    if (!next.storageRequirement) {
+      changed = true;
+      next = {
+        ...next,
+        storageRequirement: seed?.storageRequirement ?? "ambient",
+      };
+    }
+    return next;
   });
-  return changed ? { ...state, items } : state;
+
+  let locations = state.locations;
+  if (
+    locations.some(
+      (l) => !l.path || l.depth === undefined || l.isFacility === undefined,
+    )
+  ) {
+    changed = true;
+    locations = locations.map((l) => ({
+      ...l,
+      path: l.path ?? `/${l.id}`,
+      depth: l.depth ?? (l.parentId ? 1 : 0),
+      isFacility: l.isFacility ?? !l.parentId,
+      zoneSlug: l.zoneSlug ?? "inventory_storage",
+      classSlug: l.classSlug ?? "perishable",
+    }));
+  }
+
+  let categories = state.categories;
+  if (!categories || categories.length === 0) {
+    changed = true;
+    categories = SEED_CATEGORIES.map((c) => ({ ...c }));
+  }
+
+  return changed ? { ...state, items, locations, categories } : state;
 }
 
 function catalogState(): OpsState {
@@ -38,6 +80,7 @@ function catalogState(): OpsState {
     schemaVersion: OPS_SCHEMA_VERSION,
     items: SEED_ITEMS.map((i) => ({ ...i })),
     locations: SEED_LOCATIONS.map((l) => ({ ...l })),
+    categories: SEED_CATEGORIES.map((c) => ({ ...c })),
     locationPars: SEED_LOCATION_PARS.map((p) => ({ ...p })),
     movements: [],
     meta: { seededAt: "" },
@@ -114,6 +157,7 @@ export function reseed(): OpsState {
 }
 
 export {
+  SEED_CATEGORIES,
   SEED_ITEMS,
   SEED_LOCATION_PARS,
   SEED_LOCATIONS,

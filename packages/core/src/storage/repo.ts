@@ -1,5 +1,9 @@
+import { STORAGE_REQUIREMENTS, type StorageRequirement } from "../domain/enums";
+import { computePath } from "../domain/trees";
 import {
+  type Category,
   type Item,
+  type Location,
   type LocationPar,
   type Movement,
   OPS_SCHEMA_VERSION,
@@ -8,12 +12,14 @@ import {
 } from "../domain/types";
 
 import { STORAGE_KEY } from "./keys";
+import { SEED_CATEGORIES } from "./seed/catalog";
 
 function emptyState(): OpsState {
   return {
     schemaVersion: OPS_SCHEMA_VERSION,
     items: [],
     locations: [],
+    categories: [],
     locationPars: [],
     movements: [],
     meta: { seededAt: "" },
@@ -52,7 +58,27 @@ function asLocationPars(raw: unknown): LocationPar[] {
 
 type LegacyItem = Partial<Item> & { unitCostIRR?: number };
 
-/** v1/v2 stored money as IRR; v3 stores integer toman (÷10). */
+function inferStorageRequirement(r: Partial<Item>): StorageRequirement {
+  if (
+    r.storageRequirement &&
+    STORAGE_REQUIREMENTS.includes(r.storageRequirement as StorageRequirement)
+  ) {
+    return r.storageRequirement as StorageRequirement;
+  }
+  const slug = r.categorySlug;
+  if (slug === "protein" || slug === "seafood") return "fridge";
+  if (slug === "dairy_eggs" || slug === "produce") return "fridge";
+  return "ambient";
+}
+
+function inferCategoryId(r: Partial<Item>): string {
+  if (typeof r.categoryId === "string" && r.categoryId) return r.categoryId;
+  if (typeof r.categorySlug === "string" && r.categorySlug)
+    return `cat-${r.categorySlug}`;
+  return "cat-other";
+}
+
+/** v1/v2 stored money as IRR; v3 stores integer toman (÷10); v5 adds categoryId & storageRequirement. */
 function migrateItems(raw: unknown, fromVersion: number): Item[] {
   if (!Array.isArray(raw)) return [];
   const out: Item[] = [];
@@ -64,10 +90,13 @@ function migrateItems(raw: unknown, fromVersion: number): Item[] {
     const item: Item = {
       id: r.id,
       name: r.name,
-      categorySlug: r.categorySlug as Item["categorySlug"],
+      categoryId: inferCategoryId(r),
+      categorySlug: (r.categorySlug as Item["categorySlug"]) ?? "other",
+      storageRequirement: inferStorageRequirement(r),
       unit: r.unit as Item["unit"],
       active: Boolean(r.active),
     };
+
     if (typeof r.minQty === "number" && Number.isFinite(r.minQty)) {
       item.minQty = r.minQty;
     }
@@ -94,22 +123,112 @@ function migrateItems(raw: unknown, fromVersion: number): Item[] {
   return out;
 }
 
+function migrateLocations(raw: unknown): Location[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Location[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Partial<Location>;
+    if (typeof r.id !== "string" || typeof r.name !== "string") continue;
+    const parentId =
+      typeof r.parentId === "string" && r.parentId ? r.parentId : null;
+    const path =
+      typeof r.path === "string" && r.path
+        ? r.path
+        : computePath(parentId, r.id);
+    const depth =
+      typeof r.depth === "number" && Number.isFinite(r.depth)
+        ? r.depth
+        : parentId
+          ? 1
+          : 0;
+    const isFacility =
+      typeof r.isFacility === "boolean" ? r.isFacility : !parentId;
+
+    const loc: Location = {
+      id: r.id,
+      name: r.name,
+      parentId,
+      path,
+      depth,
+      isFacility,
+      zoneSlug: r.zoneSlug ?? "inventory_storage",
+      classSlug: r.classSlug ?? "perishable",
+      active: Boolean(r.active),
+    };
+
+    if (
+      r.storageCapability &&
+      STORAGE_REQUIREMENTS.includes(r.storageCapability as StorageRequirement)
+    ) {
+      loc.storageCapability = r.storageCapability as StorageRequirement;
+    }
+
+    out.push(loc);
+  }
+  return out;
+}
+
+function migrateCategories(raw: unknown): Category[] {
+  if (Array.isArray(raw) && raw.length > 0) {
+    const out: Category[] = [];
+    for (const row of raw) {
+      if (!row || typeof row !== "object") continue;
+      const r = row as Partial<Category>;
+      if (typeof r.id !== "string" || typeof r.name !== "string") continue;
+      const parentId =
+        typeof r.parentId === "string" && r.parentId ? r.parentId : null;
+      out.push({
+        id: r.id,
+        name: r.name,
+        parentId,
+        path:
+          typeof r.path === "string" && r.path
+            ? r.path
+            : computePath(parentId, r.id),
+        depth:
+          typeof r.depth === "number" && Number.isFinite(r.depth)
+            ? r.depth
+            : parentId
+              ? 1
+              : 0,
+        iconSlug: typeof r.iconSlug === "string" ? r.iconSlug : undefined,
+        active: Boolean(r.active),
+      });
+    }
+    if (out.length > 0) return out;
+  }
+  return SEED_CATEGORIES.map((c) => ({ ...c }));
+}
+
 function migrateMovements(raw: unknown, fromVersion: number): Movement[] {
   if (!Array.isArray(raw)) return [];
-  if (fromVersion >= 3) {
-    return raw as Movement[];
+  const out: Movement[] = [];
+  for (const m of raw) {
+    if (!m || typeof m !== "object") continue;
+    const next = { ...(m as Movement) };
+    if (fromVersion < 3) {
+      if (
+        typeof next.unitPrice === "number" &&
+        Number.isFinite(next.unitPrice)
+      ) {
+        next.unitPrice = Math.trunc(next.unitPrice / 10);
+      }
+      if (
+        typeof next.lineTotal === "number" &&
+        Number.isFinite(next.lineTotal)
+      ) {
+        next.lineTotal = Math.trunc(next.lineTotal / 10);
+      }
+    }
+    if ((next.type as string) === "receive") {
+      next.type = "intake";
+    } else if ((next.type as string) === "issue") {
+      next.type = "usage";
+    }
+    out.push(next);
   }
-  return (raw as Movement[]).map((m) => {
-    if (!m || typeof m !== "object") return m;
-    const next = { ...m };
-    if (typeof next.unitPrice === "number" && Number.isFinite(next.unitPrice)) {
-      next.unitPrice = Math.trunc(next.unitPrice / 10);
-    }
-    if (typeof next.lineTotal === "number" && Number.isFinite(next.lineTotal)) {
-      next.lineTotal = Math.trunc(next.lineTotal / 10);
-    }
-    return next;
-  });
+  return out;
 }
 
 /** Migrate stored JSON to current schema. Unknown versions reset to empty. */
@@ -120,15 +239,16 @@ export function migrate(raw: unknown): OpsState {
   const obj = raw as Partial<OpsState> & { schemaVersion?: number };
   const version = typeof obj.schemaVersion === "number" ? obj.schemaVersion : 0;
 
-  if (version !== 1 && version !== 2 && version !== OPS_SCHEMA_VERSION) {
+  if (version < 1 || version > OPS_SCHEMA_VERSION) {
     return emptyState();
   }
 
-  // v1 → v2: locationPars; v2 → v3: IRR → toman
+  // v1 → v2: locationPars; v2 → v3: IRR → toman; v4 → v5: hierarchical locs & categories, 4-action movements
   return {
     schemaVersion: OPS_SCHEMA_VERSION,
     items: migrateItems(obj.items, version),
-    locations: Array.isArray(obj.locations) ? obj.locations : [],
+    locations: migrateLocations(obj.locations),
+    categories: migrateCategories(obj.categories),
     locationPars: asLocationPars(obj.locationPars),
     movements: migrateMovements(obj.movements, version),
     meta: {

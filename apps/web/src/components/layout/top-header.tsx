@@ -1,8 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useT } from "@/components/i18n/locale-provider";
-import Image from "next/image";
 
 interface TopHeaderProps {
   lowStockCount: number;
@@ -28,13 +28,29 @@ export function TopHeader({
 
       {/* Middle: Fryto Logo and Branch Name */}
       <div className="flex flex-col items-center gap-1">
-        <Image src="/brand/fryto-mark.webp" alt="Fryto Logo" width={32} height={32} className="object-contain" priority />
-        <span className="text-xs text-slate-900 dark:text-slate-100 font-bold">{t("shell.branch")}</span>
+        <Image
+          src="/brand/fryto-mark.webp"
+          alt="Fryto Logo"
+          width={32}
+          height={32}
+          className="object-contain"
+          priority
+        />
+        <span className="text-xs text-slate-900 dark:text-slate-100 font-bold">
+          {t("shell.branch")}
+        </span>
       </div>
 
       {/* Right: Brand Logo */}
       <div className="flex items-center">
-        <Image src="/brand/fryto-mark.webp" alt="Brand Logo" width={24} height={24} className="object-contain" priority />
+        <Image
+          src="/brand/fryto-mark.webp"
+          alt="Brand Logo"
+          width={24}
+          height={24}
+          className="object-contain"
+          priority
+        />
       </div>
     </header>
   );

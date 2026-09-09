@@ -15,11 +15,23 @@ const TYPE_CONFIG: Record<
   MovementType,
   { icon: string; bg: string; text: string; sign: string }
 > = {
+  intake: {
+    icon: "📥",
+    bg: "bg-emerald-100 dark:bg-emerald-950/80",
+    text: "text-emerald-700 dark:text-emerald-400",
+    sign: "+",
+  },
   receive: {
     icon: "➕",
     bg: "bg-emerald-100 dark:bg-emerald-950/80",
     text: "text-emerald-700 dark:text-emerald-400",
     sign: "+",
+  },
+  usage: {
+    icon: "📤",
+    bg: "bg-blue-100 dark:bg-blue-950/80",
+    text: "text-blue-700 dark:text-blue-400",
+    sign: "-",
   },
   issue: {
     icon: "➖",
@@ -48,21 +60,24 @@ const TYPE_CONFIG: Record<
 };
 
 const MOVEMENT_LABEL_KEYS = {
+  intake: "movement.intake",
   receive: "movement.receive",
+  usage: "movement.usage",
   issue: "movement.issue",
   waste: "movement.waste",
   transfer: "movement.transfer",
   adjust: "movement.adjust",
 } as const;
 
-export function AuditTimeline({ movements, items, locations }: AuditTimelineProps) {
+export function AuditTimeline({
+  movements,
+  items,
+  locations,
+}: AuditTimelineProps) {
   const { t, locale } = useLocale();
   const [filterQuery, setFilterQuery] = useState("");
 
-  const itemsMap = useMemo(
-    () => new Map(items.map((i) => [i.id, i])),
-    [items],
-  );
+  const itemsMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const locsMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
     [locations],
@@ -70,7 +85,8 @@ export function AuditTimeline({ movements, items, locations }: AuditTimelineProp
 
   const sortedMovements = useMemo(() => {
     return [...movements].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [movements]);
 
@@ -184,7 +200,9 @@ export function AuditTimeline({ movements, items, locations }: AuditTimelineProp
                       </span>
                       {fromLoc || toLoc ? (
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {fromLoc ? t("audit.from", { name: fromLoc.name }) : ""}
+                          {fromLoc
+                            ? t("audit.from", { name: fromLoc.name })
+                            : ""}
                           {fromLoc && toLoc ? " · " : ""}
                           {toLoc ? t("audit.to", { name: toLoc.name }) : ""}
                         </p>

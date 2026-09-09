@@ -9,8 +9,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { InventoryList } from "@/components/inventory/inventory-list";
 import {
-  StockMovementSheet,
   type StockMovementPayload,
+  StockMovementSheet,
 } from "@/components/inventory/stock-movement-sheet";
 import { StaffPickerModal } from "@/components/layout/staff-picker-modal";
 import { TopHeader } from "@/components/layout/top-header";
@@ -21,12 +21,14 @@ export default function HomePage() {
   const { session } = useAuth();
   const { locale, setLocale, t } = useLocale();
 
-  const [activeTab, setActiveTab] = useState<"inventory" | "audit" | "settings">(
-    "inventory"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "inventory" | "audit" | "settings"
+  >("inventory");
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [isActionSheetOpen, setIsActionSheetOpen] = useState(false);
-  const [selectedSheetItemId, setSelectedSheetItemId] = useState<string | undefined>();
+  const [selectedSheetItemId, setSelectedSheetItemId] = useState<
+    string | undefined
+  >();
 
   // Low stock summary
   const alertSummary = useMemo(() => {
@@ -77,7 +79,9 @@ export default function HomePage() {
           {!ready ? (
             <div className="flex flex-col items-center justify-center py-20 space-y-3">
               <div className="w-8 h-8 border-4 border-[#B82132] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs text-slate-400 font-medium">{t("common.loading")}</p>
+              <p className="text-xs text-slate-400 font-medium">
+                {t("common.loading")}
+              </p>
             </div>
           ) : (
             <>

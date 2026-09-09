@@ -5,9 +5,8 @@ import {
 } from "@manovaspace/ui/server";
 import type { Metadata } from "next";
 import { Silkscreen } from "next/font/google";
-import { estedadFontClass } from "@/styles/fonts";
-
 import { PersistentProviders } from "@/app/persistent-providers";
+import { estedadFontClass } from "@/styles/fonts";
 
 import "./globals.css";
 

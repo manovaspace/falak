@@ -19,7 +19,7 @@ export type SeedMovementTemplate = Omit<
 export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   {
     id: "mov-001",
-    type: "receive",
+    type: "intake",
     itemId: "item-chicken-breast",
     qty: 12,
     toLocationId: "loc-walk-in-cooler",
@@ -31,7 +31,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-002",
-    type: "receive",
+    type: "intake",
     itemId: "item-salmon",
     qty: 1.5,
     toLocationId: "loc-walk-in-cooler",
@@ -43,7 +43,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-003",
-    type: "receive",
+    type: "intake",
     itemId: "item-lettuce",
     qty: 8,
     toLocationId: "loc-walk-in-cooler",
@@ -54,7 +54,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-004",
-    type: "receive",
+    type: "intake",
     itemId: "item-oil",
     qty: 10,
     toLocationId: "loc-dry-store",
@@ -65,7 +65,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-005",
-    type: "receive",
+    type: "intake",
     itemId: "item-burger-bun",
     qty: 48,
     toLocationId: "loc-dry-store",
@@ -76,7 +76,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-006",
-    type: "receive",
+    type: "intake",
     itemId: "item-rice",
     qty: 25,
     toLocationId: "loc-dry-store",
@@ -87,7 +87,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-007",
-    type: "receive",
+    type: "intake",
     itemId: "item-eggs",
     qty: 60,
     toLocationId: "loc-walk-in-cooler",
@@ -131,7 +131,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-011",
-    type: "issue",
+    type: "usage",
     itemId: "item-chicken-breast",
     qty: 2.5,
     fromLocationId: "loc-fry-station",
@@ -173,7 +173,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-015",
-    type: "receive",
+    type: "intake",
     itemId: "item-chicken-breast",
     qty: 0.4,
     toLocationId: "loc-walk-in-cooler",
@@ -189,7 +189,7 @@ export const STORY_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
 export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   {
     id: "mov-016",
-    type: "receive",
+    type: "intake",
     itemId: "item-paprika",
     qty: 200,
     toLocationId: "loc-dry-store",
@@ -200,7 +200,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-017",
-    type: "receive",
+    type: "intake",
     itemId: "item-cola-syrup",
     qty: 2000,
     toLocationId: "loc-dry-store",
@@ -211,7 +211,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-018",
-    type: "receive",
+    type: "intake",
     itemId: "item-takeout-box",
     qty: 2,
     toLocationId: "loc-pack-shelf",
@@ -222,7 +222,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-019",
-    type: "receive",
+    type: "intake",
     itemId: "item-tongs",
     qty: 6,
     toLocationId: "loc-tool-cage",
@@ -233,7 +233,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-020",
-    type: "receive",
+    type: "intake",
     itemId: "item-thermometer",
     qty: 1,
     toLocationId: "loc-secure-locker",
@@ -244,7 +244,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-021",
-    type: "receive",
+    type: "intake",
     itemId: "item-apron",
     qty: 4,
     toLocationId: "loc-secure-locker",
@@ -255,7 +255,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-022",
-    type: "receive",
+    type: "intake",
     itemId: "item-printer-paper",
     qty: 2,
     toLocationId: "loc-dry-store",
@@ -266,7 +266,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-023",
-    type: "receive",
+    type: "intake",
     itemId: "item-zip-ties",
     qty: 3,
     toLocationId: "loc-tool-cage",
@@ -276,7 +276,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-024",
-    type: "receive",
+    type: "intake",
     itemId: "item-portion-cup",
     qty: 100,
     toLocationId: "loc-pack-shelf",
@@ -287,7 +287,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-025",
-    type: "receive",
+    type: "intake",
     itemId: "item-ketchup",
     qty: 4,
     toLocationId: "loc-dry-store",
@@ -298,7 +298,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-026",
-    type: "receive",
+    type: "intake",
     itemId: "item-napkins",
     qty: 20,
     toLocationId: "loc-pack-shelf",
@@ -309,7 +309,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-027",
-    type: "receive",
+    type: "intake",
     itemId: "item-sanitizer",
     qty: 5,
     toLocationId: "loc-chem-shelf",
@@ -375,7 +375,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-033",
-    type: "issue",
+    type: "usage",
     itemId: "item-ketchup",
     qty: 1.5,
     fromLocationId: "loc-expo",
@@ -385,7 +385,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-034",
-    type: "receive",
+    type: "intake",
     itemId: "item-salmon",
     qty: 2,
     toLocationId: "loc-walk-in-cooler",
@@ -408,7 +408,7 @@ export const QA_EXTRA_MOVEMENT_TEMPLATES: SeedMovementTemplate[] = [
   },
   {
     id: "mov-036",
-    type: "issue",
+    type: "usage",
     itemId: "item-chicken-breast",
     qty: 0.5,
     fromLocationId: "loc-fry-station",

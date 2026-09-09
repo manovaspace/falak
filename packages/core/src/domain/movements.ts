@@ -3,6 +3,7 @@ import type {
   MovementSource,
   MovementType,
   SessionRole,
+  UsagePurposeCode,
   WasteReasonCode,
 } from "./enums";
 import type { Movement, OpsState } from "./types";
@@ -23,6 +24,7 @@ export interface MovementInput {
   unitPrice?: number;
   lineTotal?: number;
   reasonCode?: WasteReasonCode;
+  usagePurpose?: UsagePurposeCode;
   actorRole: SessionRole;
   actorLabel: string;
   /** Defaults to manual (MVP). */
@@ -78,10 +80,13 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
   const qty = input.qty;
 
   switch (input.type) {
+    case "intake":
     case "receive": {
       assertPositiveQty(qty);
       if (!toLocationId) {
-        throw new MovementError("Receive requires a destination location");
+        throw new MovementError(
+          `${input.type === "receive" ? "Receive" : "Intake"} requires a destination location`,
+        );
       }
       requireLocation(state, toLocationId, "Destination");
       fromLocationId = undefined;
@@ -129,10 +134,13 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
       lineTotal = undefined;
       break;
     }
+    case "usage":
     case "issue": {
       assertPositiveQty(qty);
       if (!fromLocationId) {
-        throw new MovementError("Issue requires a source location");
+        throw new MovementError(
+          `${input.type === "issue" ? "Issue" : "Usage"} requires a source location`,
+        );
       }
       requireLocation(state, fromLocationId, "Source");
       const available = getBalance(balances, input.itemId, fromLocationId);
@@ -181,6 +189,7 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
     unitPrice,
     lineTotal,
     reasonCode,
+    usagePurpose: input.usagePurpose,
     source,
     actorRole: input.actorRole,
     actorLabel: input.actorLabel,
@@ -189,7 +198,7 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
 
   let items = state.items;
   if (
-    input.type === "receive" &&
+    (input.type === "receive" || input.type === "intake") &&
     unitPrice !== undefined &&
     Number.isFinite(unitPrice)
   ) {

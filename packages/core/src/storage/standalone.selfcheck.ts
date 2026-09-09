@@ -26,15 +26,22 @@ function testStandaloneWorkflow(): void {
   const state = buildSeedState("story", Date.now());
   assert.equal(state.schemaVersion, OPS_SCHEMA_VERSION);
   assert.ok(state.items.length >= 15, "standalone catalog must contain items");
-  assert.ok(state.locations.length >= 10, "standalone catalog must contain locations");
-  assert.ok(state.movements.length >= 12, "standalone catalog must contain movements");
+  assert.ok(
+    state.locations.length >= 10,
+    "standalone catalog must contain locations",
+  );
+  assert.ok(
+    state.movements.length >= 12,
+    "standalone catalog must contain movements",
+  );
 
   // Step B: Simulate manual kitchen movement insertion without backend server
   const chicken = state.items.find((i) => i.id === "item-chicken-breast");
   assert.ok(chicken, "chicken item exists");
 
   const initialBalances = computeBalances(state);
-  const initialChickenQty = initialBalances.get("item-chicken-breast:loc-walk-in-cooler") ?? 0;
+  const initialChickenQty =
+    initialBalances.get("item-chicken-breast:loc-walk-in-cooler") ?? 0;
 
   const nextState: OpsState = applyMovement(state, {
     id: `mov-offline-${Date.now()}`,
@@ -49,7 +56,8 @@ function testStandaloneWorkflow(): void {
   });
 
   const updatedBalances = computeBalances(nextState);
-  const updatedChickenQty = updatedBalances.get("item-chicken-breast:loc-walk-in-cooler") ?? 0;
+  const updatedChickenQty =
+    updatedBalances.get("item-chicken-breast:loc-walk-in-cooler") ?? 0;
 
   // Step C: Assert local stock reduction invariant
   assert.equal(

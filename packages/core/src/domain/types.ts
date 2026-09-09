@@ -4,7 +4,9 @@ import type {
   MovementSource,
   MovementType,
   SessionRole,
+  StorageRequirement,
   UnitSlug,
+  UsagePurposeCode,
   WasteReasonCode,
   ZoneSlug,
 } from "./enums";
@@ -23,6 +25,7 @@ export interface InventoryItem {
   name: string;
   category_id?: string;
   categorySlug?: CategorySlug;
+  storageRequirement?: StorageRequirement;
   unit: UnitSlug | string;
   min_qty?: number;
   warn_qty?: number;
@@ -31,6 +34,20 @@ export interface InventoryItem {
   image_slug?: string;
   active: boolean;
   current_balance?: number;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  parentId: string | null;
+  path: string;
+  depth: number;
+  iconSlug?: string;
+  active: boolean;
+}
+
+export interface CategoryTree extends Category {
+  children?: CategoryTree[];
 }
 
 export interface LocationTree {
@@ -71,7 +88,9 @@ export interface StaffAvatar {
 export interface Item {
   id: string;
   name: string;
+  categoryId: string;
   categorySlug: CategorySlug;
+  storageRequirement: StorageRequirement;
   unit: UnitSlug;
   /** Optional unit cost in integer toman (1 toman = 10 IRR). */
   unitCostToman?: number;
@@ -90,10 +109,13 @@ export interface Item {
 export interface Location {
   id: string;
   name: string;
+  parentId: string | null;
+  path: string;
+  depth: number;
+  isFacility: boolean;
+  storageCapability?: StorageRequirement;
   zoneSlug: ZoneSlug;
   classSlug: ClassSlug;
-  /** null = direct under class; otherwise nested under another location */
-  parentId: string | null;
   active: boolean;
 }
 
@@ -115,6 +137,7 @@ export interface Movement {
   unitPrice?: number;
   lineTotal?: number;
   reasonCode?: WasteReasonCode;
+  usagePurpose?: UsagePurposeCode;
   source: MovementSource;
   actorRole: SessionRole;
   actorLabel: string;
@@ -133,10 +156,10 @@ export interface OpsState {
   schemaVersion: number;
   items: Item[];
   locations: Location[];
+  categories?: Category[];
   locationPars: LocationPar[];
   movements: Movement[];
   meta: OpsMeta;
 }
 
-export const OPS_SCHEMA_VERSION = 4;
-
+export const OPS_SCHEMA_VERSION = 5;

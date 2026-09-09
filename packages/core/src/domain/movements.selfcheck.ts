@@ -15,7 +15,9 @@ function baseState(): OpsState {
       {
         id: "item-a",
         name: "Test item",
+        categoryId: "cat-protein",
         categorySlug: "protein",
+        storageRequirement: "fridge",
         unit: "kg",
         active: true,
       },
@@ -24,17 +26,25 @@ function baseState(): OpsState {
       {
         id: "loc-from",
         name: "Store",
+        parentId: null,
+        path: "/loc-from",
+        depth: 0,
+        isFacility: true,
+        storageCapability: "fridge",
         zoneSlug: "inventory_storage",
         classSlug: "perishable",
-        parentId: null,
         active: true,
       },
       {
         id: "loc-to",
         name: "Line",
+        parentId: null,
+        path: "/loc-to",
+        depth: 0,
+        isFacility: false,
+        storageCapability: "fridge",
         zoneSlug: "active_service",
         classSlug: "cold_line",
-        parentId: null,
         active: true,
       },
     ],
@@ -159,7 +169,36 @@ function run(): void {
   bal = computeBalances(state);
   assert.equal(getBalance(bal, "item-a", "loc-to"), 2);
 
+  // 4-action stock movement test: intake and usage
+  state = applyMovement(state, {
+    type: "intake",
+    itemId: "item-a",
+    qty: 5,
+    toLocationId: "loc-from",
+    unitPrice: 150,
+    actorRole: "manager",
+    actorLabel: "Manager",
+    id: "m6",
+  });
+  bal = computeBalances(state);
+  assert.equal(getBalance(bal, "item-a", "loc-from"), 9);
+  assert.equal(state.items[0]?.unitCostToman, 150);
+
+  state = applyMovement(state, {
+    type: "usage",
+    itemId: "item-a",
+    qty: 2,
+    fromLocationId: "loc-to",
+    usagePurpose: "recipe_batch",
+    actorRole: "staff",
+    actorLabel: "Staff",
+    id: "m7",
+  });
+  bal = computeBalances(state);
+  assert.equal(getBalance(bal, "item-a", "loc-to"), 0);
+
   assert.equal(state.movements.at(-1)?.source, "manual");
+  assert.equal(state.movements.at(-1)?.usagePurpose, "recipe_batch");
 
   console.log("movements.selfcheck: ok");
 }

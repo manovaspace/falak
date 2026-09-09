@@ -86,7 +86,15 @@ export function parseItemForm(values: ItemFormValues): Omit<Item, "id"> | null {
   }
   return {
     name,
+    categoryId: `cat-${values.categorySlug}`,
     categorySlug: values.categorySlug,
+    storageRequirement:
+      values.categorySlug === "protein" || values.categorySlug === "seafood"
+        ? "fridge"
+        : values.categorySlug === "dairy_eggs" ||
+            values.categorySlug === "produce"
+          ? "fridge"
+          : "ambient",
     unit: values.unit,
     unitCostToman,
     minQty,

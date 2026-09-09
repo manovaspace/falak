@@ -19,10 +19,12 @@ const fieldStyle = {
 
 const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   receive: "movement.receive",
+  intake: "movement.intake",
   transfer: "movement.transfer",
   waste: "movement.waste",
   adjust: "movement.adjust",
   issue: "movement.issue",
+  usage: "movement.usage",
 };
 
 export default function AuditPage() {

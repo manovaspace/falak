@@ -29,9 +29,14 @@ async function testApiSync(): Promise<void> {
     const first = items[0]!;
     assert.ok(typeof first.item_id === "string", "item has item_id");
     assert.ok(typeof first.item_name_fa === "string", "item has item_name_fa");
-    assert.ok(typeof first.current_stock === "number", "item has current_stock");
     assert.ok(
-      ["NORMAL", "LOW", "CRITICAL", "OUT_OF_STOCK"].includes(first.stock_status),
+      typeof first.current_stock === "number",
+      "item has current_stock",
+    );
+    assert.ok(
+      ["NORMAL", "LOW", "CRITICAL", "OUT_OF_STOCK"].includes(
+        first.stock_status,
+      ),
       "item has valid stock_status",
     );
 
@@ -45,7 +50,10 @@ async function testApiSync(): Promise<void> {
     if (movements.length > 0) {
       const mov = movements[0]!;
       assert.ok(typeof mov.id === "string", "movement has id");
-      assert.ok(typeof mov.movement_type === "string", "movement has movement_type");
+      assert.ok(
+        typeof mov.movement_type === "string",
+        "movement has movement_type",
+      );
       assert.ok(typeof mov.quantity === "number", "movement has quantity");
     }
 
@@ -62,8 +70,16 @@ async function testApiSync(): Promise<void> {
 
     assert.ok(typeof created.id === "string", "created movement has id");
     // OUTBOUND movements are stored as negative quantities by the Go backend
-    assert.equal(Math.abs(created.quantity), 0.5, "created movement has correct quantity magnitude");
-    assert.equal(created.operator_name, "رضا (تست)", "created movement has correct operator_name");
+    assert.equal(
+      Math.abs(created.quantity),
+      0.5,
+      "created movement has correct quantity magnitude",
+    );
+    assert.equal(
+      created.operator_name,
+      "رضا (تست)",
+      "created movement has correct operator_name",
+    );
 
     console.log(`  ✓ POST /movements round-trip ok (id: ${created.id})`);
   } else {
@@ -78,7 +94,9 @@ async function testApiSync(): Promise<void> {
       threw,
       "getItems() must throw when backend is offline (caller must handle offline fallback)",
     );
-    console.log("  ✓ Offline fallback verified: checkHealth()=false, getItems() throws gracefully");
+    console.log(
+      "  ✓ Offline fallback verified: checkHealth()=false, getItems() throws gracefully",
+    );
   }
 
   console.log("sync.selfcheck: ok");

@@ -51,11 +51,15 @@ export function parseLocationForm(
   const name = values.name.trim();
   if (!name) return null;
   if (CLASS_ZONE[values.classSlug] !== values.zoneSlug) return null;
+  const parentId = values.parentId || null;
   return {
     name,
     zoneSlug: values.zoneSlug,
     classSlug: values.classSlug,
-    parentId: values.parentId || null,
+    parentId,
+    path: `/${name}`,
+    depth: parentId ? 1 : 0,
+    isFacility: !parentId,
     active: values.active,
   };
 }

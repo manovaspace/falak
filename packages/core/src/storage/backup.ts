@@ -20,7 +20,8 @@ export function parseImportJson(raw: string): OpsState {
   const version = (parsed as { schemaVersion?: unknown }).schemaVersion;
   if (
     typeof version !== "number" ||
-    (version !== 1 && version !== 2 && version !== OPS_SCHEMA_VERSION)
+    version < 1 ||
+    version > OPS_SCHEMA_VERSION
   ) {
     throw new Error(
       `Unsupported schemaVersion (expected ${OPS_SCHEMA_VERSION})`,

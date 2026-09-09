@@ -13,8 +13,8 @@
 :root {
   --font-estedad: "Estedad", "Vazirmatn", system-ui, -apple-system, sans-serif;
   --font-sans: var(--font-estedad);
-  --anabi-red: #B82132;
-  --anabi-red-hover: #9E1B2B;
+  --anabi-red: #b82132;
+  --anabi-red-hover: #9e1b2b;
 }
 
 body,
@@ -26,7 +26,7 @@ body,
 @theme inline {
   --font-estedad: var(--font-estedad);
   --font-sans: var(--font-estedad);
-  --color-anabi: #B82132;
+  --color-anabi: #b82132;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
