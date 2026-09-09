@@ -5,6 +5,7 @@ import { Button } from "@manovaspace/ui";
 import { ItemThumb } from "@/components/catalog/item-thumb";
 import { TomanAmount } from "@/components/currency";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
+import { StorageBadge } from "@/components/wizard/storage-badge";
 import { displayItemName, type MessageKey, UNIT_KEYS } from "@/i18n";
 
 const CATEGORY_KEYS: Record<CategorySlug, MessageKey> = {
@@ -57,19 +58,27 @@ export function ItemList({
           <div className="flex min-w-0 items-center gap-3">
             <ItemThumb imageSlug={item.imageSlug} size={44} />
             <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p
+                  className="font-medium"
+                  style={{
+                    color: item.active
+                      ? "var(--fryto-charcoal)"
+                      : "var(--fryto-steel)",
+                    textDecoration: item.active ? undefined : "line-through",
+                  }}
+                >
+                  {displayItemName(item, locale)}
+                </p>
+                {item.storageRequirement && (
+                  <StorageBadge
+                    requirement={item.storageRequirement}
+                    size="sm"
+                  />
+                )}
+              </div>
               <p
-                className="font-medium"
-                style={{
-                  color: item.active
-                    ? "var(--fryto-charcoal)"
-                    : "var(--fryto-steel)",
-                  textDecoration: item.active ? undefined : "line-through",
-                }}
-              >
-                {displayItemName(item, locale)}
-              </p>
-              <p
-                className="flex flex-wrap items-center gap-x-1 text-sm"
+                className="flex flex-wrap items-center gap-x-1 text-sm mt-0.5"
                 style={{ color: "var(--fryto-steel)" }}
               >
                 <span>

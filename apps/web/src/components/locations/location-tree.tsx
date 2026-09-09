@@ -11,6 +11,7 @@ import {
 } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
 import { useT } from "@/components/i18n/locale-provider";
+import { StorageBadge } from "@/components/wizard/storage-badge";
 import type { MessageKey } from "@/i18n";
 
 function childrenOf(
@@ -66,12 +67,17 @@ function LocationNode({
   return (
     <li className="space-y-2">
       <div
-        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-        style={{ paddingInlineStart: depth * 12 }}
+        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-1.5 px-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+        style={{ paddingInlineStart: depth * 20 }}
       >
-        <div>
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {depth > 0 && (
+            <span className="text-slate-400 select-none text-xs font-mono">
+              ↳
+            </span>
+          )}
           <p
-            className="font-medium"
+            className="font-semibold text-sm"
             style={{
               color: loc.active
                 ? "var(--fryto-charcoal)"
@@ -81,10 +87,18 @@ function LocationNode({
           >
             {loc.name}
           </p>
+          {loc.isFacility && (
+            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+              🏢 {t("locations.facility")}
+            </span>
+          )}
+          {loc.storageCapability && (
+            <StorageBadge requirement={loc.storageCapability} size="sm" />
+          )}
           {!loc.active ? (
-            <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
-              {t("common.inactive")}
-            </p>
+            <span className="text-xs text-slate-400">
+              ({t("common.inactive")})
+            </span>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">

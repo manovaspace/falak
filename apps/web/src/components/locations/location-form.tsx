@@ -1,11 +1,12 @@
 "use client";
 
-import type { Location } from "@fryto/ops-core";
+import type { Location, StorageRequirement } from "@fryto/ops-core";
 
 import {
   CLASS_SLUGS,
   CLASS_ZONE,
   type ClassSlug,
+  computePath,
   ZONE_SLUGS,
   type ZoneSlug,
 } from "@fryto/ops-core";
@@ -18,6 +19,8 @@ export interface LocationFormValues {
   zoneSlug: ZoneSlug;
   classSlug: ClassSlug;
   parentId: string;
+  storageCapability: StorageRequirement | "";
+  isFacility: boolean;
   active: boolean;
 }
 
@@ -31,6 +34,8 @@ export function emptyLocationForm(
     zoneSlug,
     classSlug,
     parentId: defaults?.parentId ?? "",
+    storageCapability: defaults?.storageCapability ?? "",
+    isFacility: defaults?.isFacility ?? !defaults?.parentId,
     active: defaults?.active ?? true,
   };
 }
@@ -41,25 +46,38 @@ export function locationToForm(loc: Location): LocationFormValues {
     zoneSlug: loc.zoneSlug,
     classSlug: loc.classSlug,
     parentId: loc.parentId ?? "",
+    storageCapability: loc.storageCapability ?? "",
+    isFacility: loc.isFacility,
     active: loc.active,
   };
 }
 
 export function parseLocationForm(
   values: LocationFormValues,
+  locations?: Location[],
 ): Omit<Location, "id"> | null {
   const name = values.name.trim();
   if (!name) return null;
   if (CLASS_ZONE[values.classSlug] !== values.zoneSlug) return null;
   const parentId = values.parentId || null;
+  const parentLoc =
+    parentId && locations ? locations.find((l) => l.id === parentId) : null;
+  const path = computePath(parentId, name, parentLoc?.path);
+  const depth = parentLoc ? parentLoc.depth + 1 : 0;
+  const isFacility = values.isFacility || !parentId;
+  const storageCapability = values.storageCapability
+    ? (values.storageCapability as StorageRequirement)
+    : undefined;
+
   return {
     name,
     zoneSlug: values.zoneSlug,
     classSlug: values.classSlug,
     parentId,
-    path: `/${name}`,
-    depth: parentId ? 1 : 0,
-    isFacility: !parentId,
+    path,
+    depth,
+    isFacility,
+    storageCapability,
     active: values.active,
   };
 }
@@ -208,7 +226,14 @@ export function LocationForm({
           className={fieldClass}
           style={fieldStyle}
           value={values.parentId}
-          onChange={(e) => onChange({ ...values, parentId: e.target.value })}
+          onChange={(e) => {
+            const nextParentId = e.target.value;
+            onChange({
+              ...values,
+              parentId: nextParentId,
+              isFacility: !nextParentId ? values.isFacility : false,
+            });
+          }}
         >
           <option value="">{t("locations.parentNone")}</option>
           {parents.map((p) => (
@@ -218,6 +243,47 @@ export function LocationForm({
           ))}
         </select>
       </label>
+
+      {/* Storage Capability */}
+      <label
+        className="block text-sm font-medium"
+        style={{ color: "var(--fryto-charcoal)" }}
+      >
+        {t("locations.storageCapability")}
+        <select
+          className={fieldClass}
+          style={fieldStyle}
+          value={values.storageCapability}
+          onChange={(e) =>
+            onChange({
+              ...values,
+              storageCapability: e.target.value as StorageRequirement | "",
+            })
+          }
+        >
+          <option value="">{t("locations.storageCapabilityNone")}</option>
+          <option value="icebox">❄️ {t("catalog.storageIcebox")}</option>
+          <option value="fridge">🧊 {t("catalog.storageFridge")}</option>
+          <option value="ambient">📦 {t("catalog.storageAmbient")}</option>
+        </select>
+      </label>
+
+      {/* Facility toggle (only if top-level) */}
+      {!values.parentId && (
+        <label
+          className="flex items-center gap-2 text-sm font-medium"
+          style={{ color: "var(--fryto-charcoal)" }}
+        >
+          <input
+            type="checkbox"
+            checked={values.isFacility}
+            onChange={(e) =>
+              onChange({ ...values, isFacility: e.target.checked })
+            }
+          />
+          {t("locations.isFacility")}
+        </label>
+      )}
 
       <label
         className="flex items-center gap-2 text-sm font-medium"

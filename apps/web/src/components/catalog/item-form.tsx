@@ -1,6 +1,11 @@
 "use client";
 
-import type { Item, Location, LocationPar } from "@fryto/ops-core";
+import type {
+  Item,
+  Location,
+  LocationPar,
+  StorageRequirement,
+} from "@fryto/ops-core";
 import {
   CATEGORY_SLUGS,
   type CategorySlug,
@@ -16,6 +21,7 @@ import { CATEGORY_KEYS, UNIT_KEYS } from "@/i18n";
 export interface ItemFormValues {
   name: string;
   categorySlug: CategorySlug;
+  storageRequirement: StorageRequirement;
   unit: UnitSlug;
   unitCostToman: string;
   minQty: string;
@@ -34,6 +40,7 @@ export interface LocationParFormRow {
 export const emptyItemForm = (): ItemFormValues => ({
   name: "",
   categorySlug: "protein",
+  storageRequirement: "fridge",
   unit: "kg",
   unitCostToman: "",
   minQty: "",
@@ -46,6 +53,7 @@ export function itemToForm(item: Item): ItemFormValues {
   return {
     name: item.name,
     categorySlug: item.categorySlug,
+    storageRequirement: item.storageRequirement ?? "ambient",
     unit: item.unit,
     unitCostToman:
       item.unitCostToman !== undefined ? String(item.unitCostToman) : "",
@@ -88,13 +96,7 @@ export function parseItemForm(values: ItemFormValues): Omit<Item, "id"> | null {
     name,
     categoryId: `cat-${values.categorySlug}`,
     categorySlug: values.categorySlug,
-    storageRequirement:
-      values.categorySlug === "protein" || values.categorySlug === "seafood"
-        ? "fridge"
-        : values.categorySlug === "dairy_eggs" ||
-            values.categorySlug === "produce"
-          ? "fridge"
-          : "ambient",
+    storageRequirement: values.storageRequirement ?? "ambient",
     unit: values.unit,
     unitCostToman,
     minQty,
@@ -238,6 +240,29 @@ export function ItemForm({
               {t(UNIT_KEYS[slug])}
             </option>
           ))}
+        </select>
+      </label>
+
+      {/* Storage Requirement */}
+      <label
+        className="block text-sm font-medium"
+        style={{ color: "var(--fryto-charcoal)" }}
+      >
+        {t("catalog.storageRequirement")}
+        <select
+          className={fieldClass}
+          style={fieldStyle}
+          value={values.storageRequirement}
+          onChange={(e) =>
+            onChange({
+              ...values,
+              storageRequirement: e.target.value as StorageRequirement,
+            })
+          }
+        >
+          <option value="icebox">❄️ {t("catalog.storageIcebox")}</option>
+          <option value="fridge">🧊 {t("catalog.storageFridge")}</option>
+          <option value="ambient">📦 {t("catalog.storageAmbient")}</option>
         </select>
       </label>
 

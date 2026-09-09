@@ -6,21 +6,28 @@ import { useLocale } from "@/components/i18n/locale-provider";
 interface StorageBadgeProps {
   requirement?: StorageRequirement;
   className?: string;
+  size?: "sm" | "md";
 }
 
 export function StorageBadge({
   requirement,
   className = "",
+  size = "md",
 }: StorageBadgeProps) {
   const { t } = useLocale();
 
   if (!requirement) return null;
 
+  const sizeClasses =
+    size === "sm"
+      ? "px-2 py-0.5 text-[10px] gap-1"
+      : "px-2.5 py-1 text-xs gap-1.5";
+
   switch (requirement) {
     case "icebox":
       return (
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800 ${className}`}
+          className={`inline-flex items-center rounded-full font-semibold border bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800 ${sizeClasses} ${className}`}
         >
           <span>❄️</span>
           <span>{t("wizard.storageIcebox")}</span>
@@ -29,7 +36,7 @@ export function StorageBadge({
     case "fridge":
       return (
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800 ${className}`}
+          className={`inline-flex items-center rounded-full font-semibold border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800 ${sizeClasses} ${className}`}
         >
           <span>🧊</span>
           <span>{t("wizard.storageFridge")}</span>
@@ -38,7 +45,7 @@ export function StorageBadge({
     default:
       return (
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800 ${className}`}
+          className={`inline-flex items-center rounded-full font-semibold border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800 ${sizeClasses} ${className}`}
         >
           <span>📦</span>
           <span>{t("wizard.storageAmbient")}</span>
