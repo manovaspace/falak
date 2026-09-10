@@ -1,6 +1,14 @@
 "use client";
 
 import type { StorageRequirement } from "@fryto/ops-core";
+import {
+  AlertTriangleIcon,
+  Badge,
+  cn,
+  PackageIcon,
+  RefrigeratorIcon,
+  SnowflakeIcon,
+} from "@manovaspace/ui";
 import { useLocale } from "@/components/i18n/locale-provider";
 
 interface StorageBadgeProps {
@@ -26,30 +34,45 @@ export function StorageBadge({
   switch (requirement) {
     case "icebox":
       return (
-        <span
-          className={`inline-flex items-center rounded-full font-semibold border bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800 ${sizeClasses} ${className}`}
+        <Badge
+          variant="outline"
+          className={cn(
+            "font-semibold border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+            sizeClasses,
+            className,
+          )}
         >
-          <span>❄️</span>
+          <SnowflakeIcon className="size-3.5 shrink-0" />
           <span>{t("wizard.storageIcebox")}</span>
-        </span>
+        </Badge>
       );
     case "fridge":
       return (
-        <span
-          className={`inline-flex items-center rounded-full font-semibold border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800 ${sizeClasses} ${className}`}
+        <Badge
+          variant="outline"
+          className={cn(
+            "font-semibold border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
+            sizeClasses,
+            className,
+          )}
         >
-          <span>🧊</span>
+          <RefrigeratorIcon className="size-3.5 shrink-0" />
           <span>{t("wizard.storageFridge")}</span>
-        </span>
+        </Badge>
       );
     default:
       return (
-        <span
-          className={`inline-flex items-center rounded-full font-semibold border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800 ${sizeClasses} ${className}`}
+        <Badge
+          variant="outline"
+          className={cn(
+            "font-semibold border-border bg-muted/60 text-muted-foreground",
+            sizeClasses,
+            className,
+          )}
         >
-          <span>📦</span>
+          <PackageIcon className="size-3.5 shrink-0" />
           <span>{t("wizard.storageAmbient")}</span>
-        </span>
+        </Badge>
       );
   }
 }
@@ -83,9 +106,9 @@ export function StorageMismatchNotice({
   if (!isViolation) return null;
 
   return (
-    <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700 rounded-xl text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-      <span className="text-base shrink-0">⚠️</span>
-      <p className="leading-relaxed font-medium">
+    <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-destructive text-xs">
+      <AlertTriangleIcon className="size-4 shrink-0 mt-0.5" />
+      <p className="font-medium leading-relaxed">
         {t("wizard.storageMismatchWarning", {
           required: getLabel(required),
           actual: getLabel(actual),

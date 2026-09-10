@@ -17,7 +17,10 @@ import {
   AlertDialogTitle,
   Button,
   buttonVariants,
+  CornerDownRightIcon,
   cn,
+  FolderIcon,
+  iconProps,
   toast,
 } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
@@ -57,25 +60,29 @@ function CategoryTreeNode({
   return (
     <li className="space-y-2">
       <div
-        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all"
+        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-2 px-3 rounded-xl border border-border bg-card shadow-xs transition-all"
         style={{ marginInlineStart: depth * 16 }}
       >
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {depth > 0 && (
-            <span className="text-slate-400 select-none text-xs font-mono">
-              ↳
-            </span>
+            <CornerDownRightIcon
+              {...iconProps({ size: "xs" })}
+              className="text-muted-foreground select-none"
+            />
           )}
-          <span className="text-base select-none">{node.iconSlug || "📁"}</span>
+          <FolderIcon
+            {...iconProps({ size: "sm" })}
+            className="text-muted-foreground"
+          />
           <p
-            className="font-bold text-sm text-slate-900 dark:text-slate-100"
+            className="font-bold text-sm text-foreground"
             style={{
               textDecoration: node.active ? undefined : "line-through",
             }}
           >
             {node.name}
           </p>
-          <span className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+          <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
             {node.path}
           </span>
           {!node.active && (
@@ -276,7 +283,7 @@ export function CategoryTreeEditor() {
           </div>
 
           {tree.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
+            <p className="text-sm text-muted-foreground py-6 text-center">
               {t("catalog.noItems")}
             </p>
           ) : (
@@ -302,7 +309,7 @@ export function CategoryTreeEditor() {
             save();
           }}
         >
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold text-foreground">
             {mode === "create"
               ? t("catalog.newCategory")
               : t("catalog.editCategory")}

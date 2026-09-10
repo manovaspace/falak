@@ -1,6 +1,12 @@
 "use client";
 
-import { ToggleGroup, ToggleGroupItem } from "@manovaspace/ui";
+import {
+  CubeIcon,
+  iconProps,
+  TagIcon,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { CategoryTreeEditor, ItemCatalogEditor } from "@/components/admin";
@@ -28,7 +34,7 @@ export default function CatalogPage() {
     <AppShell>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-xl font-bold text-foreground">
             {t("nav.catalog")}
           </h1>
         </div>
@@ -47,15 +53,17 @@ export default function CatalogPage() {
         >
           <ToggleGroupItem
             value="items"
-            className="h-10 text-sm font-bold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+            className="h-10 text-sm font-bold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground flex items-center gap-2"
           >
-            📦 {t("catalog.tabItems")}
+            <CubeIcon {...iconProps({ size: "sm" })} />
+            {t("catalog.tabItems")}
           </ToggleGroupItem>
           <ToggleGroupItem
             value="categories"
-            className="h-10 text-sm font-bold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+            className="h-10 text-sm font-bold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground flex items-center gap-2"
           >
-            🏷️ {t("catalog.tabCategories")}
+            <TagIcon {...iconProps({ size: "sm" })} />
+            {t("catalog.tabCategories")}
           </ToggleGroupItem>
         </ToggleGroup>
 
