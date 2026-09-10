@@ -1,21 +1,27 @@
 "use client";
 
 import { MOVEMENT_TYPES, type MovementType } from "@fryto/ops-core";
+import {
+  cn,
+  EntityBrowser,
+  EntityDataTable,
+  EntityFilterBar,
+  type EntityFilterChip,
+  EntitySearchField,
+  entityTableCellClass,
+  entityTableEndEdgeCellClass,
+  entityTableHeaderRowClass,
+  entityTableStartEdgeCellClass,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
 import { useMemo, useState } from "react";
-import { TomanAmount } from "@/components/currency";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
-import { useOpsChrome } from "@/components/ops/ops-chrome";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
 
 const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   receive: "movement.receive",
@@ -27,11 +33,28 @@ const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   usage: "movement.usage",
 };
 
+function movementTypeBadgeClass(type: MovementType): string {
+  switch (type) {
+    case "receive":
+    case "intake":
+      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+    case "transfer":
+      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
+    case "waste":
+      return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300";
+    case "usage":
+    case "issue":
+      return "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300";
+    case "adjust":
+      return "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+  }
+}
+
 export default function AuditPage() {
   const { state, ready } = useOps();
-  const { filtersOpen } = useOpsChrome();
   const t = useT();
   const { locale } = useLocale();
+
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [type, setType] = useState<"" | MovementType>("");
@@ -71,170 +94,320 @@ export default function AuditPage() {
             return false;
           }
         }
-        if (dateFrom) {
-          if (m.createdAt.slice(0, 10) < dateFrom) return false;
-        }
-        if (dateTo) {
-          if (m.createdAt.slice(0, 10) > dateTo) return false;
-        }
+        if (dateFrom && m.createdAt.slice(0, 10) < dateFrom) return false;
+        if (dateTo && m.createdAt.slice(0, 10) > dateTo) return false;
         return true;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [state.movements, type, itemId, actor, dateFrom, dateTo]);
 
+  const hasActiveFilters =
+    type !== "" ||
+    itemId !== "" ||
+    actor !== "" ||
+    dateFrom !== "" ||
+    dateTo !== "";
+
+  const activeChips: EntityFilterChip[] = [
+    ...(type
+      ? [
+          {
+            key: "type",
+            label: t(MOVEMENT_KEYS[type]),
+            onRemove: () => setType(""),
+          },
+        ]
+      : []),
+    ...(itemId
+      ? [
+          {
+            key: "item",
+            label: itemName.get(itemId) ?? itemId,
+            onRemove: () => setItemId(""),
+          },
+        ]
+      : []),
+    ...(actor
+      ? [
+          {
+            key: "q",
+            label: actor,
+            onRemove: () => setActor(""),
+          },
+        ]
+      : []),
+    ...(dateFrom
+      ? [
+          {
+            key: "from",
+            label: `${t("audit.fromDate")}: ${dateFrom}`,
+            onRemove: () => setDateFrom(""),
+          },
+        ]
+      : []),
+    ...(dateTo
+      ? [
+          {
+            key: "to",
+            label: `${t("audit.toDate")}: ${dateTo}`,
+            onRemove: () => setDateTo(""),
+          },
+        ]
+      : []),
+  ];
+
+  const listState = {
+    isLoading: !ready,
+    isError: false,
+    isEmpty: filtered.length === 0,
+    hasActiveFilters,
+    loadErrorMessage: "",
+    emptyMessage: t("audit.empty"),
+    emptyFilteredMessage: t("audit.noMatch"),
+    clearFiltersLabel: t("common.all"),
+    onClearFilters: () => {
+      setType("");
+      setItemId("");
+      setActor("");
+      setDateFrom("");
+      setDateTo("");
+    },
+  };
+
+  const mobileList = (
+    <ul className="divide-y divide-border">
+      {filtered.map((m) => (
+        <li key={m.id} className="space-y-1 px-4 py-3">
+          <div className="flex items-start justify-between gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold",
+                movementTypeBadgeClass(m.type),
+              )}
+            >
+              {t(MOVEMENT_KEYS[m.type])}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(m.createdAt).toLocaleString()}
+            </span>
+          </div>
+          <p className="font-medium text-foreground">
+            {itemName.get(m.itemId) ?? m.itemId} ·{" "}
+            {t("audit.qty", { n: m.qty })}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {m.fromLocationId
+              ? t("audit.from", {
+                  name: locName.get(m.fromLocationId) ?? m.fromLocationId,
+                })
+              : null}
+            {m.fromLocationId && m.toLocationId ? " → " : null}
+            {m.toLocationId
+              ? t("audit.to", {
+                  name: locName.get(m.toLocationId) ?? m.toLocationId,
+                })
+              : null}
+            {m.reasonCode ? ` · ${m.reasonCode}` : ""}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {m.actorLabel} ({m.actorRole})
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <AppShell>
-      {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
-      ) : (
-        <>
-          {filtersOpen ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+      <EntityBrowser
+        title={t("audit.title")}
+        description={t("audit.subtitle")}
+        toolbar={
+          <EntityFilterBar
+            chips={activeChips}
+            clearAllLabel={t("common.all")}
+            removeChipLabel={t("common.all")}
+            onClearAll={() => {
+              setType("");
+              setItemId("");
+              setActor("");
+              setDateFrom("");
+              setDateTo("");
+            }}
+          >
+            <EntitySearchField
+              id="audit-actor-search"
+              label={t("audit.actor")}
+              placeholder={t("audit.actorPlaceholder")}
+              value={actor}
+              onValueChange={setActor}
+              onClear={() => setActor("")}
+              clearLabel={t("common.all")}
+            />
+            <div className="space-y-1.5">
               <label
-                className="block text-sm font-medium"
-                style={{ color: "var(--fryto-charcoal)" }}
-              >
-                {t("audit.fromDate")}
-                <input
-                  className={fieldClass}
-                  style={fieldStyle}
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                />
-              </label>
-              <label
-                className="block text-sm font-medium"
-                style={{ color: "var(--fryto-charcoal)" }}
-              >
-                {t("audit.toDate")}
-                <input
-                  className={fieldClass}
-                  style={fieldStyle}
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                />
-              </label>
-              <label
-                className="block text-sm font-medium"
-                style={{ color: "var(--fryto-charcoal)" }}
+                htmlFor="audit-type"
+                className="block text-sm font-medium text-foreground"
               >
                 {t("audit.type")}
-                <select
-                  className={fieldClass}
-                  style={fieldStyle}
-                  value={type}
-                  onChange={(e) => setType(e.target.value as "" | MovementType)}
-                >
-                  <option value="">{t("common.all")}</option>
-                  {MOVEMENT_TYPES.map((mt) => (
-                    <option key={mt} value={mt}>
-                      {t(MOVEMENT_KEYS[mt])}
-                    </option>
-                  ))}
-                </select>
               </label>
+              <select
+                id="audit-type"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                value={type}
+                onChange={(e) => setType(e.target.value as "" | MovementType)}
+              >
+                <option value="">{t("common.all")}</option>
+                {MOVEMENT_TYPES.map((mt) => (
+                  <option key={mt} value={mt}>
+                    {t(MOVEMENT_KEYS[mt])}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
               <label
-                className="block text-sm font-medium"
-                style={{ color: "var(--fryto-charcoal)" }}
+                htmlFor="audit-item"
+                className="block text-sm font-medium text-foreground"
               >
                 {t("audit.item")}
-                <select
-                  className={fieldClass}
-                  style={fieldStyle}
-                  value={itemId}
-                  onChange={(e) => setItemId(e.target.value)}
-                >
-                  <option value="">{t("common.all")}</option>
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {displayItemName(i, locale)}
-                    </option>
-                  ))}
-                </select>
               </label>
-              <label
-                className="block text-sm font-medium sm:col-span-2"
-                style={{ color: "var(--fryto-charcoal)" }}
+              <select
+                id="audit-item"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                value={itemId}
+                onChange={(e) => setItemId(e.target.value)}
               >
-                {t("audit.actor")}
-                <input
-                  className={fieldClass}
-                  style={fieldStyle}
-                  value={actor}
-                  onChange={(e) => setActor(e.target.value)}
-                  placeholder={t("audit.actorPlaceholder")}
-                />
-              </label>
+                <option value="">{t("common.all")}</option>
+                {items.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {displayItemName(i, locale)}
+                  </option>
+                ))}
+              </select>
             </div>
-          ) : null}
-
-          {filtered.length === 0 ? (
-            <p style={{ color: "var(--fryto-steel)" }}>{t("audit.noMatch")}</p>
-          ) : (
-            <ul
-              className="divide-y"
-              style={{ borderColor: "var(--fryto-steel)" }}
-            >
-              {filtered.map((m) => (
-                <li
-                  key={m.id}
-                  className="space-y-1 py-3"
-                  style={{ borderColor: "var(--fryto-steel)" }}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="audit-from"
+                className="block text-sm font-medium text-foreground"
+              >
+                {t("audit.fromDate")}
+              </label>
+              <input
+                id="audit-from"
+                type="date"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="audit-to"
+                className="block text-sm font-medium text-foreground"
+              >
+                {t("audit.toDate")}
+              </label>
+              <input
+                id="audit-to"
+                type="date"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+            </div>
+          </EntityFilterBar>
+        }
+        resultMeta={
+          <span className="text-sm text-muted-foreground">
+            {t("audit.recordCount", { n: filtered.length })}
+          </span>
+        }
+      >
+        <EntityDataTable
+          colSpan={6}
+          state={listState}
+          mobile={mobileList}
+          header={
+            <TableHeader>
+              <TableRow className={entityTableHeaderRowClass}>
+                <TableHead
+                  className={`${entityTableCellClass} ${entityTableStartEdgeCellClass}`}
                 >
-                  <p
-                    className="font-medium"
-                    style={{ color: "var(--fryto-charcoal)" }}
-                  >
-                    {t(MOVEMENT_KEYS[m.type])} ·{" "}
-                    {itemName.get(m.itemId) ?? m.itemId} ·{" "}
-                    {t("audit.qty", { n: m.qty })}
-                  </p>
-                  <p
-                    className="text-sm"
-                    style={{ color: "var(--fryto-steel)" }}
-                  >
-                    {m.fromLocationId
-                      ? t("audit.from", {
-                          name:
-                            locName.get(m.fromLocationId) ?? m.fromLocationId,
-                        })
-                      : null}
-                    {m.fromLocationId && m.toLocationId ? " → " : null}
-                    {m.toLocationId
-                      ? t("audit.to", {
-                          name: locName.get(m.toLocationId) ?? m.toLocationId,
-                        })
-                      : null}
-                    {m.reasonCode ? ` · ${m.reasonCode}` : ""}
-                  </p>
-                  {m.unitPrice !== undefined || m.lineTotal !== undefined ? (
-                    <p
-                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
-                      style={{ color: "var(--fryto-steel)" }}
-                    >
-                      {m.unitPrice !== undefined ? (
-                        <TomanAmount amountToman={m.unitPrice} size="0.85em" />
-                      ) : null}
-                      {m.lineTotal !== undefined ? (
-                        <TomanAmount amountToman={m.lineTotal} size="0.85em" />
-                      ) : null}
-                    </p>
-                  ) : null}
-                  <p
-                    className="text-xs"
-                    style={{ color: "var(--fryto-steel)" }}
-                  >
-                    {new Date(m.createdAt).toLocaleString()} · {m.actorLabel} (
-                    {m.actorRole})
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+                  {t("audit.fromDate")}
+                </TableHead>
+                <TableHead className={entityTableCellClass}>
+                  {t("audit.type")}
+                </TableHead>
+                <TableHead className={entityTableCellClass}>
+                  {t("audit.item")}
+                </TableHead>
+                <TableHead className={entityTableCellClass}>
+                  {t("move.quantity")}
+                </TableHead>
+                <TableHead className={entityTableCellClass}>
+                  {t("audit.fromDate")} / {t("audit.toDate")}
+                </TableHead>
+                <TableHead
+                  className={`${entityTableCellClass} ${entityTableEndEdgeCellClass}`}
+                >
+                  {t("audit.actor")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+          }
+        >
+          {filtered.map((m) => (
+            <TableRow key={m.id}>
+              <TableCell
+                className={`${entityTableCellClass} ${entityTableStartEdgeCellClass} text-sm text-muted-foreground`}
+              >
+                {new Date(m.createdAt).toLocaleString()}
+              </TableCell>
+              <TableCell className={entityTableCellClass}>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold",
+                    movementTypeBadgeClass(m.type),
+                  )}
+                >
+                  {t(MOVEMENT_KEYS[m.type])}
+                </span>
+              </TableCell>
+              <TableCell
+                className={`${entityTableCellClass} font-medium text-foreground`}
+              >
+                {itemName.get(m.itemId) ?? m.itemId}
+              </TableCell>
+              <TableCell
+                className={`${entityTableCellClass} tabular-nums text-foreground`}
+              >
+                {m.qty}
+              </TableCell>
+              <TableCell
+                className={`${entityTableCellClass} text-sm text-muted-foreground`}
+              >
+                {m.fromLocationId
+                  ? t("audit.from", {
+                      name: locName.get(m.fromLocationId) ?? m.fromLocationId,
+                    })
+                  : null}
+                {m.fromLocationId && m.toLocationId ? " → " : null}
+                {m.toLocationId
+                  ? t("audit.to", {
+                      name: locName.get(m.toLocationId) ?? m.toLocationId,
+                    })
+                  : null}
+              </TableCell>
+              <TableCell
+                className={`${entityTableCellClass} ${entityTableEndEdgeCellClass} text-sm text-muted-foreground`}
+              >
+                {m.actorLabel}
+              </TableCell>
+            </TableRow>
+          ))}
+        </EntityDataTable>
+      </EntityBrowser>
     </AppShell>
   );
 }

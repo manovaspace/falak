@@ -1,9 +1,8 @@
 "use client";
 
 import type { CategorySlug, Item } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
+import { Button, cn } from "@manovaspace/ui";
 import { ItemThumb } from "@/components/catalog/item-thumb";
-import { TomanAmount } from "@/components/currency";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { StorageBadge } from "@/components/wizard/storage-badge";
 import { displayItemName, type MessageKey, UNIT_KEYS } from "@/i18n";
@@ -42,31 +41,27 @@ export function ItemList({
   const { locale } = useLocale();
 
   if (items.length === 0) {
-    return (
-      <p style={{ color: "var(--fryto-steel)" }}>{t("catalog.noItems")}</p>
-    );
+    return <p className="text-muted-foreground">{t("catalog.noItems")}</p>;
   }
 
   return (
-    <ul className="divide-y" style={{ borderColor: "var(--fryto-steel)" }}>
+    <ul className="divide-y divide-border">
       {items.map((item) => (
         <li
           key={item.id}
           className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-          style={{ borderColor: "var(--fryto-steel)" }}
         >
           <div className="flex min-w-0 items-center gap-3">
             <ItemThumb imageSlug={item.imageSlug} size={44} />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <p
-                  className="font-medium"
-                  style={{
-                    color: item.active
-                      ? "var(--fryto-charcoal)"
-                      : "var(--fryto-steel)",
-                    textDecoration: item.active ? undefined : "line-through",
-                  }}
+                  className={cn(
+                    "font-medium",
+                    item.active
+                      ? "text-foreground"
+                      : "text-muted-foreground line-through",
+                  )}
                 >
                   {displayItemName(item, locale)}
                 </p>
@@ -77,24 +72,12 @@ export function ItemList({
                   />
                 )}
               </div>
-              <p
-                className="flex flex-wrap items-center gap-x-1 text-sm mt-0.5"
-                style={{ color: "var(--fryto-steel)" }}
-              >
+              <p className="flex flex-wrap items-center gap-x-1 text-sm mt-0.5 text-muted-foreground">
                 <span>
                   {t(CATEGORY_KEYS[item.categorySlug])}
                   {" / "}
                   {t(UNIT_KEYS[item.unit])}
                 </span>
-                {item.unitCostToman !== undefined ? (
-                  <>
-                    <span aria-hidden="true">/</span>
-                    <TomanAmount
-                      amountToman={item.unitCostToman}
-                      size="0.9em"
-                    />
-                  </>
-                ) : null}
                 {!item.active ? (
                   <>
                     <span aria-hidden="true">/</span>

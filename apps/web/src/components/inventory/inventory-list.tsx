@@ -205,12 +205,6 @@ export function InventoryList({
                         <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">
                           {categoryLabel(item.categorySlug)}
                         </span>
-                        <span>•</span>
-                        <span className="truncate">
-                          {item.unitCostToman
-                            ? `${fmt(item.unitCostToman)} تومان`
-                            : t("inventory.noPrice")}
-                        </span>
                       </div>
 
                       <span className="text-[11px] shrink-0 ms-2">

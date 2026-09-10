@@ -44,13 +44,7 @@ export function ItemHeroPreview({
 }) {
   if (!imageSlug) return null;
   return (
-    <div
-      className="flex items-center justify-center rounded-md border p-3"
-      style={{
-        borderColor: "var(--fryto-steel)",
-        background: "var(--fryto-white)",
-      }}
-    >
+    <div className="flex items-center justify-center rounded-md border border-border bg-card p-3">
       <Image
         src={itemImagePath(imageSlug, "hero")}
         alt={name || imageSlug}

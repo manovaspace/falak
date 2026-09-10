@@ -37,7 +37,6 @@ export function IntakeWizard({
   const [selectedLocationId, setSelectedLocationId] =
     React.useState<string>("");
   const [qty, setQty] = React.useState<string>("");
-  const [unitCost, setUnitCost] = React.useState<string>("");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -71,7 +70,7 @@ export function IntakeWizard({
     return locations.filter((l) => l.active);
   }, [locations]);
 
-  // Step validation
+  // Step validation (3 steps now: item, location, quantity+review)
   const canGoNext = React.useMemo(() => {
     if (step === 1) return Boolean(selectedItemId);
     if (step === 2) return Boolean(selectedLocationId);
@@ -79,7 +78,6 @@ export function IntakeWizard({
       const num = Number(toLatinDigits(qty));
       return Number.isFinite(num) && num > 0;
     }
-    if (step === 4) return true;
     return false;
   }, [step, selectedItemId, selectedLocationId, qty]);
 
@@ -109,9 +107,6 @@ export function IntakeWizard({
     setIsSubmitting(true);
 
     const parsedQty = Number(toLatinDigits(qty));
-    const parsedCost = unitCost.trim()
-      ? Number(toLatinDigits(unitCost))
-      : undefined;
 
     const movement: Movement = {
       id: `mov-${Date.now()}`,
@@ -119,8 +114,6 @@ export function IntakeWizard({
       itemId: selectedItem.id,
       qty: parsedQty,
       toLocationId: selectedLocation.id,
-      unitPrice: parsedCost,
-      lineTotal: parsedCost ? parsedCost * parsedQty : undefined,
       source: "manual" as MovementSource,
       actorRole,
       actorLabel,
@@ -316,7 +309,7 @@ export function IntakeWizard({
         </div>
       )}
 
-      {/* STEP 3: Quantity & Unit Price */}
+      {/* STEP 3: Quantity */}
       {step === 3 && selectedItem && (
         <div className="space-y-4">
           <div className="p-3 bg-slate-100 dark:bg-slate-900 rounded-xl flex items-center justify-between">
@@ -360,23 +353,6 @@ export function IntakeWizard({
               ))}
             </div>
           </div>
-
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {t("wizard.unitCostOptional")}
-            </span>
-            <DecimalInput
-              value={unitCost}
-              onValueChange={setUnitCost}
-              integer
-              unitLabel="تومان"
-              placeholder={
-                selectedItem.unitCostToman
-                  ? String(selectedItem.unitCostToman)
-                  : "0"
-              }
-            />
-          </div>
         </div>
       )}
 
@@ -418,21 +394,6 @@ export function IntakeWizard({
                 />
               </div>
             </div>
-
-            {unitCost.trim() && (
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <span className="text-xs text-slate-500 font-bold">
-                  {t("wizard.unitCostOptional")}
-                </span>
-                <span className="text-sm font-bold font-mono">
-                  <DataValue
-                    value={unitCost}
-                    unit="تومان"
-                    locale={locale === "fa" ? "fa-IR" : "en-US"}
-                  />
-                </span>
-              </div>
-            )}
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-xs text-slate-500 font-bold">

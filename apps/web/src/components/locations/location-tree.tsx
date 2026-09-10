@@ -77,13 +77,11 @@ function LocationNode({
             </span>
           )}
           <p
-            className="font-semibold text-sm"
-            style={{
-              color: loc.active
-                ? "var(--fryto-charcoal)"
-                : "var(--fryto-steel)",
-              textDecoration: loc.active ? undefined : "line-through",
-            }}
+            className={[
+              "font-semibold text-sm",
+              loc.active ? "text-foreground" : "text-muted-foreground",
+            ].join(" ")}
+            style={{ textDecoration: loc.active ? undefined : "line-through" }}
           >
             {loc.name}
           </p>
@@ -173,25 +171,13 @@ export function LocationTree({
         const classes = CLASS_SLUGS.filter((c) => CLASS_ZONE[c] === zone);
         return (
           <section key={zone} className="space-y-3">
-            <h2
-              className="text-base font-semibold"
-              style={{ color: "var(--fryto-anabi)" }}
-            >
-              {t(ZONE_KEYS[zone])}
-            </h2>
+            <h2 className="text-base font-semibold">{t(ZONE_KEYS[zone])}</h2>
             {classes.map((cls) => {
               const roots = childrenOf(visible, zone, cls, null);
               return (
-                <div
-                  key={cls}
-                  className="space-y-2 rounded-md border p-3"
-                  style={{ borderColor: "var(--fryto-steel)" }}
-                >
+                <div key={cls} className="space-y-2 rounded-md border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3
-                      className="text-sm font-medium"
-                      style={{ color: "var(--fryto-charcoal)" }}
-                    >
+                    <h3 className="text-sm font-medium">
                       {t(CLASS_KEYS[cls])}
                     </h3>
                     <Button
@@ -204,12 +190,7 @@ export function LocationTree({
                     </Button>
                   </div>
                   {roots.length === 0 ? (
-                    <p
-                      className="text-sm"
-                      style={{ color: "var(--fryto-steel)" }}
-                    >
-                      {t("locations.emptyZone")}
-                    </p>
+                    <p className="text-sm">{t("locations.emptyZone")}</p>
                   ) : (
                     <ul className="space-y-2">
                       {roots.map((loc) => (

@@ -16,7 +16,7 @@ export function PersonaGate({ children }: { children: ReactNode }) {
   if (!ready) {
     return (
       <main className="fryto-ops mx-auto flex min-h-dvh w-full max-w-lg items-center px-4">
-        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
+        <p>{t("common.loading")}</p>
       </main>
     );
   }
@@ -27,21 +27,11 @@ export function PersonaGate({ children }: { children: ReactNode }) {
 
   return (
     <main className="fryto-ops mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-4 py-8">
-      <p
-        className="text-sm font-semibold tracking-wide uppercase"
-        style={{ color: "var(--fryto-anabi)" }}
-      >
+      <p className="text-sm font-semibold tracking-wide uppercase">
         {t("login.brand")}
       </p>
-      <h1
-        className="mt-2 text-3xl font-bold"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
-        {t("login.title")}
-      </h1>
-      <p className="mt-2 text-sm" style={{ color: "var(--fryto-steel)" }}>
-        {t("login.hint")}
-      </p>
+      <h1 className="mt-2 text-3xl font-bold">{t("login.title")}</h1>
+      <p className="mt-2 text-sm">{t("login.hint")}</p>
       <div className="mt-8 space-y-3">
         {leadPersona ? (
           <PersonaCard

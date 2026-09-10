@@ -24,12 +24,6 @@ import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
 
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
-
 const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   receive: "movement.receive",
   intake: "movement.intake",
@@ -81,8 +75,6 @@ export function MovementForm({
   const [qty, setQty] = useState("");
   const [fromLocationId, setFromLocationId] = useState("");
   const [toLocationId, setToLocationId] = useState("");
-  const [unitPrice, setUnitPrice] = useState("");
-  const [lineTotal, setLineTotal] = useState("");
   const [reasonCode, setReasonCode] = useState<WasteReasonCode>("spoiled");
   const [error, setError] = useState<string | null>(null);
 
@@ -114,14 +106,6 @@ export function MovementForm({
           type === "receive" || type === "transfer" || type === "adjust"
             ? toLocationId
             : undefined,
-        unitPrice:
-          type === "receive" && unitPrice.trim()
-            ? Number(unitPrice)
-            : undefined,
-        lineTotal:
-          type === "receive" && lineTotal.trim()
-            ? Number(lineTotal)
-            : undefined,
         reasonCode: type === "waste" ? reasonCode : undefined,
         actorRole: actor.role,
         actorLabel: actor.label,
@@ -149,11 +133,7 @@ export function MovementForm({
       <div className="space-y-1">
         <Label htmlFor="movement-item">{t("move.item")}</Label>
         <Select value={itemId} onValueChange={setItemId}>
-          <SelectTrigger
-            id="movement-item"
-            className="w-full"
-            style={fieldStyle}
-          >
+          <SelectTrigger id="movement-item" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -172,7 +152,6 @@ export function MovementForm({
         </Label>
         <Input
           id="movement-quantity"
-          style={fieldStyle}
           type="number"
           step="any"
           value={qty}
@@ -185,11 +164,7 @@ export function MovementForm({
         <div className="space-y-1">
           <Label htmlFor="movement-from">{t("move.fromLocation")}</Label>
           <Select value={fromLocationId} onValueChange={setFromLocationId}>
-            <SelectTrigger
-              id="movement-from"
-              className="w-full"
-              style={fieldStyle}
-            >
+            <SelectTrigger id="movement-from" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -209,11 +184,7 @@ export function MovementForm({
             {type === "adjust" ? t("move.location") : t("move.toLocation")}
           </Label>
           <Select value={toLocationId} onValueChange={setToLocationId}>
-            <SelectTrigger
-              id="movement-to"
-              className="w-full"
-              style={fieldStyle}
-            >
+            <SelectTrigger id="movement-to" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -227,35 +198,6 @@ export function MovementForm({
         </div>
       ) : null}
 
-      {type === "receive" ? (
-        <>
-          <div className="space-y-1">
-            <Label htmlFor="movement-unit-price">{t("move.unitPrice")}</Label>
-            <Input
-              id="movement-unit-price"
-              style={fieldStyle}
-              type="number"
-              min={0}
-              step="any"
-              value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="movement-line-total">{t("move.lineTotal")}</Label>
-            <Input
-              id="movement-line-total"
-              style={fieldStyle}
-              type="number"
-              min={0}
-              step="any"
-              value={lineTotal}
-              onChange={(e) => setLineTotal(e.target.value)}
-            />
-          </div>
-        </>
-      ) : null}
-
       {type === "waste" ? (
         <div className="space-y-1">
           <Label htmlFor="movement-reason">{t("move.reason")}</Label>
@@ -263,11 +205,7 @@ export function MovementForm({
             value={reasonCode}
             onValueChange={(value) => setReasonCode(value as WasteReasonCode)}
           >
-            <SelectTrigger
-              id="movement-reason"
-              className="w-full"
-              style={fieldStyle}
-            >
+            <SelectTrigger id="movement-reason" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -282,11 +220,7 @@ export function MovementForm({
       ) : null}
 
       {error ? (
-        <p
-          className="text-sm"
-          style={{ color: "var(--fryto-anabi)" }}
-          role="alert"
-        >
+        <p className="text-sm" role="alert">
           {error}
         </p>
       ) : null}

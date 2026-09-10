@@ -135,12 +135,7 @@ function CategoryTreeNode({
 }
 
 const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none focus:ring-2 focus:ring-primary";
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
+  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-primary";
 
 export function CategoryTreeEditor() {
   const { state, setState } = useOps();
@@ -267,10 +262,7 @@ export function CategoryTreeEditor() {
       {mode === "tree" ? (
         <>
           <div className="flex items-center justify-between">
-            <label
-              className="flex items-center gap-2 text-sm"
-              style={{ color: "var(--fryto-charcoal)" }}
-            >
+            <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={showInactive}
@@ -322,14 +314,10 @@ export function CategoryTreeEditor() {
             </p>
           )}
 
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="block text-sm font-medium">
             {t("common.name")}
             <input
               className={fieldClass}
-              style={fieldStyle}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
@@ -337,14 +325,10 @@ export function CategoryTreeEditor() {
             />
           </label>
 
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="block text-sm font-medium">
             {t("catalog.parentCategory")}
             <select
               className={fieldClass}
-              style={fieldStyle}
               value={form.parentId}
               onChange={(e) => setForm({ ...form, parentId: e.target.value })}
             >
@@ -359,14 +343,10 @@ export function CategoryTreeEditor() {
             </select>
           </label>
 
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="block text-sm font-medium">
             {t("catalog.imageSlug")}
             <input
               className={fieldClass}
-              style={fieldStyle}
               value={form.iconSlug}
               onChange={(e) => setForm({ ...form, iconSlug: e.target.value })}
               placeholder="📁 or emoji"
@@ -374,10 +354,7 @@ export function CategoryTreeEditor() {
             />
           </label>
 
-          <label
-            className="flex items-center gap-2 text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={form.active}

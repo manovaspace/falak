@@ -124,7 +124,7 @@ export function ItemCatalogEditor() {
   }
 
   if (!ready) {
-    return <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>;
+    return <p className="text-muted-foreground">{t("common.loading")}</p>;
   }
 
   return (
@@ -132,10 +132,7 @@ export function ItemCatalogEditor() {
       {mode === "list" ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label
-              className="flex items-center gap-2 text-sm"
-              style={{ color: "var(--fryto-charcoal)" }}
-            >
+            <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
                 checked={showInactive}
@@ -155,18 +152,11 @@ export function ItemCatalogEditor() {
         </>
       ) : (
         <>
-          <h2
-            className="text-lg font-semibold"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <h2 className="text-lg font-semibold text-foreground">
             {mode === "create" ? t("catalog.newItem") : t("catalog.editItem")}
           </h2>
           {error ? (
-            <p
-              className="text-sm"
-              style={{ color: "var(--fryto-anabi)" }}
-              role="alert"
-            >
+            <p className="text-sm text-primary" role="alert">
               {error}
             </p>
           ) : null}

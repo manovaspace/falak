@@ -83,12 +83,7 @@ export function parseLocationForm(
 }
 
 const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none";
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
+  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-primary";
 
 const ZONE_KEYS: Record<ZoneSlug, MessageKey> = {
   inventory_storage: "zone.inventory_storage",
@@ -145,14 +140,10 @@ export function LocationForm({
         onSubmit();
       }}
     >
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium">
         {t("common.name")}
         <input
           className={fieldClass}
-          style={fieldStyle}
           value={values.name}
           onChange={(e) => onChange({ ...values, name: e.target.value })}
           required
@@ -160,14 +151,10 @@ export function LocationForm({
         />
       </label>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium">
         {t("locations.zone")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.zoneSlug}
           onChange={(e) => {
             const zoneSlug = e.target.value as ZoneSlug;
@@ -190,14 +177,10 @@ export function LocationForm({
         </select>
       </label>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium">
         {t("locations.class")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.classSlug}
           onChange={(e) => {
             const classSlug = e.target.value as ClassSlug;
@@ -217,14 +200,10 @@ export function LocationForm({
         </select>
       </label>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium">
         {t("locations.parent")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.parentId}
           onChange={(e) => {
             const nextParentId = e.target.value;
@@ -245,14 +224,10 @@ export function LocationForm({
       </label>
 
       {/* Storage Capability */}
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium">
         {t("locations.storageCapability")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.storageCapability}
           onChange={(e) =>
             onChange({
@@ -270,10 +245,7 @@ export function LocationForm({
 
       {/* Facility toggle (only if top-level) */}
       {!values.parentId && (
-        <label
-          className="flex items-center gap-2 text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
+        <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
             checked={values.isFacility}
@@ -285,10 +257,7 @@ export function LocationForm({
         </label>
       )}
 
-      <label
-        className="flex items-center gap-2 text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           checked={values.active}

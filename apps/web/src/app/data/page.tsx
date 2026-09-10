@@ -39,9 +39,7 @@ export default function DataPage() {
   if (!canManageCatalog) {
     return (
       <AppShell>
-        <p style={{ color: "var(--fryto-charcoal)" }}>
-          {t("data.managerOnly")}
-        </p>
+        <p className="text-foreground">{t("data.managerOnly")}</p>
       </AppShell>
     );
   }
@@ -99,13 +97,11 @@ export default function DataPage() {
   return (
     <AppShell>
       {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
+        <p className="text-muted-foreground">{t("common.loading")}</p>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm" style={{ color: "var(--fryto-steel)" }}>
-            {t("data.intro")}
-          </p>
-          <p className="text-sm" style={{ color: "var(--fryto-charcoal)" }}>
+          <p className="text-sm text-muted-foreground">{t("data.intro")}</p>
+          <p className="text-sm text-foreground">
             {t("data.currentProfile", { profile: profileLabel })}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -145,11 +141,7 @@ export default function DataPage() {
             }}
           />
           {error ? (
-            <p
-              className="text-sm"
-              style={{ color: "var(--fryto-anabi)" }}
-              role="alert"
-            >
+            <p className="text-sm text-primary" role="alert">
               {error}
             </p>
           ) : null}

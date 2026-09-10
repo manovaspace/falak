@@ -11,7 +11,7 @@ export default function TransferPage() {
   return (
     <AppShell>
       {!ready ? (
-        <p style={{ color: "var(--fryto-steel)" }}>{t("common.loading")}</p>
+        <p className="text-muted-foreground">{t("common.loading")}</p>
       ) : (
         <MovementForm type="transfer" />
       )}

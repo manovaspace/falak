@@ -16,14 +16,8 @@ export default function CatalogPage() {
   if (!canManageCatalog) {
     return (
       <AppShell>
-        <p style={{ color: "var(--fryto-charcoal)" }}>
-          {t("catalog.staffDenied")}
-        </p>
-        <Link
-          href="/"
-          className="underline"
-          style={{ color: "var(--fryto-anabi)" }}
-        >
+        <p className="text-foreground">{t("catalog.staffDenied")}</p>
+        <Link href="/" className="text-primary underline">
           {t("common.backHome")}
         </Link>
       </AppShell>

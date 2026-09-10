@@ -13,14 +13,8 @@ export default function LocationsPage() {
   if (!canManageCatalog) {
     return (
       <AppShell>
-        <p style={{ color: "var(--fryto-charcoal)" }}>
-          {t("locations.staffDenied")}
-        </p>
-        <Link
-          href="/"
-          className="underline"
-          style={{ color: "var(--fryto-anabi)" }}
-        >
+        <p className="text-foreground">{t("locations.staffDenied")}</p>
+        <Link href="/" className="text-primary underline">
           {t("common.backHome")}
         </Link>
       </AppShell>

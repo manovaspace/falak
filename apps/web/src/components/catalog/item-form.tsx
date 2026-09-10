@@ -14,6 +14,7 @@ import {
   validateParThresholds,
 } from "@fryto/ops-core";
 import { Button } from "@manovaspace/ui";
+import type { FormEvent } from "react";
 import { ItemHeroPreview } from "@/components/catalog/item-thumb";
 import { useT } from "@/components/i18n/locale-provider";
 import { CATEGORY_KEYS, UNIT_KEYS } from "@/i18n";
@@ -23,7 +24,6 @@ export interface ItemFormValues {
   categorySlug: CategorySlug;
   storageRequirement: StorageRequirement;
   unit: UnitSlug;
-  unitCostToman: string;
   minQty: string;
   warnQty: string;
   imageSlug: string;
@@ -42,7 +42,6 @@ export const emptyItemForm = (): ItemFormValues => ({
   categorySlug: "protein",
   storageRequirement: "fridge",
   unit: "kg",
-  unitCostToman: "",
   minQty: "",
   warnQty: "",
   imageSlug: "",
@@ -55,8 +54,6 @@ export function itemToForm(item: Item): ItemFormValues {
     categorySlug: item.categorySlug,
     storageRequirement: item.storageRequirement ?? "ambient",
     unit: item.unit,
-    unitCostToman:
-      item.unitCostToman !== undefined ? String(item.unitCostToman) : "",
     minQty: item.minQty !== undefined ? String(item.minQty) : "",
     warnQty: item.warnQty !== undefined ? String(item.warnQty) : "",
     imageSlug: item.imageSlug ?? "",
@@ -75,13 +72,6 @@ function parseOptionalNonNeg(raw: string): number | undefined | "invalid" {
 export function parseItemForm(values: ItemFormValues): Omit<Item, "id"> | null {
   const name = values.name.trim();
   if (!name) return null;
-  const costRaw = values.unitCostToman.trim();
-  let unitCostToman: number | undefined;
-  if (costRaw) {
-    const n = Number(costRaw);
-    if (!Number.isFinite(n) || n < 0) return null;
-    unitCostToman = n;
-  }
   const minQty = parseOptionalNonNeg(values.minQty);
   const warnQty = parseOptionalNonNeg(values.warnQty);
   if (minQty === "invalid" || warnQty === "invalid") return null;
@@ -98,7 +88,6 @@ export function parseItemForm(values: ItemFormValues): Omit<Item, "id"> | null {
     categorySlug: values.categorySlug,
     storageRequirement: values.storageRequirement ?? "ambient",
     unit: values.unit,
-    unitCostToman,
     minQty,
     warnQty,
     imageSlug,
@@ -141,12 +130,7 @@ export function parseLocationParForms(
 }
 
 const fieldClass =
-  "mt-1 w-full rounded-md border px-3 py-2 text-base outline-none focus:ring-2";
-const fieldStyle = {
-  borderColor: "var(--fryto-steel)",
-  color: "var(--fryto-charcoal)",
-  background: "var(--fryto-white)",
-} as const;
+  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-ring";
 
 export function ItemForm({
   values,
@@ -155,57 +139,47 @@ export function ItemForm({
   onCancel,
   submitLabel,
   locations,
+  showLocationPars = false,
   locationPars,
   onLocationParsChange,
-  showLocationPars,
 }: {
   values: ItemFormValues;
-  onChange: (next: ItemFormValues) => void;
-  onSubmit: () => void;
+  onChange: (v: ItemFormValues) => void;
+  onSubmit: (e: FormEvent) => void;
   onCancel?: () => void;
   submitLabel: string;
-  locations?: Location[];
+  locations: Location[];
+  showLocationPars?: boolean;
   locationPars?: LocationParFormRow[];
   onLocationParsChange?: (next: LocationParFormRow[]) => void;
-  showLocationPars?: boolean;
 }) {
   const t = useT();
-  const activeLocations = (locations ?? []).filter((l) => l.active);
+  const activeLocations = locations.filter((l) => l.active);
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit();
+        onSubmit(e);
       }}
     >
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium text-foreground">
         {t("common.name")}
         <input
           className={fieldClass}
-          style={fieldStyle}
           value={values.name}
           onChange={(e) => onChange({ ...values, name: e.target.value })}
           required
           autoComplete="off"
         />
       </label>
-      <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
-        {t("catalog.nameHelp")}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("catalog.nameHelp")}</p>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium text-foreground">
         {t("catalog.category")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.categorySlug}
           onChange={(e) =>
             onChange({
@@ -222,14 +196,10 @@ export function ItemForm({
         </select>
       </label>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium text-foreground">
         {t("catalog.unit")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.unit}
           onChange={(e) =>
             onChange({ ...values, unit: e.target.value as UnitSlug })
@@ -244,14 +214,10 @@ export function ItemForm({
       </label>
 
       {/* Storage Requirement */}
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium text-foreground">
         {t("catalog.storageRequirement")}
         <select
           className={fieldClass}
-          style={fieldStyle}
           value={values.storageRequirement}
           onChange={(e) =>
             onChange({
@@ -266,33 +232,10 @@ export function ItemForm({
         </select>
       </label>
 
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
-        {t("catalog.unitCost")}
-        <input
-          className={fieldClass}
-          style={fieldStyle}
-          type="number"
-          min={0}
-          step={1}
-          inputMode="numeric"
-          value={values.unitCostToman}
-          onChange={(e) =>
-            onChange({ ...values, unitCostToman: e.target.value })
-          }
-        />
-      </label>
-
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="block text-sm font-medium text-foreground">
         {t("catalog.imageSlug")}
         <input
           className={fieldClass}
-          style={fieldStyle}
           value={values.imageSlug}
           onChange={(e) => onChange({ ...values, imageSlug: e.target.value })}
           autoComplete="off"
@@ -300,7 +243,7 @@ export function ItemForm({
           placeholder="chicken-breast"
         />
       </label>
-      <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+      <p className="text-xs text-muted-foreground">
         {t("catalog.imageSlugHelp")}
       </p>
       <ItemHeroPreview
@@ -309,24 +252,17 @@ export function ItemForm({
       />
 
       <fieldset className="space-y-3 border-0 p-0">
-        <legend
-          className="text-sm font-medium"
-          style={{ color: "var(--fryto-charcoal)" }}
-        >
+        <legend className="text-sm font-medium text-foreground">
           {t("catalog.housePars")}
         </legend>
-        <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+        <p className="text-xs text-muted-foreground">
           {t("catalog.houseParsHelp")}
         </p>
         <div className="grid grid-cols-2 gap-3">
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="block text-sm font-medium text-foreground">
             {t("catalog.minQty")}
             <input
               className={fieldClass}
-              style={fieldStyle}
               type="number"
               min={0}
               step="any"
@@ -335,14 +271,10 @@ export function ItemForm({
               onChange={(e) => onChange({ ...values, minQty: e.target.value })}
             />
           </label>
-          <label
-            className="block text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <label className="block text-sm font-medium text-foreground">
             {t("catalog.warnQty")}
             <input
               className={fieldClass}
-              style={fieldStyle}
               type="number"
               min={0}
               step="any"
@@ -356,30 +288,22 @@ export function ItemForm({
 
       {showLocationPars && onLocationParsChange && locationPars ? (
         <fieldset className="space-y-3 border-0 p-0">
-          <legend
-            className="text-sm font-medium"
-            style={{ color: "var(--fryto-charcoal)" }}
-          >
+          <legend className="text-sm font-medium text-foreground">
             {t("catalog.locationPars")}
           </legend>
-          <p className="text-xs" style={{ color: "var(--fryto-steel)" }}>
+          <p className="text-xs text-muted-foreground">
             {t("catalog.locationParsHelp")}
           </p>
           <ul className="space-y-3">
             {locationPars.map((row, idx) => (
               <li
                 key={row.key}
-                className="space-y-2 rounded-md border p-3"
-                style={{ borderColor: "var(--fryto-steel)" }}
+                className="space-y-2 rounded-md border border-border p-3"
               >
-                <label
-                  className="block text-sm font-medium"
-                  style={{ color: "var(--fryto-charcoal)" }}
-                >
+                <label className="block text-sm font-medium text-foreground">
                   {t("move.location")}
                   <select
                     className={fieldClass}
-                    style={fieldStyle}
                     value={row.locationId}
                     onChange={(e) => {
                       const next = [...locationPars];
@@ -396,14 +320,10 @@ export function ItemForm({
                   </select>
                 </label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label
-                    className="block text-sm font-medium"
-                    style={{ color: "var(--fryto-charcoal)" }}
-                  >
+                  <label className="block text-sm font-medium text-foreground">
                     {t("catalog.minQty")}
                     <input
                       className={fieldClass}
-                      style={fieldStyle}
                       type="number"
                       min={0}
                       step="any"
@@ -416,14 +336,10 @@ export function ItemForm({
                       }}
                     />
                   </label>
-                  <label
-                    className="block text-sm font-medium"
-                    style={{ color: "var(--fryto-charcoal)" }}
-                  >
+                  <label className="block text-sm font-medium text-foreground">
                     {t("catalog.warnQty")}
                     <input
                       className={fieldClass}
-                      style={fieldStyle}
                       type="number"
                       min={0}
                       step="any"
@@ -473,10 +389,7 @@ export function ItemForm({
         </fieldset>
       ) : null}
 
-      <label
-        className="flex items-center gap-2 text-sm font-medium"
-        style={{ color: "var(--fryto-charcoal)" }}
-      >
+      <label className="flex items-center gap-2 text-sm font-medium text-foreground">
         <input
           type="checkbox"
           checked={values.active}
