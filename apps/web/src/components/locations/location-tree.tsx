@@ -9,7 +9,12 @@ import {
   ZONE_SLUGS,
   type ZoneSlug,
 } from "@fryto/ops-core";
-import { Button } from "@manovaspace/ui";
+import {
+  BuildingOffice2Icon,
+  Button,
+  CornerDownRightIcon,
+  iconProps,
+} from "@manovaspace/ui";
 import { useT } from "@/components/i18n/locale-provider";
 import { StorageBadge } from "@/components/wizard/storage-badge";
 import type { MessageKey } from "@/i18n";
@@ -67,14 +72,15 @@ function LocationNode({
   return (
     <li className="space-y-2">
       <div
-        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-1.5 px-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-1.5 px-2 rounded-xl hover:bg-muted/50 transition-colors"
         style={{ paddingInlineStart: depth * 20 }}
       >
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {depth > 0 && (
-            <span className="text-slate-400 select-none text-xs font-mono">
-              ↳
-            </span>
+            <CornerDownRightIcon
+              {...iconProps({ size: "xs" })}
+              className="text-muted-foreground select-none"
+            />
           )}
           <p
             className={[
@@ -86,15 +92,16 @@ function LocationNode({
             {loc.name}
           </p>
           {loc.isFacility && (
-            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-              🏢 {t("locations.facility")}
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+              <BuildingOffice2Icon {...iconProps({ size: "xs" })} />
+              {t("locations.facility")}
             </span>
           )}
           {loc.storageCapability && (
             <StorageBadge requirement={loc.storageCapability} size="sm" />
           )}
           {!loc.active ? (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-muted-foreground">
               ({t("common.inactive")})
             </span>
           ) : null}
@@ -175,7 +182,10 @@ export function LocationTree({
             {classes.map((cls) => {
               const roots = childrenOf(visible, zone, cls, null);
               return (
-                <div key={cls} className="space-y-2 rounded-md border p-3">
+                <div
+                  key={cls}
+                  className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-xs"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-medium">
                       {t(CLASS_KEYS[cls])}
@@ -190,7 +200,9 @@ export function LocationTree({
                     </Button>
                   </div>
                   {roots.length === 0 ? (
-                    <p className="text-sm">{t("locations.emptyZone")}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("locations.emptyZone")}
+                    </p>
                   ) : (
                     <ul className="space-y-2">
                       {roots.map((loc) => (

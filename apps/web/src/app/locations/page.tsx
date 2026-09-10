@@ -24,7 +24,7 @@ export default function LocationsPage() {
   return (
     <AppShell>
       <div className="space-y-4">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h1 className="text-xl font-bold text-foreground">
           {t("locations.title")}
         </h1>
         <LocationTreeEditor />

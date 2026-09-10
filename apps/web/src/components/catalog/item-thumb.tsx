@@ -1,5 +1,4 @@
-"use client";
-
+import { CubeIcon, iconProps } from "@manovaspace/ui";
 import Image from "next/image";
 import { itemImagePath } from "@/lib/item-images";
 
@@ -13,11 +12,11 @@ export function ItemThumb({
   if (!imageSlug) {
     return (
       <div
-        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800"
+        className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground"
         style={{ width: size, height: size }}
         aria-hidden
       >
-        <span className="text-lg">📦</span>
+        <CubeIcon {...iconProps({ size: "sm" })} />
       </div>
     );
   }

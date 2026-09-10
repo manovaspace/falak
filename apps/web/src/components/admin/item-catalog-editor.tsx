@@ -1,7 +1,14 @@
 "use client";
 
 import type { Item } from "@fryto/ops-core";
-import { Button, ConfirmDialog, toast } from "@manovaspace/ui";
+import {
+  Button,
+  ConfirmDialog,
+  CubeIcon,
+  cn,
+  iconProps,
+  toast,
+} from "@manovaspace/ui";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -14,12 +21,86 @@ import {
   parseItemForm,
   parseLocationParForms,
 } from "@/components/catalog/item-form";
-import { ItemList } from "@/components/catalog/item-list";
-import { useT } from "@/components/i18n/locale-provider";
+import { ItemThumb } from "@/components/catalog/item-thumb";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
+import { StorageBadge } from "@/components/wizard/storage-badge";
+import { CATEGORY_KEYS, displayItemName, UNIT_KEYS } from "@/i18n";
 
 function newId(): string {
   return `item-${crypto.randomUUID()}`;
+}
+
+function ItemCatalogRow({
+  item,
+  onEdit,
+  onDeactivate,
+}: {
+  item: Item;
+  onEdit: (item: Item) => void;
+  onDeactivate: (item: Item) => void;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+
+  return (
+    <li className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-2 px-3 rounded-xl border border-border bg-card shadow-xs transition-all">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          {item.imageSlug ? (
+            <ItemThumb imageSlug={item.imageSlug} size={32} />
+          ) : (
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
+              <CubeIcon {...iconProps({ size: "sm" })} />
+            </div>
+          )}
+          <p
+            className={cn(
+              "font-bold text-sm",
+              item.active
+                ? "text-foreground"
+                : "text-muted-foreground line-through",
+            )}
+          >
+            {displayItemName(item, locale)}
+          </p>
+          <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+            {t(CATEGORY_KEYS[item.categorySlug])} / {t(UNIT_KEYS[item.unit])}
+          </span>
+          {item.storageRequirement && (
+            <StorageBadge requirement={item.storageRequirement} size="sm" />
+          )}
+          {!item.active && (
+            <span className="text-xs text-rose-500 font-medium">
+              ({t("common.inactive")})
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 self-end sm:self-auto">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2.5 text-xs"
+            onClick={() => onEdit(item)}
+          >
+            {t("common.edit")}
+          </Button>
+          {item.active && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400"
+              onClick={() => onDeactivate(item)}
+            >
+              {t("common.deactivate")}
+            </Button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
 }
 
 export function ItemCatalogEditor() {
@@ -144,11 +225,22 @@ export function ItemCatalogEditor() {
               {t("catalog.addItem")}
             </Button>
           </div>
-          <ItemList
-            items={items}
-            onEdit={startEdit}
-            onDeactivate={setPendingDeactivate}
-          />
+          {items.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">
+              {t("catalog.noItems")}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {items.map((item) => (
+                <ItemCatalogRow
+                  key={item.id}
+                  item={item}
+                  onEdit={startEdit}
+                  onDeactivate={setPendingDeactivate}
+                />
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         <>

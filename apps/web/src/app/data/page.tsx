@@ -15,14 +15,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertTriangleIcon,
+  Badge,
   Button,
   buttonVariants,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   cn,
   toast,
 } from "@manovaspace/ui";
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 
@@ -32,6 +39,7 @@ export default function DataPage() {
   const { state, ready, setState, refresh } = useOps();
   const { canManageCatalog } = useAuth();
   const t = useT();
+  const { locale } = useLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [resetKind, setResetKind] = useState<ResetKind>(null);
@@ -97,54 +105,103 @@ export default function DataPage() {
   return (
     <AppShell>
       {!ready ? (
-        <p className="text-muted-foreground">{t("common.loading")}</p>
+        <div className="flex items-center justify-center py-20">
+          <span className="size-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
       ) : (
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("data.intro")}</p>
-          <p className="text-sm text-foreground">
-            {t("data.currentProfile", { profile: profileLabel })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={download}>
-              {t("data.export")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileRef.current?.click()}
-            >
-              {t("data.import")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setResetKind("story")}
-            >
-              {t("data.resetStory")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setResetKind("qa")}
-            >
-              {t("data.resetQa")}
-            </Button>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(e) => {
-              void onImportFile(e.target.files?.[0] ?? null);
-              e.target.value = "";
-            }}
-          />
-          {error ? (
-            <p className="text-sm text-primary" role="alert">
-              {error}
-            </p>
-          ) : null}
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Export / Import data card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.data")}</CardTitle>
+              <CardDescription>{t("data.intro")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                <span className="text-muted-foreground">
+                  {t("data.currentProfile", { profile: profileLabel })}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" onClick={download}>
+                  {t("data.export")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {t("data.import")}
+                </Button>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  void onImportFile(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
+              />
+              {error ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {/* Reseed QA & Story data card with warning badge */}
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangleIcon className="size-5" />
+                    <span>
+                      {locale === "fa"
+                        ? "تنظیم مجدد داده‌ها"
+                        : "Reseed & Reset Data"}
+                    </span>
+                  </CardTitle>
+                  <CardDescription>
+                    {locale === "fa"
+                      ? "بازنشانی داده‌های برنامه به سناریوهای نمایشی یا آزمون QA"
+                      : "Reset application ledger and state to predefined demo story or QA matrix."}
+                  </CardDescription>
+                </div>
+                <Badge variant="destructive" className="w-fit gap-1 text-xs">
+                  {locale === "fa" ? "حساس / غیرقابل بازگشت" : "Destructive"}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                {locale === "fa"
+                  ? "با بازنشانی داده‌ها، تمامی تراکنش‌ها و اسناد تغییر یافته پاک شده و با مقادیر اولیه جایگزین می‌شوند."
+                  : "Resetting clears all recorded movements and ledger entries, replacing them with initial seed data."}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="hover:border-destructive/50 hover:text-destructive transition-colors"
+                  onClick={() => setResetKind("story")}
+                >
+                  {t("data.resetStory")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="hover:border-destructive/50 hover:text-destructive transition-colors"
+                  onClick={() => setResetKind("qa")}
+                >
+                  {t("data.resetQa")}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
           <AlertDialog
             open={resetKind !== null}
