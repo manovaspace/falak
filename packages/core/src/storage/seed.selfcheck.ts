@@ -47,13 +47,6 @@ function assertStoryCoverage(): void {
   const scopes = new Set(alerts.map((a) => a.scope));
   assert.ok(scopes.has("house"), "story needs a house alert");
   assert.ok(scopes.has("location"), "story needs a location alert");
-
-  const chicken = story.items.find((i) => i.id === "item-chicken-breast");
-  assert.equal(
-    chicken?.unitCostToman,
-    320_000,
-    "receive should bump chicken cost",
-  );
 }
 
 function assertQaCoverage(): void {

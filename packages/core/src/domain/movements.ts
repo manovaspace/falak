@@ -196,20 +196,8 @@ export function applyMovement(state: OpsState, input: MovementInput): OpsState {
     createdAt: input.createdAt ?? new Date().toISOString(),
   };
 
-  let items = state.items;
-  if (
-    (input.type === "receive" || input.type === "intake") &&
-    unitPrice !== undefined &&
-    Number.isFinite(unitPrice)
-  ) {
-    items = items.map((it) =>
-      it.id === input.itemId ? { ...it, unitCostToman: unitPrice } : it,
-    );
-  }
-
   return {
     ...state,
-    items,
     movements: [...state.movements, movement],
   };
 }

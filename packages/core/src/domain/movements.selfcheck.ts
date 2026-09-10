@@ -62,7 +62,6 @@ function run(): void {
     itemId: "item-a",
     qty: 10,
     toLocationId: "loc-from",
-    unitPrice: 100,
     actorRole: "manager",
     actorLabel: "Manager",
     id: "m1",
@@ -70,7 +69,6 @@ function run(): void {
 
   let bal = computeBalances(state);
   assert.equal(getBalance(bal, "item-a", "loc-from"), 10);
-  assert.equal(state.items[0]?.unitCostToman, 100);
 
   state = applyMovement(state, {
     type: "transfer",
@@ -175,14 +173,12 @@ function run(): void {
     itemId: "item-a",
     qty: 5,
     toLocationId: "loc-from",
-    unitPrice: 150,
     actorRole: "manager",
     actorLabel: "Manager",
     id: "m6",
   });
   bal = computeBalances(state);
   assert.equal(getBalance(bal, "item-a", "loc-from"), 9);
-  assert.equal(state.items[0]?.unitCostToman, 150);
 
   state = applyMovement(state, {
     type: "usage",

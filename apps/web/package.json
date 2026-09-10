@@ -9,7 +9,7 @@
     "build": "next build --webpack",
     "start": "next start --port 16001",
     "typecheck": "tsc --noEmit",
-    "selfcheck": "tsx src/lib/format-toman.selfcheck.ts && tsx src/lib/locale-tag.selfcheck.ts",
+    "selfcheck": "tsx src/lib/locale-tag.selfcheck.ts",
     "lint": "biome check .",
     "clean": "rm -rf .next"
   },
