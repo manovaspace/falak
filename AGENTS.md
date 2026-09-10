@@ -1,6 +1,6 @@
 # fryto-ops
 
-Fryto Ops — phone-first inventory ledger (localStorage MVP). Bun monorepo: `apps/web` + `packages/core` + `packages/people`, following Orbit frontend product conventions.
+Fryto Ops — adaptive restaurant inventory ledger (localStorage MVP). Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, following Orbit frontend product conventions.
 
 ## Commands
 
@@ -81,18 +81,17 @@ fryto-ops/
 
 ## Do / don't
 
-- Import UI from `@manovaspace/ui` when it fits; else accessible HTML + brand vars
-- **Pilot conventions** (inventory sheet + balances readout):
-  - **Sheet** — bottom `SheetContent` for phone-first movement logging (`stock-movement-sheet.tsx`); control via `open` / `onOpenChange`
-  - **Forms** — `Button`, `Input`, `Label`, `Select` (+ `SelectTrigger` / `SelectContent` / `SelectItem`), `Textarea`; no react-hook-form in MVP
-  - **ConfirmDialog** — destructive confirms (e.g. catalog deactivate) with translated `title`, `description`, `confirmLabel`, `cancelLabel`, `variant="destructive"`
-  - **toast** — `toast({ title, variant: "success" | "destructive" })` for save/reset/import outcomes; `Toaster` in `persistent-providers.tsx`
-  - **DataValue** — locale-aware numeric readouts via `localeToBcp47(locale)` from `@/lib/locale-tag` (balances qty, sheet qty preview)
-- Import domain/storage from `@fryto/ops-core` — not duplicated under the app
-- Keep phone-first; max content width ~`max-w-lg`
-- No API routes; persist via localStorage only
-- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path
-- Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD)
+- **UI System & Design Tokens (Abshodeh / Goldstein standard)**:
+  - Always import UI from `@manovaspace/ui` and tokens from `@manovaspace/tokens`.
+  - **Zero Raw Inline Styles**: Never use ad-hoc `style={{ color: "var(--fryto-*)" }}` or `style={{ borderColor: ... }}`. Always use standard Tailwind semantic tokens: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-surface-sunken`, `bg-primary`.
+  - **Adaptive Shell (Desktop + Mobile)**: Never constrain desktop to a narrow phone mock-up (`max-w-lg`). On desktop (`md:`), provide a wide fluid layout (`max-w-7xl`) with `@manovaspace/ui` `NavRail` / `ShellHeader`; on mobile/tablets, use greasy-thumb bottom navigation and the 4-Action Wizard.
+  - **Entity Browser Standard**: All directories, balance tables, movement audit logs, and catalog screens MUST follow the `EntityBrowser` pattern (`@manovaspace/ui`): search toolbar, filter chips, responsive data table, and empty states.
+  - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
+  - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
+- Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
+- No API routes; persist via localStorage only.
+- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path.
+- Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
 
 ## Verification (UI pilot)
