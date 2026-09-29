@@ -27,6 +27,23 @@ Dev server runs on **port 16001**.
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 - `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
 
+## Non-negotiables
+
+1. **Zero raw inline styles or hex codes** — never use `style={{ color: ... }}` or hardcoded hex. Use Tailwind semantic tokens (`bg-card`, `border-border`, `text-foreground`).
+2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps.
+3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
+4. **Adaptive Shell (Desktop + Mobile)** — desktop must never be constrained to narrow mobile viewports (`max-w-lg`). Use `NavRail` / `ShellHeader` on desktop, thumb-navigation on mobile.
+5. **Entity Browser standard** — all directories, tables, movement ledgers, and catalog screens must use `EntityBrowser` with search, filter chips, and empty states.
+6. **Pure localStorage persistence** — zero backend API routes in this MVP. LocalStorage state must handle schema versioning without crashing on existing data.
+
+## Engineering gotchas
+
+- **`link:` dependency prerequisite:** Monorepo package links require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
+- **Demo persona switcher:** The persona selector on the login view is a client-side mock for local demos; it does not provide cryptographic authentication.
+- **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
+- **LocalStorage quota & serialization:** Movement audit logs serialize to JSON strings. Guard against storage quota exceptions and avoid circular object graphs.
+
+
 ## Brand tokens
 
 | Role | Hex | Name |
@@ -79,7 +96,23 @@ fryto-ops/
 └── docker-compose.yml  # host 16001 → container 3000
 ```
 
+## Session pre-flight
+
+1. `rtk o port list` — confirm port 16001
+2. `bun run selfcheck` — verify domain asserts pass before making edits
+3. `rtk git log --oneline -6 origin/main` — inspect recent commits
+
+## Definition of done
+
+- [ ] `bun run selfcheck` exits 0 (@fryto/ops-core + @fryto/ops-people asserts)
+- [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale and format asserts)
+- [ ] `bun run typecheck` exits 0
+- [ ] `bun run lint` exits 0
+- [ ] `bun run build` exits 0
+- [ ] Docs updated in `handbook/docs/clients/fryto/` if specs or UX changed
+
 ## Do / don't
+
 
 - **UI System & Design Tokens (Abshodeh / Goldstein standard)**:
   - Always import UI from `@manovaspace/ui` and tokens from `@manovaspace/tokens`.

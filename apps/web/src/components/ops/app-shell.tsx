@@ -11,6 +11,7 @@ import {
   ScaleIcon,
   ShellHeader,
 } from "@manovaspace/ui";
+import { SystemVersion } from "@orbit/versioning";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -111,6 +112,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <div className="p-3">
               <DesktopNavItems onNavigate={() => setMenuOpen(false)} />
+              <div className="mt-4 flex justify-center border-t border-border pt-3">
+                <SystemVersion placement="rail" packageVersion="0.1.0" />
+              </div>
             </div>
           </NavMobileSheet>
         }
@@ -122,7 +126,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-h-0 flex-1">
         {/* Desktop sidebar — hidden on mobile */}
-        <NavRail brand={<BrandMark />}>
+        <NavRail
+          brand={<BrandMark />}
+          footer={
+            <div className="flex justify-center p-2">
+              <SystemVersion placement="rail" packageVersion="0.1.0" />
+            </div>
+          }
+        >
           <DesktopNavItems />
         </NavRail>
 

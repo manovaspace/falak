@@ -10,6 +10,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/handlers"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/store"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
 )
 
 func main() {
@@ -24,17 +25,22 @@ func main() {
 		log.Fatalf("❌ Failed to initialize store: %v", err)
 	}
 
+	vIdentity := versioning.GetCurrentIdentity()
+
 	app := fiber.New(fiber.Config{
 		ErrorHandler: middleware.ErrorHandler,
-		AppName:      "Fryto Ops API v1.0",
+		AppName:      "Fryto Ops API v" + vIdentity.Version,
 	})
 
+	app.Use(versioning.Middleware(vIdentity))
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: "*",
 		AllowHeaders: "Origin, Content-Type, Accept, X-Operator-Id, X-Operator-Name, X-Request-ID",
 		AllowMethods: "GET, POST, PUT, DELETE, OPTIONS",
 	}))
+
+	versioning.RegisterRoutes(app, vIdentity)
 
 	h := handlers.NewInventoryHandler(s)
 	h.RegisterRoutes(app)

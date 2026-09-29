@@ -1,6 +1,6 @@
 {
   "name": "fryto-ops",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "bun --filter @fryto/ops-web dev",
@@ -25,7 +25,8 @@
       "apps/*",
       "packages/*",
       "../../../manovaspace/design-system/packages/tokens",
-      "../../../manovaspace/design-system/packages/ui"
+      "../../../manovaspace/design-system/packages/ui",
+      "../../../orbit/orbit-frontend/packages/versioning"
     ],
     "catalog": {
       "react": "^19.2.8",
