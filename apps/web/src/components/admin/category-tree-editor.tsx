@@ -383,7 +383,7 @@ export function CategoryTreeEditor() {
 
       <AlertDialog
         open={pendingDeactivate !== null}
-        onOpenChange={(open) => {
+        onOpenChange={(open: boolean) => {
           if (!open) setPendingDeactivate(null);
         }}
       >

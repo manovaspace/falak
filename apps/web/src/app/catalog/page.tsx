@@ -43,7 +43,7 @@ export default function CatalogPage() {
         <ToggleGroup
           type="single"
           value={activeTab}
-          onValueChange={(val) => {
+          onValueChange={(val: string) => {
             if (val === "items" || val === "categories") {
               setActiveTab(val);
             }

@@ -3,6 +3,7 @@
 import { MOVEMENT_TYPES, type MovementType } from "@fryto/ops-core";
 import {
   cn,
+  DataValue,
   EntityBrowser,
   EntityDataTable,
   EntityFilterBar,
@@ -22,6 +23,7 @@ import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
+import { localeToBcp47 } from "@/lib/locale-tag";
 
 const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   receive: "movement.receive",
@@ -50,10 +52,30 @@ function movementTypeBadgeClass(type: MovementType): string {
   }
 }
 
+function localCalendarDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function AuditPage() {
   const { state, ready } = useOps();
   const t = useT();
   const { locale } = useLocale();
+  const intlLocale = localeToBcp47(locale);
+  const dateTimeFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(intlLocale, {
+        dateStyle: "short",
+        timeStyle: "short",
+      }),
+    [intlLocale],
+  );
+  const dateFormatter = useMemo(
+    () => new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" }),
+    [intlLocale],
+  );
 
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -94,8 +116,9 @@ export default function AuditPage() {
             return false;
           }
         }
-        if (dateFrom && m.createdAt.slice(0, 10) < dateFrom) return false;
-        if (dateTo && m.createdAt.slice(0, 10) > dateTo) return false;
+        const movementDate = localCalendarDateKey(new Date(m.createdAt));
+        if (dateFrom && movementDate < dateFrom) return false;
+        if (dateTo && movementDate > dateTo) return false;
         return true;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -140,7 +163,9 @@ export default function AuditPage() {
       ? [
           {
             key: "from",
-            label: `${t("audit.fromDate")}: ${dateFrom}`,
+            label: `${t("audit.fromDate")}: ${dateFormatter.format(
+              new Date(`${dateFrom}T00:00:00`),
+            )}`,
             onRemove: () => setDateFrom(""),
           },
         ]
@@ -149,7 +174,9 @@ export default function AuditPage() {
       ? [
           {
             key: "to",
-            label: `${t("audit.toDate")}: ${dateTo}`,
+            label: `${t("audit.toDate")}: ${dateFormatter.format(
+              new Date(`${dateTo}T00:00:00`),
+            )}`,
             onRemove: () => setDateTo(""),
           },
         ]
@@ -188,12 +215,16 @@ export default function AuditPage() {
               {t(MOVEMENT_KEYS[m.type])}
             </span>
             <span className="text-xs text-muted-foreground">
-              {new Date(m.createdAt).toLocaleString()}
+              {dateTimeFormatter.format(new Date(m.createdAt))}
             </span>
           </div>
           <p className="font-medium text-foreground">
-            {itemName.get(m.itemId) ?? m.itemId} ·{" "}
-            {t("audit.qty", { n: m.qty })}
+            {itemName.get(m.itemId) ?? m.itemId} · {t("move.quantity")}:{" "}
+            <DataValue
+              value={m.qty}
+              locale={intlLocale}
+              format={{ maximumFractionDigits: 10 }}
+            />
           </p>
           <p className="text-sm text-muted-foreground">
             {m.fromLocationId
@@ -320,7 +351,12 @@ export default function AuditPage() {
         }
         resultMeta={
           <span className="text-sm text-muted-foreground">
-            {t("audit.recordCount", { n: filtered.length })}
+            <DataValue value={filtered.length} locale={intlLocale} />{" "}
+            {t(
+              filtered.length === 1
+                ? "audit.recordCountSingular"
+                : "audit.recordCountPlural",
+            )}
           </span>
         }
       >
@@ -362,7 +398,7 @@ export default function AuditPage() {
               <TableCell
                 className={`${entityTableCellClass} ${entityTableStartEdgeCellClass} text-sm text-muted-foreground`}
               >
-                {new Date(m.createdAt).toLocaleString()}
+                {dateTimeFormatter.format(new Date(m.createdAt))}
               </TableCell>
               <TableCell className={entityTableCellClass}>
                 <span
@@ -379,10 +415,12 @@ export default function AuditPage() {
               >
                 {itemName.get(m.itemId) ?? m.itemId}
               </TableCell>
-              <TableCell
-                className={`${entityTableCellClass} tabular-nums text-foreground`}
-              >
-                {m.qty}
+              <TableCell className={`${entityTableCellClass} text-foreground`}>
+                <DataValue
+                  value={m.qty}
+                  locale={intlLocale}
+                  format={{ maximumFractionDigits: 10 }}
+                />
               </TableCell>
               <TableCell
                 className={`${entityTableCellClass} text-sm text-muted-foreground`}

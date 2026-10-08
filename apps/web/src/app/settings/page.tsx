@@ -86,7 +86,7 @@ export default function SettingsPage() {
             <ToggleGroup
               type="single"
               value={locale}
-              onValueChange={(value) => {
+              onValueChange={(value: string) => {
                 if (value === "en" || value === "fa") setLocale(value);
               }}
               variant="outline"

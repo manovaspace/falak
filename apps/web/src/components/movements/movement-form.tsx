@@ -19,7 +19,7 @@ import {
   SelectValue,
   toast,
 } from "@manovaspace/ui";
-import { useEffect, useMemo, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useState } from "react";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
@@ -155,7 +155,9 @@ export function MovementForm({
           type="number"
           step="any"
           value={qty}
-          onChange={(e) => setQty(e.target.value)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+            setQty(e.target.value)
+          }
           required
         />
       </div>
@@ -203,7 +205,9 @@ export function MovementForm({
           <Label htmlFor="movement-reason">{t("move.reason")}</Label>
           <Select
             value={reasonCode}
-            onValueChange={(value) => setReasonCode(value as WasteReasonCode)}
+            onValueChange={(value: string) =>
+              setReasonCode(value as WasteReasonCode)
+            }
           >
             <SelectTrigger id="movement-reason" className="w-full">
               <SelectValue />
