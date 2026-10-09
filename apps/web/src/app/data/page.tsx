@@ -6,6 +6,7 @@ import {
   resetAndReseedQa,
   resetAndReseedStory,
 } from "@fryto/ops-core";
+import { createDefaultPeopleState } from "@fryto/ops-people";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,17 +33,20 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
+import { usePeople } from "@/components/people/people-provider";
 
 type ResetKind = "story" | "qa" | null;
 
 export default function DataPage() {
   const { state, ready, setState, refresh } = useOps();
+  const people = usePeople();
   const { canManageCatalog } = useAuth();
   const t = useT();
   const { locale } = useLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [resetKind, setResetKind] = useState<ResetKind>(null);
+  const [peopleResetOpen, setPeopleResetOpen] = useState(false);
 
   if (!canManageCatalog) {
     return (
@@ -203,6 +207,28 @@ export default function DataPage() {
             </CardContent>
           </Card>
 
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <CardTitle className="text-destructive">
+                {t("data.resetPeople")}
+              </CardTitle>
+              <CardDescription>
+                {locale === "fa"
+                  ? "اطلاعات کارکنان، تنظیمات KPI و ارزیابی‌های حقوق این مرورگر به دادهٔ نمایشی برمی‌گردد."
+                  : "Restore People employees, KPI settings, and pay evaluations in this browser to the demo dataset."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPeopleResetOpen(true)}
+              >
+                {t("data.resetPeople")}
+              </Button>
+            </CardContent>
+          </Card>
+
           <AlertDialog
             open={resetKind !== null}
             onOpenChange={(open) => {
@@ -227,6 +253,35 @@ export default function DataPage() {
                 <AlertDialogAction
                   className={cn(buttonVariants({ variant: "destructive" }))}
                   onClick={confirmReset}
+                >
+                  {t("common.continue")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={peopleResetOpen} onOpenChange={setPeopleResetOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("data.resetPeople")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {locale === "fa"
+                    ? "اطلاعات دموی پرسنل و ارزیابی‌های ذخیره‌شده جایگزین می‌شوند."
+                    : "Saved People data and evaluations will be replaced with the demo data."}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  className={cn(buttonVariants({ variant: "destructive" }))}
+                  onClick={() => {
+                    people.setState(createDefaultPeopleState());
+                    setPeopleResetOpen(false);
+                    toast({
+                      title: t("data.resetPeopleDone"),
+                      variant: "success",
+                    });
+                  }}
                 >
                   {t("common.continue")}
                 </AlertDialogAction>

@@ -1,0 +1,72 @@
+export type KpiScore = 0 | 0.5 | 1;
+
+export interface EmployeeAllowances {
+  food: number;
+  housing: number;
+  seniority: number;
+  overtime: number;
+  night: number;
+  holiday: number;
+  child: number;
+  marriage: number;
+}
+
+export interface EmployeeDeductions {
+  insurance: number;
+  other: number;
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  nameFa: string;
+  position: string;
+  positionFa: string;
+  level: number;
+  baseWageToman: number;
+  allowances: EmployeeAllowances;
+  deductions: EmployeeDeductions;
+  active: boolean;
+}
+
+export interface KpiMetric {
+  id: string;
+  labelEn: string;
+  labelFa: string;
+}
+
+export interface KpiCategory {
+  id: string;
+  labelEn: string;
+  labelFa: string;
+  maxBonusToman: number;
+  metrics: KpiMetric[];
+}
+
+export interface EmployeeEvaluation {
+  employeeId: string;
+  period: string;
+  scores: Record<string, KpiScore>;
+}
+
+export interface PeopleState {
+  schemaVersion: number;
+  employees: Employee[];
+  categories: KpiCategory[];
+  evaluations: EmployeeEvaluation[];
+}
+
+export interface PayCalculation {
+  allowanceTotal: number;
+  grossTotal: number;
+  kpiBonusTotal: number;
+  deductionTotal: number;
+  netPay: number;
+  categories: Array<{
+    categoryId: string;
+    earnedRatio: number;
+    bonusToman: number;
+  }>;
+}
+
+export const PEOPLE_SCHEMA_VERSION = 1;
