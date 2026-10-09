@@ -12,7 +12,7 @@ bun run start
 bun run typecheck
 bun run lint
 bun run format
-bun run selfcheck   # @fryto/ops-core asserts
+bun run selfcheck   # @fryto/ops-core domain, storage, and mocked API asserts
 bun run clean
 ```
 
@@ -109,13 +109,13 @@ fryto-ops/
 ## Session pre-flight
 
 1. `rtk o port list` — confirm port 16001
-2. `bun run selfcheck` — verify domain asserts pass before making edits
+2. `bun run selfcheck` — verify core domain, storage, and mocked API asserts pass before making edits
 3. `rtk git log --oneline -6 origin/main` — inspect recent commits
 
 ## Definition of done
 
-- [ ] `bun run selfcheck` exits 0 (@fryto/ops-core asserts)
-- [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale and format asserts)
+- [ ] `bun run selfcheck` exits 0 (core domain, storage, persona, and mocked API asserts)
+- [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale, normalized search, and back-navigation asserts)
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
 - [ ] `bun run build` exits 0
@@ -141,8 +141,8 @@ fryto-ops/
 
 ```bash
 bun install
-bun run selfcheck          # @fryto/ops-core asserts
-bun --filter @fryto/ops-web selfcheck   # locale-tag + format-toman
+bun run selfcheck          # core domain, storage, persona, and mocked API asserts
+bun --filter @fryto/ops-web selfcheck   # locale-tag + normalized search + back-navigation
 bun run typecheck
 bun run lint
 bun run build
