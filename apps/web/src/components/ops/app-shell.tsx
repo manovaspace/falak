@@ -11,7 +11,7 @@ import {
   ScaleIcon,
   ShellHeader,
 } from "@manovaspace/ui";
-import { SystemVersion } from "@orbit/versioning/react";
+import { SystemVersion } from "@orbit/versioning";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

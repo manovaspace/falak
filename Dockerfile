@@ -9,12 +9,12 @@ COPY package.json bun.lock .npmrc ./
 COPY apps ./apps
 COPY packages ./packages
 
-# Isolated VPS build has no Manova workspace — swap link: for published @manovaspace/*
+# Isolated VPS build has no Manova workspace — swap workspace dependencies for published packages
 RUN bun -e "\
 const fs=require('fs');\
 const p='apps/web/package.json';\
 const j=JSON.parse(fs.readFileSync(p,'utf8'));\
-j.dependencies['@manovaspace/tokens']='0.1.2';\
+j.dependencies['@manovaspace/tokens']='^0.1.3';\
 j.dependencies['@manovaspace/ui']='^0.4.0';\
 j.dependencies['@orbit/versioning']='^0.2.0';\
 delete j.scripts.prebuild;\

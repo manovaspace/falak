@@ -12,7 +12,7 @@ bun run start
 bun run typecheck
 bun run lint
 bun run format
-bun run selfcheck   # @fryto/ops-core + @fryto/ops-people asserts
+bun run selfcheck   # @fryto/ops-core asserts
 bun run clean
 ```
 
@@ -23,7 +23,7 @@ Dev server runs on **port 16001**.
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
 - `@fryto/ops-core` — inventory domain + localStorage (workspace package)
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` via **`link:`** to Manova design-system (switch to `^` for CI/production)
+- `@manovaspace/tokens` / `@manovaspace/ui` via **`workspace:`** to Manova design-system (Docker swaps to published versions)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 - `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
 
@@ -33,12 +33,12 @@ Dev server runs on **port 16001**.
 2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps.
 3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
 4. **Adaptive Shell (Desktop + Mobile)** — desktop must never be constrained to narrow mobile viewports (`max-w-lg`). Use `NavRail` / `ShellHeader` on desktop, thumb-navigation on mobile.
-5. **Entity Browser standard** — all directories, tables, movement ledgers, and catalog screens must use `EntityBrowser` with search, filter chips, and empty states.
+5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
 6. **Pure localStorage persistence** — zero backend API routes in this MVP. LocalStorage state must handle schema versioning without crashing on existing data.
 
 ## Engineering gotchas
 
-- **`link:` dependency prerequisite:** Monorepo package links require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
+- **Local package prerequisite:** `workspace:` dependencies require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
 - **Demo persona switcher:** The persona selector on the login view is a client-side mock for local demos; it does not provide cryptographic authentication.
 - **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
 - **LocalStorage quota & serialization:** Movement audit logs serialize to JSON strings. Guard against storage quota exceptions and avoid circular object graphs.
@@ -92,7 +92,7 @@ fryto-ops/
 │   └── src/app|components|styles
 ├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
 ├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
-├── Dockerfile          # image (npm @manovaspace/*; no link:)
+├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 16001 → container 3000
 ```
 
@@ -104,7 +104,7 @@ fryto-ops/
 
 ## Definition of done
 
-- [ ] `bun run selfcheck` exits 0 (@fryto/ops-core + @fryto/ops-people asserts)
+- [ ] `bun run selfcheck` exits 0 (@fryto/ops-core asserts)
 - [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale and format asserts)
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
@@ -123,7 +123,7 @@ fryto-ops/
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
 - No API routes; persist via localStorage only.
-- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `link:` co-dev path.
+- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
 
