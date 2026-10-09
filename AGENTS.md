@@ -73,6 +73,16 @@ Shared catalog for both; only the movement playlist differs (`meta.seedProfile`)
 
 Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 
+## Deployment environments
+
+- Fryto Ops initially has one hosted environment: **dev**, on Manova's shared VPS alongside demos and selected production services.
+- The existing `fryto-ops.demo.manova.space` hostname routes through shared Caddy to host port `16001` and the product container's port `3000`; it is not a dedicated demo machine. Confirm whether it remains the dev URL or becomes a demo alias before changing routes.
+- Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/fryto-ops.caddy`; Caddy ownership and reloads stay in `manova-infra`.
+- Staging and Fryto production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
+- When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
+- The current app stores inventory and People data in browser localStorage and uses a client-side persona gate. Do not treat this dev deployment as production payroll or multi-user storage.
+- See [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
 ## Docs
 
 | Topic | Path |
