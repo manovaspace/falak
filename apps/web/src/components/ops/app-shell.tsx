@@ -21,10 +21,11 @@ import {
   type SVGProps,
   useState,
 } from "react";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { BottomTabBar } from "@/components/ops/bottom-tab-bar";
 import { NAV_TABS, type NavTabId } from "@/components/ops/nav-tabs";
 import { OpsHeader } from "@/components/ops/ops-header";
+import { localeDir } from "@/i18n";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -88,8 +89,31 @@ function DesktopNavItems({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const t = useT();
+  const { locale, t } = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
+  const systemVersionLabels = {
+    version: t("systemVersion.version"),
+    openDetails: t("systemVersion.openDetails"),
+    dialogTitle: t("systemVersion.dialogTitle"),
+    webFrontend: t("systemVersion.webFrontend"),
+    apiBackend: t("systemVersion.apiBackend"),
+    versionField: t("systemVersion.versionField"),
+    buildIdField: t("systemVersion.buildIdField"),
+    builtAtField: t("systemVersion.builtAtField"),
+    contractVersionField: t("systemVersion.contractVersionField"),
+    apiUnavailable: t("systemVersion.apiUnavailable"),
+    copySystemInfo: t("systemVersion.copySystemInfo"),
+    copied: t("systemVersion.copied"),
+    copyFailed: t("systemVersion.copyFailed"),
+    close: t("systemVersion.close"),
+  };
+  const systemVersionProps = {
+    fetchOnOpen: true,
+    packageVersion: "0.1.0",
+    locale: locale === "fa" ? "fa-IR" : "en-US",
+    dir: localeDir(locale),
+    labels: systemVersionLabels,
+  };
 
   return (
     <div className="fryto-ops flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -113,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="p-3">
               <DesktopNavItems onNavigate={() => setMenuOpen(false)} />
               <div className="mt-4 flex justify-center border-t border-border pt-3">
-                <SystemVersion placement="rail" packageVersion="0.1.0" />
+                <SystemVersion placement="rail" {...systemVersionProps} />
               </div>
             </div>
           </NavMobileSheet>
@@ -130,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           brand={<BrandMark />}
           footer={
             <div className="flex justify-center p-2">
-              <SystemVersion placement="rail" packageVersion="0.1.0" />
+              <SystemVersion placement="rail" {...systemVersionProps} />
             </div>
           }
         >

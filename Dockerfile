@@ -9,20 +9,22 @@ COPY package.json bun.lock .npmrc ./
 COPY apps ./apps
 COPY packages ./packages
 
-# Isolated VPS build has no Manova workspace — swap local file: paths for published @manovaspace/*
+# Isolated VPS build has no Manova workspace — swap workspace dependencies for published packages
 RUN bun -e "\
 const fs=require('fs');\
 const p='apps/web/package.json';\
 const j=JSON.parse(fs.readFileSync(p,'utf8'));\
 j.dependencies['@manovaspace/tokens']='^0.1.3';\
 j.dependencies['@manovaspace/ui']='^0.4.0';\
+j.dependencies['@orbit/versioning']='^0.2.0';\
 delete j.scripts.prebuild;\
 delete j.scripts.predev;\
 fs.writeFileSync(p, JSON.stringify(j,null,2)+'\\n');\
 "
 
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bun install --no-frozen-lockfile && bun run build
+RUN --mount=type=secret,id=NPM_TOKEN,env=NPM_TOKEN \
+    bun install --no-frozen-lockfile && bun run build
 
 FROM node:24-alpine AS runner
 ENV NODE_ENV=production

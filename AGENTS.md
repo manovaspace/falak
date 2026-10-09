@@ -23,7 +23,7 @@ Dev server runs on **port 16001**.
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
 - `@fryto/ops-core` — inventory domain + localStorage (workspace package)
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` via **`file:`** to Manova design-system (switch to `^` for CI/production)
+- `@manovaspace/tokens` / `@manovaspace/ui` via **`workspace:`** to Manova design-system (Docker swaps to published versions)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 - `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
 
@@ -38,7 +38,7 @@ Dev server runs on **port 16001**.
 
 ## Engineering gotchas
 
-- **Local package prerequisite:** `file:` dependencies require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
+- **Local package prerequisite:** `workspace:` dependencies require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
 - **Demo persona switcher:** The persona selector on the login view is a client-side mock for local demos; it does not provide cryptographic authentication.
 - **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
 - **LocalStorage quota & serialization:** Movement audit logs serialize to JSON strings. Guard against storage quota exceptions and avoid circular object graphs.
@@ -92,7 +92,7 @@ fryto-ops/
 │   └── src/app|components|styles
 ├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
 ├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
-├── Dockerfile          # image (npm @manovaspace/*; no local file: dependencies)
+├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 16001 → container 3000
 ```
 
@@ -123,7 +123,7 @@ fryto-ops/
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
 - No API routes; persist via localStorage only.
-- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `file:` co-dev path.
+- Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
 

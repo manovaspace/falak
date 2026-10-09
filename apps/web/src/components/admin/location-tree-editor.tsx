@@ -164,7 +164,7 @@ export function LocationTreeEditor() {
 
       <AlertDialog
         open={pendingDeactivate !== null}
-        onOpenChange={(open) => {
+        onOpenChange={(open: boolean) => {
           if (!open) setPendingDeactivate(null);
         }}
       >

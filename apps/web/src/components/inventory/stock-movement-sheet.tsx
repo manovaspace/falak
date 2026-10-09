@@ -20,7 +20,7 @@ import {
   Textarea,
   toast,
 } from "@manovaspace/ui";
-import { useEffect, useState } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
 
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import type { MessageKey } from "@/i18n";
@@ -152,7 +152,7 @@ export function StockMovementSheet({
   return (
     <Sheet
       open={isOpen}
-      onOpenChange={(open) => {
+      onOpenChange={(open: boolean) => {
         if (!open) onClose();
       }}
     >
@@ -274,7 +274,7 @@ export function StockMovementSheet({
                 min="0.1"
                 step="any"
                 value={qty}
-                onChange={(e) =>
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
                   setQty(Math.max(0.1, parseFloat(e.target.value) || 1))
                 }
                 className="flex-1 rounded-xl border-slate-200 bg-slate-50 py-2.5 text-center text-lg font-bold text-slate-900 focus-visible:ring-[#B82132] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100"
@@ -319,7 +319,7 @@ export function StockMovementSheet({
                 </Label>
                 <Select
                   value={fromLocId || NONE_LOCATION}
-                  onValueChange={(value) =>
+                  onValueChange={(value: string) =>
                     setFromLocId(value === NONE_LOCATION ? "" : value)
                   }
                 >
@@ -352,7 +352,7 @@ export function StockMovementSheet({
                 </Label>
                 <Select
                   value={toLocId || NONE_LOCATION}
-                  onValueChange={(value) =>
+                  onValueChange={(value: string) =>
                     setToLocId(value === NONE_LOCATION ? "" : value)
                   }
                 >
@@ -390,7 +390,9 @@ export function StockMovementSheet({
               id="movement-notes"
               placeholder={t("movementSheet.notesPlaceholder")}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                setNotes(e.target.value)
+              }
               rows={2}
               className="min-h-0 rounded-xl border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus-visible:ring-[#B82132] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100"
             />

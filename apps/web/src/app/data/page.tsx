@@ -231,7 +231,7 @@ export default function DataPage() {
 
           <AlertDialog
             open={resetKind !== null}
-            onOpenChange={(open) => {
+            onOpenChange={(open: boolean) => {
               if (!open) setResetKind(null);
             }}
           >

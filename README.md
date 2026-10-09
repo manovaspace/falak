@@ -10,7 +10,7 @@ Internal inventory MVP for Fryto — Next.js + localStorage.
 | `@fryto/ops-core` | Domain ledger + localStorage (`packages/core`) |
 | `@fryto/ops-people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
 
-Aligned with [Orbit frontend setup](https://handbook.dev.manova.space/guides/orbit-frontend-setup): bun run workspace, `@manovaspace/ui` + tokens, webpack for local `file:` packages.
+Aligned with [Orbit frontend setup](https://handbook.dev.manova.space/guides/orbit-frontend-setup): Bun workspaces, `@manovaspace/ui` + tokens, and webpack for workspace packages.
 
 ## Quick start (Manova workspace)
 

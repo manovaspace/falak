@@ -1,7 +1,10 @@
 # Host port 16001 (ADR-006 fryto block)
 services:
   web:
-    build: .
+    build:
+      context: .
+      secrets:
+        - NPM_TOKEN
     restart: unless-stopped
     ports:
       - "16001:3000"
@@ -9,3 +12,7 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
+
+secrets:
+  NPM_TOKEN:
+    environment: NPM_TOKEN
