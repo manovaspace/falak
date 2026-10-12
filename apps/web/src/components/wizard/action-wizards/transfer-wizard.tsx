@@ -15,23 +15,28 @@ import {
 } from "@manovaspace/ui";
 import * as React from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { StorageBadge, StorageMismatchNotice } from "../storage-badge";
 import { WizardContainer } from "../wizard-container";
 
 export interface TransferWizardProps {
   items: Item[];
   locations: Location[];
-  balances: Map<string, number>;
+  loadItemBalances: (
+    itemId: string,
+    locationIds?: string[],
+  ) => Promise<Map<string, number>>;
   actorRole: SessionRole;
   actorLabel: string;
-  onSuccess: (movement: Movement) => void;
+  onSuccess: (movement: Movement) => void | Promise<void>;
   onClose: () => void;
 }
 
 export function TransferWizard({
-  items,
-  locations,
-  balances,
+  loadItemBalances,
   actorRole,
   actorLabel,
   onSuccess,
@@ -46,6 +51,50 @@ export function TransferWizard({
   const [qty, setQty] = React.useState<string>("");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [workflowBalances, setWorkflowBalances] = React.useState(
+    () => new Map<string, number>(),
+  );
+  const [loadingBalances, setLoadingBalances] = React.useState(false);
+  const [balanceError, setBalanceError] = React.useState<string | null>(null);
+
+  const lookups = useInventoryLookups({
+    itemQuery: searchQuery,
+    itemId: selectedItemId,
+    locationIds: [sourceLocId, targetLocId],
+    itemsEnabled: step === 1,
+    locationsEnabled: step === 2 || step === 3,
+  });
+  const items = lookups.items;
+  const locations = lookups.locations;
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    setWorkflowBalances(new Map());
+    setBalanceError(null);
+    if (!selectedItemId) return;
+    setLoadingBalances(true);
+    void loadItemBalances(
+      selectedItemId,
+      locations.map((row) => row.id),
+    )
+      .then((result) => {
+        if (active) setWorkflowBalances(result);
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setBalanceError(
+            cause instanceof Error ? cause.message : "Unable to load balances",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingBalances(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedItemId, loadItemBalances, locations]);
 
   const selectedItem = items.find((i) => i.id === selectedItemId);
   const sourceLocation = locations.find((l) => l.id === sourceLocId);
@@ -56,12 +105,12 @@ export function TransferWizard({
     (itemId: string) => {
       let total = 0;
       for (const loc of locations) {
-        const bal = balances.get(`${itemId}:${loc.id}`) ?? 0;
+        const bal = workflowBalances.get(`${itemId}:${loc.id}`) ?? 0;
         if (bal > 0) total += bal;
       }
       return total;
     },
-    [locations, balances],
+    [locations, workflowBalances],
   );
 
   // Items with positive stock balance
@@ -69,16 +118,13 @@ export function TransferWizard({
     return items
       .filter((item) => {
         if (!item.active) return false;
-        const total = itemTotalStock(item.id);
-        if (total <= 0) return false;
-        if (!searchQuery.trim()) return true;
-        return item.name.toLowerCase().includes(searchQuery.toLowerCase());
+        return true;
       })
       .map((item) => ({
         ...item,
         totalStock: itemTotalStock(item.id),
       }));
-  }, [items, searchQuery, itemTotalStock]);
+  }, [items, itemTotalStock]);
 
   // Locations holding positive balance of selected item
   const sourceLocations = React.useMemo(() => {
@@ -86,16 +132,16 @@ export function TransferWizard({
     return locations
       .map((loc) => ({
         location: loc,
-        available: balances.get(`${selectedItemId}:${loc.id}`) ?? 0,
+        available: workflowBalances.get(`${selectedItemId}:${loc.id}`) ?? 0,
       }))
       .filter((entry) => entry.available > 0 && entry.location.active);
-  }, [selectedItemId, locations, balances]);
+  }, [selectedItemId, locations, workflowBalances]);
 
   // Available balance in selected source location
   const sourceBalance = React.useMemo(() => {
     if (!selectedItemId || !sourceLocId) return 0;
-    return balances.get(`${selectedItemId}:${sourceLocId}`) ?? 0;
-  }, [selectedItemId, sourceLocId, balances]);
+    return workflowBalances.get(`${selectedItemId}:${sourceLocId}`) ?? 0;
+  }, [selectedItemId, sourceLocId, workflowBalances]);
 
   // Target locations (excluding source)
   const targetLocations = React.useMemo(() => {
@@ -105,14 +151,22 @@ export function TransferWizard({
   // Step validation
   const canGoNext = React.useMemo(() => {
     if (step === 1) return Boolean(selectedItemId);
-    if (step === 2) return Boolean(sourceLocId);
+    if (step === 2) return !loadingBalances && Boolean(sourceLocId);
     if (step === 3) return Boolean(targetLocId);
     if (step === 4) {
       const num = Number(toLatinDigits(qty));
       return Number.isFinite(num) && num > 0 && num <= sourceBalance;
     }
     return false;
-  }, [step, selectedItemId, sourceLocId, targetLocId, qty, sourceBalance]);
+  }, [
+    step,
+    selectedItemId,
+    sourceLocId,
+    targetLocId,
+    qty,
+    sourceBalance,
+    loadingBalances,
+  ]);
 
   const stepTitles = [
     t("wizard.stepItem"),
@@ -125,7 +179,7 @@ export function TransferWizard({
     if (step < 4) {
       setStep((s) => s + 1);
     } else {
-      handleCommit();
+      void handleCommit();
     }
   };
 
@@ -135,8 +189,10 @@ export function TransferWizard({
     }
   };
 
-  const handleCommit = () => {
+  const handleCommit = async () => {
     if (!selectedItem || !sourceLocation || !targetLocation) return;
+    if (isSubmitting) return;
+    setSubmitError(null);
     setIsSubmitting(true);
 
     const parsedQty = Number(toLatinDigits(qty));
@@ -154,7 +210,15 @@ export function TransferWizard({
       createdAt: new Date().toISOString(),
     };
 
-    onSuccess(movement);
+    try {
+      await onSuccess(movement);
+    } catch (cause) {
+      setSubmitError(
+        cause instanceof Error ? cause.message : t("move.saveFailed"),
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -172,6 +236,25 @@ export function TransferWizard({
       nextLabel={step === 4 ? t("wizard.confirmTransfer") : undefined}
       isLoading={isSubmitting}
     >
+      {submitError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+      {step === 1 ? (
+        <LookupControls
+          lookup={lookups.itemLookup}
+          label={t("wizard.stepItem")}
+        />
+      ) : null}
+      {step === 2 || step === 3 ? (
+        <LookupControls
+          lookup={lookups.locationLookup}
+          search={lookups.locationQuery}
+          onSearch={lookups.setLocationQuery}
+          label={t("wizard.stepLocation")}
+        />
+      ) : null}
       {/* STEP 1: Select Item to Move */}
       {step === 1 && (
         <div className="space-y-3">
@@ -219,14 +302,16 @@ export function TransferWizard({
                       </p>
                       <div className="flex items-center gap-2 mt-1">
                         <StorageBadge requirement={item.storageRequirement} />
-                        <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {t("wizard.totalStock")}:{" "}
-                          <DataValue
-                            value={item.totalStock}
-                            unit={item.unit}
-                            locale={locale === "fa" ? "fa-IR" : "en-US"}
-                          />
-                        </span>
+                        {isSelected ? (
+                          <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {t("wizard.totalStock")}:{" "}
+                            <DataValue
+                              value={item.totalStock}
+                              unit={item.unit}
+                              locale={locale === "fa" ? "fa-IR" : "en-US"}
+                            />
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
@@ -265,6 +350,15 @@ export function TransferWizard({
           <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
             {t("wizard.sourceLocation")}
           </p>
+          {balanceError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {balanceError}
+            </p>
+          ) : loadingBalances ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("common.loading")}
+            </p>
+          ) : null}
 
           <div className="space-y-2 max-h-[45vh] overflow-y-auto">
             {sourceLocations.map(({ location: loc, available }) => {

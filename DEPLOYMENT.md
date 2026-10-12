@@ -9,7 +9,7 @@ routing and TLS.
 
 | Environment | Initial status | Hostname | Host port | Compose |
 | --- | --- | --- | --- | --- |
-| Dev | Initial hosted environment | To confirm whether the existing route is the dev URL | `16001` | `docker-compose.yml` |
+| Dev | Initial hosted environment | To confirm whether the existing route is the dev URL | `16001` web, `16000` API | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
 | Production | Not provisioned for Fryto Ops | To be assigned | To be allocated | To be added when needed |
 
@@ -22,14 +22,44 @@ routes and Compose services.
 ## Dev routing
 
 - Compose maps host port `16001` to the web container's port `3000`.
+- Compose runs the Go API on host port `16000`; web requests under `/api/v1`
+  are rewritten internally to the API container. The browser keeps one origin
+  for the HttpOnly refresh cookie and API calls.
+- Both host ports are registered in the Fryto client block: `16000` for the API
+  and `16001` for the web app, following ADR-006 purpose ranges.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/fryto-ops.caddy`; shared Caddy routes the
   hostname to host port `16001` and applies HTTP Basic Auth.
 - Live Caddy is managed through `/opt/orbit-infra`; the product repo does not
   own or reload the shared Caddy process.
-- The persona picker is a local demo gate. Inventory and People data live in
-  browser localStorage. This deployment is not production-grade multi-user
-  storage or payroll security.
+- Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
+  gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
+  `/.well-known/jwks.json` endpoint. The gateway serves public keys from
+  `JWT_PUBLIC_KEYS_DIR`; Fryto caches the JWKS and verifies RS256 tokens by
+  `kid`. Keep the signing private key only in Orbit Auth. Never commit key
+  material. The primary UI flow uses Orbit's mobile OTP channel, which must be
+  enabled and connected to Orbit's configured SMS notifier. Fryto does not
+  implement SMS delivery. Existing Orbit email/password accounts can use the
+  fallback sign-in form.
+- Provision the dedicated `fryto_ops` development database on the shared
+  PostgreSQL cluster and set `FRYTO_OPS_DATABASE_URL`. Apply schema with
+  `docker compose run --rm api /usr/local/bin/fryto-migrate`; the API refuses
+  to start on an unmigrated schema. Bootstrap the first Admin with
+  `docker compose run --rm api /usr/local/bin/fryto-assign-role -subject <orbit-subject> -role admin`.
+- Provision a private development bucket in Manova's shared Cloudflare R2
+  account (for example `fryto-ops-dev`) and a bucket-scoped S3 key. Set
+  `FRYTO_S3_ENDPOINT`, `FRYTO_S3_BUCKET`, `FRYTO_S3_ACCESS_KEY_ID`, and
+  `FRYTO_S3_SECRET_ACCESS_KEY` in the host environment; never commit these
+  values. Keep public access disabled.
+- Receipt objects use opaque `receipts/{uuid}` keys and are streamed through
+  authenticated API routes. Configure object retention/versioning and include
+  the bucket in the same recovery plan as PostgreSQL. Verify that a restore
+  recovers both metadata and files before production use.
+- Inventory, receipts, and role assignments use PostgreSQL. People remains
+  browser-local until its migration slice; localStorage is not an authorization
+  boundary. Existing browser Inventory mock data is not imported at cutover.
+- The API image builds from `apps/api` and uses released Go modules, including
+  Orbit Auth `v0.1.1`; it does not require a sibling Orbit checkout.
 
 ## Adding staging or production later
 
@@ -39,10 +69,12 @@ For each new environment:
 2. Allocate a distinct Manova host port with `o port alloc` and record it in
    Fryto's ports documentation.
 3. Add an environment-specific Compose project/configuration and a host-side
-   environment file. Keep secrets on the host.
+   environment file. Keep secrets on the host. Provision a separate private
+   object bucket and scoped credentials for that environment.
 4. Add the corresponding Caddy route in `manova-infra`, pointing only to that
    environment's upstream.
-5. Document health checks, rollout, and rollback before enabling the route.
+5. Document database and object-storage backups/restores, health checks,
+   rollout, and rollback before enabling the route.
 
 Do not add placeholder production routes or reuse dev's writable volumes,
 ports, secrets, or browser storage assumptions when those environments are

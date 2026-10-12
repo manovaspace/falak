@@ -38,6 +38,7 @@ export interface InventoryItem {
 
 export interface Category {
   id: string;
+  slug?: string;
   name: string;
   parentId: string | null;
   path: string;
@@ -87,6 +88,7 @@ export interface StaffAvatar {
 
 export interface Item {
   id: string;
+  sku?: string;
   name: string;
   categoryId: string;
   categorySlug: CategorySlug;
@@ -108,6 +110,7 @@ export interface Item {
 
 export interface Location {
   id: string;
+  code?: string;
   name: string;
   parentId: string | null;
   path: string;
@@ -137,6 +140,7 @@ export interface Movement {
   unitPrice?: number;
   lineTotal?: number;
   reasonCode?: WasteReasonCode;
+  notes?: string;
   usagePurpose?: UsagePurposeCode;
   source: MovementSource;
   actorRole: SessionRole;

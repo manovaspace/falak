@@ -16,23 +16,28 @@ import {
 } from "@manovaspace/ui";
 import * as React from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { StorageBadge } from "../storage-badge";
 import { WizardContainer } from "../wizard-container";
 
 export interface WasteWizardProps {
   items: Item[];
   locations: Location[];
-  balances: Map<string, number>;
+  loadItemBalances: (
+    itemId: string,
+    locationIds?: string[],
+  ) => Promise<Map<string, number>>;
   actorRole: SessionRole;
   actorLabel: string;
-  onSuccess: (movement: Movement) => void;
+  onSuccess: (movement: Movement) => void | Promise<void>;
   onClose: () => void;
 }
 
 export function WasteWizard({
-  items,
-  locations,
-  balances,
+  loadItemBalances,
   actorRole,
   actorLabel,
   onSuccess,
@@ -50,6 +55,50 @@ export function WasteWizard({
   const [notes, setNotes] = React.useState<string>("");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [balances, setBalances] = React.useState(
+    () => new Map<string, number>(),
+  );
+  const [loadingBalances, setLoadingBalances] = React.useState(false);
+  const [balanceError, setBalanceError] = React.useState<string | null>(null);
+
+  const lookups = useInventoryLookups({
+    itemQuery: searchQuery,
+    itemId: selectedItemId,
+    locationIds: [selectedLocationId],
+    itemsEnabled: step === 1,
+    locationsEnabled: step === 2,
+  });
+  const items = lookups.items;
+  const locations = lookups.locations;
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    setBalances(new Map());
+    setBalanceError(null);
+    if (!selectedItemId) return;
+    setLoadingBalances(true);
+    void loadItemBalances(
+      selectedItemId,
+      locations.map((row) => row.id),
+    )
+      .then((result) => {
+        if (active) setBalances(result);
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setBalanceError(
+            cause instanceof Error ? cause.message : "Unable to load balances",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingBalances(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedItemId, loadItemBalances, locations]);
 
   const selectedItem = items.find((i) => i.id === selectedItemId);
   const selectedLocation = locations.find((l) => l.id === selectedLocationId);
@@ -58,10 +107,9 @@ export function WasteWizard({
   const activeItems = React.useMemo(() => {
     return items.filter((item) => {
       if (!item.active) return false;
-      if (!searchQuery.trim()) return true;
-      return item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return true;
     });
-  }, [items, searchQuery]);
+  }, [items]);
 
   // Active locations
   const activeLocations = React.useMemo(() => {
@@ -99,7 +147,7 @@ export function WasteWizard({
     if (step < 5) {
       setStep((s) => s + 1);
     } else {
-      handleCommit();
+      void handleCommit();
     }
   };
 
@@ -109,8 +157,10 @@ export function WasteWizard({
     }
   };
 
-  const handleCommit = () => {
+  const handleCommit = async () => {
     if (!selectedItem || !selectedLocation) return;
+    if (isSubmitting) return;
+    setSubmitError(null);
     setIsSubmitting(true);
 
     const parsedQty = Number(toLatinDigits(qty));
@@ -128,7 +178,15 @@ export function WasteWizard({
       createdAt: new Date().toISOString(),
     };
 
-    onSuccess(movement);
+    try {
+      await onSuccess(movement);
+    } catch (cause) {
+      setSubmitError(
+        cause instanceof Error ? cause.message : t("move.saveFailed"),
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -146,6 +204,25 @@ export function WasteWizard({
       nextLabel={step === 5 ? t("wizard.confirmWaste") : undefined}
       isLoading={isSubmitting}
     >
+      {submitError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+      {step === 1 ? (
+        <LookupControls
+          lookup={lookups.itemLookup}
+          label={t("wizard.stepItem")}
+        />
+      ) : null}
+      {step === 2 ? (
+        <LookupControls
+          lookup={lookups.locationLookup}
+          search={lookups.locationQuery}
+          onSearch={lookups.setLocationQuery}
+          label={t("wizard.stepLocation")}
+        />
+      ) : null}
       {/* STEP 1: Select Wasted Item */}
       {step === 1 && (
         <div className="space-y-3">
@@ -228,6 +305,15 @@ export function WasteWizard({
           <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
             {t("wizard.sourceLocation")}
           </p>
+          {balanceError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {balanceError}
+            </p>
+          ) : loadingBalances ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("common.loading")}
+            </p>
+          ) : null}
 
           <div className="space-y-2 max-h-[45vh] overflow-y-auto">
             {activeLocations.map((loc) => {

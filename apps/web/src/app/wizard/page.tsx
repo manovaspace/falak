@@ -1,6 +1,6 @@
 "use client";
 
-import { applyMovement, computeBalances, type Movement } from "@fryto/ops-core";
+import type { Movement } from "@fryto/ops-core";
 import { toast } from "@manovaspace/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -22,13 +22,10 @@ function WizardContent() {
   const searchParams = useSearchParams();
   const actionParam = searchParams.get("action") as WizardActionType | null;
 
-  const { state, ready, setState } = useOps();
+  const { state, ready, movementTotal, loadItemBalances, recordMovement } =
+    useOps();
   const { session } = useAuth();
   const { t } = useLocale();
-
-  const balances = React.useMemo(() => {
-    return computeBalances(state);
-  }, [state]);
 
   const handleSelectAction = (action: WizardActionType) => {
     router.push(`/wizard?action=${action}`);
@@ -38,10 +35,9 @@ function WizardContent() {
     router.push("/wizard");
   };
 
-  const handleSuccess = (movement: Movement) => {
+  const handleSuccess = async (movement: Movement) => {
     try {
-      const next = applyMovement(state, movement);
-      setState(next);
+      await recordMovement(movement);
       toast({
         title: t("wizard.successRecorded"),
         variant: "success",
@@ -63,7 +59,7 @@ function WizardContent() {
     );
   }
 
-  const actorRole = session?.role || "staff";
+  const actorRole = session?.role === "staff" ? "staff" : "manager";
   const actorLabel = session?.label || t("audit.defaultActor");
 
   return (
@@ -82,7 +78,7 @@ function WizardContent() {
               {t("shell.stats", {
                 items: state.items.length,
                 locations: state.locations.length,
-                movements: state.movements.length,
+                movements: movementTotal,
               })}
             </span>
             <p>{t("wizard.hubSubtitle")}</p>
@@ -107,7 +103,7 @@ function WizardContent() {
         <TransferWizard
           items={state.items}
           locations={state.locations}
-          balances={balances}
+          loadItemBalances={loadItemBalances}
           actorRole={actorRole}
           actorLabel={actorLabel}
           onSuccess={handleSuccess}
@@ -120,7 +116,7 @@ function WizardContent() {
         <WasteWizard
           items={state.items}
           locations={state.locations}
-          balances={balances}
+          loadItemBalances={loadItemBalances}
           actorRole={actorRole}
           actorLabel={actorLabel}
           onSuccess={handleSuccess}
@@ -133,7 +129,7 @@ function WizardContent() {
         <UsageWizard
           items={state.items}
           locations={state.locations}
-          balances={balances}
+          loadItemBalances={loadItemBalances}
           actorRole={actorRole}
           actorLabel={actorLabel}
           onSuccess={handleSuccess}

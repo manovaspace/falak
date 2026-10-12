@@ -25,14 +25,21 @@ import {
   parseLocationForm,
 } from "@/components/locations/location-form";
 import { LocationTree } from "@/components/locations/location-tree";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { useOps } from "@/components/ops/ops-provider";
 
-function newId(): string {
-  return `loc-${crypto.randomUUID()}`;
-}
-
 export function LocationTreeEditor() {
-  const { state, ready, setState } = useOps();
+  const {
+    state,
+    ready,
+    error: providerError,
+    createLocation,
+    updateLocation,
+    setLocationActive,
+  } = useOps();
   const { canManageCatalog } = useAuth();
   const t = useT();
 
@@ -43,6 +50,20 @@ export function LocationTreeEditor() {
   const [showInactive, setShowInactive] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<Location | null>(
     null,
+  );
+  const lookups = useInventoryLookups({
+    itemsEnabled: false,
+    locationsEnabled: true,
+    locationIds: [editingId ?? "", form.parentId],
+    activeOnly: !showInactive,
+  });
+  const locations = lookups.locations;
+  // Parent pages are independent. Render orphan page rows at this page's root,
+  // preserving the actual parent when invoking an edit.
+  const treeLocations = locations.map((row) =>
+    row.parentId && !locations.some((parent) => parent.id === row.parentId)
+      ? { ...row, parentId: null }
+      : row,
   );
 
   function startCreate(zone: ZoneSlug, cls: ClassSlug, parentId = "") {
@@ -65,12 +86,12 @@ export function LocationTreeEditor() {
     setError(null);
   }
 
-  function save() {
+  async function save() {
     if (!canManageCatalog) {
       setError(t("locations.staffMutate"));
       return;
     }
-    const parsed = parseLocationForm(form, state.locations);
+    const parsed = parseLocationForm(form, locations);
     if (!parsed) {
       setError(t("locations.invalidForm"));
       return;
@@ -80,33 +101,52 @@ export function LocationTreeEditor() {
       return;
     }
 
-    setState((prev) => {
+    const current =
+      locations.find((location) => location.id === editingId) ??
+      state.locations.find((location) => location.id === editingId);
+    const code =
+      current?.code ?? `${parsed.classSlug}-${crypto.randomUUID().slice(0, 8)}`;
+    const input = {
+      parent_id: parsed.parentId,
+      code,
+      name_en: parsed.name,
+      name_fa: parsed.name,
+      type: parsed.classSlug.toUpperCase(),
+      zone_slug: parsed.zoneSlug,
+      class_slug: parsed.classSlug,
+      storage_capability: parsed.storageCapability || null,
+      is_facility: parsed.isFacility,
+    };
+    try {
       if (mode === "create") {
-        const loc: Location = { id: newId(), ...parsed };
-        return { ...prev, locations: [...prev.locations, loc] };
+        const created = await createLocation(input);
+        if (!parsed.active) await setLocationActive(created.id, false);
+      } else if (editingId) {
+        await updateLocation(editingId, input);
+        if (current && current.active !== parsed.active)
+          await setLocationActive(editingId, parsed.active);
       }
-      return {
-        ...prev,
-        locations: prev.locations.map((l) =>
-          l.id === editingId ? { ...l, ...parsed } : l,
-        ),
-      };
-    });
-    cancel();
-    toast({ title: t("locations.saved"), variant: "success" });
+      cancel();
+      toast({ title: t("locations.saved"), variant: "success" });
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("locations.invalidForm"),
+      );
+    }
   }
 
-  function confirmDeactivate() {
+  async function confirmDeactivate() {
     const loc = pendingDeactivate;
     if (!loc || !canManageCatalog) return;
-    setState((prev) => ({
-      ...prev,
-      locations: prev.locations.map((l) =>
-        l.id === loc.id ? { ...l, active: false } : l,
-      ),
-    }));
-    setPendingDeactivate(null);
-    toast({ title: t("locations.deactivated"), variant: "success" });
+    try {
+      await setLocationActive(loc.id, false);
+      setPendingDeactivate(null);
+      toast({ title: t("locations.deactivated"), variant: "success" });
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("locations.invalidForm"),
+      );
+    }
   }
 
   if (!ready) {
@@ -115,8 +155,19 @@ export function LocationTreeEditor() {
 
   return (
     <div className="space-y-4">
+      <LookupControls
+        lookup={lookups.locationLookup}
+        label={t("locations.parent")}
+        search={lookups.locationQuery}
+        onSearch={lookups.setLocationQuery}
+      />
       {mode === "tree" ? (
         <>
+          {error || providerError ? (
+            <p className="text-sm text-primary" role="alert">
+              {error ?? providerError}
+            </p>
+          ) : null}
           <label className="flex items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
@@ -126,9 +177,13 @@ export function LocationTreeEditor() {
             {t("locations.showInactive")}
           </label>
           <LocationTree
-            locations={state.locations}
+            locations={treeLocations}
             showInactive={showInactive}
-            onEdit={startEdit}
+            onEdit={(row) =>
+              startEdit(
+                locations.find((location) => location.id === row.id) ?? row,
+              )
+            }
             onDeactivate={setPendingDeactivate}
             onAddUnderClass={(zone, cls) => startCreate(zone, cls)}
             onAddChild={(parent) =>
@@ -150,7 +205,21 @@ export function LocationTreeEditor() {
           ) : null}
           <LocationForm
             values={form}
-            parentOptions={state.locations}
+            parentOptions={
+              form.parentId &&
+              !locations.some((row) => row.id === form.parentId)
+                ? [
+                    ...locations,
+                    {
+                      ...(state.locations.find(
+                        (row) => row.id === form.parentId,
+                      ) ?? locations[0]),
+                      id: form.parentId,
+                      name: t("locations.parent"),
+                    } as Location,
+                  ]
+                : locations
+            }
             excludeId={editingId ?? undefined}
             onChange={setForm}
             onSubmit={save}

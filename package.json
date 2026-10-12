@@ -8,12 +8,16 @@
     "start": "bun --filter @fryto/ops-web start",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check .",
+    "api:generate": "make -C apps/api openapi",
+    "api:codegen": "openapi-ts",
+    "api:check": "node scripts/check-generated-api.mjs",
     "format": "biome format --write .",
     "selfcheck": "bun --filter @fryto/ops-core selfcheck",
     "clean": "bun run --filter '*' clean && rm -rf node_modules"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
+    "@hey-api/openapi-ts": "^0.99.0",
     "typescript": "^6.0.3"
   },
   "packageManager": "bun@1.4.0",
@@ -24,8 +28,6 @@
     "packages": [
       "apps/*",
       "packages/*",
-      "../../../manovaspace/design-system/packages/tokens",
-      "../../../manovaspace/design-system/packages/ui",
       "../../../orbit/orbit-frontend/packages/versioning"
     ],
     "catalog": {

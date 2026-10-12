@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  type AlertSeverity,
-  computeBalances,
-  computeStockAlerts,
-  parseBalanceKey,
-} from "@fryto/ops-core";
+import type { OpsApiClient } from "@fryto/ops-core";
 import {
   DataValue,
   EntityBrowser,
@@ -22,118 +17,91 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ItemThumb } from "@/components/catalog/item-thumb";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName } from "@/i18n";
 import { localeToBcp47 } from "@/lib/locale-tag";
-import {
-  includesNormalizedText,
-  normalizeSearchText,
-} from "@/lib/normalize-search-text";
+
+type InventoryBalance = Awaited<
+  ReturnType<OpsApiClient["listBalances"]>
+>["items"][number];
 
 type BalanceFilter = "all" | "critical" | "approaching" | "ok";
 
 export default function BalancesPage() {
-  const { state, ready } = useOps();
+  const { state, ready, error: providerError, listBalances } = useOps();
   const t = useT();
   const { locale } = useLocale();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<BalanceFilter>("all");
+  const [page, setPage] = useState(1);
+  const [balanceRows, setBalanceRows] = useState<InventoryBalance[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    void listBalances({
+      page,
+      page_size: 50,
+      ...(searchQuery ? { q: searchQuery } : {}),
+      ...(filter !== "all" ? { status: filter } : {}),
+    })
+      .then((result) => {
+        if (active) {
+          setBalanceRows(result.items);
+          setTotal(result.total);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setLoadError(
+            cause instanceof Error ? cause.message : "Unable to load balances",
+          );
+          setBalanceRows([]);
+          setTotal(0);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [listBalances, page, searchQuery, filter]);
 
   const rows = useMemo(() => {
-    const bal = computeBalances(state);
-    const alerts = computeStockAlerts(state);
-    const severityByKey = new Map<string, AlertSeverity>();
-    for (const a of alerts) {
-      if (a.scope === "location" && a.locationId) {
-        const key = `${a.itemId}:${a.locationId}`;
-        const prev = severityByKey.get(key);
-        if (!prev || a.severity === "critical") {
-          severityByKey.set(key, a.severity);
-        }
-      } else if (a.scope === "house") {
-        for (const [key] of bal) {
-          const { itemId } = parseBalanceKey(key);
-          if (itemId !== a.itemId) continue;
-          const prev = severityByKey.get(key);
-          if (!prev) severityByKey.set(key, a.severity);
-          else if (a.severity === "critical") {
-            severityByKey.set(key, "critical");
-          }
-        }
-      }
-    }
-
-    const itemById = new Map(state.items.map((i) => [i.id, i]));
-    const locName = new Map(state.locations.map((l) => [l.id, l.name]));
-    const q = normalizeSearchText(searchQuery);
-    return [...bal.entries()]
-      .filter(([, qty]) => qty !== 0)
-      .map(([key, qty]) => {
-        const { itemId, locationId } = parseBalanceKey(key);
-        const item = itemById.get(itemId);
-        const label = item ? displayItemName(item, locale) : itemId;
-        return {
-          key,
-          item: label,
-          searchHay: item ? `${label} ${item.name}` : itemId,
-          imageSlug: item?.imageSlug,
-          location: locName.get(locationId) ?? locationId,
-          qty,
-          severity: severityByKey.get(key),
-        };
-      })
-      .filter((row) => {
-        if (q) {
-          const matchesSearch =
-            includesNormalizedText(row.searchHay, q) ||
-            includesNormalizedText(row.location, q);
-          if (!matchesSearch) return false;
-        }
-        if (filter === "critical") return row.severity === "critical";
-        if (filter === "approaching") return row.severity === "approaching";
-        if (filter === "ok") return !row.severity;
-        return true;
-      })
-      .sort((a, b) =>
-        a.item === b.item
-          ? a.location.localeCompare(b.location)
-          : a.item.localeCompare(b.item),
-      );
-  }, [state, searchQuery, locale, filter]);
-
-  const allRows = useMemo(() => {
-    const bal = computeBalances(state);
-    const alerts = computeStockAlerts(state);
-    const severityByKey = new Map<string, AlertSeverity>();
-    for (const a of alerts) {
-      if (a.scope === "location" && a.locationId) {
-        const key = `${a.itemId}:${a.locationId}`;
-        const prev = severityByKey.get(key);
-        if (!prev || a.severity === "critical")
-          severityByKey.set(key, a.severity);
-      } else if (a.scope === "house") {
-        for (const [key] of bal) {
-          const { itemId } = parseBalanceKey(key);
-          if (itemId !== a.itemId) continue;
-          const prev = severityByKey.get(key);
-          if (!prev) severityByKey.set(key, a.severity);
-          else if (a.severity === "critical")
-            severityByKey.set(key, "critical");
-        }
-      }
-    }
-    return [...bal.entries()]
-      .filter(([, qty]) => qty !== 0)
-      .map(([key]) => severityByKey.get(key));
-  }, [state]);
-
-  const criticalCount = allRows.filter((s) => s === "critical").length;
-  const approachingCount = allRows.filter((s) => s === "approaching").length;
+    const itemById = new Map(state.items.map((item) => [item.id, item]));
+    const locationNames = new Map(
+      state.locations.map((location) => [location.id, location.name]),
+    );
+    return balanceRows.map((row) => {
+      const item = itemById.get(row.item_id);
+      return {
+        key: `${row.item_id}:${row.location_id}`,
+        item: item
+          ? displayItemName(item, locale)
+          : row.item_name_en || row.item_id,
+        imageSlug: item?.imageSlug,
+        location: locationNames.get(row.location_id) ?? row.location_id,
+        qty: row.current_stock,
+        severity:
+          row.current_stock <= row.min_threshold
+            ? ("critical" as const)
+            : row.warn_threshold != null &&
+                row.current_stock <= row.warn_threshold
+              ? ("approaching" as const)
+              : undefined,
+      };
+    });
+  }, [state.items, state.locations, balanceRows, locale]);
 
   const hasActiveFilters = filter !== "all" || searchQuery.length > 0;
 
@@ -164,11 +132,11 @@ export default function BalancesPage() {
   ];
 
   const listState = {
-    isLoading: !ready,
-    isError: false,
+    isLoading: !ready || loading,
+    isError: loadError !== null,
     isEmpty: rows.length === 0,
     hasActiveFilters,
-    loadErrorMessage: "",
+    loadErrorMessage: loadError ?? providerError ?? "",
     emptyMessage: t("balance.empty"),
     emptyFilteredMessage: t("balance.noMatch"),
     clearFiltersLabel: t("common.all"),
@@ -240,8 +208,14 @@ export default function BalancesPage() {
               label={t("header.searchBalances")}
               placeholder={t("header.searchPlaceholder")}
               value={searchQuery}
-              onValueChange={setSearchQuery}
-              onClear={() => setSearchQuery("")}
+              onValueChange={(value) => {
+                setPage(1);
+                setSearchQuery(value);
+              }}
+              onClear={() => {
+                setPage(1);
+                setSearchQuery("");
+              }}
               clearLabel={t("common.all")}
             />
             <div className="flex flex-wrap gap-2">
@@ -253,11 +227,11 @@ export default function BalancesPage() {
                   },
                   {
                     id: "critical" as BalanceFilter,
-                    label: `${t("alerts.critical")}${criticalCount > 0 ? ` (${criticalCount})` : ""}`,
+                    label: t("alerts.critical"),
                   },
                   {
                     id: "approaching" as BalanceFilter,
-                    label: `${t("alerts.approaching")}${approachingCount > 0 ? ` (${approachingCount})` : ""}`,
+                    label: t("alerts.approaching"),
                   },
                   {
                     id: "ok" as BalanceFilter,
@@ -268,7 +242,10 @@ export default function BalancesPage() {
                 <button
                   key={chip.id}
                   type="button"
-                  onClick={() => setFilter(chip.id)}
+                  onClick={() => {
+                    setPage(1);
+                    setFilter(chip.id);
+                  }}
                   className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
                     filter === chip.id
                       ? "bg-primary text-primary-foreground"
@@ -360,6 +337,31 @@ export default function BalancesPage() {
             </TableRow>
           ))}
         </EntityDataTable>
+        <div className="flex items-center justify-between gap-3 py-3">
+          <span className="text-sm text-muted-foreground">
+            {page} / {Math.max(1, Math.ceil(total / 50))}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-label={t("wizard.back")}
+              className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((value) => value - 1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label={t("wizard.next")}
+              className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+              disabled={page >= Math.ceil(total / 50) || loading}
+              onClick={() => setPage((value) => value + 1)}
+            >
+              ›
+            </button>
+          </div>
+        </div>
       </EntityBrowser>
     </AppShell>
   );

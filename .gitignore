@@ -6,4 +6,7 @@ build
 next-env.d.ts
 .vercel
 .env*
+!.env.example
+!.env.schema.yaml
 .venv-img
+.dev-secrets/

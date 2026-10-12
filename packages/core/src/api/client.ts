@@ -1,100 +1,317 @@
-/**
- * HTTP client for the Go Fiber API (http://localhost:16000/api/v1).
- * Uses API-native snake_case DTOs — separate from domain types.
- */
+import type { Movement } from "../domain/types";
+import type {
+  DashboardSummary as ApiDashboardSummary,
+  Category,
+  CategoryInput,
+  InventoryBalance,
+  InventoryBalancePage,
+  Item,
+  ItemInput,
+  ItemLocationSettings,
+  ListCategoriesData,
+  ListInventoryBalancesData,
+  ListItemLocationSettingsData,
+  ListItemsData,
+  ListLocationsData,
+  ListMovementsData,
+  Location,
+  LocationInput,
+  MovementBatch,
+  MovementBatchInput,
+  MovementPage,
+  StockMovement,
+  ThresholdInput,
+} from "./generated";
+import {
+  createCategory,
+  createItem,
+  createLocation,
+  createMovementBatch,
+  getDashboardSummary,
+  listCategories,
+  listInventoryBalances,
+  listItemLocationSettings,
+  listItems,
+  listLocations,
+  listMovements,
+  setCategoryActive,
+  setItemActive,
+  setItemLocationThresholds,
+  setLocationActive,
+  updateCategory,
+  updateItem,
+  updateLocation,
+} from "./generated";
+import { createClient as createFetchClient } from "./generated/client";
 
-// ─── Go API DTOs ────────────────────────────────────────────────────────────
+export type AuthenticatedRequest = (
+  path: string,
+  init?: RequestInit,
+) => Promise<Response>;
 
-export interface ApiHealthResponse {
-  status: string;
-  service: string;
-  timestamp: string;
-  inMemory: boolean;
+export interface InventorySnapshot {
+  categories: Category[];
+  locations: Location[];
+  items: Item[];
+  locationSettings: ItemLocationSettings[];
+  balances: InventoryBalance[];
 }
 
-/** Matches the Go inventory_balances view row returned by GET /api/v1/items */
-export interface ApiInventoryItem {
-  item_id: string;
-  location_id: string;
-  item_name_fa: string;
-  item_name_en: string;
-  unit: string;
-  min_threshold: number;
-  target_stock: number;
-  current_stock: number;
-  stock_status: "NORMAL" | "LOW" | "CRITICAL" | "OUT_OF_STOCK";
-  last_movement_at: string;
+export interface DashboardSnapshot {
+  activeItems: number;
+  activeLocations: number;
+  criticalStock: number;
+  approachingStock: number;
+  movementTotal: number;
+  recentMovements: Movement[];
 }
 
-/** Matches the Go stock_movements row returned by GET /api/v1/movements */
-export interface ApiStockMovement {
-  id: string;
-  item_id: string;
-  location_id: string;
-  movement_type: string;
-  quantity: number;
-  reference_id?: string;
-  operator_id: string;
-  operator_name: string;
-  notes?: string;
-  created_at: string;
+export class OpsApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = "OpsApiError";
+  }
 }
 
-export interface ApiCreateMovementRequest {
-  item_id: string;
-  location_id: string;
-  movement_type: string;
-  quantity: number;
-  reference_id?: string;
-  operator_id: string;
-  operator_name: string;
-  notes?: string;
-}
+type OperationResult<T> = Promise<{
+  data?: T;
+  error?: unknown;
+  response?: Response;
+}>;
 
-// ─── Client ─────────────────────────────────────────────────────────────────
-
+/** Typed API client. Orbit token refresh and retry behavior stay in the injected request adapter. */
 export class OpsApiClient {
-  private baseUrl: string;
+  private readonly sdkClient: ReturnType<typeof createFetchClient>;
 
-  constructor(baseUrl: string = "http://localhost:16000/api/v1") {
-    this.baseUrl = baseUrl.replace(/\/$/, "");
-  }
-
-  /** Returns true when the Go Fiber API server is reachable. */
-  async checkHealth(): Promise<boolean> {
-    try {
-      const res = await fetch(`${this.baseUrl}/health`, {
-        signal: AbortSignal.timeout(2000),
-      });
-      if (!res.ok) return false;
-      const json = (await res.json()) as ApiHealthResponse;
-      return json.status === "ok";
-    } catch {
-      return false;
-    }
-  }
-
-  async getItems(): Promise<ApiInventoryItem[]> {
-    const res = await fetch(`${this.baseUrl}/items`);
-    if (!res.ok) throw new Error(`HTTP ${res.status} from /items`);
-    return (await res.json()) as ApiInventoryItem[];
-  }
-
-  async getMovements(): Promise<ApiStockMovement[]> {
-    const res = await fetch(`${this.baseUrl}/movements`);
-    if (!res.ok) throw new Error(`HTTP ${res.status} from /movements`);
-    return (await res.json()) as ApiStockMovement[];
-  }
-
-  async createMovement(
-    req: ApiCreateMovementRequest,
-  ): Promise<ApiStockMovement> {
-    const res = await fetch(`${this.baseUrl}/movements`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
+  constructor(private readonly request: AuthenticatedRequest) {
+    this.sdkClient = createFetchClient({
+      baseUrl: "http://fryto-api.invalid",
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        const path = url.pathname.replace(/^\/api\/v1(?=\/|$)/, "") || "/";
+        return this.request(`${path}${url.search}`, {
+          method: request.method,
+          headers: request.headers,
+          signal: request.signal,
+          // Materialize once so the injected auth adapter can replay after refresh.
+          body:
+            request.method === "GET" || request.method === "HEAD"
+              ? undefined
+              : await request.arrayBuffer(),
+          cache: request.cache,
+          credentials: request.credentials,
+          integrity: request.integrity,
+          keepalive: request.keepalive,
+          mode: request.mode,
+          redirect: request.redirect,
+          referrer: request.referrer,
+          referrerPolicy: request.referrerPolicy,
+        });
+      },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} from POST /movements`);
-    return (await res.json()) as ApiStockMovement;
+  }
+
+  async getInventorySnapshot(): Promise<InventorySnapshot> {
+    // Initial options are deliberately bounded; forms query further pages on demand.
+    const query = { page: 1, page_size: 50 };
+    const [categories, locations, items] = await Promise.all([
+      this.listCategories(query),
+      this.listLocations(query),
+      this.listItems(query),
+    ]);
+    return {
+      categories: categories.items,
+      locations: locations.items,
+      items: items.items,
+      locationSettings: [],
+      balances: [],
+    };
+  }
+
+  async getDashboardSummary(): Promise<DashboardSnapshot> {
+    const summary = await this.read<ApiDashboardSummary>(
+      getDashboardSummary({
+        client: this.sdkClient,
+        query: { recent_limit: 5 },
+      }),
+    );
+    const movementTypes: Record<
+      StockMovement["movement_type"],
+      Movement["type"] | null
+    > = {
+      INBOUND: "intake",
+      OUTBOUND: "usage",
+      CONSUME: "usage",
+      WASTE: "waste",
+      ADJUSTMENT: "adjust",
+      TRANSFER_IN: null,
+      TRANSFER_OUT: "transfer",
+    };
+    return {
+      activeItems: summary.active_items,
+      activeLocations: summary.active_locations,
+      criticalStock: summary.critical_stock,
+      approachingStock: summary.approaching_stock,
+      movementTotal: summary.movement_total,
+      recentMovements: summary.recent_movements.flatMap((row) => {
+        const type = movementTypes[row.movement_type];
+        return type
+          ? [
+              {
+                id: row.id,
+                type,
+                itemId: row.item_id,
+                qty: row.quantity,
+                fromLocationId: row.location_id,
+                toLocationId: row.to_location_id,
+                reasonCode: row.reason_code ?? undefined,
+                notes: row.notes ?? undefined,
+                source: "manual" as const,
+                actorRole: "manager" as const,
+                actorLabel: row.operator_name,
+                createdAt: row.created_at,
+              },
+            ]
+          : [];
+      }),
+    };
+  }
+
+  listMovements(
+    query: NonNullable<ListMovementsData["query"]>,
+  ): Promise<MovementPage> {
+    return this.read(listMovements({ client: this.sdkClient, query }));
+  }
+
+  listBalances(
+    query: NonNullable<ListInventoryBalancesData["query"]>,
+  ): Promise<InventoryBalancePage> {
+    return this.read(listInventoryBalances({ client: this.sdkClient, query }));
+  }
+
+  listItems(query: NonNullable<ListItemsData["query"]>) {
+    return this.read(listItems({ client: this.sdkClient, query }));
+  }
+
+  listLocations(query: NonNullable<ListLocationsData["query"]>) {
+    return this.read(listLocations({ client: this.sdkClient, query }));
+  }
+
+  listCategories(query: NonNullable<ListCategoriesData["query"]>) {
+    return this.read(listCategories({ client: this.sdkClient, query }));
+  }
+
+  listItemLocationSettings(
+    query: NonNullable<ListItemLocationSettingsData["query"]>,
+  ) {
+    return this.read(
+      listItemLocationSettings({ client: this.sdkClient, query }),
+    );
+  }
+
+  createCategory(input: CategoryInput): Promise<Category> {
+    return this.read(createCategory({ client: this.sdkClient, body: input }));
+  }
+
+  updateCategory(id: string, input: CategoryInput): Promise<Category> {
+    return this.read(
+      updateCategory({ client: this.sdkClient, path: { id }, body: input }),
+    );
+  }
+
+  setCategoryActive(id: string, active: boolean): Promise<void> {
+    return this.read(
+      setCategoryActive({
+        client: this.sdkClient,
+        path: { id },
+        body: { active },
+      }),
+    );
+  }
+
+  createLocation(input: LocationInput): Promise<Location> {
+    return this.read(createLocation({ client: this.sdkClient, body: input }));
+  }
+
+  updateLocation(id: string, input: LocationInput): Promise<Location> {
+    return this.read(
+      updateLocation({ client: this.sdkClient, path: { id }, body: input }),
+    );
+  }
+
+  setLocationActive(id: string, active: boolean): Promise<void> {
+    return this.read(
+      setLocationActive({
+        client: this.sdkClient,
+        path: { id },
+        body: { active },
+      }),
+    );
+  }
+
+  createItem(input: ItemInput): Promise<Item> {
+    return this.read(createItem({ client: this.sdkClient, body: input }));
+  }
+
+  updateItem(id: string, input: ItemInput): Promise<Item> {
+    return this.read(
+      updateItem({ client: this.sdkClient, path: { id }, body: input }),
+    );
+  }
+
+  setItemActive(id: string, active: boolean): Promise<void> {
+    return this.read(
+      setItemActive({ client: this.sdkClient, path: { id }, body: { active } }),
+    );
+  }
+
+  saveLocationThresholds(
+    itemId: string,
+    locationId: string,
+    input: ThresholdInput,
+  ): Promise<ItemLocationSettings> {
+    return this.read(
+      setItemLocationThresholds({
+        client: this.sdkClient,
+        path: { itemID: itemId, locationID: locationId },
+        body: input,
+      }),
+    );
+  }
+
+  recordMovementBatch(input: MovementBatchInput): Promise<MovementBatch> {
+    return this.read(
+      createMovementBatch({ client: this.sdkClient, body: input }),
+    );
+  }
+
+  private async read<T>(operation: OperationResult<T>): Promise<T> {
+    const result = await operation;
+    if (result.error !== undefined) {
+      throw await this.error(result.response, result.error);
+    }
+    return result.data as T;
+  }
+
+  private async error(
+    response?: Response,
+    apiError?: unknown,
+  ): Promise<OpsApiError> {
+    let message = `Inventory request failed (${response?.status ?? "unknown"})`;
+    let requestId = response?.headers.get("X-Request-ID") ?? undefined;
+    // The generated client has already consumed the response body.
+    if (apiError && typeof apiError === "object") {
+      const body = apiError as { message?: unknown; requestId?: unknown };
+      if (typeof body.message === "string" && body.message.trim())
+        message = body.message;
+      if (typeof body.requestId === "string" && body.requestId)
+        requestId = body.requestId;
+    }
+    return new OpsApiError(message, response?.status ?? 0, requestId);
   }
 }

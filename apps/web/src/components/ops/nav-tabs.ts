@@ -1,6 +1,12 @@
 import type { MessageKey } from "@/i18n";
 
-export type NavTabId = "home" | "balance" | "move" | "audit" | "settings";
+export type NavTabId =
+  | "home"
+  | "balance"
+  | "move"
+  | "audit"
+  | "receipts"
+  | "settings";
 
 export type NavTab = {
   id: NavTabId;
@@ -35,6 +41,12 @@ export const NAV_TABS: NavTab[] = [
     match: (p) => p === "/audit" || p.startsWith("/audit/"),
   },
   {
+    id: "receipts",
+    href: "/receipts",
+    labelKey: "nav.receipts",
+    match: (p) => p === "/receipts" || p.startsWith("/receipts/"),
+  },
+  {
     id: "settings",
     href: "/settings",
     labelKey: "nav.settings",
@@ -65,6 +77,11 @@ export type BackNav = {
 };
 
 const BACK_NAV: Array<{ match: (pathname: string) => boolean } & BackNav> = [
+  {
+    match: (p) => p === "/receipts" || p.startsWith("/receipts/"),
+    href: "/",
+    titleKey: "receipts.title",
+  },
   {
     match: (p) => p === "/alerts" || p.startsWith("/alerts/"),
     href: "/settings",

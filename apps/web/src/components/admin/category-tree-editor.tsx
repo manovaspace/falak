@@ -1,11 +1,7 @@
 "use client";
 
 import type { Category } from "@fryto/ops-core";
-import {
-  buildCategoryTree,
-  type CategoryNode,
-  computePath,
-} from "@fryto/ops-core";
+import { buildCategoryTree, type CategoryNode } from "@fryto/ops-core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +22,10 @@ import {
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useT } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { useOps } from "@/components/ops/ops-provider";
 
 export interface CategoryFormValues {
@@ -145,7 +145,7 @@ const fieldClass =
   "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-primary";
 
 export function CategoryTreeEditor() {
-  const { state, setState } = useOps();
+  const { state, createCategory, updateCategory, setCategoryActive } = useOps();
   const { canManageCatalog } = useAuth();
   const t = useT();
 
@@ -158,7 +158,17 @@ export function CategoryTreeEditor() {
   );
   const [error, setError] = useState<string | null>(null);
 
-  const categories = state.categories ?? [];
+  const lookups = useInventoryLookups({
+    itemsEnabled: false,
+    locationsEnabled: false,
+    categoriesEnabled: true,
+    categoryIds: [editingId ?? "", form.parentId],
+    activeOnly: !showInactive,
+  });
+  const categories = lookups.categories;
+  const currentParent = state.categories?.find(
+    (row) => row.id === form.parentId,
+  );
 
   const visibleCategories = useMemo(() => {
     return showInactive ? categories : categories.filter((c) => c.active);
@@ -193,7 +203,7 @@ export function CategoryTreeEditor() {
     setError(null);
   }
 
-  function save() {
+  async function save() {
     if (!canManageCatalog) {
       setError(t("catalog.staffMutate"));
       return;
@@ -210,62 +220,61 @@ export function CategoryTreeEditor() {
       return;
     }
 
-    const parent = parentId ? categories.find((c) => c.id === parentId) : null;
-    const path = computePath(parentId, name, parent?.path);
-    const depth = parent ? parent.depth + 1 : 0;
-
-    setState((prev) => {
-      const currentCats = prev.categories ?? [];
+    const current = categories.find((c) => c.id === editingId);
+    const slug =
+      current?.slug ??
+      (name
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") ||
+        `category-${crypto.randomUUID()}`);
+    const input = {
+      parent_id: parentId,
+      slug,
+      name_en: name,
+      name_fa: name,
+      icon_slug: form.iconSlug.trim(),
+      sort_order: 0,
+    };
+    try {
       if (mode === "create") {
-        const newCat: Category = {
-          id: `cat-${crypto.randomUUID()}`,
-          name,
-          parentId,
-          path,
-          depth,
-          iconSlug: form.iconSlug.trim() || undefined,
-          active: form.active,
-        };
-        return { ...prev, categories: [...currentCats, newCat] };
+        const created = await createCategory(input);
+        if (!form.active) await setCategoryActive(created.id, false);
+      } else if (editingId) {
+        await updateCategory(editingId, input);
+        if (current && current.active !== form.active)
+          await setCategoryActive(editingId, form.active);
       }
-
-      return {
-        ...prev,
-        categories: currentCats.map((c) =>
-          c.id === editingId
-            ? {
-                ...c,
-                name,
-                parentId,
-                path,
-                depth,
-                iconSlug: form.iconSlug.trim() || undefined,
-                active: form.active,
-              }
-            : c,
-        ),
-      };
-    });
-
-    cancel();
-    toast({ title: t("catalog.categorySaved"), variant: "success" });
+      cancel();
+      toast({ title: t("catalog.categorySaved"), variant: "success" });
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("catalog.invalidForm"),
+      );
+    }
   }
 
-  function confirmDeactivate() {
+  async function confirmDeactivate() {
     const cat = pendingDeactivate;
     if (!cat || !canManageCatalog) return;
-    setState((prev) => ({
-      ...prev,
-      categories: (prev.categories ?? []).map((c) =>
-        c.id === cat.id ? { ...c, active: false } : c,
-      ),
-    }));
-    setPendingDeactivate(null);
-    toast({ title: t("catalog.categoryDeactivated"), variant: "success" });
+    try {
+      await setCategoryActive(cat.id, false);
+      setPendingDeactivate(null);
+      toast({ title: t("catalog.categoryDeactivated"), variant: "success" });
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("catalog.invalidForm"),
+      );
+    }
   }
 
   return (
     <div className="space-y-4">
+      <LookupControls
+        lookup={lookups.categoryLookup}
+        label={t("catalog.parentCategory")}
+      />
       {mode === "tree" ? (
         <>
           <div className="flex items-center justify-between">
@@ -340,6 +349,12 @@ export function CategoryTreeEditor() {
               onChange={(e) => setForm({ ...form, parentId: e.target.value })}
             >
               <option value="">{t("catalog.parentCategoryNone")}</option>
+              {form.parentId &&
+              !categories.some((row) => row.id === form.parentId) ? (
+                <option value={form.parentId}>
+                  {currentParent?.name ?? t("catalog.parentCategory")}
+                </option>
+              ) : null}
               {categories
                 .filter((c) => c.active && c.id !== editingId)
                 .map((c) => (

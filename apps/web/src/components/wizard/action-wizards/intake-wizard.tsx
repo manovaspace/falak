@@ -10,6 +10,10 @@ import type {
 import { DataValue, DecimalInput, toLatinDigits } from "@manovaspace/ui";
 import * as React from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { StorageBadge, StorageMismatchNotice } from "../storage-badge";
 import { WizardContainer } from "../wizard-container";
 
@@ -18,13 +22,11 @@ export interface IntakeWizardProps {
   locations: Location[];
   actorRole: SessionRole;
   actorLabel: string;
-  onSuccess: (movement: Movement) => void;
+  onSuccess: (movement: Movement) => void | Promise<void>;
   onClose: () => void;
 }
 
 export function IntakeWizard({
-  items,
-  locations,
   actorRole,
   actorLabel,
   onSuccess,
@@ -41,6 +43,17 @@ export function IntakeWizard({
   const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  const lookups = useInventoryLookups({
+    itemQuery: searchQuery,
+    itemId: selectedItemId,
+    locationIds: [selectedLocationId],
+    itemsEnabled: step === 1,
+    locationsEnabled: step === 2,
+  });
+  const items = lookups.items;
+  const locations = lookups.locations;
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
+
   const selectedItem = items.find((i) => i.id === selectedItemId);
   const selectedLocation = locations.find((l) => l.id === selectedLocationId);
 
@@ -48,16 +61,13 @@ export function IntakeWizard({
   const filteredItems = React.useMemo(() => {
     return items.filter((item) => {
       if (!item.active) return false;
-      const matchSearch =
-        !searchQuery.trim() ||
-        item.name.toLowerCase().includes(searchQuery.toLowerCase());
       const matchCat =
         selectedCategory === "all" ||
         item.categorySlug === selectedCategory ||
         item.categoryId === selectedCategory;
-      return matchSearch && matchCat;
+      return matchCat;
     });
-  }, [items, searchQuery, selectedCategory]);
+  }, [items, selectedCategory]);
 
   // Unique categories for pills
   const categories = React.useMemo(() => {
@@ -78,6 +88,7 @@ export function IntakeWizard({
       const num = Number(toLatinDigits(qty));
       return Number.isFinite(num) && num > 0;
     }
+    if (step === 4) return Boolean(selectedItemId && selectedLocationId);
     return false;
   }, [step, selectedItemId, selectedLocationId, qty]);
 
@@ -92,7 +103,7 @@ export function IntakeWizard({
     if (step < 4) {
       setStep((s) => s + 1);
     } else {
-      handleCommit();
+      void handleCommit();
     }
   };
 
@@ -102,8 +113,10 @@ export function IntakeWizard({
     }
   };
 
-  const handleCommit = () => {
+  const handleCommit = async () => {
     if (!selectedItem || !selectedLocation) return;
+    if (isSubmitting) return;
+    setSubmitError(null);
     setIsSubmitting(true);
 
     const parsedQty = Number(toLatinDigits(qty));
@@ -120,7 +133,15 @@ export function IntakeWizard({
       createdAt: new Date().toISOString(),
     };
 
-    onSuccess(movement);
+    try {
+      await onSuccess(movement);
+    } catch (cause) {
+      setSubmitError(
+        cause instanceof Error ? cause.message : t("move.saveFailed"),
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -138,6 +159,25 @@ export function IntakeWizard({
       nextLabel={step === 4 ? t("wizard.confirmIntake") : undefined}
       isLoading={isSubmitting}
     >
+      {submitError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+      {step === 1 ? (
+        <LookupControls
+          lookup={lookups.itemLookup}
+          label={t("wizard.stepItem")}
+        />
+      ) : null}
+      {step === 2 ? (
+        <LookupControls
+          lookup={lookups.locationLookup}
+          search={lookups.locationQuery}
+          onSearch={lookups.setLocationQuery}
+          label={t("wizard.stepLocation")}
+        />
+      ) : null}
       {/* STEP 1: Select Item */}
       {step === 1 && (
         <div className="space-y-3">

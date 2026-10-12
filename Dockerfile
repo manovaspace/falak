@@ -4,21 +4,19 @@
 FROM node:24-alpine AS builder
 COPY --from=oven/bun:1.4.0-alpine /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
+ARG API_INTERNAL_URL=http://api:16000
+ENV API_INTERNAL_URL=${API_INTERNAL_URL}
 
 COPY package.json bun.lock .npmrc ./
 COPY apps ./apps
 COPY packages ./packages
 
-# Isolated VPS build has no Manova workspace — swap workspace dependencies for published packages
+# Isolated VPS build resolves Orbit versioning from the private package registry.
 RUN bun -e "\
 const fs=require('fs');\
 const p='apps/web/package.json';\
 const j=JSON.parse(fs.readFileSync(p,'utf8'));\
-j.dependencies['@manovaspace/tokens']='^0.1.3';\
-j.dependencies['@manovaspace/ui']='^0.4.0';\
 j.dependencies['@orbit/versioning']='^0.2.0';\
-delete j.scripts.prebuild;\
-delete j.scripts.predev;\
 fs.writeFileSync(p, JSON.stringify(j,null,2)+'\\n');\
 "
 

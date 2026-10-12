@@ -6,82 +6,92 @@ import (
 	"github.com/google/uuid"
 )
 
-// Category represents an item category in the inventory system.
 type Category struct {
-	ID        uuid.UUID `json:"id" db:"id"`
-	Slug      string    `json:"slug" db:"slug"`
-	NameFA    string    `json:"name_fa" db:"name_fa"`
-	NameEN    string    `json:"name_en" db:"name_en"`
-	Icon      string    `json:"icon" db:"icon"`
-	SortOrder int       `json:"sort_order" db:"sort_order"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-}
-
-// Location represents a hierarchical storage location with ltree path and parent_id.
-type Location struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	ParentID  *uuid.UUID `json:"parent_id,omitempty" db:"parent_id"`
-	Code      string     `json:"code" db:"code"`
+	Slug      string     `json:"slug" db:"slug"`
 	NameFA    string     `json:"name_fa" db:"name_fa"`
 	NameEN    string     `json:"name_en" db:"name_en"`
-	Type      string     `json:"type" db:"type"` // STORAGE, KITCHEN, BAR
-	Path      string     `json:"path" db:"path"` // ltree path, e.g. rest.cold_room.freezer_1.shelf_b
-	IsActive  bool       `json:"is_active" db:"is_active"`
+	Icon      string     `json:"icon_slug" db:"icon"`
+	SortOrder int        `json:"sort_order" db:"sort_order"`
+	Path      string     `json:"path" db:"path"`
+	Depth     int        `json:"depth" db:"depth"`
+	IsActive  bool       `json:"active" db:"is_active"`
 	CreatedAt time.Time  `json:"created_at" db:"created_at"`
 }
 
-// Item represents an inventory SKU item.
+type Location struct {
+	ID                uuid.UUID  `json:"id" db:"id"`
+	ParentID          *uuid.UUID `json:"parent_id,omitempty" db:"parent_id"`
+	Code              string     `json:"code" db:"code"`
+	NameFA            string     `json:"name_fa" db:"name_fa"`
+	NameEN            string     `json:"name_en" db:"name_en"`
+	Type              string     `json:"type" db:"type"`
+	Path              string     `json:"path" db:"path"`
+	IsActive          bool       `json:"is_active" db:"is_active"`
+	IsFacility        bool       `json:"is_facility" db:"is_facility"`
+	ZoneSlug          string     `json:"zone_slug" db:"zone_slug"`
+	ClassSlug         string     `json:"class_slug" db:"class_slug"`
+	StorageCapability *string    `json:"storage_capability,omitempty" db:"storage_capability"`
+	Depth             int        `json:"depth" db:"depth"`
+	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at" db:"updated_at"`
+}
+
 type Item struct {
-	ID           uuid.UUID `json:"id" db:"id"`
-	CategoryID   uuid.UUID `json:"category_id" db:"category_id"`
-	SKU          string    `json:"sku" db:"sku"`
-	NameFA       string    `json:"name_fa" db:"name_fa"`
-	NameEN       string    `json:"name_en" db:"name_en"`
-	Unit         string    `json:"unit" db:"unit"` // kg, g, l, pcs, box, pack
-	MinThreshold float64   `json:"min_threshold" db:"min_threshold"`
-	TargetStock  float64   `json:"target_stock" db:"target_stock"`
-	CostPerUnit  float64   `json:"cost_per_unit" db:"cost_per_unit"`
-	IsActive     bool      `json:"is_active" db:"is_active"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at" db:"updated_at"`
+	ID                 uuid.UUID `json:"id" db:"id"`
+	CategoryID         uuid.UUID `json:"category_id" db:"category_id"`
+	CategorySlug       string    `json:"category_slug" db:"category_slug"`
+	SKU                string    `json:"sku" db:"sku"`
+	NameFA             string    `json:"name_fa" db:"name_fa"`
+	NameEN             string    `json:"name_en" db:"name_en"`
+	Unit               string    `json:"unit" db:"unit"`
+	MinThreshold       float64   `json:"min_threshold" db:"min_threshold"`
+	WarnThreshold      *float64  `json:"warn_threshold,omitempty" db:"warn_threshold"`
+	TargetStock        float64   `json:"target_stock" db:"target_stock"`
+	StorageRequirement string    `json:"storage_requirement" db:"storage_requirement"`
+	ImageSlug          *string   `json:"image_slug,omitempty" db:"image_slug"`
+	IsActive           bool      `json:"is_active" db:"is_active"`
+	CreatedAt          time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at" db:"updated_at"`
 }
 
-// ItemLocationSettings represents per-location threshold limits for an item.
 type ItemLocationSettings struct {
-	ID           uuid.UUID `json:"id" db:"id"`
-	ItemID       uuid.UUID `json:"item_id" db:"item_id"`
-	LocationID   uuid.UUID `json:"location_id" db:"location_id"`
-	MinThreshold float64   `json:"min_threshold" db:"min_threshold"`
-	TargetStock  float64   `json:"target_stock" db:"target_stock"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at" db:"updated_at"`
+	ID            uuid.UUID `json:"id" db:"id"`
+	ItemID        uuid.UUID `json:"item_id" db:"item_id"`
+	LocationID    uuid.UUID `json:"location_id" db:"location_id"`
+	MinThreshold  float64   `json:"min_threshold" db:"min_threshold"`
+	WarnThreshold *float64  `json:"warn_threshold,omitempty" db:"warn_threshold"`
+	TargetStock   float64   `json:"target_stock" db:"target_stock"`
+	CreatedAt     time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at" db:"updated_at"`
 }
 
-// MovementType constants
 const (
 	MovementInbound     = "INBOUND"
 	MovementOutbound    = "OUTBOUND"
+	MovementConsume     = "CONSUME"
 	MovementWaste       = "WASTE"
 	MovementAdjustment  = "ADJUSTMENT"
 	MovementTransferIn  = "TRANSFER_IN"
 	MovementTransferOut = "TRANSFER_OUT"
 )
 
-// StockMovement represents an immutable append-only audit ledger entry.
 type StockMovement struct {
-	ID           uuid.UUID `json:"id" db:"id"`
-	ItemID       uuid.UUID `json:"item_id" db:"item_id"`
-	LocationID   uuid.UUID `json:"location_id" db:"location_id"`
-	MovementType string    `json:"movement_type" db:"movement_type"`
-	Quantity     float64   `json:"quantity" db:"quantity"`
-	ReferenceID  *string   `json:"reference_id,omitempty" db:"reference_id"`
-	OperatorID   string    `json:"operator_id" db:"operator_id"`
-	OperatorName string    `json:"operator_name" db:"operator_name"`
-	Notes        *string   `json:"notes,omitempty" db:"notes"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
+	ID           uuid.UUID  `json:"id" db:"id"`
+	ItemID       uuid.UUID  `json:"item_id" db:"item_id"`
+	LocationID   uuid.UUID  `json:"location_id" db:"location_id"`
+	MovementType string     `json:"movement_type" db:"movement_type"`
+	Quantity     float64    `json:"quantity" db:"quantity"`
+	ReferenceID  *string    `json:"reference_id,omitempty" db:"reference_id"`
+	BatchID      *uuid.UUID `json:"batch_id,omitempty" db:"batch_id"`
+	OperatorID   string     `json:"operator_id" db:"operator_id"`
+	OperatorName string     `json:"operator_name" db:"operator_name"`
+	Notes        *string    `json:"notes,omitempty" db:"notes"`
+	ReasonCode   *string    `json:"reason_code,omitempty" db:"reason_code"`
+	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
 }
 
-// StockStatus constants
 const (
 	StockStatusNegative = "NEGATIVE_STOCK"
 	StockStatusOutOf    = "OUT_OF_STOCK"
@@ -89,7 +99,6 @@ const (
 	StockStatusNormal   = "NORMAL"
 )
 
-// InventoryBalance represents real-time aggregated balance per item and location.
 type InventoryBalance struct {
 	ItemID         uuid.UUID  `json:"item_id" db:"item_id"`
 	LocationID     uuid.UUID  `json:"location_id" db:"location_id"`
@@ -97,20 +106,83 @@ type InventoryBalance struct {
 	ItemNameEN     string     `json:"item_name_en" db:"item_name_en"`
 	Unit           string     `json:"unit" db:"unit"`
 	MinThreshold   float64    `json:"min_threshold" db:"min_threshold"`
+	WarnThreshold  *float64   `json:"warn_threshold,omitempty" db:"warn_threshold"`
 	TargetStock    float64    `json:"target_stock" db:"target_stock"`
 	CurrentStock   float64    `json:"current_stock" db:"current_stock"`
 	StockStatus    string     `json:"stock_status" db:"stock_status"`
 	LastMovementAt *time.Time `json:"last_movement_at,omitempty" db:"last_movement_at"`
 }
 
-// CreateMovementRequest represents payload for creating a new stock movement.
-type CreateMovementRequest struct {
-	ItemID       uuid.UUID `json:"item_id"`
-	LocationID   uuid.UUID `json:"location_id"`
-	MovementType string    `json:"movement_type"`
-	Quantity     float64   `json:"quantity"`
-	ReferenceID  *string   `json:"reference_id,omitempty"`
-	OperatorID   string    `json:"operator_id"`
-	OperatorName string    `json:"operator_name"`
-	Notes        *string   `json:"notes,omitempty"`
+const (
+	InventoryActionReceive  = "receive"
+	InventoryActionTransfer = "transfer"
+	InventoryActionWaste    = "waste"
+	InventoryActionConsume  = "consume"
+	InventoryActionAdjust   = "adjust"
+)
+
+// MovementBatchRequest records one inventory workflow atomically. RequestID
+// makes retries safe when the server committed but the client lost the reply.
+type MovementBatchRequest struct {
+	RequestID  uuid.UUID            `json:"request_id"`
+	Action     string               `json:"action"`
+	Entries    []MovementBatchEntry `json:"entries"`
+	Notes      *string              `json:"notes,omitempty"`
+	ReasonCode *string              `json:"reason_code,omitempty"`
+}
+
+type MovementBatchEntry struct {
+	ItemID         uuid.UUID  `json:"item_id"`
+	LocationID     *uuid.UUID `json:"location_id,omitempty"`
+	FromLocationID *uuid.UUID `json:"from_location_id,omitempty"`
+	ToLocationID   *uuid.UUID `json:"to_location_id,omitempty"`
+	Quantity       float64    `json:"quantity,omitempty"`
+	PhysicalCount  *float64   `json:"physical_count,omitempty"`
+	Notes          *string    `json:"notes,omitempty"`
+}
+
+type MovementBatch struct {
+	ID        uuid.UUID       `json:"id"`
+	RequestID uuid.UUID       `json:"request_id"`
+	Action    string          `json:"action"`
+	CreatedAt time.Time       `json:"created_at"`
+	Movements []StockMovement `json:"movements"`
+}
+
+type CategoryInput struct {
+	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
+	Slug      string     `json:"slug"`
+	NameFA    string     `json:"name_fa"`
+	NameEN    string     `json:"name_en"`
+	Icon      string     `json:"icon_slug"`
+	SortOrder int        `json:"sort_order"`
+}
+
+type LocationInput struct {
+	ParentID          *uuid.UUID `json:"parent_id,omitempty"`
+	Code              string     `json:"code"`
+	NameFA            string     `json:"name_fa"`
+	NameEN            string     `json:"name_en"`
+	Type              string     `json:"type"`
+	ZoneSlug          string     `json:"zone_slug"`
+	ClassSlug         string     `json:"class_slug"`
+	StorageCapability *string    `json:"storage_capability,omitempty"`
+	IsFacility        bool       `json:"is_facility"`
+}
+
+type ItemInput struct {
+	CategoryID         uuid.UUID `json:"category_id"`
+	SKU                string    `json:"sku"`
+	NameFA             string    `json:"name_fa"`
+	NameEN             string    `json:"name_en"`
+	Unit               string    `json:"unit"`
+	MinThreshold       float64   `json:"min_threshold"`
+	WarnThreshold      *float64  `json:"warn_threshold,omitempty"`
+	StorageRequirement string    `json:"storage_requirement"`
+	ImageSlug          *string   `json:"image_slug,omitempty"`
+}
+
+type ItemLocationSettingsInput struct {
+	MinThreshold  float64  `json:"min_threshold"`
+	WarnThreshold *float64 `json:"warn_threshold,omitempty"`
 }

@@ -12,6 +12,14 @@ const monorepoRoot = path.join(
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: monorepoRoot,
+  async rewrites() {
+    const apiOrigin = (
+      process.env.API_INTERNAL_URL || "http://localhost:16000"
+    ).replace(/\/$/, "");
+    return [
+      { source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` },
+    ];
+  },
   transpilePackages: [
     "@fryto/ops-core",
     "@manovaspace/ui",

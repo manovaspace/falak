@@ -9,7 +9,7 @@ import {
   iconProps,
   toast,
 } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   emptyItemForm,
@@ -17,19 +17,18 @@ import {
   type ItemFormValues,
   itemToForm,
   type LocationParFormRow,
-  locationParsToForm,
   parseItemForm,
   parseLocationParForms,
 } from "@/components/catalog/item-form";
 import { ItemThumb } from "@/components/catalog/item-thumb";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { useOps } from "@/components/ops/ops-provider";
 import { StorageBadge } from "@/components/wizard/storage-badge";
 import { CATEGORY_KEYS, displayItemName, UNIT_KEYS } from "@/i18n";
-
-function newId(): string {
-  return `item-${crypto.randomUUID()}`;
-}
 
 function ItemCatalogRow({
   item,
@@ -104,7 +103,16 @@ function ItemCatalogRow({
 }
 
 export function ItemCatalogEditor() {
-  const { state, ready, setState } = useOps();
+  const {
+    state,
+    ready,
+    createItem,
+    updateItem,
+    setItemActive,
+    saveLocationThresholds,
+    listItems,
+    listItemLocationSettings,
+  } = useOps();
   const { canManageCatalog } = useAuth();
   const t = useT();
 
@@ -115,17 +123,116 @@ export function ItemCatalogEditor() {
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<Item | null>(null);
+  const [catalogItems, setCatalogItems] = useState<Item[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loadingItems, setLoadingItems] = useState(true);
 
-  const items = useMemo(() => {
-    const list = showInactive
-      ? state.items
-      : state.items.filter((i) => i.active);
-    return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [state.items, showInactive]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const lookups = useInventoryLookups({
+    itemsEnabled: false,
+    locationsEnabled: mode !== "list",
+    categoriesEnabled: mode !== "list",
+    categoryIds: [selectedCategoryId],
+    locationIds: locationPars.map((row) => row.locationId),
+    activeOnly: true,
+  });
+  const [thresholdPage, setThresholdPage] = useState(1);
+  const [thresholdTotal, setThresholdTotal] = useState(0);
+  const [loadingThresholds, setLoadingThresholds] = useState(false);
+  useEffect(() => {
+    if (mode !== "edit" || !editingId) return;
+    let active = true;
+    setLoadingThresholds(true);
+    void listItemLocationSettings({
+      item_id: editingId,
+      page: thresholdPage,
+      page_size: 50,
+    })
+      .then((result) => {
+        if (!active) return;
+        const rows = result.items.map((row) => ({
+          key: `par-${row.item_id}-${row.location_id}`,
+          locationId: row.location_id,
+          minQty: String(row.min_threshold),
+          warnQty: row.warn_threshold == null ? "" : String(row.warn_threshold),
+        }));
+        // User-visited pages may contribute draft edits; no automatic page walk.
+        setLocationPars((previous) => [
+          ...previous,
+          ...rows.filter(
+            (row) =>
+              !previous.some((draft) => draft.locationId === row.locationId),
+          ),
+        ]);
+        setThresholdTotal(result.total);
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          setError(
+            cause instanceof Error ? cause.message : t("catalog.invalidPars"),
+          );
+      })
+      .finally(() => {
+        if (active) setLoadingThresholds(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, editingId, thresholdPage, listItemLocationSettings, t]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingItems(true);
+    void listItems({
+      page,
+      page_size: 50,
+      ...(showInactive ? {} : { is_active: true }),
+    })
+      .then((result) => {
+        if (active) {
+          setCatalogItems(
+            result.items.map((row) => ({
+              id: row.id,
+              sku: row.sku,
+              name: row.name_en || row.name_fa,
+              categoryId: row.category_id,
+              categorySlug: (row.category_slug === "raw-ingredients"
+                ? "protein"
+                : row.category_slug === "sauces"
+                  ? "sauces_condiments"
+                  : row.category_slug) as Item["categorySlug"],
+              storageRequirement: row.storage_requirement,
+              unit: row.unit as Item["unit"],
+              minQty: row.min_threshold,
+              warnQty: row.warn_threshold ?? undefined,
+              imageSlug: row.image_slug ?? undefined,
+              active: row.is_active,
+            })),
+          );
+          setTotal(result.total);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          setError(
+            cause instanceof Error ? cause.message : t("catalog.invalidForm"),
+          );
+      })
+      .finally(() => {
+        if (active) setLoadingItems(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [listItems, page, showInactive, t]);
+
+  const items = useMemo(() => catalogItems, [catalogItems]);
 
   function startCreate() {
     setEditingId(null);
     setForm(emptyItemForm());
+    setSelectedCategoryId("");
     setLocationPars([]);
     setError(null);
     setMode("create");
@@ -134,7 +241,9 @@ export function ItemCatalogEditor() {
   function startEdit(item: Item) {
     setEditingId(item.id);
     setForm(itemToForm(item));
-    setLocationPars(locationParsToForm(item.id, state.locationPars));
+    setSelectedCategoryId(item.categoryId ?? "");
+    setLocationPars([]);
+    setThresholdPage(1);
     setError(null);
     setMode("edit");
   }
@@ -146,7 +255,7 @@ export function ItemCatalogEditor() {
     setError(null);
   }
 
-  function save() {
+  async function save() {
     if (!canManageCatalog) {
       setError(t("catalog.staffMutate"));
       return;
@@ -157,51 +266,86 @@ export function ItemCatalogEditor() {
       return;
     }
 
-    if (mode === "create") {
-      setState((prev) => {
-        const item: Item = { id: newId(), ...parsed };
-        return { ...prev, items: [...prev.items, item] };
-      });
+    const category = lookups.categories.find(
+      (c) => c.slug === parsed.categorySlug,
+    );
+    const current =
+      items.find((item) => item.id === editingId) ??
+      state.items.find((item) => item.id === editingId);
+    const categoryId =
+      category?.id ??
+      (current?.categorySlug === parsed.categorySlug
+        ? current.categoryId
+        : undefined);
+    if (!categoryId) {
+      setError(t("catalog.invalidForm"));
+      return;
+    }
+    const sku =
+      current?.sku ??
+      (parsed.name
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") ||
+        `item-${crypto.randomUUID()}`);
+    const input = {
+      category_id: categoryId,
+      sku,
+      name_en: parsed.name,
+      name_fa: parsed.name,
+      unit: parsed.unit,
+      min_threshold: parsed.minQty ?? 0,
+      warn_threshold: parsed.warnQty ?? null,
+      storage_requirement: parsed.storageRequirement,
+      image_slug: parsed.imageSlug ?? null,
+    };
+    try {
+      let savedId = editingId;
+      if (mode === "create") {
+        const created = await createItem(input);
+        savedId = created.id;
+        if (!parsed.active) await setItemActive(created.id, false);
+      } else {
+        if (!editingId) return;
+        await updateItem(editingId, input);
+        if (current && current.active !== parsed.active)
+          await setItemActive(editingId, parsed.active);
+      }
+      if (savedId && mode === "edit") {
+        const parsedPars = parseLocationParForms(savedId, locationPars);
+        if (parsedPars === null) {
+          setError(t("catalog.invalidPars"));
+          return;
+        }
+        for (const par of parsedPars) {
+          await saveLocationThresholds(savedId, par.locationId, {
+            min_threshold: par.minQty ?? 0,
+            warn_threshold: par.warnQty ?? null,
+          });
+        }
+      }
       cancel();
       toast({ title: t("catalog.saved"), variant: "success" });
-      return;
-    }
-
-    if (!editingId) return;
-
-    const parsedPars = parseLocationParForms(editingId, locationPars);
-    if (parsedPars === null) {
-      setError(t("catalog.invalidPars"));
-      return;
-    }
-
-    setState((prev) => {
-      const remainingPars = prev.locationPars.filter(
-        (p) => p.itemId !== editingId,
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("catalog.invalidForm"),
       );
-      return {
-        ...prev,
-        items: prev.items.map((i) =>
-          i.id === editingId ? { ...i, ...parsed } : i,
-        ),
-        locationPars: [...remainingPars, ...parsedPars],
-      };
-    });
-    cancel();
-    toast({ title: t("catalog.saved"), variant: "success" });
+    }
   }
 
-  function confirmDeactivate() {
+  async function confirmDeactivate() {
     const item = pendingDeactivate;
     if (!item || !canManageCatalog) return;
-    setState((prev) => ({
-      ...prev,
-      items: prev.items.map((i) =>
-        i.id === item.id ? { ...i, active: false } : i,
-      ),
-    }));
-    setPendingDeactivate(null);
-    toast({ title: t("catalog.deactivated"), variant: "success" });
+    try {
+      await setItemActive(item.id, false);
+      setPendingDeactivate(null);
+      toast({ title: t("catalog.deactivated"), variant: "success" });
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : t("catalog.invalidForm"),
+      );
+    }
   }
 
   if (!ready) {
@@ -212,12 +356,20 @@ export function ItemCatalogEditor() {
     <div className="space-y-4">
       {mode === "list" ? (
         <>
+          {error ? (
+            <p className="text-sm text-primary" role="alert">
+              {error}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
                 checked={showInactive}
-                onChange={(e) => setShowInactive(e.target.checked)}
+                onChange={(e) => {
+                  setPage(1);
+                  setShowInactive(e.target.checked);
+                }}
               />
               {t("catalog.showInactive")}
             </label>
@@ -225,7 +377,14 @@ export function ItemCatalogEditor() {
               {t("catalog.addItem")}
             </Button>
           </div>
-          {items.length === 0 ? (
+          {loadingItems ? (
+            <p
+              className="py-6 text-center text-sm text-muted-foreground"
+              role="status"
+            >
+              {t("common.loading")}
+            </p>
+          ) : items.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
               {t("catalog.noItems")}
             </p>
@@ -241,6 +400,33 @@ export function ItemCatalogEditor() {
               ))}
             </ul>
           )}
+          {total > 50 ? (
+            <div className="flex items-center justify-between gap-3 py-3">
+              <span className="text-sm text-muted-foreground">
+                {page} / {Math.ceil(total / 50)}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-label={t("wizard.back")}
+                  className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+                  disabled={page <= 1 || loadingItems}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("wizard.next")}
+                  className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+                  disabled={page >= Math.ceil(total / 50) || loadingItems}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+          ) : null}
         </>
       ) : (
         <>
@@ -252,15 +438,46 @@ export function ItemCatalogEditor() {
               {error}
             </p>
           ) : null}
+          <LookupControls
+            lookup={lookups.categoryLookup}
+            label={t("catalog.category")}
+          />
+          <LookupControls
+            lookup={lookups.locationLookup}
+            label={t("move.location")}
+            search={lookups.locationQuery}
+            onSearch={lookups.setLocationQuery}
+          />
+          {mode === "edit" ? (
+            <LookupControls
+              lookup={{
+                page: thresholdPage,
+                total: thresholdTotal,
+                loading: loadingThresholds,
+                error: null,
+                setPage: setThresholdPage,
+              }}
+              label={t("catalog.locationPars")}
+            />
+          ) : null}
           <ItemForm
             values={form}
-            onChange={setForm}
+            onChange={(next) => {
+              if (next.categorySlug !== form.categorySlug)
+                setSelectedCategoryId(
+                  lookups.categories.find(
+                    (row) => row.slug === next.categorySlug,
+                  )?.id ?? "",
+                );
+              setForm(next);
+            }}
             onSubmit={save}
             onCancel={cancel}
             submitLabel={
               mode === "create" ? t("common.create") : t("common.save")
             }
-            locations={state.locations}
+            locations={lookups.locations}
+            categories={lookups.categories}
             locationPars={locationPars}
             onLocationParsChange={setLocationPars}
             showLocationPars={mode === "edit"}

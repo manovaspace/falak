@@ -8,6 +8,3 @@ export * from "./domain/session";
 export * from "./domain/trees";
 export * from "./domain/types";
 export * from "./storage/backup";
-export * from "./storage/keys";
-export * from "./storage/repo";
-export * from "./storage/seed/index";

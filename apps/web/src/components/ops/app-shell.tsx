@@ -2,6 +2,13 @@
 
 import {
   ArrowsRightLeftIcon,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ClipboardDocumentIcon,
   ClipboardDocumentListIcon,
   Cog6ToothIcon,
   HomeIcon,
@@ -21,10 +28,12 @@ import {
   type SVGProps,
   useState,
 } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { BottomTabBar } from "@/components/ops/bottom-tab-bar";
 import { NAV_TABS, type NavTabId } from "@/components/ops/nav-tabs";
 import { OpsHeader } from "@/components/ops/ops-header";
+import { useOps } from "@/components/ops/ops-provider";
 import { localeDir } from "@/i18n";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
@@ -34,6 +43,7 @@ const ICONS: Record<NavTabId, IconComponent> = {
   balance: ScaleIcon,
   move: ArrowsRightLeftIcon,
   audit: ClipboardDocumentListIcon,
+  receipts: ClipboardDocumentIcon,
   settings: Cog6ToothIcon,
 };
 
@@ -62,9 +72,14 @@ function BrandMark() {
 function DesktopNavItems({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const t = useT();
+  const { session } = useAuth();
   return (
     <nav className="flex flex-col gap-0.5">
-      {NAV_TABS.map((tab) => {
+      {NAV_TABS.filter(
+        (tab) =>
+          tab.id !== "receipts" ||
+          session?.permissions.includes("receipts.read"),
+      ).map((tab) => {
         const Icon = ICONS[tab.id];
         const isActive = tab.match(pathname);
         return (
@@ -90,6 +105,8 @@ function DesktopNavItems({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { locale, t } = useLocale();
+  const { error: inventoryError, refresh } = useOps();
+  const { authenticated, session, lock } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const systemVersionLabels = {
     version: t("systemVersion.version"),
@@ -114,6 +131,36 @@ export function AppShell({ children }: { children: ReactNode }) {
     dir: localeDir(locale),
     labels: systemVersionLabels,
   };
+
+  if (authenticated && session && session.roles.length === 0) {
+    return (
+      <main
+        className="grid min-h-dvh place-items-center bg-background p-4 text-foreground"
+        dir={localeDir(locale)}
+      >
+        <Card className="w-full max-w-xl">
+          <CardHeader>
+            <CardTitle>{t("accessPending.title")}</CardTitle>
+            <CardDescription>{t("accessPending.description")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              {t("accessPending.instruction")}
+            </p>
+            <div className="rounded-md border border-border bg-muted/40 p-3">
+              <p className="mb-1 text-xs text-muted-foreground">
+                {t("accessPending.accountId")}
+              </p>
+              <code className="break-all text-sm">{session.subject}</code>
+            </div>
+            <Button type="button" variant="outline" onClick={lock}>
+              {t("accessPending.signOut")}
+            </Button>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
 
   return (
     <div className="fryto-ops flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -164,6 +211,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Main scrollable content area */}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-7xl px-4 py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:px-6 md:pb-6">
+            {inventoryError ? (
+              <div
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+                role="alert"
+              >
+                <span>
+                  {t("inventory.loadFailed", { error: inventoryError })}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refresh().catch(() => undefined)}
+                >
+                  {t("inventory.retry")}
+                </Button>
+              </div>
+            ) : null}
             {children}
           </div>
         </div>

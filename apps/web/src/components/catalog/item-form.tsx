@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  Category,
   Item,
   Location,
   LocationPar,
@@ -139,6 +140,7 @@ export function ItemForm({
   onCancel,
   submitLabel,
   locations,
+  categories,
   showLocationPars = false,
   locationPars,
   onLocationParsChange,
@@ -149,6 +151,7 @@ export function ItemForm({
   onCancel?: () => void;
   submitLabel: string;
   locations: Location[];
+  categories?: Category[];
   showLocationPars?: boolean;
   locationPars?: LocationParFormRow[];
   onLocationParsChange?: (next: LocationParFormRow[]) => void;
@@ -188,11 +191,28 @@ export function ItemForm({
             })
           }
         >
-          {CATEGORY_SLUGS.map((slug) => (
-            <option key={slug} value={slug}>
-              {t(CATEGORY_KEYS[slug])}
-            </option>
-          ))}
+          {categories ? (
+            <>
+              {!categories.some((row) => row.slug === values.categorySlug) ? (
+                <option value={values.categorySlug}>
+                  {CATEGORY_KEYS[values.categorySlug]
+                    ? t(CATEGORY_KEYS[values.categorySlug])
+                    : values.categorySlug}
+                </option>
+              ) : null}
+              {categories.map((row) => (
+                <option key={row.id} value={row.slug}>
+                  {row.name}
+                </option>
+              ))}
+            </>
+          ) : (
+            CATEGORY_SLUGS.map((slug) => (
+              <option key={slug} value={slug}>
+                {t(CATEGORY_KEYS[slug])}
+              </option>
+            ))
+          )}
         </select>
       </label>
 
@@ -312,6 +332,14 @@ export function ItemForm({
                     }}
                   >
                     <option value="">{t("catalog.pickLocation")}</option>
+                    {row.locationId &&
+                    !activeLocations.some(
+                      (location) => location.id === row.locationId,
+                    ) ? (
+                      <option value={row.locationId}>
+                        {t("move.location")}
+                      </option>
+                    ) : null}
                     {activeLocations.map((loc) => (
                       <option key={loc.id} value={loc.id}>
                         {loc.name}

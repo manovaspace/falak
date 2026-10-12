@@ -1,6 +1,6 @@
 # fryto-ops
 
-Fryto Ops — adaptive restaurant inventory ledger (localStorage MVP). Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, following Orbit frontend product conventions.
+Fryto Ops — restaurant operations app. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
 ## Commands
 
@@ -12,7 +12,7 @@ bun run start
 bun run typecheck
 bun run lint
 bun run format
-bun run selfcheck   # @fryto/ops-core domain, storage, and mocked API asserts
+bun run selfcheck   # @fryto/ops-core domain and mocked API asserts
 bun run clean
 ```
 
@@ -21,11 +21,11 @@ Dev server runs on **port 16001**.
 ## Stack
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
-- `@fryto/ops-core` — inventory domain + localStorage (workspace package)
+- `@fryto/ops-core` — inventory domain + typed API client (workspace package)
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` via **`workspace:`** to Manova design-system (Docker swaps to published versions)
+- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.4.0`)
+- `@orbit/versioning` remains a local Orbit frontend workspace package and needs the Manova workspace checkout
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
-- `predev` / `prebuild` run manovaspace `ensure-build.mjs` (like jtash / orbit template)
 
 ## Non-negotiables
 
@@ -34,14 +34,13 @@ Dev server runs on **port 16001**.
 3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
 4. **Adaptive Shell (Desktop + Mobile)** — desktop must never be constrained to narrow mobile viewports (`max-w-lg`). Use `NavRail` / `ShellHeader` on desktop, thumb-navigation on mobile.
 5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
-6. **Pure localStorage persistence** — zero backend API routes in this MVP. LocalStorage state must handle schema versioning without crashing on existing data.
+6. **Persistence boundaries** — Inventory, receipts, identity, and role assignments use the authenticated API and PostgreSQL. People remains localStorage-backed until its migration slice; do not add in-memory Inventory fallback or treat client state as authorization.
 
 ## Engineering gotchas
 
-- **Local package prerequisite:** `workspace:` dependencies require `manovaspace/design-system` and `manovaspace/ts` to run `ensure-build.mjs` before dev/build.
-- **Demo persona switcher:** The persona selector on the login view is a client-side mock for local demos; it does not provide cryptographic authentication.
+- **Local package prerequisite:** `@orbit/versioning` is still linked from `orbit/orbit-frontend/packages/versioning`; open the Manova workspace for local development. The public Design System dependencies need no sibling checkout or prebuild hook.
+- **Authentication:** Orbit Auth owns real sign-in. Phone OTP is the primary flow; email/password remains available for existing Orbit accounts. A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
 - **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
-- **LocalStorage quota & serialization:** Movement audit logs serialize to JSON strings. Guard against storage quota exceptions and avoid circular object graphs.
 
 
 ## Brand tokens
@@ -53,23 +52,21 @@ Dev server runs on **port 16001**.
 | Structure | `#1A1A1A` | Charcoal (`--fryto-charcoal`) |
 | Material | `#9AA1A8` | Steel (`--fryto-steel`) |
 
-## Access (demo only)
+## Access
 
-Persona picker on login is **local demo gate only — not real security**.
+Orbit Auth owns authentication and signs access tokens. Fryto stores Orbit subject-to-role assignments and evaluates product permissions through the reusable Orbit Auth authorization package. The browser holds access tokens in memory and refresh tokens only in an HttpOnly cookie. User-selected roles and operator headers are never trusted.
 
-| Role | How |
+| Role | Permissions |
 | --- | --- |
-| Manager | Choose **Alireza Jafartash (Manager)** |
-| Staff | Choose any other named persona |
+| Admin | User/role assignment, catalog management, inventory workflows, receipts and exports |
+| Manager | Routine inventory workflows, receipts and exports |
+| Staff | Permitted inventory workflows only |
 
-### Seed profiles (Data page, manager)
+The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Fryto role can see only the pending-access screen.
 
-| Profile | Trigger |
-| --- | --- |
-| Demo story | First empty load; **Reset to demo story** |
-| QA matrix | **Reset to QA matrix** (story playlist + coverage extras) |
+### Inventory persistence
 
-Shared catalog for both; only the movement playlist differs (`meta.seedProfile`).
+Inventory is API-backed. The old browser mock-data reset and import paths were removed; the API seed command is an explicit, idempotent development bootstrap and never imports localStorage.
 
 Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 
@@ -80,7 +77,7 @@ Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) 
 - Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/fryto-ops.caddy`; Caddy ownership and reloads stay in `manova-infra`.
 - Staging and Fryto production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
-- The current app stores inventory and People data in browser localStorage and uses a client-side persona gate. Do not treat this dev deployment as production payroll or multi-user storage.
+- Inventory, receipts, and role assignments are PostgreSQL-backed. Receipt files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. People UI storage remains browser localStorage until its approved migration slice. Do not treat localStorage as a security boundary.
 - See [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Docs
@@ -99,8 +96,9 @@ Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) 
 ```
 fryto-ops/
 ├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
+├── apps/api/           # modular Go/Fiber API (port 16000; PostgreSQL + private S3-compatible storage)
 │   └── src/app|components|styles
-├── packages/core/      # @fryto/ops-core — enums, movements, balances, storage
+├── packages/core/      # @fryto/ops-core — Inventory domain and API client
 ├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 16001 → container 3000
@@ -109,12 +107,12 @@ fryto-ops/
 ## Session pre-flight
 
 1. `rtk o port list` — confirm port 16001
-2. `bun run selfcheck` — verify core domain, storage, and mocked API asserts pass before making edits
+2. `bun run selfcheck` — verify core domain and mocked API asserts pass before making edits
 3. `rtk git log --oneline -6 origin/main` — inspect recent commits
 
 ## Definition of done
 
-- [ ] `bun run selfcheck` exits 0 (core domain, storage, persona, and mocked API asserts)
+- [ ] `bun run selfcheck` exits 0 (core domain, persona, and mocked API asserts)
 - [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale, normalized search, and back-navigation asserts)
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
@@ -132,18 +130,20 @@ fryto-ops/
   - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
-- No API routes; persist via localStorage only.
+- Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `go run ./cmd/migrate`; the server does not create schema or fall back to memory.
+- PostgreSQL is mandatory for API startup. Inventory is API-backed; People localStorage is a staged migration boundary, not authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
 
-## Verification (UI pilot)
+## Verification
 
 ```bash
 bun install
-bun run selfcheck          # core domain, storage, persona, and mocked API asserts
+bun run selfcheck          # core domain, persona, and mocked API asserts
 bun --filter @fryto/ops-web selfcheck   # locale-tag + normalized search + back-navigation
 bun run typecheck
 bun run lint
 bun run build
+cd apps/api && GOWORK=off go build ./...
 ```

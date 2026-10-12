@@ -1,16 +1,19 @@
 # Fryto Ops
 
-Internal inventory MVP for Fryto — Next.js + localStorage.
+Fryto Ops is a restaurant operations app. Receipts, authentication, and product
+roles and Inventory use the Go API and PostgreSQL. People remains a separate
+localStorage-backed module during its staged migration.
 
 ## Monorepo
 
 | Package | Role |
 | --- | --- |
 | `@fryto/ops-web` | Next.js App Router UI (`apps/web`) |
-| `@fryto/ops-core` | Domain ledger + localStorage (`packages/core`) |
+| `@fryto/ops-core` | Inventory domain rules and typed API client (`packages/core`) |
 | `@fryto/ops-people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
+| Go API | Modular Fiber API, PostgreSQL modules, migrations (`apps/api`) |
 
-Aligned with [Orbit frontend setup](https://handbook.dev.manova.space/guides/orbit-frontend-setup): Bun workspaces, `@manovaspace/ui` + tokens, and webpack for workspace packages.
+Uses Bun workspaces for Fryto packages and the local Orbit versioning package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; webpack handles the remaining workspace packages.
 
 ## Quick start (Manova workspace)
 
@@ -20,13 +23,43 @@ bun install
 bun run dev   # http://localhost:16001
 ```
 
-### Demo login
+The web app proxies `/api/v1` to `API_INTERNAL_URL` (default `http://localhost:16000`).
+Start the Go API separately with values from `apps/api/.env.example`:
 
-Pick a **persona** from the dropdown (no PIN). Manager = Alireza Jafartash; other names are Staff.
+```bash
+go -C apps/api run ./cmd/migrate
+go -C apps/api run ./cmd/server
+```
+
+Migrations are explicit. Provision the dedicated `fryto_ops` database first;
+the API does not create schema or fall back to memory. See
+[`apps/api/docs/README.md`](apps/api/docs/README.md) for module contracts,
+roles, upload storage, and export behavior.
+
+### Authentication and roles
+
+Orbit Auth handles sign-in. Fryto stores product role assignments and resolves
+them on each protected request. Admin manages Fryto assignments; Manager and
+Staff have narrower product permissions. Bootstrap the first Admin through
+`go -C apps/api run ./cmd/assign-role -subject <orbit-subject> -role admin`.
+An Orbit account with no Fryto assignment receives a pending-access screen.
+
+### Receipts
+
+Authorized users can upload PDF/JPEG/PNG receipts, maintain metadata, select a
+purchase date/time with Fryto's timezone-aware control built from Manova UI
+inputs, and export spreadsheet-safe
+UTF-8 CSV for Google Sheets. Amounts are entered in tomans and stored as exact
+Rial values. Receipt metadata is in PostgreSQL; private file objects are in the
+Fryto environment's bucket on Manova's shared S3-compatible object storage.
+Receipt lists support search, category/date filters, bounded pages, and matching
+CSV filters.
 
 Demo path: continue → receive → transfer → waste → balances / audit. Manager: **People** + **Data**.
 
-People is a manager-only demo module for employee profiles, period KPI scoring, and pay calculation. Its default Ahmad Salari fixture follows the locked PRD example. Data stays in this browser's localStorage; the persona picker is a demo gate, not payroll security.
+Inventory is server-authoritative. Existing browser-only Inventory mock data is
+not imported. People remains a localStorage-backed module and is not currently
+a multi-user payroll system.
 
 ## Environments
 

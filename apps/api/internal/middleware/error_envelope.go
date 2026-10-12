@@ -23,7 +23,7 @@ func ErrorHandler(c *fiber.Ctx, err error) error {
 		code = e.Code
 	}
 
-	reqID := c.Get("X-Request-ID")
+	reqID, _ := c.Locals("requestId").(string)
 	if reqID == "" {
 		reqID = uuid.New().String()
 		c.Set("X-Request-ID", reqID)

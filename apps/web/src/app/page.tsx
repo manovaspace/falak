@@ -2,12 +2,6 @@
 
 import type { Movement } from "@fryto/ops-core";
 import {
-  applyMovement,
-  computeBalances,
-  computeStockAlerts,
-  summarizeAlerts,
-} from "@fryto/ops-core";
-import {
   AlertTriangleIcon,
   ArrowsRightLeftIcon,
   Badge,
@@ -31,7 +25,7 @@ import {
   toast,
 } from "@manovaspace/ui";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale } from "@/components/i18n/locale-provider";
@@ -53,12 +47,13 @@ import {
 import { displayItemName } from "@/i18n";
 
 export default function HomePage() {
-  const { state, ready, setState } = useOps();
+  const { state, ready, dashboardSummary, loadItemBalances, recordMovement } =
+    useOps();
   const { session } = useAuth();
   const { locale, t } = useLocale();
 
-  const isStaffRole = session?.role !== "manager";
-  const actorRole = session?.role || "staff";
+  const isStaffRole = session?.role === "staff";
+  const actorRole = session?.role === "staff" ? "staff" : "manager";
   const actorLabel = session?.label || t("audit.defaultActor");
 
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -70,16 +65,6 @@ export default function HomePage() {
     string | undefined
   >();
 
-  // Stock alert summary
-  const alertSummary = useMemo(() => {
-    if (!ready) return { critical: 0, approaching: 0 };
-    return summarizeAlerts(computeStockAlerts(state));
-  }, [ready, state]);
-
-  const balances = useMemo(() => {
-    return computeBalances(state);
-  }, [state]);
-
   const branchFacility =
     state.locations.find((l) => l.isFacility) || state.locations[0];
   const branchName =
@@ -87,10 +72,11 @@ export default function HomePage() {
     (locale === "fa" ? "شعبه مرکزی (تهران)" : "Central Branch");
 
   // KPI calculations
-  const activeItemsCount = state.items.filter((i) => i.active).length;
-  const activeLocationsCount = state.locations.filter((l) => l.active).length;
-  const stockAlertsCount = alertSummary.critical + alertSummary.approaching;
-  const movementsCount = state.movements.length;
+  const activeItemsCount = dashboardSummary.activeItems;
+  const activeLocationsCount = dashboardSummary.activeLocations;
+  const stockAlertsCount =
+    dashboardSummary.criticalStock + dashboardSummary.approachingStock;
+  const movementsCount = dashboardSummary.movementTotal;
 
   const kpis = [
     {
@@ -119,8 +105,8 @@ export default function HomePage() {
       subtext:
         stockAlertsCount > 0
           ? locale === "fa"
-            ? `${persianizeDigits(String(alertSummary.critical))} بحرانی · ${persianizeDigits(String(alertSummary.approaching))} نزدیک حد`
-            : `${alertSummary.critical} critical · ${alertSummary.approaching} low`
+            ? `${persianizeDigits(String(dashboardSummary.criticalStock))} بحرانی · ${persianizeDigits(String(dashboardSummary.approachingStock))} نزدیک حد`
+            : `${dashboardSummary.criticalStock} critical · ${dashboardSummary.approachingStock} low`
           : locale === "fa"
             ? "سطح موجودی پایدار"
             : "Stock levels optimal",
@@ -140,24 +126,15 @@ export default function HomePage() {
     },
   ];
 
-  // Recent 5 movements
-  const recentMovements = useMemo(() => {
-    return [...state.movements]
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )
-      .slice(0, 5);
-  }, [state.movements]);
+  const recentMovements = dashboardSummary.recentMovements;
 
   const handleSelectWizardAction = (action: WizardActionType) => {
     setActiveWizard(action);
   };
 
-  const handleWizardSuccess = (movement: Movement) => {
+  const handleWizardSuccess = async (movement: Movement) => {
     try {
-      const next = applyMovement(state, movement);
-      setState(next);
+      await recordMovement(movement);
       setActiveWizard(null);
       toast({
         title: t("wizard.successRecorded"),
@@ -171,7 +148,7 @@ export default function HomePage() {
     }
   };
 
-  const handleAddMovement = (payload: StockMovementPayload) => {
+  const handleAddMovement = async (payload: StockMovementPayload) => {
     const newMovement: Movement = {
       id: `mov-${Date.now()}`,
       type: payload.type,
@@ -180,25 +157,23 @@ export default function HomePage() {
       fromLocationId: payload.fromLocationId,
       toLocationId: payload.toLocationId,
       source: "manual",
-      actorRole: session?.role || "staff",
+      actorRole: session?.role === "staff" ? "staff" : "manager",
       actorLabel: session?.label || t("audit.defaultActor"),
       createdAt: new Date().toISOString(),
     };
 
     try {
-      const next = applyMovement(state, newMovement);
-      setState(next);
+      await recordMovement(newMovement);
       setIsActionSheetOpen(false);
       toast({
         title: t("wizard.successRecorded"),
         variant: "success",
       });
-    } catch {
-      setState((prev) => ({
-        ...prev,
-        movements: [newMovement, ...prev.movements],
-      }));
-      setIsActionSheetOpen(false);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Unable to save movement",
+        variant: "destructive",
+      });
     }
   };
 
@@ -345,7 +320,7 @@ export default function HomePage() {
                     variant="secondary"
                     className="text-[10px] px-1.5 py-0.5"
                   >
-                    {session?.role === "manager"
+                    {session?.role !== "staff"
                       ? locale === "fa"
                         ? "مدیر"
                         : "Manager"
@@ -361,7 +336,7 @@ export default function HomePage() {
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    {session?.role === "manager"
+                    {session?.role !== "staff"
                       ? locale === "fa"
                         ? "دسترسی کامل مدیریتی"
                         : "Full Manager Access"
@@ -619,7 +594,7 @@ export default function HomePage() {
           <TransferWizard
             items={state.items}
             locations={state.locations}
-            balances={balances}
+            loadItemBalances={loadItemBalances}
             actorRole={actorRole}
             actorLabel={actorLabel}
             onSuccess={handleWizardSuccess}
@@ -632,7 +607,7 @@ export default function HomePage() {
           <WasteWizard
             items={state.items}
             locations={state.locations}
-            balances={balances}
+            loadItemBalances={loadItemBalances}
             actorRole={actorRole}
             actorLabel={actorLabel}
             onSuccess={handleWizardSuccess}
@@ -645,7 +620,7 @@ export default function HomePage() {
           <UsageWizard
             items={state.items}
             locations={state.locations}
-            balances={balances}
+            loadItemBalances={loadItemBalances}
             actorRole={actorRole}
             actorLabel={actorLabel}
             onSuccess={handleWizardSuccess}

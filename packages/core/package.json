@@ -6,13 +6,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./domain/*": "./src/domain/*.ts",
-    "./storage/seed": "./src/storage/seed/index.ts",
-    "./storage/seed/*": "./src/storage/seed/*.ts",
-    "./storage/*": "./src/storage/*.ts"
+    "./api/client": "./src/api/client.ts",
+    "./api/generated": "./src/api/generated/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "selfcheck": "tsx src/domain/movements.selfcheck.ts && tsx src/domain/alerts.selfcheck.ts && tsx src/domain/personas.selfcheck.ts && tsx src/storage/seed.selfcheck.ts && tsx src/storage/standalone.selfcheck.ts && tsx src/api/sync.selfcheck.ts && tsx src/domain/trees.selfcheck.ts",
+    "selfcheck": "tsx src/domain/movements.selfcheck.ts && tsx src/domain/alerts.selfcheck.ts && tsx src/domain/personas.selfcheck.ts && tsx src/api/sync.selfcheck.ts && tsx src/domain/trees.selfcheck.ts",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

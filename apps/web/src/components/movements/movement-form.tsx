@@ -1,9 +1,6 @@
 "use client";
 
 import {
-  applyMovement,
-  currentActor,
-  MovementError,
   type MovementType,
   WASTE_REASON_CODES,
   type WasteReasonCode,
@@ -20,7 +17,12 @@ import {
   toast,
 } from "@manovaspace/ui";
 import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
+import {
+  LookupControls,
+  useInventoryLookups,
+} from "@/components/ops/inventory-lookups";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
 
@@ -48,35 +50,31 @@ export function MovementForm({
   type: MovementType;
   onSuccess?: () => void;
 }) {
-  const { state, setState } = useOps();
+  const { recordMovement } = useOps();
+  const { session } = useAuth();
   const t = useT();
   const { locale } = useLocale();
-  const items = useMemo(
-    () =>
-      state.items
-        .filter((i) => i.active)
-        .sort((a, b) =>
-          displayItemName(a, locale).localeCompare(
-            displayItemName(b, locale),
-            locale,
-          ),
-        ),
-    [state.items, locale],
-  );
-  const locations = useMemo(
-    () =>
-      state.locations
-        .filter((l) => l.active)
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [state.locations],
-  );
-
   const [itemId, setItemId] = useState("");
   const [qty, setQty] = useState("");
   const [fromLocationId, setFromLocationId] = useState("");
   const [toLocationId, setToLocationId] = useState("");
   const [reasonCode, setReasonCode] = useState<WasteReasonCode>("spoiled");
   const [error, setError] = useState<string | null>(null);
+
+  const [itemQuery, setItemQuery] = useState("");
+  const lookups = useInventoryLookups({
+    itemQuery,
+    itemId,
+    locationIds: [fromLocationId, toLocationId],
+  });
+  const items = useMemo(
+    () => lookups.items.filter((row) => row.active),
+    [lookups.items],
+  );
+  const locations = useMemo(
+    () => lookups.locations.filter((row) => row.active),
+    [lookups.locations],
+  );
 
   useEffect(() => {
     if (!itemId && items[0]) setItemId(items[0].id);
@@ -89,12 +87,17 @@ export function MovementForm({
     }
   }, [locations, fromLocationId, toLocationId]);
 
-  function submit() {
+  async function submit() {
     setError(null);
     const n = Number(qty);
-    const actor = currentActor();
+    const actor = {
+      role:
+        session?.role === "staff" ? ("staff" as const) : ("manager" as const),
+      label: session?.label ?? "",
+    };
     try {
-      const next = applyMovement(state, {
+      await recordMovement({
+        id: crypto.randomUUID(),
         type,
         itemId,
         qty: n,
@@ -109,14 +112,14 @@ export function MovementForm({
         reasonCode: type === "waste" ? reasonCode : undefined,
         actorRole: actor.role,
         actorLabel: actor.label,
+        source: "manual",
+        createdAt: new Date().toISOString(),
       });
-      setState(next);
       setQty("");
       toast({ title: t("move.saved"), variant: "success" });
       onSuccess?.();
     } catch (err) {
-      const message =
-        err instanceof MovementError ? err.message : t("move.saveFailed");
+      const message = err instanceof Error ? err.message : t("move.saveFailed");
       setError(message);
       toast({ title: message, variant: "destructive" });
     }
@@ -130,6 +133,19 @@ export function MovementForm({
         submit();
       }}
     >
+      <Input
+        aria-label={t("wizard.searchPlaceholder")}
+        placeholder={t("wizard.searchPlaceholder")}
+        value={itemQuery}
+        onChange={(event) => setItemQuery(event.target.value)}
+      />
+      <LookupControls lookup={lookups.itemLookup} label={t("move.item")} />
+      <LookupControls
+        lookup={lookups.locationLookup}
+        label={t("move.location")}
+        search={lookups.locationQuery}
+        onSearch={lookups.setLocationQuery}
+      />
       <div className="space-y-1">
         <Label htmlFor="movement-item">{t("move.item")}</Label>
         <Select value={itemId} onValueChange={setItemId}>

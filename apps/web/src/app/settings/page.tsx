@@ -11,7 +11,7 @@ import {
   ToggleGroupItem,
 } from "@manovaspace/ui";
 import Link from "next/link";
-
+import { UserRoleManager } from "@/components/admin/user-role-manager";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
@@ -51,9 +51,11 @@ export default function SettingsPage() {
                   {session?.label ?? t("audit.defaultActor")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {session?.role === "manager"
-                    ? t("roles.manager")
-                    : t("roles.staff")}
+                  {session?.role === "admin"
+                    ? t("roles.admin")
+                    : session?.role === "manager"
+                      ? t("roles.manager")
+                      : t("roles.staff")}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +131,17 @@ export default function SettingsPage() {
                   </Button>
                 ))}
               </div>
+            </CardContent>
+          </Card>
+        ) : null}
+        {canManageCatalog ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("rolesAdmin.title")}</CardTitle>
+              <CardDescription>{t("rolesAdmin.description")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <UserRoleManager />
             </CardContent>
           </Card>
         ) : null}

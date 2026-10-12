@@ -67,7 +67,11 @@ function RoleChip() {
   const { session } = useAuth();
   const t = useT();
   const role =
-    session?.role === "manager" ? t("roles.manager") : t("roles.staff");
+    session?.role === "admin"
+      ? t("roles.admin")
+      : session?.role === "manager"
+        ? t("roles.manager")
+        : t("roles.staff");
   return (
     <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold tracking-wide text-primary-foreground">
       {role}

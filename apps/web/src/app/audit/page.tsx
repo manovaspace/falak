@@ -1,6 +1,6 @@
 "use client";
 
-import { MOVEMENT_TYPES, type MovementType } from "@fryto/ops-core";
+import type { Movement } from "@fryto/ops-core";
 import {
   cn,
   DataValue,
@@ -18,14 +18,22 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/ops/app-shell";
 import { useOps } from "@/components/ops/ops-provider";
 import { displayItemName, type MessageKey } from "@/i18n";
 import { localeToBcp47 } from "@/lib/locale-tag";
 
-const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
+type AuditType = "intake" | "transfer" | "usage" | "waste" | "adjust";
+const MOVEMENT_TYPES: AuditType[] = [
+  "intake",
+  "transfer",
+  "usage",
+  "waste",
+  "adjust",
+];
+const MOVEMENT_KEYS: Record<Movement["type"], MessageKey> = {
   receive: "movement.receive",
   intake: "movement.intake",
   transfer: "movement.transfer",
@@ -35,7 +43,7 @@ const MOVEMENT_KEYS: Record<MovementType, MessageKey> = {
   usage: "movement.usage",
 };
 
-function movementTypeBadgeClass(type: MovementType): string {
+function movementTypeBadgeClass(type: Movement["type"]): string {
   switch (type) {
     case "receive":
     case "intake":
@@ -52,15 +60,8 @@ function movementTypeBadgeClass(type: MovementType): string {
   }
 }
 
-function localCalendarDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export default function AuditPage() {
-  const { state, ready } = useOps();
+  const { state, ready, error: providerError, listMovements } = useOps();
   const t = useT();
   const { locale } = useLocale();
   const intlLocale = localeToBcp47(locale);
@@ -79,9 +80,108 @@ export default function AuditPage() {
 
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [type, setType] = useState<"" | MovementType>("");
+  const [type, setType] = useState<"" | AuditType>("");
   const [itemId, setItemId] = useState("");
   const [actor, setActor] = useState("");
+  const [page, setPage] = useState(1);
+  const [movementRows, setMovementRows] = useState<Movement[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const changeType = (value: "" | AuditType) => {
+    setPage(1);
+    setType(value);
+  };
+  const changeItem = (value: string) => {
+    setPage(1);
+    setItemId(value);
+  };
+  const changeActor = (value: string) => {
+    setPage(1);
+    setActor(value);
+  };
+  const changeDateFrom = (value: string) => {
+    setPage(1);
+    setDateFrom(value);
+  };
+  const changeDateTo = (value: string) => {
+    setPage(1);
+    setDateTo(value);
+  };
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    void listMovements({
+      page,
+      page_size: 50,
+      ...(type ? { movement_type: type } : {}),
+      ...(itemId ? { item_id: itemId } : {}),
+      ...(actor ? { q: actor } : {}),
+      ...(dateFrom ? { from: dateFrom } : {}),
+      ...(dateTo ? { to: dateTo } : {}),
+    })
+      .then((result) => {
+        if (!active) return;
+        setTotal(result.total);
+        setMovementRows(
+          result.items.map((row) => ({
+            id: row.id,
+            type:
+              row.movement_type === "INBOUND"
+                ? "intake"
+                : row.movement_type === "TRANSFER_OUT"
+                  ? "transfer"
+                  : row.movement_type === "WASTE"
+                    ? "waste"
+                    : row.movement_type === "ADJUSTMENT"
+                      ? "adjust"
+                      : "usage",
+            itemId: row.item_id,
+            qty:
+              row.movement_type === "ADJUSTMENT"
+                ? row.quantity
+                : Math.abs(row.quantity),
+            fromLocationId: [
+              "TRANSFER_OUT",
+              "WASTE",
+              "OUTBOUND",
+              "CONSUME",
+            ].includes(row.movement_type)
+              ? row.location_id
+              : undefined,
+            toLocationId:
+              row.to_location_id ??
+              (["INBOUND", "ADJUSTMENT"].includes(row.movement_type)
+                ? row.location_id
+                : undefined),
+            reasonCode: row.reason_code ?? undefined,
+            source: "manual",
+            actorRole: "manager",
+            actorLabel: row.operator_name,
+            notes: row.notes ?? undefined,
+            createdAt: row.created_at,
+          })),
+        );
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setLoadError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load audit records",
+        );
+        setMovementRows([]);
+        setTotal(0);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [listMovements, page, type, itemId, actor, dateFrom, dateTo]);
 
   const items = useMemo(
     () =>
@@ -102,27 +202,7 @@ export default function AuditPage() {
     [state.locations],
   );
 
-  const filtered = useMemo(() => {
-    return [...state.movements]
-      .filter((m) => {
-        if (type && m.type !== type) return false;
-        if (itemId && m.itemId !== itemId) return false;
-        if (actor) {
-          const q = actor.toLowerCase();
-          if (
-            !m.actorLabel.toLowerCase().includes(q) &&
-            !m.actorRole.toLowerCase().includes(q)
-          ) {
-            return false;
-          }
-        }
-        const movementDate = localCalendarDateKey(new Date(m.createdAt));
-        if (dateFrom && movementDate < dateFrom) return false;
-        if (dateTo && movementDate > dateTo) return false;
-        return true;
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [state.movements, type, itemId, actor, dateFrom, dateTo]);
+  const filtered = movementRows;
 
   const hasActiveFilters =
     type !== "" ||
@@ -137,7 +217,7 @@ export default function AuditPage() {
           {
             key: "type",
             label: t(MOVEMENT_KEYS[type]),
-            onRemove: () => setType(""),
+            onRemove: () => changeType(""),
           },
         ]
       : []),
@@ -146,7 +226,7 @@ export default function AuditPage() {
           {
             key: "item",
             label: itemName.get(itemId) ?? itemId,
-            onRemove: () => setItemId(""),
+            onRemove: () => changeItem(""),
           },
         ]
       : []),
@@ -155,7 +235,7 @@ export default function AuditPage() {
           {
             key: "q",
             label: actor,
-            onRemove: () => setActor(""),
+            onRemove: () => changeActor(""),
           },
         ]
       : []),
@@ -166,7 +246,7 @@ export default function AuditPage() {
             label: `${t("audit.fromDate")}: ${dateFormatter.format(
               new Date(`${dateFrom}T00:00:00`),
             )}`,
-            onRemove: () => setDateFrom(""),
+            onRemove: () => changeDateFrom(""),
           },
         ]
       : []),
@@ -177,27 +257,27 @@ export default function AuditPage() {
             label: `${t("audit.toDate")}: ${dateFormatter.format(
               new Date(`${dateTo}T00:00:00`),
             )}`,
-            onRemove: () => setDateTo(""),
+            onRemove: () => changeDateTo(""),
           },
         ]
       : []),
   ];
 
   const listState = {
-    isLoading: !ready,
-    isError: false,
-    isEmpty: filtered.length === 0,
+    isLoading: !ready || loading,
+    isError: loadError !== null,
+    isEmpty: total === 0,
     hasActiveFilters,
-    loadErrorMessage: "",
+    loadErrorMessage: loadError ?? providerError ?? "",
     emptyMessage: t("audit.empty"),
     emptyFilteredMessage: t("audit.noMatch"),
     clearFiltersLabel: t("common.all"),
     onClearFilters: () => {
-      setType("");
-      setItemId("");
-      setActor("");
-      setDateFrom("");
-      setDateTo("");
+      changeType("");
+      changeItem("");
+      changeActor("");
+      changeDateFrom("");
+      changeDateTo("");
     },
   };
 
@@ -259,11 +339,11 @@ export default function AuditPage() {
             clearAllLabel={t("common.all")}
             removeChipLabel={t("common.all")}
             onClearAll={() => {
-              setType("");
-              setItemId("");
-              setActor("");
-              setDateFrom("");
-              setDateTo("");
+              changeType("");
+              changeItem("");
+              changeActor("");
+              changeDateFrom("");
+              changeDateTo("");
             }}
           >
             <EntitySearchField
@@ -271,8 +351,8 @@ export default function AuditPage() {
               label={t("audit.actor")}
               placeholder={t("audit.actorPlaceholder")}
               value={actor}
-              onValueChange={setActor}
-              onClear={() => setActor("")}
+              onValueChange={changeActor}
+              onClear={() => changeActor("")}
               clearLabel={t("common.all")}
             />
             <div className="space-y-1.5">
@@ -286,7 +366,7 @@ export default function AuditPage() {
                 id="audit-type"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={type}
-                onChange={(e) => setType(e.target.value as "" | MovementType)}
+                onChange={(e) => changeType(e.target.value as "" | AuditType)}
               >
                 <option value="">{t("common.all")}</option>
                 {MOVEMENT_TYPES.map((mt) => (
@@ -307,7 +387,7 @@ export default function AuditPage() {
                 id="audit-item"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={itemId}
-                onChange={(e) => setItemId(e.target.value)}
+                onChange={(e) => changeItem(e.target.value)}
               >
                 <option value="">{t("common.all")}</option>
                 {items.map((i) => (
@@ -329,7 +409,7 @@ export default function AuditPage() {
                 type="date"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={(e) => changeDateFrom(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
@@ -344,16 +424,16 @@ export default function AuditPage() {
                 type="date"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                onChange={(e) => changeDateTo(e.target.value)}
               />
             </div>
           </EntityFilterBar>
         }
         resultMeta={
           <span className="text-sm text-muted-foreground">
-            <DataValue value={filtered.length} locale={intlLocale} />{" "}
+            <DataValue value={total} locale={intlLocale} />{" "}
             {t(
-              filtered.length === 1
+              total === 1
                 ? "audit.recordCountSingular"
                 : "audit.recordCountPlural",
             )}
@@ -445,6 +525,31 @@ export default function AuditPage() {
             </TableRow>
           ))}
         </EntityDataTable>
+        <div className="flex items-center justify-between gap-3 py-3">
+          <span className="text-sm text-muted-foreground">
+            {page} / {Math.max(1, Math.ceil(total / 50))}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-label="Previous page"
+              className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((value) => value - 1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label="Next page"
+              className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+              disabled={page >= Math.ceil(total / 50) || loading}
+              onClick={() => setPage((value) => value + 1)}
+            >
+              ›
+            </button>
+          </div>
+        </div>
       </EntityBrowser>
     </AppShell>
   );
