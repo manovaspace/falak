@@ -1,51 +1,41 @@
-import {
-  OrbitFontsHead,
-  OrbitTokensHead,
-  resolveInitialTokens,
-} from "@manovaspace/ui/server";
-import type { Metadata } from "next";
-import { Silkscreen } from "next/font/google";
-import { PersistentProviders } from "@/app/persistent-providers";
-import { estedadFontClass } from "@/styles/fonts";
-
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-const frytoPixel = Silkscreen({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--fryto-font-pixel",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Fryto Ops",
-  description: "Fryto restaurant inventory operations",
+  title: "فرایـتو · انبار، ساده و دقیق | Fryto Ops",
+  description: "Fryto Operations & Inventory Management System",
+  icons: {
+    icon: "/favicon.svg",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#176b45",
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
-  const initialTokens = resolveInitialTokens({ overrideFile: "theme.json" });
-
+}) {
   return (
-    <html
-      lang="fa"
-      dir="rtl"
-      className={frytoPixel.variable}
-      suppressHydrationWarning
-    >
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
-        <OrbitFontsHead locale="en" />
-        <OrbitFontsHead locale="fa" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body className={estedadFontClass} suppressHydrationWarning>
-        <OrbitTokensHead tokens={initialTokens} />
-        <PersistentProviders initialTokens={initialTokens}>
-          {children}
-        </PersistentProviders>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

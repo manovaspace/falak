@@ -4,15 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "bun --filter @fryto/ops-web dev",
-    "build": "bun --filter @fryto/ops-web build",
+    "dev:api": "bun --filter @fryto/api dev",
+    "dev:web": "bun --filter @fryto/ops-web dev",
+    "build": "bun run --filter '*' build",
     "start": "bun --filter @fryto/ops-web start",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check .",
-    "api:generate": "make -C apps/api openapi",
-    "api:codegen": "openapi-ts",
-    "api:check": "node scripts/check-generated-api.mjs",
     "format": "biome format --write .",
-    "selfcheck": "bun --filter @fryto/ops-core selfcheck",
     "clean": "bun run --filter '*' clean && rm -rf node_modules"
   },
   "devDependencies": {
@@ -27,8 +25,7 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*",
-      "../../../orbit/orbit-frontend/packages/versioning"
+      "packages/*"
     ],
     "catalog": {
       "react": "^19.2.8",

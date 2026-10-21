@@ -1,0 +1,564 @@
+import { useCallback, useEffect, useState } from "react";
+
+export type Role = "admin" | "staff";
+export type ActionType =
+  | "receive"
+  | "transfer"
+  | "waste"
+  | "consume"
+  | "adjust";
+
+export type User = {
+  id: string;
+  name: {
+    fa: string;
+    en: string;
+  };
+  phone: string;
+  pin: string;
+  role: Role;
+  active: boolean;
+};
+
+export type Item = {
+  id: string;
+  name: {
+    fa: string;
+    en: string;
+  };
+  categoryId: string;
+  unit: "kg" | "liter" | "each";
+  condition: "freezer" | "fridge" | "ambient";
+  glyph: string;
+  color: "sage" | "gold" | "sand" | "blue" | "rose" | "clay";
+  active: boolean;
+  // Low-stock threshold in the item's unit, compared with the total balance.
+  // Undefined means no threshold has been set for this item.
+  minStock?: number;
+};
+
+export type NamedEntity = {
+  id: string;
+  name: {
+    fa: string;
+    en: string;
+  };
+  active: boolean;
+  type?: "waste" | "consume";
+  isOther?: boolean;
+};
+
+export type MovementLine = {
+  itemId: string;
+  quantity: number;
+  from?: string;
+  to?: string;
+  reasonId?: string;
+  description?: string;
+};
+
+export type Transaction = {
+  id: string;
+  type: ActionType;
+  userId: string;
+  createdAt: string;
+  lines: MovementLine[];
+  flagged?: boolean;
+};
+
+export type Message = {
+  id: string;
+  userId: string;
+  title: {
+    fa: string;
+    en: string;
+  };
+  body: {
+    fa: string;
+    en: string;
+  };
+  createdAt: string;
+  read: boolean;
+};
+
+export type Store = {
+  users: User[];
+  items: Item[];
+  categories: NamedEntity[];
+  locations: NamedEntity[];
+  reasons: NamedEntity[];
+  transactions: Transaction[];
+  messages: Message[];
+  balances: Record<string, number>;
+};
+
+export type CatalogEntry =
+  | { kind: "items"; value: Item }
+  | { kind: "categories" | "locations" | "reasons"; value: NamedEntity };
+
+export type CatalogKind = CatalogEntry["kind"];
+
+export function addCatalogEntry(store: Store, entry: CatalogEntry): Store {
+  switch (entry.kind) {
+    case "items":
+      return { ...store, items: [...store.items, entry.value] };
+    case "categories":
+      return { ...store, categories: [...store.categories, entry.value] };
+    case "locations":
+      return { ...store, locations: [...store.locations, entry.value] };
+    case "reasons":
+      return { ...store, reasons: [...store.reasons, entry.value] };
+  }
+}
+
+const initialStore: Store = {
+  users: [
+    {
+      id: "u1",
+      name: { fa: "سارا احمدی", en: "Sara Ahmadi" },
+      phone: "09120000001",
+      pin: "1111",
+      role: "admin",
+      active: true,
+    },
+    {
+      id: "u2",
+      name: { fa: "علی رضایی", en: "Ali Rezaei" },
+      phone: "09120000002",
+      pin: "1111",
+      role: "staff",
+      active: true,
+    },
+  ],
+  categories: [
+    { id: "c1", name: { fa: "پروتئین", en: "Protein" }, active: true },
+    { id: "c2", name: { fa: "مواد اولیه", en: "Ingredients" }, active: true },
+    { id: "c3", name: { fa: "نظافت", en: "Cleaning" }, active: true },
+    { id: "c4", name: { fa: "ملزومات", en: "Supplies" }, active: true },
+  ],
+  locations: [
+    { id: "l1", name: { fa: "انبار اصلی", en: "Main storage" }, active: true },
+    { id: "l2", name: { fa: "آشپزخانه", en: "Kitchen" }, active: true },
+    { id: "l3", name: { fa: "سردخانه", en: "Cold room" }, active: true },
+    { id: "l4", name: { fa: "سالن", en: "Dining area" }, active: true },
+  ],
+  items: [
+    {
+      id: "i1",
+      name: { fa: "مرغ تازه", en: "Fresh chicken" },
+      categoryId: "c1",
+      unit: "kg",
+      condition: "fridge",
+      glyph: "CH",
+      color: "sage",
+      active: true,
+      minStock: 5,
+    },
+    {
+      id: "i2",
+      name: { fa: "روغن سرخ‌کردنی", en: "Cooking oil" },
+      categoryId: "c2",
+      unit: "liter",
+      condition: "ambient",
+      glyph: "OL",
+      color: "gold",
+      active: true,
+      minStock: 4,
+    },
+    {
+      id: "i3",
+      name: { fa: "برنج ایرانی", en: "Rice" },
+      categoryId: "c2",
+      unit: "kg",
+      condition: "ambient",
+      glyph: "RC",
+      color: "sand",
+      active: true,
+      minStock: 10,
+    },
+    {
+      id: "i4",
+      name: { fa: "مایع ظرفشویی", en: "Dish soap" },
+      categoryId: "c3",
+      unit: "liter",
+      condition: "ambient",
+      glyph: "DS",
+      color: "blue",
+      active: true,
+      minStock: 3,
+    },
+    {
+      id: "i5",
+      name: { fa: "دستمال کاغذی", en: "Tissues" },
+      categoryId: "c4",
+      unit: "each",
+      condition: "ambient",
+      glyph: "TS",
+      color: "rose",
+      active: true,
+      minStock: 20,
+    },
+    {
+      id: "i6",
+      name: { fa: "سیب‌زمینی", en: "Potatoes" },
+      categoryId: "c2",
+      unit: "kg",
+      condition: "ambient",
+      glyph: "PT",
+      color: "clay",
+      active: true,
+      minStock: 30,
+    },
+  ],
+  reasons: [
+    {
+      id: "w1",
+      name: { fa: "فاسد شده", en: "Spoiled" },
+      type: "waste",
+      active: true,
+    },
+    {
+      id: "w2",
+      name: { fa: "آسیب‌دیده", en: "Damaged" },
+      type: "waste",
+      active: true,
+    },
+    {
+      id: "w3",
+      name: { fa: "خطای آماده‌سازی", en: "Preparation loss" },
+      type: "waste",
+      active: true,
+    },
+    {
+      id: "wo",
+      name: { fa: "سایر", en: "Other" },
+      type: "waste",
+      isOther: true,
+      active: true,
+    },
+    {
+      id: "r1",
+      name: { fa: "آماده‌سازی غذا", en: "Food preparation" },
+      type: "consume",
+      active: true,
+    },
+    {
+      id: "r2",
+      name: { fa: "سرویس سالن", en: "Front-of-house service" },
+      type: "consume",
+      active: true,
+    },
+    {
+      id: "r3",
+      name: { fa: "نظافت", en: "Cleaning" },
+      type: "consume",
+      active: true,
+    },
+    {
+      id: "ro",
+      name: { fa: "سایر", en: "Other" },
+      type: "consume",
+      isOther: true,
+      active: true,
+    },
+  ],
+  transactions: [
+    {
+      id: "t1",
+      type: "receive",
+      userId: "u1",
+      createdAt: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
+      lines: [
+        { itemId: "i1", quantity: 18, to: "l3" },
+        { itemId: "i2", quantity: 12, to: "l1" },
+      ],
+    },
+    {
+      id: "t2",
+      type: "transfer",
+      userId: "u2",
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
+      lines: [{ itemId: "i3", quantity: 8, from: "l1", to: "l2" }],
+    },
+  ],
+  messages: [
+    {
+      id: "m1",
+      userId: "u1",
+      title: { fa: "خوش آمدید", en: "Welcome" },
+      body: {
+        fa: "از این پس دریافت، انتقال، ضایعات و مصرف را از صفحه‌ی اصلی ثبت کنید.",
+        en: "From now on, record receipts, transfers, waste, and consumption from the home page.",
+      },
+      createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+      read: false,
+    },
+    {
+      id: "m2",
+      userId: "u2",
+      title: { fa: "خوش آمدید", en: "Welcome" },
+      body: {
+        fa: "برای دیدن موجودی هر مکان، به بخش موجودی بروید و روی کالا بزنید.",
+        en: "To see stock at each location, open Inventory and tap an item.",
+      },
+      createdAt: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+      read: false,
+    },
+  ],
+  balances: {
+    "i1:l3": 18,
+    "i2:l1": 12,
+    "i3:l1": 24,
+    "i3:l2": 8,
+    "i4:l1": 7,
+    "i5:l1": 36,
+    "i5:l4": 12,
+    "i6:l1": 28,
+  },
+};
+
+const KEY = "fryto-store-v1";
+
+function loadStore(): Store {
+  try {
+    if (typeof window === "undefined") return initialStore;
+    const stored = localStorage.getItem(KEY);
+    return stored ? { ...initialStore, ...JSON.parse(stored) } : initialStore;
+  } catch {
+    return initialStore;
+  }
+}
+
+function saveStore(store: Store) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {}
+}
+
+export function useStore() {
+  const [store, setStoreState] = useState<Store>(loadStore);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setStoreState(loadStore());
+    }
+  }, []);
+
+  const update = useCallback((updater: (current: Store) => Store) => {
+    setStoreState((current) => {
+      const next = updater(current);
+      saveStore(next);
+      return next;
+    });
+  }, []);
+
+  const addTransaction = useCallback(
+    (transaction: Transaction) => {
+      update((current) => {
+        const balances = { ...current.balances };
+        for (const line of transaction.lines) {
+          if (line.from) {
+            const key = `${line.itemId}:${line.from}`;
+            balances[key] = (balances[key] || 0) - line.quantity;
+          }
+          if (line.to) {
+            const key = `${line.itemId}:${line.to}`;
+            balances[key] = (balances[key] || 0) + line.quantity;
+          }
+        }
+        return {
+          ...current,
+          balances,
+          transactions: [transaction, ...current.transactions],
+        };
+      });
+    },
+    [update],
+  );
+
+  const setActualBalance = useCallback(
+    (
+      userId: string,
+      itemId: string,
+      locationId: string,
+      actual: number,
+      reasonId?: string,
+    ) => {
+      update((current) => {
+        const key = `${itemId}:${locationId}`;
+        const expected = current.balances[key] || 0;
+        const difference = actual - expected;
+        const transaction: Transaction = {
+          id: crypto.randomUUID(),
+          type: "adjust",
+          userId,
+          createdAt: new Date().toISOString(),
+          lines: [
+            difference >= 0
+              ? { itemId, quantity: difference, to: locationId, reasonId }
+              : {
+                  itemId,
+                  quantity: Math.abs(difference),
+                  from: locationId,
+                  reasonId,
+                },
+          ],
+        };
+        return {
+          ...current,
+          balances: { ...current.balances, [key]: actual },
+          transactions: [transaction, ...current.transactions],
+        };
+      });
+    },
+    [update],
+  );
+
+  return { store, update, addTransaction, setActualBalance };
+}
+
+export function markMessageRead(store: Store, messageId: string): Store {
+  return {
+    ...store,
+    messages: store.messages.map((message) =>
+      message.id === messageId ? { ...message, read: true } : message,
+    ),
+  };
+}
+
+export function itemBalance(store: Store, itemId: string, locationId?: string) {
+  if (locationId) return store.balances[`${itemId}:${locationId}`] || 0;
+  return Object.entries(store.balances)
+    .filter(([key]) => key.startsWith(`${itemId}:`))
+    .reduce((sum, [, value]) => sum + value, 0);
+}
+
+export function updateItem(store: Store, updated: Item): Store {
+  return {
+    ...store,
+    items: store.items.map((item) => (item.id === updated.id ? updated : item)),
+  };
+}
+
+export function updateUser(
+  store: Store,
+  userId: string,
+  patch: Partial<Pick<User, "role" | "phone" | "active">>,
+): Store {
+  return {
+    ...store,
+    users: store.users.map((user) =>
+      user.id === userId ? { ...user, ...patch } : user,
+    ),
+  };
+}
+
+export function isLowStock(store: Store, item: Item) {
+  return (
+    item.minStock !== undefined && itemBalance(store, item.id) <= item.minStock
+  );
+}
+
+export function isOutOfStock(store: Store, item: Item) {
+  return itemBalance(store, item.id) <= 0;
+}
+
+export type StockStatus = "ok" | "low" | "out";
+
+// Out of stock takes precedence over low stock, since an empty item is also
+// at or below its threshold.
+export function stockStatus(store: Store, item: Item): StockStatus {
+  if (isOutOfStock(store, item)) return "out";
+  if (isLowStock(store, item)) return "low";
+  return "ok";
+}
+
+// Items that need attention, grouped so each item appears in one group only.
+export function stockAlerts(store: Store) {
+  return {
+    out: store.items.filter((item) => stockStatus(store, item) === "out"),
+    low: store.items.filter((item) => stockStatus(store, item) === "low"),
+  };
+}
+
+export type ItemMovement = {
+  transaction: Transaction;
+  line: MovementLine;
+};
+
+// Transactions are stored newest first, so the result keeps that order.
+export function itemMovements(store: Store, itemId: string): ItemMovement[] {
+  return store.transactions.flatMap((transaction) =>
+    transaction.lines
+      .filter((line) => line.itemId === itemId)
+      .map((line) => ({ transaction, line })),
+  );
+}
+
+export type InventoryFilter = "all" | "low" | "out";
+
+export function matchesInventoryFilter(
+  store: Store,
+  item: Item,
+  filter: InventoryFilter,
+) {
+  switch (filter) {
+    case "all":
+      return true;
+    case "low":
+      return isLowStock(store, item);
+    case "out":
+      return isOutOfStock(store, item);
+  }
+}
+
+export const ALL_FILTER_VALUE = "all";
+
+export type ActivityFilter = {
+  type: ActionType | typeof ALL_FILTER_VALUE;
+  itemId: string;
+  userId: string;
+};
+
+export const defaultActivityFilter: ActivityFilter = {
+  type: ALL_FILTER_VALUE,
+  itemId: ALL_FILTER_VALUE,
+  userId: ALL_FILTER_VALUE,
+};
+
+export function filterTransactions(
+  transactions: Transaction[],
+  filter: ActivityFilter,
+) {
+  return transactions.filter(
+    (transaction) =>
+      (filter.type === ALL_FILTER_VALUE || transaction.type === filter.type) &&
+      (filter.userId === ALL_FILTER_VALUE ||
+        transaction.userId === filter.userId) &&
+      (filter.itemId === ALL_FILTER_VALUE ||
+        transaction.lines.some((line) => line.itemId === filter.itemId)),
+  );
+}
+
+// Counts transactions recorded since the start of the local calendar day.
+export function todayTransactionCounts(
+  store: Store,
+  now: Date = new Date(),
+): Record<ActionType, number> {
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+  const counts: Record<ActionType, number> = {
+    receive: 0,
+    transfer: 0,
+    waste: 0,
+    consume: 0,
+    adjust: 0,
+  };
+  for (const transaction of store.transactions) {
+    if (new Date(transaction.createdAt) >= startOfDay) {
+      counts[transaction.type] += 1;
+    }
+  }
+  return counts;
+}

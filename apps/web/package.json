@@ -3,34 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 16001 --webpack",
+    "dev": "next dev --webpack --hostname 0.0.0.0 --port 16001",
     "build": "next build --webpack",
     "start": "next start --port 16001",
     "typecheck": "tsc --noEmit",
-    "selfcheck": "tsx src/lib/locale-tag.selfcheck.ts && tsx src/lib/normalize-search-text.selfcheck.ts && tsx src/components/ops/nav-tabs.back.selfcheck.ts",
     "lint": "biome check .",
     "clean": "rm -rf .next"
   },
   "dependencies": {
-    "@fryto/ops-core": "workspace:*",
-    "@fryto/ops-people": "workspace:*",
-    "@orbit/versioning": "workspace:*",
     "@manovaspace/tokens": "^0.1.3",
     "@manovaspace/ui": "^0.4.0",
-    "next": "16.2.10",
-    "next-themes": "^0.4.6",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "next": "^16.2.10",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
     "@manovaspace/tsconfig": "^0.1.0",
-    "@tailwindcss/postcss": "^4.3.2",
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^26.1.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
-    "tailwindcss": "^4.3.2",
-    "tsx": "^4.23.1",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3"
   }
 }

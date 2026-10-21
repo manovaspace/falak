@@ -10,7 +10,7 @@ const monorepoRoot = path.join(
 
 // ponytail: webpack — Turbopack fails on link:/workspace packages (vercel/next.js#92060)
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: monorepoRoot,
   async rewrites() {
     const apiOrigin = (
@@ -20,11 +20,7 @@ const nextConfig: NextConfig = {
       { source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` },
     ];
   },
-  transpilePackages: [
-    "@fryto/ops-core",
-    "@manovaspace/ui",
-    "@manovaspace/tokens",
-  ],
+  transpilePackages: ["@manovaspace/ui", "@manovaspace/tokens"],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
     "ops.fryto.localhost",
@@ -51,13 +47,7 @@ const nextConfig: NextConfig = {
     "172.30.*.*",
     "172.31.*.*",
   ],
-  webpack(config) {
-    config.module.rules.push({
-      test: /\.woff2$/i,
-      type: "asset/resource",
-    });
-    return config;
-  },
+  turbopack: {},
 };
 
 export default nextConfig;
