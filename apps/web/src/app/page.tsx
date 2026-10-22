@@ -18,6 +18,7 @@ import {
   EmptyState,
   IconButton,
   PageTitle,
+  PhoneField,
   SearchField,
   SelectField,
   TextField,
@@ -281,14 +282,37 @@ function LoginPage({
 }: {
   onLogin: (phone: string, pin: string) => boolean;
 }) {
-  const { locale, setLocale, t, localizeDigits } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [isDev, setIsDev] = useState(process.env.NODE_ENV !== "production");
+
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "production" ||
+      (typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1" ||
+          window.location.hostname.endsWith(".localhost") ||
+          window.location.hostname.includes("dev")))
+    ) {
+      setIsDev(true);
+    }
+  }, []);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!onLogin(phone.replace(/\s/g, ""), pin)) setError(t("invalidLogin"));
+  };
+
+  const handleQuickLogin = (quickPhone: string, quickPin: string) => {
+    setPhone(quickPhone);
+    setPin(quickPin);
+    setError("");
+    if (!onLogin(quickPhone, quickPin)) {
+      setError(t("invalidLogin"));
+    }
   };
 
   return (
@@ -307,17 +331,13 @@ function LoginPage({
           <p>{t("loginSubtitle")}</p>
         </div>
         <form onSubmit={submit} className="login-form">
-          <TextField
+          <PhoneField
             label={t("phone")}
-            inputMode="tel"
-            autoComplete="tel"
-            value={localizeDigits(phone)}
-            onChange={(event) => {
-              setPhone(toLatinNumerals(event.target.value));
+            value={phone}
+            onChange={(val) => {
+              setPhone(val);
               setError("");
             }}
-            placeholder={localizeDigits("0912 000 0001")}
-            dir="ltr"
           />
           <TextField
             label={t("pin")}
@@ -338,7 +358,33 @@ function LoginPage({
             {t("login")}
           </Button>
         </form>
-        <p className="demo-note">{t("demo")}</p>
+
+        {isDev && (
+          <div className="dev-login-actions">
+            <div className="dev-login-divider">
+              <span>{t("devQuickLogin")}</span>
+            </div>
+            <div className="dev-login-buttons">
+              <Button
+                type="button"
+                variant="secondary"
+                className="button--wide"
+                onClick={() => handleQuickLogin("09120000001", "1111")}
+              >
+                {t("loginAsAdmin")}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="button--wide"
+                onClick={() => handleQuickLogin("09120000002", "1111")}
+              >
+                {t("loginAsStaff")}
+              </Button>
+            </div>
+          </div>
+        )}
+
         <button
           type="button"
           className="language-switch"
@@ -1730,19 +1776,12 @@ function UserDetailPanel({
           <option value="staff">{t("staff")}</option>
           <option value="admin">{t("admin")}</option>
         </SelectField>
-        <TextField
+        <PhoneField
           label={t("phone")}
-          inputMode="tel"
-          autoComplete="tel"
-          dir="ltr"
-          value={localizeDigits(phone)}
+          value={phone}
           error={error}
-          onChange={(event) => {
-            setPhone(
-              toLatinNumerals(event.target.value)
-                .replace(/\D/g, "")
-                .slice(0, 11),
-            );
+          onChange={(val) => {
+            setPhone(val);
             setError("");
           }}
         />

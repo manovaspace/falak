@@ -19,6 +19,9 @@ const messages = {
     phone: "شماره موبایل",
     pin: "رمز ۴ رقمی",
     login: "ورود به فرایـتو",
+    loginAsAdmin: "ورود به عنوان مدیر",
+    loginAsStaff: "ورود به عنوان کارمند",
+    devQuickLogin: "ورود سریع محیط توسعه",
     demo: "نسخه نمایشی: ۰۹۱۲۰۰۰۰۰۰۱ و رمز ۱۱۱۱",
     invalidLogin: "شماره موبایل یا رمز درست نیست.",
     home: "خانه",
@@ -189,6 +192,9 @@ const messages = {
     phone: "Phone number",
     pin: "4-digit PIN",
     login: "Sign in to Fryto",
+    loginAsAdmin: "Enter as Admin",
+    loginAsStaff: "Enter as Staff",
+    devQuickLogin: "Development Quick Login",
     demo: "Demo: 09120000001 and PIN 1111",
     invalidLogin: "The phone number or PIN is incorrect.",
     home: "Home",
@@ -402,4 +408,8 @@ export function useI18n() {
   const value = useContext(I18nContext);
   if (!value) throw new Error("useI18n must be used inside I18nProvider");
   return value;
+}
+
+export function useOptionalI18n() {
+  return useContext(I18nContext);
 }
