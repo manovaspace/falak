@@ -736,9 +736,9 @@ html[dir="rtl"] .management-row--action > svg {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.25rem;
-  width: min(calc(100% - 1.5rem), 28.5rem);
+  width: min(calc(100% - 2rem), 27.5rem);
   padding: 0.35rem 0.4rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 1.35rem;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: 0 14px 40px -10px rgb(0 0 0 / 12%);
@@ -2577,7 +2577,7 @@ html[dir="rtl"] .period-picker__button svg {
     height: 3.25rem;
     flex-direction: column;
     gap: 0.15rem;
-    padding: 0.25rem 0.15rem;
+    padding: 0.25rem 0.2rem;
     font-size: 0.62rem;
   }
 
