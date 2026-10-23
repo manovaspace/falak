@@ -40,6 +40,8 @@ export type OperationsFilterMenuProps = {
   onReset: () => void;
   store: Store;
   className?: string;
+  size?: "default" | "sm";
+  hideTypes?: boolean;
 };
 
 export default function OperationsFilterMenu({
@@ -48,6 +50,8 @@ export default function OperationsFilterMenu({
   onReset,
   store,
   className = "",
+  size = "default",
+  hideTypes = false,
 }: OperationsFilterMenuProps) {
   const { locale, t, localizeDigits } = useI18n();
 
@@ -62,7 +66,7 @@ export default function OperationsFilterMenu({
       : null;
 
   const activeCount =
-    (filter.type !== ALL_FILTER_VALUE ? 1 : 0) +
+    (!hideTypes && filter.type !== ALL_FILTER_VALUE ? 1 : 0) +
     (filter.itemId !== ALL_FILTER_VALUE ? 1 : 0) +
     (filter.userId !== ALL_FILTER_VALUE ? 1 : 0);
 
@@ -73,11 +77,15 @@ export default function OperationsFilterMenu({
           <Button
             type="button"
             variant="outline"
-            className="h-9 gap-2 px-3 rounded-lg border-border bg-card text-foreground hover:bg-surface-sunken"
+            className={`${
+              size === "sm"
+                ? "h-7.5 gap-1.5 px-2.5 text-xs rounded-md"
+                : "h-9 gap-2 px-3 rounded-lg"
+            } border-border bg-card text-foreground hover:bg-surface-sunken`}
             aria-label={t("filters")}
           >
             <FunnelIcon
-              className="size-4 shrink-0 text-muted-foreground"
+              className={`${size === "sm" ? "size-3.5" : "size-4"} shrink-0 text-muted-foreground`}
               aria-hidden="true"
             />
             <span>{t("filters")}</span>
@@ -95,31 +103,35 @@ export default function OperationsFilterMenu({
           align="start"
           className="w-56 p-1 border border-border bg-card rounded-xl shadow-lg z-50"
         >
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
-              {t("filterByType")}
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={filter.type}
-              onValueChange={(val: string) =>
-                onFilterChange({
-                  type: val as ActionType | typeof ALL_FILTER_VALUE,
-                })
-              }
-            >
-              {activityTypes.map((type) => (
-                <DropdownMenuRadioItem
-                  key={type}
-                  value={type}
-                  className="text-sm"
+          {!hideTypes && (
+            <>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+                  {t("filterByType")}
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={filter.type}
+                  onValueChange={(val: string) =>
+                    onFilterChange({
+                      type: val as ActionType | typeof ALL_FILTER_VALUE,
+                    })
+                  }
                 >
-                  {type === ALL_FILTER_VALUE ? t("all") : t(type)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
+                  {activityTypes.map((type) => (
+                    <DropdownMenuRadioItem
+                      key={type}
+                      value={type}
+                      className="text-sm"
+                    >
+                      {type === ALL_FILTER_VALUE ? t("all") : t(type)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
 
-          <DropdownMenuSeparator className="my-1 bg-border" />
+              <DropdownMenuSeparator className="my-1 bg-border" />
+            </>
+          )}
 
           <DropdownMenuGroup>
             <DropdownMenuSub>
