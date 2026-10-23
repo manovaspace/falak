@@ -5,16 +5,39 @@ import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
 
-export type MenuTarget =
-  | "profile"
-  | "catalog"
-  | "team"
-  | "settings"
-  | "home"
-  | "operations"
-  | "inventory"
-  | "activity"
-  | "adjust";
+export type MenuTarget = "profile" | "catalog" | "team" | "settings";
+
+export type MenuItemEntry = {
+  target: MenuTarget;
+  icon: IconName;
+  labelKey: "profile" | "catalog" | "team" | "settings";
+};
+
+export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
+  const isAdmin = role === "admin";
+  return [
+    {
+      target: "profile",
+      icon: "user",
+      labelKey: "profile",
+    },
+    ...(isAdmin
+      ? [
+          {
+            target: "catalog" as const,
+            icon: "list" as const,
+            labelKey: "catalog" as const,
+          },
+          {
+            target: "team" as const,
+            icon: "users" as const,
+            labelKey: "team" as const,
+          },
+        ]
+      : []),
+    { target: "settings", icon: "settings", labelKey: "settings" },
+  ];
+}
 
 type MenuSheetProps = {
   open: boolean;
@@ -30,47 +53,7 @@ export default function MenuSheet({
   onSelect,
 }: MenuSheetProps) {
   const { locale, t } = useI18n();
-  const isAdmin = user.role === "admin";
-
-  const entries: {
-    target: MenuTarget;
-    icon: IconName;
-    label: string;
-    hint?: string;
-  }[] = [
-    {
-      target: "profile",
-      icon: "user",
-      label: t("profile"),
-      hint: user.name[locale],
-    },
-    ...(isAdmin
-      ? [
-          {
-            target: "catalog" as const,
-            icon: "list" as const,
-            label: t("catalog"),
-          },
-        ]
-      : []),
-    ...(isAdmin
-      ? [{ target: "team" as const, icon: "users" as const, label: t("team") }]
-      : []),
-    { target: "settings", icon: "settings", label: t("settings") },
-    { target: "home", icon: "home", label: t("home") },
-    { target: "operations", icon: "plus", label: t("operations") },
-    { target: "inventory", icon: "box", label: t("inventory") },
-    { target: "activity", icon: "history", label: t("activity") },
-    ...(isAdmin
-      ? [
-          {
-            target: "adjust" as const,
-            icon: "adjust" as const,
-            label: t("adjust"),
-          },
-        ]
-      : []),
-  ];
+  const entries = getMenuEntries(user.role);
 
   return (
     <NavMobileSheet
@@ -94,8 +77,8 @@ export default function MenuSheet({
               <Icon name={entry.icon} />
             </span>
             <span className="sheet-option__copy">
-              <strong>{entry.label}</strong>
-              {entry.hint && <small>{entry.hint}</small>}
+              <strong>{t(entry.labelKey)}</strong>
+              {entry.target === "profile" && <small>{user.name[locale]}</small>}
             </span>
           </button>
         ))}

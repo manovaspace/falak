@@ -492,11 +492,7 @@ function AppShell({
         open={menuOpen}
         onOpenChange={setMenuOpen}
         user={user}
-        onSelect={(target) => {
-          if (target === "operations") setOperationsOpen(true);
-          else if (target === "adjust") onAction("adjust");
-          else setPage(target);
-        }}
+        onSelect={setPage}
       />
       {alertsOpen && (
         <AlertsSheet
