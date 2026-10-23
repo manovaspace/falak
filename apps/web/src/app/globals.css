@@ -1024,11 +1024,15 @@ html[dir="rtl"] .page-back svg {
 }
 
 .button--secondary {
+  color: var(--ink);
   border-color: var(--line);
-  background: var(--surface);
+  background: var(--surface-soft);
 }
 
-.button--secondary:hover,
+.button--secondary:hover {
+  background: var(--line-strong);
+}
+
 .button--ghost:hover {
   background: var(--surface-soft);
 }
@@ -2244,6 +2248,43 @@ html[dir="rtl"] .period-picker__button svg {
 
 .login-form .button {
   margin-top: 0.4rem;
+}
+
+.dev-login-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.dev-login-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.dev-login-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.dev-login-buttons .button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 24rem) {
+  .dev-login-buttons {
+    grid-template-columns: 1fr;
+  }
 }
 
 .demo-note {
