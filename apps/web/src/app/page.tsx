@@ -7,6 +7,7 @@ import {
   type EntityFilterChip,
   type EntityListQueryState,
   EntityPagination,
+  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -30,6 +31,7 @@ import MainNav, { type MainTab } from "../components/MainNav";
 import MenuSheet from "../components/MenuSheet";
 import OperationsSheet from "../components/OperationsSheet";
 import ReportsPage from "../components/ReportsPage";
+import SearchableSelect from "../components/SearchableSelect";
 import {
   Badge,
   Button,
@@ -1179,8 +1181,12 @@ function ActivityPage({
     setPage(1);
   };
 
-  // 1. Filter by ActivityFilter (type, itemId, userId)
-  const matchedTransactions = filterTransactions(store.transactions, filter);
+  // 1. Filter by ActivityFilter (type, itemId, userId, categoryId)
+  const matchedTransactions = filterTransactions(
+    store.transactions,
+    filter,
+    store,
+  );
 
   // 2. Filter by DateRange (from, to)
   // When dateRange.from is empty (the default visible state), default results to today
@@ -1222,10 +1228,16 @@ function ActivityPage({
       ? store.users.find((user) => user.id === filter.userId)
       : null;
 
+  const selectedCategory =
+    filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE
+      ? store.categories.find((c) => c.id === filter.categoryId)
+      : null;
+
   const hasActiveFilters =
     filter.type !== ALL_FILTER_VALUE ||
     filter.itemId !== ALL_FILTER_VALUE ||
     filter.userId !== ALL_FILTER_VALUE ||
+    Boolean(filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE) ||
     Boolean(dateRange.from && dateRange.from.trim() !== "");
 
   const queryState: EntityListQueryState = {
@@ -1286,6 +1298,14 @@ function ActivityPage({
       key: "type",
       label: `${t("filterByType")}: ${t(filter.type)}`,
       onRemove: () => handleFilterPatch({ type: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (selectedCategory) {
+    filterChips.push({
+      key: "category",
+      label: `${t("categories")}: ${selectedCategory.name[locale]}`,
+      onRemove: () => handleFilterPatch({ categoryId: ALL_FILTER_VALUE }),
     });
   }
 
@@ -1351,105 +1371,182 @@ function ActivityPage({
             className="text-xs"
           >
             {/* 1. Operation Type Dropdown */}
-            <Select
-              value={filter.type}
-              onValueChange={(val: string) =>
-                handleFilterPatch({
-                  type: val as ActionType | typeof ALL_FILTER_VALUE,
-                })
-              }
-            >
-              <SelectTrigger className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card">
-                <SelectValue placeholder={t("filterByType")} />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
-                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
-                  {locale === "fa" ? "همه عملیات‌ها" : "All operations"}
-                </SelectItem>
-                <SelectItem value="receive" className="text-xs">
-                  {t("receive")}
-                </SelectItem>
-                <SelectItem value="transfer" className="text-xs">
-                  {t("transfer")}
-                </SelectItem>
-                <SelectItem value="waste" className="text-xs">
-                  {t("waste")}
-                </SelectItem>
-                <SelectItem value="consume" className="text-xs">
-                  {t("consume")}
-                </SelectItem>
-                <SelectItem value="adjust" className="text-xs">
-                  {t("adjust")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* 2. Item Dropdown */}
-            <Select
-              value={filter.itemId}
-              onValueChange={(val: string) =>
-                handleFilterPatch({ itemId: val })
-              }
-            >
-              <SelectTrigger className="w-full sm:w-44 h-8 text-xs rounded-lg border-border bg-card">
-                <SelectValue placeholder={t("filterByItem")} />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
-                  {locale === "fa" ? "همه کالاها" : "All items"}
-                </SelectItem>
-                {store.items.map((item) => (
-                  <SelectItem key={item.id} value={item.id} className="text-xs">
-                    {item.name[locale]}
+            <div className="flex flex-col gap-1 w-full sm:w-auto">
+              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                {t("filterByType")}
+              </Label>
+              <Select
+                value={filter.type}
+                onValueChange={(val: string) =>
+                  handleFilterPatch({
+                    type: val as ActionType | typeof ALL_FILTER_VALUE,
+                  })
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
+                >
+                  <SelectValue placeholder={t("filterByType")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
+                  <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                    {locale === "fa" ? "همه عملیات‌ها" : "All operations"}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* 3. Operator Dropdown */}
-            <Select
-              value={filter.userId}
-              onValueChange={(val: string) =>
-                handleFilterPatch({ userId: val })
-              }
-            >
-              <SelectTrigger className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card">
-                <SelectValue placeholder={t("filterByUser")} />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
-                  {locale === "fa" ? "همه کاربران" : "All users"}
-                </SelectItem>
-                {store.users.map((u) => (
-                  <SelectItem key={u.id} value={u.id} className="text-xs">
-                    {localized(u, locale)}
+                  <SelectItem value="receive" className="text-xs">
+                    {t("receive")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  <SelectItem value="transfer" className="text-xs">
+                    {t("transfer")}
+                  </SelectItem>
+                  <SelectItem value="waste" className="text-xs">
+                    {t("waste")}
+                  </SelectItem>
+                  <SelectItem value="consume" className="text-xs">
+                    {t("consume")}
+                  </SelectItem>
+                  <SelectItem value="adjust" className="text-xs">
+                    {t("adjust")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            {/* 4. DatePickers (From & To) */}
-            <div className="flex items-center gap-1 w-full sm:w-auto">
-              <DatePicker
-                size="sm"
-                placeholder={t("fromDate")}
-                value={dateRange.from}
-                onValueChange={handleFromChange}
-                clearable
-                onClear={() => onDateRangeChange({ from: "", to: undefined })}
-                className="w-full sm:w-auto"
+            {/* 2. Category Dropdown */}
+            <div className="flex flex-col gap-1 w-full sm:w-auto">
+              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                {t("categories")}
+              </Label>
+              <Select
+                value={filter.categoryId || ALL_FILTER_VALUE}
+                onValueChange={(val: string) =>
+                  handleFilterPatch({ categoryId: val })
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
+                >
+                  <SelectValue placeholder={t("categories")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                  <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                    {locale === "fa" ? "همه دسته‌بندی‌ها" : "All categories"}
+                  </SelectItem>
+                  {store.categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id} className="text-xs">
+                      {c.name[locale]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 3. Searchable Item Dropdown with search bar */}
+            <div className="flex flex-col gap-1 w-full sm:w-auto">
+              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                {t("items")}
+              </Label>
+              <SearchableSelect
+                value={filter.itemId}
+                onValueChange={(val: string) =>
+                  handleFilterPatch({ itemId: val })
+                }
+                placeholder={t("filterByItem")}
+                searchPlaceholder={
+                  locale === "fa" ? "جستجوی کالا..." : "Search items..."
+                }
+                emptyMessage={
+                  locale === "fa"
+                    ? "کالایی با این نام یافت نشد"
+                    : "No items found"
+                }
+                options={[
+                  {
+                    value: ALL_FILTER_VALUE,
+                    label: locale === "fa" ? "همه کالاها" : "All items",
+                  },
+                  ...store.items
+                    .filter(
+                      (item) =>
+                        !filter.categoryId ||
+                        filter.categoryId === ALL_FILTER_VALUE ||
+                        item.categoryId === filter.categoryId,
+                    )
+                    .map((item) => {
+                      const category = store.categories.find(
+                        (c) => c.id === item.categoryId,
+                      );
+                      return {
+                        value: item.id,
+                        label: item.name[locale],
+                        sublabel: category?.name[locale],
+                      };
+                    }),
+                ]}
+                triggerClassName="w-full sm:w-44"
               />
-              <span className="text-xs text-muted-foreground shrink-0">تا</span>
-              <DatePicker
-                size="sm"
-                placeholder={t("toDate")}
-                value={dateRange.to}
-                onValueChange={handleToChange}
-                clearable
-                onClear={handleClearTo}
-                minDate={dateRange.from}
-                className="w-full sm:w-auto"
-              />
+            </div>
+
+            {/* 4. Operator Dropdown */}
+            <div className="flex flex-col gap-1 w-full sm:w-auto">
+              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                {t("operator")}
+              </Label>
+              <Select
+                value={filter.userId}
+                onValueChange={(val: string) =>
+                  handleFilterPatch({ userId: val })
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
+                >
+                  <SelectValue placeholder={t("filterByUser")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                  <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                    {locale === "fa" ? "همه کاربران" : "All users"}
+                  </SelectItem>
+                  {store.users.map((u) => (
+                    <SelectItem key={u.id} value={u.id} className="text-xs">
+                      {localized(u, locale)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 5. DatePickers (From & To) */}
+            <div className="flex flex-col gap-1 w-full sm:w-auto">
+              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                {t("date")}
+              </Label>
+              <div className="flex items-center gap-1 w-full sm:w-auto h-8">
+                <DatePicker
+                  size="sm"
+                  placeholder={t("fromDate")}
+                  value={dateRange.from}
+                  onValueChange={handleFromChange}
+                  clearable
+                  onClear={() => onDateRangeChange({ from: "", to: undefined })}
+                  className="w-full sm:w-auto"
+                />
+                <span className="text-xs text-muted-foreground shrink-0">
+                  تا
+                </span>
+                <DatePicker
+                  size="sm"
+                  placeholder={t("toDate")}
+                  value={dateRange.to}
+                  onValueChange={handleToChange}
+                  clearable
+                  onClear={handleClearTo}
+                  minDate={dateRange.from}
+                  className="w-full sm:w-auto"
+                />
+              </div>
             </div>
           </EntityFilterBar>
         }

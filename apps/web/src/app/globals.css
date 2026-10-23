@@ -2703,3 +2703,48 @@ html[dir="rtl"] .period-picker__button svg {
     margin-bottom: 3rem;
   }
 }
+
+/* Fix EntityFilterBar chips styling, alignment, and icon scale */
+[data-slot="entity-filter-meta-row"] [data-slot="badge"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 1.75rem !important;
+  padding-inline-start: 0.625rem !important;
+  padding-inline-end: 0.25rem !important;
+  padding-block: 0 !important;
+  gap: 0.375rem !important;
+  border-radius: 9999px !important;
+  background-color: var(--surface-soft) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+[data-slot="entity-filter-meta-row"] [data-slot="badge"] > button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 1.125rem !important;
+  height: 1.125rem !important;
+  min-height: 1.125rem !important;
+  border-radius: 9999px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  transition: all 0.15s ease !important;
+}
+
+[data-slot="entity-filter-meta-row"] [data-slot="badge"] > button:hover {
+  background-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+[data-slot="entity-filter-meta-row"] [data-slot="badge"] > button svg {
+  width: 0.75rem !important;
+  height: 0.75rem !important;
+  stroke-width: 2.5 !important;
+}
