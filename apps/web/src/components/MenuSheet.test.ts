@@ -8,7 +8,13 @@ describe("MenuSheet navigation items", () => {
     const targets = entries.map((e) => e.target);
 
     // Kept items
-    assert.deepEqual(targets, ["profile", "catalog", "team", "settings"]);
+    assert.deepEqual(targets, [
+      "profile",
+      "reports",
+      "catalog",
+      "team",
+      "settings",
+    ]);
 
     // Ensure none of the redundant navbar / operation items are present
     const redundantItems: string[] = [
@@ -31,7 +37,7 @@ describe("MenuSheet navigation items", () => {
     const staffEntries = getMenuEntries("staff");
     assert.deepEqual(
       staffEntries.map((e) => e.target),
-      ["profile", "settings"],
+      ["profile", "reports", "settings"],
     );
   });
 });

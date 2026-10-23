@@ -26,7 +26,8 @@ export type IconName =
   | "bell"
   | "menu"
   | "users"
-  | "list";
+  | "list"
+  | "chart";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -142,6 +143,12 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="5" cy="12" r="1" />
       <circle cx="12" cy="12" r="1" />
       <circle cx="19" cy="12" r="1" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M3 3v18h18" />
+      <path d="m19 9-5 5-4-4-3 3" />
     </>
   ),
 };

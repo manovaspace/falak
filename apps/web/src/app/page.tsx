@@ -22,6 +22,7 @@ import MainNav, { type MainTab } from "../components/MainNav";
 import MenuSheet from "../components/MenuSheet";
 import OperationsFilterMenu from "../components/OperationsFilterMenu";
 import OperationsSheet from "../components/OperationsSheet";
+import ReportsPage from "../components/ReportsPage";
 import {
   Badge,
   Button,
@@ -85,7 +86,8 @@ type Page =
   | "settings"
   | "profile"
   | "catalog"
-  | "team";
+  | "team"
+  | "reports";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -248,6 +250,14 @@ function FrytoApp() {
               dateRange={activityDateRange}
               onDateRangeChange={setActivityDateRange}
               onBack={() => navigate("home")}
+              onNavigateReports={() => navigate("reports")}
+              onOpenTransaction={setSelectedTransactionId}
+            />
+          )}
+          {page === "reports" && (
+            <ReportsPage
+              store={data.store}
+              onBack={() => navigate("activity")}
               onOpenTransaction={setSelectedTransactionId}
             />
           )}
@@ -1115,6 +1125,7 @@ function ActivityPage({
   dateRange,
   onDateRangeChange,
   onBack,
+  onNavigateReports,
   onOpenTransaction,
 }: {
   store: Store;
@@ -1123,6 +1134,7 @@ function ActivityPage({
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
   onBack: () => void;
+  onNavigateReports?: () => void;
   onOpenTransaction: (id: string) => void;
 }) {
   const { locale, t } = useI18n();
@@ -1263,12 +1275,23 @@ function ActivityPage({
         title={t("history")}
         description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
         primaryAction={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
+          <div className="flex items-center gap-2">
+            {onNavigateReports && (
+              <Button
+                variant="secondary"
+                icon="chart"
+                onClick={onNavigateReports}
+              >
+                {t("reports")}
+              </Button>
+            )}
+            <IconButton
+              className="page-back"
+              icon="back"
+              label={t("back")}
+              onClick={onBack}
+            />
+          </div>
         }
         toolbar={
           <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">

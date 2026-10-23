@@ -5,12 +5,17 @@ import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
 
-export type MenuTarget = "profile" | "catalog" | "team" | "settings";
+export type MenuTarget =
+  | "profile"
+  | "reports"
+  | "catalog"
+  | "team"
+  | "settings";
 
 export type MenuItemEntry = {
   target: MenuTarget;
   icon: IconName;
-  labelKey: "profile" | "catalog" | "team" | "settings";
+  labelKey: "profile" | "reports" | "catalog" | "team" | "settings";
 };
 
 export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
@@ -20,6 +25,11 @@ export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
       target: "profile",
       icon: "user",
       labelKey: "profile",
+    },
+    {
+      target: "reports",
+      icon: "chart",
+      labelKey: "reports",
     },
     ...(isAdmin
       ? [
