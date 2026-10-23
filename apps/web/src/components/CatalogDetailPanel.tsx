@@ -118,7 +118,6 @@ export default function CatalogDetailPanel({
         <Button
           variant="danger"
           onClick={handleDelete}
-          disabled={!deleteCheck.allowed}
           title={!deleteCheck.allowed ? t("cannotDeleteTitle") : undefined}
         >
           {t("delete")}
@@ -168,7 +167,7 @@ function ItemDetailCards({
   store: Store;
   locale: Locale;
 }) {
-  const { t } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const category = store.categories.find((c) => c.id === item.categoryId);
   const total = itemBalance(store, item.id);
 
@@ -194,7 +193,7 @@ function ItemDetailCards({
           <div>
             <dt>{t("totalStock")}</dt>
             <dd>
-              {total} {t(item.unit)}
+              {localizeDigits(String(total))} {t(item.unit)}
             </dd>
           </div>
         </div>
@@ -213,7 +212,7 @@ function ItemDetailCards({
                   <strong>{localized(loc, locale)}</strong>
                 </span>
                 <Badge tone={bal > 0 ? "default" : "neutral"}>
-                  {bal} {t(item.unit)}
+                  {localizeDigits(String(bal))} {t(item.unit)}
                 </Badge>
               </div>
             );
@@ -233,7 +232,7 @@ function LocationDetailCards({
   store: Store;
   locale: Locale;
 }) {
-  const { t } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const storedItems = store.items.filter(
     (item) => (store.balances[`${item.id}:${location.id}`] || 0) > 0,
   );
@@ -251,7 +250,7 @@ function LocationDetailCards({
           </div>
           <div>
             <dt>{t("skuCount")}</dt>
-            <dd>{storedItems.length}</dd>
+            <dd>{localizeDigits(String(storedItems.length))}</dd>
           </div>
         </div>
       </section>
@@ -272,7 +271,7 @@ function LocationDetailCards({
                   <strong>{localized(item, locale)}</strong>
                 </span>
                 <Badge tone="default">
-                  {bal} {t(item.unit)}
+                  {localizeDigits(String(bal))} {t(item.unit)}
                 </Badge>
               </div>
             );
@@ -292,7 +291,7 @@ function CategoryDetailCards({
   store: Store;
   locale: Locale;
 }) {
-  const { t } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const linkedItems = store.items.filter(
     (item) => item.categoryId === category.id,
   );
@@ -302,7 +301,8 @@ function CategoryDetailCards({
       <section className="section-block">
         <div className="section-heading">
           <h3>
-            {t("itemsInCategory")} ({linkedItems.length})
+            {t("itemsInCategory")} ({localizeDigits(String(linkedItems.length))}
+            )
           </h3>
         </div>
         <div className="management-list">
@@ -334,10 +334,12 @@ function ReasonDetailCards({
   store: Store;
   locale?: Locale;
 }) {
-  const { t } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const usageCount = store.transactions.reduce(
     (count, tx) =>
-      count + tx.lines.filter((l) => l.reason === reason.id).length,
+      count +
+      tx.lines.filter((l) => l.reason === reason.id || l.reasonId === reason.id)
+        .length,
     0,
   );
 
@@ -358,7 +360,7 @@ function ReasonDetailCards({
           </div>
           <div>
             <dt>{t("usageCount")}</dt>
-            <dd>{usageCount}</dd>
+            <dd>{localizeDigits(String(usageCount))}</dd>
           </div>
         </div>
       </section>
