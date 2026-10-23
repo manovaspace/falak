@@ -12,6 +12,7 @@ import {
 } from "@manovaspace/ui";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AlertsSheet from "../components/AlertsSheet";
+import CatalogDetailPanel from "../components/CatalogDetailPanel";
 import CatalogEntryDialog, {
   catalogTitleKeys,
 } from "../components/CatalogEntryDialog";
@@ -74,7 +75,10 @@ import {
   type Transaction,
   todayTransactionCounts,
   type User,
+  updateCategory,
   updateItem,
+  updateLocation,
+  updateReason,
   updateUser,
   useStore,
 } from "../lib/store";
@@ -1792,18 +1796,81 @@ function CatalogPage({
   const { locale, t } = useI18n();
   const [catalog, setCatalog] = useState<CatalogKind>("items");
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "inactive"
+  >("active");
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
-  const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const editingItem = store.items.find((entry) => entry.id === editingItemId);
+  const [editingEntry, setEditingEntry] = useState<{
+    kind: CatalogKind;
+    value: Item | NamedEntity;
+  } | null>(null);
+
   const normalizedCatalogQuery = catalogQuery.trim().toLowerCase();
-  const matchesCatalogQuery = (entity: NamedEntity) =>
+  const matchesCatalogQuery = (entity: { name: Record<Locale, string> }) =>
     localized(entity, locale).toLowerCase().includes(normalizedCatalogQuery);
-  const visibleItems = store.items.filter(matchesCatalogQuery);
+
+  const matchesStatus = (entity: { active?: boolean }) => {
+    if (statusFilter === "all") return true;
+    const isActive = entity.active !== false;
+    return statusFilter === "active" ? isActive : !isActive;
+  };
+
+  const visibleItems = store.items.filter(
+    (item) => matchesCatalogQuery(item) && matchesStatus(item),
+  );
   const catalogEntries: NamedEntity[] =
     catalog === "items" ? [] : store[catalog];
-  const visibleEntries = catalogEntries.filter(matchesCatalogQuery);
+  const visibleEntries = catalogEntries.filter(
+    (entry) => matchesCatalogQuery(entry) && matchesStatus(entry),
+  );
   const hasCatalogResults =
     catalog === "items" ? visibleItems.length > 0 : visibleEntries.length > 0;
+
+  const editDialog = editingEntry && (
+    <CatalogEntryDialog
+      kind={editingEntry.kind}
+      store={store}
+      initialValue={editingEntry.value}
+      onClose={() => setEditingEntry(null)}
+      onSave={(entry) => {
+        if (entry.kind === "items") {
+          update((current) => updateItem(current, entry.value));
+        } else if (entry.kind === "categories") {
+          update((current) => updateCategory(current, entry.value));
+        } else if (entry.kind === "locations") {
+          update((current) => updateLocation(current, entry.value));
+        } else if (entry.kind === "reasons") {
+          update((current) => updateReason(current, entry.value));
+        }
+        setEditingEntry(null);
+      }}
+    />
+  );
+
+  if (selectedEntityId) {
+    return (
+      <>
+        <CatalogDetailPanel
+          kind={catalog}
+          id={selectedEntityId}
+          store={store}
+          update={update}
+          onBack={() => setSelectedEntityId(null)}
+          onEdit={() => {
+            const entity =
+              catalog === "items"
+                ? store.items.find((i) => i.id === selectedEntityId)
+                : (store[catalog] as NamedEntity[]).find(
+                    (e) => e.id === selectedEntityId,
+                  );
+            if (entity) setEditingEntry({ kind: catalog, value: entity });
+          }}
+        />
+        {editDialog}
+      </>
+    );
+  }
 
   return (
     <div className="page">
@@ -1820,12 +1887,33 @@ function CatalogPage({
               onClick={() => {
                 setCatalog(entry);
                 setCatalogQuery("");
+                setSelectedEntityId(null);
               }}
             >
               {t(entry)}
             </button>
           ),
         )}
+      </div>
+      <div className="filter-row filter-row--secondary">
+        {(["active", "inactive", "all"] as const).map((filter) => (
+          <button
+            type="button"
+            key={filter}
+            className={
+              statusFilter === filter ? "filter-pill is-active" : "filter-pill"
+            }
+            onClick={() => setStatusFilter(filter)}
+          >
+            {t(
+              filter === "all"
+                ? "allStatuses"
+                : filter === "active"
+                  ? "activeOnly"
+                  : "inactiveOnly",
+            )}
+          </button>
+        ))}
       </div>
       <div className="toolbar catalog-toolbar">
         <SearchField
@@ -1848,7 +1936,7 @@ function CatalogPage({
               type="button"
               key={item.id}
               className="management-row management-row--action"
-              onClick={() => setEditingItemId(item.id)}
+              onClick={() => setSelectedEntityId(item.id)}
             >
               <ItemAvatar item={item} />
               <span>
@@ -1857,17 +1945,30 @@ function CatalogPage({
                   {t(item.unit)} · {t(item.condition)}
                 </small>
               </span>
-              <Badge tone="success">{t("active")}</Badge>
+              <Badge tone={item.active !== false ? "success" : "neutral"}>
+                {item.active !== false ? t("active") : t("inactive")}
+              </Badge>
               <Icon name="chevron" />
             </button>
           ))}
         {catalog !== "items" &&
           visibleEntries.map((entry) => (
-            <ManagementRow
+            <button
+              type="button"
               key={entry.id}
-              name={localized(entry, locale)}
-              meta={entry.type ? t(entry.type) : undefined}
-            />
+              className="management-row management-row--action"
+              onClick={() => setSelectedEntityId(entry.id)}
+            >
+              <span className="list-dot" />
+              <span>
+                <strong>{localized(entry, locale)}</strong>
+                {entry.type && <small>{t(entry.type)}</small>}
+              </span>
+              <Badge tone={entry.active !== false ? "success" : "neutral"}>
+                {entry.active !== false ? t("active") : t("inactive")}
+              </Badge>
+              <Icon name="chevron" />
+            </button>
           ))}
       </div>
       {addingEntry && (
@@ -1881,19 +1982,7 @@ function CatalogPage({
           }}
         />
       )}
-      {editingItem && (
-        <CatalogEntryDialog
-          kind="items"
-          store={store}
-          item={editingItem}
-          onClose={() => setEditingItemId(null)}
-          onSave={(entry) => {
-            if (entry.kind === "items")
-              update((current) => updateItem(current, entry.value));
-            setEditingItemId(null);
-          }}
-        />
-      )}
+      {editDialog}
     </div>
   );
 }
