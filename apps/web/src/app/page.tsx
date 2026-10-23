@@ -621,7 +621,7 @@ function InventoryPage({
   filter: InventoryFilter;
   onFilterChange: (filter: InventoryFilter) => void;
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const [tab, setTab] = useState<InventoryTab>("items");
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [query, setQuery] = useState("");
@@ -657,10 +657,20 @@ function InventoryPage({
     { id: "low", label: t("lowStock") },
     { id: "out", label: t("outOfStock") },
   ];
-  const items = store.items.filter(
-    (item) =>
-      localized(item, locale).toLowerCase().includes(normalizedQuery) &&
-      matchesInventoryFilter(store, item, filter),
+  const matchingQueryItems = store.items.filter((item) =>
+    localized(item, locale).toLowerCase().includes(normalizedQuery),
+  );
+  const filterCounts: Record<InventoryFilter, number> = {
+    all: matchingQueryItems.length,
+    low: matchingQueryItems.filter((item) =>
+      matchesInventoryFilter(store, item, "low"),
+    ).length,
+    out: matchingQueryItems.filter((item) =>
+      matchesInventoryFilter(store, item, "out"),
+    ).length,
+  };
+  const items = matchingQueryItems.filter((item) =>
+    matchesInventoryFilter(store, item, filter),
   );
   const locations = store.locations.filter((location) =>
     localized(location, locale).toLowerCase().includes(normalizedQuery),
@@ -690,7 +700,7 @@ function InventoryPage({
           {t("items")}
         </button>
       </div>
-      <div className="toolbar">
+      <div className="toolbar inventory-toolbar">
         <SearchField
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -707,19 +717,35 @@ function InventoryPage({
       </div>
       {tab === "items" ? (
         <>
-          <div className="filter-row">
-            {filters.map((entry) => (
-              <button
-                type="button"
-                key={entry.id}
-                className={
-                  filter === entry.id ? "filter-pill is-active" : "filter-pill"
-                }
-                onClick={() => onFilterChange(entry.id)}
-              >
-                {entry.label}
-              </button>
-            ))}
+          <div
+            className="filter-row inventory-filters"
+            aria-label={t("status")}
+          >
+            {filters.map((entry) => {
+              const count = filterCounts[entry.id];
+              const countTone =
+                entry.id !== "all" && count > 0
+                  ? `filter-pill__count--${entry.id}`
+                  : "";
+              return (
+                <button
+                  type="button"
+                  key={entry.id}
+                  className={
+                    filter === entry.id
+                      ? "filter-pill is-active"
+                      : "filter-pill"
+                  }
+                  aria-pressed={filter === entry.id}
+                  onClick={() => onFilterChange(entry.id)}
+                >
+                  <span>{entry.label}</span>
+                  <span className={`filter-pill__count ${countTone}`}>
+                    {localizeDigits(String(count))}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           <div className="entity-list inventory-list">
             {!items.length && <EmptyState icon="box" title={t("noResults")} />}
@@ -1743,7 +1769,12 @@ function UserDetailPanel({
   return (
     <div className="user-detail">
       <div className="user-detail__header">
-        <IconButton icon="back" label={t("back")} onClick={onBack} />
+        <IconButton
+          icon="back"
+          label={t("back")}
+          onClick={onBack}
+          className="page-back"
+        />
         <span>
           <strong>{localized(target, locale)}</strong>
           <small>
@@ -2446,7 +2477,12 @@ function WizardShell({
   return (
     <div className="wizard-shell">
       <header className="wizard-header">
-        <IconButton icon="back" label={t("back")} onClick={onBack} />
+        <IconButton
+          icon="back"
+          label={t("back")}
+          onClick={onBack}
+          className="page-back"
+        />
         <strong>{title}</strong>
         <IconButton icon="close" label={t("close")} onClick={onClose} />
       </header>

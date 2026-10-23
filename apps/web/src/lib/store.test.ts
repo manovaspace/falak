@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import {
   canDeleteCatalogEntity,
   deleteCatalogEntity,
-  setCatalogEntityActive,
   type Store,
+  setCatalogEntityActive,
   updateCategory,
   updateLocation,
   updateReason,

@@ -152,6 +152,7 @@ export default function Icon({
 }: SVGProps<SVGSVGElement> & { name: IconName }) {
   return (
     <svg
+      data-icon={name}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
