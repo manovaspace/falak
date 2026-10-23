@@ -4,7 +4,6 @@ import { messages } from "./i18n";
 
 declare const expect: (actual: unknown) => { toBeDefined: () => void };
 
-
 describe("i18n navigation keys", () => {
   it("provides correct Persian navigation labels", () => {
     assert.equal(messages.fa.home, "خانه");
@@ -57,4 +56,3 @@ describe("Catalog translations", () => {
     }
   });
 });
-

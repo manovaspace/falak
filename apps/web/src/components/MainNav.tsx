@@ -18,6 +18,8 @@ export type NavItemConfig = {
   labelKey: "home" | "balance" | "operations" | "adjustNav" | "history";
 };
 
+// NAV_ITEMS defines the testable schema for navigation order and icon pairings.
+// Inline JSX in MainNav preserves explicit, type-safe bindings for distinct handlers and ARIA attributes.
 export const NAV_ITEMS: readonly NavItemConfig[] = [
   { key: "home", icon: "home", labelKey: "home" },
   { key: "balance", icon: "box", labelKey: "balance" },
@@ -73,6 +75,7 @@ export default function MainNav({
         icon="adjust"
         label={t("adjustNav")}
         active={false}
+        ariaHasPopup="dialog"
         onClick={onOpenAdjust}
       />
       <NavTab
@@ -89,11 +92,13 @@ function NavTab({
   icon,
   label,
   active,
+  ariaHasPopup,
   onClick,
 }: {
   icon: IconName;
   label: string;
   active: boolean;
+  ariaHasPopup?: "dialog";
   onClick: () => void;
 }) {
   return (
@@ -101,6 +106,7 @@ function NavTab({
       type="button"
       className={active ? "main-nav__item is-active" : "main-nav__item"}
       aria-current={active ? "page" : undefined}
+      aria-haspopup={ariaHasPopup}
       onClick={onClick}
     >
       <Icon name={icon} />
