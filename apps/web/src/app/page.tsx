@@ -1848,7 +1848,13 @@ function CatalogPage({
     />
   );
 
-  if (selectedEntityId) {
+  const selectedEntity = selectedEntityId
+    ? catalog === "items"
+      ? store.items.find((i) => i.id === selectedEntityId)
+      : (store[catalog] as NamedEntity[]).find((e) => e.id === selectedEntityId)
+    : null;
+
+  if (selectedEntityId && selectedEntity) {
     return (
       <>
         <CatalogDetailPanel
@@ -1858,13 +1864,7 @@ function CatalogPage({
           update={update}
           onBack={() => setSelectedEntityId(null)}
           onEdit={() => {
-            const entity =
-              catalog === "items"
-                ? store.items.find((i) => i.id === selectedEntityId)
-                : (store[catalog] as NamedEntity[]).find(
-                    (e) => e.id === selectedEntityId,
-                  );
-            if (entity) setEditingEntry({ kind: catalog, value: entity });
+            setEditingEntry({ kind: catalog, value: selectedEntity });
           }}
         />
         {editDialog}

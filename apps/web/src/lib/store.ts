@@ -582,18 +582,35 @@ export function deleteCatalogEntity(
   if (!check.allowed) return store;
 
   switch (kind) {
-    case "items":
-      return { ...store, items: store.items.filter((i) => i.id !== id) };
+    case "items": {
+      const remainingBalances = Object.fromEntries(
+        Object.entries(store.balances).filter(
+          ([key]) => !key.startsWith(`${id}:`),
+        ),
+      );
+      return {
+        ...store,
+        items: store.items.filter((i) => i.id !== id),
+        balances: remainingBalances,
+      };
+    }
     case "categories":
       return {
         ...store,
         categories: store.categories.filter((c) => c.id !== id),
       };
-    case "locations":
+    case "locations": {
+      const remainingBalances = Object.fromEntries(
+        Object.entries(store.balances).filter(
+          ([key]) => !key.endsWith(`:${id}`),
+        ),
+      );
       return {
         ...store,
         locations: store.locations.filter((l) => l.id !== id),
+        balances: remainingBalances,
       };
+    }
     case "reasons":
       return { ...store, reasons: store.reasons.filter((r) => r.id !== id) };
   }

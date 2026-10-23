@@ -129,6 +129,19 @@ describe("Catalog Store Mutations", () => {
     assert.equal(checkItemWithBalance.allowed, false);
     assert.equal(checkItemWithBalance.reasonCode, "has_balance");
 
+    // Zero balance item with transaction history
+    const zeroBalanceStore: Store = {
+      ...store,
+      balances: {},
+    };
+    const checkItemWithTx = canDeleteCatalogEntity(
+      zeroBalanceStore,
+      "items",
+      "i1",
+    );
+    assert.equal(checkItemWithTx.allowed, false);
+    assert.equal(checkItemWithTx.reasonCode, "has_transactions");
+
     const checkCleanItem = canDeleteCatalogEntity(store, "items", "i2");
     assert.equal(checkCleanItem.allowed, true);
 
@@ -160,6 +173,19 @@ describe("Catalog Store Mutations", () => {
     const checkUsedLoc = canDeleteCatalogEntity(store, "locations", "l1");
     assert.equal(checkUsedLoc.allowed, false);
     assert.equal(checkUsedLoc.reasonCode, "has_location_stock");
+
+    // Zero balance location with transaction history
+    const zeroStockStore: Store = {
+      ...store,
+      balances: {},
+    };
+    const checkLocWithTx = canDeleteCatalogEntity(
+      zeroStockStore,
+      "locations",
+      "l1",
+    );
+    assert.equal(checkLocWithTx.allowed, false);
+    assert.equal(checkLocWithTx.reasonCode, "has_location_stock");
 
     const checkCleanLoc = canDeleteCatalogEntity(store, "locations", "l2");
     assert.equal(checkCleanLoc.allowed, true);
