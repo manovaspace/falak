@@ -3,8 +3,15 @@
 import {
   EntityBrowser,
   EntityDataTable,
+  EntityFilterBar,
+  type EntityFilterChip,
   type EntityListQueryState,
   EntityPagination,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   TableCell,
   TableHead,
   TableHeader,
@@ -21,7 +28,6 @@ import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import MainNav, { type MainTab } from "../components/MainNav";
 import MenuSheet from "../components/MenuSheet";
-import OperationsFilterMenu from "../components/OperationsFilterMenu";
 import OperationsSheet from "../components/OperationsSheet";
 import ReportsPage from "../components/ReportsPage";
 import {
@@ -1167,11 +1173,6 @@ function ActivityPage({
     setPage(1);
   };
 
-  const handleResetFilters = () => {
-    onFilterChange(defaultActivityFilter);
-    setPage(1);
-  };
-
   const handleResetAll = () => {
     onFilterChange(defaultActivityFilter);
     onDateRangeChange({ from: "", to: undefined });
@@ -1278,14 +1279,39 @@ function ActivityPage({
     </div>
   );
 
-  const operationPills = [
-    { key: ALL_FILTER_VALUE, labelKey: "all" },
-    { key: "receive", labelKey: "receive" },
-    { key: "transfer", labelKey: "transfer" },
-    { key: "waste", labelKey: "waste" },
-    { key: "consume", labelKey: "consume" },
-    { key: "adjust", labelKey: "adjust" },
-  ] as const;
+  const filterChips: EntityFilterChip[] = [];
+
+  if (filter.type !== ALL_FILTER_VALUE) {
+    filterChips.push({
+      key: "type",
+      label: `${t("filterByType")}: ${t(filter.type)}`,
+      onRemove: () => handleFilterPatch({ type: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (selectedItem) {
+    filterChips.push({
+      key: "item",
+      label: `${t("filterByItem")}: ${selectedItem.name[locale]}`,
+      onRemove: () => handleFilterPatch({ itemId: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (selectedUser) {
+    filterChips.push({
+      key: "user",
+      label: `${t("filterByUser")}: ${localized(selectedUser, locale)}`,
+      onRemove: () => handleFilterPatch({ userId: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (dateRange.from && dateRange.from.trim() !== "") {
+    filterChips.push({
+      key: "date",
+      label: `${t("date")}: ${dateRange.from}${dateRange.to && dateRange.to !== dateRange.from ? ` تا ${dateRange.to}` : ""}`,
+      onRemove: () => onDateRangeChange({ from: "", to: undefined }),
+    });
+  }
 
   return (
     <div className="page !pt-1 !pb-4">
@@ -1314,139 +1340,118 @@ function ActivityPage({
           </div>
         }
         toolbar={
-          <div className="flex flex-col gap-1.5 py-0.5">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* Operation Type Quick Pills */}
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-surface-sunken/80 border border-border/60 gap-0.5 text-xs">
-                  {operationPills.map((op) => {
-                    const isActive = filter.type === op.key;
-                    return (
-                      <button
-                        key={op.key}
-                        type="button"
-                        onClick={() => handleFilterPatch({ type: op.key })}
-                        className={`h-7 px-2.5 rounded-md font-medium transition-all ${
-                          isActive
-                            ? "bg-brand text-white shadow-xs"
-                            : "text-muted-foreground hover:text-foreground hover:bg-surface/70"
-                        }`}
-                      >
-                        {t(op.labelKey)}
-                      </button>
-                    );
-                  })}
-                </div>
+          <EntityFilterBar
+            chips={filterChips}
+            clearAllLabel={t("clearAllFilters")}
+            onClearAll={handleResetAll}
+            removeChipLabel={t("clearFilter")}
+            filtersLabel={t("filters")}
+            filtersSheetTitle={t("filters")}
+            showResultsLabel={t("showResults")}
+            className="text-xs"
+          >
+            {/* 1. Operation Type Dropdown */}
+            <Select
+              value={filter.type}
+              onValueChange={(val: string) =>
+                handleFilterPatch({
+                  type: val as ActionType | typeof ALL_FILTER_VALUE,
+                })
+              }
+            >
+              <SelectTrigger className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card">
+                <SelectValue placeholder={t("filterByType")} />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
+                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                  {locale === "fa" ? "همه عملیات‌ها" : "All operations"}
+                </SelectItem>
+                <SelectItem value="receive" className="text-xs">
+                  {t("receive")}
+                </SelectItem>
+                <SelectItem value="transfer" className="text-xs">
+                  {t("transfer")}
+                </SelectItem>
+                <SelectItem value="waste" className="text-xs">
+                  {t("waste")}
+                </SelectItem>
+                <SelectItem value="consume" className="text-xs">
+                  {t("consume")}
+                </SelectItem>
+                <SelectItem value="adjust" className="text-xs">
+                  {t("adjust")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
 
-                {/* Vertical subtle divider */}
-                <div className="h-5 w-px bg-border/60 hidden sm:block" />
+            {/* 2. Item Dropdown */}
+            <Select
+              value={filter.itemId}
+              onValueChange={(val: string) =>
+                handleFilterPatch({ itemId: val })
+              }
+            >
+              <SelectTrigger className="w-full sm:w-44 h-8 text-xs rounded-lg border-border bg-card">
+                <SelectValue placeholder={t("filterByItem")} />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                  {locale === "fa" ? "همه کالاها" : "All items"}
+                </SelectItem>
+                {store.items.map((item) => (
+                  <SelectItem key={item.id} value={item.id} className="text-xs">
+                    {item.name[locale]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-                {/* Compact From / To DatePickers */}
-                <div className="inline-flex items-center gap-1">
-                  <DatePicker
-                    size="sm"
-                    placeholder={t("fromDate")}
-                    value={dateRange.from}
-                    onValueChange={handleFromChange}
-                    clearable
-                    onClear={() =>
-                      onDateRangeChange({ from: "", to: undefined })
-                    }
-                  />
-                  <span className="text-xs text-muted-foreground">تا</span>
-                  <DatePicker
-                    size="sm"
-                    placeholder={t("toDate")}
-                    value={dateRange.to}
-                    onValueChange={handleToChange}
-                    clearable
-                    onClear={handleClearTo}
-                    minDate={dateRange.from}
-                  />
-                </div>
+            {/* 3. Operator Dropdown */}
+            <Select
+              value={filter.userId}
+              onValueChange={(val: string) =>
+                handleFilterPatch({ userId: val })
+              }
+            >
+              <SelectTrigger className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card">
+                <SelectValue placeholder={t("filterByUser")} />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                  {locale === "fa" ? "همه کاربران" : "All users"}
+                </SelectItem>
+                {store.users.map((u) => (
+                  <SelectItem key={u.id} value={u.id} className="text-xs">
+                    {localized(u, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-                {/* Secondary Filter Menu for Item / Operator */}
-                <OperationsFilterMenu
-                  size="sm"
-                  hideTypes
-                  filter={filter}
-                  onFilterChange={handleFilterPatch}
-                  onReset={handleResetFilters}
-                  store={store}
-                />
-              </div>
-
-              {/* Clear all filters when active */}
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetAll}
-                  className="text-xs text-muted-foreground hover:text-destructive transition-colors underline-offset-4 hover:underline"
-                >
-                  {t("clearAllFilters")}
-                </button>
-              )}
+            {/* 4. DatePickers (From & To) */}
+            <div className="flex items-center gap-1 w-full sm:w-auto">
+              <DatePicker
+                size="sm"
+                placeholder={t("fromDate")}
+                value={dateRange.from}
+                onValueChange={handleFromChange}
+                clearable
+                onClear={() => onDateRangeChange({ from: "", to: undefined })}
+                className="w-full sm:w-auto"
+              />
+              <span className="text-xs text-muted-foreground shrink-0">تا</span>
+              <DatePicker
+                size="sm"
+                placeholder={t("toDate")}
+                value={dateRange.to}
+                onValueChange={handleToChange}
+                clearable
+                onClear={handleClearTo}
+                minDate={dateRange.from}
+                className="w-full sm:w-auto"
+              />
             </div>
-
-            {/* Removable chips for active Item and User filters */}
-            {(selectedItem ||
-              selectedUser ||
-              (dateRange.from && dateRange.from.trim() !== "")) && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
-                <span className="text-muted-foreground">{t("filters")}:</span>
-                {dateRange.from && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>
-                      {dateRange.from}{" "}
-                      {dateRange.to && dateRange.to !== dateRange.from
-                        ? `تا ${dateRange.to}`
-                        : ""}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onDateRangeChange({ from: "", to: undefined })
-                      }
-                      className="hover:text-destructive cursor-pointer"
-                      aria-label={t("clearFilter")}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </span>
-                )}
-                {selectedItem && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>{selectedItem.name[locale]}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleFilterPatch({ itemId: ALL_FILTER_VALUE })
-                      }
-                      className="hover:text-destructive cursor-pointer"
-                      aria-label={t("clearFilter")}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </span>
-                )}
-                {selectedUser && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>{localized(selectedUser, locale)}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleFilterPatch({ userId: ALL_FILTER_VALUE })
-                      }
-                      className="hover:text-destructive cursor-pointer"
-                      aria-label={t("clearFilter")}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
+          </EntityFilterBar>
         }
         footer={
           totalPages > 1 ? (
