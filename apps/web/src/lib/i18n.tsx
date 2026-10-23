@@ -10,7 +10,7 @@ import { toPersianNumerals } from "./numerals";
 
 export type Locale = "fa" | "en";
 
-const messages = {
+export const messages = {
   fa: {
     appName: "فرایـتو",
     appTagline: "انبار، ساده و دقیق",
@@ -27,8 +27,10 @@ const messages = {
     home: "خانه",
     inventory: "موجودی",
     activity: "گردش‌ها",
+    history: "تاریخچه",
     settings: "تنظیمات",
     operations: "عملیات",
+    adjustNav: "اصلاح",
     mainNavigation: "ناوبری اصلی",
     quickOperations: "منوی سریع عملیات",
     chooseOperation: "یکی از عملیات زیر را برای شروع انتخاب کنید.",
@@ -200,8 +202,10 @@ const messages = {
     home: "Home",
     inventory: "Inventory",
     activity: "Activity",
+    history: "History",
     settings: "Settings",
     operations: "Operations",
+    adjustNav: "Adjust",
     mainNavigation: "Main navigation",
     quickOperations: "Quick operations",
     chooseOperation: "Choose an operation to start.",
