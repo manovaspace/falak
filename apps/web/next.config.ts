@@ -10,6 +10,10 @@ const monorepoRoot = path.join(
 
 // ponytail: webpack — Turbopack fails on link:/workspace packages (vercel/next.js#92060)
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_IS_VERCEL: process.env.VERCEL ? "true" : "false",
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV || "",
+  },
   output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: monorepoRoot,
   async rewrites() {
