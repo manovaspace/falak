@@ -1,11 +1,5 @@
 "use client";
 
-import { useId, useState } from "react";
-import gregorian from "react-date-object/calendars/gregorian";
-import persian from "react-date-object/calendars/persian";
-import gregorianEn from "react-date-object/locales/gregorian_en";
-import persianFa from "react-date-object/locales/persian_fa";
-import DatePickerPrimitive, { DateObject } from "react-multi-date-picker";
 import {
   Button,
   CalendarIcon,
@@ -13,6 +7,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@manovaspace/ui";
+import { useId, useState } from "react";
+import gregorian from "react-date-object/calendars/gregorian";
+import persian from "react-date-object/calendars/persian";
+import gregorianEn from "react-date-object/locales/gregorian_en";
+import persianFa from "react-date-object/locales/persian_fa";
+import DatePickerPrimitive, { DateObject } from "react-multi-date-picker";
 import { useI18n } from "../lib/i18n";
 import { toPersianNumerals } from "../lib/numerals";
 import Icon from "./Icon";
@@ -139,7 +139,9 @@ export default function DatePicker({
               aria-hidden="true"
             />
             <span className="truncate">
-              {displayText || placeholder || (locale === "fa" ? "انتخاب تاریخ" : "Select date")}
+              {displayText ||
+                placeholder ||
+                (locale === "fa" ? "انتخاب تاریخ" : "Select date")}
             </span>
           </Button>
         </PopoverTrigger>

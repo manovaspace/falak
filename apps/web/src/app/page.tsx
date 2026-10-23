@@ -1,17 +1,27 @@
 "use client";
 
+import {
+  EntityBrowser,
+  EntityDataTable,
+  type EntityListQueryState,
+  EntityPagination,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import ActivityChart from "../components/ActivityChart";
 import AlertsSheet from "../components/AlertsSheet";
 import CatalogEntryDialog, {
   catalogTitleKeys,
 } from "../components/CatalogEntryDialog";
+import DatePicker from "../components/DatePicker";
 import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import MainNav, { type MainTab } from "../components/MainNav";
 import MenuSheet from "../components/MenuSheet";
+import OperationsFilterMenu from "../components/OperationsFilterMenu";
 import OperationsSheet from "../components/OperationsSheet";
-import PeriodPicker from "../components/PeriodPicker";
 import {
   Badge,
   Button,
@@ -23,6 +33,13 @@ import {
   SelectField,
   TextField,
 } from "../components/ui";
+import {
+  type DateRange,
+  getTodayDateString,
+  isTransactionInDateRange,
+  updateDateRangeFrom,
+  updateDateRangeTo,
+} from "../lib/date-filter";
 import { useFeatureFlag } from "../lib/flags";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
 import { sanitizeDecimal, toLatinNumerals } from "../lib/numerals";
@@ -31,19 +48,6 @@ import {
   operationTitles,
   quickOperations,
 } from "../lib/operations";
-import {
-  countActions,
-  formatSubPeriodLabel,
-  nextPeriod,
-  type Period,
-  type PeriodMode,
-  type PeriodSelection,
-  periodOf,
-  previousPeriod,
-  recentPeriods,
-  subPeriods,
-  transactionsIn,
-} from "../lib/period";
 import {
   type ActionType,
   type ActivityFilter,
@@ -144,9 +148,9 @@ function FrytoApp() {
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>(
     defaultActivityFilter,
   );
-  const [activityPeriod, setActivityPeriod] = useState<PeriodSelection>(() => ({
-    mode: "day",
-    anchor: Date.now(),
+  const [activityDateRange, setActivityDateRange] = useState<DateRange>(() => ({
+    from: getTodayDateString(),
+    to: getTodayDateString(),
   }));
   const selectedTransaction = data.store.transactions.find(
     (transaction) => transaction.id === selectedTransactionId,
@@ -241,8 +245,8 @@ function FrytoApp() {
               store={data.store}
               filter={activityFilter}
               onFilterChange={setActivityFilter}
-              period={activityPeriod}
-              onPeriodChange={setActivityPeriod}
+              dateRange={activityDateRange}
+              onDateRangeChange={setActivityDateRange}
               onBack={() => navigate("home")}
               onOpenTransaction={setSelectedTransactionId}
             />
@@ -1048,75 +1052,217 @@ function LocationDetailPage({
   );
 }
 
-const activityTypes: (ActionType | typeof ALL_FILTER_VALUE)[] = [
-  ALL_FILTER_VALUE,
-  "receive",
-  "transfer",
-  "waste",
-  "consume",
-  "adjust",
-];
+const actionToneMap: Record<
+  ActionType,
+  "success" | "warning" | "danger" | "neutral"
+> = {
+  receive: "success",
+  transfer: "neutral",
+  waste: "danger",
+  consume: "warning",
+  adjust: "neutral",
+};
 
-const periodModes: PeriodMode[] = ["day", "week", "month"];
+function TransactionMovementSummary({
+  transaction,
+  store,
+}: {
+  transaction: Transaction;
+  store: Store;
+}) {
+  const { locale } = useI18n();
+  const [firstLine] = transaction.lines;
+  if (!firstLine) return <span>—</span>;
 
-const periodModeKeys = {
-  day: "daily",
-  week: "weekly",
-  month: "monthly",
-} as const;
+  const fromLoc = firstLine.from
+    ? store.locations.find((l) => l.id === firstLine.from)
+    : undefined;
+  const toLoc = firstLine.to
+    ? store.locations.find((l) => l.id === firstLine.to)
+    : undefined;
+  const reason = firstLine.reasonId
+    ? store.reasons.find((r) => r.id === firstLine.reasonId)
+    : undefined;
 
-// Number of periods shown in the picker strip, ending with the selected one.
-const PERIOD_STRIP_LENGTH = 7;
+  if (transaction.type === "transfer" && fromLoc && toLoc) {
+    return (
+      <span className="font-mono text-xs">
+        {localized(fromLoc, locale)} → {localized(toLoc, locale)}
+      </span>
+    );
+  }
+
+  if (transaction.type === "receive" && toLoc) {
+    return <span>{localized(toLoc, locale)}</span>;
+  }
+
+  if (fromLoc) {
+    return (
+      <span>
+        {localized(fromLoc, locale)}
+        {reason ? ` (${localized(reason, locale)})` : ""}
+      </span>
+    );
+  }
+
+  return reason ? <span>{localized(reason, locale)}</span> : <span>—</span>;
+}
 
 function ActivityPage({
   store,
   filter,
   onFilterChange,
-  period,
-  onPeriodChange,
+  dateRange,
+  onDateRangeChange,
   onBack,
   onOpenTransaction,
 }: {
   store: Store;
   filter: ActivityFilter;
   onFilterChange: (filter: ActivityFilter) => void;
-  period: PeriodSelection;
-  onPeriodChange: (period: PeriodSelection) => void;
+  dateRange: DateRange;
+  onDateRangeChange: (range: DateRange) => void;
   onBack: () => void;
   onOpenTransaction: (id: string) => void;
 }) {
   const { locale, t } = useI18n();
-  const selected = periodOf(new Date(period.anchor), period.mode, locale);
-  const canGoNext = selected.end.getTime() <= Date.now();
-  const filtered = filterTransactions(store.transactions, filter);
-  const inPeriod = transactionsIn(filtered, selected);
-  const updateFilter = (patch: Partial<ActivityFilter>) =>
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
+
+  const handleFromChange = (newFrom: string) => {
+    const updated = updateDateRangeFrom(dateRange, newFrom);
+    onDateRangeChange(updated);
+    setPage(1);
+  };
+
+  const handleToChange = (newTo: string) => {
+    const updated = updateDateRangeTo(dateRange, newTo);
+    onDateRangeChange(updated);
+    setPage(1);
+  };
+
+  const handleClearTo = () => {
+    onDateRangeChange({ from: dateRange.from, to: undefined });
+    setPage(1);
+  };
+
+  const handleFilterPatch = (patch: Partial<ActivityFilter>) => {
     onFilterChange({ ...filter, ...patch });
+    setPage(1);
+  };
 
-  const selectPeriod = (next: Period) =>
-    onPeriodChange({ mode: period.mode, anchor: next.start.getTime() });
+  const handleResetFilters = () => {
+    onFilterChange(defaultActivityFilter);
+    setPage(1);
+  };
 
-  const stripItems = recentPeriods(
-    selected,
-    period.mode,
-    locale,
-    PERIOD_STRIP_LENGTH,
-  ).map((entry) => ({
-    period: entry,
-    count: transactionsIn(filtered, entry).length,
-  }));
+  const handleResetAll = () => {
+    onFilterChange(defaultActivityFilter);
+    const today = getTodayDateString();
+    onDateRangeChange({ from: today, to: today });
+    setPage(1);
+  };
 
-  const chartBuckets = subPeriods(selected, period.mode).map((bucket) => ({
-    label: formatSubPeriodLabel(bucket, period.mode, locale),
-    counts: countActions(transactionsIn(inPeriod, bucket)),
-  }));
+  // 1. Filter by ActivityFilter (type, itemId, userId)
+  const matchedTransactions = filterTransactions(store.transactions, filter);
+
+  // 2. Filter by DateRange (from, to)
+  const inRangeTransactions = matchedTransactions.filter((tx) =>
+    isTransactionInDateRange(tx.createdAt, dateRange),
+  );
+
+  // 3. Sort by date descending (most recent first)
+  const sortedTransactions = [...inRangeTransactions].sort((a, b) => {
+    const timeA = new Date(a.createdAt).getTime();
+    const timeB = new Date(b.createdAt).getTime();
+    return timeB - timeA;
+  });
+
+  // 4. Pagination
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedTransactions.length / PAGE_SIZE),
+  );
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedTransactions = sortedTransactions.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  const selectedItem =
+    filter.itemId !== ALL_FILTER_VALUE
+      ? store.items.find((item) => item.id === filter.itemId)
+      : null;
+
+  const selectedUser =
+    filter.userId !== ALL_FILTER_VALUE
+      ? store.users.find((user) => user.id === filter.userId)
+      : null;
+
+  const hasActiveFilters =
+    filter.type !== ALL_FILTER_VALUE ||
+    filter.itemId !== ALL_FILTER_VALUE ||
+    filter.userId !== ALL_FILTER_VALUE ||
+    Boolean(dateRange.to && dateRange.to !== dateRange.from);
+
+  const queryState: EntityListQueryState = {
+    isLoading: false,
+    isError: false,
+    isEmpty: sortedTransactions.length === 0,
+    hasActiveFilters,
+    loadErrorMessage: "",
+    emptyMessage: t("noActivity"),
+    emptyFilteredMessage: t("noOperationsFound"),
+    clearFiltersLabel: t("clearAllFilters"),
+    onClearFilters: handleResetAll,
+  };
+
+  const tableHeader = (
+    <TableHeader>
+      <TableRow className="border-b border-border bg-surface-sunken/40">
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-40">
+          {t("date")}
+        </TableHead>
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-28">
+          {t("filterByType")}
+        </TableHead>
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+          {t("summary")}
+        </TableHead>
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+          {t("movement")}
+        </TableHead>
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
+          {t("operator")}
+        </TableHead>
+        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-24 text-end">
+          {t("status")}
+        </TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+
+  const mobileList = (
+    <div className="divide-y divide-border">
+      {paginatedTransactions.map((tx) => (
+        <ActivityRow
+          key={tx.id}
+          transaction={tx}
+          store={store}
+          detailed
+          onOpen={() => onOpenTransaction(tx.id)}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="page">
-      <PageTitle
+      <EntityBrowser
         title={t("history")}
-        subtitle={`${formatNumber(inPeriod.length, locale)} ${t("transactions")}`}
-        leading={
+        description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
+        primaryAction={
           <IconButton
             className="page-back"
             icon="back"
@@ -1124,95 +1270,168 @@ function ActivityPage({
             onClick={onBack}
           />
         }
-      />
-      <div className="segmented-control">
-        {periodModes.map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            className={mode === period.mode ? "is-active" : ""}
-            aria-pressed={mode === period.mode}
-            onClick={() => onPeriodChange({ ...period, mode })}
-          >
-            {t(periodModeKeys[mode])}
-          </button>
-        ))}
-      </div>
-      <PeriodPicker
-        mode={period.mode}
-        selected={selected}
-        items={stripItems}
-        canGoNext={canGoNext}
-        onPrevious={() =>
-          selectPeriod(previousPeriod(selected, period.mode, locale))
+        toolbar={
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <DatePicker
+                  label={t("fromDate")}
+                  value={dateRange.from}
+                  onValueChange={handleFromChange}
+                />
+                <DatePicker
+                  label={t("toDate")}
+                  value={dateRange.to}
+                  onValueChange={handleToChange}
+                  clearable
+                  onClear={handleClearTo}
+                  minDate={dateRange.from}
+                />
+                <OperationsFilterMenu
+                  filter={filter}
+                  onFilterChange={handleFilterPatch}
+                  onReset={handleResetFilters}
+                  store={store}
+                />
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                >
+                  {t("clearAllFilters")}
+                </button>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/60">
+                <span className="text-xs text-muted-foreground">
+                  {t("filters")}:
+                </span>
+                {filter.type !== ALL_FILTER_VALUE && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>{t(filter.type)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleFilterPatch({ type: ALL_FILTER_VALUE })
+                      }
+                      className="hover:text-destructive cursor-pointer"
+                      aria-label={t("clearFilter")}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </span>
+                )}
+                {selectedItem && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>{selectedItem.name[locale]}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleFilterPatch({ itemId: ALL_FILTER_VALUE })
+                      }
+                      className="hover:text-destructive cursor-pointer"
+                      aria-label={t("clearFilter")}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </span>
+                )}
+                {selectedUser && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>{selectedUser.name[locale]}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleFilterPatch({ userId: ALL_FILTER_VALUE })
+                      }
+                      className="hover:text-destructive cursor-pointer"
+                      aria-label={t("clearFilter")}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </span>
+                )}
+                {dateRange.to && dateRange.to !== dateRange.from && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>
+                      {t("toDate")}: {dateRange.to}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleClearTo}
+                      className="hover:text-destructive cursor-pointer"
+                      aria-label={t("clearFilter")}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         }
-        onNext={() => selectPeriod(nextPeriod(selected, period.mode, locale))}
-        onSelect={selectPeriod}
-      />
-      <section className="report-card" aria-labelledby="period-movements">
-        <div className="report-card__header">
-          <h2 id="period-movements">{t("periodMovements")}</h2>
-        </div>
-        <div className="filter-row">
-          {activityTypes.map((type) => (
-            <button
-              type="button"
-              key={type}
-              className={
-                filter.type === type ? "filter-pill is-active" : "filter-pill"
-              }
-              onClick={() => updateFilter({ type })}
-            >
-              {type === ALL_FILTER_VALUE ? t("all") : t(type)}
-            </button>
-          ))}
-        </div>
-        <div className="activity-filters">
-          <SelectField
-            label={t("item")}
-            value={filter.itemId}
-            onChange={(event) => updateFilter({ itemId: event.target.value })}
-          >
-            <option value={ALL_FILTER_VALUE}>{t("allItems")}</option>
-            {store.items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {localized(item, locale)}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label={t("user")}
-            value={filter.userId}
-            onChange={(event) => updateFilter({ userId: event.target.value })}
-          >
-            <option value={ALL_FILTER_VALUE}>{t("allUsers")}</option>
-            {store.users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {localized(user, locale)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <div className="activity-list">
-          {inPeriod.length ? (
-            inPeriod.map((transaction) => (
-              <ActivityRow
-                key={transaction.id}
-                transaction={transaction}
-                store={store}
-                detailed
-                onOpen={() => onOpenTransaction(transaction.id)}
+        footer={
+          totalPages > 1 ? (
+            <div className="pt-2">
+              <EntityPagination
+                page={safePage}
+                totalPages={totalPages}
+                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
+                nextLabel={locale === "fa" ? "بعدی" : "Next"}
+                pageOf={({ page: p, total: tot }) =>
+                  locale === "fa"
+                    ? `صفحه ${p} از ${tot}`
+                    : `Page ${p} of ${tot}`
+                }
+                onPageChange={setPage}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
               />
-            ))
-          ) : (
-            <EmptyState icon="history" title={t("noPeriodActivity")} />
-          )}
-        </div>
-      </section>
-      <ActivityChart
-        buckets={chartBuckets}
-        labelStep={period.mode === "month" ? 5 : 1}
-      />
+            </div>
+          ) : null
+        }
+      >
+        <EntityDataTable
+          colSpan={6}
+          state={queryState}
+          header={tableHeader}
+          mobile={mobileList}
+        >
+          {paginatedTransactions.map((tx) => {
+            const user = store.users.find((u) => u.id === tx.userId);
+            return (
+              <TableRow
+                key={tx.id}
+                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                onClick={() => onOpenTransaction(tx.id)}
+              >
+                <TableCell className="py-3 px-4 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                  {formatDate(tx.createdAt, locale)}
+                </TableCell>
+                <TableCell className="py-3 px-4">
+                  <Badge tone={actionToneMap[tx.type]}>{t(tx.type)}</Badge>
+                </TableCell>
+                <TableCell className="py-3 px-4 text-xs font-medium">
+                  <ActivityItemSummary transaction={tx} store={store} />
+                </TableCell>
+                <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                  <TransactionMovementSummary transaction={tx} store={store} />
+                </TableCell>
+                <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                  {user ? localized(user, locale) : "—"}
+                </TableCell>
+                <TableCell className="py-3 px-4 text-end whitespace-nowrap">
+                  {tx.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </EntityDataTable>
+      </EntityBrowser>
     </div>
   );
 }

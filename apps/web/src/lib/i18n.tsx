@@ -230,6 +230,11 @@ export const messages = {
     summary: "شرح",
     movement: "گردش",
     operator: "ثبت‌کننده",
+    specifications: "مشخصات",
+    empty: "خالی",
+    yes: "بله",
+    no: "خیر",
+    usageCount: "تعداد استفاده",
   },
   en: {
     appName: "Fryto",
@@ -450,6 +455,11 @@ export const messages = {
     summary: "Summary",
     movement: "Movement",
     operator: "Operator",
+    specifications: "Specifications",
+    empty: "Empty",
+    yes: "Yes",
+    no: "No",
+    usageCount: "Usage count",
   },
 } as const;
 

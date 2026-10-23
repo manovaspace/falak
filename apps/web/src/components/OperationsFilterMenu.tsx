@@ -76,10 +76,16 @@ export default function OperationsFilterMenu({
             className="h-9 gap-2 px-3 rounded-lg border-border bg-card text-foreground hover:bg-surface-sunken"
             aria-label={t("filters")}
           >
-            <FunnelIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <FunnelIcon
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
             <span>{t("filters")}</span>
             {activeCount > 0 && (
-              <Badge variant="secondary" className="px-1.5 py-0 text-[10px] h-4">
+              <Badge
+                variant="secondary"
+                className="px-1.5 py-0 text-[10px] h-4"
+              >
                 {localizeDigits(String(activeCount))}
               </Badge>
             )}
@@ -96,11 +102,17 @@ export default function OperationsFilterMenu({
             <DropdownMenuRadioGroup
               value={filter.type}
               onValueChange={(val: string) =>
-                onFilterChange({ type: val as ActionType | typeof ALL_FILTER_VALUE })
+                onFilterChange({
+                  type: val as ActionType | typeof ALL_FILTER_VALUE,
+                })
               }
             >
               {activityTypes.map((type) => (
-                <DropdownMenuRadioItem key={type} value={type} className="text-sm">
+                <DropdownMenuRadioItem
+                  key={type}
+                  value={type}
+                  className="text-sm"
+                >
                   {type === ALL_FILTER_VALUE ? t("all") : t(type)}
                 </DropdownMenuRadioItem>
               ))}
@@ -122,9 +134,14 @@ export default function OperationsFilterMenu({
               <DropdownMenuSubContent className="max-h-60 overflow-y-auto w-52 p-1 border border-border bg-card rounded-xl shadow-lg">
                 <DropdownMenuRadioGroup
                   value={filter.itemId}
-                  onValueChange={(val: string) => onFilterChange({ itemId: val })}
+                  onValueChange={(val: string) =>
+                    onFilterChange({ itemId: val })
+                  }
                 >
-                  <DropdownMenuRadioItem value={ALL_FILTER_VALUE} className="text-sm">
+                  <DropdownMenuRadioItem
+                    value={ALL_FILTER_VALUE}
+                    className="text-sm"
+                  >
                     {t("allItems")}
                   </DropdownMenuRadioItem>
                   {store.items.map((item) => (
@@ -152,9 +169,14 @@ export default function OperationsFilterMenu({
               <DropdownMenuSubContent className="max-h-60 overflow-y-auto w-52 p-1 border border-border bg-card rounded-xl shadow-lg">
                 <DropdownMenuRadioGroup
                   value={filter.userId}
-                  onValueChange={(val: string) => onFilterChange({ userId: val })}
+                  onValueChange={(val: string) =>
+                    onFilterChange({ userId: val })
+                  }
                 >
-                  <DropdownMenuRadioItem value={ALL_FILTER_VALUE} className="text-sm">
+                  <DropdownMenuRadioItem
+                    value={ALL_FILTER_VALUE}
+                    className="text-sm"
+                  >
                     {t("allUsers")}
                   </DropdownMenuRadioItem>
                   {store.users.map((user) => (
