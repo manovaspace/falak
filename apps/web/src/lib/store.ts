@@ -44,7 +44,7 @@ export type NamedEntity = {
     en: string;
   };
   active: boolean;
-  type?: "waste" | "consume";
+  type?: "waste" | "consume" | "freezer" | "fridge" | "ambient";
   isOther?: boolean;
 };
 
@@ -53,7 +53,9 @@ export type MovementLine = {
   quantity: number;
   from?: string;
   to?: string;
+  destination?: string;
   reasonId?: string;
+  reason?: string;
   description?: string;
 };
 
@@ -62,6 +64,8 @@ export type Transaction = {
   type: ActionType;
   userId: string;
   createdAt: string;
+  timestamp?: string;
+  locationId?: string;
   lines: MovementLine[];
   flagged?: boolean;
 };
@@ -441,6 +445,160 @@ export function updateItem(store: Store, updated: Item): Store {
   };
 }
 
+export function updateCategory(store: Store, updated: NamedEntity): Store {
+  return {
+    ...store,
+    categories: store.categories.map((c) =>
+      c.id === updated.id ? updated : c,
+    ),
+  };
+}
+
+export function updateLocation(store: Store, updated: NamedEntity): Store {
+  return {
+    ...store,
+    locations: store.locations.map((l) => (l.id === updated.id ? updated : l)),
+  };
+}
+
+export function updateReason(store: Store, updated: NamedEntity): Store {
+  return {
+    ...store,
+    reasons: store.reasons.map((r) => (r.id === updated.id ? updated : r)),
+  };
+}
+
+export function setCatalogEntityActive(
+  store: Store,
+  kind: CatalogKind,
+  id: string,
+  active: boolean,
+): Store {
+  switch (kind) {
+    case "items":
+      return {
+        ...store,
+        items: store.items.map((i) => (i.id === id ? { ...i, active } : i)),
+      };
+    case "categories":
+      return {
+        ...store,
+        categories: store.categories.map((c) =>
+          c.id === id ? { ...c, active } : c,
+        ),
+      };
+    case "locations":
+      return {
+        ...store,
+        locations: store.locations.map((l) =>
+          l.id === id ? { ...l, active } : l,
+        ),
+      };
+    case "reasons":
+      return {
+        ...store,
+        reasons: store.reasons.map((r) => (r.id === id ? { ...r, active } : r)),
+      };
+  }
+}
+
+export interface DeleteCheckResult {
+  allowed: boolean;
+  reasonCode?:
+    | "has_balance"
+    | "has_transactions"
+    | "has_linked_items"
+    | "has_location_stock"
+    | "has_reason_movements";
+}
+
+export function canDeleteCatalogEntity(
+  store: Store,
+  kind: CatalogKind,
+  id: string,
+): DeleteCheckResult {
+  if (kind === "items") {
+    const totalBalance = itemBalance(store, id);
+    if (totalBalance > 0) {
+      return { allowed: false, reasonCode: "has_balance" };
+    }
+    const hasTx = store.transactions.some((tx) =>
+      tx.lines.some((line) => line.itemId === id),
+    );
+    if (hasTx) {
+      return { allowed: false, reasonCode: "has_transactions" };
+    }
+    return { allowed: true };
+  }
+
+  if (kind === "categories") {
+    const hasItems = store.items.some((item) => item.categoryId === id);
+    if (hasItems) {
+      return { allowed: false, reasonCode: "has_linked_items" };
+    }
+    return { allowed: true };
+  }
+
+  if (kind === "locations") {
+    const hasStock = Object.entries(store.balances).some(
+      ([key, val]) => key.endsWith(`:${id}`) && val > 0,
+    );
+    if (hasStock) {
+      return { allowed: false, reasonCode: "has_location_stock" };
+    }
+    const hasTx = store.transactions.some(
+      (tx) =>
+        tx.locationId === id ||
+        tx.lines.some(
+          (line) =>
+            line.destination === id || line.to === id || line.from === id,
+        ),
+    );
+    if (hasTx) {
+      return { allowed: false, reasonCode: "has_location_stock" };
+    }
+    return { allowed: true };
+  }
+
+  if (kind === "reasons") {
+    const hasTx = store.transactions.some((tx) =>
+      tx.lines.some((line) => line.reason === id || line.reasonId === id),
+    );
+    if (hasTx) {
+      return { allowed: false, reasonCode: "has_reason_movements" };
+    }
+    return { allowed: true };
+  }
+
+  return { allowed: true };
+}
+
+export function deleteCatalogEntity(
+  store: Store,
+  kind: CatalogKind,
+  id: string,
+): Store {
+  const check = canDeleteCatalogEntity(store, kind, id);
+  if (!check.allowed) return store;
+
+  switch (kind) {
+    case "items":
+      return { ...store, items: store.items.filter((i) => i.id !== id) };
+    case "categories":
+      return {
+        ...store,
+        categories: store.categories.filter((c) => c.id !== id),
+      };
+    case "locations":
+      return {
+        ...store,
+        locations: store.locations.filter((l) => l.id !== id),
+      };
+    case "reasons":
+      return { ...store, reasons: store.reasons.filter((r) => r.id !== id) };
+  }
+}
+
 export function updateUser(
   store: Store,
   userId: string,
@@ -556,7 +714,8 @@ export function todayTransactionCounts(
     adjust: 0,
   };
   for (const transaction of store.transactions) {
-    if (new Date(transaction.createdAt) >= startOfDay) {
+    const txDate = transaction.createdAt || transaction.timestamp;
+    if (txDate && new Date(txDate) >= startOfDay) {
       counts[transaction.type] += 1;
     }
   }
