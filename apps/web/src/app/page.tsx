@@ -155,8 +155,8 @@ function FrytoApp() {
     defaultActivityFilter,
   );
   const [activityDateRange, setActivityDateRange] = useState<DateRange>(() => ({
-    from: getTodayDateString(),
-    to: getTodayDateString(),
+    from: "",
+    to: undefined,
   }));
   const selectedTransaction = data.store.transactions.find(
     (transaction) => transaction.id === selectedTransactionId,
@@ -1174,8 +1174,7 @@ function ActivityPage({
 
   const handleResetAll = () => {
     onFilterChange(defaultActivityFilter);
-    const today = getTodayDateString();
-    onDateRangeChange({ from: today, to: today });
+    onDateRangeChange({ from: "", to: undefined });
     setPage(1);
   };
 
@@ -1183,8 +1182,14 @@ function ActivityPage({
   const matchedTransactions = filterTransactions(store.transactions, filter);
 
   // 2. Filter by DateRange (from, to)
+  // When dateRange.from is empty (the default visible state), default results to today
+  const effectiveDateRange: DateRange =
+    dateRange.from && dateRange.from.trim() !== ""
+      ? dateRange
+      : { from: getTodayDateString(), to: getTodayDateString() };
+
   const inRangeTransactions = matchedTransactions.filter((tx) =>
-    isTransactionInDateRange(tx.createdAt, dateRange),
+    isTransactionInDateRange(tx.createdAt, effectiveDateRange),
   );
 
   // 3. Sort by date descending (most recent first)
@@ -1220,7 +1225,7 @@ function ActivityPage({
     filter.type !== ALL_FILTER_VALUE ||
     filter.itemId !== ALL_FILTER_VALUE ||
     filter.userId !== ALL_FILTER_VALUE ||
-    Boolean(dateRange.to && dateRange.to !== dateRange.from);
+    Boolean(dateRange.from && dateRange.from.trim() !== "");
 
   const queryState: EntityListQueryState = {
     isLoading: false,
@@ -1273,16 +1278,27 @@ function ActivityPage({
     </div>
   );
 
+  const operationPills = [
+    { key: ALL_FILTER_VALUE, labelKey: "all" },
+    { key: "receive", labelKey: "receive" },
+    { key: "transfer", labelKey: "transfer" },
+    { key: "waste", labelKey: "waste" },
+    { key: "consume", labelKey: "consume" },
+    { key: "adjust", labelKey: "adjust" },
+  ] as const;
+
   return (
-    <div className="page">
+    <div className="page !pt-1 !pb-4">
       <EntityBrowser
+        className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:mb-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-2 [&>div:first-child_h2]:text-base [&>div:first-child_h2]:sm:text-lg [&>div:first-child_h2]:font-bold [&>div:first-child_h2]:inline-flex [&>div:first-child_h2]:items-baseline [&>div:first-child_h2]:gap-2 [&>div:first-child_p]:inline-block [&>div:first-child_p]:mt-0 [&>div:first-child_p]:text-xs [&>div:first-child_.shrink-0]:pt-0"
         title={t("history")}
         description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
         primaryAction={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {onNavigateReports && (
               <Button
                 variant="secondary"
+                className="h-7.5 px-2.5 text-xs"
                 icon="chart"
                 onClick={onNavigateReports}
               >
@@ -1290,7 +1306,7 @@ function ActivityPage({
               </Button>
             )}
             <IconButton
-              className="page-back"
+              className="page-back size-8"
               icon="back"
               label={t("back")}
               onClick={onBack}
@@ -1298,23 +1314,61 @@ function ActivityPage({
           </div>
         }
         toolbar={
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <DatePicker
-                  label={t("fromDate")}
-                  value={dateRange.from}
-                  onValueChange={handleFromChange}
-                />
-                <DatePicker
-                  label={t("toDate")}
-                  value={dateRange.to}
-                  onValueChange={handleToChange}
-                  clearable
-                  onClear={handleClearTo}
-                  minDate={dateRange.from}
-                />
+          <div className="flex flex-col gap-1.5 py-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Operation Type Quick Pills */}
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-surface-sunken/80 border border-border/60 gap-0.5 text-xs">
+                  {operationPills.map((op) => {
+                    const isActive = filter.type === op.key;
+                    return (
+                      <button
+                        key={op.key}
+                        type="button"
+                        onClick={() => handleFilterPatch({ type: op.key })}
+                        className={`h-7 px-2.5 rounded-md font-medium transition-all ${
+                          isActive
+                            ? "bg-brand text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground hover:bg-surface/70"
+                        }`}
+                      >
+                        {t(op.labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Vertical subtle divider */}
+                <div className="h-5 w-px bg-border/60 hidden sm:block" />
+
+                {/* Compact From / To DatePickers */}
+                <div className="inline-flex items-center gap-1">
+                  <DatePicker
+                    size="sm"
+                    placeholder={t("fromDate")}
+                    value={dateRange.from}
+                    onValueChange={handleFromChange}
+                    clearable
+                    onClear={() =>
+                      onDateRangeChange({ from: "", to: undefined })
+                    }
+                  />
+                  <span className="text-xs text-muted-foreground">تا</span>
+                  <DatePicker
+                    size="sm"
+                    placeholder={t("toDate")}
+                    value={dateRange.to}
+                    onValueChange={handleToChange}
+                    clearable
+                    onClear={handleClearTo}
+                    minDate={dateRange.from}
+                  />
+                </div>
+
+                {/* Secondary Filter Menu for Item / Operator */}
                 <OperationsFilterMenu
+                  size="sm"
+                  hideTypes
                   filter={filter}
                   onFilterChange={handleFilterPatch}
                   onReset={handleResetFilters}
@@ -1322,29 +1376,36 @@ function ActivityPage({
                 />
               </div>
 
+              {/* Clear all filters when active */}
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                  className="text-xs text-muted-foreground hover:text-destructive transition-colors underline-offset-4 hover:underline"
                 >
                   {t("clearAllFilters")}
                 </button>
               )}
             </div>
 
-            {hasActiveFilters && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/60">
-                <span className="text-xs text-muted-foreground">
-                  {t("filters")}:
-                </span>
-                {filter.type !== ALL_FILTER_VALUE && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>{t(filter.type)}</span>
+            {/* Removable chips for active Item and User filters */}
+            {(selectedItem ||
+              selectedUser ||
+              (dateRange.from && dateRange.from.trim() !== "")) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                <span className="text-muted-foreground">{t("filters")}:</span>
+                {dateRange.from && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>
+                      {dateRange.from}{" "}
+                      {dateRange.to && dateRange.to !== dateRange.from
+                        ? `تا ${dateRange.to}`
+                        : ""}
+                    </span>
                     <button
                       type="button"
                       onClick={() =>
-                        handleFilterPatch({ type: ALL_FILTER_VALUE })
+                        onDateRangeChange({ from: "", to: undefined })
                       }
                       className="hover:text-destructive cursor-pointer"
                       aria-label={t("clearFilter")}
@@ -1354,7 +1415,7 @@ function ActivityPage({
                   </span>
                 )}
                 {selectedItem && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
                     <span>{selectedItem.name[locale]}</span>
                     <button
                       type="button"
@@ -1369,28 +1430,13 @@ function ActivityPage({
                   </span>
                 )}
                 {selectedUser && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>{selectedUser.name[locale]}</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-sunken border border-border text-foreground">
+                    <span>{localized(selectedUser, locale)}</span>
                     <button
                       type="button"
                       onClick={() =>
                         handleFilterPatch({ userId: ALL_FILTER_VALUE })
                       }
-                      className="hover:text-destructive cursor-pointer"
-                      aria-label={t("clearFilter")}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </span>
-                )}
-                {dateRange.to && dateRange.to !== dateRange.from && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken border border-border text-foreground">
-                    <span>
-                      {t("toDate")}: {dateRange.to}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleClearTo}
                       className="hover:text-destructive cursor-pointer"
                       aria-label={t("clearFilter")}
                     >

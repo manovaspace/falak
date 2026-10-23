@@ -29,6 +29,7 @@ export type DatePickerProps = {
   onClear?: () => void;
   minDate?: string;
   className?: string;
+  size?: "default" | "sm";
 };
 
 function formatDisplayDate(
@@ -67,6 +68,7 @@ export default function DatePicker({
   onClear,
   minDate,
   className = "",
+  size = "default",
 }: DatePickerProps) {
   const { locale: appLocale } = useI18n();
   const locale = localeProp ?? appLocale;
@@ -129,13 +131,17 @@ export default function DatePicker({
             type="button"
             variant="outline"
             disabled={disabled}
-            className={`min-w-[8.5rem] justify-start gap-2 text-start font-normal h-9 px-3 rounded-lg border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring ${
+            className={`${
+              size === "sm"
+                ? "min-w-[6.5rem] h-7.5 px-2.5 text-xs rounded-md gap-1.5"
+                : "min-w-[8.5rem] h-9 px-3 rounded-lg gap-2"
+            } justify-start text-start font-normal border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring ${
               !value ? "text-muted-foreground" : ""
             }`}
             aria-label={label || placeholder || "Date"}
           >
             <CalendarIcon
-              className="size-4 shrink-0 text-muted-foreground"
+              className={`${size === "sm" ? "size-3.5" : "size-4"} shrink-0 text-muted-foreground`}
               aria-hidden="true"
             />
             <span className="truncate">
@@ -169,7 +175,9 @@ export default function DatePicker({
         <button
           type="button"
           onClick={onClear}
-          className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-sunken transition-colors"
+          className={`inline-flex ${
+            size === "sm" ? "size-5" : "size-6"
+          } items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-sunken transition-colors`}
           title={locale === "fa" ? "پاک کردن تاریخ" : "Clear date"}
           aria-label={locale === "fa" ? "پاک کردن تاریخ" : "Clear date"}
         >
