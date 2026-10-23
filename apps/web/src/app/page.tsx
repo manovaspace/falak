@@ -23,6 +23,7 @@ import {
   SelectField,
   TextField,
 } from "../components/ui";
+import { useFeatureFlag } from "../lib/flags";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
 import { sanitizeDecimal, toLatinNumerals } from "../lib/numerals";
 import {
@@ -286,20 +287,7 @@ function LoginPage({
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
-  const [isDev, setIsDev] = useState(process.env.NODE_ENV !== "production");
-
-  useEffect(() => {
-    if (
-      process.env.NODE_ENV !== "production" ||
-      (typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1" ||
-          window.location.hostname.endsWith(".localhost") ||
-          window.location.hostname.includes("dev")))
-    ) {
-      setIsDev(true);
-    }
-  }, []);
+  const showQuickLogin = useFeatureFlag("quickLogin");
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -359,7 +347,7 @@ function LoginPage({
           </Button>
         </form>
 
-        {isDev && (
+        {showQuickLogin && (
           <div className="dev-login-actions">
             <div className="dev-login-divider">
               <span>{t("devQuickLogin")}</span>
