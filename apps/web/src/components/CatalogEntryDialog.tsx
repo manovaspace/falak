@@ -3,7 +3,13 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import { sanitizeDecimal } from "../lib/numerals";
-import type { CatalogEntry, CatalogKind, Item, Store } from "../lib/store";
+import type {
+  CatalogEntry,
+  CatalogKind,
+  Item,
+  NamedEntity,
+  Store,
+} from "../lib/store";
 import { Button, IconButton, SelectField, TextField } from "./ui";
 
 export const catalogTitleKeys = {
@@ -34,34 +40,52 @@ export default function CatalogEntryDialog({
   kind,
   store,
   item,
+  initialValue,
   onSave,
   onClose,
 }: {
   kind: CatalogKind;
   store: Store;
-  // When present, the dialog edits this item instead of creating one.
+  // Backward compatibility alias: 'item' or generic 'initialValue'
   item?: Item;
+  initialValue?: Item | NamedEntity;
   onSave: (entry: CatalogEntry) => void;
   onClose: () => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
-  const [nameFa, setNameFa] = useState(item?.name.fa ?? "");
-  const [nameEn, setNameEn] = useState(item?.name.en ?? "");
+
+  const targetEntity = (initialValue || item) as Item | NamedEntity | undefined;
+  const isEditing = targetEntity !== undefined;
+  const targetItem =
+    kind === "items" && isEditing ? (targetEntity as Item) : undefined;
+  const targetNamedEntity =
+    kind !== "items" && isEditing ? (targetEntity as NamedEntity) : undefined;
+
+  const [nameFa, setNameFa] = useState(targetEntity?.name.fa ?? "");
+  const [nameEn, setNameEn] = useState(targetEntity?.name.en ?? "");
+  const [locationCondition, setLocationCondition] = useState<
+    "ambient" | "fridge" | "freezer"
+  >((targetNamedEntity?.type as "ambient" | "fridge" | "freezer") ?? "ambient");
   const [categoryId, setCategoryId] = useState(
-    item?.categoryId ?? store.categories[0]?.id ?? "",
+    targetItem?.categoryId ?? store.categories[0]?.id ?? "",
   );
-  const [unit, setUnit] = useState<Item["unit"]>(item?.unit ?? "kg");
+  const [unit, setUnit] = useState<Item["unit"]>(targetItem?.unit ?? "kg");
   const [condition, setCondition] = useState<Item["condition"]>(
-    item?.condition ?? "ambient",
+    targetItem?.condition ?? "ambient",
   );
-  const [color, setColor] = useState<Item["color"]>(item?.color ?? "sage");
+  const [color, setColor] = useState<Item["color"]>(
+    targetItem?.color ?? "sage",
+  );
   // Kept as text so partial input such as "1." survives until it is a number.
   const [minStockDraft, setMinStockDraft] = useState(
-    item?.minStock === undefined ? "" : String(item.minStock),
+    targetItem?.minStock === undefined ? "" : String(targetItem.minStock),
   );
-  const [reasonType, setReasonType] =
-    useState<(typeof reasonTypes)[number]>("waste");
-  const [requiresDescription, setRequiresDescription] = useState(false);
+  const [reasonType, setReasonType] = useState<(typeof reasonTypes)[number]>(
+    (targetNamedEntity?.type as (typeof reasonTypes)[number]) ?? "waste",
+  );
+  const [requiresDescription, setRequiresDescription] = useState(
+    Boolean(targetNamedEntity?.isOther),
+  );
 
   useEffect(() => {
     document.body.classList.add("dialog-open");
@@ -85,28 +109,47 @@ export default function CatalogEntryDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
-    const id = crypto.randomUUID();
+    const id = isEditing ? targetEntity.id : crypto.randomUUID();
+    const active = isEditing ? (targetEntity.active ?? true) : true;
     const name = { fa: trimmedFa, en: primaryName };
 
     if (kind === "items") {
       // The avatar glyph follows the name only when the name actually changes,
       // so editing other fields keeps the existing avatar.
       const nameUnchanged =
-        item !== undefined &&
-        item.name.fa === trimmedFa &&
-        item.name.en === primaryName;
+        targetItem !== undefined &&
+        targetItem.name.fa === trimmedFa &&
+        targetItem.name.en === primaryName;
       const fields = {
         name,
         categoryId,
         unit,
         condition,
-        glyph: item && nameUnchanged ? item.glyph : deriveGlyph(primaryName),
+        glyph:
+          targetItem && nameUnchanged
+            ? targetItem.glyph
+            : deriveGlyph(primaryName),
         color,
         minStock: minStockDraft === "" ? undefined : Number(minStockDraft),
       };
       onSave({
         kind,
-        value: item ? { ...item, ...fields } : { ...fields, id, active: true },
+        value: targetItem
+          ? { ...targetItem, ...fields }
+          : { ...fields, id, active },
+      });
+      return;
+    }
+
+    if (kind === "locations") {
+      onSave({
+        kind,
+        value: {
+          id,
+          name,
+          type: locationCondition,
+          active,
+        },
       });
       return;
     }
@@ -118,14 +161,14 @@ export default function CatalogEntryDialog({
           id,
           name,
           type: reasonType,
-          active: true,
-          ...(requiresDescription ? { isOther: true } : {}),
+          isOther: requiresDescription,
+          active,
         },
       });
       return;
     }
 
-    onSave({ kind, value: { id, name, active: true } });
+    onSave({ kind, value: { id, name, active } });
   };
 
   return (
@@ -149,7 +192,11 @@ export default function CatalogEntryDialog({
           onClick={onClose}
         />
         <h2 id="catalog-dialog-title">
-          {t(item ? "itemSettings" : catalogTitleKeys[kind])}
+          {isEditing
+            ? kind === "items"
+              ? t("itemSettings")
+              : `${t("edit")} ${t(kind)}`
+            : t(catalogTitleKeys[kind])}
         </h2>
         <div className="catalog-form">
           <TextField
@@ -165,6 +212,22 @@ export default function CatalogEntryDialog({
             onChange={(event) => setNameEn(event.target.value)}
             dir="ltr"
           />
+
+          {kind === "locations" && (
+            <SelectField
+              label={t("storageCondition")}
+              value={locationCondition}
+              onChange={(e) =>
+                setLocationCondition(
+                  e.target.value as "ambient" | "fridge" | "freezer",
+                )
+              }
+            >
+              <option value="ambient">{t("ambient")}</option>
+              <option value="fridge">{t("fridge")}</option>
+              <option value="freezer">{t("freezer")}</option>
+            </SelectField>
+          )}
 
           {kind === "items" && (
             <>
