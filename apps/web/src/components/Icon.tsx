@@ -26,7 +26,8 @@ export type IconName =
   | "bell"
   | "menu"
   | "users"
-  | "list";
+  | "list"
+  | "chart";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -144,6 +145,12 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  chart: (
+    <>
+      <path d="M3 3v18h18" />
+      <path d="m19 9-5 5-4-4-3 3" />
+    </>
+  ),
 };
 
 export default function Icon({
@@ -152,6 +159,7 @@ export default function Icon({
 }: SVGProps<SVGSVGElement> & { name: IconName }) {
   return (
     <svg
+      data-icon={name}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

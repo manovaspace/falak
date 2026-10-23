@@ -14,7 +14,7 @@ export type ChartBucket = { label: string; counts: ActionCounts };
 
 type ActivityChartProps = {
   buckets: ChartBucket[];
-  // Shows every Nth label so dense charts stay readable.
+  /** Shows every Nth label so dense charts stay readable */
   labelStep?: number;
 };
 
@@ -45,7 +45,7 @@ export default function ActivityChart({
                 <span
                   className={`chart-dot chart-tone--${actionMeta[action].tone}`}
                 />
-                {t(action)}
+                <span>{t(action)}</span>
                 <strong>{localizeDigits(String(totals[action]))}</strong>
               </li>
             ))}
