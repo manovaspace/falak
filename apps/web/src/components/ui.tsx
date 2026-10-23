@@ -256,7 +256,7 @@ export function Badge({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "neutral" | "success" | "warning" | "danger";
+  tone?: "neutral" | "success" | "warning" | "danger" | "default";
 }) {
   return <span className={`badge badge--${tone}`}>{children}</span>;
 }

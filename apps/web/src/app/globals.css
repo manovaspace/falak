@@ -1768,6 +1768,70 @@ html[dir="rtl"] .period-picker__button svg {
   margin-bottom: 1rem;
 }
 
+.catalog-detail__header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.catalog-detail__title-wrap h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.catalog-detail__tags {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.catalog-detail__subtext {
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+}
+
+.catalog-detail__action-bar {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.detail-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+}
+
+.detail-grid dt {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  margin-bottom: 0.25rem;
+}
+
+.detail-grid dd {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.badge--default {
+  color: var(--muted);
+  background: var(--surface-soft);
+}
+
 .catalog-form {
   display: grid;
   gap: 1rem;
