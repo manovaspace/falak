@@ -2176,20 +2176,6 @@ function UserDetailPanel({
   );
 }
 
-function ManagementRow({ name, meta }: { name: string; meta?: string }) {
-  const { t } = useI18n();
-  return (
-    <article className="management-row">
-      <span className="list-dot" />
-      <span>
-        <strong>{name}</strong>
-        {meta && <small>{meta}</small>}
-      </span>
-      <Badge tone="success">{t("active")}</Badge>
-    </article>
-  );
-}
-
 function createDraftLine(): DraftLine {
   return { quantity: "", destination: "", reason: "", description: "" };
 }
