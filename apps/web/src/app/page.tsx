@@ -477,6 +477,7 @@ function AppShell({
         operationsOpen={operationsOpen}
         onNavigate={setPage}
         onOpenOperations={() => setOperationsOpen(true)}
+        onOpenAdjust={() => onAction("adjust")}
       />
       {operationsOpen && (
         <OperationsSheet
