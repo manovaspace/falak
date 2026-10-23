@@ -185,6 +185,32 @@ export const messages = {
     totalStock: "مجموع موجودی",
     stockByLocation: "موجودی در هر مکان",
     noStockInLocation: "کالایی در این مکان موجود نیست",
+    delete: "حذف",
+    permanentDelete: "حذف دائمی",
+    inactive: "غیرفعال",
+    allStatuses: "همه وضعیت‌ها",
+    activeOnly: "فقط فعال‌ها",
+    inactiveOnly: "فقط غیرفعال‌ها",
+    deactivateConfirmTitle: "غیرفعال‌سازی مورد",
+    deactivateConfirmBody:
+      "آیا از غیرفعال‌سازی این مورد اطمینان دارید؟ از ثبت عملیات‌های جدید مخفی خواهد شد.",
+    deleteConfirmTitle: "حذف دائمی",
+    deleteConfirmBody:
+      "آیا از حذف دائمی این مورد اطمینان دارید؟ این عملیات غیرقابل بازگشت است.",
+    cannotDeleteTitle: "امکان حذف وجود ندارد",
+    cannotDeleteItemWithTransactions:
+      "این کالا دارای موجودی یا سابقه گردش است. برای حفظ اسناد حسابداری، آن را غیرفعال کنید.",
+    cannotDeleteCategoryWithItems:
+      "این دسته‌بندی دارای کالاهای وابسته است. ابتدا کالاها را منتقل یا حذف کنید.",
+    cannotDeleteLocationWithStock:
+      "این انبار دارای موجودی کالا است. پیش از حذف، موجودی آن را منتقل کنید.",
+    cannotDeleteReasonWithMovements:
+      "این دلیل در تراکنش‌های پیشین ثبت شده و برای حفظ تاریخچه قابل حذف نیست.",
+    itemsInCategory: "کالاهای این دسته",
+    storedItems: "کالاهای موجود در این انبار",
+    totalUnits: "مجموع واحدها",
+    skuCount: "تعداد اقلام",
+    storageCondition: "شرایط نگهداری",
   },
   en: {
     appName: "Fryto",
@@ -360,6 +386,32 @@ export const messages = {
     totalStock: "Total stock",
     stockByLocation: "Stock by location",
     noStockInLocation: "No items are stored here",
+    delete: "Delete",
+    permanentDelete: "Permanent delete",
+    inactive: "Inactive",
+    allStatuses: "All statuses",
+    activeOnly: "Active only",
+    inactiveOnly: "Inactive only",
+    deactivateConfirmTitle: "Deactivate entity",
+    deactivateConfirmBody:
+      "Are you sure you want to deactivate this entry? It will be hidden from new operations.",
+    deleteConfirmTitle: "Permanently delete",
+    deleteConfirmBody:
+      "Are you sure you want to permanently delete this entry? This action cannot be undone.",
+    cannotDeleteTitle: "Cannot delete",
+    cannotDeleteItemWithTransactions:
+      "This item has existing stock or movement records. Deactivate it instead to keep ledger history intact.",
+    cannotDeleteCategoryWithItems:
+      "This category has items assigned to it. Reassign or remove items before deleting.",
+    cannotDeleteLocationWithStock:
+      "This location contains stored inventory. Transfer all stock before deleting.",
+    cannotDeleteReasonWithMovements:
+      "This reason is referenced in past transactions and cannot be deleted.",
+    itemsInCategory: "Items in category",
+    storedItems: "Stored items in location",
+    totalUnits: "Total units",
+    skuCount: "SKU count",
+    storageCondition: "Storage condition",
   },
 } as const;
 
