@@ -1114,7 +1114,7 @@ function ActivityPage({
   return (
     <div className="page">
       <PageTitle
-        title={t("activity")}
+        title={t("history")}
         subtitle={`${formatNumber(inPeriod.length, locale)} ${t("transactions")}`}
         leading={
           <IconButton
