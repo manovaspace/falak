@@ -163,14 +163,16 @@ export default function AppShell({
             <Icon name="home" />
             <span>{t("home")}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setPage("inventory")}
-            className={navButtonClass(page === "inventory")}
-          >
-            <Icon name="box" />
-            <span>{t("balance")}</span>
-          </button>
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => setPage("inventory")}
+              className={navButtonClass(page === "inventory")}
+            >
+              <Icon name="box" />
+              <span>{t("balance")}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPage("activity")}
@@ -194,14 +196,16 @@ export default function AppShell({
             <Icon name="plus" />
             <span>{t("operations")}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onAction("adjust")}
-            className={navButtonClass(false)}
-          >
-            <Icon name="adjust" />
-            <span>{t("adjustNav")}</span>
-          </button>
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => onAction("adjust")}
+              className={navButtonClass(false)}
+            >
+              <Icon name="adjust" />
+              <span>{t("adjustNav")}</span>
+            </button>
+          )}
         </div>
 
         {/* Management Section */}
@@ -209,15 +213,17 @@ export default function AppShell({
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             {locale === "fa" ? "مدیریت" : "Management"}
           </div>
-          <button
-            type="button"
-            onClick={() => setPage("reports")}
-            className={navButtonClass(page === "reports")}
-          >
-            <Icon name="chart" />
-            <span>{t("reports")}</span>
-          </button>
-          {user.role === "admin" && (
+          {(user.role === "admin" || user.role === "system_admin") && (
+            <button
+              type="button"
+              onClick={() => setPage("reports")}
+              className={navButtonClass(page === "reports")}
+            >
+              <Icon name="chart" />
+              <span>{t("reports")}</span>
+            </button>
+          )}
+          {(user.role === "admin" || user.role === "system_admin") && (
             <>
               <button
                 type="button"
@@ -304,6 +310,7 @@ export default function AppShell({
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
             onOpenAdjust={() => onAction("adjust")}
+            user={user}
           />
         </div>
       </div>

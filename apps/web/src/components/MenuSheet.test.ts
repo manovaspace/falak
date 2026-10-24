@@ -33,11 +33,25 @@ describe("MenuSheet navigation items", () => {
     }
   });
 
-  it("only includes profile and settings for non-admin users", () => {
+  it("only includes profile and settings for non-admin users (staff and supervisor)", () => {
     const staffEntries = getMenuEntries("staff");
     assert.deepEqual(
       staffEntries.map((e) => e.target),
-      ["profile", "reports", "settings"],
+      ["profile", "settings"],
+    );
+
+    const supervisorEntries = getMenuEntries("supervisor");
+    assert.deepEqual(
+      supervisorEntries.map((e) => e.target),
+      ["profile", "settings"],
+    );
+  });
+
+  it("includes reports, catalog, and team for system_admin users", () => {
+    const sysAdminEntries = getMenuEntries("system_admin");
+    assert.deepEqual(
+      sysAdminEntries.map((e) => e.target),
+      ["profile", "reports", "catalog", "team", "settings"],
     );
   });
 });

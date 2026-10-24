@@ -133,6 +133,32 @@ function FrytoApp() {
     (candidate) => candidate.id === sessionId && candidate.active,
   );
 
+  // Sync default user filter in activity view based on role
+  const currentUserId = user?.id;
+  const currentUserRole = user?.role;
+  useEffect(() => {
+    if (!currentUserId || !currentUserRole) return;
+    if (currentUserRole === "staff" || currentUserRole === "supervisor") {
+      setActivityFilter((prev) => ({
+        ...prev,
+        userId: currentUserId,
+      }));
+    } else {
+      setActivityFilter((prev) => ({
+        ...prev,
+        userId: ALL_FILTER_VALUE,
+      }));
+    }
+  }, [currentUserId, currentUserRole]);
+
+  const handleActivityFilterChange = (nextFilter: ActivityFilter) => {
+    if (user?.role === "staff") {
+      setActivityFilter({ ...nextFilter, userId: user.id });
+    } else {
+      setActivityFilter(nextFilter);
+    }
+  };
+
   const login = (phone: string, pin: string) => {
     const match = data.store.users.find(
       (candidate) =>
@@ -145,6 +171,22 @@ function FrytoApp() {
   };
 
   const navigate = (next: Page, filter: InventoryFilter = "all") => {
+    if (
+      user?.role === "staff" &&
+      (next === "inventory" || (next as string) === "adjust")
+    ) {
+      setPage("home");
+      return;
+    }
+    if (
+      user &&
+      (next === "reports" || next === "catalog" || next === "team") &&
+      user.role !== "admin" &&
+      user.role !== "system_admin"
+    ) {
+      setPage("home");
+      return;
+    }
     setSelectedTransactionId(null);
     setInventoryFilter(filter);
     if (next === "inventory") setInventoryVisit((visit) => visit + 1);
@@ -157,10 +199,21 @@ function FrytoApp() {
     navigate("home");
   };
 
+  const handleAction = (action: ActionType) => {
+    if (user?.role === "staff" && action === "adjust") {
+      return;
+    }
+    setActiveAction(action);
+  };
+
   if (!mounted) return null;
   if (!user) return <LoginPage onLogin={login} />;
 
   if (activeAction) {
+    if (activeAction === "adjust" && user.role === "staff") {
+      setActiveAction(null);
+      return null;
+    }
     return activeAction === "adjust" ? (
       <AdjustWizard
         store={data.store}
@@ -186,7 +239,7 @@ function FrytoApp() {
       user={user}
       store={data.store}
       onOpenInventory={(filter) => navigate("inventory", filter)}
-      onAction={setActiveAction}
+      onAction={handleAction}
     >
       {selectedTransaction ? (
         <TransactionPage
@@ -200,12 +253,12 @@ function FrytoApp() {
             <HomePage
               store={data.store}
               user={user}
-              onAction={setActiveAction}
+              onAction={handleAction}
               onViewActivity={() => navigate("activity")}
               onOpenTransaction={setSelectedTransactionId}
             />
           )}
-          {page === "inventory" && (
+          {page === "inventory" && user.role !== "staff" && (
             <InventoryPage
               key={inventoryVisit}
               store={data.store}
@@ -218,33 +271,41 @@ function FrytoApp() {
             <ActivityPage
               store={data.store}
               filter={activityFilter}
-              onFilterChange={setActivityFilter}
+              onFilterChange={handleActivityFilterChange}
               dateRange={activityDateRange}
               onDateRangeChange={setActivityDateRange}
               onBack={() => navigate("home")}
-              onNavigateReports={() => navigate("reports")}
+              onNavigateReports={
+                user.role === "admin" || user.role === "system_admin"
+                  ? () => navigate("reports")
+                  : undefined
+              }
               onOpenTransaction={setSelectedTransactionId}
-            />
-          )}
-          {page === "reports" && (
-            <ReportsPage
-              store={data.store}
-              onBack={() => navigate("activity")}
-              onOpenTransaction={setSelectedTransactionId}
-            />
-          )}
-          {page === "settings" && <SettingsPage />}
-          {page === "catalog" && user.role === "admin" && (
-            <CatalogPage store={data.store} update={data.update} />
-          )}
-          {page === "team" && user.role === "admin" && (
-            <TeamPage
-              store={data.store}
-              update={data.update}
               user={user}
-              onOpenTransaction={setSelectedTransactionId}
             />
           )}
+          {page === "reports" &&
+            (user.role === "admin" || user.role === "system_admin") && (
+              <ReportsPage
+                store={data.store}
+                onBack={() => navigate("activity")}
+                onOpenTransaction={setSelectedTransactionId}
+              />
+            )}
+          {page === "settings" && <SettingsPage />}
+          {page === "catalog" &&
+            (user.role === "admin" || user.role === "system_admin") && (
+              <CatalogPage store={data.store} update={data.update} />
+            )}
+          {page === "team" &&
+            (user.role === "admin" || user.role === "system_admin") && (
+              <TeamPage
+                store={data.store}
+                update={data.update}
+                user={user}
+                onOpenTransaction={setSelectedTransactionId}
+              />
+            )}
           {page === "profile" && (
             <ProfilePage
               user={user}
@@ -319,7 +380,7 @@ function HomePage({
         })}
       </section>
       <section className="section-block">
-        {user.role === "admin" && (
+        {user.role !== "staff" && (
           <button
             type="button"
             className="adjust-strip"
@@ -421,6 +482,7 @@ function ActivityPage({
   onBack,
   onNavigateReports,
   onOpenTransaction,
+  user,
 }: {
   store: Store;
   filter: ActivityFilter;
@@ -430,10 +492,18 @@ function ActivityPage({
   onBack: () => void;
   onNavigateReports?: () => void;
   onOpenTransaction: (id: string) => void;
+  user: User;
 }) {
   const { locale, t } = useI18n();
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
+
+  const isStaff = user.role === "staff";
+  const effectiveUserId = isStaff ? user.id : filter.userId;
+  const effectiveFilter: ActivityFilter = {
+    ...filter,
+    userId: effectiveUserId,
+  };
 
   const handleFromChange = (newFrom: string) => {
     const updated = updateDateRangeFrom(dateRange, newFrom);
@@ -453,12 +523,22 @@ function ActivityPage({
   };
 
   const handleFilterPatch = (patch: Partial<ActivityFilter>) => {
-    onFilterChange({ ...filter, ...patch });
+    if (isStaff && "userId" in patch) {
+      delete patch.userId;
+    }
+    onFilterChange({ ...effectiveFilter, ...patch });
     setPage(1);
   };
 
   const handleResetAll = () => {
-    onFilterChange(defaultActivityFilter);
+    const defaultUserId =
+      user.role === "staff" || user.role === "supervisor"
+        ? user.id
+        : ALL_FILTER_VALUE;
+    onFilterChange({
+      ...defaultActivityFilter,
+      userId: defaultUserId,
+    });
     onDateRangeChange({ from: "", to: undefined });
     setPage(1);
   };
@@ -466,7 +546,7 @@ function ActivityPage({
   // 1. Filter by ActivityFilter (type, itemId, userId, categoryId)
   const matchedTransactions = filterTransactions(
     store.transactions,
-    filter,
+    effectiveFilter,
     store,
   );
 
@@ -506,8 +586,8 @@ function ActivityPage({
       : null;
 
   const selectedUser =
-    filter.userId !== ALL_FILTER_VALUE
-      ? store.users.find((user) => user.id === filter.userId)
+    effectiveFilter.userId !== ALL_FILTER_VALUE
+      ? store.users.find((u) => u.id === effectiveFilter.userId)
       : null;
 
   const selectedCategory =
@@ -518,7 +598,7 @@ function ActivityPage({
   const hasActiveFilters =
     filter.type !== ALL_FILTER_VALUE ||
     filter.itemId !== ALL_FILTER_VALUE ||
-    filter.userId !== ALL_FILTER_VALUE ||
+    (!isStaff && effectiveFilter.userId !== ALL_FILTER_VALUE) ||
     Boolean(filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE) ||
     Boolean(dateRange.from && dateRange.from.trim() !== "");
 
@@ -599,11 +679,14 @@ function ActivityPage({
     });
   }
 
-  if (selectedUser) {
+  if (selectedUser && !isStaff) {
     filterChips.push({
       key: "user",
       label: `${t("filterByUser")}: ${localized(selectedUser, locale)}`,
-      onRemove: () => handleFilterPatch({ userId: ALL_FILTER_VALUE }),
+      onRemove: () =>
+        handleFilterPatch({
+          userId: user.role === "supervisor" ? user.id : ALL_FILTER_VALUE,
+        }),
     });
   }
 
@@ -623,16 +706,17 @@ function ActivityPage({
         description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
         primaryAction={
           <div className="flex items-center gap-1.5">
-            {onNavigateReports && (
-              <Button
-                variant="secondary"
-                className="h-7.5 px-2.5 text-xs"
-                icon="chart"
-                onClick={onNavigateReports}
-              >
-                {t("reports")}
-              </Button>
-            )}
+            {onNavigateReports &&
+              (user.role === "admin" || user.role === "system_admin") && (
+                <Button
+                  variant="secondary"
+                  className="h-7.5 px-2.5 text-xs"
+                  icon="chart"
+                  onClick={onNavigateReports}
+                >
+                  {t("reports")}
+                </Button>
+              )}
             <IconButton
               className="page-back size-8"
               icon="back"
@@ -771,34 +855,36 @@ function ActivityPage({
             </div>
 
             {/* 4. Operator Dropdown */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto">
-              <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                {t("operator")}
-              </Label>
-              <Select
-                value={filter.userId}
-                onValueChange={(val: string) =>
-                  handleFilterPatch({ userId: val })
-                }
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
+            {!isStaff && (
+              <div className="flex flex-col gap-1 w-full sm:w-auto">
+                <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
+                  {t("operator")}
+                </Label>
+                <Select
+                  value={effectiveFilter.userId}
+                  onValueChange={(val: string) =>
+                    handleFilterPatch({ userId: val })
+                  }
                 >
-                  <SelectValue placeholder={t("filterByUser")} />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                  <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
-                    {locale === "fa" ? "همه کاربران" : "All users"}
-                  </SelectItem>
-                  {store.users.map((u) => (
-                    <SelectItem key={u.id} value={u.id} className="text-xs">
-                      {localized(u, locale)}
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
+                  >
+                    <SelectValue placeholder={t("filterByUser")} />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                    <SelectItem value={ALL_FILTER_VALUE} className="text-xs">
+                      {locale === "fa" ? "همه کاربران" : "All users"}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                    {store.users.map((u) => (
+                      <SelectItem key={u.id} value={u.id} className="text-xs">
+                        {localized(u, locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* 5. DatePickers (From & To) */}
             <div className="flex flex-col gap-1 w-full sm:w-auto">
@@ -1258,7 +1344,9 @@ function TeamPage({
               </span>
               <span>
                 <strong>{localized(entry, locale)}</strong>
-                <small dir="ltr">{localizeDigits(entry.phone)}</small>
+                <small dir="ltr">
+                  {t(entry.role)} · {localizeDigits(entry.phone)}
+                </small>
               </span>
               <Badge tone={entry.active ? "success" : "neutral"}>
                 {entry.active ? t("active") : "—"}
@@ -1293,24 +1381,56 @@ function UserDetailPanel({
   const [error, setError] = useState("");
 
   const isSelf = target.id === currentUser.id;
-  const isLastActiveAdmin =
-    target.role === "admin" &&
+  const isCurrentAdmin = currentUser.role === "admin";
+  const isCurrentSystemAdmin = currentUser.role === "system_admin";
+
+  const isAdminBlocked =
+    isCurrentAdmin &&
+    (target.role === "admin" || target.role === "system_admin");
+
+  const activeSystemAdmins = store.users.filter(
+    (entry) => entry.role === "system_admin" && entry.active,
+  );
+  const isLastActiveSystemAdmin =
+    target.role === "system_admin" &&
     target.active &&
-    store.users.filter((entry) => entry.role === "admin" && entry.active)
-      .length <= 1;
-  const locked = isSelf || isLastActiveAdmin;
-  const lockNote = isSelf
-    ? t("ownAccountLocked")
-    : isLastActiveAdmin
-      ? t("lastAdminLocked")
-      : null;
+    activeSystemAdmins.length <= 1;
+
+  const roleSelectDisabled = isAdminBlocked || isLastActiveSystemAdmin;
+
+  const availableRoles: User["role"][] = isCurrentSystemAdmin
+    ? ["system_admin", "admin", "supervisor", "staff"]
+    : target.role === "admin" || target.role === "system_admin"
+      ? [target.role]
+      : ["supervisor", "staff"];
+
+  const phoneDisabled = isAdminBlocked;
+
+  const toggleActiveDisabled =
+    isAdminBlocked || isSelf || isLastActiveSystemAdmin;
+
   const phoneChanged = phone !== target.phone;
   const roleChanged = role !== target.role;
+  const saveDisabled = isAdminBlocked || (!phoneChanged && !roleChanged);
+
+  const lockNote = isAdminBlocked
+    ? t("adminCannotEditAdmins")
+    : isLastActiveSystemAdmin
+      ? t("lastSystemAdminLocked")
+      : isSelf
+        ? t("ownAccountLocked")
+        : null;
+
   const recentTransactions = store.transactions
     .filter((transaction) => transaction.userId === target.id)
     .slice(0, 5);
 
   const save = () => {
+    if (isAdminBlocked) return;
+    if (isLastActiveSystemAdmin && role !== "system_admin") {
+      setError(t("lastSystemAdminLocked"));
+      return;
+    }
     if (!/^09\d{9}$/.test(phone)) {
       setError(t("invalidPhone"));
       return;
@@ -1350,18 +1470,17 @@ function UserDetailPanel({
           <Select
             value={role}
             onValueChange={(val: string) => setRole(val as User["role"])}
-            disabled={locked}
+            disabled={roleSelectDisabled}
           >
             <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
-              <SelectItem value="staff" className="text-sm">
-                {t("staff")}
-              </SelectItem>
-              <SelectItem value="admin" className="text-sm">
-                {t("admin")}
-              </SelectItem>
+              {availableRoles.map((r) => (
+                <SelectItem key={r} value={r} className="text-sm">
+                  {t(r)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -1369,28 +1488,26 @@ function UserDetailPanel({
           label={t("phone")}
           value={phone}
           error={error}
+          disabled={phoneDisabled}
           onChange={(val) => {
             setPhone(val);
             setError("");
           }}
         />
         {lockNote && <p className="settings-note">{lockNote}</p>}
-        <Button
-          className="button--wide"
-          disabled={!phoneChanged && !roleChanged}
-          onClick={save}
-        >
+        <Button className="button--wide" disabled={saveDisabled} onClick={save}>
           {t("save")}
         </Button>
         <Button
           variant="secondary"
           className="button--wide"
-          disabled={locked}
-          onClick={() =>
+          disabled={toggleActiveDisabled}
+          onClick={() => {
+            if (toggleActiveDisabled) return;
             update((current) =>
               updateUser(current, target.id, { active: !target.active }),
-            )
-          }
+            );
+          }}
         >
           {target.active ? t("deactivate") : t("activate")}
         </Button>

@@ -1,0 +1,540 @@
+package inventory
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+)
+
+type Store struct{ db *sql.DB }
+
+func NewStoreFromDB(db *sql.DB) *Store { return &Store{db: db} }
+
+// Each collection has its own supported filter fields.
+type CategoryFilters struct{ IsActive *bool }
+type LocationFilters struct{ IsActive *bool }
+type ItemFilters struct {
+	Q          string
+	CategoryID *uuid.UUID
+	IsActive   *bool
+}
+type LocationSettingsFilters struct {
+	ItemID     *uuid.UUID
+	LocationID *uuid.UUID
+}
+type BalanceFilters struct {
+	Q          string
+	ItemID     *uuid.UUID
+	LocationID *uuid.UUID
+	Status     string
+}
+type MovementFilters struct {
+	Q            string
+	ItemID       *uuid.UUID
+	MovementType string
+	From         *time.Time
+	To           *time.Time
+	OperatorID   string
+}
+
+// MovementOperation is one displayed audit operation. Transfers retain their
+// outgoing ledger row and resolve the destination from the paired incoming row.
+type MovementOperation struct {
+	models.StockMovement
+	ToLocationID *uuid.UUID `json:"to_location_id,omitempty"`
+}
+
+type DashboardSummary struct {
+	ActiveItems      int                 `json:"active_items"`
+	ActiveLocations  int                 `json:"active_locations"`
+	CriticalStock    int                 `json:"critical_stock"`
+	ApproachingStock int                 `json:"approaching_stock"`
+	MovementTotal    int                 `json:"movement_total"`
+	RecentMovements  []MovementOperation `json:"recent_movements"`
+}
+
+// inventoryBalancesCTE and stock severity predicates are shared by paged
+// balance reads and dashboard counts so alert totals match the Alerts screen.
+const inventoryBalancesCTE = `WITH balances AS (
+	SELECT i.id AS item_id, l.id AS location_id, i.sku, l.path,
+	       i.name_fa AS item_name_fa, i.name_en AS item_name_en, i.unit,
+	       COALESCE(ils.min_threshold, i.min_threshold) AS min_threshold,
+	       COALESCE(ils.warn_threshold, i.warn_threshold) AS warn_threshold,
+	       COALESCE(ils.target_stock, i.target_stock) AS target_stock,
+	       COALESCE(SUM(sm.quantity), 0)::float8 AS current_stock,
+	       CASE
+	         WHEN COALESCE(SUM(sm.quantity), 0) < 0 THEN 'NEGATIVE_STOCK'
+	         WHEN COALESCE(SUM(sm.quantity), 0) = 0 THEN 'OUT_OF_STOCK'
+	         WHEN COALESCE(SUM(sm.quantity), 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
+	         ELSE 'NORMAL'
+	       END AS stock_status,
+	       MAX(sm.created_at) AS last_movement_at
+	FROM items i CROSS JOIN locations l
+	LEFT JOIN item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id
+	LEFT JOIN stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id
+	WHERE i.is_active AND l.is_active
+	  AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
+	  AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)
+	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
+	         i.min_threshold, i.warn_threshold, i.target_stock,
+	         ils.min_threshold, ils.warn_threshold, ils.target_stock
+)`
+
+const criticalStockPredicate = `current_stock <= min_threshold`
+const approachingStockPredicate = `current_stock > min_threshold AND warn_threshold IS NOT NULL AND current_stock <= warn_threshold`
+
+// pageRows shares the fixed FROM/WHERE clause between count and row queries.
+// SQL fragments come only from module constants; request values are bound args.
+func (s *Store) pageRows(ctx context.Context, page pagination.Params, selection, source, order string, args ...any) (*sql.Rows, int, error) {
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+source, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	query := selection + source + order + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	args = append(args, page.PageSize, page.Offset())
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	return rows, total, err
+}
+
+func searchPattern(q string) string {
+	if q == "" {
+		return ""
+	}
+	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
+}
+
+func (s *Store) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
+	const source = ` FROM categories WHERE ($1::boolean IS NULL OR is_active=$1)`
+	rows, total, err := s.pageRows(ctx, page, `
+		SELECT id, parent_id, slug, name_fa, name_en, icon, sort_order,
+		       path::text, depth, is_active, created_at`, source, ` ORDER BY path, sort_order, id`, filter.IsActive)
+	if err != nil {
+		return pagination.Result[models.Category]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.Category, 0)
+	for rows.Next() {
+		var item models.Category
+		if err := rows.Scan(&item.ID, &item.ParentID, &item.Slug, &item.NameFA, &item.NameEN, &item.Icon, &item.SortOrder, &item.Path, &item.Depth, &item.IsActive, &item.CreatedAt); err != nil {
+			return pagination.Result[models.Category]{}, err
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.Category]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+func (s *Store) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
+	const source = ` FROM locations WHERE ($1::boolean IS NULL OR is_active=$1)`
+	rows, total, err := s.pageRows(ctx, page, `
+		SELECT id, parent_id, code, name_fa, name_en, type, path::text, is_active,
+		       is_facility, zone_slug, class_slug, storage_capability, nlevel(path)-1,
+		       created_at, updated_at`, source, ` ORDER BY path, id`, filter.IsActive)
+	if err != nil {
+		return pagination.Result[models.Location]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.Location, 0)
+	for rows.Next() {
+		var item models.Location
+		if err := rows.Scan(&item.ID, &item.ParentID, &item.Code, &item.NameFA, &item.NameEN, &item.Type, &item.Path, &item.IsActive, &item.IsFacility, &item.ZoneSlug, &item.ClassSlug, &item.StorageCapability, &item.Depth, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			return pagination.Result[models.Location]{}, err
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.Location]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+func (s *Store) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (pagination.Result[models.Item], error) {
+	const source = ` FROM items i JOIN categories c ON c.id=i.category_id
+		WHERE ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR c.name_fa ILIKE $1 OR c.name_en ILIKE $1)
+		AND ($2::uuid IS NULL OR i.category_id=$2) AND ($3::boolean IS NULL OR i.is_active=$3)`
+	rows, total, err := s.pageRows(ctx, page, `
+		SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
+		       i.min_threshold, i.warn_threshold, i.target_stock, i.storage_requirement,
+		       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`, source, ` ORDER BY i.sku, i.id`, searchPattern(filter.Q), filter.CategoryID, filter.IsActive)
+	if err != nil {
+		return pagination.Result[models.Item]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.Item, 0)
+	for rows.Next() {
+		var item models.Item
+		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			return pagination.Result[models.Item]{}, err
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.Item]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+func (s *Store) GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error) {
+	const source = ` FROM item_location_settings WHERE ($1::uuid IS NULL OR item_id=$1) AND ($2::uuid IS NULL OR location_id=$2)`
+	rows, total, err := s.pageRows(ctx, page, `
+		SELECT id, item_id, location_id, min_threshold, warn_threshold, target_stock,
+		       created_at, updated_at`, source, ` ORDER BY item_id, location_id, id`, filter.ItemID, filter.LocationID)
+	if err != nil {
+		return pagination.Result[models.ItemLocationSettings]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.ItemLocationSettings, 0)
+	for rows.Next() {
+		var item models.ItemLocationSettings
+		if err := rows.Scan(&item.ID, &item.ItemID, &item.LocationID, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			return pagination.Result[models.ItemLocationSettings]{}, err
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.ItemLocationSettings]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+func (s *Store) GetInventoryBalances(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error) {
+	if filter.Status == "" {
+		return s.getInventoryBalancesPage(ctx, page, filter)
+	}
+	const severity = `($4::text = '' OR
+		($4 = 'critical' AND ` + criticalStockPredicate + `) OR
+		($4 = 'approaching' AND ` + approachingStockPredicate + `) OR
+		($4 = 'ok' AND current_stock > min_threshold AND (warn_threshold IS NULL OR current_stock > warn_threshold)) OR
+		($4 = 'alert' AND (` + criticalStockPredicate + ` OR ` + approachingStockPredicate + `)))`
+	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.Status}
+	var total int
+	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT COUNT(*) FROM balances WHERE `+severity, args...).Scan(&total); err != nil {
+		return pagination.Result[models.InventoryBalance]{}, err
+	}
+	query := inventoryBalancesCTE + ` SELECT item_id, location_id, item_name_fa, item_name_en, unit,
+		min_threshold, warn_threshold, target_stock, current_stock, stock_status, last_movement_at
+		FROM balances WHERE ` + severity + `
+		ORDER BY sku, path, item_id, location_id LIMIT $5 OFFSET $6`
+	args = append(args, page.PageSize, page.Offset())
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return pagination.Result[models.InventoryBalance]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.InventoryBalance, 0)
+	for rows.Next() {
+		var item models.InventoryBalance
+		var lastAt sql.NullTime
+		if err := rows.Scan(&item.ItemID, &item.LocationID, &item.ItemNameFA, &item.ItemNameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.CurrentStock, &item.StockStatus, &lastAt); err != nil {
+			return pagination.Result[models.InventoryBalance]{}, err
+		}
+		if lastAt.Valid {
+			item.LastMovementAt = &lastAt.Time
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.InventoryBalance]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+func (s *Store) GetDashboardSummary(ctx context.Context, recentLimit int) (DashboardSummary, error) {
+	var summary DashboardSummary
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT
+		  (SELECT COUNT(*) FROM items WHERE is_active),
+		  (SELECT COUNT(*) FROM locations WHERE is_active),
+		  (SELECT COUNT(*) FROM stock_movements WHERE movement_type <> 'TRANSFER_IN')`).Scan(
+		&summary.ActiveItems, &summary.ActiveLocations, &summary.MovementTotal,
+	); err != nil {
+		return DashboardSummary{}, err
+	}
+	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
+		COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
+		COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
+		FROM balances`, "", nil, nil).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
+		return DashboardSummary{}, err
+	}
+	recent, err := s.GetRecentMovements(ctx, recentLimit)
+	if err != nil {
+		return DashboardSummary{}, err
+	}
+	summary.RecentMovements = recent
+	return summary, nil
+}
+
+func (s *Store) getInventoryBalancesPage(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error) {
+	const pairs = ` FROM items i CROSS JOIN locations l WHERE i.is_active AND l.is_active
+		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
+		AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)`
+	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID}
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+pairs, args...).Scan(&total); err != nil {
+		return pagination.Result[models.InventoryBalance]{}, err
+	}
+	query := `WITH selected_pairs AS (SELECT i.id AS item_id,l.id AS location_id` + pairs + `
+		ORDER BY i.sku,l.path,i.id,l.id LIMIT $4 OFFSET $5)
+		SELECT i.id, l.id, i.name_fa, i.name_en, i.unit,
+		       COALESCE(ils.min_threshold, i.min_threshold),
+		       COALESCE(ils.warn_threshold, i.warn_threshold),
+		       COALESCE(ils.target_stock, i.target_stock),
+		       COALESCE(SUM(sm.quantity), 0)::float8,
+		       CASE
+		         WHEN COALESCE(SUM(sm.quantity), 0) < 0 THEN 'NEGATIVE_STOCK'
+		         WHEN COALESCE(SUM(sm.quantity), 0) = 0 THEN 'OUT_OF_STOCK'
+		         WHEN COALESCE(SUM(sm.quantity), 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
+		         ELSE 'NORMAL'
+		       END,
+		       MAX(sm.created_at)
+		FROM selected_pairs p JOIN items i ON i.id=p.item_id JOIN locations l ON l.id=p.location_id
+		LEFT JOIN item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id
+		LEFT JOIN stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id
+		GROUP BY i.id, l.id, i.name_fa, i.name_en, i.unit, i.min_threshold,
+		         i.warn_threshold, i.target_stock, ils.min_threshold,
+		         ils.warn_threshold, ils.target_stock
+		ORDER BY i.sku, l.path, i.id, l.id`
+	args = append(args, page.PageSize, page.Offset())
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return pagination.Result[models.InventoryBalance]{}, err
+	}
+	defer rows.Close()
+	list := make([]models.InventoryBalance, 0)
+	for rows.Next() {
+		var item models.InventoryBalance
+		var lastAt sql.NullTime
+		if err := rows.Scan(&item.ItemID, &item.LocationID, &item.ItemNameFA, &item.ItemNameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.CurrentStock, &item.StockStatus, &lastAt); err != nil {
+			return pagination.Result[models.InventoryBalance]{}, err
+		}
+		if lastAt.Valid {
+			item.LastMovementAt = &lastAt.Time
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[models.InventoryBalance]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
+		WHERE sm.movement_type <> 'TRANSFER_IN'
+		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1)
+		AND ($2::uuid IS NULL OR sm.item_id=$2)
+		AND ($3::text = '' OR ($3='intake' AND sm.movement_type='INBOUND')
+		OR ($3='transfer' AND sm.movement_type='TRANSFER_OUT')
+		OR ($3='usage' AND sm.movement_type IN ('OUTBOUND','CONSUME'))
+		OR ($3='waste' AND sm.movement_type='WASTE')
+		OR ($3='adjust' AND sm.movement_type='ADJUSTMENT'))
+		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
+		AND ($6::text = '' OR sm.operator_id=$6)`
+
+// The scalar destination lookup keeps a transfer as one logical operation and
+// resolves its paired incoming row independently of filters and page bounds.
+const movementSelection = `
+		SELECT sm.id, sm.item_id, sm.location_id, sm.movement_type, sm.quantity::float8,
+		       sm.reference_id, sm.batch_id, sm.operator_id, sm.operator_name, sm.notes, sm.reason_code, sm.created_at,
+		       CASE WHEN sm.movement_type='TRANSFER_OUT' THEN (
+		         SELECT incoming.location_id FROM stock_movements incoming
+		         WHERE incoming.movement_type='TRANSFER_IN' AND incoming.item_id=sm.item_id
+		         AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		           OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))
+		         ORDER BY incoming.created_at,incoming.id LIMIT 1
+		       ) END AS to_location_id`
+
+const movementOrder = ` ORDER BY sm.created_at DESC, sm.id DESC`
+
+func movementFilterArgs(filter MovementFilters) []any {
+	return []any{searchPattern(filter.Q), filter.ItemID, filter.MovementType, filter.From, filter.To, filter.OperatorID}
+}
+
+func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
+	defer rows.Close()
+	list := make([]MovementOperation, 0)
+	for rows.Next() {
+		var item MovementOperation
+		if err := rows.Scan(&item.ID, &item.ItemID, &item.LocationID, &item.MovementType, &item.Quantity, &item.ReferenceID, &item.BatchID, &item.OperatorID, &item.OperatorName, &item.Notes, &item.ReasonCode, &item.CreatedAt, &item.ToLocationID); err != nil {
+			return nil, err
+		}
+		list = append(list, item)
+	}
+	return list, rows.Err()
+}
+
+func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (pagination.Result[MovementOperation], error) {
+	rows, total, err := s.pageRows(ctx, page, movementSelection, movementSource, movementOrder, movementFilterArgs(filter)...)
+	if err != nil {
+		return pagination.Result[MovementOperation]{}, err
+	}
+	list, err := scanMovementRows(rows)
+	if err != nil {
+		return pagination.Result[MovementOperation]{}, err
+	}
+	return pagination.Result[MovementOperation]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, nil
+}
+
+func (s *Store) GetRecentMovements(ctx context.Context, limit int) ([]MovementOperation, error) {
+	page := pagination.Params{Page: 1, PageSize: limit}
+	query := movementSelection + movementSource + movementOrder + ` LIMIT $6 OFFSET $7`
+	args := append(movementFilterArgs(MovementFilters{}), page.PageSize, page.Offset())
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanMovementRows(rows)
+}
+
+// SeedDemoData inserts the optional development catalog without resetting data.
+func (s *Store) SeedDemoData(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO items (id, category_id, sku, name_fa, name_en, unit, min_threshold, target_stock, storage_requirement)
+		VALUES
+		('b1111111-1111-1111-1111-111111111111','11111111-1111-1111-1111-111111111111','RAW-CHK-01','فیله مرغ مرینیت شده','Marinated Chicken Breast','kg',10,50,'fridge'),
+		('b2222222-2222-2222-2222-222222222222','22222222-2222-2222-2222-222222222222','PRD-POT-01','سیب‌زمینی تازه بلژیکی','Belgian Fresh Potatoes','kg',20,100,'ambient'),
+		('b3333333-3333-3333-3333-333333333333','33333333-3333-3333-3333-333333333333','SAU-FRY-01','سس مخصوص فرایتو','Special Fryto Sauce','kg',4,20,'fridge'),
+		('b4444444-4444-4444-4444-444444444444','44444444-4444-4444-4444-444444444444','PKG-BOX-L','جعبه سیب‌زمینی بزرگ','Large Fry Box','each',100,500,'ambient'),
+		('b5555555-5555-5555-5555-555555555555','55555555-5555-5555-5555-555555555555','BEV-COL-01','نوشابه قوطی کوکاکولا','Coca-Cola Can','pack',15,60,'ambient')
+		ON CONFLICT (sku) DO NOTHING`)
+	if err != nil {
+		return fmt.Errorf("seed demo inventory: %w", err)
+	}
+	return nil
+}
+
+func nowUTC() time.Time { return time.Now().UTC() }
+
+func newID() uuid.UUID { return uuid.New() }
+
+// recordMovementBatch owns the transaction: reserve or replay the idempotency
+// key, run the application under locks, append the complete ledger, then commit.
+func (s *Store) recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error) {
+	batchID := uuid.New()
+	createdAt := nowUTC()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	defer tx.Rollback()
+	insertedID := uuid.Nil
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at)
+		VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt).Scan(&insertedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		_ = tx.Rollback()
+		return s.existingBatch(ctx, request.RequestID, requestHash, subject)
+	}
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+
+	rows, err := prepare(sqlMovementBatchTx{tx: tx})
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+
+	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: make([]models.StockMovement, 0, len(rows))}
+	ref := batchID.String()
+	for _, row := range rows {
+		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity, ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: subject, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
+		_, err := tx.ExecContext(ctx, `INSERT INTO stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, movement.Quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt)
+		if err != nil {
+			return models.MovementBatch{}, err
+		}
+		result.Movements = append(result.Movements, movement)
+	}
+	if err := tx.Commit(); err != nil {
+		return models.MovementBatch{}, err
+	}
+	return result, nil
+}
+
+func (s *Store) existingBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, error) {
+	var result models.MovementBatch
+	var oldHash, oldSubject string
+	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at FROM inventory_movement_batches WHERE request_id=$1`, requestID).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	if oldHash != requestHash || oldSubject != subject {
+		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id,item_id,location_id,movement_type,quantity::float8,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at FROM stock_movements WHERE batch_id=$1 ORDER BY created_at,id`, result.ID)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	defer rows.Close()
+	result.Movements = make([]models.StockMovement, 0)
+	for rows.Next() {
+		var movement models.StockMovement
+		if err := rows.Scan(&movement.ID, &movement.ItemID, &movement.LocationID, &movement.MovementType, &movement.Quantity, &movement.ReferenceID, &movement.BatchID, &movement.OperatorID, &movement.OperatorName, &movement.Notes, &movement.ReasonCode, &movement.CreatedAt); err != nil {
+			return models.MovementBatch{}, err
+		}
+		result.Movements = append(result.Movements, movement)
+	}
+	return result, rows.Err()
+}
+
+type sqlMovementBatchTx struct{ tx *sql.Tx }
+
+func (t sqlMovementBatchTx) lockItems(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if err := lockItems(ctx, t.tx, ids); err != nil {
+		return nil, err
+	}
+	items := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		var requirement string
+		if err := t.tx.QueryRowContext(ctx, `SELECT storage_requirement FROM items i JOIN categories c ON c.id=i.category_id WHERE i.id=$1 AND i.is_active AND c.is_active FOR UPDATE OF i`, id).Scan(&requirement); errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		} else if err != nil {
+			return nil, err
+		}
+		items[id] = requirement
+	}
+	return items, nil
+}
+
+func (t sqlMovementBatchTx) lockLocations(ctx context.Context, ids []uuid.UUID) error {
+	return lockLocations(ctx, t.tx, ids)
+}
+
+func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (float64, error) {
+	var balance float64
+	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0)::float8 FROM stock_movements WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&balance)
+	return balance, err
+}
+
+func (t sqlMovementBatchTx) location(ctx context.Context, locationID uuid.UUID) (movementLocation, error) {
+	var location movementLocation
+	var capability sql.NullString
+	err := t.tx.QueryRowContext(ctx, `SELECT is_active,storage_capability FROM locations WHERE id=$1`, locationID).Scan(&location.active, &capability)
+	if errors.Is(err, sql.ErrNoRows) {
+		return movementLocation{}, ErrNotFound
+	}
+	if err != nil {
+		return movementLocation{}, err
+	}
+	location.capability = capability.String
+	return location, nil
+}
+
+func lockLocations(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
+	for _, id := range ids {
+		var locked uuid.UUID
+		err := tx.QueryRowContext(ctx, `SELECT id FROM locations WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
+	for _, id := range ids {
+		var locked uuid.UUID
+		err := tx.QueryRowContext(ctx, `SELECT id FROM items WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}

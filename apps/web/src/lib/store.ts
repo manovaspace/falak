@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type Role = "admin" | "staff";
+export type Role = "system_admin" | "admin" | "supervisor" | "staff";
 export type ActionType =
   | "receive"
   | "transfer"
@@ -118,11 +118,27 @@ export function addCatalogEntry(store: Store, entry: CatalogEntry): Store {
 const initialStore: Store = {
   users: [
     {
+      id: "u0",
+      name: { fa: "مدیر ارشد سیستم", en: "System Admin" },
+      phone: "09120000000",
+      pin: "1111",
+      role: "system_admin",
+      active: true,
+    },
+    {
       id: "u1",
       name: { fa: "سارا احمدی", en: "Sara Ahmadi" },
       phone: "09120000001",
       pin: "1111",
       role: "admin",
+      active: true,
+    },
+    {
+      id: "u3",
+      name: { fa: "مهدی کریمی", en: "Mehdi Karimi" },
+      phone: "09120000003",
+      pin: "1111",
+      role: "supervisor",
       active: true,
     },
     {

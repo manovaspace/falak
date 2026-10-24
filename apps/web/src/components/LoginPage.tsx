@@ -124,7 +124,15 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full"
+                    className="w-full text-xs"
+                    onClick={() => handleQuickLogin("09120000000", "1111")}
+                  >
+                    {t("loginAsSystemAdmin")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full text-xs"
                     onClick={() => handleQuickLogin("09120000001", "1111")}
                   >
                     {t("loginAsAdmin")}
@@ -132,7 +140,15 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full"
+                    className="w-full text-xs"
+                    onClick={() => handleQuickLogin("09120000003", "1111")}
+                  >
+                    {t("loginAsSupervisor")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full text-xs"
                     onClick={() => handleQuickLogin("09120000002", "1111")}
                   >
                     {t("loginAsStaff")}

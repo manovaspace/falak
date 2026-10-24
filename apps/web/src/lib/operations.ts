@@ -31,7 +31,8 @@ export const quickOperations: ActionType[] = [
 ];
 
 export function operationsForRole(role: Role): ActionType[] {
-  return role === "admin"
-    ? ["receive", "transfer", "consume", "waste", "adjust"]
-    : ["receive", "transfer", "consume", "waste"];
+  if (role === "staff") {
+    return ["receive", "transfer", "consume", "waste"];
+  }
+  return ["receive", "transfer", "consume", "waste", "adjust"];
 }

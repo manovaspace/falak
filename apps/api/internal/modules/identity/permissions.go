@@ -1,0 +1,81 @@
+package identity
+
+import authorization "github.com/manovaspace/orbit-auth/authorization"
+
+const (
+	RoleSystemAdmin = authorization.Role("system_admin")
+	RoleAdmin       = authorization.Role("admin")
+	RoleSupervisor  = authorization.Role("supervisor")
+	RoleStaff       = authorization.Role("staff")
+
+	// Granular permissions
+	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
+	PermInventoryCatalogRead   = authorization.Permission("inventory.catalog.read")
+	PermInventoryWrite         = authorization.Permission("inventory.write")
+	PermInventoryBalanceRead   = authorization.Permission("inventory.balance.read")
+	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
+	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
+	PermMovementsReadAll       = authorization.Permission("movements.read.all")
+	PermReceiptsRead           = authorization.Permission("receipts.read")
+	PermReceiptsWrite          = authorization.Permission("receipts.write")
+	PermReceiptsExport         = authorization.Permission("receipts.export")
+	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
+	PermSystemManage           = authorization.Permission("system.manage")
+	PermReportsRead            = authorization.Permission("reports.read")
+
+	// Legacy aliases
+	PermissionCatalogManage  = PermInventoryCatalogManage
+	PermissionInventoryRead  = PermInventoryCatalogRead
+	PermissionInventoryWrite = PermInventoryWrite
+	PermissionReceiptsRead   = PermReceiptsRead
+	PermissionReceiptsWrite  = PermReceiptsWrite
+	PermissionReceiptsExport = PermReceiptsExport
+	PermissionRolesManage    = PermUsersStaffManage
+)
+
+func NewEvaluator() (*authorization.Evaluator, error) {
+	return authorization.NewEvaluator(authorization.Policy{
+		RoleSystemAdmin: {
+			PermInventoryCatalogManage,
+			PermInventoryCatalogRead,
+			PermInventoryBalanceRead,
+			PermInventoryAdjust,
+			PermInventoryWrite,
+			PermMovementsReadAll,
+			PermMovementsReadOwn,
+			PermReceiptsRead,
+			PermReceiptsWrite,
+			PermReceiptsExport,
+			PermUsersStaffManage,
+			PermUsersAdminsManage,
+			PermSystemManage,
+			PermReportsRead,
+		},
+		RoleAdmin: {
+			PermInventoryCatalogManage,
+			PermInventoryCatalogRead,
+			PermInventoryBalanceRead,
+			PermInventoryAdjust,
+			PermInventoryWrite,
+			PermMovementsReadAll,
+			PermReceiptsRead,
+			PermReceiptsWrite,
+			PermReceiptsExport,
+			PermUsersStaffManage,
+			PermReportsRead,
+		},
+		RoleSupervisor: {
+			PermInventoryCatalogRead,
+			PermInventoryBalanceRead,
+			PermInventoryAdjust,
+			PermInventoryWrite,
+			PermMovementsReadAll,
+		},
+		RoleStaff: {
+			PermInventoryCatalogRead,
+			PermInventoryWrite,
+			PermMovementsReadOwn,
+		},
+	})
+}
