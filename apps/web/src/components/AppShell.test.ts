@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
-import AppShell, { type Page } from "./AppShell";
+import AppShell, { type AppShellProps, type Page } from "./AppShell";
 
 describe("AppShell Component Contract", () => {
+  const filePath = path.resolve(__dirname, "./AppShell.tsx");
+  const fileContent = fs.readFileSync(filePath, "utf-8");
+
   it("exports AppShell function and supports expected Page union", () => {
     assert.equal(typeof AppShell, "function");
 
@@ -10,6 +15,7 @@ describe("AppShell Component Contract", () => {
       "home",
       "inventory",
       "activity",
+      "receipts",
       "settings",
       "profile",
       "catalog",
@@ -17,6 +23,89 @@ describe("AppShell Component Contract", () => {
       "reports",
     ];
 
-    assert.equal(samplePages.length, 8);
+    assert.equal(samplePages.length, 9);
+  });
+
+  it("imports SystemVersion from @orbit/versioning", () => {
+    assert.ok(
+      fileContent.includes("SystemVersion") &&
+        fileContent.includes("@orbit/versioning"),
+      "Must import SystemVersion from @orbit/versioning",
+    );
+  });
+
+  it("declares onLogout optional callback in AppShellProps", () => {
+    assert.ok(
+      /onLogout\?:\s*\(\)\s*=>\s*void/.test(fileContent),
+      "Must declare onLogout?: () => void in AppShellProps",
+    );
+
+    const testProps: Partial<AppShellProps> = {
+      onLogout: () => {},
+    };
+    assert.equal(typeof testProps.onLogout, "function");
+  });
+
+  it("passes onLogout callback to MenuSheet", () => {
+    assert.ok(
+      fileContent.includes("<MenuSheet") &&
+        fileContent.includes("onLogout={onLogout}"),
+      "Must forward onLogout prop to MenuSheet component",
+    );
+  });
+
+  it("renders logout button in NavRail footer with semantic tokens and logout icon", () => {
+    assert.ok(
+      fileContent.includes('<Icon name="logout"'),
+      "NavRail footer must include logout icon",
+    );
+    assert.ok(
+      fileContent.includes('t("logout")'),
+      "NavRail footer must include bilingual t('logout') label",
+    );
+    assert.ok(
+      fileContent.includes("text-destructive"),
+      "Logout button must use text-destructive semantic token",
+    );
+    assert.ok(
+      fileContent.includes("hover:bg-destructive/10"),
+      "Logout button must use hover:bg-destructive/10 semantic token",
+    );
+    assert.ok(
+      fileContent.includes("onClick={onLogout}"),
+      "Logout button must attach onClick={onLogout}",
+    );
+  });
+
+  it("mounts SystemVersion in NavRail footer with rail placement and packageVersion 0.1.0", () => {
+    assert.ok(
+      fileContent.includes("<SystemVersion"),
+      "Must render SystemVersion component in NavRail footer",
+    );
+    assert.ok(
+      fileContent.includes('placement="rail"'),
+      "SystemVersion must have placement='rail'",
+    );
+    assert.ok(
+      fileContent.includes('packageVersion="0.1.0"'),
+      "SystemVersion must specify packageVersion='0.1.0'",
+    );
+    assert.ok(
+      fileContent.includes('locale={locale === "fa" ? "fa-IR" : "en-US"}'),
+      "SystemVersion must map locale to fa-IR or en-US",
+    );
+  });
+
+  it("contains zero raw inline style attributes or hardcoded hex colors", () => {
+    assert.equal(
+      /style\s*=\s*\{\{/.test(fileContent),
+      false,
+      "Must not contain raw inline styles",
+    );
+    assert.equal(
+      /#[0-9a-fA-F]{3,8}\b/.test(fileContent),
+      false,
+      "Must not contain hardcoded hex colors",
+    );
   });
 });

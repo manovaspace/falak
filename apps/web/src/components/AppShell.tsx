@@ -1,13 +1,14 @@
 "use client";
 
 import { NavRail, ShellHeader } from "@manovaspace/ui";
+import { SystemVersion } from "@orbit/versioning";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { useI18n } from "../lib/i18n";
-import { quickOperations } from "../lib/operations";
+import { operationsForRole } from "../lib/operations";
 import {
-  type ActionType,
   type InventoryFilter,
+  type OperationAction,
   type Store,
   stockAlerts,
   type User,
@@ -22,6 +23,7 @@ export type Page =
   | "home"
   | "inventory"
   | "activity"
+  | "receipts"
   | "settings"
   | "profile"
   | "catalog"
@@ -34,7 +36,8 @@ export type AppShellProps = {
   user: User;
   store: Store;
   onOpenInventory: (filter: InventoryFilter) => void;
-  onAction: (action: ActionType) => void;
+  onAction: (action: OperationAction) => void;
+  onLogout?: () => void;
   children: ReactNode;
 };
 
@@ -51,6 +54,7 @@ export default function AppShell({
   store,
   onOpenInventory,
   onAction,
+  onLogout,
   children,
 }: AppShellProps) {
   const { locale, setLocale, t } = useI18n();
@@ -65,7 +69,10 @@ export default function AppShell({
   const alertCount = alerts.out.length + alerts.low.length;
 
   const mainTab: MainTab | null =
-    page === "home" || page === "inventory" || page === "activity"
+    page === "home" ||
+    page === "inventory" ||
+    page === "activity" ||
+    page === "receipts"
       ? page
       : null;
 
@@ -76,17 +83,19 @@ export default function AppShell({
         ? t("balance")
         : page === "activity"
           ? t("history")
-          : page === "reports"
-            ? t("reports")
-            : page === "catalog"
-              ? t("catalog")
-              : page === "team"
-                ? t("team")
-                : page === "settings"
-                  ? t("settings")
-                  : page === "profile"
-                    ? t("profile")
-                    : t("appName");
+          : page === "receipts"
+            ? t("receipts")
+            : page === "reports"
+              ? t("reports")
+              : page === "catalog"
+                ? t("catalog")
+                : page === "team"
+                  ? t("team")
+                  : page === "settings"
+                    ? t("settings")
+                    : page === "profile"
+                      ? t("profile")
+                      : t("appName");
 
   const navButtonClass = (active: boolean) =>
     [
@@ -147,6 +156,21 @@ export default function AppShell({
               <Icon name="language" />
               <span>{locale === "fa" ? "English" : "فارسی"}</span>
             </button>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-md transition-colors text-start"
+              >
+                <Icon name="logout" />
+                <span>{t("logout")}</span>
+              </button>
+            )}
+            <SystemVersion
+              placement="rail"
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              packageVersion="0.1.0"
+            />
           </div>
         }
       >
@@ -171,6 +195,16 @@ export default function AppShell({
             >
               <Icon name="box" />
               <span>{t("balance")}</span>
+            </button>
+          )}
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => setPage("receipts")}
+              className={navButtonClass(page === "receipts")}
+            >
+              <Icon name="receipt" />
+              <span>{t("receipts")}</span>
             </button>
           )}
           <button
@@ -309,7 +343,6 @@ export default function AppShell({
             operationsOpen={operationsOpen}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
-            onOpenAdjust={() => onAction("adjust")}
             user={user}
           />
         </div>
@@ -318,7 +351,7 @@ export default function AppShell({
       {/* Modal Sheets */}
       {operationsOpen && (
         <OperationsSheet
-          actions={quickOperations}
+          actions={operationsForRole(user.role)}
           onSelect={(action) => {
             setOperationsOpen(false);
             onAction(action);
@@ -331,6 +364,7 @@ export default function AppShell({
         onOpenChange={setMenuOpen}
         user={user}
         onSelect={setPage}
+        onLogout={onLogout}
       />
       {alertsOpen && (
         <AlertsSheet
