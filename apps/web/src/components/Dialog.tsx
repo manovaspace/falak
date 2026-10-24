@@ -1,18 +1,24 @@
 "use client";
 
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@manovaspace/ui";
+import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
-  useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
-import { Button, IconButton } from "./ui";
 
 type DialogOptions = {
   title: string;
@@ -63,91 +69,55 @@ function ConfirmDialog({
   onClose: (result: boolean) => void;
 }) {
   const { t } = useI18n();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef(document.activeElement as HTMLElement | null);
 
-  useEffect(() => {
-    const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>("button");
-    first?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose(false);
-      if (event.key === "Tab" && panel) {
-        const elements = [...panel.querySelectorAll<HTMLElement>("button")];
-        const firstElement = elements[0];
-        const lastElement = elements[elements.length - 1];
-        if (!firstElement || !lastElement) return;
-        if (event.shiftKey && document.activeElement === firstElement) {
-          event.preventDefault();
-          lastElement.focus();
-        } else if (!event.shiftKey && document.activeElement === lastElement) {
-          event.preventDefault();
-          firstElement.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.classList.add("dialog-open");
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.classList.remove("dialog-open");
-      returnFocus.current?.focus();
-    };
-  }, [onClose]);
-
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={(event) =>
-        event.target === event.currentTarget && onClose(false)
-      }
+  return (
+    <AlertDialog
+      open={true}
+      onOpenChange={(open: boolean) => {
+        if (!open) onClose(false);
+      }}
     >
-      <div
-        className="dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="dialog-title"
-        aria-describedby="dialog-body"
-        ref={panelRef}
-      >
-        <div
-          className={`dialog__symbol dialog__symbol--${options.tone || "default"}`}
-        >
-          <Icon
-            name={
-              options.tone === "warning"
-                ? "warning"
-                : options.tone === "danger"
-                  ? "waste"
-                  : "check"
-            }
-          />
-        </div>
-        <IconButton
-          icon="close"
-          label={t("close")}
-          className="dialog__close"
-          onClick={() => onClose(false)}
-        />
-        <h2 id="dialog-title">{options.title}</h2>
-        <p id="dialog-body">{options.body}</p>
-        <div className="dialog__actions">
-          <Button
-            variant={options.tone === "danger" ? "danger" : "primary"}
+      <AlertDialogContent className="rounded-2xl border border-border bg-card p-6 shadow-xl max-w-md">
+        <AlertDialogHeader className="space-y-3">
+          <div
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${
+              options.tone === "danger"
+                ? "bg-danger/10 text-danger"
+                : options.tone === "warning"
+                  ? "bg-amber-500/10 text-amber-500"
+                  : "bg-primary/10 text-primary"
+            }`}
+          >
+            <Icon
+              name={
+                options.tone === "warning"
+                  ? "warning"
+                  : options.tone === "danger"
+                    ? "waste"
+                    : "check"
+              }
+            />
+          </div>
+          <AlertDialogTitle className="text-center text-lg font-bold text-foreground">
+            {options.title}
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-center text-sm text-muted-foreground">
+            {options.body}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-6 flex-row gap-2 sm:gap-2 justify-center">
+          <AlertDialogAction
+            className={`flex-1 ${options.tone === "danger" ? "bg-danger hover:bg-danger/90 text-white" : ""}`}
             onClick={() => onClose(true)}
           >
             {options.confirmLabel || t("confirm")}
-          </Button>
-          <Button variant="secondary" onClick={() => onClose(false)}>
+          </AlertDialogAction>
+          <AlertDialogCancel className="flex-1" onClick={() => onClose(false)}>
             {options.cancelLabel || t("cancel")}
-          </Button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          </AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

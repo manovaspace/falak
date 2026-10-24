@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DecimalInput,
   EntityBrowser,
   EntityDataTable,
   EntityFilterBar,
@@ -40,7 +41,6 @@ import {
   PageTitle,
   PhoneField,
   SearchField,
-  SelectField,
   TextField,
 } from "../components/ui";
 import {
@@ -52,7 +52,7 @@ import {
 } from "../lib/date-filter";
 import { useFeatureFlag } from "../lib/flags";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
-import { sanitizeDecimal, toLatinNumerals } from "../lib/numerals";
+import { toLatinNumerals } from "../lib/numerals";
 import {
   actionMeta,
   operationTitles,
@@ -2262,15 +2262,28 @@ function UserDetailPanel({
         </span>
       </div>
       <section className="user-detail-card">
-        <SelectField
-          label={t("role")}
-          value={role}
-          disabled={locked}
-          onChange={(event) => setRole(event.target.value as User["role"])}
-        >
-          <option value="staff">{t("staff")}</option>
-          <option value="admin">{t("admin")}</option>
-        </SelectField>
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <Label className="text-xs font-semibold text-foreground">
+            {t("role")}
+          </Label>
+          <Select
+            value={role}
+            onValueChange={(val: string) => setRole(val as User["role"])}
+            disabled={locked}
+          >
+            <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
+              <SelectItem value="staff" className="text-sm">
+                {t("staff")}
+              </SelectItem>
+              <SelectItem value="admin" className="text-sm">
+                {t("admin")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <PhoneField
           label={t("phone")}
           value={phone}
@@ -2626,71 +2639,84 @@ function MovementWizard({
                       );
                       return (
                         <div className="allocation-row" key={index}>
-                          <TextField
-                            label={t("quantity")}
-                            inputMode="decimal"
-                            value={localizeDigits(line.quantity)}
-                            onChange={(event) =>
-                              updateLine(itemId, index, {
-                                quantity: sanitizeDecimal(event.target.value),
-                              })
-                            }
-                            placeholder={localizeDigits("0")}
-                          />
+                          <div className="flex flex-col gap-1 w-full min-w-0">
+                            <Label className="text-xs font-semibold text-foreground">
+                              {t("quantity")}
+                            </Label>
+                            <DecimalInput
+                              value={line.quantity}
+                              onValueChange={(val: string) =>
+                                updateLine(itemId, index, { quantity: val })
+                              }
+                              unitLabel={item ? t(item.unit) : undefined}
+                              locale={locale === "fa" ? "fa-IR" : "en-US"}
+                              placeholder={localizeDigits("0")}
+                              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                            />
+                          </div>
                           {(type === "receive" || type === "transfer") && (
-                            <label className="field">
-                              <span className="field__label">
+                            <div className="flex flex-col gap-1 w-full min-w-0">
+                              <Label className="text-xs font-semibold text-foreground">
                                 {t("destination")}
-                              </span>
-                              <span className="field__control">
-                                <select
-                                  value={line.destination}
-                                  onChange={(event) =>
-                                    updateLine(itemId, index, {
-                                      destination: event.target.value,
-                                    })
-                                  }
-                                >
-                                  <option value="">{t("destination")}</option>
+                              </Label>
+                              <Select
+                                value={line.destination || undefined}
+                                onValueChange={(val: string) =>
+                                  updateLine(itemId, index, {
+                                    destination: val,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+                                  <SelectValue placeholder={t("destination")} />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
                                   {store.locations
                                     .filter((entry) => entry.id !== source)
                                     .map((location) => (
-                                      <option
-                                        value={location.id}
+                                      <SelectItem
                                         key={location.id}
+                                        value={location.id}
+                                        className="text-sm"
                                       >
                                         {localized(location, locale)}
-                                      </option>
+                                      </SelectItem>
                                     ))}
-                                </select>
-                              </span>
-                            </label>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           )}
                           {needsReason && (
-                            <label className="field">
-                              <span className="field__label">
+                            <div className="flex flex-col gap-1 w-full min-w-0">
+                              <Label className="text-xs font-semibold text-foreground">
                                 {t("reason")}
-                              </span>
-                              <span className="field__control">
-                                <select
-                                  value={line.reason}
-                                  onChange={(event) =>
-                                    updateLine(itemId, index, {
-                                      reason: event.target.value,
-                                    })
-                                  }
-                                >
-                                  <option value="">{t("chooseReason")}</option>
+                              </Label>
+                              <Select
+                                value={line.reason || undefined}
+                                onValueChange={(val: string) =>
+                                  updateLine(itemId, index, { reason: val })
+                                }
+                              >
+                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+                                  <SelectValue
+                                    placeholder={t("chooseReason")}
+                                  />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
                                   {store.reasons
                                     .filter((reason) => reason.type === type)
                                     .map((reason) => (
-                                      <option value={reason.id} key={reason.id}>
+                                      <SelectItem
+                                        key={reason.id}
+                                        value={reason.id}
+                                        className="text-sm"
+                                      >
                                         {localized(reason, locale)}
-                                      </option>
+                                      </SelectItem>
                                     ))}
-                                </select>
-                              </span>
-                            </label>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           )}
                           {selectedReason?.isOther && (
                             <TextField
@@ -2884,13 +2910,17 @@ function AdjustWizard({
                   t(store.items.find((entry) => entry.id === item)!.unit)}
               </strong>
             </div>
-            <TextField
-              inputMode="decimal"
-              label={t("actualCount")}
-              value={localizeDigits(actual)}
-              onChange={(event) =>
-                setActual(sanitizeDecimal(event.target.value))
+            <DecimalInput
+              value={actual}
+              onValueChange={setActual}
+              unitLabel={
+                item
+                  ? t(store.items.find((entry) => entry.id === item)!.unit)
+                  : undefined
               }
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              placeholder={localizeDigits("0")}
+              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
               autoFocus
             />
             <div className="difference-row">

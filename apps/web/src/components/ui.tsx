@@ -209,6 +209,7 @@ export function PhoneField({
   );
 }
 
+/** @deprecated Use Select primitives from @manovaspace/ui. */
 export function SelectField({
   label,
   className = "",
