@@ -110,7 +110,11 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 )}
               </div>
 
-              <Button type="submit" variant="default" className="w-full">
+              <Button
+                type="submit"
+                variant="default"
+                className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11 text-primary-foreground"
+              >
                 {t("login")}
               </Button>
             </form>
@@ -118,24 +122,40 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             {showQuickLogin && (
               <div className="dev-login-actions border-t border-dashed border-border pt-4">
                 <div className="dev-login-divider text-xs font-semibold text-muted-foreground">
-                  <span>{t("devQuickLogin")}</span>
+                  <span>{t("fastLoginAs")}</span>
                 </div>
                 <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
                   <Button
                     type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => handleQuickLogin("09120000001", "1111")}
+                    variant="secondary"
+                    className="w-full font-bold text-xs"
+                    onClick={() => handleQuickLogin("09120000000", "1111")}
                   >
-                    {t("loginAsAdmin")}
+                    {t("developer")}
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
-                    className="w-full"
+                    variant="secondary"
+                    className="w-full font-bold text-xs"
+                    onClick={() => handleQuickLogin("09120000001", "1111")}
+                  >
+                    {t("admin")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full font-bold text-xs"
+                    onClick={() => handleQuickLogin("09120000003", "1111")}
+                  >
+                    {t("supervisor")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000002", "1111")}
                   >
-                    {t("loginAsStaff")}
+                    {t("staff")}
                   </Button>
                 </div>
               </div>

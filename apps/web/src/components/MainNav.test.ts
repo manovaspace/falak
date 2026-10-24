@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NAV_ITEMS, type NavItemKey } from "./MainNav";
+import { getNavItemsForRole, NAV_ITEMS, type NavItemKey } from "./MainNav";
 
 describe("MainNav item ordering", () => {
   it("defines exactly 5 navigation items in strict LTR order", () => {
@@ -26,5 +26,25 @@ describe("MainNav item ordering", () => {
     assert.equal(iconMap.operations, "plus");
     assert.equal(iconMap.adjust, "adjust");
     assert.equal(iconMap.history, "history");
+  });
+
+  it("hides balance and adjust navigation items for staff role", () => {
+    const staffKeys = getNavItemsForRole("staff").map((item) => item.key);
+    assert.deepEqual(staffKeys, ["home", "operations", "history"]);
+    assert.equal(staffKeys.includes("balance"), false);
+    assert.equal(staffKeys.includes("adjust"), false);
+
+    const adminKeys = getNavItemsForRole("admin").map((item) => item.key);
+    assert.equal(adminKeys.length, 5);
+
+    const supervisorKeys = getNavItemsForRole("supervisor").map(
+      (item) => item.key,
+    );
+    assert.equal(supervisorKeys.length, 5);
+
+    const developerKeys = getNavItemsForRole("developer").map(
+      (item) => item.key,
+    );
+    assert.equal(developerKeys.length, 5);
   });
 });

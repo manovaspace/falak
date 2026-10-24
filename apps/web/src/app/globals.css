@@ -14,14 +14,19 @@
   --popover-foreground: #17231c;
   --primary: #176b45;
   --primary-foreground: #ffffff;
+  --primary-hover: #105437;
   --secondary: #f0f1eb;
   --secondary-foreground: #17231c;
+  --secondary-hover: #d2d6ce;
   --muted: #f0f1eb;
   --muted-foreground: #6f776f;
+  --muted-hover: #e5e7df;
   --accent: #e2f0e8;
   --accent-foreground: #105437;
+  --accent-hover: #d5e9de;
   --destructive: #b64c3c;
   --destructive-foreground: #ffffff;
+  --destructive-hover: #a33e30;
   --border: #e3e5de;
   --input: #e3e5de;
   --ring: #176b45;
@@ -66,6 +71,11 @@
 .dark {
   --primary: #176b45;
   --primary-foreground: #ffffff;
+  --primary-hover: #1b7d51;
+  --secondary-hover: #223228;
+  --muted-hover: #223228;
+  --accent-hover: #1f3328;
+  --destructive-hover: #c95746;
   --ring: #176b45;
   --sidebar-primary: #176b45;
   --sidebar-primary-foreground: #ffffff;
@@ -82,52 +92,54 @@
   --danger: var(--destructive);
 }
 
-* {
-  box-sizing: border-box;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-html {
-  min-height: 100%;
-  background: var(--paper);
-}
+  html {
+    min-height: 100%;
+    background: var(--paper);
+  }
 
-body {
-  min-width: 20rem;
-  min-height: 100vh;
-  margin: 0;
-  color: var(--ink);
-  background: var(--paper);
-  font-family: "Vazirmatn", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
+  body {
+    min-width: 20rem;
+    min-height: 100vh;
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font-family: "Vazirmatn", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
 
-button,
-input,
-select {
-  color: inherit;
-  font: inherit;
-}
+  button,
+  input,
+  select {
+    color: inherit;
+    font: inherit;
+  }
 
-button {
-  border: 0;
-  cursor: pointer;
-}
+  button {
+    border: 0;
+    cursor: pointer;
+  }
 
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 3px solid rgb(23 107 69 / 22%);
-  outline-offset: 2px;
-}
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid rgb(23 107 69 / 22%);
+    outline-offset: 2px;
+  }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
 
-svg {
-  width: 1.35rem;
-  height: 1.35rem;
+  svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
 }
 
 html[dir="rtl"] .brand > span:last-child,
@@ -2416,8 +2428,16 @@ html[dir="rtl"] .period-picker__button svg {
   gap: 1rem;
 }
 
-.login-form .button {
+.login-form .button,
+.login-panel button[type="submit"] {
   margin-top: 0.4rem;
+  color: var(--primary-foreground) !important;
+  background-color: var(--primary);
+  font-weight: 700;
+}
+
+.login-panel button[type="submit"]:hover {
+  background-color: var(--primary-hover);
 }
 
 .dev-login-actions {
@@ -2444,11 +2464,26 @@ html[dir="rtl"] .period-picker__button svg {
   gap: 0.6rem;
 }
 
-.dev-login-buttons .button {
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+.dev-login-buttons .button,
+.dev-login-buttons [data-slot="button"] {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
   font-size: 0.82rem;
+  font-weight: 700;
   white-space: nowrap;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.dev-login-buttons .button:hover,
+.dev-login-buttons [data-slot="button"]:hover {
+  background-color: var(--secondary-hover);
+  border-color: var(--line-strong);
 }
 
 @media (max-width: 24rem) {

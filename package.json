@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "bun --filter @fryto/ops-web dev",
-    "dev:api": "bun --filter @fryto/api dev",
+    "dev": "concurrently -k -n \"api,web\" -c \"magenta,cyan\" \"bun run dev:api\" \"bun run dev:web\"",
+    "dev:api": "bun --env-file=apps/api/.env run -- go -C apps/api run ./cmd/server",
     "dev:web": "bun --filter @fryto/ops-web dev",
+    "selfcheck": "bun --filter @fryto/ops-core selfcheck",
     "build": "bun run --filter '*' build",
     "start": "bun --filter @fryto/ops-web start",
     "typecheck": "bun run --filter '*' typecheck",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
     "@hey-api/openapi-ts": "^0.99.0",
+    "concurrently": "^10.0.6",
     "typescript": "^6.0.3"
   },
   "packageManager": "bun@1.4.0",
@@ -25,7 +27,8 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "../../../orbit/orbit-frontend/packages/versioning"
     ],
     "catalog": {
       "react": "^19.2.8",

@@ -35,6 +35,10 @@ export type MovementPage = PageBase & {
     items: Array<StockMovement>;
 };
 
+export type ReasonPage = PageBase & {
+    items: Array<Reason>;
+};
+
 export type DashboardSummary = {
     active_items: number;
     active_locations: number;
@@ -73,13 +77,13 @@ export type VersionMetadata = {
 
 export type Session = {
     subject: string;
-    roles: Array<'admin' | 'manager' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
 };
 
 export type RoleAssignment = {
     subject: string;
-    roles: Array<'admin' | 'manager' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     first_seen_at: string;
     last_seen_at: string;
 };
@@ -128,12 +132,12 @@ export type ReceiptUpdateInput = {
 };
 
 export type RoleAssignmentInput = {
-    roles: Array<'admin' | 'manager' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
 };
 
 export type RoleAssignmentResult = {
     subject: string;
-    roles: Array<'admin' | 'manager' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
 };
 
 export type AccessToken = {
@@ -193,6 +197,8 @@ export type ItemInput = {
     warn_threshold?: number | null;
     storage_requirement: 'ambient' | 'fridge' | 'icebox';
     image_slug?: string | null;
+    glyph?: string;
+    color?: string;
 };
 
 export type Item = ItemInput & {
@@ -278,6 +284,20 @@ export type MovementBatch = {
     movements: Array<StockMovement>;
 };
 
+export type ReasonInput = {
+    slug?: string | null;
+    name_fa: string;
+    name_en: string;
+    type: 'waste' | 'consume';
+    is_other?: boolean;
+};
+
+export type Reason = ReasonInput & {
+    id: string;
+    is_active: boolean;
+    created_at: string;
+};
+
 /**
  * One-based page number; defaults to 1.
  */
@@ -328,9 +348,19 @@ export type From = string;
  */
 export type To = string;
 
-export type Role = 'admin' | 'manager' | 'staff';
+export type Role = 'developer' | 'admin' | 'supervisor' | 'staff';
 
 export type AccessState = 'pending' | 'assigned';
+
+/**
+ * Filter by reason type (waste or consume).
+ */
+export type ReasonType = 'waste' | 'consume';
+
+/**
+ * Filter by operator subject ID.
+ */
+export type OperatorId = string;
 
 export type GetHealthData = {
     body?: never;
@@ -607,7 +637,7 @@ export type GetSessionResponses = {
      */
     200: {
         subject: string;
-        roles: Array<'admin' | 'manager' | 'staff'>;
+        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
         permissions: Array<string>;
     };
 };
@@ -1213,6 +1243,10 @@ export type ListMovementsData = {
          * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
          */
         to?: string;
+        /**
+         * Filter by operator subject ID.
+         */
+        operator_id?: string;
     };
     url: '/api/v1/movements';
 };
@@ -1305,6 +1339,167 @@ export type CreateMovementBatchResponses = {
 };
 
 export type CreateMovementBatchResponse = CreateMovementBatchResponses[keyof CreateMovementBatchResponses];
+
+export type ListReasonsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Filter by reason type (waste or consume).
+         */
+        type?: 'waste' | 'consume';
+        /**
+         * Filter by active state.
+         */
+        is_active?: boolean;
+    };
+    url: '/api/v1/reasons';
+};
+
+export type ListReasonsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListReasonsError = ListReasonsErrors[keyof ListReasonsErrors];
+
+export type ListReasonsResponses = {
+    /**
+     * Reason rows
+     */
+    200: ReasonPage;
+};
+
+export type ListReasonsResponse = ListReasonsResponses[keyof ListReasonsResponses];
+
+export type CreateReasonData = {
+    body: ReasonInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reasons';
+};
+
+export type CreateReasonErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateReasonError = CreateReasonErrors[keyof CreateReasonErrors];
+
+export type CreateReasonResponses = {
+    /**
+     * Created reason
+     */
+    201: Reason;
+};
+
+export type CreateReasonResponse = CreateReasonResponses[keyof CreateReasonResponses];
+
+export type UpdateReasonData = {
+    body: ReasonInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/reasons/{id}';
+};
+
+export type UpdateReasonErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateReasonError = UpdateReasonErrors[keyof UpdateReasonErrors];
+
+export type UpdateReasonResponses = {
+    /**
+     * Updated reason
+     */
+    200: Reason;
+};
+
+export type UpdateReasonResponse = UpdateReasonResponses[keyof UpdateReasonResponses];
+
+export type SetReasonActiveData = {
+    body: ActiveInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/reasons/{id}/active';
+};
+
+export type SetReasonActiveErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SetReasonActiveError = SetReasonActiveErrors[keyof SetReasonActiveErrors];
+
+export type SetReasonActiveResponses = {
+    /**
+     * Active state changed
+     */
+    204: void;
+};
+
+export type SetReasonActiveResponse = SetReasonActiveResponses[keyof SetReasonActiveResponses];
 
 export type ListReceiptCategoriesData = {
     body?: never;
@@ -1586,7 +1781,7 @@ export type ListRoleAssignmentsData = {
          * Case-insensitive literal substring search, up to 200 characters.
          */
         q?: string;
-        role?: 'admin' | 'manager' | 'staff';
+        role?: 'developer' | 'admin' | 'supervisor' | 'staff';
         access_state?: 'pending' | 'assigned';
     };
     url: '/api/v1/admin/users/roles';
@@ -1612,7 +1807,7 @@ export type ListRoleAssignmentsResponse = ListRoleAssignmentsResponses[keyof Lis
 
 export type ReplaceRoleAssignmentData = {
     body: {
-        roles: Array<'admin' | 'manager' | 'staff'>;
+        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     };
     path: {
         subject: string;

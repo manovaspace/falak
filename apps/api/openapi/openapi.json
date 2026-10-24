@@ -1,0 +1,3211 @@
+{
+  "components": {
+    "parameters": {
+      "AccessState": {
+        "in": "query",
+        "name": "access_state",
+        "schema": {
+          "enum": [
+            "pending",
+            "assigned"
+          ],
+          "type": "string"
+        }
+      },
+      "CategoryId": {
+        "description": "Filter by category UUID.",
+        "in": "query",
+        "name": "category_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "From": {
+        "description": "Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.",
+        "in": "query",
+        "name": "from",
+        "schema": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}($|T)",
+          "type": "string"
+        }
+      },
+      "IsActive": {
+        "description": "Filter by active state.",
+        "in": "query",
+        "name": "is_active",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "ItemId": {
+        "description": "Filter by item UUID.",
+        "in": "query",
+        "name": "item_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "LocationId": {
+        "description": "Filter by location UUID.",
+        "in": "query",
+        "name": "location_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "MovementType": {
+        "description": "Logical audit operation type; transfers count once.",
+        "in": "query",
+        "name": "movement_type",
+        "schema": {
+          "enum": [
+            "intake",
+            "transfer",
+            "usage",
+            "waste",
+            "adjust"
+          ],
+          "type": "string"
+        }
+      },
+      "OperatorId": {
+        "description": "Filter by operator subject ID.",
+        "in": "query",
+        "name": "operator_id",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Page": {
+        "description": "One-based page number; defaults to 1.",
+        "in": "query",
+        "name": "page",
+        "schema": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "PageSize": {
+        "description": "Page size; defaults to 50 and is capped at 100.",
+        "in": "query",
+        "name": "page_size",
+        "schema": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "ReasonType": {
+        "description": "Filter by reason type (waste or consume).",
+        "in": "query",
+        "name": "type",
+        "schema": {
+          "enum": [
+            "waste",
+            "consume"
+          ],
+          "type": "string"
+        }
+      },
+      "Role": {
+        "in": "query",
+        "name": "role",
+        "schema": {
+          "enum": [
+            "developer",
+            "admin",
+            "supervisor",
+            "staff"
+          ],
+          "type": "string"
+        }
+      },
+      "Search": {
+        "description": "Case-insensitive literal substring search, up to 200 characters.",
+        "in": "query",
+        "name": "q",
+        "schema": {
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "To": {
+        "description": "RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.",
+        "in": "query",
+        "name": "to",
+        "schema": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}($|T)",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "ApiError": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Standard API error envelope."
+      }
+    },
+    "schemas": {
+      "AccessToken": {
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ActiveInput": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "type": "object"
+      },
+      "Category": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CategoryInput"
+          },
+          {
+            "properties": {
+              "active": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "depth": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "depth",
+              "active",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CategoryInput": {
+        "properties": {
+          "icon_slug": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "sort_order": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name_fa",
+          "name_en"
+        ],
+        "type": "object"
+      },
+      "CategoryPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Category"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DashboardSummary": {
+        "properties": {
+          "active_items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "active_locations": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "approaching_stock": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "critical_stock": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "movement_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recent_movements": {
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "required": [
+          "active_items",
+          "active_locations",
+          "critical_stock",
+          "approaching_stock",
+          "movement_total",
+          "recent_movements"
+        ],
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "enum": [
+              "API_ERROR"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "statusCode": {
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "message",
+          "requestId",
+          "timestamp"
+        ],
+        "type": "object"
+      },
+      "InventoryBalance": {
+        "properties": {
+          "current_stock": {
+            "type": "number"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_name_en": {
+            "type": "string"
+          },
+          "item_name_fa": {
+            "type": "string"
+          },
+          "last_movement_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "min_threshold": {
+            "type": "number"
+          },
+          "stock_status": {
+            "enum": [
+              "NEGATIVE_STOCK",
+              "OUT_OF_STOCK",
+              "LOW_STOCK",
+              "NORMAL"
+            ],
+            "type": "string"
+          },
+          "target_stock": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "warn_threshold": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item_id",
+          "location_id",
+          "item_name_fa",
+          "item_name_en",
+          "unit",
+          "min_threshold",
+          "target_stock",
+          "current_stock",
+          "stock_status"
+        ],
+        "type": "object"
+      },
+      "InventoryBalancePage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/InventoryBalance"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Item": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ItemInput"
+          },
+          {
+            "properties": {
+              "category_slug": {
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "is_active": {
+                "type": "boolean"
+              },
+              "target_stock": {
+                "type": "number"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "category_slug",
+              "target_stock",
+              "is_active",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ItemInput": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "glyph": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "image_slug": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_threshold": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "name_en": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "sku": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "storage_requirement": {
+            "enum": [
+              "ambient",
+              "fridge",
+              "icebox"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 15,
+            "type": "string"
+          },
+          "warn_threshold": {
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "category_id",
+          "sku",
+          "name_fa",
+          "name_en",
+          "unit",
+          "min_threshold",
+          "storage_requirement"
+        ],
+        "type": "object"
+      },
+      "ItemLocationSettings": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ThresholdInput"
+          },
+          {
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "item_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "location_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "target_stock": {
+                "type": "number"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "item_id",
+              "location_id",
+              "target_stock",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ItemLocationSettingsPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/ItemLocationSettings"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ItemPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Location": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LocationInput"
+          },
+          {
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "depth": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "is_active": {
+                "type": "boolean"
+              },
+              "path": {
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "is_active",
+              "depth",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "LocationInput": {
+        "properties": {
+          "class_slug": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "is_facility": {
+            "type": "boolean"
+          },
+          "name_en": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storage_capability": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "zone_slug": {
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name_fa",
+          "name_en",
+          "type",
+          "zone_slug",
+          "class_slug"
+        ],
+        "type": "object"
+      },
+      "LocationPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Location"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "MovementBatch": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            },
+            "type": "array"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "action",
+          "created_at",
+          "movements"
+        ],
+        "type": "object"
+      },
+      "MovementBatchInput": {
+        "properties": {
+          "action": {
+            "enum": [
+              "receive",
+              "transfer",
+              "waste",
+              "consume",
+              "adjust"
+            ],
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "properties": {
+                "from_location_id": {
+                  "format": "uuid",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "item_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "location_id": {
+                  "format": "uuid",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "maxLength": 10000,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "physical_count": {
+                  "minimum": 0,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                "to_location_id": {
+                  "format": "uuid",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "item_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason_code": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "description": "Stable UUID reused for safe retries",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "action",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "MovementPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/StockMovement"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PageBase": {
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "Reason": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReasonInput"
+          },
+          {
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "is_active": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "is_active",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReasonInput": {
+        "properties": {
+          "is_other": {
+            "type": "boolean"
+          },
+          "name_en": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "waste",
+              "consume"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_fa",
+          "name_en",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReasonPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Reason"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Receipt": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category_name_en": {
+            "type": "string"
+          },
+          "category_name_fa": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_label": {
+            "type": "string"
+          },
+          "denomination": {
+            "type": "string"
+          },
+          "entered_amount": {
+            "type": "string"
+          },
+          "file_size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_filename": {
+            "type": "string"
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uploader_subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category_id",
+          "category_name_fa",
+          "category_name_en",
+          "currency_code",
+          "currency_label",
+          "denomination",
+          "entered_amount",
+          "amount_minor_units",
+          "purchase_at",
+          "uploader_subject",
+          "original_filename",
+          "media_type",
+          "file_size",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ReceiptCategory": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name_fa",
+          "name_en",
+          "sort_order"
+        ],
+        "type": "object"
+      },
+      "ReceiptPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ReceiptUpdateInput": {
+        "properties": {
+          "amount": {
+            "description": "Positive Toman decimal.",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RoleAssignment": {
+        "properties": {
+          "first_seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "developer",
+                "admin",
+                "supervisor",
+                "staff"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "roles",
+          "first_seen_at",
+          "last_seen_at"
+        ],
+        "type": "object"
+      },
+      "RoleAssignmentInput": {
+        "properties": {
+          "roles": {
+            "items": {
+              "enum": [
+                "developer",
+                "admin",
+                "supervisor",
+                "staff"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "type": "object"
+      },
+      "RoleAssignmentPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/RoleAssignment"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RoleAssignmentResult": {
+        "properties": {
+          "roles": {
+            "items": {
+              "enum": [
+                "developer",
+                "admin",
+                "supervisor",
+                "staff"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "Session": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "developer",
+                "admin",
+                "supervisor",
+                "staff"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "roles",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "StockMovement": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "movement_type": {
+            "enum": [
+              "INBOUND",
+              "OUTBOUND",
+              "CONSUME",
+              "WASTE",
+              "ADJUSTMENT",
+              "TRANSFER_IN",
+              "TRANSFER_OUT"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator_id": {
+            "type": "string"
+          },
+          "operator_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "reason_code": {
+            "enum": [
+              "spoiled",
+              "damaged",
+              "prep_error",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_location_id": {
+            "description": "Present for transfers and omitted for all other operations.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "location_id",
+          "movement_type",
+          "quantity",
+          "operator_id",
+          "operator_name",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ThresholdInput": {
+        "properties": {
+          "min_threshold": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "warn_threshold": {
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "min_threshold"
+        ],
+        "type": "object"
+      },
+      "VersionMetadata": {
+        "properties": {
+          "buildId": {
+            "type": "string"
+          },
+          "builtAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "contractVersion": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "version",
+          "buildId",
+          "builtAt",
+          "environment",
+          "contractVersion"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Fryto Ops API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/users/roles": {
+      "get": {
+        "operationId": "listRoleAssignments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/AccessState"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentPage"
+                }
+              }
+            },
+            "description": "Page of accounts and their complete role assignments."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List known Fryto accounts, including signed-in accounts awaiting a role"
+      }
+    },
+    "/api/v1/admin/users/{subject}/roles": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "replaceRoleAssignment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "roles": {
+                    "items": {
+                      "enum": [
+                        "developer",
+                        "admin",
+                        "supervisor",
+                        "staff"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "roles"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentResult"
+                }
+              }
+            },
+            "description": "Role assignment updated."
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "At least one Fryto admin must remain"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace roles for an Orbit Auth subject"
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {
+                    "format": "email",
+                    "type": "string"
+                  },
+                  "password": {
+                    "format": "password",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessToken"
+                }
+              }
+            },
+            "description": "Access token returned; refresh token is HttpOnly cookie"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Authenticate through Orbit Auth password login"
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Clear the Fryto refresh-token cookie"
+      }
+    },
+    "/api/v1/auth/otp/request": {
+      "post": {
+        "operationId": "requestOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "channel": {
+                    "enum": [
+                      "mobile"
+                    ],
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "identifier",
+                  "channel"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OTP request response forwarded from Orbit Auth."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid identifier or channel"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "OTP request rate limit reached"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Request an Orbit Auth phone one-time code"
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "operationId": "verifyOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "channel": {
+                    "enum": [
+                      "mobile"
+                    ],
+                    "type": "string"
+                  },
+                  "code": {
+                    "maxLength": 8,
+                    "minLength": 4,
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "identifier",
+                  "channel",
+                  "code"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessToken"
+                }
+              }
+            },
+            "description": "Access token returned; refresh token is HttpOnly cookie."
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid or expired OTP"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Verify an Orbit Auth phone one-time code"
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessToken"
+                }
+              }
+            },
+            "description": "New access token; refresh token remains in the HttpOnly cookie."
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Session is missing or expired"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Exchange HttpOnly refresh cookie for a new access token"
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "roles": {
+                      "items": {
+                        "enum": [
+                          "developer",
+                          "admin",
+                          "supervisor",
+                          "staff"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "roles",
+                    "permissions"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Session information"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Return the authenticated Orbit subject and current Fryto grants"
+      }
+    },
+    "/api/v1/balances": {
+      "get": {
+        "operationId": "listInventoryBalances",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/ItemId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "description": "Filter balances using the same severity rules as inventory alerts.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "critical",
+                "approaching",
+                "ok",
+                "alert"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryBalancePage"
+                }
+              }
+            },
+            "description": "Current inventory balances"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List current ledger-derived item balances by location"
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/IsActive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryPage"
+                }
+              }
+            },
+            "description": "Category tree rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List inventory categories"
+      },
+      "post": {
+        "operationId": "createCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Created category"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid category"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate slug or invalid hierarchy"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a category (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/categories/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Updated category"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid category"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Category not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate slug or invalid hierarchy"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a category (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/categories/{id}/active": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "setCategoryActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Active state changed"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Category has active children or items"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Activate or deactivate a category (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/dashboard-summary": {
+      "get": {
+        "description": "Returns active catalog and location counts, stock severity counts using the inventory balance rules, the logical movement total, and recent logical movement operations. Recent activity defaults to 5 rows and is capped at 10 rows.",
+        "operationId": "getDashboardSummary",
+        "parameters": [
+          {
+            "description": "Requested recent movement count; defaults to 5 and is capped at 10.",
+            "in": "query",
+            "name": "recent_limit",
+            "schema": {
+              "default": 5,
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            },
+            "description": "Dashboard summary and bounded recent activity."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get dashboard counts and recent inventory activity"
+      }
+    },
+    "/api/v1/item-location-settings": {
+      "get": {
+        "operationId": "listItemLocationSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/ItemId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemLocationSettingsPage"
+                }
+              }
+            },
+            "description": "Item/location threshold rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List item-specific location thresholds"
+      }
+    },
+    "/api/v1/items": {
+      "get": {
+        "operationId": "listItems",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/CategoryId"
+          },
+          {
+            "$ref": "#/components/parameters/IsActive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            },
+            "description": "Inventory items"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List inventory catalog items"
+      },
+      "post": {
+        "operationId": "createItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Created item"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid item"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate SKU or inactive category"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an item (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/items/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Updated item"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid item"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Item not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate SKU or inactive category"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update an item (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/items/{id}/active": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "setItemActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Active state changed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Activate or deactivate an item (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/items/{itemID}/locations/{locationID}/thresholds": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemID",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "locationID",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "setItemLocationThresholds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThresholdInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemLocationSettings"
+                }
+              }
+            },
+            "description": "Saved location-specific item thresholds."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid thresholds"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Item or location not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create or replace location-specific item thresholds (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/locations": {
+      "get": {
+        "operationId": "listLocations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/IsActive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationPage"
+                }
+              }
+            },
+            "description": "Location tree rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List inventory locations"
+      },
+      "post": {
+        "operationId": "createLocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            },
+            "description": "Created location"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid location"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate code or invalid hierarchy"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a location (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/locations/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateLocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            },
+            "description": "Updated location"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid location"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Location not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate code or invalid hierarchy"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a location (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/locations/{id}/active": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "setLocationActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Active state changed"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Location has active children or non-zero stock"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Activate or deactivate a location (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/meta/version": {
+      "get": {
+        "operationId": "getApiVersionMetadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionMetadata"
+                }
+              }
+            },
+            "description": "Version metadata."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Return API build and contract metadata from the versioned route."
+      }
+    },
+    "/api/v1/movements": {
+      "get": {
+        "description": "Returns logical operations and counts each transfer once. The movement type filter accepts intake, transfer, usage, waste, or adjust; usage includes OUTBOUND and CONSUME. A transfer is represented by its TRANSFER_OUT row and includes its destination in to_location_id. RFC3339 from is inclusive and to is exclusive. Date-only bounds use Asia/Tehran, and a date-only to includes the full business day.",
+        "operationId": "listMovements",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/ItemId"
+          },
+          {
+            "$ref": "#/components/parameters/MovementType"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementPage"
+                }
+              }
+            },
+            "description": "Movement rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the immutable inventory movement ledger"
+      }
+    },
+    "/api/v1/movements/batches": {
+      "post": {
+        "operationId": "createMovementBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementBatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementBatch"
+                }
+              }
+            },
+            "description": "Recorded movement batch"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid workflow or quantity"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Item or location not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient stock or idempotency conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record one atomic inventory workflow (requires inventory.write)"
+      }
+    },
+    "/api/v1/reasons": {
+      "get": {
+        "operationId": "listReasons",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/ReasonType"
+          },
+          {
+            "$ref": "#/components/parameters/IsActive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonPage"
+                }
+              }
+            },
+            "description": "Reason rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List inventory reasons"
+      },
+      "post": {
+        "operationId": "createReason",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason"
+                }
+              }
+            },
+            "description": "Created reason"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid reason"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate slug"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a reason (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/reasons/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateReason",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason"
+                }
+              }
+            },
+            "description": "Updated reason"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid reason"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate slug"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a reason (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/reasons/{id}/active": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "setReasonActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Active state changed"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Activate or deactivate a reason (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/receipt-categories": {
+      "get": {
+        "operationId": "listReceiptCategories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptCategory"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Active receipt categories remain an unpaged array."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List active predefined receipt categories"
+      }
+    },
+    "/api/v1/receipts": {
+      "get": {
+        "description": "RFC3339 `from` is inclusive and RFC3339 `to` is exclusive. Date-only values use Asia/Tehran; a date-only `to` includes that full business day.",
+        "operationId": "listReceipts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/CategoryId"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPage"
+                }
+              }
+            },
+            "description": "Receipt page"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query filter"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Search receipts using bounded pages and purchase metadata filters"
+      },
+      "post": {
+        "operationId": "createReceipt",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "description": "Positive Toman decimal; stored as exact Rial value",
+                    "type": "string"
+                  },
+                  "category_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "file": {
+                    "JPEG": null,
+                    "description": "PDF",
+                    "format": "binary",
+                    "or PNG; default limit 10 MiB": null,
+                    "type": "string"
+                  },
+                  "notes": {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "purchase_at": {
+                    "description": "Defaults to server time",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "description": "Optional positive decimal quantity",
+                    "type": "string"
+                  },
+                  "quantity_unit": {
+                    "enum": [
+                      "kg",
+                      "g",
+                      "l",
+                      "ml",
+                      "count",
+                      "pack"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "category_id",
+                  "amount",
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Receipt metadata created."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid metadata"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File exceeds configured size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file content"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Upload a receipt and metadata"
+      }
+    },
+    "/api/v1/receipts/export.csv": {
+      "get": {
+        "description": "Uses the same metadata filters as receipt listing and exports every matching row. `page` and `page_size` are ignored. RFC3339 `to` is exclusive; a date-only `to` includes the full Asia/Tehran day.",
+        "operationId": "exportReceiptsCsv",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/CategoryId"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV export"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Export all receipts matching the supported metadata filters as spreadsheet-safe UTF-8 CSV"
+      }
+    },
+    "/api/v1/receipts/{id}": {
+      "get": {
+        "operationId": "getReceipt",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Receipt metadata."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Fetch receipt metadata"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Updated receipt metadata."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update receipt metadata without replacing the uploaded file"
+      }
+    },
+    "/api/v1/receipts/{id}/file": {
+      "get": {
+        "operationId": "downloadReceiptFile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Receipt file bytes."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Download the receipt file"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Process is alive."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "servers": [
+          {
+            "url": "/"
+          }
+        ],
+        "summary": "Check whether the API process is alive."
+      }
+    },
+    "/meta/version": {
+      "get": {
+        "operationId": "getVersionMetadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionMetadata"
+                }
+              }
+            },
+            "description": "Version metadata."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Return API build and contract metadata."
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "Required dependencies are available."
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Dependencies are unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "servers": [
+          {
+            "url": "/"
+          }
+        ],
+        "summary": "Check database and object storage readiness."
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

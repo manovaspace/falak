@@ -1,6 +1,7 @@
 "use client";
 
-import { NavMobileSheet } from "@manovaspace/ui";
+import { Button, NavMobileSheet } from "@manovaspace/ui";
+import { SystemVersion } from "@orbit/versioning";
 import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
@@ -19,20 +20,20 @@ export type MenuItemEntry = {
 };
 
 export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
-  const isAdmin = role === "admin";
+  const isPrivileged = role === "admin" || role === "developer";
   return [
     {
       target: "profile",
       icon: "user",
       labelKey: "profile",
     },
-    {
-      target: "reports",
-      icon: "chart",
-      labelKey: "reports",
-    },
-    ...(isAdmin
+    ...(isPrivileged
       ? [
+          {
+            target: "reports" as const,
+            icon: "chart" as const,
+            labelKey: "reports" as const,
+          },
           {
             target: "catalog" as const,
             icon: "list" as const,
@@ -54,6 +55,7 @@ type MenuSheetProps = {
   onOpenChange: (open: boolean) => void;
   user: User;
   onSelect: (target: MenuTarget) => void;
+  onLogout?: () => void;
 };
 
 export default function MenuSheet({
@@ -61,6 +63,7 @@ export default function MenuSheet({
   onOpenChange,
   user,
   onSelect,
+  onLogout,
 }: MenuSheetProps) {
   const { locale, t } = useI18n();
   const entries = getMenuEntries(user.role);
@@ -71,6 +74,29 @@ export default function MenuSheet({
       onOpenChange={onOpenChange}
       title={t("menu")}
       className="bg-[var(--surface)] text-[var(--ink)]"
+      footer={
+        <div className="w-full space-y-3">
+          {onLogout && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => {
+                onOpenChange(false);
+                onLogout();
+              }}
+            >
+              <Icon name="logout" />
+              <span>{t("logout")}</span>
+            </Button>
+          )}
+          <SystemVersion
+            placement="inline"
+            locale={locale === "fa" ? "fa-IR" : "en-US"}
+            packageVersion="0.1.0"
+          />
+        </div>
+      }
     >
       <nav className="sheet-list" aria-label={t("menu")}>
         {entries.map((entry) => (

@@ -1,0 +1,586 @@
+package receipts
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"mime"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	orbit "github.com/manovaspace/orbit-observability"
+)
+
+const defaultMaxUpload = 10 << 20
+
+type Handler struct {
+	DB        *sql.DB
+	Storage   storage.ObjectStore
+	MaxUpload int64
+	Auth      identity.Authenticator
+}
+
+type Receipt struct {
+	ID               string    `json:"id"`
+	Title            *string   `json:"title,omitempty"`
+	CategoryID       string    `json:"category_id"`
+	CategoryNameFA   string    `json:"category_name_fa"`
+	CategoryNameEN   string    `json:"category_name_en"`
+	CurrencyCode     string    `json:"currency_code"`
+	CurrencyLabel    string    `json:"currency_label"`
+	Denomination     string    `json:"denomination"`
+	EnteredAmount    string    `json:"entered_amount"`
+	AmountMinorUnits string    `json:"amount_minor_units"`
+	Quantity         *string   `json:"quantity,omitempty"`
+	QuantityUnit     *string   `json:"quantity_unit,omitempty"`
+	Notes            *string   `json:"notes,omitempty"`
+	PurchaseAt       time.Time `json:"purchase_at"`
+	UploaderSubject  string    `json:"uploader_subject"`
+	OriginalFilename string    `json:"original_filename"`
+	MediaType        string    `json:"media_type"`
+	FileSize         int64     `json:"file_size"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (h Handler) RegisterRoutes(api fiber.Router) {
+	api.Get("/receipt-categories", h.Auth.Middleware(identity.PermissionReceiptsRead), h.categories)
+	api.Post("/receipts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.create)
+	api.Get("/receipts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.list)
+	api.Get("/receipts/export.csv", h.Auth.Middleware(identity.PermissionReceiptsExport), h.exportCSV)
+	api.Get("/receipts/:id/file", h.Auth.Middleware(identity.PermissionReceiptsRead), h.download)
+	api.Get("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsRead), h.get)
+	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
+}
+
+func (h Handler) categories(c *fiber.Ctx) error {
+	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT id,slug,name_fa,name_en,sort_order FROM receipt_categories WHERE is_active=true ORDER BY sort_order,slug`)
+	if err != nil {
+		return fiber.NewError(500, "unable to list receipt categories")
+	}
+	defer rows.Close()
+	type category struct {
+		ID        string `json:"id"`
+		Slug      string `json:"slug"`
+		NameFA    string `json:"name_fa"`
+		NameEN    string `json:"name_en"`
+		SortOrder int    `json:"sort_order"`
+	}
+	list := make([]category, 0)
+	for rows.Next() {
+		var item category
+		if err := rows.Scan(&item.ID, &item.Slug, &item.NameFA, &item.NameEN, &item.SortOrder); err != nil {
+			return fiber.NewError(500, "unable to list receipt categories")
+		}
+		list = append(list, item)
+	}
+	if err := rows.Err(); err != nil {
+		return fiber.NewError(500, "unable to list receipt categories")
+	}
+	return c.JSON(list)
+}
+
+func (h Handler) create(c *fiber.Ctx) error {
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		return fiber.NewError(400, "receipt file is required")
+	}
+	maxUpload := h.MaxUpload
+	if maxUpload <= 0 {
+		maxUpload = defaultMaxUpload
+	}
+	if fileHeader.Size <= 0 || fileHeader.Size > maxUpload {
+		return fiber.NewError(413, "receipt file exceeds the configured size limit")
+	}
+	file, err := fileHeader.Open()
+	if err != nil {
+		return fiber.NewError(400, "unable to read receipt file")
+	}
+	defer file.Close()
+	contents, err := io.ReadAll(io.LimitReader(file, maxUpload+1))
+	if err != nil {
+		return fiber.NewError(400, "unable to read receipt file")
+	}
+	if int64(len(contents)) > maxUpload {
+		return fiber.NewError(413, "receipt file exceeds the configured size limit")
+	}
+	mediaType := http.DetectContentType(contents[:min(512, len(contents))])
+	if mediaType != "application/pdf" && mediaType != "image/jpeg" && mediaType != "image/png" {
+		return fiber.NewError(415, "receipt must be a PDF, JPEG, or PNG")
+	}
+	categoryID, err := uuid.Parse(strings.TrimSpace(c.FormValue("category_id")))
+	if err != nil {
+		return fiber.NewError(400, "valid category_id is required")
+	}
+	var active bool
+	if err = h.DB.QueryRowContext(c.UserContext(), `SELECT is_active FROM receipt_categories WHERE id=$1`, categoryID).Scan(&active); err != nil || !active {
+		return fiber.NewError(400, "receipt category is unavailable")
+	}
+	var categoryNameFA, categoryNameEN string
+	if err = h.DB.QueryRowContext(c.UserContext(), `SELECT name_fa,name_en FROM receipt_categories WHERE id=$1`, categoryID).Scan(&categoryNameFA, &categoryNameEN); err != nil {
+		return fiber.NewError(400, "receipt category is unavailable")
+	}
+	amount := strings.TrimSpace(c.FormValue("amount"))
+	minorUnits, err := toMinorUnits(amount)
+	if err != nil {
+		return fiber.NewError(400, "amount must be a positive whole Toman value")
+	}
+	var quantity *string
+	var quantityUnit *string
+	quantityText := strings.TrimSpace(c.FormValue("quantity"))
+	unit := strings.TrimSpace(c.FormValue("quantity_unit"))
+	if quantityText != "" || unit != "" {
+		if !validQuantity(quantityText, unit) {
+			return fiber.NewError(400, "quantity and a supported unit must be provided together")
+		}
+		quantity = &quantityText
+		quantityUnit = &unit
+	}
+	purchaseAt := time.Now().UTC()
+	if value := strings.TrimSpace(c.FormValue("purchase_at")); value != "" {
+		purchaseAt, err = time.Parse(time.RFC3339, value)
+		if err != nil {
+			return fiber.NewError(400, "purchase_at must be an ISO-8601 instant")
+		}
+		purchaseAt = purchaseAt.UTC()
+	}
+	created, err := NewReceiptCreationApplication(h.DB, h.Storage).Create(c.UserContext(), CreateReceiptInput{
+		Title: c.FormValue("title"), CategoryID: categoryID.String(),
+		EnteredAmount: amount, AmountMinorUnits: minorUnits,
+		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
+		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
+		OriginalFilename: fileHeader.Filename, MediaType: mediaType, Contents: contents,
+	})
+	if err != nil {
+		switch err {
+		case errReceiptStorageUnavailable, errReceiptUpload:
+			return fiber.NewError(503, err.Error())
+		case errReceiptTitleTooLong, errReceiptNotesTooLong:
+			return fiber.NewError(400, err.Error())
+		default:
+			return fiber.NewError(500, "unable to save receipt metadata")
+		}
+	}
+	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
+	created.CurrencyLabel = "Rial"
+	return c.Status(201).JSON(created)
+}
+
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`
+
+func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, string, error) {
+	var item Receipt
+	var objectKey string
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey)
+	item.CurrencyLabel = "Rial"
+	return item, objectKey, err
+}
+
+func (h Handler) list(c *fiber.Ctx) error {
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return fiber.NewError(400, err.Error())
+	}
+	where, args, err := receiptFilters(c)
+	if err != nil {
+		return fiber.NewError(400, err.Error())
+	}
+	var total int
+	if err := h.DB.QueryRowContext(c.UserContext(), `SELECT count(*) FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where, args...).Scan(&total); err != nil {
+		return fiber.NewError(500, "unable to count receipts")
+	}
+	queryArgs := append(append([]any{}, args...), page.PageSize, page.Offset())
+	rows, err := h.DB.QueryContext(c.UserContext(), receiptSelect+where+fmt.Sprintf(` ORDER BY r.purchase_at DESC,r.created_at DESC,r.id DESC LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	if err != nil {
+		return fiber.NewError(500, "unable to list receipts")
+	}
+	defer rows.Close()
+	items := make([]Receipt, 0)
+	for rows.Next() {
+		item, _, err := scanReceipt(rows)
+		if err != nil {
+			return fiber.NewError(500, "unable to list receipts")
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return fiber.NewError(500, "unable to list receipts")
+	}
+	return c.JSON(pagination.Result[Receipt]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+func receiptFilters(c *fiber.Ctx) (string, []any, error) {
+	conditions := make([]string, 0, 4)
+	args := make([]any, 0, 4)
+	add := func(condition string, value any) {
+		args = append(args, value)
+		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
+	}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		if len(value) > 200 {
+			return "", nil, fmt.Errorf("q must be at most 200 characters")
+		}
+		pattern := "%" + value + "%"
+		first := len(args) + 1
+		args = append(args, pattern, pattern, pattern)
+		conditions = append(conditions, fmt.Sprintf(`(COALESCE(r.title,'') ILIKE $%d OR COALESCE(r.notes,'') ILIKE $%d OR r.original_filename ILIKE $%d)`, first, first+1, first+2))
+	}
+	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
+		categoryID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, fmt.Errorf("category_id must be a UUID")
+		}
+		add(`r.category_id=$%d`, categoryID)
+	}
+	if value := strings.TrimSpace(c.Query("from")); value != "" {
+		from, err := parseFilterTime(value, false)
+		if err != nil {
+			return "", nil, fmt.Errorf("from must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at >= $%d`, from)
+	}
+	if value := strings.TrimSpace(c.Query("to")); value != "" {
+		to, err := parseFilterTime(value, true)
+		if err != nil {
+			return "", nil, fmt.Errorf("to must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at < $%d`, to)
+	}
+	if len(conditions) == 0 {
+		return "", args, nil
+	}
+	return " WHERE " + strings.Join(conditions, " AND "), args, nil
+}
+
+func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
+	location, err := time.LoadLocation("Asia/Tehran")
+	if err != nil {
+		return time.Time{}, err
+	}
+	if date, err := time.ParseInLocation("2006-01-02", value, location); err == nil {
+		if endOfDay {
+			return date.AddDate(0, 0, 1), nil
+		}
+		return date, nil
+	}
+	instant, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return instant, nil
+}
+
+func (h Handler) get(c *fiber.Ctx) error {
+	item, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(item)
+}
+
+func (h Handler) find(c *fiber.Ctx) (Receipt, string, error) {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Receipt{}, "", fiber.NewError(400, "invalid receipt ID")
+	}
+	item, key, err := scanReceipt(h.DB.QueryRowContext(c.UserContext(), receiptSelect+` WHERE r.id=$1`, id))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Receipt{}, "", fiber.NewError(404, "receipt not found")
+		}
+		return Receipt{}, "", fiber.NewError(500, "unable to load receipt")
+	}
+	return item, key, nil
+}
+
+func (h Handler) download(c *fiber.Ctx) error {
+	item, key, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if h.Storage == nil {
+		return fiber.NewError(503, "receipt storage is unavailable")
+	}
+	file, err := h.Storage.Get(c.UserContext(), key)
+	if err != nil {
+		return fiber.NewError(503, "receipt file storage is unavailable")
+	}
+	// fasthttp owns and closes this ReadCloser after transmission.
+	c.Set(fiber.HeaderContentType, item.MediaType)
+	c.Set("X-Content-Type-Options", "nosniff")
+	c.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": item.OriginalFilename}))
+	return c.SendStream(observability.Stream(c.UserContext(), file))
+}
+
+func (h Handler) update(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return fiber.NewError(400, "invalid receipt ID")
+	}
+	var request struct {
+		Title        *string    `json:"title"`
+		CategoryID   *string    `json:"category_id"`
+		Amount       *string    `json:"amount"`
+		Quantity     *string    `json:"quantity"`
+		QuantityUnit *string    `json:"quantity_unit"`
+		Notes        *string    `json:"notes"`
+		PurchaseAt   *time.Time `json:"purchase_at"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "invalid receipt body")
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	title := current.Title
+	if request.Title != nil {
+		title = optionalTrim(*request.Title)
+	}
+	if title != nil && len(*title) > 200 {
+		return fiber.NewError(400, "title must be at most 200 characters")
+	}
+	categoryID := current.CategoryID
+	if request.CategoryID != nil {
+		parsedCategory, err := uuid.Parse(*request.CategoryID)
+		if err != nil {
+			return fiber.NewError(400, "invalid category_id")
+		}
+		var active bool
+		if err := h.DB.QueryRowContext(c.UserContext(), `SELECT is_active FROM receipt_categories WHERE id=$1`, parsedCategory).Scan(&active); err != nil || !active {
+			return fiber.NewError(400, "receipt category is unavailable")
+		}
+		categoryID = parsedCategory.String()
+	}
+	amount := current.EnteredAmount
+	if request.Amount != nil {
+		amount = strings.TrimSpace(*request.Amount)
+	}
+	minor, err := toMinorUnits(amount)
+	if err != nil {
+		return fiber.NewError(400, "amount must be a positive whole Toman value")
+	}
+	quantity := current.Quantity
+	if request.Quantity != nil {
+		quantity = optionalTrim(*request.Quantity)
+	}
+	unit := current.QuantityUnit
+	if request.QuantityUnit != nil {
+		unit = optionalTrim(*request.QuantityUnit)
+	}
+	var q any
+	var u any
+	if quantity != nil || unit != nil {
+		if quantity == nil || unit == nil {
+			return fiber.NewError(400, "quantity and quantity_unit must be provided together")
+		}
+		if !validQuantity(*quantity, *unit) {
+			return fiber.NewError(400, "invalid quantity or unit")
+		}
+		q = *quantity
+		u = *unit
+	}
+	var purchase any = current.PurchaseAt
+	if request.PurchaseAt != nil {
+		purchase = request.PurchaseAt.UTC()
+	}
+	notes := current.Notes
+	if request.Notes != nil {
+		notes = optionalTrim(*request.Notes)
+	}
+	if notes != nil && len(*notes) > 10000 {
+		return fiber.NewError(400, "notes must be at most 10000 characters")
+	}
+	_, err = h.DB.ExecContext(c.UserContext(), `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9,updated_at=now() WHERE id=$1`, id, title, categoryID, amount, minor, q, u, notes, purchase)
+	if err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	updated, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) exportCSV(c *fiber.Ctx) error {
+	where, args, err := receiptFilters(c)
+	if err != nil {
+		return fiber.NewError(400, err.Error())
+	}
+	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,r.original_filename FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	if err != nil {
+		return fiber.NewError(500, "unable to export receipts")
+	}
+	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
+	c.Set("Content-Disposition", "attachment; filename=receipts.csv")
+	// Read one row at a time under socket backpressure. fasthttp closes the
+	// reader (and DB rows) on completion or client disconnect. A read error
+	// aborts chunked transmission, so a partial CSV cannot end successfully.
+	return c.SendStream(observability.Stream(c.UserContext(), &receiptCSVStream{rows: rows, ctx: c.UserContext()}))
+}
+
+type receiptCSVStream struct {
+	rows       *sql.Rows
+	ctx        context.Context
+	buffer     bytes.Buffer
+	headerSent bool
+	complete   bool
+	failed     bool
+}
+
+func (s *receiptCSVStream) Close() error {
+	if !s.complete && !s.failed {
+		_, _ = s.fail(io.ErrUnexpectedEOF)
+	}
+	err := s.rows.Close()
+	if err != nil && !s.failed {
+		_, _ = s.fail(err)
+	}
+	return err
+}
+
+func (s *receiptCSVStream) fail(err error) (int, error) {
+	s.failed = true
+	orbit.Logger().ErrorContext(s.ctx, "receipt CSV stream incomplete",
+		"correlation_id", observability.RequestID(s.ctx), "error", err)
+	return 0, fmt.Errorf("receipt CSV stream incomplete: %w", err)
+}
+
+func (s *receiptCSVStream) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if s.buffer.Len() > 0 {
+		return s.buffer.Read(p)
+	}
+	var record []string
+	if !s.headerSent {
+		s.headerSent = true
+		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename"}
+	} else {
+		if !s.rows.Next() {
+			if err := s.rows.Err(); err != nil {
+				return s.fail(err)
+			}
+			s.complete = true
+			return 0, io.EOF
+		}
+		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename string
+		var at time.Time
+		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename); err != nil {
+			return s.fail(err)
+		}
+		record = []string{id, title, category, currency, denomination, amount, minor, quantity, unit, notes, at.UTC().Format(time.RFC3339), subject, filename}
+		for i := range record {
+			record[i] = spreadsheetSafe(record[i])
+		}
+	}
+	w := csv.NewWriter(&s.buffer)
+	if err := w.Write(record); err != nil {
+		return s.fail(err)
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return s.fail(err)
+	}
+	return s.buffer.Read(p)
+}
+
+func toMinorUnits(value string) (string, error) {
+	if !validDecimal(value, 16, 8) {
+		return "", fmt.Errorf("invalid amount")
+	}
+	rat, ok := new(big.Rat).SetString(value)
+	if !ok || rat.Sign() <= 0 {
+		return "", fmt.Errorf("invalid amount")
+	}
+	rat.Mul(rat, big.NewRat(10, 1))
+	if !rat.IsInt() {
+		return "", fmt.Errorf("fractional rial")
+	}
+	return rat.Num().String(), nil
+}
+
+func validDecimal(value string, maxIntegerDigits, maxFractionDigits int) bool {
+	if value == "" {
+		return false
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) > 2 || len(parts[0]) == 0 || len(parts[0]) > maxIntegerDigits {
+		return false
+	}
+	for _, digit := range parts[0] {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	if len(parts) == 2 {
+		if len(parts[1]) == 0 || len(parts[1]) > maxFractionDigits {
+			return false
+		}
+		for _, digit := range parts[1] {
+			if digit < '0' || digit > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+func validUnit(unit string) bool {
+	switch unit {
+	case "kg", "g", "l", "ml", "count", "pack":
+		return true
+	}
+	return false
+}
+
+func validQuantity(value, unit string) bool {
+	quantity, ok := new(big.Rat).SetString(value)
+	return ok && quantity.Sign() > 0 && validDecimal(value, 14, 6) && validUnit(unit)
+}
+
+func optionalTrim(value string) *string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func cleanFilename(value string) string {
+	value = filepath.Base(strings.ReplaceAll(value, "\\", "/"))
+	value = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, value))
+	if value == "" || value == "." {
+		return "receipt"
+	}
+	runes := []rune(value)
+	if len(runes) > 255 {
+		value = string(runes[len(runes)-255:])
+	}
+	return value
+}
+
+func spreadsheetSafe(value string) string {
+	trimmed := strings.TrimLeft(value, " \t\r\n")
+	if len(trimmed) > 0 && strings.ContainsRune("=+-@", rune(trimmed[0])) {
+		return "'" + value
+	}
+	return value
+}

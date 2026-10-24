@@ -1,6 +1,7 @@
 "use client";
 
 import { NavRail, ShellHeader } from "@manovaspace/ui";
+import { SystemVersion } from "@orbit/versioning";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { useI18n } from "../lib/i18n";
@@ -35,6 +36,7 @@ export type AppShellProps = {
   store: Store;
   onOpenInventory: (filter: InventoryFilter) => void;
   onAction: (action: ActionType) => void;
+  onLogout?: () => void;
   children: ReactNode;
 };
 
@@ -51,6 +53,7 @@ export default function AppShell({
   store,
   onOpenInventory,
   onAction,
+  onLogout,
   children,
 }: AppShellProps) {
   const { locale, setLocale, t } = useI18n();
@@ -147,6 +150,21 @@ export default function AppShell({
               <Icon name="language" />
               <span>{locale === "fa" ? "English" : "فارسی"}</span>
             </button>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-md transition-colors text-start"
+              >
+                <Icon name="logout" />
+                <span>{t("logout")}</span>
+              </button>
+            )}
+            <SystemVersion
+              placement="rail"
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              packageVersion="0.1.0"
+            />
           </div>
         }
       >
@@ -163,14 +181,16 @@ export default function AppShell({
             <Icon name="home" />
             <span>{t("home")}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setPage("inventory")}
-            className={navButtonClass(page === "inventory")}
-          >
-            <Icon name="box" />
-            <span>{t("balance")}</span>
-          </button>
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => setPage("inventory")}
+              className={navButtonClass(page === "inventory")}
+            >
+              <Icon name="box" />
+              <span>{t("balance")}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPage("activity")}
@@ -194,14 +214,16 @@ export default function AppShell({
             <Icon name="plus" />
             <span>{t("operations")}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onAction("adjust")}
-            className={navButtonClass(false)}
-          >
-            <Icon name="adjust" />
-            <span>{t("adjustNav")}</span>
-          </button>
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => onAction("adjust")}
+              className={navButtonClass(false)}
+            >
+              <Icon name="adjust" />
+              <span>{t("adjustNav")}</span>
+            </button>
+          )}
         </div>
 
         {/* Management Section */}
@@ -209,15 +231,17 @@ export default function AppShell({
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             {locale === "fa" ? "مدیریت" : "Management"}
           </div>
-          <button
-            type="button"
-            onClick={() => setPage("reports")}
-            className={navButtonClass(page === "reports")}
-          >
-            <Icon name="chart" />
-            <span>{t("reports")}</span>
-          </button>
-          {user.role === "admin" && (
+          {(user.role === "admin" || user.role === "developer") && (
+            <button
+              type="button"
+              onClick={() => setPage("reports")}
+              className={navButtonClass(page === "reports")}
+            >
+              <Icon name="chart" />
+              <span>{t("reports")}</span>
+            </button>
+          )}
+          {(user.role === "admin" || user.role === "developer") && (
             <>
               <button
                 type="button"
@@ -304,6 +328,7 @@ export default function AppShell({
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
             onOpenAdjust={() => onAction("adjust")}
+            user={user}
           />
         </div>
       </div>
@@ -324,6 +349,7 @@ export default function AppShell({
         onOpenChange={setMenuOpen}
         user={user}
         onSelect={setPage}
+        onLogout={onLogout}
       />
       {alertsOpen && (
         <AlertsSheet

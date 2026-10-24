@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
       { source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` },
     ];
   },
-  transpilePackages: ["@manovaspace/ui", "@manovaspace/tokens"],
+  transpilePackages: [
+    "@manovaspace/ui",
+    "@manovaspace/tokens",
+    "@orbit/versioning",
+  ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
     "ops.fryto.localhost",

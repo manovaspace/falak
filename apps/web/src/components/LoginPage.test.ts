@@ -69,9 +69,9 @@ describe("LoginPage modern component architecture", () => {
       "Submit button must use default variant",
     );
     assert.ok(
-      fileContent.includes('variant="outline"') ||
+      fileContent.includes('variant="solid"') ||
         fileContent.includes('variant="secondary"'),
-      "Quick login buttons must use outline or secondary variant",
+      "Quick login buttons must use solid or secondary variant",
     );
   });
 
