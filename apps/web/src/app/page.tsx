@@ -28,8 +28,6 @@ import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import InventoryPage from "../components/InventoryPage";
 import LoginPage from "../components/LoginPage";
-import ReceiptsPage from "../components/ReceiptsPage";
-import ReceiptWizard from "../components/ReceiptWizard";
 import ReportsPage from "../components/ReportsPage";
 import SearchableSelect from "../components/SearchableSelect";
 import {
@@ -63,7 +61,6 @@ import {
   type Message,
   type MovementLine,
   markMessageRead,
-  type OperationAction,
   type Store,
   type Transaction,
   todayTransactionCounts,
@@ -119,9 +116,7 @@ function FrytoApp() {
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
-  const [activeAction, setActiveAction] = useState<OperationAction | null>(
-    null,
-  );
+  const [activeAction, setActiveAction] = useState<ActionType | null>(null);
   const [inventoryFilter, setInventoryFilter] =
     useState<InventoryFilter>("all");
   // Changing this remounts the inventory page so each visit starts at its list.
@@ -180,9 +175,7 @@ function FrytoApp() {
   const navigate = (next: Page, filter: InventoryFilter = "all") => {
     if (
       user?.role === "staff" &&
-      (next === "inventory" ||
-        (next as string) === "adjust" ||
-        next === "receipts")
+      (next === "inventory" || (next as string) === "adjust")
     ) {
       setPage("home");
       return;
@@ -208,36 +201,28 @@ function FrytoApp() {
     navigate("home");
   };
 
-  const handleAction = (action: OperationAction) => {
-    if (
-      user?.role === "staff" &&
-      (action === "adjust" || action === "receipt")
-    ) {
+  const handleAction = (action: ActionType | string) => {
+    if (user?.role === "staff" && action === "adjust") {
       return;
     }
-    setActiveAction(action);
+    if (
+      action === "receive" ||
+      action === "transfer" ||
+      action === "consume" ||
+      action === "waste" ||
+      action === "adjust"
+    ) {
+      setActiveAction(action);
+    }
   };
 
   if (!mounted) return null;
   if (!user) return <LoginPage onLogin={login} />;
 
   if (activeAction) {
-    if (
-      (activeAction === "adjust" || activeAction === "receipt") &&
-      user.role === "staff"
-    ) {
+    if (activeAction === "adjust" && user.role === "staff") {
       setActiveAction(null);
       return null;
-    }
-    if (activeAction === "receipt") {
-      return (
-        <ReceiptWizard
-          store={data.store}
-          user={user}
-          onSubmit={data.addReceipt}
-          onClose={() => setActiveAction(null)}
-        />
-      );
     }
     return activeAction === "adjust" ? (
       <AdjustWizard
@@ -319,14 +304,6 @@ function FrytoApp() {
                   onOpenTransaction={setSelectedTransactionId}
                 />
               )}
-            {page === "receipts" && user.role !== "staff" && (
-              <ReceiptsPage
-                store={data.store}
-                update={data.update}
-                onOpenReceiptWizard={() => handleAction("receipt")}
-                user={user}
-              />
-            )}
             {page === "settings" && <SettingsPage />}
             {page === "catalog" &&
               (user.role === "admin" || user.role === "developer") && (
