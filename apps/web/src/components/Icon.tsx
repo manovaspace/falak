@@ -27,7 +27,9 @@ export type IconName =
   | "menu"
   | "users"
   | "list"
-  | "chart";
+  | "chart"
+  | "receipt"
+  | "logout";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -149,6 +151,19 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M3 3v18h18" />
       <path d="m19 9-5 5-4-4-3 3" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+      <path d="M8 7h8M8 11h8M8 15h5" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
     </>
   ),
 };
