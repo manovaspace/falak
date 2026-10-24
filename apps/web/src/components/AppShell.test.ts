@@ -15,7 +15,6 @@ describe("AppShell Component Contract", () => {
       "home",
       "inventory",
       "activity",
-      "receipts",
       "settings",
       "profile",
       "catalog",
@@ -23,7 +22,7 @@ describe("AppShell Component Contract", () => {
       "reports",
     ];
 
-    assert.equal(samplePages.length, 9);
+    assert.equal(samplePages.length, 8);
   });
 
   it("imports SystemVersion from @orbit/versioning", () => {

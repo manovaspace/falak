@@ -5,10 +5,10 @@ import { SystemVersion } from "@orbit/versioning";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { useI18n } from "../lib/i18n";
-import { operationsForRole } from "../lib/operations";
+import { quickOperations } from "../lib/operations";
 import {
+  type ActionType,
   type InventoryFilter,
-  type OperationAction,
   type Store,
   stockAlerts,
   type User,
@@ -23,7 +23,6 @@ export type Page =
   | "home"
   | "inventory"
   | "activity"
-  | "receipts"
   | "settings"
   | "profile"
   | "catalog"
@@ -36,7 +35,7 @@ export type AppShellProps = {
   user: User;
   store: Store;
   onOpenInventory: (filter: InventoryFilter) => void;
-  onAction: (action: OperationAction) => void;
+  onAction: (action: ActionType) => void;
   onLogout?: () => void;
   children: ReactNode;
 };
@@ -69,10 +68,7 @@ export default function AppShell({
   const alertCount = alerts.out.length + alerts.low.length;
 
   const mainTab: MainTab | null =
-    page === "home" ||
-    page === "inventory" ||
-    page === "activity" ||
-    page === "receipts"
+    page === "home" || page === "inventory" || page === "activity"
       ? page
       : null;
 
@@ -83,19 +79,17 @@ export default function AppShell({
         ? t("balance")
         : page === "activity"
           ? t("history")
-          : page === "receipts"
-            ? t("receipts")
-            : page === "reports"
-              ? t("reports")
-              : page === "catalog"
-                ? t("catalog")
-                : page === "team"
-                  ? t("team")
-                  : page === "settings"
-                    ? t("settings")
-                    : page === "profile"
-                      ? t("profile")
-                      : t("appName");
+          : page === "reports"
+            ? t("reports")
+            : page === "catalog"
+              ? t("catalog")
+              : page === "team"
+                ? t("team")
+                : page === "settings"
+                  ? t("settings")
+                  : page === "profile"
+                    ? t("profile")
+                    : t("appName");
 
   const navButtonClass = (active: boolean) =>
     [
@@ -195,16 +189,6 @@ export default function AppShell({
             >
               <Icon name="box" />
               <span>{t("balance")}</span>
-            </button>
-          )}
-          {user.role !== "staff" && (
-            <button
-              type="button"
-              onClick={() => setPage("receipts")}
-              className={navButtonClass(page === "receipts")}
-            >
-              <Icon name="receipt" />
-              <span>{t("receipts")}</span>
             </button>
           )}
           <button
@@ -343,6 +327,7 @@ export default function AppShell({
             operationsOpen={operationsOpen}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
+            onOpenAdjust={() => onAction("adjust")}
             user={user}
           />
         </div>
@@ -351,7 +336,7 @@ export default function AppShell({
       {/* Modal Sheets */}
       {operationsOpen && (
         <OperationsSheet
-          actions={operationsForRole(user.role)}
+          actions={quickOperations}
           onSelect={(action) => {
             setOperationsOpen(false);
             onAction(action);
