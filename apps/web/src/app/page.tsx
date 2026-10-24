@@ -19,17 +19,14 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import AlertsSheet from "../components/AlertsSheet";
+import { type ReactNode, useEffect, useState } from "react";
+import AppShell, { type Page } from "../components/AppShell";
 import CatalogPage from "../components/CatalogPage";
 import DatePicker from "../components/DatePicker";
 import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import InventoryPage from "../components/InventoryPage";
 import LoginPage from "../components/LoginPage";
-import MainNav, { type MainTab } from "../components/MainNav";
-import MenuSheet from "../components/MenuSheet";
-import OperationsSheet from "../components/OperationsSheet";
 import ReportsPage from "../components/ReportsPage";
 import SearchableSelect from "../components/SearchableSelect";
 import {
@@ -50,11 +47,7 @@ import {
   updateDateRangeTo,
 } from "../lib/date-filter";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
-import {
-  actionMeta,
-  operationTitles,
-  quickOperations,
-} from "../lib/operations";
+import { actionMeta, operationTitles } from "../lib/operations";
 import {
   type ActionType,
   type ActivityFilter,
@@ -68,23 +61,12 @@ import {
   type MovementLine,
   markMessageRead,
   type Store,
-  stockAlerts,
   type Transaction,
   todayTransactionCounts,
   type User,
   updateUser,
   useStore,
 } from "../lib/store";
-
-type Page =
-  | "home"
-  | "inventory"
-  | "activity"
-  | "settings"
-  | "profile"
-  | "catalog"
-  | "team"
-  | "reports";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -279,108 +261,6 @@ function FrytoApp() {
         </>
       )}
     </AppShell>
-  );
-}
-
-function AppShell({
-  page,
-  setPage,
-  user,
-  store,
-  onOpenInventory,
-  onAction,
-  children,
-}: {
-  page: Page;
-  setPage: (page: Page) => void;
-  user: User;
-  store: Store;
-  onOpenInventory: (filter: InventoryFilter) => void;
-  onAction: (action: ActionType) => void;
-  children: ReactNode;
-}) {
-  const { locale, t } = useI18n();
-  const [operationsOpen, setOperationsOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-  const closeOperations = useCallback(() => setOperationsOpen(false), []);
-  const closeAlerts = useCallback(() => setAlertsOpen(false), []);
-  const alerts = stockAlerts(store);
-  const alertCount = alerts.out.length + alerts.low.length;
-  const mainTab: MainTab | null =
-    page === "home" || page === "inventory" || page === "activity"
-      ? page
-      : null;
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar__side topbar__side--start">
-          <button
-            type="button"
-            className="icon-button topbar-bell"
-            aria-label={t("alerts")}
-            title={t("alerts")}
-            aria-haspopup="dialog"
-            aria-expanded={alertsOpen}
-            onClick={() => setAlertsOpen(true)}
-          >
-            <Icon name="bell" />
-            {alertCount > 0 && (
-              <span className="topbar-bell__count">
-                {formatNumber(alertCount, locale)}
-              </span>
-            )}
-          </button>
-        </div>
-        <div className="brand">
-          <span>{t("appName")}</span>
-        </div>
-        <div className="topbar__side topbar__side--end">
-          <IconButton
-            icon="menu"
-            label={t("menu")}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          />
-        </div>
-      </header>
-      <main className="app-content">{children}</main>
-      <MainNav
-        activeTab={mainTab}
-        operationsOpen={operationsOpen}
-        onNavigate={setPage}
-        onOpenOperations={() => setOperationsOpen(true)}
-        onOpenAdjust={() => onAction("adjust")}
-      />
-      {operationsOpen && (
-        <OperationsSheet
-          actions={quickOperations}
-          onSelect={(action) => {
-            setOperationsOpen(false);
-            onAction(action);
-          }}
-          onClose={closeOperations}
-        />
-      )}
-      <MenuSheet
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        user={user}
-        onSelect={setPage}
-      />
-      {alertsOpen && (
-        <AlertsSheet
-          store={store}
-          onOpenInventory={(filter) => {
-            setAlertsOpen(false);
-            onOpenInventory(filter);
-          }}
-          onClose={closeAlerts}
-        />
-      )}
-    </div>
   );
 }
 
