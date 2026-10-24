@@ -262,6 +262,6 @@ export const SESSION_ROLES = ["staff", "manager"] as const;
 
 export type SessionRole = (typeof SESSION_ROLES)[number];
 
-export const ROLES = ["system_admin", "admin", "supervisor", "staff"] as const;
+export const ROLES = ["developer", "admin", "supervisor", "staff"] as const;
 
 export type Role = (typeof ROLES)[number];

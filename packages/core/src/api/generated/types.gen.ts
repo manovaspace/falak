@@ -77,13 +77,13 @@ export type VersionMetadata = {
 
 export type Session = {
     subject: string;
-    roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
 };
 
 export type RoleAssignment = {
     subject: string;
-    roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     first_seen_at: string;
     last_seen_at: string;
 };
@@ -132,12 +132,12 @@ export type ReceiptUpdateInput = {
 };
 
 export type RoleAssignmentInput = {
-    roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
 };
 
 export type RoleAssignmentResult = {
     subject: string;
-    roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
 };
 
 export type AccessToken = {
@@ -348,7 +348,7 @@ export type From = string;
  */
 export type To = string;
 
-export type Role = 'system_admin' | 'admin' | 'supervisor' | 'staff';
+export type Role = 'developer' | 'admin' | 'supervisor' | 'staff';
 
 export type AccessState = 'pending' | 'assigned';
 
@@ -637,7 +637,7 @@ export type GetSessionResponses = {
      */
     200: {
         subject: string;
-        roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
         permissions: Array<string>;
     };
 };
@@ -1781,7 +1781,7 @@ export type ListRoleAssignmentsData = {
          * Case-insensitive literal substring search, up to 200 characters.
          */
         q?: string;
-        role?: 'system_admin' | 'admin' | 'supervisor' | 'staff';
+        role?: 'developer' | 'admin' | 'supervisor' | 'staff';
         access_state?: 'pending' | 'assigned';
     };
     url: '/api/v1/admin/users/roles';
@@ -1807,7 +1807,7 @@ export type ListRoleAssignmentsResponse = ListRoleAssignmentsResponses[keyof Lis
 
 export type ReplaceRoleAssignmentData = {
     body: {
-        roles: Array<'system_admin' | 'admin' | 'supervisor' | 'staff'>;
+        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     };
     path: {
         subject: string;

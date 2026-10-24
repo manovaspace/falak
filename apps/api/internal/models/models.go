@@ -7,7 +7,8 @@ import (
 )
 
 const (
-	RoleSystemAdmin = "system_admin"
+	RoleDeveloper   = "developer"
+	RoleSystemAdmin = "developer"
 	RoleAdmin       = "admin"
 	RoleSupervisor  = "supervisor"
 	RoleStaff       = "staff"

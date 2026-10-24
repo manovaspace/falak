@@ -42,9 +42,9 @@ describe("MainNav item ordering", () => {
     );
     assert.equal(supervisorKeys.length, 5);
 
-    const systemAdminKeys = getNavItemsForRole("system_admin").map(
+    const developerKeys = getNavItemsForRole("developer").map(
       (item) => item.key,
     );
-    assert.equal(systemAdminKeys.length, 5);
+    assert.equal(developerKeys.length, 5);
   });
 });

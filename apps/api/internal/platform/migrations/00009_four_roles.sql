@@ -1,6 +1,6 @@
 -- +goose Up
 ALTER TABLE fryto_user_roles DROP CONSTRAINT IF EXISTS fryto_user_roles_role_check;
-ALTER TABLE fryto_user_roles ADD CONSTRAINT fryto_user_roles_role_check CHECK (role IN ('system_admin', 'admin', 'supervisor', 'staff'));
+ALTER TABLE fryto_user_roles ADD CONSTRAINT fryto_user_roles_role_check CHECK (role IN ('developer', 'admin', 'supervisor', 'staff'));
 
 CREATE TABLE IF NOT EXISTS reasons (
   id UUID PRIMARY KEY,

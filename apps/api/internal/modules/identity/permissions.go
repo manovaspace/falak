@@ -3,7 +3,8 @@ package identity
 import authorization "github.com/manovaspace/orbit-auth/authorization"
 
 const (
-	RoleSystemAdmin = authorization.Role("system_admin")
+	RoleDeveloper   = authorization.Role("developer")
+	RoleSystemAdmin = RoleDeveloper
 	RoleAdmin       = authorization.Role("admin")
 	RoleSupervisor  = authorization.Role("supervisor")
 	RoleStaff       = authorization.Role("staff")

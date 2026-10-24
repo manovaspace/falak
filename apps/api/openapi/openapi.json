@@ -117,7 +117,7 @@
         "name": "role",
         "schema": {
           "enum": [
-            "system_admin",
+            "developer",
             "admin",
             "supervisor",
             "staff"
@@ -1233,7 +1233,7 @@
           "roles": {
             "items": {
               "enum": [
-                "system_admin",
+                "developer",
                 "admin",
                 "supervisor",
                 "staff"
@@ -1259,7 +1259,7 @@
           "roles": {
             "items": {
               "enum": [
-                "system_admin",
+                "developer",
                 "admin",
                 "supervisor",
                 "staff"
@@ -1300,7 +1300,7 @@
           "roles": {
             "items": {
               "enum": [
-                "system_admin",
+                "developer",
                 "admin",
                 "supervisor",
                 "staff"
@@ -1330,7 +1330,7 @@
           "roles": {
             "items": {
               "enum": [
-                "system_admin",
+                "developer",
                 "admin",
                 "supervisor",
                 "staff"
@@ -1564,7 +1564,7 @@
                   "roles": {
                     "items": {
                       "enum": [
-                        "system_admin",
+                        "developer",
                         "admin",
                         "supervisor",
                         "staff"
@@ -1827,7 +1827,7 @@
                     "roles": {
                       "items": {
                         "enum": [
-                          "system_admin",
+                          "developer",
                           "admin",
                           "supervisor",
                           "staff"

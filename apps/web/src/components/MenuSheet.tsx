@@ -19,7 +19,7 @@ export type MenuItemEntry = {
 };
 
 export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
-  const isPrivileged = role === "admin" || role === "system_admin";
+  const isPrivileged = role === "admin" || role === "developer";
   return [
     {
       target: "profile",

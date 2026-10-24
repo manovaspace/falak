@@ -69,7 +69,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	admin.Get("/users/roles", Repository{DB: db, Evaluator: evaluator}.ListAssignments)
 	admin.Put("/users/:subject/roles", Repository{DB: db, Evaluator: evaluator}.ReplaceAssignment)
 
-	for _, role := range []string{"staff", "supervisor", "admin", "system_admin"} {
+	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
 		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, subject, role); err != nil {
 			t.Fatal(err)
@@ -79,7 +79,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokens := make(map[string]string)
-	for _, subject := range []string{"pending-subject", "staff-subject", "supervisor-subject", "admin-subject", "system_admin-subject"} {
+	for _, subject := range []string{"pending-subject", "staff-subject", "supervisor-subject", "admin-subject", "developer-subject"} {
 		raw, err := orbittoken.SignAccessToken(key, "test-key", subject, time.Now().Add(time.Minute))
 		if err != nil {
 			t.Fatal(err)
@@ -182,23 +182,23 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatalf("supervisor role assignment status = %d, want 403", got)
 	}
 
-	// Admin cannot assign admin or system_admin role (tiering)
+	// Admin cannot assign admin or developer role (tiering)
 	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["admin-subject"], `{"roles":["admin"]}`).StatusCode; got != fiber.StatusForbidden {
 		t.Fatalf("admin assigning admin role status = %d, want 403", got)
 	}
-	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["admin-subject"], `{"roles":["system_admin"]}`).StatusCode; got != fiber.StatusForbidden {
-		t.Fatalf("admin assigning system_admin role status = %d, want 403", got)
+	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["admin-subject"], `{"roles":["developer"]}`).StatusCode; got != fiber.StatusForbidden {
+		t.Fatalf("admin assigning developer role status = %d, want 403", got)
 	}
 
-	// Admin cannot modify an existing admin or system_admin user
-	if got := request(http.MethodPut, "/api/v1/admin/users/system_admin-subject/roles", tokens["admin-subject"], `{"roles":["staff"]}`).StatusCode; got != fiber.StatusForbidden {
-		t.Fatalf("admin modifying system_admin status = %d, want 403", got)
+	// Admin cannot modify an existing admin or developer user
+	if got := request(http.MethodPut, "/api/v1/admin/users/developer-subject/roles", tokens["admin-subject"], `{"roles":["staff"]}`).StatusCode; got != fiber.StatusForbidden {
+		t.Fatalf("admin modifying developer status = %d, want 403", got)
 	}
 
 	// SystemAdmin can assign admin role to pending subject
-	assignedAdmin := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["system_admin-subject"], `{"roles":["admin"]}`)
+	assignedAdmin := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["developer-subject"], `{"roles":["admin"]}`)
 	if assignedAdmin.StatusCode != fiber.StatusOK {
-		t.Fatalf("system_admin assigning admin role status = %d, want 200", assignedAdmin.StatusCode)
+		t.Fatalf("developer assigning admin role status = %d, want 200", assignedAdmin.StatusCode)
 	}
 	_ = assignedAdmin.Body.Close()
 
@@ -209,13 +209,13 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	}
 	_ = assignedStaff.Body.Close()
 
-	// Removing the last admin/system_admin triggers conflict guard
-	// First remove admin-subject's roles as system_admin
-	_ = request(http.MethodPut, "/api/v1/admin/users/admin-subject/roles", tokens["system_admin-subject"], `{"roles":["staff"]}`)
-	_ = request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["system_admin-subject"], `{"roles":["staff"]}`)
-	// Now system_admin-subject is the only remaining admin/system_admin. Attempting to demote them should fail with 409
-	if got := request(http.MethodPut, "/api/v1/admin/users/system_admin-subject/roles", tokens["system_admin-subject"], `{"roles":[]}`).StatusCode; got != fiber.StatusConflict {
-		t.Fatalf("removing the last system_admin status = %d, want 409", got)
+	// Removing the last admin/developer triggers conflict guard
+	// First remove admin-subject's roles as developer
+	_ = request(http.MethodPut, "/api/v1/admin/users/admin-subject/roles", tokens["developer-subject"], `{"roles":["staff"]}`)
+	_ = request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["developer-subject"], `{"roles":["staff"]}`)
+	// Now developer-subject is the only remaining admin/developer. Attempting to demote them should fail with 409
+	if got := request(http.MethodPut, "/api/v1/admin/users/developer-subject/roles", tokens["developer-subject"], `{"roles":[]}`).StatusCode; got != fiber.StatusConflict {
+		t.Fatalf("removing the last developer status = %d, want 409", got)
 	}
 
 	list := request(http.MethodGet, "/api/v1/admin/users/roles?role=staff&access_state=assigned&page=1&page_size=10", tokens["admin-subject"], "")

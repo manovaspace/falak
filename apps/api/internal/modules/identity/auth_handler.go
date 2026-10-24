@@ -159,9 +159,9 @@ func assignmentFilters(c *fiber.Ctx) (AssignmentFilters, error) {
 		return AssignmentFilters{}, fiber.NewError(400, "q must be at most 200 characters")
 	}
 	switch filter.Role {
-	case "", "system_admin", "admin", "supervisor", "staff":
+	case "", "developer", "admin", "supervisor", "staff":
 	default:
-		return AssignmentFilters{}, fiber.NewError(400, "role must be system_admin, admin, supervisor, or staff")
+		return AssignmentFilters{}, fiber.NewError(400, "role must be developer, admin, supervisor, or staff")
 	}
 	switch filter.AccessState {
 	case "", "pending", "assigned":
@@ -239,15 +239,15 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 		return fiber.NewError(400, "invalid subject")
 	}
 	allowed := map[string]bool{
-		"system_admin": true,
-		"admin":        true,
-		"supervisor":   true,
-		"staff":        true,
+		"developer":  true,
+		"admin":      true,
+		"supervisor": true,
+		"staff":      true,
 	}
 	unique := make(map[string]bool)
 	for _, role := range request.Roles {
 		if !allowed[role] {
-			return fiber.NewError(400, "role must be system_admin, admin, supervisor, or staff")
+			return fiber.NewError(400, "role must be developer, admin, supervisor, or staff")
 		}
 		unique[role] = true
 	}
@@ -260,8 +260,8 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 		canManageAdmins = HasPermission(c, PermUsersAdminsManage)
 	}
 
-	if !canManageAdmins && (unique["admin"] || unique["system_admin"]) {
-		return fiber.NewError(fiber.StatusForbidden, "cannot assign admin or system_admin role")
+	if !canManageAdmins && (unique["admin"] || unique["developer"]) {
+		return fiber.NewError(fiber.StatusForbidden, "cannot assign admin or developer role")
 	}
 
 	ctx := c.UserContext()
@@ -276,11 +276,11 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 
 	if !canManageAdmins {
 		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'system_admin'))`, subject).Scan(&targetIsAdmin); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, subject).Scan(&targetIsAdmin); err != nil {
 			return fiber.NewError(500, "unable to update role assignment")
 		}
 		if targetIsAdmin {
-			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or system_admin role assignment")
+			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
 		}
 	}
 
@@ -290,9 +290,9 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 	if _, err = tx.ExecContext(ctx, `DELETE FROM fryto_user_roles WHERE subject_id=$1`, subject); err != nil {
 		return fiber.NewError(500, "unable to update role assignment")
 	}
-	if !unique["admin"] && !unique["system_admin"] {
+	if !unique["admin"] && !unique["developer"] {
 		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM fryto_user_roles WHERE role IN ('admin', 'system_admin')`).Scan(&admins); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM fryto_user_roles WHERE role IN ('admin', 'developer')`).Scan(&admins); err != nil {
 			return fiber.NewError(500, "unable to update role assignment")
 		}
 		if admins == 0 {

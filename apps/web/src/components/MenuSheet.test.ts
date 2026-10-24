@@ -47,10 +47,10 @@ describe("MenuSheet navigation items", () => {
     );
   });
 
-  it("includes reports, catalog, and team for system_admin users", () => {
-    const sysAdminEntries = getMenuEntries("system_admin");
+  it("includes reports, catalog, and team for developer users", () => {
+    const devEntries = getMenuEntries("developer");
     assert.deepEqual(
-      sysAdminEntries.map((e) => e.target),
+      devEntries.map((e) => e.target),
       ["profile", "reports", "catalog", "team", "settings"],
     );
   });

@@ -13,14 +13,14 @@ import (
 
 func main() {
 	subject := flag.String("subject", "", "Orbit Auth subject ID")
-	role := flag.String("role", "admin", "Fryto role: system_admin, admin, supervisor, or staff")
+	role := flag.String("role", "admin", "Fryto role: developer, admin, supervisor, or staff")
 	flag.Parse()
 	if *subject == "" {
 		fmt.Fprintln(os.Stderr, "-subject is required")
 		os.Exit(2)
 	}
-	if *role != "system_admin" && *role != "admin" && *role != "supervisor" && *role != "staff" {
-		fmt.Fprintln(os.Stderr, "-role must be system_admin, admin, supervisor, or staff")
+	if *role != "developer" && *role != "admin" && *role != "supervisor" && *role != "staff" {
+		fmt.Fprintln(os.Stderr, "-role must be developer, admin, supervisor, or staff")
 		os.Exit(2)
 	}
 	databaseURL, err := config.DatabaseURLFromEnv()

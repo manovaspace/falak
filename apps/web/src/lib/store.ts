@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type Role = "system_admin" | "admin" | "supervisor" | "staff";
+export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
   | "receive"
   | "transfer"
@@ -119,10 +119,10 @@ const initialStore: Store = {
   users: [
     {
       id: "u0",
-      name: { fa: "مدیر ارشد سیستم", en: "System Admin" },
+      name: { fa: "توسعه‌دهنده سیستم", en: "System Developer" },
       phone: "09120000000",
       pin: "1111",
-      role: "system_admin",
+      role: "developer",
       active: true,
     },
     {

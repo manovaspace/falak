@@ -194,19 +194,19 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 	operatorID := strings.TrimSpace(c.Query("operator_id"))
 
 	principal := identity.PrincipalFromCtx(c)
-	isAdminOrSystemAdmin := false
+	isAdminOrDeveloper := false
 	isSupervisor := false
 	for _, r := range principal.Roles {
 		switch r {
-		case identity.RoleSystemAdmin, identity.RoleAdmin:
-			isAdminOrSystemAdmin = true
+		case identity.RoleDeveloper, identity.RoleAdmin:
+			isAdminOrDeveloper = true
 		case identity.RoleSupervisor:
 			isSupervisor = true
 		}
 	}
 
-	if isAdminOrSystemAdmin {
-		// Admin/SystemAdmin: default to all (allow query param filter)
+	if isAdminOrDeveloper {
+		// Admin/Developer: default to all (allow query param filter)
 	} else if isSupervisor {
 		// Supervisor: if filter.OperatorID is empty, default to claims.Subject, but allow query param filter
 		if operatorID == "" {

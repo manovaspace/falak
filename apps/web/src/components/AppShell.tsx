@@ -213,7 +213,7 @@ export default function AppShell({
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             {locale === "fa" ? "مدیریت" : "Management"}
           </div>
-          {(user.role === "admin" || user.role === "system_admin") && (
+          {(user.role === "admin" || user.role === "developer") && (
             <button
               type="button"
               onClick={() => setPage("reports")}
@@ -223,7 +223,7 @@ export default function AppShell({
               <span>{t("reports")}</span>
             </button>
           )}
-          {(user.role === "admin" || user.role === "system_admin") && (
+          {(user.role === "admin" || user.role === "developer") && (
             <>
               <button
                 type="button"

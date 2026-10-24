@@ -182,7 +182,7 @@ function FrytoApp() {
       user &&
       (next === "reports" || next === "catalog" || next === "team") &&
       user.role !== "admin" &&
-      user.role !== "system_admin"
+      user.role !== "developer"
     ) {
       setPage("home");
       return;
@@ -276,7 +276,7 @@ function FrytoApp() {
               onDateRangeChange={setActivityDateRange}
               onBack={() => navigate("home")}
               onNavigateReports={
-                user.role === "admin" || user.role === "system_admin"
+                user.role === "admin" || user.role === "developer"
                   ? () => navigate("reports")
                   : undefined
               }
@@ -285,7 +285,7 @@ function FrytoApp() {
             />
           )}
           {page === "reports" &&
-            (user.role === "admin" || user.role === "system_admin") && (
+            (user.role === "admin" || user.role === "developer") && (
               <ReportsPage
                 store={data.store}
                 onBack={() => navigate("activity")}
@@ -294,11 +294,11 @@ function FrytoApp() {
             )}
           {page === "settings" && <SettingsPage />}
           {page === "catalog" &&
-            (user.role === "admin" || user.role === "system_admin") && (
+            (user.role === "admin" || user.role === "developer") && (
               <CatalogPage store={data.store} update={data.update} />
             )}
           {page === "team" &&
-            (user.role === "admin" || user.role === "system_admin") && (
+            (user.role === "admin" || user.role === "developer") && (
               <TeamPage
                 store={data.store}
                 update={data.update}
@@ -707,7 +707,7 @@ function ActivityPage({
         primaryAction={
           <div className="flex items-center gap-1.5">
             {onNavigateReports &&
-              (user.role === "admin" || user.role === "system_admin") && (
+              (user.role === "admin" || user.role === "developer") && (
                 <Button
                   variant="secondary"
                   className="h-7.5 px-2.5 text-xs"
@@ -1382,32 +1382,31 @@ function UserDetailPanel({
 
   const isSelf = target.id === currentUser.id;
   const isCurrentAdmin = currentUser.role === "admin";
-  const isCurrentSystemAdmin = currentUser.role === "system_admin";
+  const isCurrentDeveloper = currentUser.role === "developer";
 
   const isAdminBlocked =
-    isCurrentAdmin &&
-    (target.role === "admin" || target.role === "system_admin");
+    isCurrentAdmin && (target.role === "admin" || target.role === "developer");
 
-  const activeSystemAdmins = store.users.filter(
-    (entry) => entry.role === "system_admin" && entry.active,
+  const activeDevelopers = store.users.filter(
+    (entry) => entry.role === "developer" && entry.active,
   );
-  const isLastActiveSystemAdmin =
-    target.role === "system_admin" &&
+  const isLastActiveDeveloper =
+    target.role === "developer" &&
     target.active &&
-    activeSystemAdmins.length <= 1;
+    activeDevelopers.length <= 1;
 
-  const roleSelectDisabled = isAdminBlocked || isLastActiveSystemAdmin;
+  const roleSelectDisabled = isAdminBlocked || isLastActiveDeveloper;
 
-  const availableRoles: User["role"][] = isCurrentSystemAdmin
-    ? ["system_admin", "admin", "supervisor", "staff"]
-    : target.role === "admin" || target.role === "system_admin"
+  const availableRoles: User["role"][] = isCurrentDeveloper
+    ? ["developer", "admin", "supervisor", "staff"]
+    : target.role === "admin" || target.role === "developer"
       ? [target.role]
       : ["supervisor", "staff"];
 
   const phoneDisabled = isAdminBlocked;
 
   const toggleActiveDisabled =
-    isAdminBlocked || isSelf || isLastActiveSystemAdmin;
+    isAdminBlocked || isSelf || isLastActiveDeveloper;
 
   const phoneChanged = phone !== target.phone;
   const roleChanged = role !== target.role;
@@ -1415,8 +1414,8 @@ function UserDetailPanel({
 
   const lockNote = isAdminBlocked
     ? t("adminCannotEditAdmins")
-    : isLastActiveSystemAdmin
-      ? t("lastSystemAdminLocked")
+    : isLastActiveDeveloper
+      ? t("lastDeveloperLocked")
       : isSelf
         ? t("ownAccountLocked")
         : null;
@@ -1427,8 +1426,8 @@ function UserDetailPanel({
 
   const save = () => {
     if (isAdminBlocked) return;
-    if (isLastActiveSystemAdmin && role !== "system_admin") {
-      setError(t("lastSystemAdminLocked"));
+    if (isLastActiveDeveloper && role !== "developer") {
+      setError(t("lastDeveloperLocked"));
       return;
     }
     if (!/^09\d{9}$/.test(phone)) {

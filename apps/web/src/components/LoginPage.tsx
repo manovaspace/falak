@@ -122,40 +122,40 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             {showQuickLogin && (
               <div className="dev-login-actions border-t border-dashed border-border pt-4">
                 <div className="dev-login-divider text-xs font-semibold text-muted-foreground">
-                  <span>{t("devQuickLogin")}</span>
+                  <span>{t("fastLoginAs")}</span>
                 </div>
                 <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
                   <Button
                     type="button"
                     variant="solid"
-                    className="w-full min-h-11 font-bold text-xs"
+                    className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000000", "1111")}
                   >
-                    {t("loginAsSystemAdmin")}
+                    {t("developer")}
                   </Button>
                   <Button
                     type="button"
                     variant="solid"
-                    className="w-full min-h-11 font-bold text-xs"
+                    className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000001", "1111")}
                   >
-                    {t("loginAsAdmin")}
+                    {t("admin")}
                   </Button>
                   <Button
                     type="button"
                     variant="solid"
-                    className="w-full min-h-11 font-bold text-xs"
+                    className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000003", "1111")}
                   >
-                    {t("loginAsSupervisor")}
+                    {t("supervisor")}
                   </Button>
                   <Button
                     type="button"
                     variant="solid"
-                    className="w-full min-h-11 font-bold text-xs"
+                    className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000002", "1111")}
                   >
-                    {t("loginAsStaff")}
+                    {t("staff")}
                   </Button>
                 </div>
               </div>
