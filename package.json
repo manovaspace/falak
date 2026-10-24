@@ -25,7 +25,8 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "../../../orbit/orbit-frontend/packages/versioning"
     ],
     "catalog": {
       "react": "^19.2.8",
