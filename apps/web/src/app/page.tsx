@@ -26,6 +26,7 @@ import DatePicker from "../components/DatePicker";
 import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import InventoryPage from "../components/InventoryPage";
+import LoginPage from "../components/LoginPage";
 import MainNav, { type MainTab } from "../components/MainNav";
 import MenuSheet from "../components/MenuSheet";
 import OperationsSheet from "../components/OperationsSheet";
@@ -48,9 +49,7 @@ import {
   updateDateRangeFrom,
   updateDateRangeTo,
 } from "../lib/date-filter";
-import { useFeatureFlag } from "../lib/flags";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
-import { toLatinNumerals } from "../lib/numerals";
 import {
   actionMeta,
   operationTitles,
@@ -280,135 +279,6 @@ function FrytoApp() {
         </>
       )}
     </AppShell>
-  );
-}
-
-function LoginPage({
-  onLogin,
-}: {
-  onLogin: (phone: string, pin: string) => boolean;
-}) {
-  const { locale, setLocale, t } = useI18n();
-  const [phone, setPhone] = useState("");
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const showQuickLogin = useFeatureFlag("quickLogin");
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!onLogin(phone.replace(/\s/g, ""), pin)) setError(t("invalidLogin"));
-  };
-
-  const handleQuickLogin = (quickPhone: string, quickPin: string) => {
-    setPhone(quickPhone);
-    setPin(quickPin);
-    setError("");
-    if (!onLogin(quickPhone, quickPin)) {
-      setError(t("invalidLogin"));
-    }
-  };
-
-  return (
-    <main className="login-page">
-      <div className="login-decoration login-decoration--one" />
-      <div className="login-decoration login-decoration--two" />
-      <div className="login-panel">
-        <div className="brand brand--login">
-          <span className="brand__mark">
-            <Icon name="box" />
-          </span>
-          <span>{t("appName")}</span>
-        </div>
-        <div className="login-copy">
-          <h1>{t("loginTitle")}</h1>
-          <p>{t("loginSubtitle")}</p>
-        </div>
-        <form onSubmit={submit} className="login-form">
-          <PhoneField
-            label={t("phone")}
-            value={phone}
-            onChange={(val) => {
-              setPhone(val);
-              setError("");
-            }}
-          />
-          <TextField
-            label={t("pin")}
-            type="password"
-            inputMode="numeric"
-            autoComplete="current-password"
-            maxLength={4}
-            value={pin}
-            onChange={(event) => {
-              setPin(toLatinNumerals(event.target.value).replace(/\D/g, ""));
-              setError("");
-            }}
-            placeholder="••••"
-            dir="ltr"
-            error={error}
-          />
-          <Button type="submit" className="button--wide">
-            {t("login")}
-          </Button>
-        </form>
-
-        {showQuickLogin && (
-          <div className="dev-login-actions">
-            <div className="dev-login-divider">
-              <span>{t("devQuickLogin")}</span>
-            </div>
-            <div className="dev-login-buttons">
-              <Button
-                type="button"
-                variant="secondary"
-                className="button--wide"
-                onClick={() => handleQuickLogin("09120000001", "1111")}
-              >
-                {t("loginAsAdmin")}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="button--wide"
-                onClick={() => handleQuickLogin("09120000002", "1111")}
-              >
-                {t("loginAsStaff")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="language-switch"
-          onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-        >
-          <Icon name="language" />
-          {locale === "fa" ? "English" : "فارسی"}
-        </button>
-      </div>
-      <aside className="login-story">
-        <div className="story-visual">
-          <div className="story-box story-box--large">
-            <Icon name="box" />
-          </div>
-          <div className="story-route">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="story-box story-box--small">
-            <Icon name="check" />
-          </div>
-        </div>
-        <h2>{t("appTagline")}</h2>
-        <p>
-          {locale === "fa"
-            ? "ورود، انتقال و مصرف کالاها؛ همه در یک جریان روشن."
-            : "Receive, move, and use stock in one clear flow."}
-        </p>
-      </aside>
-    </main>
   );
 }
 
