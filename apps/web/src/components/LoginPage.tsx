@@ -113,7 +113,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <Button
                 type="submit"
                 variant="default"
-                className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11"
+                className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11 text-primary-foreground"
               >
                 {t("login")}
               </Button>
@@ -127,7 +127,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
                   <Button
                     type="button"
-                    variant="solid"
+                    variant="secondary"
                     className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000000", "1111")}
                   >
@@ -135,7 +135,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   </Button>
                   <Button
                     type="button"
-                    variant="solid"
+                    variant="secondary"
                     className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000001", "1111")}
                   >
@@ -143,7 +143,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   </Button>
                   <Button
                     type="button"
-                    variant="solid"
+                    variant="secondary"
                     className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000003", "1111")}
                   >
@@ -151,7 +151,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   </Button>
                   <Button
                     type="button"
-                    variant="solid"
+                    variant="secondary"
                     className="w-full font-bold text-xs"
                     onClick={() => handleQuickLogin("09120000002", "1111")}
                   >
