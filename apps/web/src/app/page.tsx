@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import { AppVersionToast } from "@orbit/versioning";
 import { type ReactNode, useEffect, useState } from "react";
 import AppShell, { type Page } from "../components/AppShell";
 import CatalogPage from "../components/CatalogPage";
@@ -27,6 +28,8 @@ import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
 import InventoryPage from "../components/InventoryPage";
 import LoginPage from "../components/LoginPage";
+import ReceiptsPage from "../components/ReceiptsPage";
+import ReceiptWizard from "../components/ReceiptWizard";
 import ReportsPage from "../components/ReportsPage";
 import SearchableSelect from "../components/SearchableSelect";
 import {
@@ -60,6 +63,7 @@ import {
   type Message,
   type MovementLine,
   markMessageRead,
+  type OperationAction,
   type Store,
   type Transaction,
   todayTransactionCounts,
@@ -98,6 +102,7 @@ export default function App() {
 }
 
 function FrytoApp() {
+  const { locale } = useI18n();
   const data = useStore();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -114,7 +119,9 @@ function FrytoApp() {
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
-  const [activeAction, setActiveAction] = useState<ActionType | null>(null);
+  const [activeAction, setActiveAction] = useState<OperationAction | null>(
+    null,
+  );
   const [inventoryFilter, setInventoryFilter] =
     useState<InventoryFilter>("all");
   // Changing this remounts the inventory page so each visit starts at its list.
@@ -173,7 +180,9 @@ function FrytoApp() {
   const navigate = (next: Page, filter: InventoryFilter = "all") => {
     if (
       user?.role === "staff" &&
-      (next === "inventory" || (next as string) === "adjust")
+      (next === "inventory" ||
+        (next as string) === "adjust" ||
+        next === "receipts")
     ) {
       setPage("home");
       return;
@@ -199,8 +208,11 @@ function FrytoApp() {
     navigate("home");
   };
 
-  const handleAction = (action: ActionType) => {
-    if (user?.role === "staff" && action === "adjust") {
+  const handleAction = (action: OperationAction) => {
+    if (
+      user?.role === "staff" &&
+      (action === "adjust" || action === "receipt")
+    ) {
       return;
     }
     setActiveAction(action);
@@ -210,9 +222,22 @@ function FrytoApp() {
   if (!user) return <LoginPage onLogin={login} />;
 
   if (activeAction) {
-    if (activeAction === "adjust" && user.role === "staff") {
+    if (
+      (activeAction === "adjust" || activeAction === "receipt") &&
+      user.role === "staff"
+    ) {
       setActiveAction(null);
       return null;
+    }
+    if (activeAction === "receipt") {
+      return (
+        <ReceiptWizard
+          store={data.store}
+          user={user}
+          onSubmit={data.addReceipt}
+          onClose={() => setActiveAction(null)}
+        />
+      );
     }
     return activeAction === "adjust" ? (
       <AdjustWizard
@@ -233,95 +258,107 @@ function FrytoApp() {
   }
 
   return (
-    <AppShell
-      page={page}
-      setPage={navigate}
-      user={user}
-      store={data.store}
-      onOpenInventory={(filter) => navigate("inventory", filter)}
-      onAction={handleAction}
-    >
-      {selectedTransaction ? (
-        <TransactionPage
-          store={data.store}
-          transaction={selectedTransaction}
-          onBack={() => setSelectedTransactionId(null)}
-        />
-      ) : (
-        <>
-          {page === "home" && (
-            <HomePage
-              store={data.store}
-              user={user}
-              onAction={handleAction}
-              onViewActivity={() => navigate("activity")}
-              onOpenTransaction={setSelectedTransactionId}
-            />
-          )}
-          {page === "inventory" && user.role !== "staff" && (
-            <InventoryPage
-              key={inventoryVisit}
-              store={data.store}
-              update={data.update}
-              filter={inventoryFilter}
-              onFilterChange={setInventoryFilter}
-            />
-          )}
-          {page === "activity" && (
-            <ActivityPage
-              store={data.store}
-              filter={activityFilter}
-              onFilterChange={handleActivityFilterChange}
-              dateRange={activityDateRange}
-              onDateRangeChange={setActivityDateRange}
-              onBack={() => navigate("home")}
-              onNavigateReports={
-                user.role === "admin" || user.role === "developer"
-                  ? () => navigate("reports")
-                  : undefined
-              }
-              onOpenTransaction={setSelectedTransactionId}
-              user={user}
-            />
-          )}
-          {page === "reports" &&
-            (user.role === "admin" || user.role === "developer") && (
-              <ReportsPage
+    <>
+      <AppShell
+        page={page}
+        setPage={navigate}
+        user={user}
+        store={data.store}
+        onOpenInventory={(filter) => navigate("inventory", filter)}
+        onAction={handleAction}
+        onLogout={logout}
+      >
+        {selectedTransaction ? (
+          <TransactionPage
+            store={data.store}
+            transaction={selectedTransaction}
+            onBack={() => setSelectedTransactionId(null)}
+          />
+        ) : (
+          <>
+            {page === "home" && (
+              <HomePage
                 store={data.store}
-                onBack={() => navigate("activity")}
+                user={user}
+                onAction={handleAction}
+                onViewActivity={() => navigate("activity")}
                 onOpenTransaction={setSelectedTransactionId}
               />
             )}
-          {page === "settings" && <SettingsPage />}
-          {page === "catalog" &&
-            (user.role === "admin" || user.role === "developer") && (
-              <CatalogPage store={data.store} update={data.update} />
-            )}
-          {page === "team" &&
-            (user.role === "admin" || user.role === "developer") && (
-              <TeamPage
+            {page === "inventory" && user.role !== "staff" && (
+              <InventoryPage
+                key={inventoryVisit}
                 store={data.store}
                 update={data.update}
-                user={user}
-                onOpenTransaction={setSelectedTransactionId}
+                filter={inventoryFilter}
+                onFilterChange={setInventoryFilter}
               />
             )}
-          {page === "profile" && (
-            <ProfilePage
-              user={user}
-              messages={data.store.messages.filter(
-                (message) => message.userId === user.id,
+            {page === "activity" && (
+              <ActivityPage
+                store={data.store}
+                filter={activityFilter}
+                onFilterChange={handleActivityFilterChange}
+                dateRange={activityDateRange}
+                onDateRangeChange={setActivityDateRange}
+                onBack={() => navigate("home")}
+                onNavigateReports={
+                  user.role === "admin" || user.role === "developer"
+                    ? () => navigate("reports")
+                    : undefined
+                }
+                onOpenTransaction={setSelectedTransactionId}
+                user={user}
+              />
+            )}
+            {page === "reports" &&
+              (user.role === "admin" || user.role === "developer") && (
+                <ReportsPage
+                  store={data.store}
+                  onBack={() => navigate("activity")}
+                  onOpenTransaction={setSelectedTransactionId}
+                />
               )}
-              onReadMessage={(messageId) =>
-                data.update((current) => markMessageRead(current, messageId))
-              }
-              onBack={() => navigate("home")}
-              onLogout={logout}
-            />
-          )}
-        </>
-      )}
-    </AppShell>
+            {page === "receipts" && user.role !== "staff" && (
+              <ReceiptsPage
+                store={data.store}
+                update={data.update}
+                onOpenReceiptWizard={() => handleAction("receipt")}
+                user={user}
+              />
+            )}
+            {page === "settings" && <SettingsPage />}
+            {page === "catalog" &&
+              (user.role === "admin" || user.role === "developer") && (
+                <CatalogPage store={data.store} update={data.update} />
+              )}
+            {page === "team" &&
+              (user.role === "admin" || user.role === "developer") && (
+                <TeamPage
+                  store={data.store}
+                  update={data.update}
+                  user={user}
+                  onOpenTransaction={setSelectedTransactionId}
+                />
+              )}
+            {page === "profile" && (
+              <ProfilePage
+                user={user}
+                messages={data.store.messages.filter(
+                  (message) => message.userId === user.id,
+                )}
+                onReadMessage={(messageId) =>
+                  data.update((current) => markMessageRead(current, messageId))
+                }
+                onBack={() => navigate("home")}
+                onLogout={logout}
+              />
+            )}
+          </>
+        )}
+      </AppShell>
+      <AppVersionToast locale={locale} />
+    </>
   );
 }
 
