@@ -5,17 +5,48 @@
 @source "../../../../../packages";
 
 :root {
-  --ink: #17231c;
-  --muted: #6f776f;
+  /* Semantic Tokens (matching @manovaspace/ui & @manovaspace/tokens) */
+  --background: #f7f6f1;
+  --foreground: #17231c;
+  --card: #ffffff;
+  --card-foreground: #17231c;
+  --popover: #ffffff;
+  --popover-foreground: #17231c;
+  --primary: #176b45;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f1eb;
+  --secondary-foreground: #17231c;
+  --muted: #f0f1eb;
+  --muted-foreground: #6f776f;
+  --accent: #e2f0e8;
+  --accent-foreground: #105437;
+  --destructive: #b64c3c;
+  --destructive-foreground: #ffffff;
+  --border: #e3e5de;
+  --input: #e3e5de;
+  --ring: #176b45;
+  --sidebar: #f7f6f1;
+  --sidebar-foreground: #17231c;
+  --sidebar-border: #e3e5de;
+  --sidebar-primary: #176b45;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e2f0e8;
+  --sidebar-accent-foreground: #105437;
+
+  /* Legacy Fryto token mappings */
+  --ink: var(--foreground);
+  --paper: var(--background);
+  --surface: var(--card);
+  --surface-soft: var(--muted);
+  --line: var(--border);
+  --brand: var(--primary);
+  --brand-dark: var(--accent-foreground);
+  --brand-soft: var(--accent);
+  --danger: var(--destructive);
+
+  /* Ancillary palette and layout tokens */
   --faint: #9ba29c;
-  --paper: #f7f6f1;
-  --surface: #ffffff;
-  --surface-soft: #f0f1eb;
-  --line: #e3e5de;
   --line-strong: #d2d6ce;
-  --brand: #176b45;
-  --brand-dark: #105437;
-  --brand-soft: #e2f0e8;
   --gold: #e9aa35;
   --gold-soft: #fbefd3;
   --coral: #cf664e;
@@ -23,7 +54,6 @@
   --blue: #477a88;
   --blue-soft: #e3eff2;
   --slate-soft: #e8ebe9;
-  --danger: #b64c3c;
   --shadow-sm: 0 1px 2px rgb(23 35 28 / 5%), 0 5px 18px rgb(23 35 28 / 4%);
   --shadow-md: 0 18px 60px rgb(23 35 28 / 14%);
   --radius-sm: 0.75rem;
@@ -31,6 +61,25 @@
   --radius-lg: 1.5rem;
   --radius-xl: 2rem;
   --content: 72rem;
+}
+
+.dark {
+  --primary: #176b45;
+  --primary-foreground: #ffffff;
+  --ring: #176b45;
+  --sidebar-primary: #176b45;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #17231c;
+  --sidebar-accent-foreground: #e2f0e8;
+  --ink: var(--foreground);
+  --paper: var(--background);
+  --surface: var(--card);
+  --surface-soft: var(--muted);
+  --line: var(--border);
+  --brand: var(--primary);
+  --brand-dark: var(--accent-foreground);
+  --brand-soft: var(--accent);
+  --danger: var(--destructive);
 }
 
 * {
@@ -270,7 +319,7 @@ html[dir="rtl"] .management-row--action > svg {
 .wizard-section header p,
 .login-copy p {
   margin: 0.45rem 0 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 1rem;
 }
 
@@ -315,7 +364,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .adjust-strip__copy small {
   margin-top: 0.25rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.8rem;
 }
 
@@ -421,7 +470,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .action-card__copy small {
   margin-top: 0.25rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.8rem;
 }
 
@@ -440,7 +489,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .action-card__count-label {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -528,7 +577,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .activity-row__copy small {
   margin-top: 0.15rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.76rem;
 }
 
@@ -567,7 +616,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .profile-card__facts dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.82rem;
 }
 
@@ -600,7 +649,7 @@ html[dir="rtl"] .management-row--action > svg {
 .message-item__body {
   margin: 0;
   padding: 0 1rem 1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.88rem;
   line-height: 1.8;
 }
@@ -654,7 +703,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .detail-summary__facts dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.76rem;
 }
 
@@ -699,7 +748,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .transaction-line__quantity small {
   margin-top: 0.1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.72rem;
 }
 
@@ -719,7 +768,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .transaction-line__details dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.82rem;
 }
 
@@ -760,7 +809,7 @@ html[dir="rtl"] .management-row--action > svg {
   gap: 0.2rem;
   padding: 0.3rem 0.2rem;
   border-radius: 1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   font-size: 0.68rem;
   font-weight: 600;
@@ -815,7 +864,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .sheet__header p {
   margin: 0.35rem 0 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.88rem;
   line-height: 1.7;
 }
@@ -916,7 +965,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .sheet-option__copy small {
   margin-top: 0.15rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.76rem;
 }
 
@@ -1048,7 +1097,7 @@ html[dir="rtl"] .management-row--action > svg {
   gap: 0.3rem;
   padding: 0.28rem 0.6rem;
   border-radius: 999px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: var(--surface-soft);
   font-size: 0.7rem;
   font-weight: 650;
@@ -1195,7 +1244,7 @@ html[dir="rtl"] .management-row--action > svg {
 .entity-card__copy small,
 .balance-value small {
   margin-top: 0.2rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.73rem;
 }
 
@@ -1273,7 +1322,7 @@ html[dir="rtl"] .management-row--action > svg {
   place-items: center;
   align-content: center;
   gap: 0.75rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .empty-state svg {
@@ -1308,7 +1357,7 @@ html[dir="rtl"] .management-row--action > svg {
   padding: 0.4rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: var(--surface);
   font-size: 0.82rem;
   font-weight: 600;
@@ -1356,7 +1405,7 @@ html[dir="rtl"] .management-row--action > svg {
   font-weight: 700;
   line-height: 1;
   background: var(--surface-soft);
-  color: var(--muted);
+  color: var(--muted-foreground);
   transition:
     background 0.15s ease,
     color 0.15s ease;
@@ -1412,7 +1461,7 @@ html[dir="rtl"] .management-row--action > svg {
   border-radius: 0.75rem;
   font-size: 0.85rem;
   text-align: center;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   font-weight: 650;
 }
@@ -1513,7 +1562,7 @@ html[dir="rtl"] .period-picker__button svg {
   padding: 0.65rem 0;
   border: 0;
   border-radius: var(--radius-md);
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   font-size: 0.72rem;
   font-weight: 650;
@@ -1559,7 +1608,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .chart-hint {
   margin: -0.4rem 0 1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.82rem;
 }
 
@@ -1576,7 +1625,7 @@ html[dir="rtl"] .period-picker__button svg {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -1647,7 +1696,7 @@ html[dir="rtl"] .period-picker__button svg {
 .chart-labels span {
   min-width: 0;
   flex: 1 1 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.68rem;
   font-weight: 600;
   text-align: center;
@@ -1681,7 +1730,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .management-row small {
   margin-top: 0.1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.72rem;
 }
 
@@ -1724,7 +1773,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .user-detail__header small {
   margin-top: 0.15rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 
@@ -1741,14 +1790,14 @@ html[dir="rtl"] .period-picker__button svg {
 
 .settings-note {
   margin-bottom: 1rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.8rem;
   line-height: 1.8;
 }
 
 .field-hint {
   margin-top: -0.4rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.72rem;
   line-height: 1.8;
 }
@@ -1830,7 +1879,7 @@ html[dir="rtl"] .period-picker__button svg {
 }
 
 .badge--default {
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: var(--surface-soft);
 }
 
@@ -1974,7 +2023,7 @@ html[dir="rtl"] .period-picker__button svg {
 }
 
 .step-progress li.is-done .step-progress__label {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .step-progress li.is-current .step-progress__label {
@@ -2100,7 +2149,7 @@ html[dir="rtl"] .period-picker__button svg {
 }
 
 .draft-card__balance small {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.72rem;
 }
 
@@ -2174,7 +2223,7 @@ html[dir="rtl"] .period-picker__button svg {
 }
 
 .review-line span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.82rem;
 }
 
@@ -2197,7 +2246,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .count-panel > div:first-child span,
 .difference-row span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.8rem;
 }
 
@@ -2255,7 +2304,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .success-page p {
   margin: 0.5rem 0 2rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .success-page .button {
@@ -2322,7 +2371,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .dialog p {
   margin: 0.55rem 0 1.4rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.88rem;
   line-height: 1.8;
 }
@@ -2385,7 +2434,7 @@ html[dir="rtl"] .period-picker__button svg {
   justify-content: center;
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--muted-foreground);
   letter-spacing: 0.02em;
 }
 
@@ -2410,7 +2459,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .demo-note {
   margin: 1rem 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.74rem;
   text-align: center;
 }
@@ -2421,7 +2470,7 @@ html[dir="rtl"] .period-picker__button svg {
   align-self: center;
   gap: 0.45rem;
   padding: 0.5rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   font-size: 0.8rem;
 }
@@ -2734,7 +2783,7 @@ html[dir="rtl"] .period-picker__button svg {
   margin: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
-  color: var(--muted) !important;
+  color: var(--muted-foreground) !important;
   transition: all 0.15s ease !important;
 }
 

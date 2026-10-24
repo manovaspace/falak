@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DecimalInput,
   EntityBrowser,
   EntityDataTable,
   EntityFilterBar,
@@ -18,18 +19,14 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import AlertsSheet from "../components/AlertsSheet";
-import CatalogDetailPanel from "../components/CatalogDetailPanel";
-import CatalogEntryDialog, {
-  catalogTitleKeys,
-} from "../components/CatalogEntryDialog";
+import { type ReactNode, useEffect, useState } from "react";
+import AppShell, { type Page } from "../components/AppShell";
+import CatalogPage from "../components/CatalogPage";
 import DatePicker from "../components/DatePicker";
 import { DialogProvider, useDialog } from "../components/Dialog";
 import Icon, { type IconName } from "../components/Icon";
-import MainNav, { type MainTab } from "../components/MainNav";
-import MenuSheet from "../components/MenuSheet";
-import OperationsSheet from "../components/OperationsSheet";
+import InventoryPage from "../components/InventoryPage";
+import LoginPage from "../components/LoginPage";
 import ReportsPage from "../components/ReportsPage";
 import SearchableSelect from "../components/SearchableSelect";
 import {
@@ -40,7 +37,6 @@ import {
   PageTitle,
   PhoneField,
   SearchField,
-  SelectField,
   TextField,
 } from "../components/ui";
 import {
@@ -50,67 +46,31 @@ import {
   updateDateRangeFrom,
   updateDateRangeTo,
 } from "../lib/date-filter";
-import { useFeatureFlag } from "../lib/flags";
 import { I18nProvider, type Locale, useI18n } from "../lib/i18n";
-import { sanitizeDecimal, toLatinNumerals } from "../lib/numerals";
-import {
-  actionMeta,
-  operationTitles,
-  quickOperations,
-} from "../lib/operations";
+import { actionMeta, operationTitles } from "../lib/operations";
 import {
   type ActionType,
   type ActivityFilter,
   ALL_FILTER_VALUE,
-  addCatalogEntry,
-  type CatalogKind,
   defaultActivityFilter,
   filterTransactions,
   type InventoryFilter,
   type Item,
-  type ItemMovement,
   itemBalance,
-  itemMovements,
   type Message,
   type MovementLine,
   markMessageRead,
-  matchesInventoryFilter,
-  type NamedEntity,
-  type StockStatus,
   type Store,
-  stockAlerts,
-  stockStatus,
   type Transaction,
   todayTransactionCounts,
   type User,
-  updateCategory,
-  updateItem,
-  updateLocation,
-  updateReason,
   updateUser,
   useStore,
 } from "../lib/store";
 
-type Page =
-  | "home"
-  | "inventory"
-  | "activity"
-  | "settings"
-  | "profile"
-  | "catalog"
-  | "team"
-  | "reports";
-
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
 }
-
-const catalogSearchKeys = {
-  items: "searchItems",
-  locations: "searchLocations",
-  categories: "searchCategories",
-  reasons: "searchReasons",
-} as const;
 
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
@@ -304,237 +264,6 @@ function FrytoApp() {
   );
 }
 
-function LoginPage({
-  onLogin,
-}: {
-  onLogin: (phone: string, pin: string) => boolean;
-}) {
-  const { locale, setLocale, t } = useI18n();
-  const [phone, setPhone] = useState("");
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const showQuickLogin = useFeatureFlag("quickLogin");
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!onLogin(phone.replace(/\s/g, ""), pin)) setError(t("invalidLogin"));
-  };
-
-  const handleQuickLogin = (quickPhone: string, quickPin: string) => {
-    setPhone(quickPhone);
-    setPin(quickPin);
-    setError("");
-    if (!onLogin(quickPhone, quickPin)) {
-      setError(t("invalidLogin"));
-    }
-  };
-
-  return (
-    <main className="login-page">
-      <div className="login-decoration login-decoration--one" />
-      <div className="login-decoration login-decoration--two" />
-      <div className="login-panel">
-        <div className="brand brand--login">
-          <span className="brand__mark">
-            <Icon name="box" />
-          </span>
-          <span>{t("appName")}</span>
-        </div>
-        <div className="login-copy">
-          <h1>{t("loginTitle")}</h1>
-          <p>{t("loginSubtitle")}</p>
-        </div>
-        <form onSubmit={submit} className="login-form">
-          <PhoneField
-            label={t("phone")}
-            value={phone}
-            onChange={(val) => {
-              setPhone(val);
-              setError("");
-            }}
-          />
-          <TextField
-            label={t("pin")}
-            type="password"
-            inputMode="numeric"
-            autoComplete="current-password"
-            maxLength={4}
-            value={pin}
-            onChange={(event) => {
-              setPin(toLatinNumerals(event.target.value).replace(/\D/g, ""));
-              setError("");
-            }}
-            placeholder="••••"
-            dir="ltr"
-            error={error}
-          />
-          <Button type="submit" className="button--wide">
-            {t("login")}
-          </Button>
-        </form>
-
-        {showQuickLogin && (
-          <div className="dev-login-actions">
-            <div className="dev-login-divider">
-              <span>{t("devQuickLogin")}</span>
-            </div>
-            <div className="dev-login-buttons">
-              <Button
-                type="button"
-                variant="secondary"
-                className="button--wide"
-                onClick={() => handleQuickLogin("09120000001", "1111")}
-              >
-                {t("loginAsAdmin")}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="button--wide"
-                onClick={() => handleQuickLogin("09120000002", "1111")}
-              >
-                {t("loginAsStaff")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="language-switch"
-          onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-        >
-          <Icon name="language" />
-          {locale === "fa" ? "English" : "فارسی"}
-        </button>
-      </div>
-      <aside className="login-story">
-        <div className="story-visual">
-          <div className="story-box story-box--large">
-            <Icon name="box" />
-          </div>
-          <div className="story-route">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="story-box story-box--small">
-            <Icon name="check" />
-          </div>
-        </div>
-        <h2>{t("appTagline")}</h2>
-        <p>
-          {locale === "fa"
-            ? "ورود، انتقال و مصرف کالاها؛ همه در یک جریان روشن."
-            : "Receive, move, and use stock in one clear flow."}
-        </p>
-      </aside>
-    </main>
-  );
-}
-
-function AppShell({
-  page,
-  setPage,
-  user,
-  store,
-  onOpenInventory,
-  onAction,
-  children,
-}: {
-  page: Page;
-  setPage: (page: Page) => void;
-  user: User;
-  store: Store;
-  onOpenInventory: (filter: InventoryFilter) => void;
-  onAction: (action: ActionType) => void;
-  children: ReactNode;
-}) {
-  const { locale, t } = useI18n();
-  const [operationsOpen, setOperationsOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-  const closeOperations = useCallback(() => setOperationsOpen(false), []);
-  const closeAlerts = useCallback(() => setAlertsOpen(false), []);
-  const alerts = stockAlerts(store);
-  const alertCount = alerts.out.length + alerts.low.length;
-  const mainTab: MainTab | null =
-    page === "home" || page === "inventory" || page === "activity"
-      ? page
-      : null;
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar__side topbar__side--start">
-          <button
-            type="button"
-            className="icon-button topbar-bell"
-            aria-label={t("alerts")}
-            title={t("alerts")}
-            aria-haspopup="dialog"
-            aria-expanded={alertsOpen}
-            onClick={() => setAlertsOpen(true)}
-          >
-            <Icon name="bell" />
-            {alertCount > 0 && (
-              <span className="topbar-bell__count">
-                {formatNumber(alertCount, locale)}
-              </span>
-            )}
-          </button>
-        </div>
-        <div className="brand">
-          <span>{t("appName")}</span>
-        </div>
-        <div className="topbar__side topbar__side--end">
-          <IconButton
-            icon="menu"
-            label={t("menu")}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          />
-        </div>
-      </header>
-      <main className="app-content">{children}</main>
-      <MainNav
-        activeTab={mainTab}
-        operationsOpen={operationsOpen}
-        onNavigate={setPage}
-        onOpenOperations={() => setOperationsOpen(true)}
-        onOpenAdjust={() => onAction("adjust")}
-      />
-      {operationsOpen && (
-        <OperationsSheet
-          actions={quickOperations}
-          onSelect={(action) => {
-            setOperationsOpen(false);
-            onAction(action);
-          }}
-          onClose={closeOperations}
-        />
-      )}
-      <MenuSheet
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        user={user}
-        onSelect={setPage}
-      />
-      {alertsOpen && (
-        <AlertsSheet
-          store={store}
-          onOpenInventory={(filter) => {
-            setAlertsOpen(false);
-            onOpenInventory(filter);
-          }}
-          onClose={closeAlerts}
-        />
-      )}
-    </div>
-  );
-}
-
 function HomePage({
   store,
   user,
@@ -623,453 +352,6 @@ function HomePage({
           ))}
         </div>
       </section>
-    </div>
-  );
-}
-
-type InventoryTab = "items" | "locations";
-
-type InventoryView =
-  | { kind: "list" }
-  | { kind: "item"; itemId: string }
-  | { kind: "location"; locationId: string };
-
-const RECENT_MOVEMENT_LIMIT = 10;
-
-function InventoryPage({
-  store,
-  update,
-  filter,
-  onFilterChange,
-}: {
-  store: Store;
-  update: (updater: (store: Store) => Store) => void;
-  filter: InventoryFilter;
-  onFilterChange: (filter: InventoryFilter) => void;
-}) {
-  const { locale, t, localizeDigits } = useI18n();
-  const [tab, setTab] = useState<InventoryTab>("items");
-  const [view, setView] = useState<InventoryView>({ kind: "list" });
-  const [query, setQuery] = useState("");
-  const [addingItem, setAddingItem] = useState(false);
-
-  const backToList = () => setView({ kind: "list" });
-
-  if (view.kind === "item") {
-    return (
-      <ItemDetailPage
-        store={store}
-        item={store.items.find((entry) => entry.id === view.itemId)!}
-        onBack={backToList}
-      />
-    );
-  }
-
-  if (view.kind === "location") {
-    return (
-      <LocationDetailPage
-        store={store}
-        location={
-          store.locations.find((entry) => entry.id === view.locationId)!
-        }
-        onBack={backToList}
-      />
-    );
-  }
-
-  const normalizedQuery = query.toLowerCase();
-  const filters: { id: InventoryFilter; label: string }[] = [
-    { id: "all", label: t("all") },
-    { id: "low", label: t("lowStock") },
-    { id: "out", label: t("outOfStock") },
-  ];
-  const matchingQueryItems = store.items.filter((item) =>
-    localized(item, locale).toLowerCase().includes(normalizedQuery),
-  );
-  const filterCounts: Record<InventoryFilter, number> = {
-    all: matchingQueryItems.length,
-    low: matchingQueryItems.filter((item) =>
-      matchesInventoryFilter(store, item, "low"),
-    ).length,
-    out: matchingQueryItems.filter((item) =>
-      matchesInventoryFilter(store, item, "out"),
-    ).length,
-  };
-  const items = matchingQueryItems.filter((item) =>
-    matchesInventoryFilter(store, item, filter),
-  );
-  const locations = store.locations.filter((location) =>
-    localized(location, locale).toLowerCase().includes(normalizedQuery),
-  );
-
-  return (
-    <div className="page">
-      <PageTitle
-        title={t("inventory")}
-        subtitle={tab === "items" ? t("allStock") : undefined}
-      />
-      <div className="segmented-control inventory-tabs">
-        <button
-          type="button"
-          className={tab === "locations" ? "is-active" : ""}
-          aria-pressed={tab === "locations"}
-          onClick={() => setTab("locations")}
-        >
-          {t("locations")}
-        </button>
-        <button
-          type="button"
-          className={tab === "items" ? "is-active" : ""}
-          aria-pressed={tab === "items"}
-          onClick={() => setTab("items")}
-        >
-          {t("items")}
-        </button>
-      </div>
-      <div className="toolbar inventory-toolbar">
-        <SearchField
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t(tab === "items" ? "searchItems" : "searchLocations")}
-        />
-        {tab === "items" && (
-          <IconButton
-            className="toolbar-add"
-            icon="plus"
-            label={t("addItem")}
-            onClick={() => setAddingItem(true)}
-          />
-        )}
-      </div>
-      {tab === "items" ? (
-        <>
-          <div
-            className="filter-row inventory-filters"
-            aria-label={t("status")}
-          >
-            {filters.map((entry) => {
-              const count = filterCounts[entry.id];
-              const countTone =
-                entry.id !== "all" && count > 0
-                  ? `filter-pill__count--${entry.id}`
-                  : "";
-              return (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className={
-                    filter === entry.id
-                      ? "filter-pill is-active"
-                      : "filter-pill"
-                  }
-                  aria-pressed={filter === entry.id}
-                  onClick={() => onFilterChange(entry.id)}
-                >
-                  <span>{entry.label}</span>
-                  <span className={`filter-pill__count ${countTone}`}>
-                    {localizeDigits(String(count))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="entity-list inventory-list">
-            {!items.length && <EmptyState icon="box" title={t("noResults")} />}
-            {items.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className="entity-card"
-                onClick={() => setView({ kind: "item", itemId: item.id })}
-              >
-                <ItemAvatar item={item} />
-                <span className="entity-card__copy">
-                  <strong>{localized(item, locale)}</strong>
-                  <small>
-                    {localized(
-                      store.categories.find(
-                        (category) => category.id === item.categoryId,
-                      )!,
-                      locale,
-                    )}
-                  </small>
-                </span>
-                <span className="balance-value">
-                  <strong>
-                    {formatNumber(itemBalance(store, item.id), locale)}
-                  </strong>
-                  <small>{t(item.unit)}</small>
-                </span>
-                <StockStatusBadge status={stockStatus(store, item)} />
-                <Icon name="chevron" />
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="entity-list location-list">
-          {!locations.length && (
-            <EmptyState icon="location" title={t("noResults")} />
-          )}
-          {locations.map((location) => {
-            const itemCount = store.items.filter(
-              (item) => itemBalance(store, item.id, location.id) !== 0,
-            ).length;
-            return (
-              <button
-                type="button"
-                key={location.id}
-                className="entity-card"
-                onClick={() =>
-                  setView({ kind: "location", locationId: location.id })
-                }
-              >
-                <span className="location-row__icon">
-                  <Icon name="location" />
-                </span>
-                <span className="entity-card__copy">
-                  <strong>{localized(location, locale)}</strong>
-                  <small>
-                    {formatNumber(itemCount, locale)} {t("items")}
-                  </small>
-                </span>
-                <Icon name="chevron" />
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {addingItem && (
-        <CatalogEntryDialog
-          kind="items"
-          store={store}
-          onClose={() => setAddingItem(false)}
-          onSave={(entry) => {
-            update((current) => addCatalogEntry(current, entry));
-            setAddingItem(false);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function StockStatusBadge({ status }: { status: StockStatus }) {
-  const { t } = useI18n();
-  const tones = { ok: "success", low: "warning", out: "danger" } as const;
-  const labels = { ok: "inStock", low: "lowStock", out: "outOfStock" } as const;
-  return <Badge tone={tones[status]}>{t(labels[status])}</Badge>;
-}
-
-function ItemDetailPage({
-  store,
-  item,
-  onBack,
-}: {
-  store: Store;
-  item: Item;
-  onBack: () => void;
-}) {
-  const { locale, t } = useI18n();
-  const category = store.categories.find(
-    (entry) => entry.id === item.categoryId,
-  )!;
-  const movements = itemMovements(store, item.id).slice(
-    0,
-    RECENT_MOVEMENT_LIMIT,
-  );
-
-  return (
-    <div className="page">
-      <PageTitle
-        title={localized(item, locale)}
-        subtitle={localized(category, locale)}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
-      />
-      <section className="detail-summary">
-        <ItemAvatar item={item} />
-        <dl className="detail-summary__facts">
-          <div>
-            <dt>{t("totalStock")}</dt>
-            <dd>
-              {formatNumber(itemBalance(store, item.id), locale)} {t(item.unit)}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("minimumStock")}</dt>
-            <dd>
-              {item.minStock === undefined
-                ? t("notSet")
-                : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("status")}</dt>
-            <dd>
-              <StockStatusBadge status={stockStatus(store, item)} />
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <section className="section-block">
-        <div className="section-heading">
-          <h2>{t("stockByLocation")}</h2>
-        </div>
-        <div className="management-list">
-          {store.locations.map((location) => (
-            <article className="management-row" key={location.id}>
-              <span className="list-dot" />
-              <span>
-                <strong>{localized(location, locale)}</strong>
-              </span>
-              <span className="balance-value">
-                <strong>
-                  {formatNumber(
-                    itemBalance(store, item.id, location.id),
-                    locale,
-                  )}
-                </strong>
-                <small>{t(item.unit)}</small>
-              </span>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="section-block">
-        <div className="section-heading">
-          <h2>{t("recentActivity")}</h2>
-        </div>
-        {movements.length ? (
-          <div className="activity-list">
-            {movements.map((movement, index) => (
-              <ItemMovementRow
-                key={`${movement.transaction.id}-${index}`}
-                store={store}
-                item={item}
-                movement={movement}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="history" title={t("noActivity")} />
-        )}
-      </section>
-    </div>
-  );
-}
-
-function ItemMovementRow({
-  store,
-  item,
-  movement,
-}: {
-  store: Store;
-  item: Item;
-  movement: ItemMovement;
-}) {
-  const { locale, t } = useI18n();
-  const { transaction, line } = movement;
-  const meta = actionMeta[transaction.type];
-  // A transfer leaves one location and enters another, so it has no sign.
-  const sign = line.to && !line.from ? "+" : line.from && !line.to ? "−" : "";
-  const placeOf = (label: string, locationId?: string) => {
-    const location = store.locations.find((entry) => entry.id === locationId);
-    return location ? `${label}: ${localized(location, locale)}` : null;
-  };
-  const places = [
-    placeOf(t("source"), line.from),
-    placeOf(t("destination"), line.to),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <article className="activity-row">
-      <span className={`activity-row__icon action-card--${meta.tone}`}>
-        <Icon name={meta.icon} />
-      </span>
-      <span className="activity-row__copy">
-        <strong>{t(transaction.type)}</strong>
-        <small>
-          {formatDate(transaction.createdAt, locale)}
-          {places && ` · ${places}`}
-        </small>
-      </span>
-      <span className="balance-value">
-        <strong>
-          {sign}
-          {formatNumber(line.quantity, locale)}
-        </strong>
-        <small>{t(item.unit)}</small>
-      </span>
-    </article>
-  );
-}
-
-function LocationDetailPage({
-  store,
-  location,
-  onBack,
-}: {
-  store: Store;
-  location: NamedEntity;
-  onBack: () => void;
-}) {
-  const { locale, t } = useI18n();
-  const rows = store.items
-    .map((item) => ({
-      item,
-      balance: itemBalance(store, item.id, location.id),
-    }))
-    .filter((row) => row.balance !== 0);
-
-  return (
-    <div className="page">
-      <PageTitle
-        title={localized(location, locale)}
-        subtitle={`${formatNumber(rows.length, locale)} ${t("items")}`}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
-      />
-      {rows.length ? (
-        <div className="management-list">
-          {rows.map(({ item, balance }) => (
-            <article className="management-row" key={item.id}>
-              <ItemAvatar item={item} />
-              <span>
-                <strong>{localized(item, locale)}</strong>
-                <small>
-                  {localized(
-                    store.categories.find(
-                      (category) => category.id === item.categoryId,
-                    )!,
-                    locale,
-                  )}
-                </small>
-              </span>
-              <span className="balance-value">
-                <strong>{formatNumber(balance, locale)}</strong>
-                <small>{t(item.unit)}</small>
-              </span>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <EmptyState icon="box" title={t("noStockInLocation")} />
-      )}
     </div>
   );
 }
@@ -1934,207 +1216,6 @@ function SettingsPage() {
   );
 }
 
-function CatalogPage({
-  store,
-  update,
-}: {
-  store: Store;
-  update: (updater: (store: Store) => Store) => void;
-}) {
-  const { locale, t } = useI18n();
-  const [catalog, setCatalog] = useState<CatalogKind>("items");
-  const [catalogQuery, setCatalogQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "active" | "inactive"
-  >("active");
-  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
-  const [addingEntry, setAddingEntry] = useState(false);
-  const [editingEntry, setEditingEntry] = useState<{
-    kind: CatalogKind;
-    value: Item | NamedEntity;
-  } | null>(null);
-
-  const normalizedCatalogQuery = catalogQuery.trim().toLowerCase();
-  const matchesCatalogQuery = (entity: { name: Record<Locale, string> }) =>
-    localized(entity, locale).toLowerCase().includes(normalizedCatalogQuery);
-
-  const matchesStatus = (entity: { active?: boolean }) => {
-    if (statusFilter === "all") return true;
-    const isActive = entity.active !== false;
-    return statusFilter === "active" ? isActive : !isActive;
-  };
-
-  const visibleItems = store.items.filter(
-    (item) => matchesCatalogQuery(item) && matchesStatus(item),
-  );
-  const catalogEntries: NamedEntity[] =
-    catalog === "items" ? [] : store[catalog];
-  const visibleEntries = catalogEntries.filter(
-    (entry) => matchesCatalogQuery(entry) && matchesStatus(entry),
-  );
-  const hasCatalogResults =
-    catalog === "items" ? visibleItems.length > 0 : visibleEntries.length > 0;
-
-  const editDialog = editingEntry && (
-    <CatalogEntryDialog
-      kind={editingEntry.kind}
-      store={store}
-      initialValue={editingEntry.value}
-      onClose={() => setEditingEntry(null)}
-      onSave={(entry) => {
-        if (entry.kind === "items") {
-          update((current) => updateItem(current, entry.value));
-        } else if (entry.kind === "categories") {
-          update((current) => updateCategory(current, entry.value));
-        } else if (entry.kind === "locations") {
-          update((current) => updateLocation(current, entry.value));
-        } else if (entry.kind === "reasons") {
-          update((current) => updateReason(current, entry.value));
-        }
-        setEditingEntry(null);
-      }}
-    />
-  );
-
-  const selectedEntity = selectedEntityId
-    ? catalog === "items"
-      ? store.items.find((i) => i.id === selectedEntityId)
-      : (store[catalog] as NamedEntity[]).find((e) => e.id === selectedEntityId)
-    : null;
-
-  if (selectedEntityId && selectedEntity) {
-    return (
-      <>
-        <CatalogDetailPanel
-          kind={catalog}
-          id={selectedEntityId}
-          store={store}
-          update={update}
-          onBack={() => setSelectedEntityId(null)}
-          onEdit={() => {
-            setEditingEntry({ kind: catalog, value: selectedEntity });
-          }}
-        />
-        {editDialog}
-      </>
-    );
-  }
-
-  return (
-    <div className="page">
-      <PageTitle title={t("catalog")} />
-      <div className="filter-row">
-        {(["items", "locations", "categories", "reasons"] as const).map(
-          (entry) => (
-            <button
-              type="button"
-              key={entry}
-              className={
-                catalog === entry ? "filter-pill is-active" : "filter-pill"
-              }
-              onClick={() => {
-                setCatalog(entry);
-                setCatalogQuery("");
-                setSelectedEntityId(null);
-              }}
-            >
-              {t(entry)}
-            </button>
-          ),
-        )}
-      </div>
-      <div className="filter-row filter-row--secondary">
-        {(["active", "inactive", "all"] as const).map((filter) => (
-          <button
-            type="button"
-            key={filter}
-            className={
-              statusFilter === filter ? "filter-pill is-active" : "filter-pill"
-            }
-            onClick={() => setStatusFilter(filter)}
-          >
-            {t(
-              filter === "all"
-                ? "allStatuses"
-                : filter === "active"
-                  ? "activeOnly"
-                  : "inactiveOnly",
-            )}
-          </button>
-        ))}
-      </div>
-      <div className="toolbar catalog-toolbar">
-        <SearchField
-          value={catalogQuery}
-          onChange={(event) => setCatalogQuery(event.target.value)}
-          placeholder={t(catalogSearchKeys[catalog])}
-        />
-        <IconButton
-          className="toolbar-add"
-          icon="plus"
-          label={t(catalogTitleKeys[catalog])}
-          onClick={() => setAddingEntry(true)}
-        />
-      </div>
-      <div className="management-list">
-        {!hasCatalogResults && <EmptyState icon="box" title={t("noResults")} />}
-        {catalog === "items" &&
-          visibleItems.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className="management-row management-row--action"
-              onClick={() => setSelectedEntityId(item.id)}
-            >
-              <ItemAvatar item={item} />
-              <span>
-                <strong>{localized(item, locale)}</strong>
-                <small>
-                  {t(item.unit)} · {t(item.condition)}
-                </small>
-              </span>
-              <Badge tone={item.active !== false ? "success" : "neutral"}>
-                {item.active !== false ? t("active") : t("inactive")}
-              </Badge>
-              <Icon name="chevron" />
-            </button>
-          ))}
-        {catalog !== "items" &&
-          visibleEntries.map((entry) => (
-            <button
-              type="button"
-              key={entry.id}
-              className="management-row management-row--action"
-              onClick={() => setSelectedEntityId(entry.id)}
-            >
-              <span className="list-dot" />
-              <span>
-                <strong>{localized(entry, locale)}</strong>
-                {entry.type && <small>{t(entry.type)}</small>}
-              </span>
-              <Badge tone={entry.active !== false ? "success" : "neutral"}>
-                {entry.active !== false ? t("active") : t("inactive")}
-              </Badge>
-              <Icon name="chevron" />
-            </button>
-          ))}
-      </div>
-      {addingEntry && (
-        <CatalogEntryDialog
-          kind={catalog}
-          store={store}
-          onClose={() => setAddingEntry(false)}
-          onSave={(entry) => {
-            update((current) => addCatalogEntry(current, entry));
-            setAddingEntry(false);
-          }}
-        />
-      )}
-      {editDialog}
-    </div>
-  );
-}
-
 function TeamPage({
   store,
   update,
@@ -2262,15 +1343,28 @@ function UserDetailPanel({
         </span>
       </div>
       <section className="user-detail-card">
-        <SelectField
-          label={t("role")}
-          value={role}
-          disabled={locked}
-          onChange={(event) => setRole(event.target.value as User["role"])}
-        >
-          <option value="staff">{t("staff")}</option>
-          <option value="admin">{t("admin")}</option>
-        </SelectField>
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <Label className="text-xs font-semibold text-foreground">
+            {t("role")}
+          </Label>
+          <Select
+            value={role}
+            onValueChange={(val: string) => setRole(val as User["role"])}
+            disabled={locked}
+          >
+            <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
+              <SelectItem value="staff" className="text-sm">
+                {t("staff")}
+              </SelectItem>
+              <SelectItem value="admin" className="text-sm">
+                {t("admin")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <PhoneField
           label={t("phone")}
           value={phone}
@@ -2626,71 +1720,84 @@ function MovementWizard({
                       );
                       return (
                         <div className="allocation-row" key={index}>
-                          <TextField
-                            label={t("quantity")}
-                            inputMode="decimal"
-                            value={localizeDigits(line.quantity)}
-                            onChange={(event) =>
-                              updateLine(itemId, index, {
-                                quantity: sanitizeDecimal(event.target.value),
-                              })
-                            }
-                            placeholder={localizeDigits("0")}
-                          />
+                          <div className="flex flex-col gap-1 w-full min-w-0">
+                            <Label className="text-xs font-semibold text-foreground">
+                              {t("quantity")}
+                            </Label>
+                            <DecimalInput
+                              value={line.quantity}
+                              onValueChange={(val: string) =>
+                                updateLine(itemId, index, { quantity: val })
+                              }
+                              unitLabel={item ? t(item.unit) : undefined}
+                              locale={locale === "fa" ? "fa-IR" : "en-US"}
+                              placeholder={localizeDigits("0")}
+                              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                            />
+                          </div>
                           {(type === "receive" || type === "transfer") && (
-                            <label className="field">
-                              <span className="field__label">
+                            <div className="flex flex-col gap-1 w-full min-w-0">
+                              <Label className="text-xs font-semibold text-foreground">
                                 {t("destination")}
-                              </span>
-                              <span className="field__control">
-                                <select
-                                  value={line.destination}
-                                  onChange={(event) =>
-                                    updateLine(itemId, index, {
-                                      destination: event.target.value,
-                                    })
-                                  }
-                                >
-                                  <option value="">{t("destination")}</option>
+                              </Label>
+                              <Select
+                                value={line.destination || undefined}
+                                onValueChange={(val: string) =>
+                                  updateLine(itemId, index, {
+                                    destination: val,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+                                  <SelectValue placeholder={t("destination")} />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
                                   {store.locations
                                     .filter((entry) => entry.id !== source)
                                     .map((location) => (
-                                      <option
-                                        value={location.id}
+                                      <SelectItem
                                         key={location.id}
+                                        value={location.id}
+                                        className="text-sm"
                                       >
                                         {localized(location, locale)}
-                                      </option>
+                                      </SelectItem>
                                     ))}
-                                </select>
-                              </span>
-                            </label>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           )}
                           {needsReason && (
-                            <label className="field">
-                              <span className="field__label">
+                            <div className="flex flex-col gap-1 w-full min-w-0">
+                              <Label className="text-xs font-semibold text-foreground">
                                 {t("reason")}
-                              </span>
-                              <span className="field__control">
-                                <select
-                                  value={line.reason}
-                                  onChange={(event) =>
-                                    updateLine(itemId, index, {
-                                      reason: event.target.value,
-                                    })
-                                  }
-                                >
-                                  <option value="">{t("chooseReason")}</option>
+                              </Label>
+                              <Select
+                                value={line.reason || undefined}
+                                onValueChange={(val: string) =>
+                                  updateLine(itemId, index, { reason: val })
+                                }
+                              >
+                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+                                  <SelectValue
+                                    placeholder={t("chooseReason")}
+                                  />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
                                   {store.reasons
                                     .filter((reason) => reason.type === type)
                                     .map((reason) => (
-                                      <option value={reason.id} key={reason.id}>
+                                      <SelectItem
+                                        key={reason.id}
+                                        value={reason.id}
+                                        className="text-sm"
+                                      >
                                         {localized(reason, locale)}
-                                      </option>
+                                      </SelectItem>
                                     ))}
-                                </select>
-                              </span>
-                            </label>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           )}
                           {selectedReason?.isOther && (
                             <TextField
@@ -2884,13 +1991,17 @@ function AdjustWizard({
                   t(store.items.find((entry) => entry.id === item)!.unit)}
               </strong>
             </div>
-            <TextField
-              inputMode="decimal"
-              label={t("actualCount")}
-              value={localizeDigits(actual)}
-              onChange={(event) =>
-                setActual(sanitizeDecimal(event.target.value))
+            <DecimalInput
+              value={actual}
+              onValueChange={setActual}
+              unitLabel={
+                item
+                  ? t(store.items.find((entry) => entry.id === item)!.unit)
+                  : undefined
               }
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              placeholder={localizeDigits("0")}
+              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
               autoFocus
             />
             <div className="difference-row">

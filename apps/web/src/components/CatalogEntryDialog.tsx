@@ -1,8 +1,15 @@
 "use client";
 
+import {
+  DecimalInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@manovaspace/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
-import { sanitizeDecimal } from "../lib/numerals";
 import type {
   CatalogEntry,
   CatalogKind,
@@ -10,7 +17,7 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { Button, IconButton, SelectField, TextField } from "./ui";
+import { Button, IconButton, TextField } from "./ui";
 
 export const catalogTitleKeys = {
   items: "addItem",
@@ -52,7 +59,7 @@ export default function CatalogEntryDialog({
   onSave: (entry: CatalogEntry) => void;
   onClose: () => void;
 }) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
 
   const targetEntity = (initialValue || item) as Item | NamedEntity | undefined;
   const isEditing = targetEntity !== undefined;
@@ -214,72 +221,144 @@ export default function CatalogEntryDialog({
           />
 
           {kind === "locations" && (
-            <SelectField
-              label={t("storageCondition")}
-              value={locationCondition}
-              onChange={(e) =>
-                setLocationCondition(
-                  e.target.value as "ambient" | "fridge" | "freezer",
-                )
-              }
-            >
-              <option value="ambient">{t("ambient")}</option>
-              <option value="fridge">{t("fridge")}</option>
-              <option value="freezer">{t("freezer")}</option>
-            </SelectField>
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="catalog-location-condition"
+                className="text-xs font-semibold text-foreground"
+              >
+                {t("storageCondition")}
+              </label>
+              <Select
+                value={locationCondition}
+                onValueChange={(val: string) =>
+                  setLocationCondition(val as "ambient" | "fridge" | "freezer")
+                }
+              >
+                <SelectTrigger
+                  id="catalog-location-condition"
+                  className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ambient">{t("ambient")}</SelectItem>
+                  <SelectItem value="fridge">{t("fridge")}</SelectItem>
+                  <SelectItem value="freezer">{t("freezer")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           )}
 
           {kind === "items" && (
             <>
-              <SelectField
-                label={t("category")}
-                value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
-              >
-                {store.categories.map((category) => (
-                  <option value={category.id} key={category.id}>
-                    {category.name[locale]}
-                  </option>
-                ))}
-              </SelectField>
-              <div className="form-row">
-                <SelectField
-                  label={t("unit")}
-                  value={unit}
-                  onChange={(event) =>
-                    setUnit(event.target.value as Item["unit"])
-                  }
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="catalog-item-category"
+                  className="text-xs font-semibold text-foreground"
                 >
-                  {units.map((entry) => (
-                    <option value={entry} key={entry}>
-                      {t(entry)}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField
-                  label={t("conditions")}
-                  value={condition}
-                  onChange={(event) =>
-                    setCondition(event.target.value as Item["condition"])
-                  }
+                  {t("category")}
+                </label>
+                <Select
+                  value={categoryId || undefined}
+                  onValueChange={(val: string) => setCategoryId(val)}
                 >
-                  {conditions.map((entry) => (
-                    <option value={entry} key={entry}>
-                      {t(entry)}
-                    </option>
-                  ))}
-                </SelectField>
+                  <SelectTrigger
+                    id="catalog-item-category"
+                    className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                  >
+                    <SelectValue
+                      placeholder={
+                        (t as unknown as (key: string) => string | undefined)(
+                          "chooseCategory",
+                        ) || t("category")
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {store.categories.map((category) => (
+                      <SelectItem value={category.id} key={category.id}>
+                        {category.name[locale]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <TextField
-                label={t("minimumStock")}
-                inputMode="decimal"
-                value={localizeDigits(minStockDraft)}
-                onChange={(event) =>
-                  setMinStockDraft(sanitizeDecimal(event.target.value))
-                }
-                placeholder={t("notSet")}
-              />
-              <p className="field-hint">{t("minStockHint")}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="catalog-item-unit"
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    {t("unit")}
+                  </label>
+                  <Select
+                    value={unit}
+                    onValueChange={(val: string) =>
+                      setUnit(val as Item["unit"])
+                    }
+                  >
+                    <SelectTrigger
+                      id="catalog-item-unit"
+                      className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {units.map((entry) => (
+                        <SelectItem value={entry} key={entry}>
+                          {t(entry)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="catalog-item-condition"
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    {t("conditions")}
+                  </label>
+                  <Select
+                    value={condition}
+                    onValueChange={(val: string) =>
+                      setCondition(val as Item["condition"])
+                    }
+                  >
+                    <SelectTrigger
+                      id="catalog-item-condition"
+                      className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {conditions.map((entry) => (
+                        <SelectItem value={entry} key={entry}>
+                          {t(entry)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="catalog-min-stock"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  {t("minimumStock")}
+                </label>
+                <DecimalInput
+                  id="catalog-min-stock"
+                  value={minStockDraft}
+                  onValueChange={setMinStockDraft}
+                  unitLabel={t(unit)}
+                  locale={locale === "fa" ? "fa-IR" : "en-US"}
+                  placeholder={t("notSet")}
+                  className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                />
+                <p className="field-hint">{t("minStockHint")}</p>
+              </div>
               <div className="field">
                 <span className="field__label">{t("color")}</span>
                 <div className="swatch-row">
@@ -301,19 +380,34 @@ export default function CatalogEntryDialog({
 
           {kind === "reasons" && (
             <>
-              <SelectField
-                label={t("reasonType")}
-                value={reasonType}
-                onChange={(event) =>
-                  setReasonType(event.target.value as typeof reasonType)
-                }
-              >
-                {reasonTypes.map((entry) => (
-                  <option value={entry} key={entry}>
-                    {t(entry)}
-                  </option>
-                ))}
-              </SelectField>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="catalog-reason-type"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  {t("reasonType")}
+                </label>
+                <Select
+                  value={reasonType}
+                  onValueChange={(val: string) =>
+                    setReasonType(val as (typeof reasonTypes)[number])
+                  }
+                >
+                  <SelectTrigger
+                    id="catalog-reason-type"
+                    className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reasonTypes.map((entry) => (
+                      <SelectItem value={entry} key={entry}>
+                        {t(entry)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <label className="check-row">
                 <input
                   type="checkbox"
