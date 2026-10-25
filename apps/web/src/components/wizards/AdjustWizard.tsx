@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
+import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import { Button, SearchField } from "../ui";
 import {
   formatNumber,
@@ -49,7 +50,6 @@ export function AdjustWizard({
   const [item, setItem] = useState("");
   const [actual, setActual] = useState("");
   const [reasonId, setReasonId] = useState("");
-  const [itemQuery, setItemQuery] = useState("");
   const [complete, setComplete] = useState(false);
 
   const expected = item && location ? itemBalance(store, item, location) : 0;
@@ -64,9 +64,20 @@ export function AdjustWizard({
     (entry) => entry.type === "adjust" && entry.active !== false,
   );
 
-  const filteredItems = store.items.filter((entry) =>
-    localized(entry, locale).toLowerCase().includes(itemQuery.toLowerCase()),
-  );
+  const {
+    query: itemQuery,
+    setQuery: setItemQuery,
+    shouldShowSearch: shouldShowItemSearch,
+    visibleItems: filteredItems,
+    hasMore: hasMoreItems,
+    loadMore: loadMoreItems,
+    remainingCount: remainingItemsCount,
+  } = useAdaptiveList(store.items, {
+    filter: (entry, q) =>
+      localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
+    threshold: 6,
+    chunkSize: 12,
+  });
 
   if (complete)
     return (
@@ -122,12 +133,14 @@ export function AdjustWizard({
             locale,
           )}
         >
-          <SearchField
-            value={itemQuery}
-            onChange={(event) => setItemQuery(event.target.value)}
-            placeholder={t("searchItems")}
-            autoFocus
-          />
+          {shouldShowItemSearch && (
+            <SearchField
+              value={itemQuery}
+              onChange={(event) => setItemQuery(event.target.value)}
+              placeholder={t("searchItems")}
+              autoFocus
+            />
+          )}
           <div className="entity-list selection-list">
             {filteredItems.map((entry) => (
               <ItemSelectCard
@@ -143,6 +156,17 @@ export function AdjustWizard({
               />
             ))}
           </div>
+          {hasMoreItems && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadMoreItems}
+              className="w-full mt-2 text-xs"
+            >
+              {t("showMore")} (+{remainingItemsCount})
+            </Button>
+          )}
         </WizardSection>
       )}
       {step === 2 && (

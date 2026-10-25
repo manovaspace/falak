@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
+import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
 import { Button, IconButton, SearchField } from "../ui";
 
@@ -135,20 +136,33 @@ export function LocationSelector({
   onChange: (id: string) => void;
 }) {
   const { locale, t } = useI18n();
-  const [query, setQuery] = useState("");
-  const locations = store.locations.filter((entry) =>
-    localized(entry, locale).toLowerCase().includes(query.toLowerCase()),
-  );
+  const {
+    query,
+    setQuery,
+    shouldShowSearch,
+    visibleItems,
+    hasMore,
+    loadMore,
+    remainingCount,
+  } = useAdaptiveList(store.locations, {
+    filter: (entry, q) =>
+      localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
+    threshold: 6,
+    chunkSize: 12,
+  });
+
   return (
     <>
-      <SearchField
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t("searchLocations")}
-        autoFocus
-      />
+      {shouldShowSearch && (
+        <SearchField
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t("searchLocations")}
+          autoFocus
+        />
+      )}
       <div className="location-grid">
-        {locations.map((location) => (
+        {visibleItems.map((location) => (
           <button
             type="button"
             key={location.id}
@@ -167,6 +181,17 @@ export function LocationSelector({
           </button>
         ))}
       </div>
+      {hasMore && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={loadMore}
+          className="w-full mt-2 text-xs"
+        >
+          {t("showMore")} (+{remainingCount})
+        </Button>
+      )}
     </>
   );
 }

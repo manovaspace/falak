@@ -29,10 +29,22 @@ describe("AdjustWizard structure and submit button presence", () => {
     );
   });
 
-  it("includes item search field in step 1", () => {
+  it("includes item search field in step 1 conditionally via useAdaptiveList", () => {
     assert.ok(
-      content.includes("<SearchField") && content.includes("searchItems"),
-      "AdjustWizard must include SearchField for filtering items",
+      content.includes("useAdaptiveList(store.items"),
+      "AdjustWizard must use useAdaptiveList for items",
+    );
+    assert.ok(
+      content.includes("shouldShowItemSearch") &&
+        content.includes("<SearchField") &&
+        content.includes("searchItems"),
+      "AdjustWizard must conditionally render SearchField based on shouldShowItemSearch",
+    );
+    assert.ok(
+      content.includes("hasMoreItems") &&
+        content.includes("loadMoreItems") &&
+        content.includes('t("showMore")'),
+      "AdjustWizard must render progressive show more trigger",
     );
   });
 
@@ -50,6 +62,33 @@ describe("AdjustWizard structure and submit button presence", () => {
       content.includes('t("auditNextItem")') &&
         content.includes("extraAction="),
       "AdjustWizard must provide an auditNextItem action to continue auditing without leaving",
+    );
+  });
+});
+
+describe("LocationSelector adaptive behavior", () => {
+  const wizardComponentsPath = path.resolve(
+    __dirname,
+    "./WizardComponents.tsx",
+  );
+  const content = fs.readFileSync(wizardComponentsPath, "utf-8");
+
+  it("integrates useAdaptiveList for location selection with threshold and chunks", () => {
+    assert.ok(
+      content.includes("useAdaptiveList(store.locations"),
+      "LocationSelector must use useAdaptiveList on store.locations",
+    );
+    assert.ok(
+      content.includes("shouldShowSearch") &&
+        content.includes("<SearchField") &&
+        content.includes("searchLocations"),
+      "LocationSelector must conditionally render SearchField",
+    );
+    assert.ok(
+      content.includes("hasMore") &&
+        content.includes("loadMore") &&
+        content.includes('t("showMore")'),
+      "LocationSelector must render show more button when hasMore is true",
     );
   });
 });

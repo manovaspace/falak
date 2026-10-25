@@ -1104,6 +1104,16 @@ html[dir="rtl"] .management-row--action > svg {
   background: transparent;
 }
 
+.button--outline {
+  color: var(--ink);
+  border-color: var(--line);
+  background: transparent;
+}
+
+.button--outline:hover {
+  background: var(--surface-soft);
+}
+
 .button--danger {
   color: white;
   background: var(--danger);

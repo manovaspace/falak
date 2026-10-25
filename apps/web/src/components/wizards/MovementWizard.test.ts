@@ -51,4 +51,23 @@ describe("MovementWizard route corridors and UX safety", () => {
       "Other reason description must span the full grid width",
     );
   });
+
+  it("integrates useAdaptiveList for item selection with conditional search and show more", () => {
+    assert.ok(
+      content.includes("useAdaptiveList(candidateItems"),
+      "MovementWizard must consume useAdaptiveList for candidate items",
+    );
+    assert.ok(
+      content.includes("shouldShowSearch") &&
+        content.includes("<SearchField") &&
+        content.includes("searchItems"),
+      "MovementWizard must conditionally render search field based on shouldShowSearch",
+    );
+    assert.ok(
+      content.includes("hasMore") &&
+        content.includes("loadMore") &&
+        content.includes('t("showMore")'),
+      "MovementWizard must support progressive show more button",
+    );
+  });
 });
