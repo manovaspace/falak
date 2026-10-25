@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
+import ReceiptWizard from "../../components/ReceiptWizard";
 import { AdjustWizard, MovementWizard } from "../../components/wizards";
 import { I18nProvider, useI18n } from "../../lib/i18n";
 import { OperationsContext } from "../../lib/operations-context";
 import {
-  type ActionType,
   type InventoryFilter,
+  type OperationAction,
   type User,
   useStore,
 } from "../../lib/store";
@@ -18,10 +19,12 @@ import {
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { locale } = useI18n();
-  const { store, addTransaction, setActualBalance } = useStore();
+  const { store, addTransaction, setActualBalance, addReceipt } = useStore();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [activeAction, setActiveAction] = useState<ActionType | null>(null);
+  const [activeAction, setActiveAction] = useState<OperationAction | null>(
+    null,
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -60,8 +63,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   };
 
   const handleAction = useCallback(
-    (action: ActionType) => {
-      if (user?.role === "staff" && action === "adjust") {
+    (action: OperationAction) => {
+      if (
+        user?.role === "staff" &&
+        (action === "adjust" || action === "receipt")
+      ) {
         return;
       }
       setActiveAction(action);
@@ -102,6 +108,16 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
             user={user}
             onSubmit={(userId, itemId, locationId, actual, reason) => {
               setActualBalance(userId, itemId, locationId, actual, reason);
+              setActiveAction(null);
+            }}
+            onClose={closeAction}
+          />
+        ) : activeAction === "receipt" ? (
+          <ReceiptWizard
+            store={store}
+            user={user}
+            onSubmit={(receipt) => {
+              addReceipt(receipt);
               setActiveAction(null);
             }}
             onClose={closeAction}

@@ -980,6 +980,12 @@ html[dir="rtl"] .management-row--action > svg {
   font-size: 0.76rem;
 }
 
+.sheet-separator {
+  height: 1px;
+  background: var(--line);
+  margin: 0.25rem 0;
+}
+
 .field {
   display: grid;
   gap: 0.45rem;

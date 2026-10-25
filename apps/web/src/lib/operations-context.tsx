@@ -1,12 +1,12 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { ActionType } from "./store";
+import type { OperationAction } from "./store";
 
 export interface OperationsContextValue {
-  openAction: (action: ActionType) => void;
+  openAction: (action: OperationAction) => void;
   closeAction: () => void;
-  activeAction: ActionType | null;
+  activeAction: OperationAction | null;
 }
 
 export const OperationsContext = createContext<OperationsContextValue | null>(

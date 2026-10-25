@@ -28,6 +28,7 @@ export type IconName =
   | "users"
   | "list"
   | "chart"
+  | "receipt"
   | "logout";
 
 const paths: Record<IconName, React.ReactNode> = {
@@ -150,6 +151,12 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M3 3v18h18" />
       <path d="m19 9-5 5-4-4-3 3" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+      <path d="M8 7h8M8 11h8M8 15h5" />
     </>
   ),
   logout: (

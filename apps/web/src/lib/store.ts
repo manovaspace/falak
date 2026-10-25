@@ -10,6 +10,8 @@ export type ActionType =
   | "consume"
   | "adjust";
 
+export type OperationAction = ActionType | "receipt";
+
 export type User = {
   id: string;
   name: {
@@ -87,6 +89,73 @@ export type Message = {
   read: boolean;
 };
 
+export type ReceiptCategory = {
+  id: string;
+  slug: string;
+  name: {
+    fa: string;
+    en: string;
+  };
+  sortOrder: number;
+};
+
+export const RECEIPT_CATEGORIES: ReceiptCategory[] = [
+  {
+    id: "c1111111-1111-1111-1111-111111111111",
+    slug: "ingredients",
+    name: { fa: "مواد اولیه", en: "Ingredients" },
+    sortOrder: 1,
+  },
+  {
+    id: "c2222222-2222-2222-2222-222222222222",
+    slug: "produce",
+    name: { fa: "میوه و سبزیجات", en: "Produce" },
+    sortOrder: 2,
+  },
+  {
+    id: "c3333333-3333-3333-3333-333333333333",
+    slug: "packaging",
+    name: { fa: "بسته‌بندی", en: "Packaging" },
+    sortOrder: 3,
+  },
+  {
+    id: "c4444444-4444-4444-4444-444444444444",
+    slug: "equipment",
+    name: { fa: "تجهیزات", en: "Equipment" },
+    sortOrder: 4,
+  },
+  {
+    id: "c5555555-5555-5555-5555-555555555555",
+    slug: "utilities",
+    name: { fa: "خدمات و قبوض", en: "Utilities" },
+    sortOrder: 5,
+  },
+  {
+    id: "c6666666-6666-6666-6666-666666666666",
+    slug: "other",
+    name: { fa: "سایر", en: "Other" },
+    sortOrder: 6,
+  },
+];
+
+export type Receipt = {
+  id: string;
+  title?: string;
+  categoryId: string;
+  amount: number;
+  quantity?: number;
+  quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
+  notes?: string;
+  purchaseAt: string;
+  uploaderSubject: string;
+  payerId?: string;
+  originalFilename: string;
+  mediaType: string;
+  fileSize: number;
+  imageData?: string;
+  createdAt: string;
+};
+
 export type Store = {
   users: User[];
   items: Item[];
@@ -96,6 +165,7 @@ export type Store = {
   transactions: Transaction[];
   messages: Message[];
   balances: Record<string, number>;
+  receipts: Receipt[];
 };
 
 export type CatalogEntry =
@@ -337,6 +407,56 @@ const initialStore: Store = {
     "i5:l4": 12,
     "i6:l1": 28,
   },
+  receipts: [
+    {
+      id: "rc-1",
+      title: "خرید سینه مرغ تازه و فیله",
+      categoryId: "c1111111-1111-1111-1111-111111111111",
+      amount: 5400000,
+      quantity: 45,
+      quantityUnit: "kg",
+      notes: "مرغداری البرز - تحویل با خودروی یخچال‌دار",
+      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
+      uploaderSubject: "u1",
+      payerId: "u1",
+      originalFilename: "morgh-alborz-factor.jpg",
+      mediaType: "image/jpeg",
+      fileSize: 184320,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
+    },
+    {
+      id: "rc-2",
+      title: "جعبه برگر دوتایی و پاکت بیرون‌بر",
+      categoryId: "c3333333-3333-3333-3333-333333333333",
+      amount: 1850000,
+      quantity: 1000,
+      quantityUnit: "count",
+      notes: "چاپ و بسته‌بندی نوین - فاکتور رسمی",
+      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 28).toISOString(),
+      uploaderSubject: "u1",
+      payerId: "u3",
+      originalFilename: "packaging-boxes.png",
+      mediaType: "image/png",
+      fileSize: 94200,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 28).toISOString(),
+    },
+    {
+      id: "rc-3",
+      title: "سیب‌زمینی نیمه‌آماده منجمد ۱۰ کیلویی",
+      categoryId: "c1111111-1111-1111-1111-111111111111",
+      amount: 3200000,
+      quantity: 8,
+      quantityUnit: "pack",
+      notes: "شرکت صنایع غذایی بهار",
+      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 52).toISOString(),
+      uploaderSubject: "u1",
+      payerId: "u1",
+      originalFilename: "french-fries-invoice.jpg",
+      mediaType: "image/jpeg",
+      fileSize: 215000,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 52).toISOString(),
+    },
+  ],
 };
 
 const KEY = "fryto-store-v1";
@@ -345,7 +465,15 @@ function loadStore(): Store {
   try {
     if (typeof window === "undefined") return initialStore;
     const stored = localStorage.getItem(KEY);
-    return stored ? { ...initialStore, ...JSON.parse(stored) } : initialStore;
+    if (!stored) return initialStore;
+    const parsed = JSON.parse(stored);
+    return {
+      ...initialStore,
+      ...parsed,
+      receipts: Array.isArray(parsed.receipts)
+        ? parsed.receipts
+        : initialStore.receipts,
+    };
   } catch {
     return initialStore;
   }
@@ -471,7 +599,54 @@ export function useStore() {
     [update],
   );
 
-  return { store, update, addTransaction, setActualBalance };
+  const addReceipt = useCallback(
+    (receipt: Omit<Receipt, "id" | "createdAt">) => {
+      const newReceipt: Receipt = {
+        ...receipt,
+        id: `rc-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        createdAt: new Date().toISOString(),
+      };
+      update((current) => ({
+        ...current,
+        receipts: [newReceipt, ...(current.receipts || [])],
+      }));
+      return newReceipt;
+    },
+    [update],
+  );
+
+  const deleteReceipt = useCallback(
+    (id: string) => {
+      update((current) => ({
+        ...current,
+        receipts: (current.receipts || []).filter((r) => r.id !== id),
+      }));
+    },
+    [update],
+  );
+
+  return {
+    store,
+    update,
+    addTransaction,
+    setActualBalance,
+    addReceipt,
+    deleteReceipt,
+  };
+}
+
+export function addReceiptToStore(store: Store, receipt: Receipt): Store {
+  return {
+    ...store,
+    receipts: [receipt, ...(store.receipts || [])],
+  };
+}
+
+export function deleteReceiptFromStore(store: Store, receiptId: string): Store {
+  return {
+    ...store,
+    receipts: (store.receipts || []).filter((r) => r.id !== receiptId),
+  };
 }
 
 export function markMessageRead(store: Store, messageId: string): Store {
