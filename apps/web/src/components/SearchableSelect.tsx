@@ -1,153 +1,199 @@
 "use client";
 
 import {
-  Button,
-  ChevronDownIcon,
-  Input,
-  MagnifyingGlassIcon,
+  cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@manovaspace/ui";
+import type React from "react";
 import { useMemo, useState } from "react";
+import { useOptionalI18n } from "../lib/i18n";
+import Icon from "./Icon";
+import { SearchField } from "./ui";
 
-export type SearchableOption = {
-  value: string;
+export interface SearchableSelectOption {
+  id?: string;
+  value?: string;
   label: string;
   sublabel?: string;
-};
+}
 
-export type SearchableSelectProps = {
-  value: string;
+export type SearchableOption = SearchableSelectOption;
+
+export interface SearchableSelectProps {
+  value?: string;
   onValueChange: (value: string) => void;
-  options: SearchableOption[];
+  options: SearchableSelectOption[];
   placeholder: string;
   searchPlaceholder?: string;
   emptyMessage?: string;
+  threshold?: number;
   className?: string;
   triggerClassName?: string;
-  disabled?: boolean;
-};
+}
 
-export default function SearchableSelect({
+function getOptionKey(opt: SearchableSelectOption): string {
+  return opt.id ?? opt.value ?? "";
+}
+
+export function SearchableSelect({
   value,
   onValueChange,
   options,
   placeholder,
-  searchPlaceholder = "جستجو...",
-  emptyMessage = "موردی یافت نشد",
-  className = "",
-  triggerClassName = "",
-  disabled = false,
-}: SearchableSelectProps) {
+  searchPlaceholder,
+  emptyMessage,
+  threshold = 6,
+  className,
+  triggerClassName,
+}: SearchableSelectProps): React.JSX.Element {
+  const i18n = useOptionalI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  const effectiveClassName = triggerClassName ?? className;
+
   const selectedOption = useMemo(
-    () => options.find((opt) => opt.value === value),
+    () => options.find((opt) => getOptionKey(opt) === value),
     [options, value],
   );
 
   const filteredOptions = useMemo(() => {
-    if (!query.trim()) return options;
-    const lower = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
     return options.filter(
       (opt) =>
-        opt.label.toLowerCase().includes(lower) ||
-        Boolean(opt.sublabel?.toLowerCase().includes(lower)),
+        opt.label.toLowerCase().includes(q) ||
+        opt.sublabel?.toLowerCase().includes(q),
     );
   }, [options, query]);
 
-  return (
-    <div className={`relative w-full sm:w-auto ${className || ""}`}>
-      <Popover
-        open={open}
-        onOpenChange={(next: boolean) => {
-          setOpen(next);
-          if (!next) setQuery("");
-        }}
-      >
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            className={`w-full justify-between gap-2 text-start font-normal h-8 px-3 rounded-lg border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring text-xs ${
-              !selectedOption || selectedOption.value === "all"
-                ? "text-muted-foreground"
-                : ""
-            } ${triggerClassName}`}
-            aria-label={placeholder}
-          >
-            <span className="truncate">
-              {selectedOption ? selectedOption.label : placeholder}
-            </span>
-            <ChevronDownIcon
-              className="size-3.5 shrink-0 text-muted-foreground opacity-60"
-              aria-hidden="true"
-            />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          className="w-64 p-2 border border-border bg-card rounded-xl shadow-lg z-50"
+  if (options.length <= threshold) {
+    return (
+      <Select value={value || undefined} onValueChange={onValueChange}>
+        <SelectTrigger
+          className={
+            effectiveClassName ??
+            "w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+          }
         >
-          {/* Search bar inside the dropdown popover */}
-          <div className="relative mb-2">
-            <MagnifyingGlassIcon
-              className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="text"
-              value={query}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setQuery(e.target.value)
-              }
-              placeholder={searchPlaceholder}
-              className="h-8 ps-8 pe-2 text-xs rounded-lg border-border bg-surface-sunken/60 focus:bg-card"
-              autoFocus
-            />
-          </div>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+          {options.map((option) => {
+            const key = getOptionKey(option);
+            return (
+              <SelectItem key={key} value={key} className="text-sm">
+                <div className="flex flex-col">
+                  <span>{option.label}</span>
+                  {option.sublabel && (
+                    <span className="text-xs text-muted-foreground">
+                      {option.sublabel}
+                    </span>
+                  )}
+                </div>
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </Select>
+    );
+  }
 
-          {/* Scrollable list */}
-          <div className="max-h-56 overflow-y-auto space-y-0.5 divide-y divide-border/20">
-            {filteredOptions.length === 0 ? (
-              <div className="py-4 text-center text-xs text-muted-foreground">
-                {emptyMessage}
-              </div>
-            ) : (
-              filteredOptions.map((opt) => {
-                const isSelected = opt.value === value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      onValueChange(opt.value);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                    className={`w-full text-start px-2 py-1.5 rounded-md text-xs flex items-center justify-between transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-surface-sunken font-semibold text-foreground"
-                        : "text-foreground hover:bg-surface-sunken"
-                    }`}
-                  >
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen: boolean) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          className={cn(
+            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            effectiveClassName ?? "h-10",
+          )}
+        >
+          <span
+            className={cn(
+              "truncate",
+              !selectedOption && "text-muted-foreground",
+            )}
+          >
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+          <Icon
+            name="chevron"
+            className="size-4 shrink-0 rotate-90 opacity-50"
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] min-w-[220px] p-2 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-2"
+      >
+        <SearchField
+          placeholder={searchPlaceholder ?? placeholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="[&_input]:!h-9 [&_input]:!text-sm"
+          autoFocus
+        />
+        <div className="overflow-y-auto max-h-48 flex flex-col gap-0.5">
+          {filteredOptions.length === 0 ? (
+            <div className="py-3 text-center text-xs text-muted-foreground">
+              {emptyMessage ?? i18n?.t("noResults") ?? "No results found"}
+            </div>
+          ) : (
+            filteredOptions.map((opt) => {
+              const key = getOptionKey(opt);
+              const isSelected = key === value;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    onValueChange(key);
+                    setOpen(false);
+                    setQuery("");
+                  }}
+                  className={cn(
+                    "flex items-center justify-between w-full px-2.5 py-1.5 text-sm rounded-md text-start transition-colors cursor-pointer hover:bg-muted/50",
+                    isSelected && "bg-muted font-medium text-foreground",
+                  )}
+                >
+                  <div className="flex flex-col text-start">
                     <span className="truncate">{opt.label}</span>
                     {opt.sublabel && (
-                      <span className="text-[10px] text-muted-foreground shrink-0 ms-2">
+                      <span className="text-xs text-muted-foreground">
                         {opt.sublabel}
                       </span>
                     )}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </PopoverContent>
-      </Popover>
-    </div>
+                  </div>
+                  {isSelected && (
+                    <Icon
+                      name="check"
+                      className="size-3.5 text-primary shrink-0"
+                    />
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
+
+export default SearchableSelect;

@@ -70,4 +70,11 @@ describe("MovementWizard route corridors and UX safety", () => {
       "MovementWizard must support progressive show more button",
     );
   });
+
+  it("uses SearchableSelect for movement line reasons", () => {
+    assert.ok(
+      content.includes("<SearchableSelect") && content.includes("line.reason"),
+      "MovementWizard must use SearchableSelect for movement reasons",
+    );
+  });
 });

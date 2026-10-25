@@ -1,18 +1,11 @@
 "use client";
 
-import {
-  DecimalInput,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@manovaspace/ui";
+import { DecimalInput, Label } from "@manovaspace/ui";
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
+import { SearchableSelect } from "../SearchableSelect";
 import { Button, SearchField } from "../ui";
 import {
   formatNumber,
@@ -217,21 +210,17 @@ export function AdjustWizard({
                 <Label className="text-xs font-semibold text-foreground">
                   {t("varianceReason")}
                 </Label>
-                <Select
-                  value={reasonId || undefined}
+                <SearchableSelect
+                  value={reasonId}
                   onValueChange={setReasonId}
-                >
-                  <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
-                    <SelectValue placeholder={t("chooseReason")} />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                    {adjustReasons.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="text-sm">
-                        {localized(r, locale)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={adjustReasons.map((r) => ({
+                    id: r.id,
+                    label: localized(r, locale),
+                  }))}
+                  placeholder={t("chooseReason")}
+                  searchPlaceholder={t("searchReasons")}
+                  className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                />
               </div>
             )}
           </div>

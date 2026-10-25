@@ -23,6 +23,7 @@ import {
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
+import { SearchableSelect } from "../SearchableSelect";
 import { Button, EmptyState, IconButton, SearchField, TextField } from "../ui";
 import {
   createDraftLine,
@@ -497,31 +498,21 @@ export function MovementWizard({
                               <Label className="text-xs font-semibold text-foreground">
                                 {t("reason")}
                               </Label>
-                              <Select
-                                value={line.reason || undefined}
+                              <SearchableSelect
+                                value={line.reason}
                                 onValueChange={(val: string) =>
                                   updateLine(itemId, index, { reason: val })
                                 }
-                              >
-                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
-                                  <SelectValue
-                                    placeholder={t("chooseReason")}
-                                  />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                                  {store.reasons
-                                    .filter((reason) => reason.type === type)
-                                    .map((reason) => (
-                                      <SelectItem
-                                        key={reason.id}
-                                        value={reason.id}
-                                        className="text-sm"
-                                      >
-                                        {localized(reason, locale)}
-                                      </SelectItem>
-                                    ))}
-                                </SelectContent>
-                              </Select>
+                                options={store.reasons
+                                  .filter((reason) => reason.type === type)
+                                  .map((reason) => ({
+                                    id: reason.id,
+                                    label: localized(reason, locale),
+                                  }))}
+                                placeholder={t("chooseReason")}
+                                searchPlaceholder={t("searchReasons")}
+                                className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                              />
                             </div>
                           )}
                           {selectedReason?.isOther && (

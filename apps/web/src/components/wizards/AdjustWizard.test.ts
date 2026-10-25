@@ -55,6 +55,11 @@ describe("AdjustWizard structure and submit button presence", () => {
         content.includes("reasonId"),
       "AdjustWizard must support selecting a variance reason when difference exists",
     );
+    assert.ok(
+      content.includes("<SearchableSelect") &&
+        content.includes("options={adjustReasons.map"),
+      "AdjustWizard must use SearchableSelect for variance reasons",
+    );
   });
 
   it("provides auditNextItem shortcut button on completion", () => {
