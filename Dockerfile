@@ -11,18 +11,9 @@ COPY package.json bun.lock .npmrc ./
 COPY apps ./apps
 COPY packages ./packages
 
-# Isolated VPS build resolves Orbit versioning from the private package registry.
-RUN bun -e "\
-const fs=require('fs');\
-const p='apps/web/package.json';\
-const j=JSON.parse(fs.readFileSync(p,'utf8'));\
-j.dependencies['@orbit/versioning']='^0.2.0';\
-fs.writeFileSync(p, JSON.stringify(j,null,2)+'\\n');\
-"
-
+# packages/versioning and packages/core are self-contained in repo
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN --mount=type=secret,id=NPM_TOKEN,env=NPM_TOKEN \
-    bun install --no-frozen-lockfile && bun run build
+RUN bun install --frozen-lockfile && bun run build
 
 FROM node:24-alpine AS runner
 ENV NODE_ENV=production

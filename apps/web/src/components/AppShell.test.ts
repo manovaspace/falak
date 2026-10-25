@@ -25,11 +25,11 @@ describe("AppShell Component Contract", () => {
     assert.equal(samplePages.length, 8);
   });
 
-  it("imports SystemVersion from @orbit/versioning", () => {
+  it("imports SystemVersion from @manovaspace/versioning", () => {
     assert.ok(
       fileContent.includes("SystemVersion") &&
-        fileContent.includes("@orbit/versioning"),
-      "Must import SystemVersion from @orbit/versioning",
+        fileContent.includes("@manovaspace/versioning"),
+      "Must import SystemVersion from @manovaspace/versioning",
     );
   });
 

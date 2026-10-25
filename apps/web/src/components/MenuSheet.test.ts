@@ -66,15 +66,15 @@ describe("MenuSheet footer logout and SystemVersion", () => {
     assert.equal(typeof MenuSheet, "function");
   });
 
-  it("imports Button from @manovaspace/ui and SystemVersion from @orbit/versioning", () => {
+  it("imports Button from @manovaspace/ui and SystemVersion from @manovaspace/versioning", () => {
     assert.ok(
       fileContent.includes("Button") && fileContent.includes("@manovaspace/ui"),
       "Must import Button from @manovaspace/ui",
     );
     assert.ok(
       fileContent.includes("SystemVersion") &&
-        fileContent.includes("@orbit/versioning"),
-      "Must import SystemVersion from @orbit/versioning",
+        fileContent.includes("@manovaspace/versioning"),
+      "Must import SystemVersion from @manovaspace/versioning",
     );
   });
 

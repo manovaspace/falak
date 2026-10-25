@@ -1,6 +1,6 @@
 "use client";
 
-import { AppVersionToast } from "@orbit/versioning";
+import { AppVersionToast } from "@manovaspace/versioning";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
