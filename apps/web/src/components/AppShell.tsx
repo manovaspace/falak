@@ -7,10 +7,10 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { useI18n } from "../lib/i18n";
-import { quickOperations } from "../lib/operations";
+import { operationsForRole } from "../lib/operations";
 import {
-  type ActionType,
   type InventoryFilter,
+  type OperationAction,
   type Store,
   stockAlerts,
   type User,
@@ -25,6 +25,7 @@ export type Page =
   | "home"
   | "inventory"
   | "activity"
+  | "receipts"
   | "settings"
   | "profile"
   | "catalog"
@@ -37,7 +38,7 @@ export type AppShellProps = {
   user: User;
   store: Store;
   onOpenInventory?: (filter: InventoryFilter) => void;
-  onAction?: (action: ActionType) => void;
+  onAction?: (action: OperationAction) => void;
   onLogout?: () => void;
   children: ReactNode;
 };
@@ -53,6 +54,7 @@ function getPageFromPath(pathname: string | null): Page | null {
   if (pathname === "/") return "home";
   if (pathname.startsWith("/inventory")) return "inventory";
   if (pathname.startsWith("/activity")) return "activity";
+  if (pathname.startsWith("/receipts")) return "receipts";
   if (pathname.startsWith("/catalog")) return "catalog";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/team")) return "team";
@@ -89,7 +91,8 @@ export default function AppShell({
   const mainTab: MainTab | null =
     activePage === "home" ||
     activePage === "inventory" ||
-    activePage === "activity"
+    activePage === "activity" ||
+    activePage === "receipts"
       ? activePage
       : null;
 
@@ -100,17 +103,19 @@ export default function AppShell({
         ? t("balance")
         : activePage === "activity"
           ? t("history")
-          : activePage === "reports"
-            ? t("reports")
-            : activePage === "catalog"
-              ? t("catalog")
-              : activePage === "team"
-                ? t("team")
-                : activePage === "settings"
-                  ? t("settings")
-                  : activePage === "profile"
-                    ? t("profile")
-                    : t("appName");
+          : activePage === "receipts"
+            ? t("receipts")
+            : activePage === "reports"
+              ? t("reports")
+              : activePage === "catalog"
+                ? t("catalog")
+                : activePage === "team"
+                  ? t("team")
+                  : activePage === "settings"
+                    ? t("settings")
+                    : activePage === "profile"
+                      ? t("profile")
+                      : t("appName");
 
   const navButtonClass = (active: boolean) =>
     [
@@ -227,6 +232,16 @@ export default function AppShell({
               <span>{t("balance")}</span>
             </Link>
           )}
+          {user.role !== "staff" && (
+            <Link
+              href="/receipts"
+              onClick={handleNavClick("receipts")}
+              className={navButtonClass(activePage === "receipts")}
+            >
+              <Icon name="receipt" />
+              <span>{t("receipts")}</span>
+            </Link>
+          )}
           <Link
             href="/activity"
             onClick={handleNavClick("activity")}
@@ -250,16 +265,6 @@ export default function AppShell({
             <Icon name="plus" />
             <span>{t("operations")}</span>
           </button>
-          {user.role !== "staff" && (
-            <button
-              type="button"
-              onClick={() => onAction?.("adjust")}
-              className={navButtonClass(false)}
-            >
-              <Icon name="adjust" />
-              <span>{t("adjustNav")}</span>
-            </button>
-          )}
         </div>
 
         {/* Management Section */}
@@ -313,7 +318,7 @@ export default function AppShell({
         <ShellHeader
           variant="default"
           title={pageTitle}
-          label={activePage === "home" ? t("appTagline") : t("appName")}
+          label={t("appName")}
           brandMark={
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold md:hidden">
               <Icon name="box" />
@@ -363,7 +368,6 @@ export default function AppShell({
             operationsOpen={operationsOpen}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
-            onOpenAdjust={() => onAction?.("adjust")}
             user={user}
           />
         </div>
@@ -372,7 +376,7 @@ export default function AppShell({
       {/* Modal Sheets */}
       {operationsOpen && (
         <OperationsSheet
-          actions={quickOperations}
+          actions={operationsForRole(user.role)}
           onSelect={(action) => {
             setOperationsOpen(false);
             onAction?.(action);

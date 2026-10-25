@@ -6,19 +6,19 @@ import { useI18n } from "../lib/i18n";
 import type { Role, User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
 
-export type MainTab = "home" | "inventory" | "activity";
+export type MainTab = "home" | "inventory" | "activity" | "receipts";
 
 export type NavItemKey =
   | "home"
   | "balance"
   | "operations"
-  | "adjust"
+  | "receipts"
   | "history";
 
 export type NavItemConfig = {
   key: NavItemKey;
   icon: IconName;
-  labelKey: "home" | "balance" | "operations" | "adjustNav" | "history";
+  labelKey: "home" | "balance" | "operations" | "receipts" | "history";
 };
 
 // NAV_ITEMS defines the testable schema for navigation order and icon pairings.
@@ -27,14 +27,14 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
   { key: "home", icon: "home", labelKey: "home" },
   { key: "balance", icon: "box", labelKey: "balance" },
   { key: "operations", icon: "plus", labelKey: "operations" },
-  { key: "adjust", icon: "adjust", labelKey: "adjustNav" },
+  { key: "receipts", icon: "receipt", labelKey: "receipts" },
   { key: "history", icon: "history", labelKey: "history" },
 ] as const;
 
 export function getNavItemsForRole(role?: Role): readonly NavItemConfig[] {
   if (role === "staff") {
     return NAV_ITEMS.filter(
-      (item) => item.key !== "balance" && item.key !== "adjust",
+      (item) => item.key !== "balance" && item.key !== "receipts",
     );
   }
   return NAV_ITEMS;
@@ -45,7 +45,7 @@ export type MainNavProps = {
   operationsOpen: boolean;
   onNavigate?: (tab: MainTab) => void;
   onOpenOperations: () => void;
-  onOpenAdjust: () => void;
+  onOpenAdjust?: () => void;
   user?: Pick<User, "role">;
   userRole?: Role;
 };
@@ -55,7 +55,6 @@ export default function MainNav({
   operationsOpen,
   onNavigate,
   onOpenOperations,
-  onOpenAdjust,
   user,
   userRole,
 }: MainNavProps) {
@@ -73,7 +72,9 @@ export default function MainNav({
           ? "inventory"
           : pathname?.startsWith("/activity")
             ? "activity"
-            : null;
+            : pathname?.startsWith("/receipts")
+              ? "receipts"
+              : null;
 
   return (
     <nav className="main-nav" aria-label={t("mainNavigation")}>
@@ -117,11 +118,16 @@ export default function MainNav({
       </button>
       {!isStaff && (
         <NavTab
-          icon="adjust"
-          label={t("adjustNav")}
-          active={false}
-          ariaHasPopup="dialog"
-          onClick={onOpenAdjust}
+          href="/receipts"
+          icon="receipt"
+          label={t("receipts")}
+          active={resolvedActiveTab === "receipts"}
+          onClick={(e) => {
+            if (onNavigate) {
+              e?.preventDefault();
+              onNavigate("receipts");
+            }
+          }}
         />
       )}
       <NavTab

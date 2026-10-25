@@ -8,7 +8,7 @@ describe("MainNav item ordering", () => {
       "home",
       "balance",
       "operations",
-      "adjust",
+      "receipts",
       "history",
     ];
     assert.deepEqual(
@@ -24,15 +24,15 @@ describe("MainNav item ordering", () => {
     assert.equal(iconMap.home, "home");
     assert.equal(iconMap.balance, "box");
     assert.equal(iconMap.operations, "plus");
-    assert.equal(iconMap.adjust, "adjust");
+    assert.equal(iconMap.receipts, "receipt");
     assert.equal(iconMap.history, "history");
   });
 
-  it("hides balance and adjust navigation items for staff role", () => {
+  it("hides balance and receipts navigation items for staff role", () => {
     const staffKeys = getNavItemsForRole("staff").map((item) => item.key);
     assert.deepEqual(staffKeys, ["home", "operations", "history"]);
     assert.equal(staffKeys.includes("balance"), false);
-    assert.equal(staffKeys.includes("adjust"), false);
+    assert.equal(staffKeys.includes("receipts"), false);
 
     const adminKeys = getNavItemsForRole("admin").map((item) => item.key);
     assert.equal(adminKeys.length, 5);

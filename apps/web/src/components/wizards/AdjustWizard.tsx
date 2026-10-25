@@ -44,6 +44,8 @@ export function AdjustWizard({
   const expected = item && location ? itemBalance(store, item, location) : 0;
   const difference = Number(actual) - expected;
 
+  const stepLabels = [t("chooseLocation"), t("chooseItem"), t("actualCount")];
+
   if (complete)
     return (
       <SuccessPage title={t("adjustSuccess")} icon="adjust" onClose={onClose} />
@@ -54,6 +56,7 @@ export function AdjustWizard({
       title={t("adjust")}
       step={step}
       total={3}
+      stepLabels={stepLabels}
       onBack={step ? () => setStep(step - 1) : onClose}
       onClose={onClose}
     >

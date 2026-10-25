@@ -71,6 +71,7 @@ const createMockStore = (): Store => ({
     },
   ],
   messages: [],
+  receipts: [],
 });
 
 describe("Catalog Store Mutations", () => {

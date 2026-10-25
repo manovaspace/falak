@@ -184,4 +184,27 @@ describe("History page operations, sorting, and pagination integration", () => {
       assert.deepEqual(range, { from: "2026-10-28", to: "2026-10-28" });
     });
   });
+
+  describe("History page header actions hygiene", () => {
+    it("does not render reports button in ActivityPage", async () => {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const activityPagePath = path.resolve(
+        __dirname,
+        "../components/ActivityPage.tsx",
+      );
+      const content = fs.readFileSync(activityPagePath, "utf-8");
+
+      assert.equal(
+        content.includes("onNavigateReports"),
+        false,
+        "ActivityPage must not have onNavigateReports prop",
+      );
+      assert.equal(
+        content.includes('{t("reports")}'),
+        false,
+        "ActivityPage must not render reports button in header",
+      );
+    });
+  });
 });

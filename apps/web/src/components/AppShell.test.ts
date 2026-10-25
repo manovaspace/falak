@@ -15,6 +15,7 @@ describe("AppShell Component Contract", () => {
       "home",
       "inventory",
       "activity",
+      "receipts",
       "settings",
       "profile",
       "catalog",
@@ -22,7 +23,7 @@ describe("AppShell Component Contract", () => {
       "reports",
     ];
 
-    assert.equal(samplePages.length, 8);
+    assert.equal(samplePages.length, 9);
   });
 
   it("imports SystemVersion from @manovaspace/versioning", () => {
@@ -92,6 +93,19 @@ describe("AppShell Component Contract", () => {
     assert.ok(
       fileContent.includes('locale={locale === "fa" ? "fa-IR" : "en-US"}'),
       "SystemVersion must map locale to fa-IR or en-US",
+    );
+  });
+
+  it("renders unified ShellHeader with consistent appName label across all views", () => {
+    assert.ok(
+      fileContent.includes("<ShellHeader") &&
+        fileContent.includes('label={t("appName")}'),
+      "ShellHeader must always use label={t('appName')} for unified brand hierarchy",
+    );
+    assert.equal(
+      fileContent.includes('activePage === "home" ? t("appTagline")'),
+      false,
+      "ShellHeader must not have fragmented label override on home page",
     );
   });
 

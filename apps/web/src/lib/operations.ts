@@ -1,8 +1,8 @@
 import type { IconName } from "../components/Icon";
-import type { ActionType, Role } from "./store";
+import type { OperationAction, Role } from "./store";
 
 export const actionMeta: Record<
-  ActionType,
+  OperationAction,
   {
     icon: IconName;
     tone: string;
@@ -13,6 +13,7 @@ export const actionMeta: Record<
   waste: { icon: "waste", tone: "coral" },
   consume: { icon: "consume", tone: "gold" },
   adjust: { icon: "adjust", tone: "slate" },
+  receipt: { icon: "receipt", tone: "emerald" },
 };
 
 export const operationTitles = {
@@ -21,18 +22,19 @@ export const operationTitles = {
   consume: "consumeAction",
   waste: "wasteAction",
   adjust: "adjust",
+  receipt: "receiptAction",
 } as const;
 
-export const quickOperations: ActionType[] = [
+export const quickOperations: OperationAction[] = [
   "receive",
   "transfer",
   "consume",
   "waste",
 ];
 
-export function operationsForRole(role: Role): ActionType[] {
+export function operationsForRole(role: Role): OperationAction[] {
   if (role === "staff") {
     return ["receive", "transfer", "consume", "waste"];
   }
-  return ["receive", "transfer", "consume", "waste", "adjust"];
+  return ["receive", "transfer", "consume", "waste", "adjust", "receipt"];
 }
