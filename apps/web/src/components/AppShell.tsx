@@ -2,6 +2,8 @@
 
 import { NavRail, ShellHeader } from "@manovaspace/ui";
 import { SystemVersion } from "@orbit/versioning";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { useI18n } from "../lib/i18n";
@@ -16,7 +18,7 @@ import {
 import AlertsSheet from "./AlertsSheet";
 import Icon from "./Icon";
 import MainNav, { type MainTab } from "./MainNav";
-import MenuSheet from "./MenuSheet";
+import MenuSheet, { type MenuTarget } from "./MenuSheet";
 import OperationsSheet from "./OperationsSheet";
 
 export type Page =
@@ -30,12 +32,12 @@ export type Page =
   | "reports";
 
 export type AppShellProps = {
-  page: Page;
-  setPage: (page: Page) => void;
+  page?: Page;
+  setPage?: (page: Page) => void;
   user: User;
   store: Store;
-  onOpenInventory: (filter: InventoryFilter) => void;
-  onAction: (action: ActionType) => void;
+  onOpenInventory?: (filter: InventoryFilter) => void;
+  onAction?: (action: ActionType) => void;
   onLogout?: () => void;
   children: ReactNode;
 };
@@ -44,6 +46,19 @@ function formatNumber(value: number, locale: string) {
   return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+function getPageFromPath(pathname: string | null): Page | null {
+  if (!pathname) return null;
+  if (pathname === "/") return "home";
+  if (pathname.startsWith("/inventory")) return "inventory";
+  if (pathname.startsWith("/activity")) return "activity";
+  if (pathname.startsWith("/catalog")) return "catalog";
+  if (pathname.startsWith("/reports")) return "reports";
+  if (pathname.startsWith("/team")) return "team";
+  if (pathname.startsWith("/settings")) return "settings";
+  if (pathname.startsWith("/profile")) return "profile";
+  return null;
 }
 
 export default function AppShell({
@@ -56,6 +71,8 @@ export default function AppShell({
   onLogout,
   children,
 }: AppShellProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { locale, setLocale, t } = useI18n();
   const [operationsOpen, setOperationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -67,27 +84,31 @@ export default function AppShell({
   const alerts = stockAlerts(store);
   const alertCount = alerts.out.length + alerts.low.length;
 
+  const activePage: Page = page ?? getPageFromPath(pathname) ?? "home";
+
   const mainTab: MainTab | null =
-    page === "home" || page === "inventory" || page === "activity"
-      ? page
+    activePage === "home" ||
+    activePage === "inventory" ||
+    activePage === "activity"
+      ? activePage
       : null;
 
   const pageTitle =
-    page === "home"
+    activePage === "home"
       ? t("home")
-      : page === "inventory"
+      : activePage === "inventory"
         ? t("balance")
-        : page === "activity"
+        : activePage === "activity"
           ? t("history")
-          : page === "reports"
+          : activePage === "reports"
             ? t("reports")
-            : page === "catalog"
+            : activePage === "catalog"
               ? t("catalog")
-              : page === "team"
+              : activePage === "team"
                 ? t("team")
-                : page === "settings"
+                : activePage === "settings"
                   ? t("settings")
-                  : page === "profile"
+                  : activePage === "profile"
                     ? t("profile")
                     : t("appName");
 
@@ -98,6 +119,21 @@ export default function AppShell({
         ? "bg-primary text-primary-foreground font-semibold shadow-xs"
         : "text-sidebar-foreground hover:bg-muted text-muted-foreground hover:text-foreground",
     ].join(" ");
+
+  const handleNavClick = (targetPage: Page) => (e: React.MouseEvent) => {
+    if (setPage) {
+      e.preventDefault();
+      setPage(targetPage);
+    }
+  };
+
+  const handleMenuSelect = (target: MenuTarget) => {
+    if (setPage) {
+      setPage(target);
+    } else {
+      router.push(`/${target}`);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
@@ -120,12 +156,12 @@ export default function AppShell({
         }
         footer={
           <div className="space-y-1.5 pt-2 border-t border-sidebar-border">
-            <button
-              type="button"
-              onClick={() => setPage("profile")}
+            <Link
+              href="/profile"
+              onClick={handleNavClick("profile")}
               className={[
                 "flex items-center gap-2.5 w-full p-2 rounded-lg text-start transition-colors",
-                page === "profile"
+                activePage === "profile"
                   ? "bg-primary text-primary-foreground font-medium"
                   : "hover:bg-muted text-sidebar-foreground",
               ].join(" ")}
@@ -141,7 +177,7 @@ export default function AppShell({
                   {t(user.role)}
                 </div>
               </div>
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
@@ -173,32 +209,32 @@ export default function AppShell({
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             {locale === "fa" ? "ناوبری اصلی" : "Navigation"}
           </div>
-          <button
-            type="button"
-            onClick={() => setPage("home")}
-            className={navButtonClass(page === "home")}
+          <Link
+            href="/"
+            onClick={handleNavClick("home")}
+            className={navButtonClass(activePage === "home")}
           >
             <Icon name="home" />
             <span>{t("home")}</span>
-          </button>
+          </Link>
           {user.role !== "staff" && (
-            <button
-              type="button"
-              onClick={() => setPage("inventory")}
-              className={navButtonClass(page === "inventory")}
+            <Link
+              href="/inventory"
+              onClick={handleNavClick("inventory")}
+              className={navButtonClass(activePage === "inventory")}
             >
               <Icon name="box" />
               <span>{t("balance")}</span>
-            </button>
+            </Link>
           )}
-          <button
-            type="button"
-            onClick={() => setPage("activity")}
-            className={navButtonClass(page === "activity")}
+          <Link
+            href="/activity"
+            onClick={handleNavClick("activity")}
+            className={navButtonClass(activePage === "activity")}
           >
             <Icon name="history" />
             <span>{t("history")}</span>
-          </button>
+          </Link>
         </div>
 
         {/* Quick Actions Section */}
@@ -217,7 +253,7 @@ export default function AppShell({
           {user.role !== "staff" && (
             <button
               type="button"
-              onClick={() => onAction("adjust")}
+              onClick={() => onAction?.("adjust")}
               className={navButtonClass(false)}
             >
               <Icon name="adjust" />
@@ -232,43 +268,43 @@ export default function AppShell({
             {locale === "fa" ? "مدیریت" : "Management"}
           </div>
           {(user.role === "admin" || user.role === "developer") && (
-            <button
-              type="button"
-              onClick={() => setPage("reports")}
-              className={navButtonClass(page === "reports")}
+            <Link
+              href="/reports"
+              onClick={handleNavClick("reports")}
+              className={navButtonClass(activePage === "reports")}
             >
               <Icon name="chart" />
               <span>{t("reports")}</span>
-            </button>
+            </Link>
           )}
           {(user.role === "admin" || user.role === "developer") && (
             <>
-              <button
-                type="button"
-                onClick={() => setPage("catalog")}
-                className={navButtonClass(page === "catalog")}
+              <Link
+                href="/catalog"
+                onClick={handleNavClick("catalog")}
+                className={navButtonClass(activePage === "catalog")}
               >
                 <Icon name="list" />
                 <span>{t("catalog")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage("team")}
-                className={navButtonClass(page === "team")}
+              </Link>
+              <Link
+                href="/team"
+                onClick={handleNavClick("team")}
+                className={navButtonClass(activePage === "team")}
               >
                 <Icon name="users" />
                 <span>{t("team")}</span>
-              </button>
+              </Link>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => setPage("settings")}
-            className={navButtonClass(page === "settings")}
+          <Link
+            href="/settings"
+            onClick={handleNavClick("settings")}
+            className={navButtonClass(activePage === "settings")}
           >
             <Icon name="settings" />
             <span>{t("settings")}</span>
-          </button>
+          </Link>
         </div>
       </NavRail>
 
@@ -277,7 +313,7 @@ export default function AppShell({
         <ShellHeader
           variant="default"
           title={pageTitle}
-          label={page === "home" ? t("appTagline") : t("appName")}
+          label={activePage === "home" ? t("appTagline") : t("appName")}
           brandMark={
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold md:hidden">
               <Icon name="box" />
@@ -327,7 +363,7 @@ export default function AppShell({
             operationsOpen={operationsOpen}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
-            onOpenAdjust={() => onAction("adjust")}
+            onOpenAdjust={() => onAction?.("adjust")}
             user={user}
           />
         </div>
@@ -339,7 +375,7 @@ export default function AppShell({
           actions={quickOperations}
           onSelect={(action) => {
             setOperationsOpen(false);
-            onAction(action);
+            onAction?.(action);
           }}
           onClose={closeOperations}
         />
@@ -348,7 +384,7 @@ export default function AppShell({
         open={menuOpen}
         onOpenChange={setMenuOpen}
         user={user}
-        onSelect={setPage}
+        onSelect={handleMenuSelect}
         onLogout={onLogout}
       />
       {alertsOpen && (
@@ -356,7 +392,11 @@ export default function AppShell({
           store={store}
           onOpenInventory={(filter) => {
             setAlertsOpen(false);
-            onOpenInventory(filter);
+            if (onOpenInventory) {
+              onOpenInventory(filter);
+            } else {
+              router.push(`/inventory?filter=${filter}`);
+            }
           }}
           onClose={closeAlerts}
         />

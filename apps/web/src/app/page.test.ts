@@ -4,29 +4,29 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 describe("Fryto App Integration: AppVersionToast & onLogout", () => {
-  const filePath = path.resolve(__dirname, "./page.tsx");
+  const filePath = path.resolve(__dirname, "./(ops)/layout.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 
   it("imports AppVersionToast from @orbit/versioning", () => {
     assert.ok(
       fileContent.includes("AppVersionToast") &&
         fileContent.includes("@orbit/versioning"),
-      "page.tsx must import AppVersionToast from @orbit/versioning",
+      "layout.tsx must import AppVersionToast from @orbit/versioning",
     );
   });
 
-  it("passes onLogout={logout} to <AppShell>", () => {
+  it("passes onLogout={handleLogout} to <AppShell>", () => {
     assert.ok(
       fileContent.includes("<AppShell") &&
-        fileContent.includes("onLogout={logout}"),
-      "page.tsx must pass onLogout={logout} to AppShell",
+        fileContent.includes("onLogout={handleLogout}"),
+      "layout.tsx must pass onLogout to AppShell",
     );
   });
 
-  it("mounts <AppVersionToast locale={locale} /> inside FrytoApp", () => {
+  it("mounts <AppVersionToast locale={locale} /> inside OpsLayout", () => {
     assert.ok(
       /<AppVersionToast\s+locale=\{locale\}\s*\/>/.test(fileContent),
-      "page.tsx must mount <AppVersionToast locale={locale} />",
+      "layout.tsx must mount <AppVersionToast locale={locale} />",
     );
   });
 });

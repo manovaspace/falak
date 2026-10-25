@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "../lib/i18n";
 import type { Role, User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
@@ -39,9 +41,9 @@ export function getNavItemsForRole(role?: Role): readonly NavItemConfig[] {
 }
 
 export type MainNavProps = {
-  activeTab: MainTab | null;
+  activeTab?: MainTab | null;
   operationsOpen: boolean;
-  onNavigate: (tab: MainTab) => void;
+  onNavigate?: (tab: MainTab) => void;
   onOpenOperations: () => void;
   onOpenAdjust: () => void;
   user?: Pick<User, "role">;
@@ -58,23 +60,47 @@ export default function MainNav({
   userRole,
 }: MainNavProps) {
   const { t } = useI18n();
+  const pathname = usePathname();
   const effectiveRole = user?.role ?? userRole;
   const isStaff = effectiveRole === "staff";
+
+  const resolvedActiveTab: MainTab | null =
+    activeTab !== undefined
+      ? activeTab
+      : pathname === "/"
+        ? "home"
+        : pathname?.startsWith("/inventory")
+          ? "inventory"
+          : pathname?.startsWith("/activity")
+            ? "activity"
+            : null;
 
   return (
     <nav className="main-nav" aria-label={t("mainNavigation")}>
       <NavTab
+        href="/"
         icon="home"
         label={t("home")}
-        active={activeTab === "home"}
-        onClick={() => onNavigate("home")}
+        active={resolvedActiveTab === "home"}
+        onClick={(e) => {
+          if (onNavigate) {
+            e?.preventDefault();
+            onNavigate("home");
+          }
+        }}
       />
       {!isStaff && (
         <NavTab
+          href="/inventory"
           icon="box"
           label={t("balance")}
-          active={activeTab === "inventory"}
-          onClick={() => onNavigate("inventory")}
+          active={resolvedActiveTab === "inventory"}
+          onClick={(e) => {
+            if (onNavigate) {
+              e?.preventDefault();
+              onNavigate("inventory");
+            }
+          }}
         />
       )}
       <button
@@ -99,32 +125,57 @@ export default function MainNav({
         />
       )}
       <NavTab
+        href="/activity"
         icon="history"
         label={t("history")}
-        active={activeTab === "activity"}
-        onClick={() => onNavigate("activity")}
+        active={resolvedActiveTab === "activity"}
+        onClick={(e) => {
+          if (onNavigate) {
+            e?.preventDefault();
+            onNavigate("activity");
+          }
+        }}
       />
     </nav>
   );
 }
 
 function NavTab({
+  href,
   icon,
   label,
   active,
   ariaHasPopup,
   onClick,
 }: {
+  href?: string;
   icon: IconName;
   label: string;
   active: boolean;
   ariaHasPopup?: "dialog";
-  onClick: () => void;
+  onClick?: (e?: React.MouseEvent) => void;
 }) {
+  const className = active ? "main-nav__item is-active" : "main-nav__item";
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={className}
+        aria-current={active ? "page" : undefined}
+        aria-haspopup={ariaHasPopup}
+        onClick={onClick}
+      >
+        <Icon name={icon} />
+        <span>{label}</span>
+      </Link>
+    );
+  }
+
   return (
     <button
       type="button"
-      className={active ? "main-nav__item is-active" : "main-nav__item"}
+      className={className}
       aria-current={active ? "page" : undefined}
       aria-haspopup={ariaHasPopup}
       onClick={onClick}
