@@ -13,8 +13,8 @@ export type DraftLine = {
   description: string;
 };
 
-export function createDraftLine(): DraftLine {
-  return { quantity: "", destination: "", reason: "", description: "" };
+export function createDraftLine(destination = ""): DraftLine {
+  return { quantity: "", destination, reason: "", description: "" };
 }
 
 export function localized(
@@ -250,10 +250,12 @@ export function SuccessPage({
   title,
   icon,
   onClose,
+  extraAction,
 }: {
   title: string;
   icon: IconName;
   onClose: () => void;
+  extraAction?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -266,7 +268,12 @@ export function SuccessPage({
       </div>
       <h1>{title}</h1>
       <p>{t("done")}</p>
-      <Button onClick={onClose}>{t("returnHome")}</Button>
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 w-full max-w-sm mt-2">
+        {extraAction}
+        <Button onClick={onClose} className="w-full sm:w-auto">
+          {t("returnHome")}
+        </Button>
+      </div>
     </main>
   );
 }

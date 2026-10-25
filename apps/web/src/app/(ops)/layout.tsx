@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
-import ReceiptWizard from "../../components/ReceiptWizard";
-import { AdjustWizard, MovementWizard } from "../../components/wizards";
+import {
+  AdjustWizard,
+  MovementWizard,
+  ReceiptWizard,
+} from "../../components/wizards";
 import { I18nProvider, useI18n } from "../../lib/i18n";
 import { OperationsContext } from "../../lib/operations-context";
 import {

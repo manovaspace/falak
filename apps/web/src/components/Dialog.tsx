@@ -82,7 +82,7 @@ function ConfirmDialog({
           <div
             className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${
               options.tone === "danger"
-                ? "bg-danger/10 text-danger"
+                ? "bg-destructive/10 text-destructive"
                 : options.tone === "warning"
                   ? "bg-amber-500/10 text-amber-500"
                   : "bg-primary/10 text-primary"
@@ -93,7 +93,7 @@ function ConfirmDialog({
                 options.tone === "warning"
                   ? "warning"
                   : options.tone === "danger"
-                    ? "waste"
+                    ? "warning"
                     : "check"
               }
             />
@@ -107,7 +107,13 @@ function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-6 flex-row gap-2 sm:gap-2 justify-center">
           <AlertDialogAction
-            className={`flex-1 ${options.tone === "danger" ? "bg-danger hover:bg-danger/90 text-white" : ""}`}
+            className={`flex-1 ${
+              options.tone === "danger"
+                ? "bg-destructive text-white hover:bg-destructive-hover font-semibold"
+                : options.tone === "warning"
+                  ? "bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                  : ""
+            }`}
             onClick={() => onClose(true)}
           >
             {options.confirmLabel || t("confirm")}

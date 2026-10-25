@@ -48,7 +48,7 @@ export type NamedEntity = {
     en: string;
   };
   active: boolean;
-  type?: "waste" | "consume" | "freezer" | "fridge" | "ambient";
+  type?: "waste" | "consume" | "adjust" | "freezer" | "fridge" | "ambient";
   isOther?: boolean;
 };
 
@@ -350,6 +350,34 @@ const initialStore: Store = {
       id: "ro",
       name: { fa: "سایر", en: "Other" },
       type: "consume",
+      isOther: true,
+      active: true,
+    },
+    {
+      id: "a1",
+      name: { fa: "شمارش انبارگردانی", en: "Inventory cycle count" },
+      type: "adjust",
+      active: true,
+    },
+    {
+      id: "a2",
+      name: { fa: "ثبت‌نشده در ورود/خروج", en: "Unrecorded movement" },
+      type: "adjust",
+      active: true,
+    },
+    {
+      id: "a3",
+      name: {
+        fa: "افت یا خطای وزن‌کشی",
+        en: "Shrinkage or measurement variance",
+      },
+      type: "adjust",
+      active: true,
+    },
+    {
+      id: "ao",
+      name: { fa: "سایر", en: "Other" },
+      type: "adjust",
       isOther: true,
       active: true,
     },
