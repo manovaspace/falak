@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, NavMobileSheet } from "@manovaspace/ui";
-import { SystemVersion } from "@orbit/versioning";
+import { SystemVersion } from "@manovaspace/versioning";
 import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";

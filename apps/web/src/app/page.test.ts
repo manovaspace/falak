@@ -7,11 +7,11 @@ describe("Fryto App Integration: AppVersionToast & onLogout", () => {
   const filePath = path.resolve(__dirname, "./(ops)/layout.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 
-  it("imports AppVersionToast from @orbit/versioning", () => {
+  it("imports AppVersionToast from @manovaspace/versioning", () => {
     assert.ok(
       fileContent.includes("AppVersionToast") &&
-        fileContent.includes("@orbit/versioning"),
-      "layout.tsx must import AppVersionToast from @orbit/versioning",
+        fileContent.includes("@manovaspace/versioning"),
+      "layout.tsx must import AppVersionToast from @manovaspace/versioning",
     );
   });
 

@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@manovaspace/ui",
     "@manovaspace/tokens",
-    "@orbit/versioning",
+    "@manovaspace/versioning",
     "@fryto/ops-core",
   ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits

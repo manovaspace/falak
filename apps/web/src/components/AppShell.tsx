@@ -1,7 +1,7 @@
 "use client";
 
 import { NavRail, ShellHeader } from "@manovaspace/ui";
-import { SystemVersion } from "@orbit/versioning";
+import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";

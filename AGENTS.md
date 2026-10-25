@@ -24,7 +24,7 @@ Dev server runs on **port 16001**.
 - `@fryto/ops-core` — inventory domain + typed API client (workspace package)
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.4.0`)
-- `@orbit/versioning` remains a local Orbit frontend workspace package and needs the Manova workspace checkout
+- `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 
 ## Non-negotiables
@@ -38,7 +38,7 @@ Dev server runs on **port 16001**.
 
 ## Engineering gotchas
 
-- **Local package prerequisite:** `@orbit/versioning` is still linked from `orbit/orbit-frontend/packages/versioning`; open the Manova workspace for local development. The public Design System dependencies need no sibling checkout or prebuild hook.
+- **Monorepo packages:** `@fryto/ops-core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. Phone OTP is the primary flow; email/password remains available for existing Orbit accounts. A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
 - **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
 
