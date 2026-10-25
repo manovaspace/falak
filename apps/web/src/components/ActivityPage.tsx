@@ -41,7 +41,7 @@ import {
 import DatePicker from "./DatePicker";
 import Icon from "./Icon";
 import SearchableSelect from "./SearchableSelect";
-import { Badge, Button, IconButton } from "./ui";
+import { Badge, IconButton } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -186,7 +186,6 @@ export type ActivityPageProps = {
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
   onBack: () => void;
-  onNavigateReports?: () => void;
   onOpenTransaction: (id: string) => void;
   user: User;
 };
@@ -198,7 +197,6 @@ export default function ActivityPage({
   dateRange,
   onDateRangeChange,
   onBack,
-  onNavigateReports,
   onOpenTransaction,
   user,
 }: ActivityPageProps) {
@@ -413,25 +411,12 @@ export default function ActivityPage({
         title={t("history")}
         description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
         primaryAction={
-          <div className="flex items-center gap-1.5">
-            {onNavigateReports &&
-              (user.role === "admin" || user.role === "developer") && (
-                <Button
-                  variant="secondary"
-                  className="h-7.5 px-2.5 text-xs"
-                  icon="chart"
-                  onClick={onNavigateReports}
-                >
-                  {t("reports")}
-                </Button>
-              )}
-            <IconButton
-              className="page-back size-8"
-              icon="back"
-              label={t("back")}
-              onClick={onBack}
-            />
-          </div>
+          <IconButton
+            className="page-back size-8"
+            icon="back"
+            label={t("back")}
+            onClick={onBack}
+          />
         }
         toolbar={
           <EntityFilterBar

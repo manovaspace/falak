@@ -95,6 +95,19 @@ describe("AppShell Component Contract", () => {
     );
   });
 
+  it("renders unified ShellHeader with consistent appName label across all views", () => {
+    assert.ok(
+      fileContent.includes("<ShellHeader") &&
+        fileContent.includes('label={t("appName")}'),
+      "ShellHeader must always use label={t('appName')} for unified brand hierarchy",
+    );
+    assert.equal(
+      fileContent.includes('activePage === "home" ? t("appTagline")'),
+      false,
+      "ShellHeader must not have fragmented label override on home page",
+    );
+  });
+
   it("contains zero raw inline style attributes or hardcoded hex colors", () => {
     assert.equal(
       /style\s*=\s*\{\{/.test(fileContent),

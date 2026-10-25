@@ -42,7 +42,6 @@ export default function ActivityRoute() {
       dateRange={dateRange}
       onDateRangeChange={setDateRange}
       onBack={() => router.back()}
-      onNavigateReports={() => router.push("/reports")}
       onOpenTransaction={(id) => router.push(`/activity?transaction=${id}`)}
       user={activeUser}
     />

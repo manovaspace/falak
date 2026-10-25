@@ -313,7 +313,7 @@ export default function AppShell({
         <ShellHeader
           variant="default"
           title={pageTitle}
-          label={activePage === "home" ? t("appTagline") : t("appName")}
+          label={t("appName")}
           brandMark={
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold md:hidden">
               <Icon name="box" />
