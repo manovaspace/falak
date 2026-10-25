@@ -17,23 +17,22 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import { type FormEvent, useRef, useState } from "react";
-import { type Locale, useI18n } from "../lib/i18n";
+import { type Locale, useI18n } from "../../lib/i18n";
 import {
   RECEIPT_CATEGORIES,
   type Receipt,
   type ReceiptCategory,
   type Store,
   type User,
-} from "../lib/store";
-import { useDialog } from "./Dialog";
-import Icon, { type IconName } from "./Icon";
-import { IconButton } from "./ui";
+} from "../../lib/store";
+import { useDialog } from "../Dialog";
+import Icon, { type IconName } from "../Icon";
 import {
   SuccessPage,
   WizardFooter,
   WizardSection,
   WizardShell,
-} from "./Wizard";
+} from "./WizardComponents";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
 
@@ -110,7 +109,7 @@ export type ReceiptWizardProps = {
   onClose: () => void;
 };
 
-export default function ReceiptWizard({
+export function ReceiptWizard({
   store,
   user,
   onSubmit,
@@ -754,38 +753,27 @@ export default function ReceiptWizard({
       </WizardShell>
 
       {/* Full Image Preview Modal Lightbox */}
-      {showFullPreview && imageData && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
-          role="presentation"
-          onClick={() => setShowFullPreview(false)}
-        >
-          <div
-            className="relative max-w-3xl max-h-[90vh] bg-card rounded-2xl overflow-hidden shadow-2xl p-2 flex flex-col"
-            role="presentation"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-2 border-b border-border">
-              <span className="text-xs font-semibold truncate text-foreground">
-                {t("receiptImage")}
-              </span>
-              <IconButton
-                type="button"
-                icon="close"
-                label={t("close")}
-                onClick={() => setShowFullPreview(false)}
-              />
-            </div>
-            <div className="overflow-auto p-2 flex items-center justify-center">
+      <Dialog open={showFullPreview} onOpenChange={setShowFullPreview}>
+        <DialogContent className="max-w-3xl w-full p-4 rounded-2xl bg-card border border-border">
+          <DialogHeader className="pb-2 border-b border-border text-start">
+            <DialogTitle className="text-base font-semibold text-foreground">
+              {t("receiptImage")}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {t("receiptImage")}
+            </DialogDescription>
+          </DialogHeader>
+          {imageData && (
+            <div className="overflow-auto p-2 flex items-center justify-center max-h-[75vh]">
               <img
                 src={imageData}
                 alt="Full receipt"
-                className="max-h-[75vh] w-auto object-contain rounded-lg"
+                className="max-h-[70vh] w-auto object-contain rounded-lg"
               />
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Category Selection Modal Sheet */}
       <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
@@ -831,3 +819,5 @@ export default function ReceiptWizard({
     </>
   );
 }
+
+export default ReceiptWizard;

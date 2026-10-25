@@ -109,9 +109,9 @@ function ConfirmDialog({
           <AlertDialogAction
             className={`flex-1 ${
               options.tone === "danger"
-                ? "bg-destructive text-destructive-foreground hover:bg-destructive-hover"
+                ? "bg-destructive text-white hover:bg-destructive-hover font-semibold"
                 : options.tone === "warning"
-                  ? "bg-amber-600 hover:bg-amber-700 text-white"
+                  ? "bg-amber-600 hover:bg-amber-700 text-white font-semibold"
                   : ""
             }`}
             onClick={() => onClose(true)}

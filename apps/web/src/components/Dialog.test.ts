@@ -9,9 +9,8 @@ describe("Dialog confirmation tone styling", () => {
 
   it("uses semantic destructive tokens for danger tone instead of undefined classes", () => {
     assert.ok(
-      content.includes("bg-destructive") &&
-        content.includes("text-destructive-foreground"),
-      "Confirm button with danger tone must use bg-destructive and text-destructive-foreground",
+      content.includes("bg-destructive") && content.includes("text-white"),
+      "Confirm button with danger tone must use bg-destructive and text-white",
     );
     assert.ok(
       !content.includes("bg-danger hover:bg-danger/90 text-white"),
