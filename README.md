@@ -8,7 +8,7 @@ localStorage-backed module during its staged migration.
 
 | Package | Role |
 | --- | --- |
-| `@fryto/ops-web` | Next.js App Router UI (`apps/web`) |
+| `@fryto/ops-web` | Next.js App Router UI (`apps/web`) — see [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md) |
 | `@fryto/ops-core` | Inventory domain rules and typed API client (`packages/core`) |
 | `@fryto/ops-people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
 | Go API | Modular Fiber API, PostgreSQL modules, migrations (`apps/api`) |

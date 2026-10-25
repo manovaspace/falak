@@ -84,6 +84,7 @@ Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) 
 
 | Topic | Path |
 | --- | --- |
+| Frontend architecture | `clients/fryto/ops/docs/FRONTEND_ARCHITECTURE.md` |
 | Ops overview | `handbook/docs/clients/fryto/products/ops/overview.md` |
 | Ops MVP local design | `handbook/docs/clients/fryto/products/ops/design-mvp-local.md` |
 | Ops PRD (Inventory) | `handbook/docs/clients/fryto/prd/ops-v1-mvp.md` |

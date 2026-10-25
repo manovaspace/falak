@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
     "@manovaspace/ui",
     "@manovaspace/tokens",
     "@orbit/versioning",
+    "@fryto/ops-core",
   ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [

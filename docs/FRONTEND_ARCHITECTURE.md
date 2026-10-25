@@ -1,0 +1,87 @@
+# Fryto Ops: Frontend Architecture & Route Map
+
+This document outlines the architecture, routing structure, state management, and backend integration patterns of `@fryto/ops-web`.
+
+---
+
+## 1. Route Topology (Next.js 16 App Router)
+
+The application utilizes Next.js App Router route groups to decouple public authentication from the authenticated operational shell:
+
+```text
+apps/web/src/app/
+├── layout.tsx                     # Global RootLayout (Vazirmatn next/font self-hosting, dir="rtl")
+├── (auth)/
+│   └── login/
+│       └── page.tsx               # Dedicated /login route (LoginPage + quick-login flags)
+└── (ops)/
+    ├── layout.tsx                 # Persistent AppShell (NavRail, ShellHeader, AppVersionToast, Session Guard)
+    ├── page.tsx                   # / -> Dashboard / Action Grid (Home) + Inbound/Outbound Wizards
+    ├── inventory/
+    │   ├── page.tsx               # /inventory -> Item & location balance browser (EntityBrowser)
+    │   └── loading.tsx            # Skeleton table fallback
+    ├── activity/
+    │   ├── page.tsx               # /activity -> Audit ledger & movement history with filter chips
+    │   └── loading.tsx            # Skeleton list fallback
+    ├── catalog/
+    │   └── page.tsx               # /catalog -> Item master definitions, units, and categories
+    ├── reports/
+    │   └── page.tsx               # /reports -> Period analytics & ActivityChart breakdown
+    ├── team/
+    │   └── page.tsx               # /team -> Operator directory, roles, and status
+    ├── settings/
+    │   └── page.tsx               # /settings -> Bilingual switch (fa/en) and system settings
+    └── profile/
+        └── page.tsx               # /profile -> Operator messages, active persona, and logout
+```
+
+---
+
+## 2. Component Deconstruction
+
+All views and wizards are modularly separated under `apps/web/src/components/`:
+
+| Component / Path | Responsibility |
+| :--- | :--- |
+| `components/HomePage.tsx` | Dashboard action grid (`receive`, `transfer`, `consume`, `waste`, `adjust`) and recent activity preview. |
+| `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, and pagination. |
+| `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. |
+| `components/CatalogPage.tsx` | Item master registry with SKU, units, storage conditions (`freezer`, `fridge`, `ambient`), and categories. |
+| `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |
+| `components/TeamPage.tsx` | Staff directory with role management (`admin`, `supervisor`, `staff`) and user detail panel. |
+| `components/SettingsPage.tsx` | Language toggling and theme configuration. |
+| `components/ProfilePage.tsx` | Staff inbox, notification read toggles, and session termination. |
+| `components/TransactionPage.tsx` | Deep-inspect view for a single transaction receipt with multi-line movement breakdown. |
+| `components/wizards/` | Guided step-by-step transaction dialogs: `MovementWizard`, `AdjustWizard`, `WizardShell`, `StepProgress`. |
+
+---
+
+## 3. Font & Asset Optimization
+
+- **Self-Hosted Web Fonts:** Configured in `src/app/layout.tsx` via `next/font/google`:
+  ```tsx
+  import { Vazirmatn } from "next/font/google";
+  const vazirmatn = Vazirmatn({
+    subsets: ["arabic", "latin"],
+    display: "swap",
+    variable: "--font-vazirmatn",
+  });
+  ```
+- **Zero CLS & No Render-Blocking `<link>`:** Fonts are preloaded and hosted on the same origin, eliminating external network roundtrips to Google Fonts.
+- **Route-Level Code Splitting:** Heavy modules (`ActivityChart`, `DatePicker`, action wizards) are loaded dynamically or bounded within their respective route chunks.
+
+---
+
+## 4. Backend & Core Domain Integration
+
+`@fryto/ops-web` links directly to the `@fryto/ops-core` workspace package:
+
+- **Domain Model Authority:** Balance key derivations use canonical domain helpers (`balanceKey`, `parseBalanceKey`) from `@fryto/ops-core`.
+- **API Client Bridge:** [`src/lib/api.ts`](../src/lib/api.ts) instantiates `OpsApiClient`:
+  ```tsx
+  import { OpsApiClient } from "@fryto/ops-core";
+  export const opsApi = new OpsApiClient(requestAdapter);
+  ```
+- **Optimistic State & API Synchronization:**
+  Mutations in [`src/lib/store.ts`](../src/lib/store.ts) (`addTransaction`, `setActualBalance`) apply instant optimistic updates to the UI, while asynchronously posting typed `MovementBatchInput` payloads to the Go API (`/api/v1/movements`).
+  Offline and local prototype states gracefully fall back to local storage when the Go API server is unreachable.
