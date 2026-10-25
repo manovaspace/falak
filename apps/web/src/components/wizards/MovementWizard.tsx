@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { actionMeta } from "../../lib/operations";
 import {
@@ -20,8 +20,10 @@ import {
   type Transaction,
   type User,
 } from "../../lib/store";
+import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
+import { SearchableSelect } from "../SearchableSelect";
 import { Button, EmptyState, IconButton, SearchField, TextField } from "../ui";
 import {
   createDraftLine,
@@ -77,17 +79,30 @@ export function MovementWizard({
   });
   const [selected, setSelected] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DraftLine[]>>({});
-  const [query, setQuery] = useState("");
   const [complete, setComplete] = useState(false);
 
   const current = steps[step];
-  const availableItems = store.items.filter((item) => {
-    const matches = localized(item, locale)
-      .toLowerCase()
-      .includes(query.toLowerCase());
-    return (
-      matches && (!needsSource || itemBalance(store, item.id, source) !== 0)
-    );
+  const candidateItems = useMemo(
+    () =>
+      store.items.filter(
+        (item) => !needsSource || itemBalance(store, item.id, source) !== 0,
+      ),
+    [store, needsSource, source],
+  );
+
+  const {
+    query,
+    setQuery,
+    shouldShowSearch,
+    visibleItems: availableItems,
+    hasMore,
+    loadMore,
+    remainingCount,
+  } = useAdaptiveList(candidateItems, {
+    filter: (item, q) =>
+      localized(item, locale).toLowerCase().includes(q.toLowerCase()),
+    threshold: 6,
+    chunkSize: 12,
   });
 
   const toggleItem = (itemId: string) => {
@@ -321,12 +336,14 @@ export function MovementWizard({
               : t(`${type}Hint` as "receiveHint")
           }
         >
-          <SearchField
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("searchItems")}
-            autoFocus
-          />
+          {shouldShowSearch && (
+            <SearchField
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("searchItems")}
+              autoFocus
+            />
+          )}
           <div className="entity-list selection-list">
             {availableItems.map((item) => (
               <ItemSelectCard
@@ -340,6 +357,17 @@ export function MovementWizard({
             ))}
             {!availableItems.length && <EmptyState title={t("noResults")} />}
           </div>
+          {hasMore && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadMore}
+              className="w-full mt-2 text-xs"
+            >
+              {t("showMore")} (+{remainingCount})
+            </Button>
+          )}
         </WizardSection>
       )}
       {current === "details" && (
@@ -470,31 +498,21 @@ export function MovementWizard({
                               <Label className="text-xs font-semibold text-foreground">
                                 {t("reason")}
                               </Label>
-                              <Select
-                                value={line.reason || undefined}
+                              <SearchableSelect
+                                value={line.reason}
                                 onValueChange={(val: string) =>
                                   updateLine(itemId, index, { reason: val })
                                 }
-                              >
-                                <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
-                                  <SelectValue
-                                    placeholder={t("chooseReason")}
-                                  />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                                  {store.reasons
-                                    .filter((reason) => reason.type === type)
-                                    .map((reason) => (
-                                      <SelectItem
-                                        key={reason.id}
-                                        value={reason.id}
-                                        className="text-sm"
-                                      >
-                                        {localized(reason, locale)}
-                                      </SelectItem>
-                                    ))}
-                                </SelectContent>
-                              </Select>
+                                options={store.reasons
+                                  .filter((reason) => reason.type === type)
+                                  .map((reason) => ({
+                                    id: reason.id,
+                                    label: localized(reason, locale),
+                                  }))}
+                                placeholder={t("chooseReason")}
+                                searchPlaceholder={t("searchReasons")}
+                                className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                              />
                             </div>
                           )}
                           {selectedReason?.isOther && (

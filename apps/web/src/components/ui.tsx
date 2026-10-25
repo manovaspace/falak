@@ -16,15 +16,21 @@ import Icon, { type IconName } from "./Icon";
 export function Button({
   children,
   variant = "primary",
+  size,
   icon,
   className = "",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
+  size?: "default" | "sm" | "lg" | "icon";
   icon?: IconName;
 }) {
+  const sizeClass = size === "sm" ? "button--sm text-xs py-1 px-2.5" : "";
   return (
-    <button className={`button button--${variant} ${className}`} {...props}>
+    <button
+      className={`button button--${variant} ${sizeClass} ${className}`.trim()}
+      {...props}
+    >
       {icon && <Icon name={icon} />}
       <span>{children}</span>
     </button>

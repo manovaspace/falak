@@ -8,6 +8,7 @@ import {
   EntityDataTable,
   EntityFilterBar,
   type EntityFilterChip,
+  EntityPagination,
   EntitySearchField,
   TableCell,
   TableHead,
@@ -323,6 +324,7 @@ export default function InventoryPage({
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [query, setQuery] = useState("");
   const [addingItem, setAddingItem] = useState(false);
+  const [page, setPage] = useState(1);
 
   const backToList = () => setView({ kind: "list" });
 
@@ -388,26 +390,51 @@ export default function InventoryPage({
     localized(location, locale).toLowerCase().includes(normalizedQuery),
   );
 
+  const pageSize = 15;
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize;
+  const paginatedItems = items.slice(start, start + pageSize);
+
+  const shouldShowSearch = tab === "items" || store.locations.length > 6;
+
+  const handleQueryChange = (val: string) => {
+    setQuery(val);
+    setPage(1);
+  };
+
+  const handleFilterChange = (newFilter: InventoryFilter) => {
+    onFilterChange(newFilter);
+    setPage(1);
+  };
+
+  const handleTabChange = (val: string) => {
+    setTab(val as InventoryTab);
+    setQuery("");
+    setPage(1);
+  };
+
+  const handleClearAll = () => {
+    setQuery("");
+    onFilterChange("all");
+    setPage(1);
+  };
+
   const filterChips: EntityFilterChip[] = [];
   if (query) {
     filterChips.push({
       key: "search",
       label: `${t("search")}: ${query}`,
-      onRemove: () => setQuery(""),
+      onRemove: () => handleQueryChange(""),
     });
   }
   if (tab === "items" && filter !== "all") {
     filterChips.push({
       key: "status",
       label: `${t("status")}: ${t(filter === "low" ? "lowStock" : "outOfStock")}`,
-      onRemove: () => onFilterChange("all"),
+      onRemove: () => handleFilterChange("all"),
     });
   }
-
-  const handleClearAll = () => {
-    setQuery("");
-    onFilterChange("all");
-  };
 
   return (
     <div className="page !pt-1 !pb-4">
@@ -435,7 +462,7 @@ export default function InventoryPage({
           <div className="space-y-3">
             <Tabs
               value={tab}
-              onValueChange={(val: string) => setTab(val as InventoryTab)}
+              onValueChange={handleTabChange}
               className="w-full sm:w-auto"
             >
               <TabsList className="grid w-full grid-cols-2 sm:w-auto">
@@ -457,17 +484,19 @@ export default function InventoryPage({
               filtersSheetTitle={t("filters")}
               showResultsLabel={t("showResults")}
             >
-              <EntitySearchField
-                id="inventory-search"
-                label={t(tab === "items" ? "searchItems" : "searchLocations")}
-                placeholder={t(
-                  tab === "items" ? "searchItems" : "searchLocations",
-                )}
-                value={query}
-                onValueChange={setQuery}
-                onClear={() => setQuery("")}
-                clearLabel={t("clearFilter")}
-              />
+              {shouldShowSearch && (
+                <EntitySearchField
+                  id="inventory-search"
+                  label={t(tab === "items" ? "searchItems" : "searchLocations")}
+                  placeholder={t(
+                    tab === "items" ? "searchItems" : "searchLocations",
+                  )}
+                  value={query}
+                  onValueChange={handleQueryChange}
+                  onClear={() => handleQueryChange("")}
+                  clearLabel={t("clearFilter")}
+                />
+              )}
 
               {tab === "items" ? (
                 <div
@@ -488,7 +517,7 @@ export default function InventoryPage({
                           !isSelected &&
                             "text-muted-foreground hover:text-foreground",
                         )}
-                        onClick={() => onFilterChange(entry.id)}
+                        onClick={() => handleFilterChange(entry.id)}
                       >
                         <span>{entry.label}</span>
                         <Badge
@@ -514,6 +543,25 @@ export default function InventoryPage({
               ) : null}
             </EntityFilterBar>
           </div>
+        }
+        footer={
+          tab === "items" && totalPages > 1 ? (
+            <div className="pt-2">
+              <EntityPagination
+                page={safePage}
+                totalPages={totalPages}
+                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
+                nextLabel={locale === "fa" ? "بعدی" : "Next"}
+                pageOf={({ page: p, total: tot }) =>
+                  locale === "fa"
+                    ? `صفحه ${p} از ${tot}`
+                    : `Page ${p} of ${tot}`
+                }
+                onPageChange={setPage}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+              />
+            </div>
+          ) : undefined
         }
       >
         {tab === "items" ? (
@@ -553,7 +601,7 @@ export default function InventoryPage({
             }
             mobile={
               <div className="entity-list inventory-list">
-                {items.map((item) => {
+                {paginatedItems.map((item) => {
                   const category = store.categories.find(
                     (c) => c.id === item.categoryId,
                   );
@@ -585,7 +633,7 @@ export default function InventoryPage({
               </div>
             }
           >
-            {items.map((item) => {
+            {paginatedItems.map((item) => {
               const category = store.categories.find(
                 (c) => c.id === item.categoryId,
               );

@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  DecimalInput,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@manovaspace/ui";
+import { DecimalInput, Label } from "@manovaspace/ui";
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
+import { useAdaptiveList } from "../../lib/useAdaptiveList";
+import { SearchableSelect } from "../SearchableSelect";
 import { Button, SearchField } from "../ui";
 import {
   formatNumber,
@@ -49,7 +43,6 @@ export function AdjustWizard({
   const [item, setItem] = useState("");
   const [actual, setActual] = useState("");
   const [reasonId, setReasonId] = useState("");
-  const [itemQuery, setItemQuery] = useState("");
   const [complete, setComplete] = useState(false);
 
   const expected = item && location ? itemBalance(store, item, location) : 0;
@@ -64,9 +57,20 @@ export function AdjustWizard({
     (entry) => entry.type === "adjust" && entry.active !== false,
   );
 
-  const filteredItems = store.items.filter((entry) =>
-    localized(entry, locale).toLowerCase().includes(itemQuery.toLowerCase()),
-  );
+  const {
+    query: itemQuery,
+    setQuery: setItemQuery,
+    shouldShowSearch: shouldShowItemSearch,
+    visibleItems: filteredItems,
+    hasMore: hasMoreItems,
+    loadMore: loadMoreItems,
+    remainingCount: remainingItemsCount,
+  } = useAdaptiveList(store.items, {
+    filter: (entry, q) =>
+      localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
+    threshold: 6,
+    chunkSize: 12,
+  });
 
   if (complete)
     return (
@@ -122,12 +126,14 @@ export function AdjustWizard({
             locale,
           )}
         >
-          <SearchField
-            value={itemQuery}
-            onChange={(event) => setItemQuery(event.target.value)}
-            placeholder={t("searchItems")}
-            autoFocus
-          />
+          {shouldShowItemSearch && (
+            <SearchField
+              value={itemQuery}
+              onChange={(event) => setItemQuery(event.target.value)}
+              placeholder={t("searchItems")}
+              autoFocus
+            />
+          )}
           <div className="entity-list selection-list">
             {filteredItems.map((entry) => (
               <ItemSelectCard
@@ -143,6 +149,17 @@ export function AdjustWizard({
               />
             ))}
           </div>
+          {hasMoreItems && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadMoreItems}
+              className="w-full mt-2 text-xs"
+            >
+              {t("showMore")} (+{remainingItemsCount})
+            </Button>
+          )}
         </WizardSection>
       )}
       {step === 2 && (
@@ -193,21 +210,17 @@ export function AdjustWizard({
                 <Label className="text-xs font-semibold text-foreground">
                   {t("varianceReason")}
                 </Label>
-                <Select
-                  value={reasonId || undefined}
+                <SearchableSelect
+                  value={reasonId}
                   onValueChange={setReasonId}
-                >
-                  <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
-                    <SelectValue placeholder={t("chooseReason")} />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                    {adjustReasons.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="text-sm">
-                        {localized(r, locale)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={adjustReasons.map((r) => ({
+                    id: r.id,
+                    label: localized(r, locale),
+                  }))}
+                  placeholder={t("chooseReason")}
+                  searchPlaceholder={t("searchReasons")}
+                  className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                />
               </div>
             )}
           </div>
