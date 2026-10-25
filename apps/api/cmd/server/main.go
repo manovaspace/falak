@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -35,7 +36,7 @@ func main() {
 func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		return errors.New("invalid service configuration")
+		return fmt.Errorf("invalid service configuration: %w", err)
 	}
 	version := versioning.GetCurrentIdentity()
 	telemetryConfig := orbit.ConfigFromEnv("fryto-ops-api", version.Version)

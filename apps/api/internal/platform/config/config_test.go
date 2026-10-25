@@ -1,0 +1,50 @@
+package config
+
+import (
+	"testing"
+)
+
+func setRequiredEnvs(t *testing.T) {
+	t.Helper()
+	envs := map[string]string{
+		"DATABASE_URL":            "postgres://user:pass@localhost:5432/db",
+		"PORT":                    "8080",
+		"ORBIT_AUTH_GATEWAY_URL":  "http://localhost:8000",
+		"S3_ENDPOINT":             "http://localhost:9000",
+		"S3_REGION":               "us-east-1",
+		"S3_BUCKET":               "receipts",
+		"S3_ACCESS_KEY_ID":        "minio",
+		"S3_SECRET_ACCESS_KEY":    "miniopass",
+		"ORBIT_JWKS_URL":          "http://127.0.0.1:0/unreachable-jwks",
+		"DEPLOYMENT_ENVIRONMENT": "development",
+	}
+
+	for k, v := range envs {
+		t.Setenv(k, v)
+	}
+}
+
+func TestLoad_JWKSFallbackInDevelopment(t *testing.T) {
+	setRequiredEnvs(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("expected Load() to succeed with dev JWKS fallback, got: %v", err)
+	}
+
+	if cfg.JWTVerifier == nil {
+		t.Fatal("expected JWTVerifier to be initialized")
+	}
+}
+
+func TestLoad_JWKSFailsInProduction(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("DEPLOYMENT_ENVIRONMENT", "production")
+	t.Setenv("S3_ENDPOINT", "https://s3.example.com")
+	t.Setenv("ORBIT_JWKS_URL", "https://auth.example.com/.well-known/jwks.json")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("expected Load() to fail in production when JWKS is unreachable")
+	}
+}
