@@ -8,6 +8,7 @@ import {
   EntityFilterBar,
   type EntityFilterChip,
   type EntityListQueryState,
+  EntityPagination,
   EntitySearchField,
   TableCell,
   TableHead,
@@ -27,6 +28,7 @@ import {
   updateLocation,
   updateReason,
 } from "../lib/store";
+import { useAdaptiveList } from "../lib/useAdaptiveList";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import Icon from "./Icon";
@@ -53,7 +55,6 @@ export default function CatalogPage({
 }) {
   const { locale, t } = useI18n();
   const [catalog, setCatalog] = useState<CatalogKind>("items");
-  const [catalogQuery, setCatalogQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("active");
@@ -64,9 +65,7 @@ export default function CatalogPage({
     value: Item | NamedEntity;
   } | null>(null);
 
-  const normalizedCatalogQuery = catalogQuery.trim().toLowerCase();
-  const matchesCatalogQuery = (entity: { name: Record<Locale, string> }) =>
-    localized(entity, locale).toLowerCase().includes(normalizedCatalogQuery);
+  const activeEntities = store[catalog];
 
   const matchesStatus = (entity: { active?: boolean }) => {
     if (statusFilter === "all") return true;
@@ -74,25 +73,45 @@ export default function CatalogPage({
     return statusFilter === "active" ? isActive : !isActive;
   };
 
-  const visibleItems = store.items.filter(
-    (item) => matchesCatalogQuery(item) && matchesStatus(item),
-  );
-  const catalogEntries: NamedEntity[] =
-    catalog === "items" ? [] : store[catalog];
-  const visibleEntries = catalogEntries.filter(
-    (entry) => matchesCatalogQuery(entry) && matchesStatus(entry),
-  );
-  const hasCatalogResults =
-    catalog === "items" ? visibleItems.length > 0 : visibleEntries.length > 0;
-  const visibleCount =
-    catalog === "items" ? visibleItems.length : visibleEntries.length;
+  const statusFilteredEntities = (
+    activeEntities as (Item | NamedEntity)[]
+  ).filter(matchesStatus);
+
+  const {
+    query: catalogQuery,
+    setQuery: setCatalogQuery,
+    clearQuery,
+    shouldShowSearch,
+    paginatedItems,
+    totalPages,
+    page,
+    setPage,
+    totalMatching,
+  } = useAdaptiveList(statusFilteredEntities, {
+    threshold: 6,
+    pageSize: 15,
+    filter: (entity, q) =>
+      localized(entity, locale).toLowerCase().includes(q.toLowerCase().trim()),
+  });
+
+  const hasCatalogResults = totalMatching > 0;
+  const visibleCount = totalMatching;
+
+  const handleClearAll = () => {
+    clearQuery();
+    setStatusFilter("all");
+    setPage(1);
+  };
 
   const filterChips: EntityFilterChip[] = [];
   if (catalogQuery.trim() !== "") {
     filterChips.push({
       key: "q",
       label: `${t("search")}: ${catalogQuery.trim()}`,
-      onRemove: () => setCatalogQuery(""),
+      onRemove: () => {
+        clearQuery();
+        setPage(1);
+      },
     });
   }
   if (statusFilter !== "all") {
@@ -101,7 +120,10 @@ export default function CatalogPage({
       label: `${t("status")}: ${t(
         statusFilter === "active" ? "activeOnly" : "inactiveOnly",
       )}`,
-      onRemove: () => setStatusFilter("all"),
+      onRemove: () => {
+        setStatusFilter("all");
+        setPage(1);
+      },
     });
   }
 
@@ -115,10 +137,7 @@ export default function CatalogPage({
     emptyMessage: t("noResults"),
     emptyFilteredMessage: t("noResults"),
     clearFiltersLabel: t("clearAllFilters"),
-    onClearFilters: () => {
-      setCatalogQuery("");
-      setStatusFilter("all");
-    },
+    onClearFilters: handleClearAll,
   };
 
   const tableHeader = (
@@ -154,7 +173,7 @@ export default function CatalogPage({
   const mobileList = (
     <div className="divide-y divide-border">
       {catalog === "items"
-        ? visibleItems.map((item) => {
+        ? (paginatedItems as Item[]).map((item) => {
             const isActive = item.active !== false;
             return (
               <button
@@ -193,7 +212,7 @@ export default function CatalogPage({
               </button>
             );
           })
-        : visibleEntries.map((entry) => {
+        : (paginatedItems as NamedEntity[]).map((entry) => {
             const isActive = entry.active !== false;
             return (
               <button
@@ -302,25 +321,24 @@ export default function CatalogPage({
           <EntityFilterBar
             chips={filterChips}
             clearAllLabel={t("clearAllFilters")}
-            onClearAll={() => {
-              setCatalogQuery("");
-              setStatusFilter("all");
-            }}
+            onClearAll={handleClearAll}
             removeChipLabel={t("clearFilter")}
             filtersLabel={t("filters")}
             filtersSheetTitle={t("filters")}
             showResultsLabel={t("showResults")}
             className="text-xs"
           >
-            <EntitySearchField
-              id="catalog-search"
-              label={t("search")}
-              placeholder={t("search")}
-              value={catalogQuery}
-              onValueChange={setCatalogQuery}
-              onClear={() => setCatalogQuery("")}
-              clearLabel={t("clearFilter")}
-            />
+            {shouldShowSearch && (
+              <EntitySearchField
+                id="catalog-search"
+                label={t("search")}
+                placeholder={t("search")}
+                value={catalogQuery}
+                onValueChange={setCatalogQuery}
+                onClear={clearQuery}
+                clearLabel={t("clearFilter")}
+              />
+            )}
 
             <div className="flex flex-col gap-1 w-full sm:w-auto">
               <span className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
@@ -337,7 +355,8 @@ export default function CatalogPage({
                       className="h-8 text-xs rounded-lg"
                       onClick={() => {
                         setCatalog(entry);
-                        setCatalogQuery("");
+                        clearQuery();
+                        setPage(1);
                         setSelectedEntityId(null);
                       }}
                     >
@@ -360,7 +379,10 @@ export default function CatalogPage({
                     variant={statusFilter === filter ? "secondary" : "ghost"}
                     size="sm"
                     className="h-8 text-xs rounded-lg"
-                    onClick={() => setStatusFilter(filter)}
+                    onClick={() => {
+                      setStatusFilter(filter);
+                      setPage(1);
+                    }}
                   >
                     {t(
                       filter === "all"
@@ -375,6 +397,25 @@ export default function CatalogPage({
             </div>
           </EntityFilterBar>
         }
+        footer={
+          totalPages > 1 ? (
+            <div className="pt-2">
+              <EntityPagination
+                page={page}
+                totalPages={totalPages}
+                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
+                nextLabel={locale === "fa" ? "بعدی" : "Next"}
+                pageOf={({ page: p, total: tot }) =>
+                  locale === "fa"
+                    ? `صفحه ${p} از ${tot}`
+                    : `Page ${p} of ${tot}`
+                }
+                onPageChange={setPage}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+              />
+            </div>
+          ) : undefined
+        }
       >
         <EntityDataTable
           colSpan={catalog === "items" ? 5 : 4}
@@ -383,7 +424,7 @@ export default function CatalogPage({
           mobile={mobileList}
         >
           {catalog === "items"
-            ? visibleItems.map((item) => {
+            ? (paginatedItems as Item[]).map((item) => {
                 const category = store.categories.find(
                   (c) => c.id === item.categoryId,
                 );
@@ -430,7 +471,7 @@ export default function CatalogPage({
                   </TableRow>
                 );
               })
-            : visibleEntries.map((entry) => {
+            : (paginatedItems as NamedEntity[]).map((entry) => {
                 const isActive = entry.active !== false;
                 return (
                   <TableRow
