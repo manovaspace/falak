@@ -1,4 +1,6 @@
+import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
 import { useCallback, useEffect, useState } from "react";
+import { type MovementBatchInput, opsApi } from "./api";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
@@ -379,11 +381,11 @@ export function useStore() {
         const balances = { ...current.balances };
         for (const line of transaction.lines) {
           if (line.from) {
-            const key = `${line.itemId}:${line.from}`;
+            const key = balanceKey(line.itemId, line.from);
             balances[key] = (balances[key] || 0) - line.quantity;
           }
           if (line.to) {
-            const key = `${line.itemId}:${line.to}`;
+            const key = balanceKey(line.itemId, line.to);
             balances[key] = (balances[key] || 0) + line.quantity;
           }
         }
@@ -393,6 +395,23 @@ export function useStore() {
           transactions: [transaction, ...current.transactions],
         };
       });
+
+      // Background sync with Go API if reachable
+      if (typeof window !== "undefined") {
+        const batchInput: MovementBatchInput = {
+          request_id: transaction.id || crypto.randomUUID(),
+          action: transaction.type,
+          entries: transaction.lines.map((l) => ({
+            item_id: l.itemId,
+            from_location_id: l.from || null,
+            to_location_id: l.to || null,
+            quantity: l.quantity,
+          })),
+        };
+        opsApi.recordMovementBatch(batchInput).catch(() => {
+          // Gracefully handles offline / local fallback mode
+        });
+      }
     },
     [update],
   );
@@ -406,7 +425,7 @@ export function useStore() {
       reasonId?: string,
     ) => {
       update((current) => {
-        const key = `${itemId}:${locationId}`;
+        const key = balanceKey(itemId, locationId);
         const expected = current.balances[key] || 0;
         const difference = actual - expected;
         const transaction: Transaction = {
@@ -425,6 +444,23 @@ export function useStore() {
                 },
           ],
         };
+
+        // Background sync with Go API
+        if (typeof window !== "undefined") {
+          const batchInput: MovementBatchInput = {
+            request_id: transaction.id,
+            action: "adjust",
+            entries: [
+              {
+                item_id: itemId,
+                location_id: locationId,
+                physical_count: actual,
+              },
+            ],
+          };
+          opsApi.recordMovementBatch(batchInput).catch(() => {});
+        }
+
         return {
           ...current,
           balances: { ...current.balances, [key]: actual },
@@ -448,9 +484,9 @@ export function markMessageRead(store: Store, messageId: string): Store {
 }
 
 export function itemBalance(store: Store, itemId: string, locationId?: string) {
-  if (locationId) return store.balances[`${itemId}:${locationId}`] || 0;
+  if (locationId) return store.balances[balanceKey(itemId, locationId)] || 0;
   return Object.entries(store.balances)
-    .filter(([key]) => key.startsWith(`${itemId}:`))
+    .filter(([key]) => parseBalanceKey(key).itemId === itemId)
     .reduce((sum, [, value]) => sum + value, 0);
 }
 
