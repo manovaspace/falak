@@ -3,6 +3,12 @@
 @source "../../../../../../../manovaspace/design-system/packages/ui";
 @source "../../../../../packages";
 
+@theme inline {
+  --color-danger: var(--destructive);
+  --color-danger-foreground: var(--destructive-foreground);
+  --color-danger-hover: var(--destructive-hover);
+}
+
 :root {
   /* Semantic Tokens (matching @manovaspace/ui & @manovaspace/tokens) */
   --background: #f7f6f1;
