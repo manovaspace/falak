@@ -28,4 +28,28 @@ describe("AdjustWizard structure and submit button presence", () => {
       "AdjustWizard must render WizardFooter with submit button on the last step (step 2)",
     );
   });
+
+  it("includes item search field in step 1", () => {
+    assert.ok(
+      content.includes("<SearchField") && content.includes("searchItems"),
+      "AdjustWizard must include SearchField for filtering items",
+    );
+  });
+
+  it("includes variance reason selector when variance occurs", () => {
+    assert.ok(
+      content.includes("hasVariance") &&
+        content.includes('t("varianceReason")') &&
+        content.includes("reasonId"),
+      "AdjustWizard must support selecting a variance reason when difference exists",
+    );
+  });
+
+  it("provides auditNextItem shortcut button on completion", () => {
+    assert.ok(
+      content.includes('t("auditNextItem")') &&
+        content.includes("extraAction="),
+      "AdjustWizard must provide an auditNextItem action to continue auditing without leaving",
+    );
+  });
 });

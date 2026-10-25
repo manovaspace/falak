@@ -62,13 +62,19 @@ export function MovementWizard({
     ? ["source", "items", "details", "review"]
     : ["items", "details", "review"];
   const stepTitles: Record<StepKey, string> = {
-    source: t("source"),
+    source: type === "transfer" ? t("routeCorridor") : t("source"),
     items: t("items"),
     details: t(needsReason ? "setUsage" : "setDetails"),
     review: t("review"),
   };
   const [step, setStep] = useState(0);
   const [source, setSource] = useState("");
+  const [defaultDestination, setDefaultDestination] = useState<string>(() => {
+    if (type === "receive") {
+      return store.locations[0]?.id || "";
+    }
+    return "";
+  });
   const [selected, setSelected] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DraftLine[]>>({});
   const [query, setQuery] = useState("");
@@ -87,18 +93,15 @@ export function MovementWizard({
   const toggleItem = (itemId: string) => {
     if (selected.includes(itemId)) {
       setSelected(selected.filter((id) => id !== itemId));
-      setDrafts((currentDrafts) => {
-        const next = { ...currentDrafts };
-        delete next[itemId];
-        return next;
-      });
       return;
     }
     setSelected([...selected, itemId]);
-    setDrafts((currentDrafts) => ({
-      ...currentDrafts,
-      [itemId]: [createDraftLine()],
-    }));
+    if (!drafts[itemId]) {
+      setDrafts((currentDrafts) => ({
+        ...currentDrafts,
+        [itemId]: [createDraftLine(defaultDestination)],
+      }));
+    }
   };
 
   const updateLine = (
@@ -117,7 +120,10 @@ export function MovementWizard({
   const addAllocation = (itemId: string) => {
     setDrafts((currentDrafts) => ({
       ...currentDrafts,
-      [itemId]: [...(currentDrafts[itemId] ?? []), createDraftLine()],
+      [itemId]: [
+        ...(currentDrafts[itemId] ?? []),
+        createDraftLine(defaultDestination),
+      ],
     }));
   };
 
@@ -147,25 +153,17 @@ export function MovementWizard({
   );
 
   const canContinue =
+    (current === "source" &&
+      (type === "transfer"
+        ? Boolean(source && defaultDestination && defaultDestination !== source)
+        : Boolean(source))) ||
     (current === "items" && selected.length > 0) ||
     (current === "details" && detailsValid);
 
-  // Going back discards what was entered on the step being left, so the
-  // next visit starts clean instead of mixing old choices with new ones.
+  // Non-destructive back navigation: preserves entered quantities and selections
+  // so operators can review earlier steps without data loss.
   const goBack = () => {
-    if (current === "items") {
-      setSource("");
-      setSelected([]);
-      setDrafts({});
-      setQuery("");
-    } else if (current === "details") {
-      setDrafts(
-        Object.fromEntries(
-          selected.map((itemId) => [itemId, [createDraftLine()]]),
-        ),
-      );
-    }
-    setStep(step - 1);
+    setStep((currentStep) => Math.max(0, currentStep - 1));
   };
 
   const attemptClose = async () => {
@@ -240,16 +238,66 @@ export function MovementWizard({
       onBack={step ? goBack : attemptClose}
       onClose={attemptClose}
     >
-      {current === "source" && (
+      {current === "source" && type === "transfer" && (
+        <WizardSection title={t("routeCorridor")} subtitle={t("transferHint")}>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-foreground">
+                1. {t("routeFrom")}
+              </Label>
+              <LocationSelector
+                store={store}
+                value={source}
+                onChange={(locationId) => {
+                  setSource(locationId);
+                  if (defaultDestination === locationId) {
+                    setDefaultDestination("");
+                  }
+                }}
+              />
+            </div>
+
+            {source && (
+              <div className="space-y-2 pt-3 border-t border-border">
+                <Label className="text-xs font-semibold text-foreground">
+                  2. {t("routeTo")}
+                </Label>
+                <div className="location-grid">
+                  {store.locations
+                    .filter((entry) => entry.id !== source)
+                    .map((location) => (
+                      <button
+                        type="button"
+                        key={location.id}
+                        className={
+                          defaultDestination === location.id
+                            ? "location-card is-selected"
+                            : "location-card"
+                        }
+                        onClick={() => {
+                          setDefaultDestination(location.id);
+                          setStep(1);
+                        }}
+                      >
+                        <span>
+                          <Icon name="location" />
+                        </span>
+                        <strong>{localized(location, locale)}</strong>
+                        {defaultDestination === location.id && (
+                          <Icon name="check" />
+                        )}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </WizardSection>
+      )}
+      {current === "source" && type !== "transfer" && (
         <WizardSection
           title={t("chooseSource")}
-          subtitle={
-            type === "transfer"
-              ? t("transferHint")
-              : type === "waste"
-                ? t("wasteHint")
-                : t("consumeHint")
-          }
+          subtitle={type === "waste" ? t("wasteHint") : t("consumeHint")}
         >
           <LocationSelector
             store={store}
@@ -299,6 +347,45 @@ export function MovementWizard({
           title={needsReason ? t("setUsage") : t("setDetails")}
           subtitle={`${formatNumber(selected.length, locale)} ${t("selected")}`}
         >
+          {type === "receive" && store.locations.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-border bg-card/70 mb-3 shadow-2xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="size-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Icon name="arrowIn" className="size-3.5" />
+                </div>
+                <span className="text-xs font-semibold text-foreground shrink-0">
+                  {t("defaultDestination")}:
+                </span>
+              </div>
+              <Select
+                value={defaultDestination}
+                onValueChange={(val: string) => {
+                  setDefaultDestination(val);
+                  setDrafts((currentDrafts) => {
+                    const next = { ...currentDrafts };
+                    for (const k of Object.keys(next)) {
+                      next[k] = (next[k] ?? []).map((line) => ({
+                        ...line,
+                        destination: val,
+                      }));
+                    }
+                    return next;
+                  });
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs min-w-[150px] rounded-lg border-border bg-card text-foreground">
+                  <SelectValue placeholder={t("destination")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                  {store.locations.map((loc) => (
+                    <SelectItem key={loc.id} value={loc.id} className="text-xs">
+                      {localized(loc, locale)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="draft-list">
             {selected.map((itemId) => {
               const item = store.items.find((entry) => entry.id === itemId)!;
@@ -411,15 +498,17 @@ export function MovementWizard({
                             </div>
                           )}
                           {selectedReason?.isOther && (
-                            <TextField
-                              label={t("otherDescription")}
-                              value={line.description}
-                              onChange={(event) =>
-                                updateLine(itemId, index, {
-                                  description: event.target.value,
-                                })
-                              }
-                            />
+                            <div className="w-full col-span-full mt-1.5">
+                              <TextField
+                                label={t("otherDescription")}
+                                value={line.description}
+                                onChange={(event) =>
+                                  updateLine(itemId, index, {
+                                    description: event.target.value,
+                                  })
+                                }
+                              />
+                            </div>
                           )}
                           {(drafts[itemId]?.length ?? 0) > 1 && (
                             <IconButton
@@ -453,9 +542,21 @@ export function MovementWizard({
           {source && (
             <ReviewContext
               icon="location"
-              label={t("source")}
+              label={type === "transfer" ? t("routeFrom") : t("source")}
               value={localized(
                 store.locations.find((entry) => entry.id === source)!,
+                locale,
+              )}
+            />
+          )}
+          {type === "transfer" && defaultDestination && (
+            <ReviewContext
+              icon="arrowIn"
+              label={t("routeTo")}
+              value={localized(
+                store.locations.find(
+                  (entry) => entry.id === defaultDestination,
+                )!,
                 locale,
               )}
             />

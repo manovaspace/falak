@@ -119,6 +119,7 @@ export default function ReceiptWizard({
   const { locale, t } = useI18n();
   const dialog = useDialog();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   // Step 0: Receipt Image, Step 1: Fields
   const [step, setStep] = useState(0);
@@ -272,13 +273,13 @@ export default function ReceiptWizard({
                   <button
                     type="button"
                     onClick={() => setShowFullPreview(true)}
-                    className="relative size-32 sm:size-36 rounded-xl bg-muted border border-border overflow-hidden shrink-0 group shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative w-28 sm:w-32 aspect-[3/4] rounded-xl bg-muted/40 border border-border overflow-hidden shrink-0 group shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center"
                     title={t("viewFullImage")}
                   >
                     <img
                       src={imageData}
                       alt="Receipt preview"
-                      className="size-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      className="size-full object-contain p-1 group-hover:scale-105 transition-transform duration-200"
                     />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
                       <Icon name="search" className="size-5" />
@@ -367,29 +368,34 @@ export default function ReceiptWizard({
                     }
                   }}
                 />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) {
+                      handleFileProcess(e.target.files[0]);
+                    }
+                  }}
+                />
               </div>
             ) : (
               /* Empty dropzone state */
-              <button
-                type="button"
+              <div
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragging(true);
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    fileInputRef.current?.click();
-                  }
-                }}
                 aria-label={t("uploadReceiptHint")}
                 className={[
-                  "w-full border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all flex flex-col items-center justify-center bg-transparent",
+                  "w-full border-2 border-dashed rounded-2xl p-6 sm:p-10 text-center transition-all flex flex-col items-center justify-center bg-transparent",
                   isDragging
                     ? "border-primary bg-primary/10 scale-[0.99]"
-                    : "border-border hover:border-primary hover:bg-muted/40",
+                    : "border-border hover:border-primary/60 hover:bg-muted/30",
                 ].join(" ")}
               >
                 <input
@@ -403,8 +409,20 @@ export default function ReceiptWizard({
                     }
                   }}
                 />
-                <div className="size-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3 shadow-xs">
-                  <Icon name="receipt" className="size-8" />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) {
+                      handleFileProcess(e.target.files[0]);
+                    }
+                  }}
+                />
+                <div className="size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3 shadow-xs">
+                  <Icon name="receipt" className="size-7" />
                 </div>
                 <h2 className="text-base sm:text-lg font-bold text-foreground m-0">
                   {t("uploadReceiptHint")}
@@ -412,11 +430,25 @@ export default function ReceiptWizard({
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                   {t("uploadFormatHint")}
                 </p>
-                <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-card border border-border text-foreground rounded-xl text-xs font-semibold shadow-xs hover:border-primary">
-                  <Icon name="plus" />
-                  <span>{t("cameraCapture")}</span>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Icon name="camera" className="size-3.5" />
+                    <span>{t("cameraTake")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-card border border-border text-foreground rounded-xl text-xs font-semibold shadow-xs hover:border-primary transition-colors cursor-pointer"
+                  >
+                    <Icon name="plus" className="size-3.5" />
+                    <span>{t("uploadFile")}</span>
+                  </button>
                 </div>
-              </button>
+              </div>
             )}
           </WizardSection>
         )}

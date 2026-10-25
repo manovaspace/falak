@@ -1,10 +1,18 @@
 "use client";
 
-import { DecimalInput } from "@manovaspace/ui";
+import {
+  DecimalInput,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@manovaspace/ui";
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
-import { Button } from "../ui";
+import { Button, SearchField } from "../ui";
 import {
   formatNumber,
   ItemSelectCard,
@@ -40,15 +48,49 @@ export function AdjustWizard({
   const [location, setLocation] = useState("");
   const [item, setItem] = useState("");
   const [actual, setActual] = useState("");
+  const [reasonId, setReasonId] = useState("");
+  const [itemQuery, setItemQuery] = useState("");
   const [complete, setComplete] = useState(false);
+
   const expected = item && location ? itemBalance(store, item, location) : 0;
-  const difference = Number(actual) - expected;
+  const hasActual = actual.trim() !== "";
+  const numericActual = hasActual ? Number(actual) : 0;
+  const difference = hasActual ? numericActual - expected : 0;
+  const hasVariance = hasActual && Math.abs(difference) > 0.0001;
 
   const stepLabels = [t("chooseLocation"), t("chooseItem"), t("actualCount")];
 
+  const adjustReasons = store.reasons.filter(
+    (entry) => entry.type === "adjust" && entry.active !== false,
+  );
+
+  const filteredItems = store.items.filter((entry) =>
+    localized(entry, locale).toLowerCase().includes(itemQuery.toLowerCase()),
+  );
+
   if (complete)
     return (
-      <SuccessPage title={t("adjustSuccess")} icon="adjust" onClose={onClose} />
+      <SuccessPage
+        title={t("adjustSuccess")}
+        icon="adjust"
+        onClose={onClose}
+        extraAction={
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
+            onClick={() => {
+              setItem("");
+              setActual("");
+              setReasonId("");
+              setItemQuery("");
+              setStep(1);
+              setComplete(false);
+            }}
+          >
+            {t("auditNextItem")}
+          </Button>
+        }
+      />
     );
 
   return (
@@ -80,8 +122,14 @@ export function AdjustWizard({
             locale,
           )}
         >
+          <SearchField
+            value={itemQuery}
+            onChange={(event) => setItemQuery(event.target.value)}
+            placeholder={t("searchItems")}
+            autoFocus
+          />
           <div className="entity-list selection-list">
-            {store.items.map((entry) => (
+            {filteredItems.map((entry) => (
               <ItemSelectCard
                 key={entry.id}
                 item={entry}
@@ -123,11 +171,45 @@ export function AdjustWizard({
             />
             <div className="difference-row">
               <span>{t("difference")}</span>
-              <strong>
-                {difference > 0 ? "+" : ""}
-                {formatNumber(difference || 0, locale)}
-              </strong>
+              {!hasActual ? (
+                <span className="text-muted-foreground">—</span>
+              ) : difference === 0 ? (
+                <strong className="text-emerald-600 dark:text-emerald-400">
+                  0 ({t("balancedCount")})
+                </strong>
+              ) : difference < 0 ? (
+                <strong className="text-rose-600 dark:text-rose-400">
+                  {formatNumber(difference, locale)} ({t("shortage")})
+                </strong>
+              ) : (
+                <strong className="text-blue-600 dark:text-blue-400">
+                  +{formatNumber(difference, locale)} ({t("surplus")})
+                </strong>
+              )}
             </div>
+
+            {hasVariance && adjustReasons.length > 0 && (
+              <div className="flex flex-col gap-1 w-full min-w-0 mt-3 pt-3 border-t border-border">
+                <Label className="text-xs font-semibold text-foreground">
+                  {t("varianceReason")}
+                </Label>
+                <Select
+                  value={reasonId || undefined}
+                  onValueChange={setReasonId}
+                >
+                  <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
+                    <SelectValue placeholder={t("chooseReason")} />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
+                    {adjustReasons.map((r) => (
+                      <SelectItem key={r.id} value={r.id} className="text-sm">
+                        {localized(r, locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
         </WizardSection>
       )}
@@ -135,9 +217,15 @@ export function AdjustWizard({
         <WizardFooter>
           <Button
             className="button--wide"
-            disabled={actual === ""}
+            disabled={!hasActual}
             onClick={() => {
-              onSubmit(user.id, item, location, Number(actual));
+              onSubmit(
+                user.id,
+                item,
+                location,
+                Number(actual),
+                reasonId || undefined,
+              );
               setComplete(true);
             }}
           >
