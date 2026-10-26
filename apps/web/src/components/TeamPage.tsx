@@ -13,14 +13,7 @@ import { type Locale, useI18n } from "../lib/i18n";
 import { type Store, type User, updateUser } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
-import {
-  Badge,
-  Button,
-  EmptyState,
-  IconButton,
-  PageTitle,
-  PhoneField,
-} from "./ui";
+import { Badge, Button, EmptyState, IconButton, PhoneField } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -221,7 +214,6 @@ export default function TeamPage({
 
   return (
     <div className="page">
-      <PageTitle title={t("team")} />
       {selectedUser ? (
         <UserDetailPanel
           key={selectedUser.id}

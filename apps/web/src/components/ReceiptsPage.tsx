@@ -292,9 +292,14 @@ export default function ReceiptsPage({
       {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
       <div className="page !pt-1 !pb-4">
         <EntityBrowser
-          className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:mb-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-2 [&>div:first-child_h2]:text-base [&>div:first-child_h2]:sm:text-lg [&>div:first-child_h2]:font-bold [&>div:first-child_h2]:inline-flex [&>div:first-child_h2]:items-baseline [&>div:first-child_h2]:gap-2 [&>div:first-child_p]:inline-block [&>div:first-child_p]:mt-0 [&>div:first-child_p]:text-xs [&>div:first-child_.shrink-0]:pt-0"
+          className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
           title={t("receiptsTitle")}
           description={`${filteredReceipts.length} ${t("receipts")}`}
+          resultMeta={
+            <span className="text-xs text-muted-foreground font-medium tabular-nums">
+              {filteredReceipts.length} {t("receipts")}
+            </span>
+          }
           primaryAction={
             <Button
               size="sm"

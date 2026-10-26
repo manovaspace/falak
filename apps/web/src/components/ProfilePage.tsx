@@ -4,7 +4,7 @@ import { useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { Message, User } from "../lib/store";
 import Icon from "./Icon";
-import { Badge, Button, EmptyState, IconButton, PageTitle } from "./ui";
+import { Badge, Button, EmptyState } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -29,7 +29,7 @@ export type ProfilePageProps = {
   user: User;
   messages: Message[];
   onReadMessage: (messageId: string) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onLogout: () => void;
 };
 
@@ -37,7 +37,7 @@ export default function ProfilePage({
   user,
   messages,
   onReadMessage,
-  onBack,
+  onBack: _onBack,
   onLogout,
 }: ProfilePageProps) {
   const { locale, t, localizeDigits } = useI18n();
@@ -54,17 +54,6 @@ export default function ProfilePage({
 
   return (
     <div className="page">
-      <PageTitle
-        title={t("profile")}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
-      />
       <section className="profile-card">
         <span className="avatar profile-card__avatar">
           {localized(user, locale).slice(0, 1)}

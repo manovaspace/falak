@@ -22,7 +22,6 @@ import {
 import type { Store } from "../lib/store";
 import ActivityChart, { type ChartBucket } from "./ActivityChart";
 import Icon from "./Icon";
-import { IconButton, PageTitle } from "./ui";
 
 const periodModes: PeriodMode[] = ["day", "week", "month"];
 
@@ -34,11 +33,14 @@ const periodModeKeys = {
 
 export type ReportsPageProps = {
   store: Store;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenTransaction?: (id: string) => void;
 };
 
-export default function ReportsPage({ store, onBack }: ReportsPageProps) {
+export default function ReportsPage({
+  store,
+  onBack: _onBack,
+}: ReportsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [period, setPeriod] = useState<PeriodSelection>(() => ({
     mode: "week",
@@ -64,18 +66,11 @@ export default function ReportsPage({ store, onBack }: ReportsPageProps) {
 
   return (
     <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
-      <PageTitle
-        title={t("reports")}
-        subtitle={`${localizeDigits(String(grandTotal))} ${t("transactions")}`}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
-      />
+      <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
+        <span>
+          {localizeDigits(String(grandTotal))} {t("transactions")}
+        </span>
+      </div>
 
       <div className="segmented-control">
         {periodModes.map((mode) => (
