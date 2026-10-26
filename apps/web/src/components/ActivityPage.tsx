@@ -41,7 +41,7 @@ import {
 import DatePicker from "./DatePicker";
 import Icon from "./Icon";
 import SearchableSelect from "./SearchableSelect";
-import { Badge, IconButton } from "./ui";
+import { Badge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -185,7 +185,7 @@ export type ActivityPageProps = {
   onFilterChange: (filter: ActivityFilter) => void;
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenTransaction: (id: string) => void;
   user: User;
 };
@@ -196,7 +196,7 @@ export default function ActivityPage({
   onFilterChange,
   dateRange,
   onDateRangeChange,
-  onBack,
+  onBack: _onBack,
   onOpenTransaction,
   user,
 }: ActivityPageProps) {
@@ -407,16 +407,14 @@ export default function ActivityPage({
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
-        className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:mb-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-2 [&>div:first-child_h2]:text-base [&>div:first-child_h2]:sm:text-lg [&>div:first-child_h2]:font-bold [&>div:first-child_h2]:inline-flex [&>div:first-child_h2]:items-baseline [&>div:first-child_h2]:gap-2 [&>div:first-child_p]:inline-block [&>div:first-child_p]:mt-0 [&>div:first-child_p]:text-xs [&>div:first-child_.shrink-0]:pt-0"
+        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
         description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
-        primaryAction={
-          <IconButton
-            className="page-back size-8"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
+        resultMeta={
+          <span className="text-xs text-muted-foreground font-medium tabular-nums">
+            {formatNumber(sortedTransactions.length, locale)}{" "}
+            {t("transactions")}
+          </span>
         }
         toolbar={
           <EntityFilterBar

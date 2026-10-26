@@ -439,12 +439,19 @@ export default function InventoryPage({
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
+        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
         title={t("inventory")}
         description={
           tab === "items"
             ? `${formatNumber(items.length, locale)} ${t("items")} · ${t("allStock")}`
             : `${formatNumber(locations.length, locale)} ${t("locations")}`
+        }
+        resultMeta={
+          <span className="text-xs text-muted-foreground font-medium tabular-nums">
+            {tab === "items"
+              ? `${formatNumber(items.length, locale)} ${t("items")}`
+              : `${formatNumber(locations.length, locale)} ${t("locations")}`}
+          </span>
         }
         primaryAction={
           tab === "items" ? (

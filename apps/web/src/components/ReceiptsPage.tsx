@@ -3,6 +3,11 @@
 import {
   Badge,
   Button,
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
   EntityBrowser,
   EntityDataTable,
   EntityFilterBar,
@@ -44,7 +49,17 @@ function formatDate(dateString: string, locale: Locale): string {
   }
 }
 
-function formatFileSize(bytes: number): string {
+function formatFileSize(
+  bytes: number,
+  locale: Locale,
+  localizeDigits: (s: string) => string,
+): string {
+  if (locale === "fa") {
+    if (bytes < 1024) return `${localizeDigits(String(bytes))} بایت`;
+    if (bytes < 1024 * 1024)
+      return `${localizeDigits(String(Math.round(bytes / 1024)))} کیلوبایت`;
+    return `${localizeDigits((bytes / (1024 * 1024)).toFixed(1))} مگابایت`;
+  }
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -62,7 +77,7 @@ export default function ReceiptsPage({
   update,
   onOpenReceiptWizard,
 }: ReceiptsPageProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
@@ -292,9 +307,14 @@ export default function ReceiptsPage({
       {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
       <div className="page !pt-1 !pb-4">
         <EntityBrowser
-          className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:mb-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-2 [&>div:first-child_h2]:text-base [&>div:first-child_h2]:sm:text-lg [&>div:first-child_h2]:font-bold [&>div:first-child_h2]:inline-flex [&>div:first-child_h2]:items-baseline [&>div:first-child_h2]:gap-2 [&>div:first-child_p]:inline-block [&>div:first-child_p]:mt-0 [&>div:first-child_p]:text-xs [&>div:first-child_.shrink-0]:pt-0"
+          className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
           title={t("receiptsTitle")}
           description={`${filteredReceipts.length} ${t("receipts")}`}
+          resultMeta={
+            <span className="text-xs text-muted-foreground font-medium tabular-nums">
+              {filteredReceipts.length} {t("receipts")}
+            </span>
+          }
           primaryAction={
             <Button
               size="sm"
@@ -411,7 +431,7 @@ export default function ReceiptsPage({
                       {t("toman")}
                     </span>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground font-mono">
+                  <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
                     {formatDate(receipt.purchaseAt, locale)}
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs text-foreground">
@@ -431,39 +451,34 @@ export default function ReceiptsPage({
         </EntityBrowser>
       </div>
 
-      {/* Receipt Details Modal */}
-      {selectedReceipt && (
-        <div
-          className="dialog-backdrop"
-          role="presentation"
-          onMouseDown={(e) =>
-            e.target === e.currentTarget && setSelectedReceipt(null)
-          }
+      {/* Receipt Details Modal Dialog */}
+      <Dialog
+        open={Boolean(selectedReceipt)}
+        onOpenChange={(open: boolean) => !open && setSelectedReceipt(null)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-lg w-full max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-card text-foreground rounded-2xl shadow-xl border border-border"
         >
-          <div
-            className="dialog max-w-lg w-full bg-card text-foreground rounded-2xl shadow-xl border border-border p-5 sm:p-6 overflow-y-auto max-h-[90vh]"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="receipt-detail-title"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h2
-                id="receipt-detail-title"
-                className="text-base font-bold text-foreground m-0"
-              >
-                {t("receiptDetails")}
-              </h2>
-              <IconButton
-                type="button"
-                icon="close"
-                label={t("close")}
-                onClick={() => setSelectedReceipt(null)}
-              />
-            </div>
+          {selectedReceipt && (
+            <div className="space-y-4">
+              <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-border text-start">
+                <DialogTitle
+                  id="receipt-detail-title"
+                  className="text-base font-bold text-foreground m-0"
+                >
+                  {t("receiptDetails")}
+                </DialogTitle>
+                <IconButton
+                  type="button"
+                  icon="close"
+                  label={t("close")}
+                  onClick={() => setSelectedReceipt(null)}
+                />
+              </DialogHeader>
 
-            <div className="space-y-4 pt-4">
               {/* Receipt Image Display */}
-              {selectedReceipt.imageData && (
+              {selectedReceipt.imageData ? (
                 <div className="relative rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center max-h-72">
                   <img
                     src={selectedReceipt.imageData}
@@ -477,6 +492,20 @@ export default function ReceiptsPage({
                   >
                     <span>{t("downloadImage")}</span>
                   </a>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-border bg-muted/30 p-6 flex flex-col items-center justify-center text-center gap-2">
+                  <div className="size-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+                    <Icon name="receipt" />
+                  </div>
+                  <p className="text-xs font-semibold text-foreground m-0">
+                    {locale === "fa"
+                      ? "تصویر فاکتور ضمیمه نشده است"
+                      : "No receipt image attached"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground m-0">
+                    {selectedReceipt.originalFilename}
+                  </p>
                 </div>
               )}
 
@@ -509,7 +538,7 @@ export default function ReceiptsPage({
                   <span className="text-muted-foreground block text-[11px]">
                     {t("receiptDate")}
                   </span>
-                  <span className="font-semibold text-foreground mt-0.5 block font-mono">
+                  <span className="font-semibold text-foreground mt-0.5 block tabular-nums">
                     {formatDate(selectedReceipt.purchaseAt, locale)}
                   </span>
                 </div>
@@ -524,10 +553,14 @@ export default function ReceiptsPage({
                 </div>
                 <div className="p-2.5 rounded-lg bg-muted/40">
                   <span className="text-muted-foreground block text-[11px]">
-                    {locale === "fa" ? "مشخصات فایل" : "File details"}
+                    {locale === "fa" ? "حجم فایل" : "File size"}
                   </span>
-                  <span className="font-semibold text-foreground mt-0.5 block truncate font-mono">
-                    {formatFileSize(selectedReceipt.fileSize)}
+                  <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
+                    {formatFileSize(
+                      selectedReceipt.fileSize,
+                      locale,
+                      localizeDigits,
+                    )}
                   </span>
                 </div>
               </div>
@@ -557,34 +590,14 @@ export default function ReceiptsPage({
 
               {/* Footer Actions */}
               <div className="pt-3 border-t border-border flex items-center justify-between">
-                {deleteConfirmId === selectedReceipt.id ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      onClick={() => handleDeleteReceipt(selectedReceipt.id)}
-                      className="text-xs px-3 py-1.5"
-                    >
-                      {locale === "fa" ? "بله، حذف کن" : "Confirm Delete"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setDeleteConfirmId(null)}
-                      className="text-xs px-3 py-1.5"
-                    >
-                      {t("cancel")}
-                    </Button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteConfirmId(selectedReceipt.id)}
-                    className="text-xs text-destructive hover:underline font-medium cursor-pointer"
-                  >
-                    {t("deleteReceipt")}
-                  </button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setDeleteConfirmId(selectedReceipt.id)}
+                  className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive font-medium cursor-pointer"
+                >
+                  {t("deleteReceipt")}
+                </Button>
 
                 <Button
                   type="button"
@@ -596,9 +609,31 @@ export default function ReceiptsPage({
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Unified ConfirmDialog for Receipt Deletion */}
+      <ConfirmDialog
+        open={Boolean(deleteConfirmId)}
+        onOpenChange={(open: boolean) => {
+          if (!open) setDeleteConfirmId(null);
+        }}
+        title={locale === "fa" ? "حذف فاکتور" : "Delete Receipt"}
+        description={
+          locale === "fa"
+            ? "آیا از حذف این فاکتور اطمینان دارید؟ این عملیات غیرقابل بازگشت است."
+            : "Are you sure you want to delete this receipt? This action cannot be undone."
+        }
+        confirmLabel={locale === "fa" ? "بله، حذف شود" : "Delete"}
+        cancelLabel={t("cancel")}
+        variant="destructive"
+        onConfirm={() => {
+          if (deleteConfirmId) {
+            handleDeleteReceipt(deleteConfirmId);
+          }
+        }}
+      />
     </div>
   );
 }

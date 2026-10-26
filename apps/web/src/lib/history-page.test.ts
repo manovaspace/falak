@@ -206,5 +206,47 @@ describe("History page operations, sorting, and pagination integration", () => {
         "ActivityPage must not render reports button in header",
       );
     });
+
+    it("does not render misplaced back button in EntityBrowser primaryAction", async () => {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const activityPagePath = path.resolve(
+        __dirname,
+        "../components/ActivityPage.tsx",
+      );
+      const content = fs.readFileSync(activityPagePath, "utf-8");
+
+      assert.equal(
+        content.includes("primaryAction="),
+        false,
+        "ActivityPage must not render primaryAction in EntityBrowser",
+      );
+      assert.equal(
+        content.includes("page-back"),
+        false,
+        "ActivityPage root view must not render a back button",
+      );
+    });
+
+    it("visually collapses duplicate body heading and renders transaction count in resultMeta", async () => {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const activityPagePath = path.resolve(
+        __dirname,
+        "../components/ActivityPage.tsx",
+      );
+      const content = fs.readFileSync(activityPagePath, "utf-8");
+
+      assert.equal(
+        content.includes("[&>div:first-child]:sr-only"),
+        true,
+        "ActivityPage must visually collapse duplicate body heading with sr-only",
+      );
+      assert.equal(
+        content.includes("resultMeta="),
+        true,
+        "ActivityPage must render transaction count in resultMeta slot",
+      );
+    });
   });
 });

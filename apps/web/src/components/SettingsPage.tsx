@@ -1,14 +1,12 @@
 "use client";
 
 import { useI18n } from "../lib/i18n";
-import { PageTitle } from "./ui";
 
 export default function SettingsPage() {
   const { locale, setLocale, t } = useI18n();
 
   return (
     <div className="page">
-      <PageTitle title={t("settings")} />
       <section className="settings-group" aria-labelledby="language-heading">
         <h2 id="language-heading" className="settings-group__title">
           {t("language")}

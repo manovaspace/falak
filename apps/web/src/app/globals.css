@@ -2348,8 +2348,11 @@ html[dir="rtl"] .period-picker__button svg {
   min-width: 13rem;
 }
 
-.dialog-open {
+.dialog-open,
+html.dialog-open,
+body.dialog-open {
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .dialog-backdrop {
@@ -2362,6 +2365,8 @@ html[dir="rtl"] .period-picker__button svg {
   background: rgb(15 23 18 / 52%);
   backdrop-filter: blur(4px);
   animation: fade-in 140ms ease;
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 
 .dialog {
@@ -2372,6 +2377,7 @@ html[dir="rtl"] .period-picker__button svg {
   background: var(--surface);
   box-shadow: var(--shadow-md);
   animation: dialog-in 180ms ease;
+  overscroll-behavior: contain;
 }
 
 .dialog__symbol {
