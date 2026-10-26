@@ -342,13 +342,6 @@ export default function AppShell({
                   </span>
                 )}
               </button>
-              <button
-                type="button"
-                className="p-1.5 px-2.5 rounded-lg text-xs font-semibold text-foreground hover:bg-muted transition-colors md:hidden"
-                onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-              >
-                {locale === "fa" ? "EN" : "فا"}
-              </button>
             </div>
           }
           openMenuLabel={t("menu")}
