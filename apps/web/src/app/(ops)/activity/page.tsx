@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
 import ActivityPage from "../../../components/ActivityPage";
 import {
   type ActivityQuery,
@@ -9,7 +9,8 @@ import {
   parseActivityQuery,
   serializeActivityQuery,
 } from "../../../lib/activity-filter-url";
-import { type User, useStore } from "../../../lib/store";
+import { useCurrentUser } from "../../../lib/auth";
+import { useStore } from "../../../lib/store";
 
 const FILTER_PARAM_KEYS = ["type", "cat", "items", "user", "from", "to"];
 
@@ -28,19 +29,7 @@ function ActivityRouteContent() {
       dateRange: parsed.dateRange,
     };
   }, [paramsString, store.items]);
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("fryto-session");
-      if (saved) {
-        const found = store.users.find((u) => u.id === saved);
-        if (found) setUser(found);
-      }
-    } catch {}
-  }, [store.users]);
-
-  const activeUser = user ?? store.users[0];
+  const activeUser = useCurrentUser();
   if (!activeUser) return null;
 
   const currentQuery = serializeActivityQuery({ filter, dateRange });

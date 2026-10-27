@@ -40,39 +40,23 @@ describe("LoginPage modern component architecture", () => {
     );
   });
 
-  it("uses @manovaspace/ui Input for PIN with numeric input mode and LTR direction", () => {
-    assert.ok(
-      fileContent.includes('type="password"'),
-      "PIN must have type password",
-    );
-    assert.ok(
-      fileContent.includes('inputMode="numeric"'),
-      "PIN must have numeric inputMode",
-    );
-    assert.ok(
-      fileContent.includes('dir="ltr"'),
-      "PIN must explicitly specify LTR direction",
-    );
-    assert.ok(
-      fileContent.includes("maxLength={4}"),
-      "PIN must have maxLength of 4",
-    );
-    assert.ok(
-      fileContent.includes('placeholder="••••"'),
-      "PIN must have placeholder ••••",
+  it("uses a password input in LTR with the current-password autocomplete hint", () => {
+    assert.ok(fileContent.includes('type="password"'));
+    assert.ok(fileContent.includes('autoComplete="current-password"'));
+    assert.ok(fileContent.includes('dir="ltr"'));
+  });
+
+  it("has no PIN field and no quick-login shortcuts", () => {
+    assert.equal(fileContent.includes("maxLength={4}"), false);
+    assert.equal(
+      /quickLogin|handleQuickLogin|fastLoginAs/.test(fileContent),
+      false,
     );
   });
 
-  it("uses @manovaspace/ui Button with correct variants for submit and quick-login", () => {
-    assert.ok(
-      fileContent.includes('variant="default"'),
-      "Submit button must use default variant",
-    );
-    assert.ok(
-      fileContent.includes('variant="solid"') ||
-        fileContent.includes('variant="secondary"'),
-      "Quick login buttons must use solid or secondary variant",
-    );
+  it("uses a default-variant submit button that is disabled while submitting", () => {
+    assert.ok(fileContent.includes('variant="default"'));
+    assert.ok(fileContent.includes("disabled={submitting"));
   });
 
   it("retains brand mark, visual story block, and locale toggle", () => {
@@ -87,10 +71,6 @@ describe("LoginPage modern component architecture", () => {
     assert.ok(
       fileContent.includes("language-switch"),
       "Must retain language-switch locale toggle",
-    );
-    assert.ok(
-      fileContent.includes("quickLogin"),
-      "Must respect quickLogin feature flag",
     );
   });
 

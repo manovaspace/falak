@@ -1,63 +1,66 @@
 "use client";
 
 import { AppVersionToast } from "@manovaspace/versioning";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
+import PendingAccess from "../../components/PendingAccess";
 import {
   AdjustWizard,
   MovementWizard,
   ReceiptWizard,
 } from "../../components/wizards";
+import { useAuthState, useCurrentUser } from "../../lib/auth";
+import { signOut } from "../../lib/auth-client";
 import { I18nProvider, useI18n } from "../../lib/i18n";
 import { OperationsContext } from "../../lib/operations-context";
 import {
   type InventoryFilter,
   type OperationAction,
-  type User,
   useStore,
 } from "../../lib/store";
 
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { locale } = useI18n();
-  const { store, addTransaction, setActualBalance, addReceipt } = useStore();
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const { store, update, addTransaction, setActualBalance, addReceipt } =
+    useStore();
+  const pathname = usePathname();
+  const { status } = useAuthState();
+  const user = useCurrentUser();
   const [activeAction, setActiveAction] = useState<OperationAction | null>(
     null,
   );
 
   useEffect(() => {
-    setMounted(true);
-    try {
-      const saved = localStorage.getItem("fryto-session");
-      if (saved) {
-        setSessionId(saved);
-      } else {
-        router.replace("/login");
-      }
-    } catch {
-      router.replace("/login");
-    }
-  }, [router]);
+    if (status === "anonymous") router.replace("/login");
+  }, [status, router]);
 
-  const user: User | undefined = store.users.find(
-    (candidate) => candidate.id === sessionId && candidate.active,
-  );
-
+  // Staff never see these screens in the navigation; keep them off the URL too.
+  // The API enforces the same limits, so this only avoids dead-end screens.
   useEffect(() => {
-    if (mounted && sessionId && !user) {
-      router.replace("/login");
+    if (
+      user?.role === "staff" &&
+      (pathname.startsWith("/catalog") || pathname.startsWith("/team"))
+    ) {
+      router.replace("/");
     }
-  }, [mounted, sessionId, user, router]);
+  }, [user?.role, pathname, router]);
+
+  // Interim: screens still read people from the local demo store. Keep the
+  // signed-in account in it until those screens load users from the API.
+  useEffect(() => {
+    if (!user) return;
+    update((current) =>
+      current.users.some((candidate) => candidate.id === user.id)
+        ? current
+        : { ...current, users: [...current.users, user] },
+    );
+  }, [user, update]);
 
   const handleLogout = () => {
-    try {
-      localStorage.removeItem("fryto-session");
-    } catch {}
-    setSessionId(null);
+    void signOut();
     router.replace("/login");
   };
 
@@ -82,7 +85,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     setActiveAction(null);
   }, []);
 
-  if (!mounted || !user) {
+  if (status === "authenticated" && !user) {
+    return <PendingAccess onLogout={handleLogout} />;
+  }
+  if (!user) {
     return null;
   }
 

@@ -13,36 +13,32 @@ import {
 } from "@manovaspace/ui";
 import type React from "react";
 import { type FormEvent, useState } from "react";
-import { useFeatureFlag } from "../lib/flags";
 import { useI18n } from "../lib/i18n";
-import { toLatinNumerals } from "../lib/numerals";
 import Icon from "./Icon";
 
+export type LoginResult = "ok" | "invalid" | "invalid-phone" | "unavailable";
+
 export interface LoginPageProps {
-  onLogin: (phone: string, pin: string) => boolean;
+  onLogin: (phone: string, password: string) => Promise<LoginResult>;
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
   const { locale, setLocale, t } = useI18n();
   const [phone, setPhone] = useState("");
-  const [pin, setPin] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const showQuickLogin = useFeatureFlag("quickLogin");
+  const [submitting, setSubmitting] = useState(false);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!onLogin(phone.replace(/\s/g, ""), pin)) {
-      setError(t("invalidLogin"));
-    }
-  };
-
-  const handleQuickLogin = (quickPhone: string, quickPin: string) => {
-    setPhone(quickPhone);
-    setPin(quickPin);
+    if (submitting) return;
+    setSubmitting(true);
     setError("");
-    if (!onLogin(quickPhone, quickPin)) {
-      setError(t("invalidLogin"));
-    }
+    const result = await onLogin(phone, password);
+    setSubmitting(false);
+    if (result === "invalid-phone") setError(t("invalidPhone"));
+    else if (result === "unavailable") setError(t("loginUnavailable"));
+    else if (result === "invalid") setError(t("invalidLogin"));
   };
 
   return (
@@ -82,21 +78,16 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="login-pin">{t("pin")}</Label>
+                <Label htmlFor="login-password">{t("password")}</Label>
                 <Input
-                  id="login-pin"
+                  id="login-password"
                   type="password"
-                  inputMode="numeric"
                   autoComplete="current-password"
-                  maxLength={4}
-                  value={pin}
+                  value={password}
                   onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    setPin(
-                      toLatinNumerals(event.target.value).replace(/\D/g, ""),
-                    );
+                    setPassword(event.target.value);
                     setError("");
                   }}
-                  placeholder="••••"
                   dir="ltr"
                   aria-invalid={Boolean(error)}
                 />
@@ -113,53 +104,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <Button
                 type="submit"
                 variant="default"
+                disabled={submitting || !phone || !password}
                 className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11 text-primary-foreground"
               >
                 {t("login")}
               </Button>
             </form>
-
-            {showQuickLogin && (
-              <div className="dev-login-actions border-t border-dashed border-border pt-4">
-                <div className="dev-login-divider text-xs font-semibold text-muted-foreground">
-                  <span>{t("fastLoginAs")}</span>
-                </div>
-                <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="w-full font-bold text-xs"
-                    onClick={() => handleQuickLogin("09120000000", "1111")}
-                  >
-                    {t("developer")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="w-full font-bold text-xs"
-                    onClick={() => handleQuickLogin("09120000001", "1111")}
-                  >
-                    {t("admin")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="w-full font-bold text-xs"
-                    onClick={() => handleQuickLogin("09120000003", "1111")}
-                  >
-                    {t("supervisor")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="w-full font-bold text-xs"
-                    onClick={() => handleQuickLogin("09120000002", "1111")}
-                  >
-                    {t("staff")}
-                  </Button>
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 
