@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  type ActivityQuery,
+  dropUnknownItemIds,
+  parseActivityQuery,
+  serializeActivityQuery,
+} from "./activity-filter-url";
+import { ALL_FILTER_VALUE, defaultActivityFilter } from "./store";
+
+const defaultQuery: ActivityQuery = {
+  filter: { ...defaultActivityFilter, itemIds: [] },
+  dateRange: { from: "", to: undefined },
+};
+
+describe("activity filter URL", () => {
+  it("serializes defaults to an empty string", () => {
+    assert.equal(serializeActivityQuery(defaultQuery), "");
+  });
+
+  it("parses empty params to defaults", () => {
+    assert.deepEqual(parseActivityQuery(new URLSearchParams("")), defaultQuery);
+  });
+
+  it("round-trips a query with every field set", () => {
+    const query: ActivityQuery = {
+      filter: {
+        type: "waste",
+        categoryId: "cat-1",
+        itemIds: ["item-a", "item-b"],
+        userId: "user-9",
+      },
+      dateRange: { from: "2026-10-20", to: "2026-10-22" },
+    };
+    const serialized = serializeActivityQuery(query);
+    assert.ok(!serialized.startsWith("?"));
+    assert.deepEqual(
+      parseActivityQuery(new URLSearchParams(serialized)),
+      query,
+    );
+  });
+
+  it("omits params that equal defaults", () => {
+    const serialized = serializeActivityQuery({
+      ...defaultQuery,
+      filter: { ...defaultQuery.filter, type: "receive" },
+    });
+    assert.equal(serialized, "type=receive");
+  });
+
+  it("deduplicates and drops empty item segments", () => {
+    const parsed = parseActivityQuery(new URLSearchParams("items=a,a,,b,"));
+    assert.deepEqual(parsed.filter.itemIds, ["a", "b"]);
+  });
+
+  it("falls back to all for unknown types", () => {
+    const parsed = parseActivityQuery(new URLSearchParams("type=bogus"));
+    assert.equal(parsed.filter.type, ALL_FILTER_VALUE);
+  });
+
+  it("ignores malformed dates", () => {
+    const parsed = parseActivityQuery(new URLSearchParams("from=abc"));
+    assert.equal(parsed.dateRange.from, "");
+  });
+
+  it("repairs to without from and inverted ranges", () => {
+    const onlyTo = parseActivityQuery(new URLSearchParams("to=2026-10-20"));
+    assert.deepEqual(onlyTo.dateRange, { from: "", to: undefined });
+
+    const inverted = parseActivityQuery(
+      new URLSearchParams("from=2026-10-22&to=2026-10-20"),
+    );
+    assert.deepEqual(inverted.dateRange, {
+      from: "2026-10-22",
+      to: "2026-10-22",
+    });
+  });
+
+  it("percent-encodes ids containing commas and round-trips them", () => {
+    const query: ActivityQuery = {
+      filter: { ...defaultQuery.filter, itemIds: ["a,b", "c d", "e"] },
+      dateRange: { from: "" },
+    };
+    const serialized = serializeActivityQuery(query);
+    const raw = new URLSearchParams(serialized).get("items");
+    assert.equal(raw, "a%2Cb,c%20d,e");
+    assert.deepEqual(
+      parseActivityQuery(new URLSearchParams(serialized)).filter.itemIds,
+      ["a,b", "c d", "e"],
+    );
+  });
+
+  it("skips item ids with malformed escapes", () => {
+    const parsed = parseActivityQuery(new URLSearchParams("items=%E0%A4%A,ok"));
+    assert.deepEqual(parsed.filter.itemIds, ["ok"]);
+  });
+
+  it("dropUnknownItemIds keeps only ids present in items, preserving order", () => {
+    const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    assert.deepEqual(dropUnknownItemIds(["c", "x", "a"], items), ["c", "a"]);
+  });
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Button,
   EntityBrowser,
   EntityDataTable,
   EntityFilterBar,
@@ -18,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import { useState } from "react";
 import {
   type DateRange,
@@ -40,7 +42,6 @@ import {
 } from "../lib/store";
 import DatePicker from "./DatePicker";
 import Icon from "./Icon";
-import SearchableSelect from "./SearchableSelect";
 import { Badge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -187,6 +188,7 @@ export type ActivityPageProps = {
   onDateRangeChange: (range: DateRange) => void;
   onBack?: () => void;
   onOpenTransaction: (id: string) => void;
+  itemsPickerHref: string;
   user: User;
 };
 
@@ -198,9 +200,10 @@ export default function ActivityPage({
   onDateRangeChange,
   onBack: _onBack,
   onOpenTransaction,
+  itemsPickerHref,
   user,
 }: ActivityPageProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
 
@@ -249,7 +252,7 @@ export default function ActivityPage({
     setPage(1);
   };
 
-  // 1. Filter by ActivityFilter (type, itemId, userId, categoryId)
+  // 1. Filter by ActivityFilter (type, itemIds, userId, categoryId)
   const matchedTransactions = filterTransactions(
     store.transactions,
     effectiveFilter,
@@ -287,8 +290,8 @@ export default function ActivityPage({
   );
 
   const selectedItem =
-    filter.itemId !== ALL_FILTER_VALUE
-      ? store.items.find((item) => item.id === filter.itemId)
+    filter.itemIds.length > 0
+      ? store.items.find((item) => item.id === filter.itemIds[0])
       : null;
 
   const selectedUser =
@@ -303,7 +306,7 @@ export default function ActivityPage({
 
   const hasActiveFilters =
     filter.type !== ALL_FILTER_VALUE ||
-    filter.itemId !== ALL_FILTER_VALUE ||
+    filter.itemIds.length > 0 ||
     (!isStaff && effectiveFilter.userId !== ALL_FILTER_VALUE) ||
     Boolean(filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE) ||
     Boolean(dateRange.from && dateRange.from.trim() !== "");
@@ -377,11 +380,14 @@ export default function ActivityPage({
     });
   }
 
-  if (selectedItem) {
+  if (filter.itemIds.length > 0) {
     filterChips.push({
       key: "item",
-      label: `${t("filterByItem")}: ${selectedItem.name[locale]}`,
-      onRemove: () => handleFilterPatch({ itemId: ALL_FILTER_VALUE }),
+      label:
+        filter.itemIds.length === 1 && selectedItem
+          ? `${t("filterByItem")}: ${selectedItem.name[locale]}`
+          : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))}`,
+      onRemove: () => handleFilterPatch({ itemIds: [] }),
     });
   }
 
@@ -504,45 +510,22 @@ export default function ActivityPage({
               <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
                 {t("items")}
               </Label>
-              <SearchableSelect
-                value={filter.itemId}
-                onValueChange={(val: string) =>
-                  handleFilterPatch({ itemId: val })
-                }
-                placeholder={t("filterByItem")}
-                searchPlaceholder={
-                  locale === "fa" ? "جستجوی کالا..." : "Search items..."
-                }
-                emptyMessage={
-                  locale === "fa"
-                    ? "کالایی با این نام یافت نشد"
-                    : "No items found"
-                }
-                options={[
-                  {
-                    value: ALL_FILTER_VALUE,
-                    label: locale === "fa" ? "همه کالاها" : "All items",
-                  },
-                  ...store.items
-                    .filter(
-                      (item) =>
-                        !filter.categoryId ||
-                        filter.categoryId === ALL_FILTER_VALUE ||
-                        item.categoryId === filter.categoryId,
-                    )
-                    .map((item) => {
-                      const category = store.categories.find(
-                        (c) => c.id === item.categoryId,
-                      );
-                      return {
-                        value: item.id,
-                        label: item.name[locale],
-                        sublabel: category?.name[locale],
-                      };
-                    }),
-                ]}
-                triggerClassName="w-full sm:w-44"
-              />
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-8 w-full justify-start text-xs sm:w-44"
+              >
+                <Link href={itemsPickerHref}>
+                  <span className="truncate">
+                    {filter.itemIds.length === 0
+                      ? t("allItems")
+                      : filter.itemIds.length === 1 && selectedItem
+                        ? selectedItem.name[locale]
+                        : `${localizeDigits(String(filter.itemIds.length))} ${t("itemsSelected")}`}
+                  </span>
+                </Link>
+              </Button>
             </div>
 
             {/* 4. Operator Dropdown */}
