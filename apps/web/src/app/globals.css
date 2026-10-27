@@ -1,6 +1,6 @@
 @import "@manovaspace/ui/styles.css";
 @import "tailwindcss";
-@source "../../../../../../../manovaspace/design-system/packages/ui";
+@source "../../node_modules/@manovaspace/ui";
 @source "../../../../../packages";
 
 @theme inline {
