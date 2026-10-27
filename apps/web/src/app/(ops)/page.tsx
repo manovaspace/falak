@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import HomePage from "../../components/HomePage";
 import { TransactionPage } from "../../components/TransactionPage";
+import { useCurrentUser } from "../../lib/auth";
 import { useOperations } from "../../lib/operations-context";
-import { type User, useStore } from "../../lib/store";
+import { useStore } from "../../lib/store";
 
 export default function HomeRoute() {
   const router = useRouter();
@@ -14,19 +15,7 @@ export default function HomeRoute() {
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("fryto-session");
-      if (saved) {
-        const found = store.users.find((u) => u.id === saved);
-        if (found) setUser(found);
-      }
-    } catch {}
-  }, [store.users]);
-
-  const activeUser = user ?? store.users[0];
+  const activeUser = useCurrentUser();
   if (!activeUser) return null;
 
   const selectedTransaction = store.transactions.find(
