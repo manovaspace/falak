@@ -411,7 +411,7 @@ export default function ReceiptsPage({
                     </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs font-medium">
-                    <div className="font-semibold text-foreground">
+                    <div className="font-semibold text-foreground truncate max-w-xs">
                       {receipt.title || cat?.name[locale] || t("receiptAction")}
                     </div>
                     {receipt.notes && (
