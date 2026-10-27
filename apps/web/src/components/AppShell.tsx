@@ -18,7 +18,11 @@ import {
 import AlertsSheet from "./AlertsSheet";
 import Icon from "./Icon";
 import MainNav, { type MainTab } from "./MainNav";
-import MenuSheet, { type MenuTarget } from "./MenuSheet";
+import MenuSheet, {
+  CATALOG_SECTIONS,
+  type CatalogSection,
+  type MenuTarget,
+} from "./MenuSheet";
 import OperationsSheet from "./OperationsSheet";
 
 export type Page =
@@ -96,26 +100,33 @@ export default function AppShell({
       ? activePage
       : null;
 
+  const catalogSection =
+    CATALOG_SECTIONS.find((section) =>
+      pathname?.startsWith(`/catalog/${section}`),
+    ) ?? null;
+
   const pageTitle =
-    activePage === "home"
-      ? t("home")
-      : activePage === "inventory"
-        ? t("balance")
-        : activePage === "activity"
-          ? t("history")
-          : activePage === "receipts"
-            ? t("receipts")
-            : activePage === "reports"
-              ? t("reports")
-              : activePage === "catalog"
-                ? t("catalog")
-                : activePage === "team"
-                  ? t("team")
-                  : activePage === "settings"
-                    ? t("settings")
-                    : activePage === "profile"
-                      ? t("profile")
-                      : t("appName");
+    activePage === "catalog" && catalogSection
+      ? t(catalogSection)
+      : activePage === "home"
+        ? t("home")
+        : activePage === "inventory"
+          ? t("balance")
+          : activePage === "activity"
+            ? t("history")
+            : activePage === "receipts"
+              ? t("receipts")
+              : activePage === "reports"
+                ? t("reports")
+                : activePage === "catalog"
+                  ? t("catalog")
+                  : activePage === "team"
+                    ? t("team")
+                    : activePage === "settings"
+                      ? t("settings")
+                      : activePage === "profile"
+                        ? t("profile")
+                        : t("appName");
 
   const navButtonClass = (active: boolean) =>
     [
@@ -138,6 +149,10 @@ export default function AppShell({
     } else {
       router.push(`/${target}`);
     }
+  };
+
+  const handleCatalogSelect = (section: CatalogSection) => {
+    router.push(`/catalog/${section}`);
   };
 
   return (
@@ -284,14 +299,23 @@ export default function AppShell({
           )}
           {(user.role === "admin" || user.role === "developer") && (
             <>
-              <Link
-                href="/catalog"
-                onClick={handleNavClick("catalog")}
-                className={navButtonClass(activePage === "catalog")}
-              >
-                <Icon name="list" />
-                <span>{t("catalog")}</span>
-              </Link>
+              <div>
+                <div className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-muted-foreground">
+                  <Icon name="list" />
+                  <span>{t("catalog")}</span>
+                </div>
+                <div className="ms-6 space-y-0.5 border-s border-sidebar-border ps-2">
+                  {CATALOG_SECTIONS.map((section) => (
+                    <Link
+                      key={section}
+                      href={`/catalog/${section}`}
+                      className={navButtonClass(catalogSection === section)}
+                    >
+                      <span>{t(section)}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
               <Link
                 href="/team"
                 onClick={handleNavClick("team")}
@@ -382,6 +406,8 @@ export default function AppShell({
         onOpenChange={setMenuOpen}
         user={user}
         onSelect={handleMenuSelect}
+        onSelectCatalog={handleCatalogSelect}
+        activeCatalogSection={catalogSection}
         onLogout={onLogout}
       />
       {alertsOpen && (

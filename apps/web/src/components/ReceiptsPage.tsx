@@ -10,10 +10,7 @@ import {
   DialogTitle,
   EntityBrowser,
   EntityDataTable,
-  EntityFilterBar,
-  type EntityFilterChip,
   type EntityListQueryState,
-  EntitySearchField,
   TableCell,
   TableHead,
   TableHeader,
@@ -29,6 +26,7 @@ import {
   type User,
 } from "../lib/store";
 import Icon from "./Icon";
+import ListToolbar, { FilterGroup } from "./ListToolbar";
 import { IconButton } from "./ui";
 
 function formatCurrency(amount: number, locale: Locale): string {
@@ -65,6 +63,8 @@ function formatFileSize(
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+type ReceiptSort = "newest" | "oldest" | "amountHigh" | "amountLow";
+
 export type ReceiptsPageProps = {
   store: Store;
   update: (updater: (current: Store) => Store) => void;
@@ -80,6 +80,7 @@ export default function ReceiptsPage({
   const { locale, t, localizeDigits } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [sort, setSort] = useState<ReceiptSort>("newest");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
@@ -96,7 +97,7 @@ export default function ReceiptsPage({
 
   // Filtered receipts
   const filteredReceipts = useMemo(() => {
-    return receipts.filter((receipt) => {
+    const matches = receipts.filter((receipt) => {
       if (
         selectedCategory !== "all" &&
         receipt.categoryId !== selectedCategory
@@ -116,7 +117,19 @@ export default function ReceiptsPage({
       }
       return true;
     });
-  }, [receipts, selectedCategory, searchQuery, store.users, locale]);
+    return matches.sort((a, b) => {
+      switch (sort) {
+        case "oldest":
+          return a.purchaseAt.localeCompare(b.purchaseAt);
+        case "amountHigh":
+          return b.amount - a.amount;
+        case "amountLow":
+          return a.amount - b.amount;
+        default:
+          return b.purchaseAt.localeCompare(a.purchaseAt);
+      }
+    });
+  }, [receipts, selectedCategory, searchQuery, sort, store.users, locale]);
 
   // Aggregate Metrics
   const totalAmount = useMemo(
@@ -127,24 +140,6 @@ export default function ReceiptsPage({
     () => (receipts.length > 0 ? Math.round(totalAmount / receipts.length) : 0),
     [receipts.length, totalAmount],
   );
-
-  // Filter chips for EntityFilterBar
-  const filterChips: EntityFilterChip[] = [];
-  if (searchQuery.trim() !== "") {
-    filterChips.push({
-      key: "q",
-      label: `${t("search")}: ${searchQuery.trim()}`,
-      onRemove: () => setSearchQuery(""),
-    });
-  }
-  if (selectedCategory !== "all") {
-    const cat = categoryMap.get(selectedCategory);
-    filterChips.push({
-      key: "cat",
-      label: `${t("receiptCategory")}: ${cat ? cat.name[locale] : selectedCategory}`,
-      onRemove: () => setSelectedCategory("all"),
-    });
-  }
 
   const queryState: EntityListQueryState = {
     isLoading: false,
@@ -326,60 +321,42 @@ export default function ReceiptsPage({
             </Button>
           }
           toolbar={
-            <EntityFilterBar
-              chips={filterChips}
-              clearAllLabel={t("clearAllFilters")}
-              onClearAll={() => {
-                setSearchQuery("");
-                setSelectedCategory("all");
+            <ListToolbar
+              id="receipts"
+              search={{
+                value: searchQuery,
+                onChange: setSearchQuery,
+                placeholder: t("searchReceipts"),
               }}
-              removeChipLabel={t("clearFilter")}
-              filtersLabel={t("filters")}
-              filtersSheetTitle={t("filters")}
-              showResultsLabel={t("showResults")}
-              className="text-xs"
-            >
-              <EntitySearchField
-                id="receipts-search"
-                label={t("search")}
-                placeholder={t("searchReceipts")}
-                value={searchQuery}
-                onValueChange={setSearchQuery}
-                onClear={() => setSearchQuery("")}
-                clearLabel={t("clearFilter")}
-              />
-
-              <div className="flex flex-col gap-1 w-full sm:w-auto">
-                <span className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                  {t("receiptCategory")}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant={selectedCategory === "all" ? "default" : "outline"}
-                    size="sm"
-                    className="h-8 text-xs rounded-lg"
-                    onClick={() => setSelectedCategory("all")}
-                  >
-                    {t("allCategories")}
-                  </Button>
-                  {RECEIPT_CATEGORIES.map((cat: ReceiptCategory) => (
-                    <Button
-                      key={cat.id}
-                      type="button"
-                      variant={
-                        selectedCategory === cat.id ? "default" : "outline"
-                      }
-                      size="sm"
-                      className="h-8 text-xs rounded-lg"
-                      onClick={() => setSelectedCategory(cat.id)}
-                    >
-                      {cat.name[locale]}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </EntityFilterBar>
+              sort={{
+                options: [
+                  { value: "newest", label: t("sortNewest") },
+                  { value: "oldest", label: t("sortOldest") },
+                  { value: "amountHigh", label: t("sortAmountHigh") },
+                  { value: "amountLow", label: t("sortAmountLow") },
+                ],
+                value: sort,
+                onChange: setSort,
+              }}
+              filter={{
+                activeCount: selectedCategory !== "all" ? 1 : 0,
+                onReset: () => setSelectedCategory("all"),
+                children: (
+                  <FilterGroup
+                    label={t("receiptCategory")}
+                    options={[
+                      { value: "all", label: t("allCategories") },
+                      ...RECEIPT_CATEGORIES.map((cat: ReceiptCategory) => ({
+                        value: cat.id,
+                        label: cat.name[locale],
+                      })),
+                    ]}
+                    value={selectedCategory}
+                    onChange={setSelectedCategory}
+                  />
+                ),
+              }}
+            />
           }
         >
           <EntityDataTable

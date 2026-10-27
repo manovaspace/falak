@@ -30,6 +30,8 @@ export type IconName =
   | "chart"
   | "receipt"
   | "camera"
+  | "sort"
+  | "filter"
   | "logout";
 
 const paths: Record<IconName, React.ReactNode> = {
@@ -166,6 +168,10 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="12" cy="13" r="3" />
     </>
   ),
+  sort: (
+    <path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5" />
+  ),
+  filter: <path d="M4 7h16M7 12h10M10 17h4" />,
   logout: (
     <>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

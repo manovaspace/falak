@@ -6,10 +6,7 @@ import {
   cn,
   EntityBrowser,
   EntityDataTable,
-  EntityFilterBar,
-  type EntityFilterChip,
   EntityPagination,
-  EntitySearchField,
   TableCell,
   TableHead,
   TableHeader,
@@ -36,6 +33,7 @@ import {
 } from "../lib/store";
 import CatalogEntryDialog from "./CatalogEntryDialog";
 import Icon from "./Icon";
+import ListToolbar, { FilterGroup, type SortOption } from "./ListToolbar";
 import { EmptyState, IconButton, PageTitle } from "./ui";
 
 export type InventoryTab = "items" | "locations";
@@ -308,6 +306,8 @@ export function LocationDetailPage({
   );
 }
 
+type InventorySort = "nameAsc" | "nameDesc" | "stockLow" | "stockHigh";
+
 export default function InventoryPage({
   store,
   update,
@@ -325,6 +325,7 @@ export default function InventoryPage({
   const [query, setQuery] = useState("");
   const [addingItem, setAddingItem] = useState(false);
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<InventorySort>("nameAsc");
 
   const backToList = () => setView({ kind: "list" });
 
@@ -382,13 +383,25 @@ export default function InventoryPage({
     ).length,
   };
 
-  const items = matchingQueryItems.filter((item) =>
-    matchesInventoryFilter(store, item, filter),
-  );
+  const compareNames = (
+    a: { name: Record<Locale, string> },
+    b: { name: Record<Locale, string> },
+  ) => localized(a, locale).localeCompare(localized(b, locale), locale);
+  const sortDirection = sort === "nameDesc" || sort === "stockHigh" ? -1 : 1;
 
-  const locations = store.locations.filter((location) =>
-    localized(location, locale).toLowerCase().includes(normalizedQuery),
-  );
+  const items = matchingQueryItems
+    .filter((item) => matchesInventoryFilter(store, item, filter))
+    .sort((a, b) =>
+      sort === "stockLow" || sort === "stockHigh"
+        ? (itemBalance(store, a.id) - itemBalance(store, b.id)) * sortDirection
+        : compareNames(a, b) * sortDirection,
+    );
+
+  const locations = store.locations
+    .filter((location) =>
+      localized(location, locale).toLowerCase().includes(normalizedQuery),
+    )
+    .sort((a, b) => compareNames(a, b) * (sort === "nameDesc" ? -1 : 1));
 
   const pageSize = 15;
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
@@ -419,22 +432,6 @@ export default function InventoryPage({
     onFilterChange("all");
     setPage(1);
   };
-
-  const filterChips: EntityFilterChip[] = [];
-  if (query) {
-    filterChips.push({
-      key: "search",
-      label: `${t("search")}: ${query}`,
-      onRemove: () => handleQueryChange(""),
-    });
-  }
-  if (tab === "items" && filter !== "all") {
-    filterChips.push({
-      key: "status",
-      label: `${t("status")}: ${t(filter === "low" ? "lowStock" : "outOfStock")}`,
-      onRemove: () => handleFilterChange("all"),
-    });
-  }
 
   return (
     <div className="page !pt-1 !pb-4">
@@ -482,73 +479,53 @@ export default function InventoryPage({
               </TabsList>
             </Tabs>
 
-            <EntityFilterBar
-              chips={filterChips}
-              clearAllLabel={t("clearAllFilters")}
-              onClearAll={handleClearAll}
-              removeChipLabel={t("clearFilter")}
-              filtersLabel={t("filters")}
-              filtersSheetTitle={t("filters")}
-              showResultsLabel={t("showResults")}
-            >
-              {shouldShowSearch && (
-                <EntitySearchField
-                  id="inventory-search"
-                  label={t(tab === "items" ? "searchItems" : "searchLocations")}
-                  placeholder={t(
-                    tab === "items" ? "searchItems" : "searchLocations",
-                  )}
-                  value={query}
-                  onValueChange={handleQueryChange}
-                  onClear={() => handleQueryChange("")}
-                  clearLabel={t("clearFilter")}
-                />
-              )}
-
-              {tab === "items" ? (
-                <div
-                  className="flex flex-wrap items-center gap-1.5"
-                  aria-label={t("status")}
-                >
-                  {filters.map((entry) => {
-                    const count = filterCounts[entry.id];
-                    const isSelected = filter === entry.id;
-                    return (
-                      <Button
-                        key={entry.id}
-                        type="button"
-                        size="sm"
-                        variant={isSelected ? "default" : "outline"}
-                        className={cn(
-                          "h-8 gap-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors",
-                          !isSelected &&
-                            "text-muted-foreground hover:text-foreground",
-                        )}
-                        onClick={() => handleFilterChange(entry.id)}
-                      >
-                        <span>{entry.label}</span>
-                        <Badge
-                          variant={isSelected ? "secondary" : "outline"}
-                          className={cn(
-                            "px-1.5 py-0 text-[10px] tabular-nums font-medium",
-                            entry.id === "low" &&
-                              count > 0 &&
-                              !isSelected &&
-                              "text-amber-600 border-amber-300 dark:text-amber-400 dark:border-amber-700",
-                            entry.id === "out" &&
-                              count > 0 &&
-                              !isSelected &&
-                              "text-rose-600 border-rose-300 dark:text-rose-400 dark:border-rose-700",
-                          )}
-                        >
-                          {localizeDigits(String(count))}
-                        </Badge>
-                      </Button>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </EntityFilterBar>
+            <ListToolbar
+              id="inventory"
+              search={
+                shouldShowSearch
+                  ? {
+                      value: query,
+                      onChange: handleQueryChange,
+                      placeholder: t(
+                        tab === "items" ? "searchItems" : "searchLocations",
+                      ),
+                    }
+                  : undefined
+              }
+              sort={{
+                options: [
+                  { value: "nameAsc", label: t("sortNameAsc") },
+                  { value: "nameDesc", label: t("sortNameDesc") },
+                  ...(tab === "items"
+                    ? [
+                        { value: "stockLow", label: t("sortStockLow") },
+                        { value: "stockHigh", label: t("sortStockHigh") },
+                      ]
+                    : []),
+                ] as SortOption<InventorySort>[],
+                value: sort,
+                onChange: setSort,
+              }}
+              filter={
+                tab === "items"
+                  ? {
+                      activeCount: filter !== "all" ? 1 : 0,
+                      onReset: () => handleFilterChange("all"),
+                      children: (
+                        <FilterGroup
+                          label={t("status")}
+                          options={filters.map((entry) => ({
+                            value: entry.id,
+                            label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
+                          }))}
+                          value={filter}
+                          onChange={handleFilterChange}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
+            />
           </div>
         }
         footer={

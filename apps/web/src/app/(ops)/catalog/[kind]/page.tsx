@@ -1,0 +1,21 @@
+"use client";
+
+import { notFound } from "next/navigation";
+import { Suspense, use } from "react";
+import CatalogPage, { CATALOG_KINDS } from "../../../../components/CatalogPage";
+import { type CatalogKind, useStore } from "../../../../lib/store";
+
+export default function CatalogKindRoute({
+  params,
+}: {
+  params: Promise<{ kind: string }>;
+}) {
+  const { kind } = use(params);
+  const { store, update } = useStore();
+  if (!CATALOG_KINDS.includes(kind as CatalogKind)) notFound();
+  return (
+    <Suspense fallback={null}>
+      <CatalogPage kind={kind as CatalogKind} store={store} update={update} />
+    </Suspense>
+  );
+}

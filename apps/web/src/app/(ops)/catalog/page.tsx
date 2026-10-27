@@ -1,9 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import CatalogPage from "../../../components/CatalogPage";
-import { useStore } from "../../../lib/store";
-
-export default function CatalogRoute() {
-  const { store, update } = useStore();
-  return <CatalogPage store={store} update={update} />;
+// "Catalog" is a menu group, not a page; send stale links to the first section.
+export default function CatalogIndex() {
+  redirect("/catalog/items");
 }

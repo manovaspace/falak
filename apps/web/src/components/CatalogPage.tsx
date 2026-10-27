@@ -3,19 +3,16 @@
 import {
   Badge,
   Button,
-  EntityBrowser,
   EntityDataTable,
-  EntityFilterBar,
-  type EntityFilterChip,
   type EntityListQueryState,
   EntityPagination,
-  EntitySearchField,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
   addCatalogEntry,
@@ -32,10 +29,36 @@ import { useAdaptiveList } from "../lib/useAdaptiveList";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import Icon from "./Icon";
-import { IconButton } from "./ui";
+import ListToolbar, { FilterGroup } from "./ListToolbar";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
+}
+
+const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
+type StatusFilter = "all" | "active" | "inactive";
+const STATUSES: StatusFilter[] = ["active", "inactive", "all"];
+type NameSort = "nameAsc" | "nameDesc";
+const STATUS_LABEL_KEY = {
+  all: "allStatuses",
+  active: "activeOnly",
+  inactive: "inactiveOnly",
+} as const;
+
+function StatusBadge({ active }: { active: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Badge
+      variant={active ? "default" : "secondary"}
+      className={
+        active
+          ? "border-emerald-500/20 bg-emerald-500/15 text-[11px] text-emerald-700 dark:text-emerald-400"
+          : "text-[11px]"
+      }
+    >
+      {active ? t("active") : t("inactive")}
+    </Badge>
+  );
 }
 
 function ItemAvatar({ item }: { item: Item }) {
@@ -46,24 +69,67 @@ function ItemAvatar({ item }: { item: Item }) {
   );
 }
 
+export const CATALOG_KINDS: readonly CatalogKind[] = KINDS;
+
 export default function CatalogPage({
+  kind: catalog,
   store,
   update,
 }: {
+  kind: CatalogKind;
   store: Store;
   update: (updater: (store: Store) => Store) => void;
 }) {
-  const { locale, t } = useI18n();
-  const [catalog, setCatalog] = useState<CatalogKind>("items");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "active" | "inactive"
-  >("active");
-  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
+  const { locale, t, localizeDigits } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // True once this page pushed the detail entry itself, so "back" can pop it.
+  const pushedDetail = useRef(false);
+
+  // Navigation state lives in the URL so the browser back button works.
+  const statusParam = params.get("status");
+  const statusFilter: StatusFilter = STATUSES.includes(
+    statusParam as StatusFilter,
+  )
+    ? (statusParam as StatusFilter)
+    : "active";
+  const selectedEntityId = params.get("id");
+
+  const [sort, setSort] = useState<NameSort>("nameAsc");
   const [addingEntry, setAddingEntry] = useState(false);
   const [editingEntry, setEditingEntry] = useState<{
     kind: CatalogKind;
     value: Item | NamedEntity;
   } | null>(null);
+
+  const navigate = (
+    next: { status?: StatusFilter; id?: string | null },
+    mode: "push" | "replace",
+  ) => {
+    const sp = new URLSearchParams();
+    const status = next.status ?? statusFilter;
+    const id = next.id === undefined ? null : next.id;
+    if (status !== "active") sp.set("status", status);
+    if (id) sp.set("id", id);
+    const qs = sp.toString();
+    const href = qs ? `${pathname}?${qs}` : pathname;
+    if (mode === "push") router.push(href, { scroll: false });
+    else router.replace(href, { scroll: false });
+  };
+
+  const openEntity = (id: string) => {
+    pushedDetail.current = true;
+    navigate({ id }, "push");
+  };
+  const closeEntity = () => {
+    if (pushedDetail.current) {
+      pushedDetail.current = false;
+      router.back();
+    } else {
+      navigate({ id: null }, "replace");
+    }
+  };
 
   const activeEntities = store[catalog];
 
@@ -73,9 +139,13 @@ export default function CatalogPage({
     return statusFilter === "active" ? isActive : !isActive;
   };
 
-  const statusFilteredEntities = (
-    activeEntities as (Item | NamedEntity)[]
-  ).filter(matchesStatus);
+  const statusFilteredEntities = (activeEntities as (Item | NamedEntity)[])
+    .filter(matchesStatus)
+    .sort(
+      (a, b) =>
+        localized(a, locale).localeCompare(localized(b, locale), locale) *
+        (sort === "nameAsc" ? 1 : -1),
+    );
 
   const {
     query: catalogQuery,
@@ -95,43 +165,18 @@ export default function CatalogPage({
   });
 
   const hasCatalogResults = totalMatching > 0;
-  const visibleCount = totalMatching;
+  const hasActiveFilters = statusFilter !== "active" || catalogQuery !== "";
 
   const handleClearAll = () => {
     clearQuery();
-    setStatusFilter("all");
-    setPage(1);
+    navigate({ status: "active" }, "replace");
   };
-
-  const filterChips: EntityFilterChip[] = [];
-  if (catalogQuery.trim() !== "") {
-    filterChips.push({
-      key: "q",
-      label: `${t("search")}: ${catalogQuery.trim()}`,
-      onRemove: () => {
-        clearQuery();
-        setPage(1);
-      },
-    });
-  }
-  if (statusFilter !== "all") {
-    filterChips.push({
-      key: "status",
-      label: `${t("status")}: ${t(
-        statusFilter === "active" ? "activeOnly" : "inactiveOnly",
-      )}`,
-      onRemove: () => {
-        setStatusFilter("all");
-        setPage(1);
-      },
-    });
-  }
 
   const queryState: EntityListQueryState = {
     isLoading: false,
     isError: false,
     isEmpty: !hasCatalogResults,
-    hasActiveFilters: statusFilter !== "all" || catalogQuery !== "",
+    hasActiveFilters,
     loadErrorMessage:
       locale === "fa" ? "خطا در بارگذاری اطلاعات" : "Error loading data",
     emptyMessage: t("noResults"),
@@ -140,13 +185,12 @@ export default function CatalogPage({
     onClearFilters: handleClearAll,
   };
 
+  const headCell = "px-4 py-3 text-xs font-semibold text-muted-foreground";
   const tableHeader = (
     <TableHeader>
       <TableRow className="border-b border-border bg-surface-sunken/40">
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
-          {catalog === "items" ? t("items") : t("name")}
-        </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+        <TableHead className={headCell}>{t("name")}</TableHead>
+        <TableHead className={headCell}>
           {catalog === "items"
             ? t("categories")
             : catalog === "reasons"
@@ -154,14 +198,14 @@ export default function CatalogPage({
               : t(catalog)}
         </TableHead>
         {catalog === "items" && (
-          <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+          <TableHead className={headCell}>
             {t("unit")} / {t("conditions")}
           </TableHead>
         )}
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-28 text-center">
+        <TableHead className={`${headCell} w-28 text-center`}>
           {t("status")}
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-16 text-end">
+        <TableHead className={`${headCell} w-12`}>
           <span className="sr-only">
             {locale === "fa" ? "عملیات" : "Actions"}
           </span>
@@ -170,89 +214,69 @@ export default function CatalogPage({
     </TableHeader>
   );
 
+  const rowClass =
+    "cursor-pointer border-b border-border transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none";
+  const cellClass = "px-4 py-3 text-sm";
+  const onRowKey = (id: string) => (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openEntity(id);
+    }
+  };
+
+  const mobileRow = (
+    id: string,
+    leading: React.ReactNode,
+    title: string,
+    subtitle: string | null,
+    active: boolean,
+  ) => (
+    <button
+      type="button"
+      key={id}
+      className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition-colors active:bg-surface-sunken/70 hover:bg-surface-sunken/50"
+      onClick={() => openEntity(id)}
+    >
+      {leading}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-foreground">
+          {title}
+        </span>
+        {subtitle && (
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {subtitle}
+          </span>
+        )}
+      </span>
+      <StatusBadge active={active} />
+      <Icon
+        name="chevron"
+        className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+      />
+    </button>
+  );
+
   const mobileList = (
     <div className="divide-y divide-border">
       {catalog === "items"
-        ? (paginatedItems as Item[]).map((item) => {
-            const isActive = item.active !== false;
-            return (
-              <button
-                type="button"
-                key={item.id}
-                className="flex w-full items-center justify-between gap-3 p-3 text-start hover:bg-surface-sunken/60 transition-colors"
-                onClick={() => setSelectedEntityId(item.id)}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <ItemAvatar item={item} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate text-foreground">
-                      {localized(item, locale)}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {t(item.unit)} · {t(item.condition)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge
-                    variant={isActive ? "default" : "secondary"}
-                    className={
-                      isActive
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-[10px]"
-                        : "text-[10px]"
-                    }
-                  >
-                    {isActive ? t("active") : t("inactive")}
-                  </Badge>
-                  <Icon
-                    name="chevron"
-                    className="size-4 text-muted-foreground"
-                  />
-                </div>
-              </button>
-            );
-          })
-        : (paginatedItems as NamedEntity[]).map((entry) => {
-            const isActive = entry.active !== false;
-            return (
-              <button
-                type="button"
-                key={entry.id}
-                className="flex w-full items-center justify-between gap-3 p-3 text-start hover:bg-surface-sunken/60 transition-colors"
-                onClick={() => setSelectedEntityId(entry.id)}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="list-dot" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate text-foreground">
-                      {localized(entry, locale)}
-                    </p>
-                    {entry.type && (
-                      <p className="text-[11px] text-muted-foreground truncate">
-                        {t(entry.type)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge
-                    variant={isActive ? "default" : "secondary"}
-                    className={
-                      isActive
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-[10px]"
-                        : "text-[10px]"
-                    }
-                  >
-                    {isActive ? t("active") : t("inactive")}
-                  </Badge>
-                  <Icon
-                    name="chevron"
-                    className="size-4 text-muted-foreground"
-                  />
-                </div>
-              </button>
-            );
-          })}
+        ? (paginatedItems as Item[]).map((item) =>
+            mobileRow(
+              item.id,
+              <ItemAvatar item={item} />,
+              localized(item, locale),
+              `${t(item.unit)} · ${t(item.condition)}`,
+              item.active !== false,
+            ),
+          )
+        : (paginatedItems as NamedEntity[]).map((entry) =>
+            mobileRow(
+              entry.id,
+              <span className="list-dot" />,
+              localized(entry, locale),
+              entry.type ? t(entry.type) : null,
+              entry.active !== false,
+            ),
+          )}
     </div>
   );
 
@@ -291,7 +315,7 @@ export default function CatalogPage({
           id={selectedEntityId}
           store={store}
           update={update}
-          onBack={() => setSelectedEntityId(null)}
+          onBack={closeEntity}
           onEdit={() => {
             setEditingEntry({ kind: catalog, value: selectedEntity });
           }}
@@ -302,223 +326,158 @@ export default function CatalogPage({
   }
 
   return (
-    <div className="page !pt-1 !pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
-        title={t("catalog")}
-        description={`${visibleCount} ${t(catalog)}`}
-        resultMeta={
-          <span className="text-xs text-muted-foreground font-medium tabular-nums">
-            {visibleCount} {t(catalog)}
-          </span>
-        }
-        primaryAction={
+    <div className="page !pt-4 !pb-28 lg:!pt-8 lg:!pb-10">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium tabular-nums text-muted-foreground">
+            {localizeDigits(String(totalMatching))} {t(catalog)}
+          </p>
           <Button
             size="sm"
-            className="h-8 gap-1.5 text-xs rounded-lg"
+            className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"
+            icon="plus"
             onClick={() => setAddingEntry(true)}
           >
-            <Icon name="plus" />
-            <span>{t(catalogTitleKeys[catalog])}</span>
+            {t(catalogTitleKeys[catalog])}
           </Button>
-        }
-        toolbar={
-          <EntityFilterBar
-            chips={filterChips}
-            clearAllLabel={t("clearAllFilters")}
-            onClearAll={handleClearAll}
-            removeChipLabel={t("clearFilter")}
-            filtersLabel={t("filters")}
-            filtersSheetTitle={t("filters")}
-            showResultsLabel={t("showResults")}
-            className="text-xs"
-          >
-            {shouldShowSearch && (
-              <EntitySearchField
-                id="catalog-search"
-                label={t("search")}
-                placeholder={t("search")}
-                value={catalogQuery}
-                onValueChange={setCatalogQuery}
-                onClear={clearQuery}
-                clearLabel={t("clearFilter")}
-              />
-            )}
+        </header>
 
-            <div className="flex flex-col gap-1 w-full sm:w-auto">
-              <span className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                {t("catalog")}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(["items", "locations", "categories", "reasons"] as const).map(
-                  (entry) => (
-                    <Button
-                      key={entry}
-                      type="button"
-                      variant={catalog === entry ? "default" : "outline"}
-                      size="sm"
-                      className="h-8 text-xs rounded-lg"
-                      onClick={() => {
-                        setCatalog(entry);
-                        clearQuery();
-                        setPage(1);
-                        setSelectedEntityId(null);
-                      }}
-                    >
-                      {t(entry)}
-                    </Button>
-                  ),
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1 w-full sm:w-auto">
-              <span className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                {t("status")}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(["active", "inactive", "all"] as const).map((filter) => (
-                  <Button
-                    key={filter}
-                    type="button"
-                    variant={statusFilter === filter ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-8 text-xs rounded-lg"
-                    onClick={() => {
-                      setStatusFilter(filter);
-                      setPage(1);
-                    }}
-                  >
-                    {t(
-                      filter === "all"
-                        ? "allStatuses"
-                        : filter === "active"
-                          ? "activeOnly"
-                          : "inactiveOnly",
-                    )}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </EntityFilterBar>
-        }
-        footer={
-          totalPages > 1 ? (
-            <div className="pt-2">
-              <EntityPagination
-                page={page}
-                totalPages={totalPages}
-                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-                nextLabel={locale === "fa" ? "بعدی" : "Next"}
-                pageOf={({ page: p, total: tot }) =>
-                  locale === "fa"
-                    ? `صفحه ${p} از ${tot}`
-                    : `Page ${p} of ${tot}`
+        <ListToolbar
+          id="catalog"
+          search={
+            shouldShowSearch
+              ? {
+                  value: catalogQuery,
+                  onChange: setCatalogQuery,
+                  placeholder: t("search"),
                 }
-                onPageChange={setPage}
-                locale={locale === "fa" ? "fa-IR" : "en-US"}
+              : undefined
+          }
+          sort={{
+            options: [
+              { value: "nameAsc", label: t("sortNameAsc") },
+              { value: "nameDesc", label: t("sortNameDesc") },
+            ],
+            value: sort,
+            onChange: setSort,
+          }}
+          filter={{
+            activeCount: statusFilter !== "active" ? 1 : 0,
+            onReset: handleClearAll,
+            children: (
+              <FilterGroup
+                label={t("status")}
+                options={STATUSES.map((value) => ({
+                  value,
+                  label: t(STATUS_LABEL_KEY[value]),
+                }))}
+                value={statusFilter}
+                onChange={(status) => {
+                  setPage(1);
+                  navigate({ status }, "replace");
+                }}
               />
-            </div>
-          ) : undefined
-        }
-      >
-        <EntityDataTable
-          colSpan={catalog === "items" ? 5 : 4}
-          state={queryState}
-          header={tableHeader}
-          mobile={mobileList}
-        >
-          {catalog === "items"
-            ? (paginatedItems as Item[]).map((item) => {
-                const category = store.categories.find(
-                  (c) => c.id === item.categoryId,
-                );
-                const isActive = item.active !== false;
-                return (
-                  <TableRow
-                    key={item.id}
-                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
-                    onClick={() => setSelectedEntityId(item.id)}
-                  >
-                    <TableCell className="py-3 px-4 text-xs font-medium">
-                      <div className="flex items-center gap-2.5">
-                        <ItemAvatar item={item} />
-                        <span className="font-semibold text-foreground">
-                          {localized(item, locale)}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                      {category ? localized(category, locale) : "—"}
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                      {t(item.unit)} · {t(item.condition)}
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-center">
-                      <Badge
-                        variant={isActive ? "default" : "secondary"}
-                        className={
-                          isActive
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-[10px]"
-                            : "text-[10px]"
-                        }
+            ),
+          }}
+        />
+
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <EntityDataTable
+            colSpan={catalog === "items" ? 5 : 4}
+            state={queryState}
+            header={tableHeader}
+            mobile={mobileList}
+          >
+            {catalog === "items"
+              ? (paginatedItems as Item[]).map((item) => {
+                  const category = store.categories.find(
+                    (c) => c.id === item.categoryId,
+                  );
+                  return (
+                    <TableRow
+                      key={item.id}
+                      tabIndex={0}
+                      className={rowClass}
+                      onClick={() => openEntity(item.id)}
+                      onKeyDown={onRowKey(item.id)}
+                    >
+                      <TableCell className={cellClass}>
+                        <div className="flex items-center gap-3">
+                          <ItemAvatar item={item} />
+                          <span className="font-semibold text-foreground">
+                            {localized(item, locale)}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell
+                        className={`${cellClass} text-muted-foreground`}
                       >
-                        {isActive ? t("active") : t("inactive")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-end">
-                      <IconButton
-                        icon="chevron"
-                        label={t("edit")}
-                        className="size-7"
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            : (paginatedItems as NamedEntity[]).map((entry) => {
-                const isActive = entry.active !== false;
-                return (
+                        {category ? localized(category, locale) : "—"}
+                      </TableCell>
+                      <TableCell
+                        className={`${cellClass} text-muted-foreground`}
+                      >
+                        {t(item.unit)} · {t(item.condition)}
+                      </TableCell>
+                      <TableCell className={`${cellClass} text-center`}>
+                        <StatusBadge active={item.active !== false} />
+                      </TableCell>
+                      <TableCell className={cellClass}>
+                        <Icon
+                          name="chevron"
+                          className="size-4 text-muted-foreground rtl:-scale-x-100"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              : (paginatedItems as NamedEntity[]).map((entry) => (
                   <TableRow
                     key={entry.id}
-                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
-                    onClick={() => setSelectedEntityId(entry.id)}
+                    tabIndex={0}
+                    className={rowClass}
+                    onClick={() => openEntity(entry.id)}
+                    onKeyDown={onRowKey(entry.id)}
                   >
-                    <TableCell className="py-3 px-4 text-xs font-medium">
-                      <div className="flex items-center gap-2.5">
+                    <TableCell className={cellClass}>
+                      <div className="flex items-center gap-3">
                         <span className="list-dot" />
                         <span className="font-semibold text-foreground">
                           {localized(entry, locale)}
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                    <TableCell className={`${cellClass} text-muted-foreground`}>
                       {entry.type ? t(entry.type) : "—"}
                     </TableCell>
-                    <TableCell className="py-3 px-4 text-center">
-                      <Badge
-                        variant={isActive ? "default" : "secondary"}
-                        className={
-                          isActive
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-[10px]"
-                            : "text-[10px]"
-                        }
-                      >
-                        {isActive ? t("active") : t("inactive")}
-                      </Badge>
+                    <TableCell className={`${cellClass} text-center`}>
+                      <StatusBadge active={entry.active !== false} />
                     </TableCell>
-                    <TableCell className="py-3 px-4 text-end">
-                      <IconButton
-                        icon="chevron"
-                        label={t("edit")}
-                        className="size-7"
+                    <TableCell className={cellClass}>
+                      <Icon
+                        name="chevron"
+                        className="size-4 text-muted-foreground rtl:-scale-x-100"
                       />
                     </TableCell>
                   </TableRow>
-                );
-              })}
-        </EntityDataTable>
-      </EntityBrowser>
+                ))}
+          </EntityDataTable>
+        </div>
+
+        {totalPages > 1 ? (
+          <EntityPagination
+            page={page}
+            totalPages={totalPages}
+            prevLabel={locale === "fa" ? "قبلی" : "Previous"}
+            nextLabel={locale === "fa" ? "بعدی" : "Next"}
+            pageOf={({ page: p, total: tot }) =>
+              locale === "fa" ? `صفحه ${p} از ${tot}` : `Page ${p} of ${tot}`
+            }
+            onPageChange={setPage}
+            locale={locale === "fa" ? "fa-IR" : "en-US"}
+          />
+        ) : null}
+      </div>
 
       {addingEntry && (
         <CatalogEntryDialog
