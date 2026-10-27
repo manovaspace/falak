@@ -187,6 +187,7 @@ export type ActivityPageProps = {
   onDateRangeChange: (range: DateRange) => void;
   onBack?: () => void;
   onOpenTransaction: (id: string) => void;
+  itemsPickerHref: string;
   user: User;
 };
 
