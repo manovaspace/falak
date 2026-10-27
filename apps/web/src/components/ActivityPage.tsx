@@ -249,7 +249,7 @@ export default function ActivityPage({
     setPage(1);
   };
 
-  // 1. Filter by ActivityFilter (type, itemId, userId, categoryId)
+  // 1. Filter by ActivityFilter (type, itemIds, userId, categoryId)
   const matchedTransactions = filterTransactions(
     store.transactions,
     effectiveFilter,
@@ -287,8 +287,8 @@ export default function ActivityPage({
   );
 
   const selectedItem =
-    filter.itemId !== ALL_FILTER_VALUE
-      ? store.items.find((item) => item.id === filter.itemId)
+    filter.itemIds.length > 0
+      ? store.items.find((item) => item.id === filter.itemIds[0])
       : null;
 
   const selectedUser =
@@ -303,7 +303,7 @@ export default function ActivityPage({
 
   const hasActiveFilters =
     filter.type !== ALL_FILTER_VALUE ||
-    filter.itemId !== ALL_FILTER_VALUE ||
+    filter.itemIds.length > 0 ||
     (!isStaff && effectiveFilter.userId !== ALL_FILTER_VALUE) ||
     Boolean(filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE) ||
     Boolean(dateRange.from && dateRange.from.trim() !== "");
@@ -381,7 +381,7 @@ export default function ActivityPage({
     filterChips.push({
       key: "item",
       label: `${t("filterByItem")}: ${selectedItem.name[locale]}`,
-      onRemove: () => handleFilterPatch({ itemId: ALL_FILTER_VALUE }),
+      onRemove: () => handleFilterPatch({ itemIds: [] }),
     });
   }
 
@@ -505,9 +505,11 @@ export default function ActivityPage({
                 {t("items")}
               </Label>
               <SearchableSelect
-                value={filter.itemId}
+                value={filter.itemIds[0] ?? ALL_FILTER_VALUE}
                 onValueChange={(val: string) =>
-                  handleFilterPatch({ itemId: val })
+                  handleFilterPatch({
+                    itemIds: val === ALL_FILTER_VALUE ? [] : [val],
+                  })
                 }
                 placeholder={t("filterByItem")}
                 searchPlaceholder={

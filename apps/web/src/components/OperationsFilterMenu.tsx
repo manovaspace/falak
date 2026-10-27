@@ -56,8 +56,8 @@ export default function OperationsFilterMenu({
   const { locale, t, localizeDigits } = useI18n();
 
   const selectedItem =
-    filter.itemId !== ALL_FILTER_VALUE
-      ? store.items.find((item) => item.id === filter.itemId)
+    filter.itemIds.length > 0
+      ? store.items.find((item) => item.id === filter.itemIds[0])
       : null;
 
   const selectedUser =
@@ -67,7 +67,7 @@ export default function OperationsFilterMenu({
 
   const activeCount =
     (!hideTypes && filter.type !== ALL_FILTER_VALUE ? 1 : 0) +
-    (filter.itemId !== ALL_FILTER_VALUE ? 1 : 0) +
+    (filter.itemIds.length > 0 ? 1 : 0) +
     (filter.userId !== ALL_FILTER_VALUE ? 1 : 0);
 
   return (
@@ -145,9 +145,11 @@ export default function OperationsFilterMenu({
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="max-h-60 overflow-y-auto w-52 p-1 border border-border bg-card rounded-xl shadow-lg">
                 <DropdownMenuRadioGroup
-                  value={filter.itemId}
+                  value={filter.itemIds[0] ?? ALL_FILTER_VALUE}
                   onValueChange={(val: string) =>
-                    onFilterChange({ itemId: val })
+                    onFilterChange({
+                      itemIds: val === ALL_FILTER_VALUE ? [] : [val],
+                    })
                   }
                 >
                   <DropdownMenuRadioItem

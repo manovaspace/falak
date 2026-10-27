@@ -611,14 +611,14 @@ export const ALL_FILTER_VALUE = "all";
 
 export type ActivityFilter = {
   type: ActionType | typeof ALL_FILTER_VALUE;
-  itemId: string;
+  itemIds: string[];
   userId: string;
   categoryId?: string;
 };
 
 export const defaultActivityFilter: ActivityFilter = {
   type: ALL_FILTER_VALUE,
-  itemId: ALL_FILTER_VALUE,
+  itemIds: [],
   userId: ALL_FILTER_VALUE,
   categoryId: ALL_FILTER_VALUE,
 };
@@ -633,8 +633,10 @@ export function filterTransactions(
       (filter.type === ALL_FILTER_VALUE || transaction.type === filter.type) &&
       (filter.userId === ALL_FILTER_VALUE ||
         transaction.userId === filter.userId) &&
-      (filter.itemId === ALL_FILTER_VALUE ||
-        transaction.lines.some((line) => line.itemId === filter.itemId)) &&
+      (filter.itemIds.length === 0 ||
+        transaction.lines.some((line) =>
+          filter.itemIds.includes(line.itemId),
+        )) &&
       (!filter.categoryId ||
         filter.categoryId === ALL_FILTER_VALUE ||
         (store &&

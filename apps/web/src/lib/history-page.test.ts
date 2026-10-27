@@ -86,7 +86,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
       const filter: ActivityFilter = {
         type: "receive",
-        itemId: ALL_FILTER_VALUE,
+        itemIds: [],
         userId: ALL_FILTER_VALUE,
       };
 
@@ -103,7 +103,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
       const filter: ActivityFilter = {
         type: ALL_FILTER_VALUE,
-        itemId: "item-1",
+        itemIds: ["item-1"],
         userId: ALL_FILTER_VALUE,
       };
 
@@ -123,7 +123,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
       const filter: ActivityFilter = {
         type: ALL_FILTER_VALUE,
-        itemId: ALL_FILTER_VALUE,
+        itemIds: [],
         userId: "user-2",
       };
 
@@ -137,6 +137,61 @@ describe("History page operations, sorting, and pagination integration", () => {
         fullyFiltered.map((tx) => tx.id),
         ["tx-2", "tx-4"],
       );
+    });
+  });
+
+  describe("Item list filter", () => {
+    const base: ActivityFilter = {
+      type: ALL_FILTER_VALUE,
+      itemIds: [],
+      userId: ALL_FILTER_VALUE,
+    };
+
+    it("empty itemIds matches every transaction", () => {
+      const matched = filterTransactions(mockTransactions, base);
+      assert.deepEqual(
+        matched.map((tx) => tx.id),
+        ["tx-1", "tx-2", "tx-3", "tx-4", "tx-5"],
+      );
+    });
+
+    it("itemIds matches transactions with any selected item", () => {
+      const both = filterTransactions(mockTransactions, {
+        ...base,
+        itemIds: ["item-1", "item-2"],
+      });
+      assert.deepEqual(
+        both.map((tx) => tx.id),
+        ["tx-1", "tx-2", "tx-3", "tx-4", "tx-5"],
+      );
+
+      const second = filterTransactions(mockTransactions, {
+        ...base,
+        itemIds: ["item-2"],
+      });
+      assert.deepEqual(
+        second.map((tx) => tx.id),
+        ["tx-2", "tx-4"],
+      );
+    });
+
+    it("itemIds combines with type and user", () => {
+      const byType = filterTransactions(mockTransactions, {
+        ...base,
+        itemIds: ["item-1"],
+        type: "receive",
+      });
+      assert.deepEqual(
+        byType.map((tx) => tx.id),
+        ["tx-1"],
+      );
+
+      const byUser = filterTransactions(mockTransactions, {
+        ...base,
+        itemIds: ["item-1"],
+        userId: "user-2",
+      });
+      assert.deepEqual(byUser, []);
     });
   });
 
