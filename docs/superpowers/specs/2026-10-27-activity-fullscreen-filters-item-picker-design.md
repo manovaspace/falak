@@ -1,6 +1,6 @@
 # Activity Full-Screen Filters and Item Picker Page
 
-**Status:** Pending review  
+**Status:** Implemented  
 **Date:** 2026-10-27  
 **Scope:** `clients/fryto/ops/apps/web` (History / `/activity`) and `manovaspace/design-system/packages/ui` (`EntityFilterBar`)
 

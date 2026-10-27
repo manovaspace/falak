@@ -424,6 +424,7 @@ export default function ActivityPage({
         }
         toolbar={
           <EntityFilterBar
+            fullScreen
             chips={filterChips}
             clearAllLabel={t("clearAllFilters")}
             onClearAll={handleResetAll}
