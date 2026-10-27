@@ -21,7 +21,8 @@ apps/web/src/app/
     │   ├── page.tsx               # /inventory -> Item & location balance browser (EntityBrowser)
     │   └── loading.tsx            # Skeleton table fallback
     ├── activity/
-    │   ├── page.tsx               # /activity -> Audit ledger & movement history with filter chips
+    │   ├── page.tsx               # /activity -> Audit ledger & movement history; filters stored in the URL
+    │   ├── items/page.tsx         # /activity/items -> Multi-select item picker with search
     │   └── loading.tsx            # Skeleton list fallback
     ├── catalog/
     │   └── page.tsx               # /catalog -> Item master definitions, units, and categories
@@ -44,7 +45,7 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 | Component / Path | Responsibility |
 | :--- | :--- |
 | `components/HomePage.tsx` | Dashboard action grid (`receive`, `transfer`, `consume`, `waste`, `adjust`) and recent activity preview. |
-| `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, and pagination. |
+| `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, pagination, a full-screen filters sheet, and a link to the item picker page. |
 | `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. |
 | `components/CatalogPage.tsx` | Item master registry with SKU, units, storage conditions (`freezer`, `fridge`, `ambient`), and categories. |
 | `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |

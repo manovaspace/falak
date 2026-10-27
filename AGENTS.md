@@ -148,3 +148,5 @@ bun run lint
 bun run build
 cd apps/api && GOWORK=off go build ./...
 ```
+
+History (`/activity`) filters live in the URL; item selection uses the dedicated `/activity/items` picker page.
