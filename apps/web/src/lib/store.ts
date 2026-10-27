@@ -1,6 +1,7 @@
 import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
 import { useCallback, useEffect, useState } from "react";
 import { type MovementBatchInput, opsApi } from "./api";
+import { createDemoStore, DEMO_SEED_VERSION } from "./demo-seed";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
@@ -89,54 +90,10 @@ export type Message = {
   read: boolean;
 };
 
-export type ReceiptCategory = {
-  id: string;
-  slug: string;
-  name: {
-    fa: string;
-    en: string;
-  };
-  sortOrder: number;
-};
-
-export const RECEIPT_CATEGORIES: ReceiptCategory[] = [
-  {
-    id: "c1111111-1111-1111-1111-111111111111",
-    slug: "ingredients",
-    name: { fa: "مواد اولیه", en: "Ingredients" },
-    sortOrder: 1,
-  },
-  {
-    id: "c2222222-2222-2222-2222-222222222222",
-    slug: "produce",
-    name: { fa: "میوه و سبزیجات", en: "Produce" },
-    sortOrder: 2,
-  },
-  {
-    id: "c3333333-3333-3333-3333-333333333333",
-    slug: "packaging",
-    name: { fa: "بسته‌بندی", en: "Packaging" },
-    sortOrder: 3,
-  },
-  {
-    id: "c4444444-4444-4444-4444-444444444444",
-    slug: "equipment",
-    name: { fa: "تجهیزات", en: "Equipment" },
-    sortOrder: 4,
-  },
-  {
-    id: "c5555555-5555-5555-5555-555555555555",
-    slug: "utilities",
-    name: { fa: "خدمات و قبوض", en: "Utilities" },
-    sortOrder: 5,
-  },
-  {
-    id: "c6666666-6666-6666-6666-666666666666",
-    slug: "other",
-    name: { fa: "سایر", en: "Other" },
-    sortOrder: 6,
-  },
-];
+export {
+  RECEIPT_CATEGORIES,
+  type ReceiptCategory,
+} from "./receipt-categories";
 
 export type Receipt = {
   id: string;
@@ -187,395 +144,30 @@ export function addCatalogEntry(store: Store, entry: CatalogEntry): Store {
   }
 }
 
-function makeReceiptSvg(
-  title: string,
-  supplier: string,
-  amountToman: string,
-  date: string,
-  invoiceNo: string,
-): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="850" viewBox="0 0 600 850">
-  <defs>
-    <filter id="paper-shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.12"/>
-    </filter>
-  </defs>
-  <rect width="600" height="850" fill="#f4f4f0"/>
-  <rect x="25" y="25" width="550" height="800" rx="12" fill="#ffffff" stroke="#e2e4e8" stroke-width="2" filter="url(#paper-shadow)"/>
-  <path d="M 25 50 Q 40 40 55 50 T 85 50 T 115 50 T 145 50 T 175 50 T 205 50 T 235 50 T 265 50 T 295 50 T 325 50 T 355 50 T 385 50 T 415 50 T 445 50 T 475 50 T 505 50 T 535 50 T 565 50" fill="none" stroke="#d1d5db" stroke-width="1.5" stroke-dasharray="4 4"/>
-  <circle cx="300" cy="110" r="32" fill="#B82132" opacity="0.1"/>
-  <text x="300" y="118" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="bold" fill="#B82132">FRYTO</text>
-  <text x="300" y="160" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="bold" fill="#1f2937">رسید و فاکتور خرید مواد اولیه</text>
-  <text x="300" y="185" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#6b7280">${supplier}</text>
-  <line x1="55" y1="210" x2="545" y2="210" stroke="#e5e7eb" stroke-width="1.5"/>
-  <text x="545" y="240" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#6b7280">شماره پیگیری: <tspan font-weight="bold" fill="#111827">${invoiceNo}</tspan></text>
-  <text x="55" y="240" text-anchor="start" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#6b7280">تاریخ: <tspan font-weight="bold" fill="#111827">${date}</tspan></text>
-  <rect x="55" y="270" width="490" height="38" rx="6" fill="#f9fafb" stroke="#f3f4f6"/>
-  <text x="530" y="294" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="bold" fill="#374151">شرح کالا / خدمات</text>
-  <text x="75" y="294" text-anchor="start" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="bold" fill="#374151">مبلغ (تومان)</text>
-  <text x="530" y="340" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#111827">${title}</text>
-  <text x="75" y="340" text-anchor="start" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="bold" fill="#111827">${amountToman}</text>
-  <line x1="55" y1="380" x2="545" y2="380" stroke="#f3f4f6" stroke-width="1"/>
-  <rect x="55" y="440" width="490" height="70" rx="10" fill="#fef2f2" stroke="#fee2e2"/>
-  <text x="525" y="482" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="bold" fill="#991b1b">مبلغ کل پرداختی:</text>
-  <text x="75" y="484" text-anchor="start" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="900" fill="#B82132">${amountToman} تومان</text>
-  <g transform="translate(390, 560) rotate(-12)">
-    <rect width="140" height="60" rx="8" fill="none" stroke="#059669" stroke-width="2.5" stroke-dasharray="6 3"/>
-    <text x="70" y="28" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="bold" fill="#059669">تأیید و پرداخت شد</text>
-    <text x="70" y="48" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="#059669">شعبه مرکزی فرایتو</text>
-  </g>
-  <line x1="55" y1="730" x2="545" y2="730" stroke="#e5e7eb" stroke-dasharray="4 4"/>
-  <text x="300" y="770" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#9ca3af">سامانه مدیریت شعب و انبارداری فرایتو · شناسه رسمی بارکد و سند دیجیتال</text>
-</svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-const initialStore: Store = {
-  users: [
-    {
-      id: "u0",
-      name: { fa: "توسعه‌دهنده سیستم", en: "System Developer" },
-      phone: "09120000000",
-      pin: "1111",
-      role: "developer",
-      active: true,
-    },
-    {
-      id: "u1",
-      name: { fa: "سارا احمدی", en: "Sara Ahmadi" },
-      phone: "09120000001",
-      pin: "1111",
-      role: "admin",
-      active: true,
-    },
-    {
-      id: "u3",
-      name: { fa: "مهدی کریمی", en: "Mehdi Karimi" },
-      phone: "09120000003",
-      pin: "1111",
-      role: "supervisor",
-      active: true,
-    },
-    {
-      id: "u2",
-      name: { fa: "علی رضایی", en: "Ali Rezaei" },
-      phone: "09120000002",
-      pin: "1111",
-      role: "staff",
-      active: true,
-    },
-  ],
-  categories: [
-    { id: "c1", name: { fa: "پروتئین", en: "Protein" }, active: true },
-    { id: "c2", name: { fa: "مواد اولیه", en: "Ingredients" }, active: true },
-    { id: "c3", name: { fa: "نظافت", en: "Cleaning" }, active: true },
-    { id: "c4", name: { fa: "ملزومات", en: "Supplies" }, active: true },
-  ],
-  locations: [
-    { id: "l1", name: { fa: "انبار اصلی", en: "Main storage" }, active: true },
-    { id: "l2", name: { fa: "آشپزخانه", en: "Kitchen" }, active: true },
-    { id: "l3", name: { fa: "سردخانه", en: "Cold room" }, active: true },
-    { id: "l4", name: { fa: "سالن", en: "Dining area" }, active: true },
-  ],
-  items: [
-    {
-      id: "i1",
-      name: { fa: "مرغ تازه", en: "Fresh chicken" },
-      categoryId: "c1",
-      unit: "kg",
-      condition: "fridge",
-      glyph: "CH",
-      color: "sage",
-      active: true,
-      minStock: 5,
-    },
-    {
-      id: "i2",
-      name: { fa: "روغن سرخ‌کردنی", en: "Cooking oil" },
-      categoryId: "c2",
-      unit: "liter",
-      condition: "ambient",
-      glyph: "OL",
-      color: "gold",
-      active: true,
-      minStock: 4,
-    },
-    {
-      id: "i3",
-      name: { fa: "برنج ایرانی", en: "Rice" },
-      categoryId: "c2",
-      unit: "kg",
-      condition: "ambient",
-      glyph: "RC",
-      color: "sand",
-      active: true,
-      minStock: 10,
-    },
-    {
-      id: "i4",
-      name: { fa: "مایع ظرفشویی", en: "Dish soap" },
-      categoryId: "c3",
-      unit: "liter",
-      condition: "ambient",
-      glyph: "DS",
-      color: "blue",
-      active: true,
-      minStock: 3,
-    },
-    {
-      id: "i5",
-      name: { fa: "دستمال کاغذی", en: "Tissues" },
-      categoryId: "c4",
-      unit: "each",
-      condition: "ambient",
-      glyph: "TS",
-      color: "rose",
-      active: true,
-      minStock: 20,
-    },
-    {
-      id: "i6",
-      name: { fa: "سیب‌زمینی", en: "Potatoes" },
-      categoryId: "c2",
-      unit: "kg",
-      condition: "ambient",
-      glyph: "PT",
-      color: "clay",
-      active: true,
-      minStock: 30,
-    },
-  ],
-  reasons: [
-    {
-      id: "w1",
-      name: { fa: "فاسد شده", en: "Spoiled" },
-      type: "waste",
-      active: true,
-    },
-    {
-      id: "w2",
-      name: { fa: "آسیب‌دیده", en: "Damaged" },
-      type: "waste",
-      active: true,
-    },
-    {
-      id: "w3",
-      name: { fa: "خطای آماده‌سازی", en: "Preparation loss" },
-      type: "waste",
-      active: true,
-    },
-    {
-      id: "wo",
-      name: { fa: "سایر", en: "Other" },
-      type: "waste",
-      isOther: true,
-      active: true,
-    },
-    {
-      id: "r1",
-      name: { fa: "آماده‌سازی غذا", en: "Food preparation" },
-      type: "consume",
-      active: true,
-    },
-    {
-      id: "r2",
-      name: { fa: "سرویس سالن", en: "Front-of-house service" },
-      type: "consume",
-      active: true,
-    },
-    {
-      id: "r3",
-      name: { fa: "نظافت", en: "Cleaning" },
-      type: "consume",
-      active: true,
-    },
-    {
-      id: "ro",
-      name: { fa: "سایر", en: "Other" },
-      type: "consume",
-      isOther: true,
-      active: true,
-    },
-    {
-      id: "a1",
-      name: { fa: "شمارش انبارگردانی", en: "Inventory cycle count" },
-      type: "adjust",
-      active: true,
-    },
-    {
-      id: "a2",
-      name: { fa: "ثبت‌نشده در ورود/خروج", en: "Unrecorded movement" },
-      type: "adjust",
-      active: true,
-    },
-    {
-      id: "a3",
-      name: {
-        fa: "افت یا خطای وزن‌کشی",
-        en: "Shrinkage or measurement variance",
-      },
-      type: "adjust",
-      active: true,
-    },
-    {
-      id: "ao",
-      name: { fa: "سایر", en: "Other" },
-      type: "adjust",
-      isOther: true,
-      active: true,
-    },
-  ],
-  transactions: [
-    {
-      id: "t1",
-      type: "receive",
-      userId: "u1",
-      createdAt: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
-      lines: [
-        { itemId: "i1", quantity: 18, to: "l3" },
-        { itemId: "i2", quantity: 12, to: "l1" },
-      ],
-    },
-    {
-      id: "t2",
-      type: "transfer",
-      userId: "u2",
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
-      lines: [{ itemId: "i3", quantity: 8, from: "l1", to: "l2" }],
-    },
-  ],
-  messages: [
-    {
-      id: "m1",
-      userId: "u1",
-      title: { fa: "خوش آمدید", en: "Welcome" },
-      body: {
-        fa: "از این پس دریافت، انتقال، ضایعات و مصرف را از صفحه‌ی اصلی ثبت کنید.",
-        en: "From now on, record receipts, transfers, waste, and consumption from the home page.",
-      },
-      createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-      read: false,
-    },
-    {
-      id: "m2",
-      userId: "u2",
-      title: { fa: "خوش آمدید", en: "Welcome" },
-      body: {
-        fa: "برای دیدن موجودی هر مکان، به بخش موجودی بروید و روی کالا بزنید.",
-        en: "To see stock at each location, open Inventory and tap an item.",
-      },
-      createdAt: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
-      read: false,
-    },
-  ],
-  balances: {
-    "i1:l3": 18,
-    "i2:l1": 12,
-    "i3:l1": 24,
-    "i3:l2": 8,
-    "i4:l1": 7,
-    "i5:l1": 36,
-    "i5:l4": 12,
-    "i6:l1": 28,
-  },
-  receipts: [
-    {
-      id: "rc-1",
-      title: "خرید سینه مرغ تازه و فیله",
-      categoryId: "c1111111-1111-1111-1111-111111111111",
-      amount: 5400000,
-      quantity: 45,
-      quantityUnit: "kg",
-      notes: "مرغداری البرز - تحویل با خودروی یخچال‌دار",
-      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
-      uploaderSubject: "u1",
-      payerId: "u1",
-      originalFilename: "morgh-alborz-factor.jpg",
-      mediaType: "image/jpeg",
-      fileSize: 184320,
-      imageData: makeReceiptSvg(
-        "خرید سینه مرغ تازه و فیله (۴۵ کیلوگرم)",
-        "مرغداری و کشتارگاه صنعتی البرز",
-        "۵٬۴۰۰٬۰۰۰",
-        "۱۴۰۳/۰۸/۰۴",
-        "TRX-948201",
-      ),
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
-    },
-    {
-      id: "rc-2",
-      title: "جعبه برگر دوتایی و پاکت بیرون‌بر",
-      categoryId: "c3333333-3333-3333-3333-333333333333",
-      amount: 1850000,
-      quantity: 1000,
-      quantityUnit: "count",
-      notes: "چاپ و بسته‌بندی نوین - فاکتور رسمی",
-      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 28).toISOString(),
-      uploaderSubject: "u1",
-      payerId: "u3",
-      originalFilename: "packaging-boxes.png",
-      mediaType: "image/png",
-      fileSize: 94200,
-      imageData: makeReceiptSvg(
-        "جعبه برگر دوتایی و پاکت بیرون‌بر (۱۰۰۰ عدد)",
-        "چاپ و صنایع بسته‌بندی نوین",
-        "۱٬۸۵۰٬۰۰۰",
-        "۱۴۰۳/۰۸/۰۳",
-        "TRX-837190",
-      ),
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 28).toISOString(),
-    },
-    {
-      id: "rc-3",
-      title: "سیب‌زمینی نیمه‌آماده منجمد ۱۰ کیلویی",
-      categoryId: "c1111111-1111-1111-1111-111111111111",
-      amount: 3200000,
-      quantity: 8,
-      quantityUnit: "pack",
-      notes: "شرکت صنایع غذایی بهار",
-      purchaseAt: new Date(Date.now() - 1000 * 60 * 60 * 52).toISOString(),
-      uploaderSubject: "u1",
-      payerId: "u1",
-      originalFilename: "french-fries-invoice.jpg",
-      mediaType: "image/jpeg",
-      fileSize: 215000,
-      imageData: makeReceiptSvg(
-        "سیب‌زمینی منجمد خلال ۱۰ کیلویی (۸ بسته)",
-        "صنایع برودتی و غذایی بهار",
-        "۳٬۲۰۰٬۰۰۰",
-        "۱۴۰۳/۰۸/۰۲",
-        "TRX-726154",
-      ),
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 52).toISOString(),
-    },
-  ],
-};
-
-const KEY = "fryto-store-v1";
+// v1 held the prototype seed with hard-coded balances; it is discarded.
+const KEY = `fryto-store-v${DEMO_SEED_VERSION}`;
+const LEGACY_KEYS = ["fryto-store-v1"];
 
 function loadStore(): Store {
+  if (typeof window === "undefined") return createDemoStore();
   try {
-    if (typeof window === "undefined") return initialStore;
+    for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
     const stored = localStorage.getItem(KEY);
-    if (!stored) return initialStore;
-    const parsed = JSON.parse(stored);
-    const storedReceipts = Array.isArray(parsed.receipts)
-      ? parsed.receipts
-      : initialStore.receipts;
-    const receiptsWithImages = storedReceipts.map((r: Receipt) => {
-      if (!r.imageData) {
-        const seed = initialStore.receipts.find((s) => s.id === r.id);
-        if (seed?.imageData) return { ...r, imageData: seed.imageData };
-      }
-      return r;
-    });
-    return {
-      ...initialStore,
-      ...parsed,
-      receipts: receiptsWithImages,
-    };
+    if (!stored) return createDemoStore();
+    const parsed = JSON.parse(stored) as Partial<Store>;
+    const demo = createDemoStore();
+    const receipts = (parsed.receipts ?? demo.receipts).map((receipt) =>
+      receipt.imageData
+        ? receipt
+        : {
+            ...receipt,
+            imageData: demo.receipts.find((seed) => seed.id === receipt.id)
+              ?.imageData,
+          },
+    );
+    return { ...demo, ...parsed, receipts };
   } catch {
-    return initialStore;
+    return createDemoStore();
   }
 }
 
