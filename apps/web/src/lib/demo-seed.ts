@@ -441,18 +441,54 @@ const reasons: NamedEntity[] = [
   },
 ];
 
-type Supplier = { fa: string; category: string };
+type Supplier = { fa: string; title: string; category: string };
 
 const suppliers = {
-  poultry: { fa: "مرغداری و کشتارگاه صنعتی البرز", category: "ingredients" },
-  frozen: { fa: "صنایع غذایی منجمد بهار", category: "ingredients" },
-  produce: { fa: "میدان مرکزی میوه و تره‌بار", category: "produce" },
-  bakery: { fa: "نانوایی صنعتی آرین", category: "ingredients" },
-  dry: { fa: "بازرگانی مواد غذایی پارسا", category: "ingredients" },
-  dairy: { fa: "لبنیات و سس رامین", category: "ingredients" },
-  packaging: { fa: "چاپ و بسته‌بندی نوین", category: "packaging" },
-  beverages: { fa: "پخش نوشیدنی پارس", category: "other" },
-  cleaning: { fa: "پخش مواد شوینده پاکان", category: "other" },
+  poultry: {
+    fa: "مرغداری و کشتارگاه صنعتی البرز",
+    title: "خرید مرغ و ناگت",
+    category: "ingredients",
+  },
+  frozen: {
+    fa: "صنایع غذایی منجمد بهار",
+    title: "سیب‌زمینی منجمد و برگر",
+    category: "ingredients",
+  },
+  produce: {
+    fa: "میدان مرکزی میوه و تره‌بار",
+    title: "سبزیجات تازه",
+    category: "produce",
+  },
+  bakery: {
+    fa: "نانوایی صنعتی آرین",
+    title: "نان همبرگر",
+    category: "ingredients",
+  },
+  dry: {
+    fa: "بازرگانی مواد غذایی پارسا",
+    title: "روغن و آرد سوخاری",
+    category: "ingredients",
+  },
+  dairy: {
+    fa: "لبنیات و سس رامین",
+    title: "سس مخصوص فرایتو",
+    category: "ingredients",
+  },
+  packaging: {
+    fa: "چاپ و بسته‌بندی نوین",
+    title: "جعبه، پاکت و سس تک‌نفره",
+    category: "packaging",
+  },
+  beverages: {
+    fa: "پخش نوشیدنی پارس",
+    title: "نوشابه و آب معدنی",
+    category: "other",
+  },
+  cleaning: {
+    fa: "پخش مواد شوینده پاکان",
+    title: "مواد شوینده و دستمال",
+    category: "other",
+  },
 } satisfies Record<string, Supplier>;
 
 type Draft = [itemId: string, quantity: number];
@@ -537,9 +573,7 @@ export function createDemoStore(now: Date = new Date()): Store {
     );
     receipts.push(
       demoReceipt(receipts.length + 1, {
-        title: `${supplier.fa} — ${drafts
-          .map(([itemId]) => itemSeeds.find((s) => s.id === itemId)!.name.fa)
-          .join("، ")}`,
+        title: supplier.title,
         category: supplier.category,
         supplier: supplier.fa,
         amount: Math.round(amount / 1000) * 1000,
