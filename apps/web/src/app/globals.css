@@ -1,7 +1,7 @@
 @import "@manovaspace/ui/styles.css";
 @import "tailwindcss";
-@source "../../node_modules/@manovaspace/ui";
-@source "../../../../../packages";
+@source "../../node_modules/@manovaspace/ui/dist";
+@source "../../../../packages";
 
 @theme inline {
   --color-danger: var(--destructive);
