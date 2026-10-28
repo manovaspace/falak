@@ -1101,33 +1101,32 @@ components:
         active: { type: boolean }
     CategoryInput:
       type: object
-      required: [slug, name_fa, name_en]
+      required: [slug, name_fa]
       properties:
         parent_id: { type: [string, "null"], format: uuid }
         slug: { type: string, maxLength: 50 }
         name_fa: { type: string, maxLength: 100 }
-        name_en: { type: string, maxLength: 100 }
         icon_slug: { type: string, maxLength: 50 }
         sort_order: { type: integer, minimum: 0 }
     Category:
       allOf:
         - { $ref: "#/components/schemas/CategoryInput" }
         - type: object
-          required: [id, path, depth, active, created_at]
+          required: [id, path, depth, active, created_at, name_en]
           properties:
             id: { type: string, format: uuid }
+            name_en: { type: string, description: Read-only mirror of name_fa until multilingual names return }
             path: { type: string }
             depth: { type: integer, minimum: 0 }
             active: { type: boolean }
             created_at: { type: string, format: date-time }
     LocationInput:
       type: object
-      required: [code, name_fa, name_en, type, zone_slug, class_slug]
+      required: [code, name_fa, type, zone_slug, class_slug]
       properties:
         parent_id: { type: [string, "null"], format: uuid }
         code: { type: string, maxLength: 30 }
         name_fa: { type: string, maxLength: 100 }
-        name_en: { type: string, maxLength: 100 }
         type: { type: string, maxLength: 30 }
         zone_slug: { type: string, maxLength: 50 }
         class_slug: { type: string, maxLength: 50 }
@@ -1137,9 +1136,10 @@ components:
       allOf:
         - { $ref: "#/components/schemas/LocationInput" }
         - type: object
-          required: [id, path, is_active, depth, created_at, updated_at]
+          required: [id, path, is_active, depth, created_at, updated_at, name_en]
           properties:
             id: { type: string, format: uuid }
+            name_en: { type: string, description: Read-only mirror of name_fa until multilingual names return }
             path: { type: string }
             is_active: { type: boolean }
             depth: { type: integer, minimum: 0 }
@@ -1147,12 +1147,11 @@ components:
             updated_at: { type: string, format: date-time }
     ItemInput:
       type: object
-      required: [category_id, sku, name_fa, name_en, unit, min_threshold, storage_requirement]
+      required: [category_id, sku, name_fa, unit, min_threshold, storage_requirement]
       properties:
         category_id: { type: string, format: uuid }
         sku: { type: string, maxLength: 30 }
         name_fa: { type: string, maxLength: 150 }
-        name_en: { type: string, maxLength: 150 }
         unit: { type: string, maxLength: 15 }
         min_threshold: { type: number, minimum: 0 }
         warn_threshold: { type: [number, "null"], minimum: 0 }
@@ -1164,9 +1163,10 @@ components:
       allOf:
         - { $ref: "#/components/schemas/ItemInput" }
         - type: object
-          required: [id, category_slug, target_stock, is_active, created_at, updated_at]
+          required: [id, category_slug, target_stock, is_active, created_at, updated_at, name_en]
           properties:
             id: { type: string, format: uuid }
+            name_en: { type: string, description: Read-only mirror of name_fa until multilingual names return }
             category_slug: { type: string }
             target_stock: { type: number }
             is_active: { type: boolean }
@@ -1259,11 +1259,10 @@ components:
           items: { $ref: "#/components/schemas/StockMovement" }
     ReasonInput:
       type: object
-      required: [name_fa, name_en, type]
+      required: [name_fa, type]
       properties:
         slug: { type: [string, "null"], maxLength: 50 }
         name_fa: { type: string, maxLength: 100 }
-        name_en: { type: string, maxLength: 100 }
         type: { type: string, enum: [waste, consume] }
         is_other: { type: boolean }
     Reason:

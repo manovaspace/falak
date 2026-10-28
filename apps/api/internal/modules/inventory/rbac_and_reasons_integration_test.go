@@ -34,31 +34,29 @@ func TestReasonsStoreCRUD(t *testing.T) {
 	reason, err := store.SaveReason(ctx, uuid.Nil, models.ReasonInput{
 		Slug:    &slug,
 		NameFa:  "مرغ تاریخ گذشته",
-		NameEn:  "Expired Chicken",
 		Type:    "waste",
 		IsOther: false,
 	})
 	if err != nil {
 		t.Fatalf("save reason: %v", err)
 	}
-	if reason.ID == uuid.Nil || reason.NameEn != "Expired Chicken" || !reason.IsActive {
+	if reason.ID == uuid.Nil || reason.NameEn != "مرغ تاریخ گذشته" || !reason.IsActive {
 		t.Fatalf("unexpected saved reason: %+v", reason)
 	}
 
 	// Update reason
-	updatedName := "Expired Poultry"
+	updatedName := "مرغ فاسد شده"
 	updated, err := store.SaveReason(ctx, reason.ID, models.ReasonInput{
 		Slug:    &slug,
-		NameFa:  "مرغ تاریخ گذشته",
-		NameEn:  updatedName,
+		NameFa:  updatedName,
 		Type:    "waste",
 		IsOther: false,
 	})
 	if err != nil {
 		t.Fatalf("update reason: %v", err)
 	}
-	if updated.NameEn != updatedName {
-		t.Fatalf("expected updated name %q, got %q", updatedName, updated.NameEn)
+	if updated.NameFa != updatedName || updated.NameEn != updatedName {
+		t.Fatalf("expected updated name %q, got %q", updatedName, updated.NameFa)
 	}
 
 	// Query reasons
@@ -264,7 +262,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 
 	// 4. Reasons HTTP CRUD
 	// Create Reason as Admin (catalog manage)
-	createReasonBody := []byte(`{"name_fa":"سوخته","name_en":"Burnt","type":"waste","is_other":false}`)
+	createReasonBody := []byte(`{"name_fa":"سوخته","type":"waste","is_other":false}`)
 	resCreateReason := request(http.MethodPost, "/api/v1/reasons", "admin-subject", createReasonBody)
 	if resCreateReason.StatusCode != fiber.StatusCreated {
 		t.Fatalf("admin POST /api/v1/reasons = %d, want 201", resCreateReason.StatusCode)
@@ -288,7 +286,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	_ = resStaffGetReasons.Body.Close()
 
 	// Update Reason
-	updateReasonBody := []byte(`{"name_fa":"بسیار سوخته","name_en":"Overly Burnt","type":"waste","is_other":false}`)
+	updateReasonBody := []byte(`{"name_fa":"بسیار سوخته","type":"waste","is_other":false}`)
 	resUpdateReason := request(http.MethodPut, fmt.Sprintf("/api/v1/reasons/%s", createdReason.ID), "admin-subject", updateReasonBody)
 	if resUpdateReason.StatusCode != fiber.StatusOK {
 		t.Fatalf("admin PUT /api/v1/reasons = %d, want 200", resUpdateReason.StatusCode)

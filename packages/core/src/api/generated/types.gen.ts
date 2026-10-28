@@ -183,13 +183,16 @@ export type CategoryInput = {
     parent_id?: string | null;
     slug: string;
     name_fa: string;
-    name_en: string;
     icon_slug?: string;
     sort_order?: number;
 };
 
 export type Category = CategoryInput & {
     id: string;
+    /**
+     * Read-only mirror of name_fa until multilingual names return
+     */
+    name_en: string;
     path: string;
     depth: number;
     active: boolean;
@@ -200,7 +203,6 @@ export type LocationInput = {
     parent_id?: string | null;
     code: string;
     name_fa: string;
-    name_en: string;
     type: string;
     zone_slug: string;
     class_slug: string;
@@ -210,6 +212,10 @@ export type LocationInput = {
 
 export type Location = LocationInput & {
     id: string;
+    /**
+     * Read-only mirror of name_fa until multilingual names return
+     */
+    name_en: string;
     path: string;
     is_active: boolean;
     depth: number;
@@ -221,7 +227,6 @@ export type ItemInput = {
     category_id: string;
     sku: string;
     name_fa: string;
-    name_en: string;
     unit: string;
     min_threshold: number;
     warn_threshold?: number | null;
@@ -233,6 +238,10 @@ export type ItemInput = {
 
 export type Item = ItemInput & {
     id: string;
+    /**
+     * Read-only mirror of name_fa until multilingual names return
+     */
+    name_en: string;
     category_slug: string;
     target_stock: number;
     is_active: boolean;
@@ -321,7 +330,6 @@ export type MovementBatch = {
 export type ReasonInput = {
     slug?: string | null;
     name_fa: string;
-    name_en: string;
     type: 'waste' | 'consume';
     is_other?: boolean;
 };
