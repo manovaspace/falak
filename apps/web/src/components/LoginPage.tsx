@@ -20,6 +20,7 @@ import {
   isDevQuickLoginEnabled,
 } from "../lib/dev-quick-login";
 import { useI18n } from "../lib/i18n";
+import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 
@@ -78,9 +79,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       <div className="login-decoration login-decoration--two" />
       <div className="login-panel">
         <div className="brand brand--login">
-          <span className="brand__mark">
-            <Icon name="box" />
-          </span>
+          <BrandMark className="size-12" />
           <span>{t("appName")}</span>
         </div>
 

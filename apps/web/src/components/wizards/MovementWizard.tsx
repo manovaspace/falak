@@ -320,7 +320,28 @@ export function MovementWizard({
                 onClick={() => toggleItem(item.id)}
               />
             ))}
-            {!availableItems.length && <EmptyState title={t("noResults")} />}
+            {!availableItems.length &&
+              (query ? (
+                <EmptyState
+                  title={t("noItemsFound")}
+                  description={t("noItemsFoundHint")}
+                />
+              ) : needsSource ? (
+                <EmptyState
+                  title={t("noStockInLocation")}
+                  description={t("noStockForOperation")}
+                  action={
+                    <Button variant="outline" size="sm" onClick={goBack}>
+                      {t("chooseAnotherLocation")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title={t("noItemsYet")}
+                  description={t("noItemsYetHint")}
+                />
+              ))}
           </div>
           {totalPages > 1 && (
             <EntityPagination

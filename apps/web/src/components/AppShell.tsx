@@ -16,6 +16,7 @@ import {
   type User,
 } from "../lib/store";
 import AlertsSheet from "./AlertsSheet";
+import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import MainNav, { type MainTab } from "./MainNav";
 import MenuSheet, {
@@ -161,9 +162,7 @@ export default function AppShell({
       <NavRail
         brand={
           <div className="flex items-center gap-3 px-1 py-1">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-xs">
-              <Icon name="box" />
-            </span>
+            <BrandMark className="size-9" />
             <div className="min-w-0">
               <span className="font-bold text-base tracking-tight text-sidebar-foreground block truncate">
                 {t("appName")}
@@ -343,11 +342,7 @@ export default function AppShell({
           variant="default"
           title={pageTitle}
           label={t("appName")}
-          brandMark={
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold md:hidden">
-              <Icon name="box" />
-            </span>
-          }
+          brandMark={<BrandMark className="size-8 md:hidden" />}
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
