@@ -4,6 +4,7 @@ import { primaryRole, sessionUser } from "./session-user";
 
 const base = {
   subject: "9f1c2d3e-aaaa-bbbb-cccc-1234567890ab",
+  displayName: "",
   permissions: [],
 };
 
@@ -31,5 +32,17 @@ describe("session user", () => {
     assert.equal(user?.role, "staff");
     assert.equal(user ? "pin" in user : true, false);
     assert.equal(user?.active, true);
+  });
+
+  it("shows the self-reported name, or the unnamed label until one is set", () => {
+    const named = sessionUser({
+      ...base,
+      displayName: "  Sara   Ahmadi ",
+      roles: ["staff"],
+    });
+    assert.deepEqual(named?.name, { fa: "Sara Ahmadi", en: "Sara Ahmadi" });
+    const unnamed = sessionUser({ ...base, roles: ["staff"] });
+    assert.equal(unnamed?.name.en, "Unnamed user");
+    assert.equal(unnamed?.name.fa.includes(base.subject.slice(0, 8)), false);
   });
 });

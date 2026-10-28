@@ -1108,14 +1108,20 @@
           },
           "file_size": {
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "id": {
             "format": "uuid",
             "type": "string"
           },
           "media_type": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notes": {
             "type": [
@@ -1124,7 +1130,11 @@
             ]
           },
           "original_filename": {
-            "type": "string"
+            "description": "Null when the receipt has no photo",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "purchase_at": {
             "format": "date-time",
@@ -1157,6 +1167,10 @@
               "null"
             ]
           },
+          "uploader_name": {
+            "description": "Current display name of the uploader; empty when unset",
+            "type": "string"
+          },
           "uploader_subject": {
             "type": "string"
           }
@@ -1173,6 +1187,7 @@
           "amount_minor_units",
           "purchase_at",
           "uploader_subject",
+          "uploader_name",
           "original_filename",
           "media_type",
           "file_size",
@@ -1292,6 +1307,10 @@
       },
       "RoleAssignment": {
         "properties": {
+          "display_name": {
+            "description": "Self-reported name; empty until the account sets one",
+            "type": "string"
+          },
           "first_seen_at": {
             "format": "date-time",
             "type": "string"
@@ -1391,6 +1410,9 @@
       },
       "Session": {
         "properties": {
+          "display_name": {
+            "type": "string"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -1610,6 +1632,70 @@
           }
         },
         "summary": "List known Fryto accounts, including signed-in accounts awaiting a role"
+      }
+    },
+    "/api/v1/admin/users/{subject}/display-name": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateAccountDisplayName",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "display_name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "display_name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "display_name"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Saved display name"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set the display name for another account. Admins cannot rename Admin or Developer accounts."
       }
     },
     "/api/v1/admin/users/{subject}/roles": {
@@ -1853,6 +1939,55 @@
         "summary": "Verify an Orbit Auth phone one-time code"
       }
     },
+    "/api/v1/auth/profile": {
+      "put": {
+        "operationId": "updateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "display_name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "display_name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "display_name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "display_name"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Saved display name"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set the display name for the signed-in account, including accounts awaiting a role"
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "refreshSession",
@@ -1888,6 +2023,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "display_name": {
+                      "description": "Self-reported name; empty until the account sets one",
+                      "type": "string"
+                    },
                     "permissions": {
                       "items": {
                         "type": "string"
@@ -3073,7 +3212,7 @@
                   },
                   "file": {
                     "JPEG": null,
-                    "description": "PDF",
+                    "description": "Optional photo. PDF",
                     "format": "binary",
                     "or PNG; default limit 10 MiB": null,
                     "type": "string"
@@ -3109,8 +3248,7 @@
                 },
                 "required": [
                   "category_id",
-                  "amount",
-                  "file"
+                  "amount"
                 ],
                 "type": "object"
               }

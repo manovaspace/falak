@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { Message, User } from "../lib/store";
 import Icon from "./Icon";
-import { Badge, EmptyState } from "./ui";
+import { Badge, EmptyState, TextField } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -28,21 +28,31 @@ function formatDate(date: string, locale: Locale) {
 
 export type ProfilePageProps = {
   user: User;
+  /** The account's own name as saved; empty until it is set. */
+  displayName: string;
   messages: Message[];
   onReadMessage: (messageId: string) => void;
+  onSaveName: (name: string) => Promise<void>;
   onBack?: () => void;
   onLogout: () => void;
 };
 
 export default function ProfilePage({
   user,
+  displayName,
   messages,
   onReadMessage,
+  onSaveName,
   onBack: _onBack,
   onLogout,
 }: ProfilePageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [openMessageId, setOpenMessageId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const nameSet = displayName.trim() !== "";
   const sortedMessages = [...messages].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
@@ -51,6 +61,30 @@ export default function ProfilePage({
   const toggleMessage = (message: Message) => {
     setOpenMessageId(openMessageId === message.id ? null : message.id);
     if (!message.read) onReadMessage(message.id);
+  };
+
+  const startEditingName = () => {
+    setNameDraft(displayName);
+    setNameError(null);
+    setEditingName(true);
+  };
+
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) {
+      setNameError(t("profileNameRequired"));
+      return;
+    }
+    setSavingName(true);
+    try {
+      await onSaveName(name);
+      setEditingName(false);
+    } catch {
+      setNameError(t("profileNameSaveFailed"));
+    } finally {
+      setSavingName(false);
+    }
   };
 
   return (
@@ -62,7 +96,63 @@ export default function ProfilePage({
         <dl className="profile-card__facts">
           <div>
             <dt>{t("name")}</dt>
-            <dd>{localized(user, locale)}</dd>
+            <dd>
+              {editingName ? (
+                <form onSubmit={saveName} className="grid gap-2">
+                  <TextField
+                    label={t("name")}
+                    value={nameDraft}
+                    autoComplete="name"
+                    maxLength={120}
+                    placeholder={t("profileNamePlaceholder")}
+                    error={nameError ?? undefined}
+                    onChange={(event) => {
+                      setNameDraft(event.target.value);
+                      setNameError(null);
+                    }}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      type="submit"
+                      disabled={savingName}
+                      aria-busy={savingName || undefined}
+                    >
+                      {t("save")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setEditingName(false)}
+                    >
+                      {t("cancel")}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={nameSet ? undefined : "text-muted-foreground"}
+                  >
+                    {nameSet
+                      ? localized(user, locale)
+                      : t("profileNameMissing")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-8 px-3 text-xs"
+                    onClick={startEditingName}
+                  >
+                    {t("edit")}
+                  </Button>
+                </span>
+              )}
+              {!editingName && (
+                <small className="mt-1 block text-xs text-muted-foreground">
+                  {t("profileNameHint")}
+                </small>
+              )}
+            </dd>
           </div>
           <div>
             <dt>{t("phone")}</dt>

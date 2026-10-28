@@ -4,6 +4,8 @@ export type SessionRole = "developer" | "admin" | "supervisor" | "staff";
 
 export type Session = {
   subject: string;
+  /** Self-reported name; empty until the account sets one. */
+  displayName: string;
   roles: SessionRole[];
   permissions: string[];
 };
@@ -68,12 +70,14 @@ async function readSession(token: string): Promise<Session> {
   if (!response.ok) throw new Error("session unavailable");
   const body = (await response.json()) as {
     subject?: string;
+    display_name?: string;
     roles?: string[];
     permissions?: string[];
   };
   if (!body.subject) throw new Error("session has no subject");
   return {
     subject: body.subject,
+    displayName: body.display_name ?? "",
     roles: (body.roles ?? []).filter((role): role is SessionRole =>
       (ROLES as readonly string[]).includes(role),
     ),
@@ -180,6 +184,27 @@ export const authenticatedRequest: AuthenticatedRequest = async (
   }
   return response;
 };
+
+/** Saves the signed-in account's name and keeps the session in step with it. */
+export async function updateDisplayName(name: string): Promise<void> {
+  const displayName = name.trim().replace(/\s+/g, " ");
+  const response = await authenticatedRequest("/auth/profile", {
+    method: "PUT",
+    body: JSON.stringify({ display_name: displayName }),
+  });
+  if (!response.ok) {
+    throw new AuthError(
+      "unavailable",
+      `profile update failed (${response.status})`,
+    );
+  }
+  if (state.status === "authenticated") {
+    setState({
+      status: "authenticated",
+      session: { ...state.session, displayName },
+    });
+  }
+}
 
 /** Test-only: resets module state between cases. */
 export function resetForTests() {

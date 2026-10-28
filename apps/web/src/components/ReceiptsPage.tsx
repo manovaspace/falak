@@ -17,6 +17,7 @@ import {
 } from "@manovaspace/ui";
 import { useCallback, useMemo, useState } from "react";
 import type { ReceiptsStatus } from "../lib/data/receipts";
+import { displayName } from "../lib/display-name";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
   RECEIPT_CATEGORIES,
@@ -104,10 +105,8 @@ export default function ReceiptsPage({
   }, []);
 
   const uploaderName = useCallback(
-    (receipt: Receipt) =>
-      store.users.find((u) => u.id === receipt.uploaderSubject)?.name[locale] ??
-      receipt.uploaderSubject.slice(0, 8),
-    [store.users, locale],
+    (receipt: Receipt) => displayName(receipt.uploaderName)[locale],
+    [locale],
   );
 
   // Filtered receipts
@@ -123,7 +122,8 @@ export default function ReceiptsPage({
         const q = searchQuery.trim().toLowerCase();
         const titleMatch = receipt.title?.toLowerCase().includes(q);
         const notesMatch = receipt.notes?.toLowerCase().includes(q);
-        const fileMatch = receipt.originalFilename.toLowerCase().includes(q);
+        const fileMatch =
+          receipt.originalFilename?.toLowerCase().includes(q) ?? false;
         const uploaderMatch = uploaderName(receipt).toLowerCase().includes(q);
         if (!titleMatch && !notesMatch && !fileMatch && !uploaderMatch) {
           return false;
@@ -482,18 +482,26 @@ export default function ReceiptsPage({
 
               {/* Receipt Image Display */}
               <div className="relative rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center max-h-72 min-h-32">
-                <ReceiptFile
-                  receipt={selectedReceipt}
-                  alt={t("receiptDetails")}
-                  className="max-h-72 w-auto object-contain"
-                  onOpen={() => setImageOpen(true)}
-                />
-                <ReceiptDownload
-                  receipt={selectedReceipt}
-                  className="absolute top-2 end-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg text-xs flex items-center gap-1 backdrop-blur-xs transition-colors"
-                >
-                  <span>{t("downloadImage")}</span>
-                </ReceiptDownload>
+                {selectedReceipt.mediaType ? (
+                  <>
+                    <ReceiptFile
+                      receipt={selectedReceipt}
+                      alt={t("receiptDetails")}
+                      className="max-h-72 w-auto object-contain"
+                      onOpen={() => setImageOpen(true)}
+                    />
+                    <ReceiptDownload
+                      receipt={selectedReceipt}
+                      className="absolute top-2 end-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg text-xs flex items-center gap-1 backdrop-blur-xs transition-colors"
+                    >
+                      <span>{t("downloadImage")}</span>
+                    </ReceiptDownload>
+                  </>
+                ) : (
+                  <span className="p-6 text-xs text-muted-foreground">
+                    {t("receiptNoPhoto")}
+                  </span>
+                )}
               </div>
 
               {/* Amount Highlight */}
@@ -542,11 +550,13 @@ export default function ReceiptsPage({
                     {locale === "fa" ? "حجم فایل" : "File size"}
                   </span>
                   <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
-                    {formatFileSize(
-                      selectedReceipt.fileSize,
-                      locale,
-                      localizeDigits,
-                    )}
+                    {selectedReceipt.fileSize === undefined
+                      ? "—"
+                      : formatFileSize(
+                          selectedReceipt.fileSize,
+                          locale,
+                          localizeDigits,
+                        )}
                   </span>
                 </div>
               </div>
@@ -586,7 +596,7 @@ export default function ReceiptsPage({
                 </Button>
               </div>
 
-              {selectedReceipt.mediaType.startsWith("image/") && (
+              {selectedReceipt.mediaType?.startsWith("image/") && (
                 <ReceiptLightbox
                   receipt={selectedReceipt}
                   open={imageOpen}

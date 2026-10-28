@@ -25,6 +25,7 @@ import {
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
+import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { SearchableSelect } from "../SearchableSelect";
 import { EmptyState, IconButton, SearchField, TextField } from "../ui";
 import {
@@ -588,11 +589,12 @@ export function MovementWizard({
           <Button
             className="button--wide"
             disabled={current !== "review" && !canContinue}
-            loading={submitState.pending}
+            aria-busy={submitState.pending || undefined}
             onClick={() =>
               current === "review" ? submit() : setStep(step + 1)
             }
           >
+            {submitState.pending && <LoadingSpinner size="sm" tone="inverse" />}
             {current === "review" ? t("submit") : t("continue")}
           </Button>
         </WizardFooter>

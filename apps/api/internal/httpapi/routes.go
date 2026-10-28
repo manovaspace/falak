@@ -53,6 +53,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	repository := identity.Repository{DB: dependencies.DB, Evaluator: dependencies.Authenticator.Evaluator}
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
+	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
 
 	inventory.NewHandler(inventory.NewStoreFromDB(dependencies.DB)).RegisterRoutes(app, dependencies.Authenticator)
 	receipts.Handler{

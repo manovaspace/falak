@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -41,6 +42,22 @@ func (r Repository) Roles(ctx context.Context, subject string) ([]authorization.
 // access to users who have signed in but do not yet have a Fryto role.
 func (r Repository) TouchSubject(ctx context.Context, subject string) error {
 	_, err := r.DB.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()`, subject)
+	return err
+}
+
+// DisplayName returns the self-reported name for a subject, or "" when unset.
+func (r Repository) DisplayName(ctx context.Context, subject string) (string, error) {
+	var name string
+	err := r.DB.QueryRowContext(ctx, `SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+// SetDisplayName stores the subject's name. Callers pass a trimmed, non-empty value.
+func (r Repository) SetDisplayName(ctx context.Context, subject, name string) error {
+	_, err := r.DB.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, subject, name)
 	return err
 }
 

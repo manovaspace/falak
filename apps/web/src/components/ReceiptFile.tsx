@@ -18,7 +18,7 @@ export function ReceiptFile({
   className?: string;
   onOpen?: () => void;
 }) {
-  const isImage = receipt.mediaType.startsWith("image/");
+  const isImage = receipt.mediaType?.startsWith("image/") ?? false;
   const { url, loading } = useReceiptFile(receipt.id, isImage);
   if (isImage && loading) {
     return <Skeleton className="fryto-skeleton size-full rounded-none" />;
@@ -55,7 +55,11 @@ export function ReceiptDownload({
   className?: string;
   children: React.ReactNode;
 }) {
-  const { url, failed } = useReceiptFile(receipt.id);
+  const { url, failed } = useReceiptFile(
+    receipt.id,
+    receipt.originalFilename !== undefined,
+  );
+  if (receipt.originalFilename === undefined) return null;
   if (!url && failed) return null;
   if (!url) {
     return (

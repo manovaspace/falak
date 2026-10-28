@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
+import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { SearchField } from "../ui";
 import {
   formatNumber,
@@ -203,7 +204,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
           <Button
             className="button--wide"
             disabled={!validActual}
-            loading={submitState.pending}
+            aria-busy={submitState.pending || undefined}
             onClick={async () => {
               const ok = await submitState.run(() =>
                 onSubmit(item, location, Number(actual)),
@@ -211,6 +212,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               if (ok) setComplete(true);
             }}
           >
+            {submitState.pending && <LoadingSpinner size="sm" tone="inverse" />}
             {t("submit")}
           </Button>
         </WizardFooter>

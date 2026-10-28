@@ -11,6 +11,7 @@ import type {
   LocationInput,
   StockMovement,
 } from "@fryto/ops-core/api/generated";
+import { displayName } from "../display-name";
 import type {
   ActionType,
   Item,
@@ -215,10 +216,9 @@ export function operatorsFromMovements(
   for (const movement of movements) {
     if (knownIds.has(movement.operator_id) || added.has(movement.operator_id))
       continue;
-    const name = movement.operator_name || movement.operator_id.slice(0, 8);
     added.set(movement.operator_id, {
       id: movement.operator_id,
-      name: { fa: name, en: name },
+      name: displayName(movement.operator_name),
       phone: "",
       role: "staff",
       active: true,
@@ -313,9 +313,10 @@ export function receiptToUi(receipt: ApiReceipt): Receipt {
     notes: receipt.notes ?? undefined,
     purchaseAt: receipt.purchase_at,
     uploaderSubject: receipt.uploader_subject,
-    originalFilename: receipt.original_filename,
-    mediaType: receipt.media_type,
-    fileSize: receipt.file_size,
+    uploaderName: receipt.uploader_name,
+    originalFilename: receipt.original_filename ?? undefined,
+    mediaType: receipt.media_type ?? undefined,
+    fileSize: receipt.file_size ?? undefined,
     createdAt: receipt.created_at,
   };
 }
@@ -327,8 +328,8 @@ export function receiptDraftToBody(
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),
-    file: draft.file,
     purchase_at: draft.purchaseAt,
+    ...(draft.file ? { file: draft.file } : {}),
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
     ...(draft.quantity !== undefined && draft.quantityUnit

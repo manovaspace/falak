@@ -17,6 +17,7 @@ import type {
   ListLocationsData,
   ListMovementsData,
   ListReceiptsData,
+  ListRoleAssignmentsData,
   Location,
   LocationInput,
   MovementBatch,
@@ -25,6 +26,7 @@ import type {
   MovementSummary,
   Receipt,
   ReceiptPage,
+  RoleAssignmentPage,
   StockMovement,
   ThresholdInput,
 } from "./generated";
@@ -43,10 +45,12 @@ import {
   listLocations,
   listMovements,
   listReceipts,
+  listRoleAssignments,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
   setLocationActive,
+  updateAccountDisplayName,
   updateCategory,
   updateItem,
   updateLocation,
@@ -309,6 +313,27 @@ export class OpsApiClient {
     query: NonNullable<ListReceiptsData["query"]>,
   ): Promise<ReceiptPage> {
     return this.read(listReceipts({ client: this.sdkClient, query }));
+  }
+
+  /** Accounts known to Fryto, including signed-in accounts awaiting a role. Admin only. */
+  listRoleAssignments(
+    query: NonNullable<ListRoleAssignmentsData["query"]>,
+  ): Promise<RoleAssignmentPage> {
+    return this.read(listRoleAssignments({ client: this.sdkClient, query }));
+  }
+
+  /** Names another account. Admin only; admins cannot rename Admin or Developer accounts. */
+  updateAccountDisplayName(
+    subject: string,
+    displayName: string,
+  ): Promise<{ subject: string; display_name: string }> {
+    return this.read(
+      updateAccountDisplayName({
+        client: this.sdkClient,
+        path: { subject },
+        body: { display_name: displayName },
+      }),
+    );
   }
 
   /** Uploads the receipt file and metadata as one multipart request. */

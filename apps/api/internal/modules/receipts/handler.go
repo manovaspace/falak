@@ -49,9 +49,10 @@ type Receipt struct {
 	Notes            *string   `json:"notes,omitempty"`
 	PurchaseAt       time.Time `json:"purchase_at"`
 	UploaderSubject  string    `json:"uploader_subject"`
-	OriginalFilename string    `json:"original_filename"`
-	MediaType        string    `json:"media_type"`
-	FileSize         int64     `json:"file_size"`
+	UploaderName     string    `json:"uploader_name"`
+	OriginalFilename *string   `json:"original_filename"`
+	MediaType        *string   `json:"media_type"`
+	FileSize         *int64    `json:"file_size"`
 	CreatedAt        time.Time `json:"created_at"`
 }
 
@@ -92,33 +93,44 @@ func (h Handler) categories(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
-func (h Handler) create(c *fiber.Ctx) error {
-	fileHeader, err := c.FormFile("file")
-	if err != nil {
-		return fiber.NewError(400, "receipt file is required")
+// readReceiptFile reads the optional photo. A missing or unreadable form file
+// means the receipt is recorded without one; malformed fields fail the checks
+// in create.
+func (h Handler) readReceiptFile(c *fiber.Ctx) (filename, mediaType string, contents []byte, err error) {
+	fileHeader, formErr := c.FormFile("file")
+	if formErr != nil || fileHeader == nil {
+		return "", "", nil, nil
 	}
 	maxUpload := h.MaxUpload
 	if maxUpload <= 0 {
 		maxUpload = defaultMaxUpload
 	}
 	if fileHeader.Size <= 0 || fileHeader.Size > maxUpload {
-		return fiber.NewError(413, "receipt file exceeds the configured size limit")
+		return "", "", nil, fiber.NewError(413, "receipt file exceeds the configured size limit")
 	}
 	file, err := fileHeader.Open()
 	if err != nil {
-		return fiber.NewError(400, "unable to read receipt file")
+		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
 	}
 	defer file.Close()
-	contents, err := io.ReadAll(io.LimitReader(file, maxUpload+1))
+	contents, err = io.ReadAll(io.LimitReader(file, maxUpload+1))
 	if err != nil {
-		return fiber.NewError(400, "unable to read receipt file")
+		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
 	}
 	if int64(len(contents)) > maxUpload {
-		return fiber.NewError(413, "receipt file exceeds the configured size limit")
+		return "", "", nil, fiber.NewError(413, "receipt file exceeds the configured size limit")
 	}
-	mediaType := http.DetectContentType(contents[:min(512, len(contents))])
+	mediaType = http.DetectContentType(contents[:min(512, len(contents))])
 	if mediaType != "application/pdf" && mediaType != "image/jpeg" && mediaType != "image/png" {
-		return fiber.NewError(415, "receipt must be a PDF, JPEG, or PNG")
+		return "", "", nil, fiber.NewError(415, "receipt must be a PDF, JPEG, or PNG")
+	}
+	return fileHeader.Filename, mediaType, contents, nil
+}
+
+func (h Handler) create(c *fiber.Ctx) error {
+	filename, mediaType, contents, err := h.readReceiptFile(c)
+	if err != nil {
+		return err
 	}
 	categoryID, err := uuid.Parse(strings.TrimSpace(c.FormValue("category_id")))
 	if err != nil {
@@ -161,7 +173,7 @@ func (h Handler) create(c *fiber.Ctx) error {
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
-		OriginalFilename: fileHeader.Filename, MediaType: mediaType, Contents: contents,
+		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
 	})
 	if err != nil {
 		switch err {
@@ -178,12 +190,12 @@ func (h Handler) create(c *fiber.Ctx) error {
 	return c.Status(201).JSON(created)
 }
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject`
 
-func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, string, error) {
+func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {
 	var item Receipt
-	var objectKey string
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey)
+	var objectKey *string
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
 }
@@ -290,17 +302,17 @@ func (h Handler) get(c *fiber.Ctx) error {
 	return c.JSON(item)
 }
 
-func (h Handler) find(c *fiber.Ctx) (Receipt, string, error) {
+func (h Handler) find(c *fiber.Ctx) (Receipt, *string, error) {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return Receipt{}, "", fiber.NewError(400, "invalid receipt ID")
+		return Receipt{}, nil, fiber.NewError(400, "invalid receipt ID")
 	}
 	item, key, err := scanReceipt(h.DB.QueryRowContext(c.UserContext(), receiptSelect+` WHERE r.id=$1`, id))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Receipt{}, "", fiber.NewError(404, "receipt not found")
+			return Receipt{}, nil, fiber.NewError(404, "receipt not found")
 		}
-		return Receipt{}, "", fiber.NewError(500, "unable to load receipt")
+		return Receipt{}, nil, fiber.NewError(500, "unable to load receipt")
 	}
 	return item, key, nil
 }
@@ -310,17 +322,20 @@ func (h Handler) download(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if key == nil {
+		return fiber.NewError(404, "receipt has no file")
+	}
 	if h.Storage == nil {
 		return fiber.NewError(503, "receipt storage is unavailable")
 	}
-	file, err := h.Storage.Get(c.UserContext(), key)
+	file, err := h.Storage.Get(c.UserContext(), *key)
 	if err != nil {
 		return fiber.NewError(503, "receipt file storage is unavailable")
 	}
 	// fasthttp owns and closes this ReadCloser after transmission.
-	c.Set(fiber.HeaderContentType, item.MediaType)
+	c.Set(fiber.HeaderContentType, *item.MediaType)
 	c.Set("X-Content-Type-Options", "nosniff")
-	c.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": item.OriginalFilename}))
+	c.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": *item.OriginalFilename}))
 	return c.SendStream(observability.Stream(c.UserContext(), file))
 }
 
@@ -419,7 +434,7 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,r.original_filename FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,'') FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return fiber.NewError(500, "unable to export receipts")
 	}

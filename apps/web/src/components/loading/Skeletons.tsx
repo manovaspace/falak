@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton, TableCell, TableRow } from "@manovaspace/ui";
+import Icon from "../Icon";
 import { useLoadingLabel } from "./LoadingSpinner";
 
 /**
@@ -55,7 +56,26 @@ export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-/** Page placeholder: header, toolbar and a stack of rows. Used by route and boot states. */
+/** One home-screen activity row with the same wrapper, icon and chevron as ActivityRow. */
+export function ActivityRowSkeleton() {
+  return (
+    <div className="activity-row" aria-hidden="true">
+      <span className="activity-row__icon">
+        <Skeleton className="fryto-skeleton size-full rounded-xl" />
+      </span>
+      <span className="activity-row__copy">
+        <Skeleton className="fryto-skeleton h-4 w-2/5 rounded" />
+        <Skeleton className="fryto-skeleton h-3 w-3/5 rounded" />
+      </span>
+      <Icon name="chevron" className="activity-row__arrow" />
+    </div>
+  );
+}
+
+/**
+ * List page placeholder: header, the ListToolbar row (sort · search · filter)
+ * and mobile-sized rows. Used by route and boot states.
+ */
 export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
@@ -70,17 +90,20 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
         </div>
         <Skeleton className="fryto-skeleton h-9 w-24 rounded-lg" />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Skeleton className="fryto-skeleton h-8 w-32 rounded-lg" />
-        <Skeleton className="fryto-skeleton h-8 w-32 rounded-lg" />
-        <Skeleton className="fryto-skeleton h-8 w-44 rounded-lg" />
+      <div className="flex items-center gap-2" aria-hidden="true">
+        <Skeleton className="fryto-skeleton size-11 shrink-0 rounded-xl" />
+        <Skeleton className="fryto-skeleton h-11 min-w-0 flex-1 rounded-xl" />
+        <Skeleton className="fryto-skeleton size-11 shrink-0 rounded-xl" />
       </div>
-      <div className="space-y-2 pt-2">
+      <div className="pt-2" aria-hidden="true">
         {Array.from({ length: rows }, (_, row) => (
-          <Skeleton
-            key={row}
-            className="fryto-skeleton h-14 w-full rounded-xl"
-          />
+          <div key={row} className="flex items-center gap-3 p-3.5">
+            <Skeleton className="fryto-skeleton size-12 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="fryto-skeleton h-3.5 w-3/5 rounded" />
+              <Skeleton className="fryto-skeleton h-3 w-2/5 rounded" />
+            </div>
+          </div>
         ))}
       </div>
     </div>
