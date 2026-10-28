@@ -428,7 +428,7 @@ export default function CatalogEntryDialog({
           )}
         </div>
         <div className="dialog__actions">
-          <Button type="submit" disabled={!canSave || saving}>
+          <Button type="submit" disabled={!canSave} loading={saving}>
             {t("save")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>

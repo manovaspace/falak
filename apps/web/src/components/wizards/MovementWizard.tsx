@@ -638,9 +638,8 @@ export function MovementWizard({
           <SubmitError message={submitState.error} />
           <Button
             className="button--wide"
-            disabled={
-              (current !== "review" && !canContinue) || submitState.pending
-            }
+            disabled={current !== "review" && !canContinue}
+            loading={submitState.pending}
             onClick={() =>
               current === "review" ? submit() : setStep(step + 1)
             }

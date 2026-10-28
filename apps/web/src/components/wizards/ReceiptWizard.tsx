@@ -19,6 +19,7 @@ import {
 } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
+import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { PriceInput } from "../PriceInput";
 import {
   SubmitError,
@@ -710,8 +711,12 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
             <Button
               className="button--wide"
               disabled={!canSubmitStep2 || submitState.pending}
+              aria-busy={submitState.pending || undefined}
               onClick={() => handleSubmit()}
             >
+              {submitState.pending && (
+                <LoadingSpinner size="sm" tone="inverse" />
+              )}
               {t("submit")}
             </Button>
           )}

@@ -3042,3 +3042,35 @@ body.dialog-open {
   height: 0.75rem !important;
   stroke-width: 2.5 !important;
 }
+
+/*
+ * Loading skeletons: a soft light sweep over the muted surface. Unlayered so it
+ * overrides the pulse and background utilities from @manovaspace/ui's Skeleton.
+ */
+.fryto-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 25%,
+    var(--card) 50%,
+    var(--muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: fryto-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes fryto-skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fryto-skeleton {
+    animation: none;
+    background: var(--muted);
+  }
+}

@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 import { Suspense, use } from "react";
 import CatalogPage, { CATALOG_KINDS } from "../../../../components/CatalogPage";
+import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
 import { type CatalogKind, useStore } from "../../../../lib/store";
 
 export default function CatalogKindRoute({
@@ -14,7 +15,7 @@ export default function CatalogKindRoute({
   const { store, saveCatalogEntry, setCatalogEntryActive } = useStore();
   if (!CATALOG_KINDS.includes(kind as CatalogKind)) notFound();
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ListPageSkeleton />}>
       <CatalogPage
         kind={kind as CatalogKind}
         store={store}

@@ -15,6 +15,7 @@ import type React from "react";
 import { type FormEvent, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
 
 export type LoginResult = "ok" | "invalid" | "invalid-phone" | "unavailable";
 
@@ -105,8 +106,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 type="submit"
                 variant="default"
                 disabled={submitting || !phone || !password}
+                aria-busy={submitting || undefined}
                 className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11 text-primary-foreground"
               >
+                {submitting && (
+                  <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+                )}
                 {t("login")}
               </Button>
             </form>
