@@ -15,6 +15,7 @@ describe("MenuSheet navigation items", () => {
       "reports",
       "catalog",
       "team",
+      "people",
       "settings",
     ]);
 
@@ -53,7 +54,7 @@ describe("MenuSheet navigation items", () => {
     const devEntries = getMenuEntries("developer");
     assert.deepEqual(
       devEntries.map((e) => e.target),
-      ["profile", "reports", "catalog", "team", "settings"],
+      ["profile", "reports", "catalog", "team", "people", "settings"],
     );
   });
 });

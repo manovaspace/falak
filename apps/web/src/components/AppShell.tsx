@@ -35,7 +35,8 @@ export type Page =
   | "profile"
   | "catalog"
   | "team"
-  | "reports";
+  | "reports"
+  | "people";
 
 export type AppShellProps = {
   page?: Page;
@@ -63,6 +64,7 @@ function getPageFromPath(pathname: string | null): Page | null {
   if (pathname.startsWith("/catalog")) return "catalog";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/team")) return "team";
+  if (pathname.startsWith("/people")) return "people";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/profile")) return "profile";
   return null;
@@ -127,7 +129,9 @@ export default function AppShell({
                       ? t("settings")
                       : activePage === "profile"
                         ? t("profile")
-                        : t("appName");
+                        : activePage === "people"
+                          ? t("peopleTitle")
+                          : t("appName");
 
   const navButtonClass = (active: boolean) =>
     [
@@ -322,6 +326,14 @@ export default function AppShell({
               >
                 <Icon name="users" />
                 <span>{t("team")}</span>
+              </Link>
+              <Link
+                href="/people"
+                onClick={handleNavClick("people")}
+                className={navButtonClass(activePage === "people")}
+              >
+                <Icon name="users" />
+                <span>{t("peopleTitle")}</span>
               </Link>
             </>
           )}

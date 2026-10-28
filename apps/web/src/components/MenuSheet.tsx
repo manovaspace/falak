@@ -12,6 +12,7 @@ export type MenuTarget =
   | "reports"
   | "catalog"
   | "team"
+  | "people"
   | "settings";
 
 export type CatalogSection = "items" | "locations" | "categories" | "reasons";
@@ -26,7 +27,13 @@ export const CATALOG_SECTIONS: readonly CatalogSection[] = [
 export type MenuItemEntry = {
   target: MenuTarget;
   icon: IconName;
-  labelKey: "profile" | "reports" | "catalog" | "team" | "settings";
+  labelKey:
+    | "profile"
+    | "reports"
+    | "catalog"
+    | "team"
+    | "peopleTitle"
+    | "settings";
   // A group has no page of its own: it only expands to its sections.
   sections?: readonly CatalogSection[];
 };
@@ -56,6 +63,11 @@ export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
             target: "team" as const,
             icon: "users" as const,
             labelKey: "team" as const,
+          },
+          {
+            target: "people" as const,
+            icon: "users" as const,
+            labelKey: "peopleTitle" as const,
           },
         ]
       : []),
