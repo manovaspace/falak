@@ -441,6 +441,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MovementPage" }
+  /api/v1/movements/summary:
+    get:
+      operationId: getMovementSummary
+      summary: Count inventory operations per time bucket
+      description: >-
+        Counts whole operations (one workflow batch counts once, a transfer counts once) per kind
+        and bucket, so reports stay exact however long the ledger grows. Buckets follow the wall
+        clock of the requested timezone, which defaults to Asia/Tehran, and empty buckets are
+        omitted. from and to are required with the same rules as the movement list. The day
+        interval allows up to 366 days and the 3h interval up to 31 days. Visibility follows the
+        movement list: staff see only their own operations.
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: interval
+          in: query
+          description: Bucket width; defaults to day.
+          schema: { type: string, enum: [day, 3h], default: day }
+        - name: timezone
+          in: query
+          description: IANA timezone the buckets are cut in; defaults to Asia/Tehran.
+          schema: { type: string, maxLength: 64, default: Asia/Tehran }
+        - $ref: "#/components/parameters/OperatorId"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Operation counts per bucket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementSummary" }
   /api/v1/dashboard-summary:
     get:
       operationId: getDashboardSummary
@@ -842,6 +872,25 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/InventoryBalance" } }
+    MovementSummary:
+      type: object
+      required: [interval, timezone, buckets]
+      properties:
+        interval: { type: string, enum: [day, 3h] }
+        timezone: { type: string }
+        buckets:
+          type: array
+          items: { $ref: "#/components/schemas/MovementSummaryBucket" }
+    MovementSummaryBucket:
+      type: object
+      required: [start, intake, transfer, usage, waste, adjust]
+      properties:
+        start: { type: string, format: date-time, description: Instant the bucket begins. }
+        intake: { type: integer }
+        transfer: { type: integer }
+        usage: { type: integer }
+        waste: { type: integer }
+        adjust: { type: integer }
     MovementPage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }

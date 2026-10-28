@@ -50,6 +50,7 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 
 	api.Get("/balances", balanceRead, h.GetBalances)
 	api.Get("/movements", movementsRead, h.GetMovements)
+	api.Get("/movements/summary", movementsRead, h.GetMovementSummary)
 	api.Get("/dashboard-summary", read, h.GetDashboardSummary)
 	api.Post("/movements/batches", write, h.CreateMovementBatch)
 
@@ -214,6 +215,19 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 		return fiber.NewError(400, "from must be before to")
 	}
 
+	operatorID := movementOperatorScope(c)
+
+	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(items)
+}
+
+// movementOperatorScope applies the ledger visibility rules: admins and
+// developers may filter by any operator, supervisors default to themselves,
+// and everyone else only ever sees their own movements.
+func movementOperatorScope(c *fiber.Ctx) string {
 	subject := identity.Subject(c)
 	operatorID := strings.TrimSpace(c.Query("operator_id"))
 
@@ -229,23 +243,69 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 		}
 	}
 
-	if isAdminOrDeveloper {
-		// Admin/Developer: default to all (allow query param filter)
-	} else if isSupervisor {
-		// Supervisor: if filter.OperatorID is empty, default to claims.Subject, but allow query param filter
-		if operatorID == "" {
-			operatorID = subject
-		}
-	} else {
-		// Caller has only PermMovementsReadOwn (Staff): force filter.OperatorID = claims.Subject
-		operatorID = subject
+	switch {
+	case isAdminOrDeveloper:
+		return operatorID
+	case isSupervisor && operatorID == "":
+		return subject
+	case isSupervisor:
+		return operatorID
+	default:
+		return subject
 	}
+}
 
-	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+// Report ranges stay bounded so one request cannot scan the whole ledger.
+const (
+	maxSummaryDays      = 366
+	maxSummaryHourlyDay = 31
+)
+
+func (h *Handler) GetMovementSummary(c *fiber.Ctx) error {
+	from, err := queryTime(c, "from", false)
+	if err != nil {
+		return err
+	}
+	to, err := queryTime(c, "to", true)
+	if err != nil {
+		return err
+	}
+	if from == nil || to == nil {
+		return fiber.NewError(400, "from and to are required")
+	}
+	if !from.Before(*to) {
+		return fiber.NewError(400, "from must be before to")
+	}
+	interval := strings.TrimSpace(c.Query("interval"))
+	maxDays := maxSummaryDays
+	switch interval {
+	case "", summaryIntervalDay:
+		interval = summaryIntervalDay
+	case summaryIntervalHours:
+		maxDays = maxSummaryHourlyDay
+	default:
+		return fiber.NewError(400, "interval must be day or 3h")
+	}
+	if to.Sub(*from) > time.Duration(maxDays)*24*time.Hour {
+		return fiber.NewError(400, fmt.Sprintf("range for interval %s is at most %d days", interval, maxDays))
+	}
+	timezone := strings.TrimSpace(c.Query("timezone"))
+	if timezone == "" {
+		timezone = "Asia/Tehran"
+	}
+	if len(timezone) > 64 || timezone == "Local" {
+		return fiber.NewError(400, "timezone must be an IANA timezone name")
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return fiber.NewError(400, "timezone must be an IANA timezone name")
+	}
+	summary, err := h.store.GetMovementSummary(c.UserContext(), MovementSummaryFilters{
+		From: *from, To: *to, Interval: interval, Timezone: timezone, OperatorID: movementOperatorScope(c),
+	})
 	if err != nil {
 		return inventoryError(err)
 	}
-	return c.JSON(items)
+	return c.JSON(summary)
 }
 
 const (

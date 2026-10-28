@@ -909,6 +909,65 @@
           }
         ]
       },
+      "MovementSummary": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/MovementSummaryBucket"
+            },
+            "type": "array"
+          },
+          "interval": {
+            "enum": [
+              "day",
+              "3h"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "interval",
+          "timezone",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "MovementSummaryBucket": {
+        "properties": {
+          "adjust": {
+            "type": "integer"
+          },
+          "intake": {
+            "type": "integer"
+          },
+          "start": {
+            "description": "Instant the bucket begins.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "transfer": {
+            "type": "integer"
+          },
+          "usage": {
+            "type": "integer"
+          },
+          "waste": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "intake",
+          "transfer",
+          "usage",
+          "waste",
+          "adjust"
+        ],
+        "type": "object"
+      },
       "PageBase": {
         "properties": {
           "page": {
@@ -2690,6 +2749,62 @@
           }
         },
         "summary": "Record one atomic inventory workflow (requires inventory.write)"
+      }
+    },
+    "/api/v1/movements/summary": {
+      "get": {
+        "description": "Counts whole operations (one workflow batch counts once, a transfer counts once) per kind and bucket, so reports stay exact however long the ledger grows. Buckets follow the wall clock of the requested timezone, which defaults to Asia/Tehran, and empty buckets are omitted. from and to are required with the same rules as the movement list. The day interval allows up to 366 days and the 3h interval up to 31 days. Visibility follows the movement list: staff see only their own operations.",
+        "operationId": "getMovementSummary",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "description": "Bucket width; defaults to day.",
+            "in": "query",
+            "name": "interval",
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "3h"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "IANA timezone the buckets are cut in; defaults to Asia/Tehran.",
+            "in": "query",
+            "name": "timezone",
+            "schema": {
+              "default": "Asia/Tehran",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OperatorId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementSummary"
+                }
+              }
+            },
+            "description": "Operation counts per bucket."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Count inventory operations per time bucket"
       }
     },
     "/api/v1/reasons": {

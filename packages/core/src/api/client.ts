@@ -14,6 +14,7 @@ import type {
   ListItemLocationSettingsData,
   ListItemsData,
   ListLocationsData,
+  GetMovementSummaryData,
   ListMovementsData,
   ListReceiptsData,
   Location,
@@ -21,6 +22,7 @@ import type {
   MovementBatch,
   MovementBatchInput,
   MovementPage,
+  MovementSummary,
   Receipt,
   ReceiptPage,
   StockMovement,
@@ -33,6 +35,7 @@ import {
   createMovementBatch,
   createReceipt,
   getDashboardSummary,
+  getMovementSummary,
   listCategories,
   listInventoryBalances,
   listItemLocationSettings,
@@ -192,6 +195,12 @@ export class OpsApiClient {
     query: NonNullable<ListMovementsData["query"]>,
   ): Promise<MovementPage> {
     return this.read(listMovements({ client: this.sdkClient, query }));
+  }
+
+  getMovementSummary(
+    query: GetMovementSummaryData["query"],
+  ): Promise<MovementSummary> {
+    return this.read(getMovementSummary({ client: this.sdkClient, query }));
   }
 
   listBalances(
