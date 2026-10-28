@@ -37,7 +37,7 @@ func TestDemoCatalogIsConsistent(t *testing.T) {
 		default:
 			t.Errorf("%s: storage %q is not ambient, fridge or icebox", item.sku, item.storage)
 		}
-		if item.nameFA == "" || item.nameEN == "" {
+		if item.nameFA == "" {
 			t.Errorf("%s: names are required in both languages", item.sku)
 		}
 		if item.min < 0 || item.min > item.warn || item.warn > item.target {

@@ -27,27 +27,27 @@ const demoBatchLimit = 100
 // creates (REST-MAIN, COLD-ROOM, FREEZER-1 and FRZ-1-SHELF-B). A parent code must
 // appear before its children. An empty capability accepts any storage requirement.
 type demoLocation struct {
-	code, parent, nameFA, nameEN, typ, capability string
+	code, parent, nameFA, typ, capability string
 }
 
 var demoLocations = []demoLocation{
-	{"WH-CENTRAL", "", "انبار مرکزی", "Central Warehouse", "STORE", ""},
-	{"WH-CHILL", "WH-CENTRAL", "سردخانه انبار مرکزی", "Warehouse Chiller", "STORAGE", "fridge"},
-	{"WH-FRZ", "WH-CENTRAL", "فریزر انبار مرکزی", "Warehouse Freezer", "STORAGE", "icebox"},
-	{"WH-DRY", "WH-CENTRAL", "انبار خشک مرکزی", "Warehouse Dry Store", "STORAGE", "ambient"},
-	{"BRANCH-2", "", "شعبه ۲", "Branch 2", "STORE", ""},
-	{"BR2-CHILL", "BRANCH-2", "سردخانه شعبه ۲", "Branch 2 Chiller", "STORAGE", "fridge"},
-	{"BR2-DRY", "BRANCH-2", "انبار خشک شعبه ۲", "Branch 2 Dry Store", "STORAGE", "ambient"},
-	{"DRY-STORE", "REST-MAIN", "انبار خشک رستوران", "Restaurant Dry Store", "STORAGE", "ambient"},
-	{"BEV-STORE", "REST-MAIN", "انبار نوشیدنی", "Beverage Store", "STORAGE", "ambient"},
-	{"PKG-STORE", "REST-MAIN", "انبار بسته‌بندی و ملزومات", "Packaging & Supplies Store", "STORAGE", "ambient"},
-	{"CHEM-STORE", "REST-MAIN", "انبار مواد شوینده", "Cleaning Chemical Store", "STORAGE", "ambient"},
-	{"LINE-FRY", "REST-MAIN", "یخچال خط سرخ‌کن", "Fryer Line Fridge", "STORAGE", "fridge"},
+	{"WH-CENTRAL", "", "انبار مرکزی", "STORE", ""},
+	{"WH-CHILL", "WH-CENTRAL", "سردخانه انبار مرکزی", "STORAGE", "fridge"},
+	{"WH-FRZ", "WH-CENTRAL", "فریزر انبار مرکزی", "STORAGE", "icebox"},
+	{"WH-DRY", "WH-CENTRAL", "انبار خشک مرکزی", "STORAGE", "ambient"},
+	{"BRANCH-2", "", "شعبه ۲", "STORE", ""},
+	{"BR2-CHILL", "BRANCH-2", "سردخانه شعبه ۲", "STORAGE", "fridge"},
+	{"BR2-DRY", "BRANCH-2", "انبار خشک شعبه ۲", "STORAGE", "ambient"},
+	{"DRY-STORE", "REST-MAIN", "انبار خشک رستوران", "STORAGE", "ambient"},
+	{"BEV-STORE", "REST-MAIN", "انبار نوشیدنی", "STORAGE", "ambient"},
+	{"PKG-STORE", "REST-MAIN", "انبار بسته‌بندی و ملزومات", "STORAGE", "ambient"},
+	{"CHEM-STORE", "REST-MAIN", "انبار مواد شوینده", "STORAGE", "ambient"},
+	{"LINE-FRY", "REST-MAIN", "یخچال خط سرخ‌کن", "STORAGE", "fridge"},
 }
 
 type demoReason struct {
-	slug, typ, nameFA, nameEN string
-	isOther                   bool
+	slug, typ, nameFA string
+	isOther           bool
 }
 
 // demoWasteReasons are the codes the movement API accepts for waste. The seeded
@@ -55,13 +55,13 @@ type demoReason struct {
 var demoWasteReasons = []string{"spoiled", "damaged", "prep_error", "other"}
 
 var demoReasons = []demoReason{
-	{"spoiled", "waste", "فاسد شده", "Spoiled", false},
-	{"damaged", "waste", "آسیب دیده", "Damaged", false},
-	{"prep_error", "waste", "خطای آماده‌سازی", "Prep error", false},
-	{"other", "waste", "سایر", "Other", true},
-	{"staff_meal", "consume", "وعده غذایی کارکنان", "Staff meal", false},
-	{"menu_testing", "consume", "تست منوی جدید", "Menu testing", false},
-	{"customer_sampling", "consume", "نمونه مشتری", "Customer sampling", false},
+	{"spoiled", "waste", "فاسد شده", false},
+	{"damaged", "waste", "آسیب دیده", false},
+	{"prep_error", "waste", "خطای آماده‌سازی", false},
+	{"other", "waste", "سایر", true},
+	{"staff_meal", "consume", "وعده غذایی کارکنان", false},
+	{"menu_testing", "consume", "تست منوی جدید", false},
+	{"customer_sampling", "consume", "نمونه مشتری", false},
 }
 
 var (
@@ -156,7 +156,7 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocation
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability)
 			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9) ON CONFLICT (code) DO NOTHING`,
-			ref.id, parentID, loc.code, loc.nameFA, loc.nameEN, loc.typ, ref.path, parentID == nil, nullString(loc.capability)); err != nil {
+			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability)); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
 		}
 		refs[loc.code] = ref
@@ -186,7 +186,7 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 			ON CONFLICT (sku) DO UPDATE SET category_id = EXCLUDED.category_id
 			WHERE items.category_id = ANY($13::uuid[])`,
-			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.nameEN, item.unit,
+			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.nameFA, item.unit,
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)
 		}
@@ -202,7 +202,7 @@ func seedDemoReasons(ctx context.Context, tx *sql.Tx) error {
 	for _, reason := range demoReasons {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at)
 			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now()) ON CONFLICT (slug) DO NOTHING`,
-			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameEN, reason.typ, reason.isOther); err != nil {
+			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameFA, reason.typ, reason.isOther); err != nil {
 			return fmt.Errorf("reason %s: %w", reason.slug, err)
 		}
 	}

@@ -43,15 +43,14 @@ func (s *Store) GetReasons(ctx context.Context, page pagination.Params, filter R
 
 func (s *Store) SaveReason(ctx context.Context, id uuid.UUID, input models.ReasonInput) (models.Reason, error) {
 	nameFa := strings.TrimSpace(input.NameFa)
-	nameEn := strings.TrimSpace(input.NameEn)
 	reasonType := strings.TrimSpace(input.Type)
-	if nameFa == "" || nameEn == "" {
-		return models.Reason{}, fmt.Errorf("%w: name_fa and name_en are required", ErrInvalid)
+	if nameFa == "" {
+		return models.Reason{}, fmt.Errorf("%w: name_fa is required", ErrInvalid)
 	}
 	if reasonType != "waste" && reasonType != "consume" {
 		return models.Reason{}, fmt.Errorf("%w: type must be waste or consume", ErrInvalid)
 	}
-	if len(nameFa) > 100 || len(nameEn) > 100 {
+	if len(nameFa) > 100 {
 		return models.Reason{}, fmt.Errorf("%w: names must be at most 100 characters", ErrInvalid)
 	}
 	if input.Slug != nil && len(*input.Slug) > 50 {
@@ -66,9 +65,9 @@ func (s *Store) SaveReason(ctx context.Context, id uuid.UUID, input models.Reaso
 	}
 	var err error
 	if exists {
-		_, err = s.db.ExecContext(ctx, `UPDATE reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6 WHERE id=$1`, id, input.Slug, nameFa, nameEn, reasonType, input.IsOther)
+		_, err = s.db.ExecContext(ctx, `UPDATE reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6 WHERE id=$1`, id, input.Slug, nameFa, nameFa, reasonType, input.IsOther)
 	} else {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at) VALUES($1, $2, $3, $4, $5, $6, TRUE, now())`, id, input.Slug, nameFa, nameEn, reasonType, input.IsOther)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at) VALUES($1, $2, $3, $4, $5, $6, TRUE, now())`, id, input.Slug, nameFa, nameFa, reasonType, input.IsOther)
 	}
 	if err != nil {
 		return models.Reason{}, classifyDBError(err)

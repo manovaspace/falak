@@ -247,9 +247,8 @@ export function categoryInputFromUi(
   random: () => number = Math.random,
 ): CategoryInput {
   return {
-    slug: `${slugify(entry.name.en) || "category"}-${suffix(random)}`,
+    slug: `${slugify(entry.name.fa) || "category"}-${suffix(random)}`,
     name_fa: entry.name.fa.trim(),
-    name_en: entry.name.en.trim(),
   };
 }
 
@@ -257,11 +256,10 @@ export function locationInputFromUi(
   entry: NamedEntity,
   random: () => number = Math.random,
 ): LocationInput {
-  const base = slugify(entry.name.en).toUpperCase().slice(0, 22) || "LOC";
+  const base = slugify(entry.name.fa).toUpperCase().slice(0, 22) || "LOC";
   return {
     code: `${base}-${suffix(random).toUpperCase()}`,
     name_fa: entry.name.fa.trim(),
-    name_en: entry.name.en.trim(),
     type: "STORAGE",
     zone_slug: "inventory_storage",
     class_slug: "perishable",
@@ -284,9 +282,8 @@ export function itemInputFromUi(
     category_id: item.categoryId,
     sku:
       existing?.sku ??
-      `${slugify(item.name.en).toUpperCase().slice(0, 20) || "ITEM"}-${suffix(random).toUpperCase()}`,
+      `${slugify(item.name.fa).toUpperCase().slice(0, 20) || "ITEM"}-${suffix(random).toUpperCase()}`,
     name_fa: item.name.fa.trim(),
-    name_en: item.name.en.trim(),
     unit: UI_UNIT_TO_API[item.unit],
     min_threshold: item.minStock ?? 0,
     warn_threshold: existing?.warn_threshold ?? null,

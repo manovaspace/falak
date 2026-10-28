@@ -72,8 +72,7 @@ export default function CatalogEntryDialog({
     kind !== "items" && isEditing ? (targetEntity as NamedEntity) : undefined;
 
   const [nameFa, setNameFa] = useState(targetEntity?.name.fa ?? "");
-  // English names are never shown or edited here; a stored value is kept as-is.
-  const englishName = targetEntity?.name.en ?? "";
+  // Only the Persian name is captured. The English field mirrors it until multilingual names return.
   const [imageSlug, setImageSlug] = useState<string | null>(
     targetItem?.imageSlug ?? null,
   );
@@ -129,7 +128,7 @@ export default function CatalogEntryDialog({
     if (!canSave || saving) return;
     const id = isEditing ? targetEntity.id : crypto.randomUUID();
     const active = isEditing ? (targetEntity.active ?? true) : true;
-    const name = { fa: trimmedFa, en: englishName || trimmedFa };
+    const name = { fa: trimmedFa, en: trimmedFa };
 
     if (kind === "items") {
       // The fallback glyph follows the Persian name only when that name changes,

@@ -23,9 +23,8 @@ var validUnits = map[string]bool{"each": true, "g": true, "kg": true, "ml": true
 func (s *Store) SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error) {
 	input.Slug = strings.TrimSpace(strings.ToLower(input.Slug))
 	input.NameFA = strings.TrimSpace(input.NameFA)
-	input.NameEN = strings.TrimSpace(input.NameEN)
 	input.Icon = strings.TrimSpace(input.Icon)
-	if input.Slug == "" || len(input.Slug) > 50 || input.NameFA == "" || input.NameEN == "" || input.SortOrder < 0 {
+	if input.Slug == "" || len(input.Slug) > 50 || input.NameFA == "" || input.SortOrder < 0 {
 		return models.Category{}, fmt.Errorf("%w: category fields are required", ErrInvalid)
 	}
 	if input.Icon == "" {
@@ -74,11 +73,11 @@ func (s *Store) SaveCategory(ctx context.Context, id uuid.UUID, input models.Cat
 		_, err = tx.ExecContext(ctx, `
 			UPDATE categories SET parent_id=$2, slug=$3, name_fa=$4, name_en=$5,
 			icon=$6, sort_order=$7, path=text2ltree($8), depth=$9
-			WHERE id=$1`, id, input.ParentID, input.Slug, input.NameFA, input.NameEN, input.Icon, input.SortOrder, path, depth)
+			WHERE id=$1`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth)
 	} else {
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO categories (id,parent_id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE)`, id, input.ParentID, input.Slug, input.NameFA, input.NameEN, input.Icon, input.SortOrder, path, depth)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE)`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth)
 	}
 	if err != nil {
 		return models.Category{}, classifyDBError(err)
@@ -152,11 +151,10 @@ func (s *Store) SetCategoryActive(ctx context.Context, id uuid.UUID, active bool
 func (s *Store) SaveLocation(ctx context.Context, id uuid.UUID, input models.LocationInput) (models.Location, error) {
 	input.Code = strings.TrimSpace(strings.ToUpper(input.Code))
 	input.NameFA = strings.TrimSpace(input.NameFA)
-	input.NameEN = strings.TrimSpace(input.NameEN)
 	input.Type = strings.TrimSpace(strings.ToUpper(input.Type))
 	input.ZoneSlug = strings.TrimSpace(input.ZoneSlug)
 	input.ClassSlug = strings.TrimSpace(input.ClassSlug)
-	if input.Code == "" || len(input.Code) > 30 || input.NameFA == "" || input.NameEN == "" || input.Type == "" {
+	if input.Code == "" || len(input.Code) > 30 || input.NameFA == "" || input.Type == "" {
 		return models.Location{}, fmt.Errorf("%w: location fields are required", ErrInvalid)
 	}
 	if input.ZoneSlug == "" {
@@ -203,10 +201,10 @@ func (s *Store) SaveLocation(ctx context.Context, id uuid.UUID, input models.Loc
 	if existed {
 		_, err = tx.ExecContext(ctx, `UPDATE locations SET parent_id=$2, code=$3, name_fa=$4, name_en=$5, type=$6,
 		path=text2ltree($7), is_facility=$8, zone_slug=$9, class_slug=$10,
-		storage_capability=$11, updated_at=now() WHERE id=$1`, id, input.ParentID, input.Code, input.NameFA, input.NameEN, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
+		storage_capability=$11, updated_at=now() WHERE id=$1`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
 	} else {
 		_, err = tx.ExecContext(ctx, `INSERT INTO locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability)
-		VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10,$11)`, id, input.ParentID, input.Code, input.NameFA, input.NameEN, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
+		VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10,$11)`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
 	}
 	if err != nil {
 		return models.Location{}, classifyDBError(err)
@@ -277,10 +275,9 @@ func (s *Store) SetLocationActive(ctx context.Context, id uuid.UUID, active bool
 func (s *Store) SaveItem(ctx context.Context, id uuid.UUID, input models.ItemInput) (models.Item, error) {
 	input.SKU = strings.TrimSpace(strings.ToUpper(input.SKU))
 	input.NameFA = strings.TrimSpace(input.NameFA)
-	input.NameEN = strings.TrimSpace(input.NameEN)
 	input.Unit = strings.TrimSpace(strings.ToLower(input.Unit))
 	input.StorageRequirement = strings.TrimSpace(strings.ToLower(input.StorageRequirement))
-	if input.CategoryID == uuid.Nil || input.SKU == "" || len(input.SKU) > 30 || input.NameFA == "" || input.NameEN == "" || !validUnits[input.Unit] || input.MinThreshold < 0 || !validScale(input.MinThreshold) || input.WarnThreshold != nil && (*input.WarnThreshold < input.MinThreshold || !validScale(*input.WarnThreshold)) || input.ImageSlug != nil && len(*input.ImageSlug) > 100 {
+	if input.CategoryID == uuid.Nil || input.SKU == "" || len(input.SKU) > 30 || input.NameFA == "" || !validUnits[input.Unit] || input.MinThreshold < 0 || !validScale(input.MinThreshold) || input.WarnThreshold != nil && (*input.WarnThreshold < input.MinThreshold || !validScale(*input.WarnThreshold)) || input.ImageSlug != nil && len(*input.ImageSlug) > 100 {
 		return models.Item{}, fmt.Errorf("%w: item fields are invalid", ErrInvalid)
 	}
 	if input.StorageRequirement != "ambient" && input.StorageRequirement != "fridge" && input.StorageRequirement != "icebox" {
@@ -309,9 +306,9 @@ func (s *Store) SaveItem(ctx context.Context, id uuid.UUID, input models.ItemInp
 		color = "sage"
 	}
 	if exists {
-		_, err = s.db.ExecContext(ctx, `UPDATE items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,updated_at=now() WHERE id=$1`, id, input.CategoryID, input.SKU, input.NameFA, input.NameEN, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
+		_, err = s.db.ExecContext(ctx, `UPDATE items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,updated_at=now() WHERE id=$1`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
 	} else {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameEN, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
 	}
 	if err != nil {
 		return models.Item{}, classifyDBError(err)

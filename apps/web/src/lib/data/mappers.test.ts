@@ -97,13 +97,17 @@ describe("catalog mapping", () => {
 
   it("generates unique-looking slugs, codes and SKUs for new entities", () => {
     const fixed = () => 0.5;
-    const entity = { id: "", name: { fa: "ف", en: "Dry Goods" }, active: true };
+    const entity = {
+      id: "",
+      name: { fa: "خشکبار", en: "خشکبار" },
+      active: true,
+    };
     assert.match(
       categoryInputFromUi(entity, fixed).slug,
-      /^dry-goods-[0-9a-z]{4}$/,
+      /^category-[0-9a-z]{4}$/,
     );
     const location = locationInputFromUi({ ...entity, type: "freezer" }, fixed);
-    assert.match(location.code, /^DRY-GOODS-[0-9A-Z]{4}$/);
+    assert.match(location.code, /^LOC-[0-9A-Z]{4}$/);
     assert.equal(location.storage_capability, "icebox");
     assert.equal(location.zone_slug, "inventory_storage");
     assert.equal(location.class_slug, "perishable");

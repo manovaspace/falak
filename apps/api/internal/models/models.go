@@ -164,7 +164,6 @@ type CategoryInput struct {
 	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
 	Slug      string     `json:"slug"`
 	NameFA    string     `json:"name_fa"`
-	NameEN    string     `json:"name_en"`
 	Icon      string     `json:"icon_slug"`
 	SortOrder int        `json:"sort_order"`
 }
@@ -173,7 +172,6 @@ type LocationInput struct {
 	ParentID          *uuid.UUID `json:"parent_id,omitempty"`
 	Code              string     `json:"code"`
 	NameFA            string     `json:"name_fa"`
-	NameEN            string     `json:"name_en"`
 	Type              string     `json:"type"`
 	ZoneSlug          string     `json:"zone_slug"`
 	ClassSlug         string     `json:"class_slug"`
@@ -185,7 +183,6 @@ type ItemInput struct {
 	CategoryID         uuid.UUID `json:"category_id"`
 	SKU                string    `json:"sku"`
 	NameFA             string    `json:"name_fa"`
-	NameEN             string    `json:"name_en"`
 	Unit               string    `json:"unit"`
 	MinThreshold       float64   `json:"min_threshold"`
 	WarnThreshold      *float64  `json:"warn_threshold,omitempty"`
@@ -214,7 +211,6 @@ type Reason struct {
 type ReasonInput struct {
 	Slug    *string `json:"slug,omitempty"`
 	NameFa  string  `json:"name_fa"`
-	NameEn  string  `json:"name_en"`
 	Type    string  `json:"type"`
 	IsOther bool    `json:"is_other"`
 }

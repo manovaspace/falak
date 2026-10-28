@@ -217,6 +217,10 @@
                 "format": "uuid",
                 "type": "string"
               },
+              "name_en": {
+                "description": "Read-only mirror of name_fa until multilingual names return",
+                "type": "string"
+              },
               "path": {
                 "type": "string"
               }
@@ -226,7 +230,8 @@
               "path",
               "depth",
               "active",
-              "created_at"
+              "created_at",
+              "name_en"
             ],
             "type": "object"
           }
@@ -236,10 +241,6 @@
         "properties": {
           "icon_slug": {
             "maxLength": 50,
-            "type": "string"
-          },
-          "name_en": {
-            "maxLength": 100,
             "type": "string"
           },
           "name_fa": {
@@ -264,8 +265,7 @@
         },
         "required": [
           "slug",
-          "name_fa",
-          "name_en"
+          "name_fa"
         ],
         "type": "object"
       },
@@ -470,6 +470,10 @@
               "is_active": {
                 "type": "boolean"
               },
+              "name_en": {
+                "description": "Read-only mirror of name_fa until multilingual names return",
+                "type": "string"
+              },
               "target_stock": {
                 "type": "number"
               },
@@ -484,7 +488,8 @@
               "target_stock",
               "is_active",
               "created_at",
-              "updated_at"
+              "updated_at",
+              "name_en"
             ],
             "type": "object"
           }
@@ -514,10 +519,6 @@
           "min_threshold": {
             "minimum": 0,
             "type": "number"
-          },
-          "name_en": {
-            "maxLength": 150,
-            "type": "string"
           },
           "name_fa": {
             "maxLength": 150,
@@ -551,7 +552,6 @@
           "category_id",
           "sku",
           "name_fa",
-          "name_en",
           "unit",
           "min_threshold",
           "storage_requirement"
@@ -665,6 +665,10 @@
               "is_active": {
                 "type": "boolean"
               },
+              "name_en": {
+                "description": "Read-only mirror of name_fa until multilingual names return",
+                "type": "string"
+              },
               "path": {
                 "type": "string"
               },
@@ -679,7 +683,8 @@
               "is_active",
               "depth",
               "created_at",
-              "updated_at"
+              "updated_at",
+              "name_en"
             ],
             "type": "object"
           }
@@ -697,10 +702,6 @@
           },
           "is_facility": {
             "type": "boolean"
-          },
-          "name_en": {
-            "maxLength": 100,
-            "type": "string"
           },
           "name_fa": {
             "maxLength": 100,
@@ -732,7 +733,6 @@
         "required": [
           "code",
           "name_fa",
-          "name_en",
           "type",
           "zone_slug",
           "class_slug"
@@ -1032,10 +1032,6 @@
           "is_other": {
             "type": "boolean"
           },
-          "name_en": {
-            "maxLength": 100,
-            "type": "string"
-          },
           "name_fa": {
             "maxLength": 100,
             "type": "string"
@@ -1057,7 +1053,6 @@
         },
         "required": [
           "name_fa",
-          "name_en",
           "type"
         ],
         "type": "object"
