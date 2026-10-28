@@ -36,7 +36,8 @@ each other's tables.
    `ORBIT_JWKS_URL`. Keep the private PEM in Orbit Auth's ignored `secrets/`
    directory; it is never copied to verifiers.
 3. From `apps/api`, apply schema with `go run ./cmd/migrate`.
-4. Optionally add inventory sample records with `go run ./cmd/seed`.
+4. Optionally add inventory sample records with `go run ./cmd/seed`. See
+   [dev-data.md](dev-data.md) for what the seed adds and what it leaves out.
 5. Bootstrap the first Fryto administrator after the Orbit account exists: `go run ./cmd/assign-role -subject <orbit-subject> -role admin`.
 6. Start with `go run ./cmd/server`.
 
@@ -52,7 +53,8 @@ and caches that set using the shared Orbit verifier. Only Orbit Auth holds the
 signing private key. Fryto resolves current product roles from its database
 and calls the shared
 `github.com/manovaspace/orbit-auth/authorization` evaluator. Roles are
-`admin`, `manager`, and `staff`; detailed grants are in `modules/identity`.
+`developer`, `admin`, `supervisor`, and `staff`; the role list and grants are in
+`internal/modules/identity/permissions.go`, summarized in `modules/identity`.
 An authenticated subject without an assignment gets 403 on product routes.
 Every route declares a permission at registration. Caller headers, submitted
 operator fields, and browser role state have no authorization authority.
