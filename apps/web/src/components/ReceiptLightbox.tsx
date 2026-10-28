@@ -22,7 +22,7 @@ export function ReceiptLightbox({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="w-[min(94vw,72rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out"
+        className="w-[min(94vw,72rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out motion-reduce:data-[state=open]:[--tw-enter-scale:1]"
       >
         <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
         <IconButton
