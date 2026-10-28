@@ -335,9 +335,9 @@ export default function CatalogPage({
           <Button
             size="sm"
             className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"
-            icon="plus"
             onClick={() => setAddingEntry(true)}
           >
+            <Icon name="plus" />
             {t(catalogTitleKeys[catalog])}
           </Button>
         </header>
