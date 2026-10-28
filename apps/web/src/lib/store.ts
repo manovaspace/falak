@@ -358,3 +358,26 @@ export const defaultActivityFilter: ActivityFilter = {
   locationId: ALL_FILTER_VALUE,
   reasonId: ALL_FILTER_VALUE,
 };
+
+// Counts transactions recorded since the start of the local calendar day.
+export function todayTransactionCounts(
+  store: Store,
+  now: Date = new Date(),
+): Record<ActionType, number> {
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+  const counts: Record<ActionType, number> = {
+    receive: 0,
+    transfer: 0,
+    waste: 0,
+    consume: 0,
+    adjust: 0,
+  };
+  for (const transaction of store.transactions) {
+    const txDate = transaction.createdAt || transaction.timestamp;
+    if (txDate && new Date(txDate) >= startOfDay) {
+      counts[transaction.type] += 1;
+    }
+  }
+  return counts;
+}

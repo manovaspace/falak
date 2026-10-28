@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog, DialogContent, DialogTitle } from "@manovaspace/ui";
+import { useState } from "react";
 import { useReceiptFile } from "../lib/data/receipts";
 import { useI18n } from "../lib/i18n";
 import type { Receipt } from "../lib/store";
@@ -19,6 +20,7 @@ export function ReceiptLightbox({
 }) {
   const { t } = useI18n();
   const { url } = useReceiptFile(receipt.id, open);
+  const [loaded, setLoaded] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -33,17 +35,21 @@ export function ReceiptLightbox({
           onClick={() => onOpenChange(false)}
           className="absolute -top-12 end-0 bg-card text-foreground"
         />
-        {url ? (
-          <img
-            src={url}
-            alt={t("receiptDetails")}
-            className="max-h-[80dvh] w-full rounded-2xl bg-card object-contain shadow-2xl animate-[fade-in_200ms_ease-out]"
-          />
-        ) : (
-          <div className="flex h-[40dvh] w-full items-center justify-center">
+        <div className="relative flex min-h-[40dvh] w-full items-center justify-center">
+          {url && (
+            <img
+              src={url}
+              alt={t("receiptDetails")}
+              onLoad={() => setLoaded(true)}
+              className={`max-h-[80dvh] w-full rounded-2xl bg-card object-contain shadow-2xl transition-opacity duration-200 ease-out ${loaded ? "opacity-100" : "opacity-0"}`}
+            />
+          )}
+          <div
+            className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-200 ease-out ${loaded ? "opacity-0" : "opacity-100"}`}
+          >
             <LoadingSpinner size="lg" />
           </div>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   );

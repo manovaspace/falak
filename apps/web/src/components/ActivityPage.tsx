@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useState } from "react";
 import { type ActivitySort, useActivityMovements } from "../lib/data/activity";
 import type { DateRange } from "../lib/date-filter";
@@ -34,6 +35,8 @@ import {
 import ActivityFilters from "./ActivityFilters";
 import Icon from "./Icon";
 import ListToolbar from "./ListToolbar";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
+import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
 import { Badge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -226,6 +229,7 @@ export default function ActivityPage({
     total,
     status,
     hasMore,
+    isFetching,
     isFetchingMore,
     loadMore,
     retry,
@@ -233,6 +237,13 @@ export default function ActivityPage({
   } = useActivityMovements(
     { filter: effectiveFilter, dateRange, sort, today },
     true,
+  );
+  const loading = status === "loading";
+  // Filter and sort changes keep the previous rows on screen; the spinner only
+  // appears when a refresh runs long enough to be worth showing.
+  const refreshing = useDelayedLoading(
+    isFetching && !loading && !isFetchingMore,
+    300,
   );
 
   const handleFilterPatch = (patch: Partial<ActivityFilter>) => {
@@ -339,10 +350,11 @@ export default function ActivityPage({
     ? null
     : store.users.map((u) => ({ id: u.id, name: localized(u, locale) }));
 
+  // Loading rows are rendered by the table itself so they match its columns.
   const queryState: EntityListQueryState = {
-    isLoading: status === "loading",
+    isLoading: false,
     isError: status === "error",
-    isEmpty: transactions.length === 0,
+    isEmpty: !loading && transactions.length === 0,
     hasActiveFilters: filterChips.length > 0,
     loadErrorMessage: t("historyLoadFailed"),
     emptyMessage: t("noActivity"),
@@ -412,7 +424,13 @@ export default function ActivityPage({
             .replace("{shown}", formatNumber(loadedRows, locale))
             .replace("{total}", formatNumber(total, locale))}
         </span>
-        <Button variant="outline" disabled={isFetchingMore} onClick={loadMore}>
+        <Button
+          variant="outline"
+          disabled={isFetchingMore}
+          aria-busy={isFetchingMore || undefined}
+          onClick={loadMore}
+        >
+          {isFetchingMore && <LoadingSpinner size="sm" className="me-2" />}
           {t("showMore")}
         </Button>
       </div>
@@ -425,8 +443,9 @@ export default function ActivityPage({
         title={t("history")}
         description={`${formatNumber(total, locale)} ${t("transactions")}`}
         resultMeta={
-          <span className="text-xs text-muted-foreground font-medium tabular-nums">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">
             {formatNumber(total, locale)} {t("transactions")}
+            {refreshing && <LoadingSpinner size="sm" />}
           </span>
         }
         toolbar={
@@ -466,8 +485,13 @@ export default function ActivityPage({
           colSpan={6}
           state={queryState}
           header={tableHeader}
-          mobile={mobileList}
+          mobile={loading ? <MobileRowsSkeleton /> : mobileList}
         >
+          {loading ? (
+            <TableRowsSkeleton
+              widths={["w-28", "w-20", "w-3/5", "w-2/5", "w-24", "w-12"]}
+            />
+          ) : null}
           {transactions.map((tx) => {
             const operator = store.users.find((u) => u.id === tx.userId);
             return (
