@@ -143,6 +143,7 @@ export default function MenuSheet({
           )}
           <SystemVersion
             placement="inline"
+            fetchOnOpen
             locale={locale === "fa" ? "fa-IR" : "en-US"}
             packageVersion="0.1.0"
           />
