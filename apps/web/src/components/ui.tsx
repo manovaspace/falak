@@ -1,3 +1,4 @@
+import { Button } from "@manovaspace/ui";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -23,14 +24,16 @@ export function IconButton({
   icon: IconName;
 }) {
   return (
-    <button
-      className={`icon-button ${className}`}
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
       aria-label={label}
       title={label}
       {...props}
     >
       <Icon name={icon} />
-    </button>
+    </Button>
   );
 }
 
