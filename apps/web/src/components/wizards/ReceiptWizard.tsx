@@ -3,7 +3,6 @@
 import {
   Badge,
   Button,
-  DecimalInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -20,6 +19,7 @@ import {
 } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
+import { PriceInput } from "../PriceInput";
 import {
   SubmitError,
   SuccessPage,
@@ -561,13 +561,12 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     <span>{t("amount")}</span>
                     <span className="text-destructive ms-1">*</span>
                   </label>
-                  <DecimalInput
+                  <PriceInput
                     id="wizard-receipt-amount"
                     value={amount}
                     onValueChange={setAmount}
                     unitLabel={t("toman")}
-                    integer
-                    locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    locale={locale}
                     placeholder={locale === "fa" ? "۰" : "0"}
                     className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                   />

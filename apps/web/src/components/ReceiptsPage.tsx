@@ -27,13 +27,14 @@ import {
 } from "../lib/store";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
+import { PriceValue } from "./PriceValue";
 import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
 import { IconButton } from "./ui";
 
-function formatCurrency(amount: number, locale: Locale): string {
+function formatCount(count: number, locale: Locale): string {
   return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(count);
 }
 
 function formatDate(dateString: string, locale: Locale): string {
@@ -230,7 +231,7 @@ export default function ReceiptsPage({
             </div>
             <div className="text-end shrink-0">
               <span className="text-xs font-bold tabular-nums text-primary block">
-                {formatCurrency(receipt.amount, locale)}
+                <PriceValue amount={receipt.amount} locale={locale} />
               </span>
               <span className="text-[10px] text-muted-foreground">
                 {t("toman")}
@@ -252,7 +253,7 @@ export default function ReceiptsPage({
             <Icon name="receipt" />
           </div>
           <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {formatCurrency(receipts.length, locale)}
+            {formatCount(receipts.length, locale)}
           </div>
         </div>
 
@@ -264,7 +265,7 @@ export default function ReceiptsPage({
             </span>
           </div>
           <div className="mt-2 text-2xl font-bold tracking-tight text-primary">
-            {formatCurrency(totalAmount, locale)}{" "}
+            <PriceValue amount={totalAmount} locale={locale} />{" "}
             <span className="text-xs font-normal text-muted-foreground">
               {t("toman")}
             </span>
@@ -279,7 +280,7 @@ export default function ReceiptsPage({
             </span>
           </div>
           <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {formatCurrency(averageAmount, locale)}{" "}
+            <PriceValue amount={averageAmount} locale={locale} />{" "}
             <span className="text-xs font-normal text-muted-foreground">
               {t("toman")}
             </span>
@@ -386,7 +387,7 @@ export default function ReceiptsPage({
                     </Badge>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-end font-bold tabular-nums text-foreground">
-                    {formatCurrency(receipt.amount, locale)}{" "}
+                    <PriceValue amount={receipt.amount} locale={locale} />{" "}
                     <span className="text-[10px] font-normal text-muted-foreground">
                       {t("toman")}
                     </span>
@@ -458,7 +459,7 @@ export default function ReceiptsPage({
                   {t("amount")}
                 </span>
                 <span className="text-xl font-black text-primary tabular-nums">
-                  {formatCurrency(selectedReceipt.amount, locale)}{" "}
+                  <PriceValue amount={selectedReceipt.amount} locale={locale} />{" "}
                   <span className="text-xs font-normal text-muted-foreground">
                     {t("toman")}
                   </span>
