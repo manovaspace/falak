@@ -78,21 +78,6 @@ export type Transaction = {
   flagged?: boolean;
 };
 
-export type Message = {
-  id: string;
-  userId: string;
-  title: {
-    fa: string;
-    en: string;
-  };
-  body: {
-    fa: string;
-    en: string;
-  };
-  createdAt: string;
-  read: boolean;
-};
-
 export {
   RECEIPT_CATEGORIES,
   type ReceiptCategory,
@@ -138,7 +123,6 @@ export type Store = {
   locations: NamedEntity[];
   reasons: NamedEntity[];
   transactions: Transaction[];
-  messages: Message[];
   balances: Record<string, number>;
   receipts: Receipt[];
 };
@@ -156,10 +140,10 @@ export interface CatalogActions {
 }
 
 /**
- * Parts of the store that still live in the browser: people and messages.
+ * Parts of the store that still live in the browser: people.
  * Inventory and receipts come from the API and are never persisted locally.
  */
-export type LocalStore = Pick<Store, "users" | "messages">;
+export type LocalStore = Pick<Store, "users">;
 
 const KEY = `fryto-store-v${LOCAL_SEED_VERSION}`;
 const LEGACY_KEYS = ["fryto-store-v1", "fryto-store-v2"];
@@ -172,10 +156,7 @@ function loadLocal(): LocalStore {
     const stored = localStorage.getItem(KEY);
     if (!stored) return demo;
     const parsed = JSON.parse(stored) as Partial<Store>;
-    return {
-      users: parsed.users ?? demo.users,
-      messages: parsed.messages ?? demo.messages,
-    };
+    return { users: parsed.users ?? demo.users };
   } catch {
     return demo;
   }
@@ -207,7 +188,6 @@ export function useStore() {
   const store = useMemo<Store>(
     () => ({
       users: [...local.users, ...data.operators(local.users)],
-      messages: local.messages,
       receipts: receiptsData.receipts,
       balancesVisible: inventory.canReadBalances,
       items: data.items,
@@ -245,18 +225,6 @@ export function useStore() {
     setCatalogEntryActive: actions.setActive,
     receiptsStatus: receiptsData.status,
     createReceipt: receiptActions.createReceipt,
-  };
-}
-
-export function markMessageRead(
-  store: LocalStore,
-  messageId: string,
-): LocalStore {
-  return {
-    ...store,
-    messages: store.messages.map((message) =>
-      message.id === messageId ? { ...message, read: true } : message,
-    ),
   };
 }
 

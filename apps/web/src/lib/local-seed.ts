@@ -1,4 +1,4 @@
-import type { LocalStore, Message, User } from "./store";
+import type { LocalStore, User } from "./store";
 
 // Bump when the seed changes so browsers drop their stored copy.
 export const LOCAL_SEED_VERSION = 3;
@@ -50,33 +50,6 @@ const users: User[] = [
   },
 ];
 
-const ago = (now: Date, minutes: number) =>
-  new Date(now.getTime() - minutes * 60_000).toISOString();
-
-export function createLocalSeed(now: Date = new Date()): LocalStore {
-  const messages: Message[] = [
-    {
-      id: "local-msg-1",
-      userId: "u2",
-      title: { fa: "یادآوری شیفت", en: "Shift reminder" },
-      body: {
-        fa: "قبل از شروع سرویس، انتقال مواد از فریزر و سردخانه به خط آشپزخانه را ثبت کنید.",
-        en: "Before service starts, record the freezer and cold-room transfers to the kitchen line.",
-      },
-      createdAt: ago(now, 60 * 20),
-      read: false,
-    },
-    {
-      id: "local-msg-2",
-      userId: "u4",
-      title: { fa: "خوش آمدید", en: "Welcome" },
-      body: {
-        fa: "ورود، انتقال، مصرف و ضایعات را از صفحه‌ی اصلی ثبت کنید.",
-        en: "Record receipts, transfers, usage, and waste from the home page.",
-      },
-      createdAt: ago(now, 60 * 24 * 10),
-      read: true,
-    },
-  ];
-  return { users, messages };
+export function createLocalSeed(): LocalStore {
+  return { users };
 }

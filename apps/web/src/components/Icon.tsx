@@ -4,7 +4,6 @@ import {
   ArrowLeftIcon,
   ArrowRightOnRectangleIcon,
   ArrowsRightLeftIcon,
-  ChatBubbleLeftIcon,
   CheckIcon,
   ChevronRightIcon,
   Cog6ToothIcon,
@@ -45,7 +44,6 @@ export type IconName =
   | "language"
   | "location"
   | "more"
-  | "message"
   | "bell"
   | "menu"
   | "users"
@@ -77,7 +75,6 @@ const shared: Partial<
   close: XMarkIcon,
   user: UserIcon,
   language: GlobeAltIcon,
-  message: ChatBubbleLeftIcon,
   menu: MenuIcon,
   users: UsersIcon,
   filter: FunnelIcon,
