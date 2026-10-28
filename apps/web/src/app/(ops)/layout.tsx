@@ -5,6 +5,7 @@ import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
+import ClocheMascot from "../../components/ClocheMascot";
 import { DialogProvider } from "../../components/Dialog";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
@@ -136,7 +137,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }
   if (status === "error") {
     return (
-      <div className="page space-y-3">
+      <div className="page flex flex-col items-center gap-3 py-10 text-center">
+        <ClocheMascot mood="sad" className="size-20 text-destructive" />
         <p role="alert" className="font-medium text-destructive">
           {t("loadFailed")}
         </p>

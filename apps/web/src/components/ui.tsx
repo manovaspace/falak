@@ -13,6 +13,7 @@ import {
   toLatinNumerals,
   toPersianNumerals,
 } from "../lib/numerals";
+import ClocheMascot from "./ClocheMascot";
 import Icon, { type IconName } from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 
@@ -263,16 +264,17 @@ export function Badge({
 }
 
 export function EmptyState({
-  icon = "search",
   title,
+  description,
 }: {
-  icon?: IconName;
   title: string;
+  description?: string;
 }) {
   return (
     <div className="empty-state">
-      <Icon name={icon} />
+      <ClocheMascot />
       <p>{title}</p>
+      {description && <small>{description}</small>}
     </div>
   );
 }

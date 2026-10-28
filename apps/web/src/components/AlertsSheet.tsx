@@ -73,7 +73,7 @@ export default function AlertsSheet({
           })}
         </div>
       ) : (
-        <EmptyState icon="info" title={t("noAlerts")} />
+        <EmptyState title={t("noAlerts")} />
       )}
     </Sheet>
   );

@@ -133,7 +133,7 @@ export default function ProfilePage({
               </article>
             ))
           ) : (
-            <EmptyState icon="message" title={t("noMessages")} />
+            <EmptyState title={t("noMessages")} />
           )}
         </div>
       </section>
