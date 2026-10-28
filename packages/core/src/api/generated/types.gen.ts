@@ -1908,6 +1908,33 @@ export type DownloadReceiptFileResponses = {
 
 export type DownloadReceiptFileResponse = DownloadReceiptFileResponses[keyof DownloadReceiptFileResponses];
 
+export type GetItemLogoData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/item-logos/{slug}';
+};
+
+export type GetItemLogoErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetItemLogoError = GetItemLogoErrors[keyof GetItemLogoErrors];
+
+export type GetItemLogoResponses = {
+    /**
+     * SVG logo on the 36-unit grid.
+     */
+    200: Blob | File;
+};
+
+export type GetItemLogoResponse = GetItemLogoResponses[keyof GetItemLogoResponses];
+
 export type ListRoleAssignmentsData = {
     body?: never;
     path?: never;

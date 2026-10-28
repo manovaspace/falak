@@ -28,6 +28,8 @@ export type ActivityQueryInput = {
   sort: ActivitySort;
   /** Current business day (YYYY-MM-DD); the default range is "today". */
   today: string;
+  /** Free-text search across the ledger; blank means no search. */
+  query?: string;
 };
 
 type MovementQuery = NonNullable<ListMovementsData["query"]>;
@@ -54,6 +56,8 @@ export function activityQueryParams(
   const params: Omit<MovementQuery, "page" | "page_size"> = {
     sort,
   };
+  const q = input.query?.trim();
+  if (q) params.q = q;
   if (filter.types.length > 0) {
     params.movement_type = filter.types.map((type) => API_TYPE[type]).join(",");
   }

@@ -101,8 +101,8 @@ export interface Item {
   /** House-total approaching band; should be ≥ minQty when both set. */
   warnQty?: number;
   /**
-   * Optional public asset key. Resolves to
-   * `/items/{imageSlug}/hero.webp` and `/items/{imageSlug}/logo.webp`.
+   * Optional logo key from the food logo set. Resolves to
+   * `/api/v1/item-logos/{imageSlug}` (stored in object storage).
    */
   imageSlug?: string;
   active: boolean;

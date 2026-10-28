@@ -73,43 +73,15 @@ describe("InventoryPage adaptive search and discrete pagination", () => {
     );
   });
 
-  it("conditionally renders search field for locations only when store.locations.length > 6", () => {
+  it("always renders search through ListToolbar, for items and locations alike", () => {
     assert.ok(
-      content.includes("store.locations.length > 6") ||
-        content.includes("shouldShowSearch"),
-      "InventoryPage must conditionally show search based on store.locations.length > 6",
+      !content.includes("shouldShowSearch") &&
+        !content.includes("store.locations.length > 6"),
+      "InventoryPage must not hide search behind a count threshold",
     );
     assert.ok(
       content.includes("<ListToolbar"),
       "InventoryPage must render search through ListToolbar",
-    );
-  });
-
-  it("verifies locations search is omitted for store with <= 6 locations", () => {
-    const store = createTestStore();
-    assert.ok(
-      store.locations.length <= 6,
-      "Store locations count must be <= 6",
-    );
-    const shouldShowLocationSearch = store.locations.length > 6;
-    assert.equal(
-      shouldShowLocationSearch,
-      false,
-      "Location search must be omitted when outlet has <= 6 locations",
-    );
-  });
-
-  it("verifies locations search is shown when locations count exceeds threshold (> 6)", () => {
-    const mockLocations = Array.from({ length: 8 }, (_, i) => ({
-      id: `loc-${i}`,
-      name: { fa: `انبار ${i}`, en: `Storage ${i}` },
-      active: true,
-    }));
-    const shouldShowLocationSearch = mockLocations.length > 6;
-    assert.equal(
-      shouldShowLocationSearch,
-      true,
-      "Location search must be shown when outlet has > 6 locations",
     );
   });
 

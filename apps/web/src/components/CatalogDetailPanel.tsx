@@ -13,6 +13,7 @@ import {
   type Store,
 } from "../lib/store";
 import { useDialog } from "./Dialog";
+import { ItemAvatar } from "./ItemAvatar";
 import { Badge, IconButton } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -80,6 +81,7 @@ export default function CatalogDetailPanel({
           label={t("back")}
           onClick={onBack}
         />
+        {kind === "items" && <ItemAvatar item={entity as Item} />}
         <div className="catalog-detail__title-wrap">
           <h2>{localized(entity, locale)}</h2>
           <div className="catalog-detail__tags">
