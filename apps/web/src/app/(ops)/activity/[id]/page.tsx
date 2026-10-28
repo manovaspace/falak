@@ -1,9 +1,9 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { use } from "react";
 import { TransactionPage } from "../../../../components/TransactionPage";
-import { Button } from "../../../../components/ui";
 import { useCurrentUser } from "../../../../lib/auth";
 import { useI18n } from "../../../../lib/i18n";
 import { useStore } from "../../../../lib/store";
