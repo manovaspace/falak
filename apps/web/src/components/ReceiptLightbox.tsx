@@ -1,0 +1,47 @@
+"use client";
+
+import { Dialog, DialogContent, DialogTitle } from "@manovaspace/ui";
+import { useReceiptFile } from "../lib/data/receipts";
+import { useI18n } from "../lib/i18n";
+import type { Receipt } from "../lib/store";
+import { IconButton } from "./ui";
+
+/** Full-size receipt image over the details dialog; shows the picture only. */
+export function ReceiptLightbox({
+  receipt,
+  open,
+  onOpenChange,
+}: {
+  receipt: Pick<Receipt, "id">;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const { url } = useReceiptFile(receipt.id, open);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-[min(96vw,80rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none"
+      >
+        <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
+        {url && (
+          <img
+            src={url}
+            alt={t("receiptDetails")}
+            className="max-h-[88dvh] w-full object-contain"
+          />
+        )}
+        <IconButton
+          type="button"
+          icon="close"
+          label={t("close")}
+          onClick={() => onOpenChange(false)}
+          className="absolute top-2 end-2 bg-card/90 text-foreground"
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default ReceiptLightbox;

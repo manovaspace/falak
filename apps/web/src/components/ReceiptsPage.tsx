@@ -29,6 +29,7 @@ import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 import { PriceValue } from "./PriceValue";
 import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
+import { ReceiptLightbox } from "./ReceiptLightbox";
 import { IconButton } from "./ui";
 
 function formatCount(count: number, locale: Locale): string {
@@ -84,6 +85,7 @@ export default function ReceiptsPage({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [sort, setSort] = useState<ReceiptSort>("newest");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+  const [imageOpen, setImageOpen] = useState(false);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
 
@@ -444,6 +446,7 @@ export default function ReceiptsPage({
                   receipt={selectedReceipt}
                   alt={t("receiptDetails")}
                   className="max-h-72 w-auto object-contain"
+                  onOpen={() => setImageOpen(true)}
                 />
                 <ReceiptDownload
                   receipt={selectedReceipt}
@@ -542,6 +545,14 @@ export default function ReceiptsPage({
                   {t("close")}
                 </Button>
               </div>
+
+              {selectedReceipt.mediaType.startsWith("image/") && (
+                <ReceiptLightbox
+                  receipt={selectedReceipt}
+                  open={imageOpen}
+                  onOpenChange={setImageOpen}
+                />
+              )}
             </div>
           )}
         </DialogContent>
