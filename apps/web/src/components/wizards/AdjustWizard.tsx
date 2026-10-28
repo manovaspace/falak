@@ -1,23 +1,23 @@
 "use client";
 
-import { Button, DecimalInput } from "@manovaspace/ui";
-import { useState } from "react";
+import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
+import { useMemo, useState } from "react";
 import { useI18n } from "../../lib/i18n";
-import { itemBalance, type Store, type User } from "../../lib/store";
-import { useAdaptiveList } from "../../lib/useAdaptiveList";
-import { LoadingSpinner } from "../loading/LoadingSpinner";
-import { SearchField } from "../ui";
 import {
+  type ItemPickerState,
+  initialItemPickerState,
+  type PickerRow,
+} from "../../lib/item-picker";
+import { type Item, itemBalance, type Store, type User } from "../../lib/store";
+import { ItemPicker } from "./ItemPicker";
+import { StepSection, SuccessContent } from "./StepContent";
+import {
+  categoryOptions,
   formatNumber,
   ItemSelectCard,
   LocationSelector,
   localized,
-  SubmitError,
-  SuccessPage,
   useSubmitState,
-  WizardFooter,
-  WizardSection,
-  WizardShell,
 } from "./WizardComponents";
 
 export interface AdjustWizardProps {
@@ -31,6 +31,10 @@ export interface AdjustWizardProps {
   onClose: () => void;
 }
 
+type CountRow = PickerRow & { item: Item };
+
+const STEP_IDS = ["location", "item", "count"] as const;
+
 export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [step, setStep] = useState(0);
@@ -38,6 +42,13 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const [item, setItem] = useState("");
   const [actual, setActual] = useState("");
   const [complete, setComplete] = useState(false);
+  // Kept across "audit next item" and back-navigation, so the count keeps its place.
+  const [picker, setPicker] = useState<ItemPickerState>({
+    ...initialItemPickerState,
+    sort: "stockFirst",
+  });
+  // Item ids counted in this session, per location.
+  const [countedAt, setCountedAt] = useState<Record<string, string[]>>({});
   const submitState = useSubmitState();
 
   const expected = item && location ? itemBalance(store, item, location) : 0;
@@ -47,114 +58,158 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     hasActual && Number.isFinite(numericActual) && numericActual >= 0;
   const difference = hasActual ? numericActual - expected : 0;
 
-  const stepLabels = [t("chooseLocation"), t("chooseItem"), t("actualCount")];
+  const dialogSteps = [
+    { id: STEP_IDS[0], label: t("chooseLocation") },
+    { id: STEP_IDS[1], label: t("chooseItem") },
+    { id: STEP_IDS[2], label: t("actualCount") },
+  ];
+  const labels = {
+    close: t("close"),
+    back: t("back"),
+    steps: t("wizardSteps"),
+  };
 
-  const {
-    query: itemQuery,
-    setQuery: setItemQuery,
-    shouldShowSearch: shouldShowItemSearch,
-    visibleItems: filteredItems,
-    hasMore: hasMoreItems,
-    loadMore: loadMoreItems,
-    remainingCount: remainingItemsCount,
-  } = useAdaptiveList(store.items, {
-    filter: (entry, q) =>
-      localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
-    threshold: 6,
-    chunkSize: 12,
-  });
+  const rows = useMemo<CountRow[]>(
+    () =>
+      store.items.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        categoryId: entry.categoryId,
+        balance: itemBalance(store, entry.id, location),
+        counted: (countedAt[location] ?? []).includes(entry.id),
+        item: entry,
+      })),
+    [store, location, countedAt],
+  );
+  const countedCount = rows.filter((row) => row.counted).length;
+  const categories = categoryOptions(store, locale);
+
+  const submit = async () => {
+    const ok = await submitState.run(() =>
+      onSubmit(item, location, Number(actual)),
+    );
+    if (!ok) return;
+    setCountedAt((current) => {
+      const counted = current[location] ?? [];
+      return counted.includes(item)
+        ? current
+        : { ...current, [location]: [...counted, item] };
+    });
+    setComplete(true);
+  };
 
   if (complete)
     return (
-      <SuccessPage
-        title={t("adjustSuccess")}
-        icon="adjust"
+      <ProgressiveDialog
+        open
         onClose={onClose}
-        extraAction={
-          <Button
-            variant="secondary"
-            className="w-full sm:w-auto"
-            onClick={() => {
-              setItem("");
-              setActual("");
-              setItemQuery("");
-              setStep(1);
-              setComplete(false);
-            }}
-          >
-            {t("auditNextItem")}
-          </Button>
-        }
-      />
+        title={t("adjust")}
+        steps={dialogSteps}
+        stepIndex={STEP_IDS.length - 1}
+        primaryAction={{ label: t("returnHome"), onClick: onClose }}
+        labels={labels}
+      >
+        <SuccessContent
+          icon="adjust"
+          title={t("adjustSuccess")}
+          message={t("done")}
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setItem("");
+                setActual("");
+                setStep(1);
+                setComplete(false);
+              }}
+            >
+              {t("auditNextItem")}
+            </Button>
+          }
+        />
+      </ProgressiveDialog>
     );
 
+  const primaryAction =
+    step === 2
+      ? {
+          label: t("submit"),
+          onClick: submit,
+          disabled: !validActual,
+          pending: submitState.pending,
+        }
+      : {
+          label: t("continue"),
+          onClick: () => setStep(step + 1),
+          disabled: step === 0 ? !location : !item,
+        };
+
   return (
-    <WizardShell
-      title={t("adjust")}
-      step={step}
-      total={3}
-      stepLabels={stepLabels}
-      onBack={step ? () => setStep(step - 1) : onClose}
+    <ProgressiveDialog
+      open
       onClose={onClose}
+      title={t("adjust")}
+      steps={dialogSteps}
+      stepIndex={step}
+      onBack={() => setStep(step - 1)}
+      primaryAction={primaryAction}
+      error={submitState.error || null}
+      labels={labels}
     >
       {step === 0 && (
-        <WizardSection title={t("chooseLocation")}>
+        <StepSection title={t("chooseLocation")}>
           <LocationSelector
             store={store}
             value={location}
-            onChange={(locationId) => {
-              setLocation(locationId);
-              setStep(1);
-            }}
+            onChange={setLocation}
           />
-        </WizardSection>
+        </StepSection>
       )}
       {step === 1 && (
-        <WizardSection
+        <StepSection
           title={t("chooseItem")}
           subtitle={localized(
             store.locations.find((entry) => entry.id === location)!,
             locale,
           )}
         >
-          {shouldShowItemSearch && (
-            <SearchField
-              value={itemQuery}
-              onChange={(event) => setItemQuery(event.target.value)}
-              placeholder={t("searchItems")}
-              autoFocus
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              {t("countProgress")
+                .replace("{counted}", localizeDigits(String(countedCount)))
+                .replace("{total}", localizeDigits(String(rows.length)))}
+            </p>
+            <progress
+              className="mt-2 h-2 w-full accent-primary"
+              value={countedCount}
+              max={rows.length || 1}
+              aria-label={t("countStatus")}
             />
-          )}
-          <div className="entity-list selection-list">
-            {filteredItems.map((entry) => (
+          </div>
+          <ItemPicker
+            id="adjust-items"
+            rows={rows}
+            state={picker}
+            onChange={setPicker}
+            sorts={["stockFirst", "nameAsc", "stockHigh"]}
+            categories={categories}
+            showStock
+            showCount
+            renderItem={(row) => (
               <ItemSelectCard
-                key={entry.id}
-                item={entry}
+                item={row.item}
                 store={store}
                 source={location}
-                selected={item === entry.id}
-                onClick={() => {
-                  setItem(entry.id);
-                  setStep(2);
-                }}
+                selected={item === row.id}
+                counted={row.counted}
+                onClick={() => setItem(row.id)}
               />
-            ))}
-          </div>
-          {hasMoreItems && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={loadMoreItems}
-              className="w-full mt-2 text-xs"
-            >
-              {t("showMore")} (+{remainingItemsCount})
-            </Button>
-          )}
-        </WizardSection>
+            )}
+          />
+        </StepSection>
       )}
       {step === 2 && (
-        <WizardSection title={t("actualCount")}>
+        <StepSection title={t("actualCount")}>
           <div className="count-panel">
             <div>
               <span>{t("expected")}</span>
@@ -174,8 +229,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               }
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               placeholder={localizeDigits("0")}
-              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-              autoFocus
+              className="h-10 text-sm rounded-lg border-border bg-card text-foreground font-semibold"
             />
             <div className="difference-row">
               <span>{t("difference")}</span>
@@ -196,28 +250,9 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               )}
             </div>
           </div>
-        </WizardSection>
+        </StepSection>
       )}
-      {step === 2 && (
-        <WizardFooter>
-          <SubmitError message={submitState.error} />
-          <Button
-            className="button--wide"
-            disabled={!validActual}
-            aria-busy={submitState.pending || undefined}
-            onClick={async () => {
-              const ok = await submitState.run(() =>
-                onSubmit(item, location, Number(actual)),
-              );
-              if (ok) setComplete(true);
-            }}
-          >
-            {submitState.pending && <LoadingSpinner size="sm" tone="inverse" />}
-            {t("submit")}
-          </Button>
-        </WizardFooter>
-      )}
-    </WizardShell>
+    </ProgressiveDialog>
   );
 }
 

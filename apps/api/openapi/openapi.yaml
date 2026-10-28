@@ -1230,6 +1230,7 @@ components:
               to_location_id: { type: [string, "null"], format: uuid }
               quantity: { type: number, exclusiveMinimum: 0 }
               physical_count: { type: [number, "null"], minimum: 0 }
+              reason_code: { type: [string, "null"], maxLength: 100, description: Waste reason for this item. Falls back to the batch reason_code and is only valid for waste. }
               notes: { type: [string, "null"], maxLength: 10000 }
     MovementBatch:
       type: object

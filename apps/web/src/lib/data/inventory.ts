@@ -9,6 +9,7 @@ import type {
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { opsApi } from "../api";
+import { transactionToBatch } from "../movements/batch";
 import type {
   CatalogEntry,
   CatalogKind,
@@ -163,59 +164,6 @@ export function useInventoryData(
     canReadBalances,
     apiItems: items?.data as ApiItem[] | undefined,
   };
-}
-
-export function transactionToBatch(
-  transaction: Transaction,
-): MovementBatchInput {
-  const base = { request_id: transaction.id, action: transaction.type };
-  switch (transaction.type) {
-    case "receive":
-      return {
-        ...base,
-        action: "receive",
-        entries: transaction.lines.map((line) => ({
-          item_id: line.itemId,
-          location_id: line.to ?? null,
-          quantity: line.quantity,
-        })),
-      };
-    case "transfer":
-      return {
-        ...base,
-        action: "transfer",
-        entries: transaction.lines.map((line) => ({
-          item_id: line.itemId,
-          from_location_id: line.from ?? null,
-          to_location_id: line.to ?? null,
-          quantity: line.quantity,
-        })),
-      };
-    case "waste":
-      return {
-        ...base,
-        action: "waste",
-        reason_code: transaction.lines[0]?.reasonId ?? null,
-        entries: transaction.lines.map((line) => ({
-          item_id: line.itemId,
-          location_id: line.from ?? null,
-          quantity: line.quantity,
-          notes: line.description ?? null,
-        })),
-      };
-    case "consume":
-      return {
-        ...base,
-        action: "consume",
-        entries: transaction.lines.map((line) => ({
-          item_id: line.itemId,
-          location_id: line.from ?? null,
-          quantity: line.quantity,
-        })),
-      };
-    case "adjust":
-      throw new Error("adjustments are recorded with a physical count");
-  }
 }
 
 /** Writes that change inventory; each refreshes the read model on success. */

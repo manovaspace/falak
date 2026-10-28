@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, Progress } from "@manovaspace/ui";
 import { type ReactNode, useCallback, useState } from "react";
 import { describeError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
@@ -8,6 +8,14 @@ import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
 import { IconButton, SearchField } from "../ui";
+
+export function ItemAvatar({ item }: { item: Item }) {
+  return (
+    <span className={`item-avatar item-avatar--${item.color}`}>
+      {item.glyph}
+    </span>
+  );
+}
 
 export type DraftLine = {
   quantity: string;
@@ -25,6 +33,13 @@ export function localized(
   locale: Locale,
 ) {
   return entity.name[locale];
+}
+
+export function categoryOptions(store: Store, locale: Locale) {
+  return store.categories.map((category) => ({
+    value: category.id,
+    label: localized(category, locale),
+  }));
 }
 
 export function formatNumber(value: number, locale: Locale) {
@@ -66,9 +81,11 @@ export function WizardShell({
       {stepLabels ? (
         <StepProgress labels={stepLabels} step={step} />
       ) : (
-        <div className="progress-track">
-          <span style={{ width: `${((step + 1) / total) * 100}%` }} />
-        </div>
+        <Progress
+          value={((step + 1) / total) * 100}
+          aria-label={title}
+          className="h-1"
+        />
       )}
       <main className="wizard-content">{children}</main>
     </div>
@@ -138,31 +155,20 @@ export function LocationSelector({
   onChange: (id: string) => void;
 }) {
   const { locale, t } = useI18n();
-  const {
-    query,
-    setQuery,
-    shouldShowSearch,
-    visibleItems,
-    hasMore,
-    loadMore,
-    remainingCount,
-  } = useAdaptiveList(store.locations, {
-    filter: (entry, q) =>
-      localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
-    threshold: 6,
-    chunkSize: 12,
-  });
+  const { query, setQuery, visibleItems, hasMore, loadMore, remainingCount } =
+    useAdaptiveList(store.locations, {
+      filter: (entry, q) =>
+        localized(entry, locale).toLowerCase().includes(q.toLowerCase()),
+      chunkSize: 12,
+    });
 
   return (
     <>
-      {shouldShowSearch && (
-        <SearchField
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("searchLocations")}
-          autoFocus
-        />
-      )}
+      <SearchField
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t("searchLocations")}
+      />
       <div className="location-grid">
         {visibleItems.map((location) => (
           <button
@@ -198,25 +204,19 @@ export function LocationSelector({
   );
 }
 
-export function ItemAvatar({ item }: { item: Item }) {
-  return (
-    <span className={`item-avatar item-avatar--${item.color}`}>
-      {item.glyph}
-    </span>
-  );
-}
-
 export function ItemSelectCard({
   item,
   store,
   source,
   selected,
+  counted = false,
   onClick,
 }: {
   item: Item;
   store: Store;
   source?: string;
   selected: boolean;
+  counted?: boolean;
   onClick: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -231,12 +231,18 @@ export function ItemSelectCard({
           ? "entity-card selectable is-selected"
           : "entity-card selectable"
       }
+      aria-pressed={selected}
       onClick={onClick}
     >
       <ItemAvatar item={item} />
       <span className="entity-card__copy">
         <strong>{localized(item, locale)}</strong>
         <small>{localized(category, locale)}</small>
+        {counted && (
+          <small className="font-semibold text-emerald-600 dark:text-emerald-400">
+            {t("counted")}
+          </small>
+        )}
       </span>
       {source && (
         <span className="balance-value">

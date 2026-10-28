@@ -100,10 +100,10 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
 		return fmt.Errorf("%w: entries must contain between 1 and 100 rows", ErrInvalid)
 	}
 	switch request.Action {
-	case models.InventoryActionReceive:
-	case models.InventoryActionTransfer, models.InventoryActionWaste, models.InventoryActionConsume, models.InventoryActionAdjust:
+	case models.InventoryActionReceive, models.InventoryActionTransfer, models.InventoryActionWaste, models.InventoryActionConsume:
+	case models.InventoryActionAdjust:
 		if len(request.Entries) != 1 {
-			return fmt.Errorf("%w: this workflow accepts one item", ErrInvalid)
+			return fmt.Errorf("%w: adjustment accepts one item", ErrInvalid)
 		}
 	default:
 		return fmt.Errorf("%w: unsupported inventory action", ErrInvalid)
@@ -112,13 +112,10 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
 		return fmt.Errorf("%w: adjustment requires inventory.adjust permission", ErrForbidden)
 	}
 	if request.Action == models.InventoryActionWaste {
-		if request.ReasonCode == nil {
-			return fmt.Errorf("%w: waste reason is required", ErrInvalid)
-		}
-		switch strings.TrimSpace(*request.ReasonCode) {
-		case "spoiled", "damaged", "prep_error", "other":
-		default:
-			return fmt.Errorf("%w: unsupported waste reason", ErrInvalid)
+		if request.ReasonCode != nil {
+			if err := validWasteReason(*request.ReasonCode); err != nil {
+				return err
+			}
 		}
 	} else if request.ReasonCode != nil && strings.TrimSpace(*request.ReasonCode) != "" {
 		return fmt.Errorf("%w: reason_code is only valid for waste", ErrInvalid)
@@ -126,6 +123,17 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
 	for _, entry := range request.Entries {
 		if entry.ItemID == uuid.Nil {
 			return fmt.Errorf("%w: item_id is required", ErrInvalid)
+		}
+		if request.Action == models.InventoryActionWaste {
+			reason := entryReason(request, entry)
+			if reason == nil {
+				return fmt.Errorf("%w: waste reason is required", ErrInvalid)
+			}
+			if err := validWasteReason(*reason); err != nil {
+				return err
+			}
+		} else if entry.ReasonCode != nil && strings.TrimSpace(*entry.ReasonCode) != "" {
+			return fmt.Errorf("%w: reason_code is only valid for waste", ErrInvalid)
 		}
 		switch request.Action {
 		case models.InventoryActionReceive:
@@ -160,7 +168,7 @@ func normalizeMovementRows(ctx context.Context, tx movementBatchTx, request mode
 			if err := validateActiveLocation(ctx, tx, location, items[entry.ItemID]); err != nil {
 				return err
 			}
-			rows = append(rows, movementRow{itemID: entry.ItemID, locationID: location, typeName: kind, quantity: quantity, notes: notes, reasonCode: request.ReasonCode})
+			rows = append(rows, movementRow{itemID: entry.ItemID, locationID: location, typeName: kind, quantity: quantity, notes: notes, reasonCode: entryReason(request, entry)})
 			return nil
 		}
 		switch request.Action {
@@ -243,6 +251,23 @@ func uniqueLocationIDs(request models.MovementBatchRequest) []uuid.UUID {
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].String() < result[j].String() })
 	return result
+}
+
+// entryReason is the reason an entry is recorded under: its own reason when
+// set, otherwise the batch-level default kept for single-reason callers.
+func entryReason(request models.MovementBatchRequest, entry models.MovementBatchEntry) *string {
+	if entry.ReasonCode != nil {
+		return entry.ReasonCode
+	}
+	return request.ReasonCode
+}
+
+func validWasteReason(reason string) error {
+	switch strings.TrimSpace(reason) {
+	case "spoiled", "damaged", "prep_error", "other":
+		return nil
+	}
+	return fmt.Errorf("%w: unsupported waste reason", ErrInvalid)
 }
 
 func validPositiveQuantity(value float64) bool {

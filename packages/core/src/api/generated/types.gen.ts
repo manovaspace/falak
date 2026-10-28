@@ -302,6 +302,10 @@ export type MovementBatchInput = {
         to_location_id?: string | null;
         quantity?: number;
         physical_count?: number | null;
+        /**
+         * Waste reason for this item. Falls back to the batch reason_code and is only valid for waste.
+         */
+        reason_code?: string | null;
         notes?: string | null;
     }>;
 };

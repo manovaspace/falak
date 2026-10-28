@@ -7,44 +7,63 @@ describe("AdjustWizard structure and submit button presence", () => {
   const wizardPath = path.resolve(__dirname, "./AdjustWizard.tsx");
   const content = fs.readFileSync(wizardPath, "utf-8");
 
-  it("passes 3 step labels to WizardShell for step clarity", () => {
+  it("runs on the shared ProgressiveDialog with the three count steps", () => {
     assert.ok(
-      content.includes("stepLabels={stepLabels}"),
-      "AdjustWizard must pass stepLabels to WizardShell",
+      content.includes("<ProgressiveDialog"),
+      "AdjustWizard must compose the shared ProgressiveDialog",
     );
     assert.ok(
       content.includes('t("chooseLocation")') &&
         content.includes('t("chooseItem")') &&
         content.includes('t("actualCount")'),
-      "AdjustWizard must include all 3 steps in stepLabels",
+      "AdjustWizard must include all 3 steps in its dialog steps",
     );
   });
 
-  it("renders WizardFooter with submit button on step 2", () => {
+  it("makes the count step's primary action submit the count", () => {
     assert.ok(
       content.includes("step === 2") &&
-        content.includes("<WizardFooter>") &&
-        content.includes('{t("submit")}'),
-      "AdjustWizard must render WizardFooter with submit button on the last step (step 2)",
+        content.includes('label: t("submit")') &&
+        content.includes("onClick: submit"),
+      "AdjustWizard must submit from the primary action on the last step (step 2)",
     );
   });
 
-  it("includes item search field in step 1 conditionally via useAdaptiveList", () => {
+  it("requires an explicit Continue on the location and item steps", () => {
     assert.ok(
-      content.includes("useAdaptiveList(store.items"),
-      "AdjustWizard must use useAdaptiveList for items",
+      content.includes("disabled: step === 0 ? !location : !item"),
+      "Location and item selection must be confirmed with Continue, not on tap",
+    );
+  });
+
+  it("lists items through the shared ItemPicker with stock-first as the default sort", () => {
+    assert.ok(
+      content.includes("<ItemPicker") &&
+        content.includes("state={picker}") &&
+        content.includes('sort: "stockFirst"'),
+      "AdjustWizard must list items through ItemPicker, stock first by default",
     );
     assert.ok(
-      content.includes("shouldShowItemSearch") &&
-        content.includes("<SearchField") &&
-        content.includes("searchItems"),
-      "AdjustWizard must conditionally render SearchField based on shouldShowItemSearch",
+      content.includes("showStock") && content.includes("showCount"),
+      "AdjustWizard must offer the stock and count-status filters",
     );
+    assert.equal(
+      content.includes("useAdaptiveList") || content.includes("<SearchField"),
+      false,
+      "AdjustWizard must not keep its own search or show-more list",
+    );
+  });
+
+  it("shows count progress and keeps the picker place across audit-next", () => {
     assert.ok(
-      content.includes("hasMoreItems") &&
-        content.includes("loadMoreItems") &&
-        content.includes('t("showMore")'),
-      "AdjustWizard must render progressive show more trigger",
+      content.includes('t("countProgress")') &&
+        content.includes("setCountedAt"),
+      "AdjustWizard must track and show how many items are counted",
+    );
+    assert.equal(
+      content.includes("setItemQuery"),
+      false,
+      "Audit-next must keep the search query and filters",
     );
   });
 
@@ -56,8 +75,7 @@ describe("AdjustWizard structure and submit button presence", () => {
 
   it("provides auditNextItem shortcut button on completion", () => {
     assert.ok(
-      content.includes('t("auditNextItem")') &&
-        content.includes("extraAction="),
+      content.includes('t("auditNextItem")') && content.includes("action={"),
       "AdjustWizard must provide an auditNextItem action to continue auditing without leaving",
     );
   });
@@ -70,16 +88,14 @@ describe("LocationSelector adaptive behavior", () => {
   );
   const content = fs.readFileSync(wizardComponentsPath, "utf-8");
 
-  it("integrates useAdaptiveList for location selection with threshold and chunks", () => {
+  it("integrates useAdaptiveList for location selection with chunks", () => {
     assert.ok(
       content.includes("useAdaptiveList(store.locations"),
       "LocationSelector must use useAdaptiveList on store.locations",
     );
     assert.ok(
-      content.includes("shouldShowSearch") &&
-        content.includes("<SearchField") &&
-        content.includes("searchLocations"),
-      "LocationSelector must conditionally render SearchField",
+      content.includes("<SearchField") && content.includes("searchLocations"),
+      "LocationSelector must always render SearchField",
     );
     assert.ok(
       content.includes("hasMore") &&

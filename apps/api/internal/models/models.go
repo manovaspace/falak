@@ -148,6 +148,7 @@ type MovementBatchEntry struct {
 	ToLocationID   *uuid.UUID `json:"to_location_id,omitempty"`
 	Quantity       float64    `json:"quantity,omitempty"`
 	PhysicalCount  *float64   `json:"physical_count,omitempty"`
+	ReasonCode     *string    `json:"reason_code,omitempty"`
 	Notes          *string    `json:"notes,omitempty"`
 }
 
