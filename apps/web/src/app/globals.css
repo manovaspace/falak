@@ -66,10 +66,10 @@
   --slate-soft: #e8ebe9;
   --shadow-sm: 0 1px 2px rgb(23 35 28 / 5%), 0 5px 18px rgb(23 35 28 / 4%);
   --shadow-md: 0 18px 60px rgb(23 35 28 / 14%);
-  --radius-sm: 0.75rem;
-  --radius-md: 1rem;
-  --radius-lg: 1.5rem;
-  --radius-xl: 2rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
   --content: 72rem;
 }
 
@@ -2742,7 +2742,7 @@ body.dialog-open {
   }
 
   .app-content {
-    width: min(calc(100% - 2rem), var(--content));
+    width: min(100%, var(--content));
   }
 
   .page {

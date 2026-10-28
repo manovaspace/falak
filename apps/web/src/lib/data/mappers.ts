@@ -115,6 +115,7 @@ export function itemToUi(item: ApiItem): Item {
     unit: API_UNIT_TO_UI[item.unit] ?? "each",
     condition: conditionFromRequirement(item.storage_requirement),
     glyph: item.glyph || "📦",
+    imageSlug: item.image_slug ?? null,
     color: color ?? "sand",
     active: item.is_active,
     minStock: item.min_threshold > 0 ? item.min_threshold : undefined,
@@ -290,7 +291,11 @@ export function itemInputFromUi(
     min_threshold: item.minStock ?? 0,
     warn_threshold: existing?.warn_threshold ?? null,
     storage_requirement: requirementFromCondition(item.condition),
-    image_slug: existing?.image_slug ?? null,
+    // An explicit choice (including null for "no logo") wins over the server value.
+    image_slug:
+      item.imageSlug !== undefined
+        ? item.imageSlug
+        : (existing?.image_slug ?? null),
     glyph: item.glyph,
     color: item.color,
   };

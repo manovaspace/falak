@@ -720,6 +720,20 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+  /api/v1/item-logos/{slug}:
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" } }
+    get:
+      operationId: getItemLogo
+      security: []
+      summary: Return a food or ingredient logo from the item logo set
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: SVG logo on the 36-unit grid.
+          content:
+            image/svg+xml:
+              schema: { type: string }
   /api/v1/admin/users/roles:
     get:
       operationId: listRoleAssignments

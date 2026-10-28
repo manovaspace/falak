@@ -8,31 +8,17 @@ describe("calculateAdaptiveList", () => {
     name: `Item ${i + 1}`,
   }));
 
-  it("omits search when total count is at or below threshold", () => {
+  it("counts every item, however few, so search always has a list to match", () => {
     const smallList = dummyItems.slice(0, 5);
     const result = calculateAdaptiveList(
       smallList,
       {
         filter: (item, q) => item.name.toLowerCase().includes(q.toLowerCase()),
-        threshold: 6,
       },
       { query: "", chunkMultiplier: 1, page: 1 },
     );
-    assert.equal(result.shouldShowSearch, false);
     assert.equal(result.totalCount, 5);
-  });
-
-  it("shows search when total count exceeds threshold", () => {
-    const result = calculateAdaptiveList(
-      dummyItems,
-      {
-        filter: (item, q) => item.name.toLowerCase().includes(q.toLowerCase()),
-        threshold: 6,
-      },
-      { query: "", chunkMultiplier: 1, page: 1 },
-    );
-    assert.equal(result.shouldShowSearch, true);
-    assert.equal(result.totalCount, 20);
+    assert.equal(result.totalMatching, 5);
   });
 
   it("slices initial progressive chunk and loads more correctly", () => {
@@ -130,7 +116,6 @@ describe("calculateAdaptiveList", () => {
     assert.equal(res.paginatedItems.length, 0);
     assert.equal(res.hasMore, false);
     assert.equal(res.remainingCount, 0);
-    assert.equal(res.shouldShowSearch, false);
   });
 
   it("clamps page number within bounds", () => {

@@ -36,6 +36,8 @@ export type Item = {
   unit: "kg" | "liter" | "each" | "pack";
   condition: "freezer" | "fridge" | "ambient";
   glyph: string;
+  // Slug of the item's logo in the food set (see lib/item-logos.ts).
+  imageSlug?: string | null;
   color: "sage" | "gold" | "sand" | "blue" | "rose" | "clay";
   active: boolean;
   // Low-stock threshold in the item's unit, compared with the total balance.

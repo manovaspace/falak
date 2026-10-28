@@ -13,8 +13,7 @@ export type SortOption<T extends string = string> = {
 
 type ListToolbarProps<T extends string> = {
   id: string;
-  /** Omit to hide the search field (e.g. very short lists). */
-  search?: {
+  search: {
     value: string;
     onChange: (value: string) => void;
     placeholder: string;
@@ -55,9 +54,7 @@ export default function ListToolbar<T extends string>({
   const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
 
   return (
-    <div
-      className={`flex items-center gap-2 ${search ? "" : "justify-end"} ${className}`.trim()}
-    >
+    <div className={`flex items-center gap-2 ${className}`.trim()}>
       {sort && (
         <button
           type="button"
@@ -71,19 +68,17 @@ export default function ListToolbar<T extends string>({
         </button>
       )}
 
-      {search && (
-        <div className="min-w-0 flex-1">
-          <EntitySearchField
-            id={`${id}-search`}
-            label={search.placeholder}
-            placeholder={search.placeholder}
-            value={search.value}
-            onValueChange={search.onChange}
-            onClear={() => search.onChange("")}
-            clearLabel={t("clearFilter")}
-          />
-        </div>
-      )}
+      <div className="min-w-0 flex-1">
+        <EntitySearchField
+          id={`${id}-search`}
+          label={search.placeholder}
+          placeholder={search.placeholder}
+          value={search.value}
+          onValueChange={search.onChange}
+          onClear={() => search.onChange("")}
+          clearLabel={t("clearFilter")}
+        />
+      </div>
 
       {filter && (
         <button

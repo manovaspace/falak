@@ -7,15 +7,10 @@ import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
+import { ItemAvatar } from "../ItemAvatar";
 import { IconButton, SearchField } from "../ui";
 
-export function ItemAvatar({ item }: { item: Item }) {
-  return (
-    <span className={`item-avatar item-avatar--${item.color}`}>
-      {item.glyph}
-    </span>
-  );
-}
+export { ItemAvatar };
 
 export type DraftLine = {
   quantity: string;

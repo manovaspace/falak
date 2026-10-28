@@ -28,6 +28,7 @@ import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
+import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -57,14 +58,6 @@ function StatusBadge({ active }: { active: boolean }) {
     >
       {active ? t("active") : t("inactive")}
     </Badge>
-  );
-}
-
-function ItemAvatar({ item }: { item: Item }) {
-  return (
-    <span className={`item-avatar item-avatar--${item.color}`}>
-      {item.glyph}
-    </span>
   );
 }
 
@@ -151,14 +144,12 @@ export default function CatalogPage({
     query: catalogQuery,
     setQuery: setCatalogQuery,
     clearQuery,
-    shouldShowSearch,
     paginatedItems,
     totalPages,
     page,
     setPage,
     totalMatching,
   } = useAdaptiveList(statusFilteredEntities, {
-    threshold: 6,
     pageSize: 15,
     filter: (entity, q) =>
       localized(entity, locale).toLowerCase().includes(q.toLowerCase().trim()),
@@ -355,15 +346,11 @@ export default function CatalogPage({
 
         <ListToolbar
           id="catalog"
-          search={
-            shouldShowSearch
-              ? {
-                  value: catalogQuery,
-                  onChange: setCatalogQuery,
-                  placeholder: t("search"),
-                }
-              : undefined
-          }
+          search={{
+            value: catalogQuery,
+            onChange: setCatalogQuery,
+            placeholder: t("search"),
+          }}
           sort={{
             options: [
               { value: "nameAsc", label: t("sortNameAsc") },

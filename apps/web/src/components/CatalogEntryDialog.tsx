@@ -8,9 +8,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Spinner,
 } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
+import { ITEM_LOGOS, itemLogoSrc } from "../lib/item-logos";
 import type {
   CatalogEntry,
   CatalogKind,
@@ -18,7 +20,6 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { IconButton, TextField } from "./ui";
 
 export const catalogTitleKeys = {
@@ -71,7 +72,11 @@ export default function CatalogEntryDialog({
     kind !== "items" && isEditing ? (targetEntity as NamedEntity) : undefined;
 
   const [nameFa, setNameFa] = useState(targetEntity?.name.fa ?? "");
-  const [nameEn, setNameEn] = useState(targetEntity?.name.en ?? "");
+  // English names are never shown or edited here; a stored value is kept as-is.
+  const englishName = targetEntity?.name.en ?? "";
+  const [imageSlug, setImageSlug] = useState<string | null>(
+    targetItem?.imageSlug ?? null,
+  );
   const [locationCondition, setLocationCondition] = useState<
     "ambient" | "fridge" | "freezer"
   >((targetNamedEntity?.type as "ambient" | "fridge" | "freezer") ?? "ambient");
@@ -110,8 +115,6 @@ export default function CatalogEntryDialog({
   }, [onClose]);
 
   const trimmedFa = nameFa.trim();
-  const trimmedEn = nameEn.trim();
-  const primaryName = trimmedEn || trimmedFa;
   const needsCategory = kind === "items";
   const canSave = Boolean(trimmedFa) && (!needsCategory || Boolean(categoryId));
 
@@ -126,24 +129,23 @@ export default function CatalogEntryDialog({
     if (!canSave || saving) return;
     const id = isEditing ? targetEntity.id : crypto.randomUUID();
     const active = isEditing ? (targetEntity.active ?? true) : true;
-    const name = { fa: trimmedFa, en: primaryName };
+    const name = { fa: trimmedFa, en: englishName || trimmedFa };
 
     if (kind === "items") {
-      // The avatar glyph follows the name only when the name actually changes,
+      // The fallback glyph follows the Persian name only when that name changes,
       // so editing other fields keeps the existing avatar.
       const nameUnchanged =
-        targetItem !== undefined &&
-        targetItem.name.fa === trimmedFa &&
-        targetItem.name.en === primaryName;
+        targetItem !== undefined && targetItem.name.fa === trimmedFa;
       const fields = {
         name,
         categoryId,
         unit,
         condition,
+        imageSlug,
         glyph:
           targetItem && nameUnchanged
             ? targetItem.glyph
-            : deriveGlyph(primaryName),
+            : deriveGlyph(trimmedFa),
         color,
         minStock: minStockDraft === "" ? undefined : Number(minStockDraft),
       };
@@ -220,12 +222,6 @@ export default function CatalogEntryDialog({
             onChange={(event) => setNameFa(event.target.value)}
             autoFocus
             required
-          />
-          <TextField
-            label={t("nameEn")}
-            value={nameEn}
-            onChange={(event) => setNameEn(event.target.value)}
-            dir="ltr"
           />
 
           {kind === "locations" && (
@@ -368,6 +364,35 @@ export default function CatalogEntryDialog({
                 <p className="field-hint">{t("minStockHint")}</p>
               </div>
               <div className="field">
+                <span className="field__label">{t("itemLogo")}</span>
+                <button
+                  type="button"
+                  aria-pressed={imageSlug === null}
+                  className="h-9 rounded-xl border border-border bg-card px-3 text-sm text-foreground aria-pressed:border-primary aria-pressed:bg-primary/10"
+                  onClick={() => setImageSlug(null)}
+                >
+                  {t("noLogo")}
+                </button>
+                <div className="grid grid-cols-6 gap-2 pt-1">
+                  {ITEM_LOGOS.map((logo) => (
+                    <button
+                      type="button"
+                      key={logo.slug}
+                      aria-label={logo.nameFa}
+                      aria-pressed={imageSlug === logo.slug}
+                      className="flex aspect-square items-center justify-center rounded-xl border border-border bg-card p-1.5 aria-pressed:border-primary aria-pressed:bg-primary/10"
+                      onClick={() => setImageSlug(logo.slug)}
+                    >
+                      <img
+                        src={itemLogoSrc(logo.slug)}
+                        alt=""
+                        className="size-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
                 <span className="field__label">{t("color")}</span>
                 <div className="swatch-row">
                   {colors.map((entry) => (
@@ -378,7 +403,13 @@ export default function CatalogEntryDialog({
                       className={`item-avatar item-avatar--${entry} swatch`}
                       onClick={() => setColor(entry)}
                     >
-                      {deriveGlyph(primaryName) || "·"}
+                      {itemLogoSrc(imageSlug) && (
+                        <img
+                          src={itemLogoSrc(imageSlug)}
+                          alt=""
+                          className="item-avatar__logo"
+                        />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -430,12 +461,8 @@ export default function CatalogEntryDialog({
           )}
         </div>
         <div className="dialog__actions">
-          <Button
-            type="submit"
-            disabled={!canSave}
-            aria-busy={saving || undefined}
-          >
-            {saving && <LoadingSpinner size="sm" tone="inverse" />}
+          <Button type="submit" disabled={!canSave || saving}>
+            {saving ? <Spinner size="sm" decorative /> : null}
             {t("save")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>

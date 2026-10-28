@@ -190,6 +190,10 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)
 		}
+		// Rows from an earlier seed run have no logo yet; fill only those.
+		if _, err := tx.ExecContext(ctx, `UPDATE items SET image_slug = $2 WHERE sku = $1 AND image_slug IS NULL`, item.sku, item.logo); err != nil {
+			return nil, fmt.Errorf("item %s logo: %w", item.sku, err)
+		}
 	}
 	return demoUUIDs(ctx, tx, `SELECT sku, id FROM items`)
 }

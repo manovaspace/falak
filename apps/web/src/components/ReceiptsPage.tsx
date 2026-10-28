@@ -28,21 +28,11 @@ import {
 } from "../lib/store";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
-import {
-  MetricSkeleton,
-  MobileRowsSkeleton,
-  TableRowsSkeleton,
-} from "./loading/Skeletons";
+import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
 import { PriceValue } from "./PriceValue";
 import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
 import { ReceiptLightbox } from "./ReceiptLightbox";
 import { IconButton } from "./ui";
-
-function formatCount(count: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 0,
-  }).format(count);
-}
 
 function formatDate(dateString: string, locale: Locale): string {
   try {
@@ -144,16 +134,6 @@ export default function ReceiptsPage({
       }
     });
   }, [receipts, selectedCategory, searchQuery, sort, uploaderName]);
-
-  // Aggregate Metrics
-  const totalAmount = useMemo(
-    () => receipts.reduce((sum, r) => sum + r.amount, 0),
-    [receipts],
-  );
-  const averageAmount = useMemo(
-    () => (receipts.length > 0 ? Math.round(totalAmount / receipts.length) : 0),
-    [receipts.length, totalAmount],
-  );
 
   // Loading rows are rendered by the table itself so they match its columns.
   const loading = status === "loading";
@@ -262,61 +242,6 @@ export default function ReceiptsPage({
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
-      {/* Financial Metrics Summary Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-            <span>{t("totalReceipts")}</span>
-            <Icon name="receipt" />
-          </div>
-          {loading ? (
-            <MetricSkeleton />
-          ) : (
-            <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-              {formatCount(receipts.length, locale)}
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-            <span>{t("totalExpenses")}</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
-          </div>
-          {loading ? (
-            <MetricSkeleton />
-          ) : (
-            <div className="mt-2 text-2xl font-bold tracking-tight text-primary">
-              <PriceValue amount={totalAmount} locale={locale} />{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t("toman")}
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-            <span>{t("averageReceipt")}</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
-          </div>
-          {loading ? (
-            <MetricSkeleton />
-          ) : (
-            <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-              <PriceValue amount={averageAmount} locale={locale} />{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t("toman")}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
       <div className="page !pt-1 !pb-4">
         <EntityBrowser

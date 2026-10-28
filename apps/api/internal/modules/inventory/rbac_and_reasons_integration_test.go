@@ -304,4 +304,4 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	_ = resPatchActive.Body.Close()
 }
 
-func floatPointer(f float64) *float64    { return &f }
+func floatPointer(f float64) *float64 { return &f }

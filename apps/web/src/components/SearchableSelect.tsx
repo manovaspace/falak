@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  cn,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@manovaspace/ui";
+import { cn, Popover, PopoverContent, PopoverTrigger } from "@manovaspace/ui";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useOptionalI18n } from "../lib/i18n";
@@ -33,7 +23,6 @@ export interface SearchableSelectProps {
   placeholder: string;
   searchPlaceholder?: string;
   emptyMessage?: string;
-  threshold?: number;
   className?: string;
   triggerClassName?: string;
 }
@@ -49,7 +38,6 @@ export function SearchableSelect({
   placeholder,
   searchPlaceholder,
   emptyMessage,
-  threshold = 6,
   className,
   triggerClassName,
 }: SearchableSelectProps): React.JSX.Element {
@@ -73,38 +61,6 @@ export function SearchableSelect({
         opt.sublabel?.toLowerCase().includes(q),
     );
   }, [options, query]);
-
-  if (options.length <= threshold) {
-    return (
-      <Select value={value || undefined} onValueChange={onValueChange}>
-        <SelectTrigger
-          className={
-            effectiveClassName ??
-            "w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
-          }
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-          {options.map((option) => {
-            const key = getOptionKey(option);
-            return (
-              <SelectItem key={key} value={key} className="text-sm">
-                <div className="flex flex-col">
-                  <span>{option.label}</span>
-                  {option.sublabel && (
-                    <span className="text-xs text-muted-foreground">
-                      {option.sublabel}
-                    </span>
-                  )}
-                </div>
-              </SelectItem>
-            );
-          })}
-        </SelectContent>
-      </Select>
-    );
-  }
 
   return (
     <Popover

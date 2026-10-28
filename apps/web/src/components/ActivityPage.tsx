@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type ActivitySort, useActivityMovements } from "../lib/data/activity";
 import type { DateRange } from "../lib/date-filter";
 import {
@@ -207,7 +207,15 @@ export default function ActivityPage({
 }: ActivityPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [sort, setSort] = useState<ActivitySort>("newest");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const today = getBusinessToday();
+
+  // The API does the matching, so wait for a pause in typing before asking.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Staff only ever see their own operations and supervisors start from theirs
   // (the API enforces both); everyone else starts from all operators.
@@ -235,7 +243,7 @@ export default function ActivityPage({
     retry,
     loadedRows,
   } = useActivityMovements(
-    { filter: effectiveFilter, dateRange, sort, today },
+    { filter: effectiveFilter, dateRange, sort, today, query: debouncedSearch },
     true,
   );
   const loading = status === "loading";
@@ -254,6 +262,7 @@ export default function ActivityPage({
   const handleResetAll = () => {
     onFilterChange({ ...defaultActivityFilter, userId: defaultUserId });
     onDateRangeChange({ from: "" });
+    setSearch("");
   };
 
   const selectedItem =
@@ -355,7 +364,7 @@ export default function ActivityPage({
     isLoading: false,
     isError: status === "error",
     isEmpty: !loading && transactions.length === 0,
-    hasActiveFilters: filterChips.length > 0,
+    hasActiveFilters: filterChips.length > 0 || search.trim() !== "",
     loadErrorMessage: t("historyLoadFailed"),
     emptyMessage: t("noActivity"),
     emptyContent: (
@@ -437,7 +446,8 @@ export default function ActivityPage({
     ) : null;
 
   return (
-    <div className="page !pt-1 !pb-4">
+    // Pulls the toolbar up into the shell's top padding; the header already shows the title.
+    <div className="page -mt-2 !pt-0 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
@@ -451,6 +461,11 @@ export default function ActivityPage({
         toolbar={
           <ListToolbar
             id="activity"
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: t("search"),
+            }}
             sort={{
               options: [
                 { value: "newest", label: t("sortNewest") },

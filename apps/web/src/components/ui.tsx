@@ -15,7 +15,6 @@ import {
 } from "../lib/numerals";
 import ClocheMascot from "./ClocheMascot";
 import Icon, { type IconName } from "./Icon";
-import { LoadingSpinner } from "./loading/LoadingSpinner";
 
 export function IconButton({
   label,

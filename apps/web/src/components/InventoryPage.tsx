@@ -36,6 +36,7 @@ import {
 import CatalogEntryDialog from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
+import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar, { FilterGroup, type SortOption } from "./ListToolbar";
 import { EmptyState, IconButton, PageTitle } from "./ui";
 
@@ -65,14 +66,6 @@ function formatDate(date: string, locale: Locale) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(date));
-}
-
-export function ItemAvatar({ item }: { item: Item }) {
-  return (
-    <span className={`item-avatar item-avatar--${item.color}`}>
-      {item.glyph}
-    </span>
-  );
 }
 
 export function StockStatusBadge({ status }: { status: StockStatus }) {
@@ -420,8 +413,6 @@ export default function InventoryPage({
   const start = (safePage - 1) * pageSize;
   const paginatedItems = items.slice(start, start + pageSize);
 
-  const shouldShowSearch = tab === "items" || store.locations.length > 6;
-
   const handleQueryChange = (val: string) => {
     setQuery(val);
     setPage(1);
@@ -492,17 +483,13 @@ export default function InventoryPage({
 
             <ListToolbar
               id="inventory"
-              search={
-                shouldShowSearch
-                  ? {
-                      value: query,
-                      onChange: handleQueryChange,
-                      placeholder: t(
-                        tab === "items" ? "searchItems" : "searchLocations",
-                      ),
-                    }
-                  : undefined
-              }
+              search={{
+                value: query,
+                onChange: handleQueryChange,
+                placeholder: t(
+                  tab === "items" ? "searchItems" : "searchLocations",
+                ),
+              }}
               sort={{
                 options: [
                   { value: "nameAsc", label: t("sortNameAsc") },

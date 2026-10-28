@@ -7,15 +7,15 @@ import (
 func setRequiredEnvs(t *testing.T) {
 	t.Helper()
 	envs := map[string]string{
-		"DATABASE_URL":            "postgres://user:pass@localhost:5432/db",
-		"PORT":                    "8080",
-		"ORBIT_AUTH_GATEWAY_URL":  "http://localhost:8000",
-		"S3_ENDPOINT":             "http://localhost:9000",
-		"S3_REGION":               "us-east-1",
-		"S3_BUCKET":               "receipts",
-		"S3_ACCESS_KEY_ID":        "minio",
-		"S3_SECRET_ACCESS_KEY":    "miniopass",
-		"ORBIT_JWKS_URL":          "http://127.0.0.1:0/unreachable-jwks",
+		"DATABASE_URL":           "postgres://user:pass@localhost:5432/db",
+		"PORT":                   "8080",
+		"ORBIT_AUTH_GATEWAY_URL": "http://localhost:8000",
+		"S3_ENDPOINT":            "http://localhost:9000",
+		"S3_REGION":              "us-east-1",
+		"S3_BUCKET":              "receipts",
+		"S3_ACCESS_KEY_ID":       "minio",
+		"S3_SECRET_ACCESS_KEY":   "miniopass",
+		"ORBIT_JWKS_URL":         "http://127.0.0.1:0/unreachable-jwks",
 		"DEPLOYMENT_ENVIRONMENT": "development",
 	}
 

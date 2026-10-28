@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 
 export interface UseAdaptiveListOptions<T> {
   filter: (item: T, query: string) => boolean;
-  threshold?: number;
   chunkSize?: number;
   pageSize?: number;
   initialQuery?: string;
@@ -12,7 +11,6 @@ export interface UseAdaptiveListResult<T> {
   query: string;
   setQuery: (q: string) => void;
   clearQuery: () => void;
-  shouldShowSearch: boolean;
   visibleItems: T[];
   hasMore: boolean;
   loadMore: () => void;
@@ -33,11 +31,10 @@ export function calculateAdaptiveList<T>(
   UseAdaptiveListResult<T>,
   "setQuery" | "clearQuery" | "loadMore" | "setPage"
 > {
-  const { filter, threshold = 6, chunkSize = 12, pageSize = 15 } = options;
+  const { filter, chunkSize = 12, pageSize = 15 } = options;
   const { query, chunkMultiplier, page } = state;
 
   const totalCount = items.length;
-  const shouldShowSearch = totalCount > threshold;
 
   const trimmed = query.trim();
   const filteredItems = trimmed
@@ -60,7 +57,6 @@ export function calculateAdaptiveList<T>(
 
   return {
     query,
-    shouldShowSearch,
     visibleItems,
     hasMore,
     remainingCount,

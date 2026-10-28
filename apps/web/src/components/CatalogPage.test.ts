@@ -39,7 +39,7 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
   const componentPath = path.resolve(__dirname, "./CatalogPage.tsx");
   const content = fs.readFileSync(componentPath, "utf-8");
 
-  it("imports and binds useAdaptiveList to activeEntities with threshold: 6 and pageSize: 15", () => {
+  it("imports and binds useAdaptiveList to activeEntities with pageSize: 15", () => {
     assert.ok(
       content.includes("useAdaptiveList"),
       "CatalogPage must import and use useAdaptiveList",
@@ -49,19 +49,15 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
       "CatalogPage must compute activeEntities from store[catalog]",
     );
     assert.ok(
-      content.includes("threshold: 6"),
-      "CatalogPage must configure threshold: 6",
-    );
-    assert.ok(
       content.includes("pageSize: 15"),
       "CatalogPage must configure pageSize: 15",
     );
   });
 
-  it("conditionally renders EntitySearchField only when shouldShowSearch is true", () => {
+  it("always renders search through ListToolbar", () => {
     assert.ok(
-      /shouldShowSearch\s*(&&|\?)/.test(content),
-      "CatalogPage must conditionally render EntitySearchField based on shouldShowSearch",
+      !content.includes("shouldShowSearch"),
+      "CatalogPage must not hide search behind a count threshold",
     );
     assert.ok(
       content.includes("<ListToolbar"),
@@ -99,75 +95,12 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
     );
   });
 
-  it("omits search field when switching to a tab whose entity count is <= 6 (e.g. categories, locations)", () => {
-    const store = createTestStore();
-
-    // Categories tab: 4 categories (<= 6)
-    assert.ok(
-      store.categories.length <= 6,
-      "Categories must have <= 6 entities",
-    );
-    const categoryResult = calculateAdaptiveList(
-      store.categories,
-      {
-        threshold: 6,
-        pageSize: 15,
-        filter: (c, q) => c.name.en.toLowerCase().includes(q.toLowerCase()),
-      },
-      { query: "", chunkMultiplier: 1, page: 1 },
-    );
-    assert.equal(
-      categoryResult.shouldShowSearch,
-      false,
-      "shouldShowSearch must be false for categories (<= 6)",
-    );
-
-    // Locations tab: 4 locations (<= 6)
-    assert.ok(store.locations.length <= 6, "Locations must have <= 6 entities");
-    const locationResult = calculateAdaptiveList(
-      store.locations,
-      {
-        threshold: 6,
-        pageSize: 15,
-        filter: (l, q) => l.name.en.toLowerCase().includes(q.toLowerCase()),
-      },
-      { query: "", chunkMultiplier: 1, page: 1 },
-    );
-    assert.equal(
-      locationResult.shouldShowSearch,
-      false,
-      "shouldShowSearch must be false for locations (<= 6)",
-    );
-  });
-
-  it("shows search field when switching to items tab (> 6)", () => {
-    const store = createTestStore();
-
-    // Items tab: 23 items (> 6)
-    assert.ok(store.items.length > 6, "Items must have > 6 entities");
-    const itemsResult = calculateAdaptiveList(
-      store.items,
-      {
-        threshold: 6,
-        pageSize: 15,
-        filter: (i, q) => i.name.en.toLowerCase().includes(q.toLowerCase()),
-      },
-      { query: "", chunkMultiplier: 1, page: 1 },
-    );
-    assert.equal(
-      itemsResult.shouldShowSearch,
-      true,
-      "shouldShowSearch must be true for items (> 6)",
-    );
-  });
-
   it("calculates discrete pagination correctly with pageSize: 15 and enables EntityPagination when totalPages > 1", () => {
     const store = createTestStore();
 
     const itemsResult = calculateAdaptiveList(
       store.items,
       {
-        threshold: 6,
         pageSize: 15,
         filter: (i, q) => i.name.en.toLowerCase().includes(q.toLowerCase()),
       },
@@ -187,7 +120,6 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
     const page2Result = calculateAdaptiveList(
       store.items,
       {
-        threshold: 6,
         pageSize: 15,
         filter: (i, q) => i.name.en.toLowerCase().includes(q.toLowerCase()),
       },

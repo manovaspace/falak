@@ -844,6 +844,14 @@
                   "exclusiveMinimum": 0,
                   "type": "number"
                 },
+                "reason_code": {
+                  "description": "Waste reason for this item. Falls back to the batch reason_code and is only valid for waste.",
+                  "maxLength": 100,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "to_location_id": {
                   "format": "uuid",
                   "type": [
@@ -2354,6 +2362,40 @@
         },
         "summary": "List item-specific location thresholds"
       }
+    },
+    "/api/v1/item-logos/{slug}": {
+      "get": {
+        "operationId": "getItemLogo",
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "SVG logo on the 36-unit grid."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Return a food or ingredient logo from the item logo set"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "slug",
+          "required": true,
+          "schema": {
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/items": {
       "get": {

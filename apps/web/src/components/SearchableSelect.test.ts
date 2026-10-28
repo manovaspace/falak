@@ -23,18 +23,18 @@ describe("SearchableSelect component contract and dual-mode behavior", () => {
     );
   });
 
-  it("checks threshold and branches between simple Select and searchable Popover", () => {
+  it("always uses the searchable Popover, whatever the option count", () => {
     assert.ok(
-      content.includes("threshold = 6") || content.includes("threshold"),
-      "Must support threshold parameter",
+      !content.includes("threshold"),
+      "Must not branch on an option-count threshold",
     );
     assert.ok(
-      content.includes("SelectContent") && content.includes("PopoverContent"),
-      "Must use SelectContent for <= threshold and PopoverContent for > threshold",
+      content.includes("PopoverContent"),
+      "Must render the searchable PopoverContent for every option count",
     );
   });
 
-  it("includes search input for filtering when options exceed threshold", () => {
+  it("includes search input for filtering", () => {
     assert.ok(
       content.includes("SearchField") || content.includes("<input"),
       "Must include search input inside searchable popover",

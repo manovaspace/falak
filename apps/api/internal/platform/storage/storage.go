@@ -5,8 +5,12 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"io"
 )
+
+// ErrNotFound reports that no object exists under the requested key.
+var ErrNotFound = errors.New("object not found")
 
 // ObjectStore stores private, opaque-key objects outside the database.
 type ObjectStore interface {

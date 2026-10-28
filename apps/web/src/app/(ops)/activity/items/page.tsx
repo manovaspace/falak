@@ -58,7 +58,6 @@ function ItemPickerContent() {
     totalMatching,
   } = useAdaptiveList(candidateItems, {
     chunkSize: 12,
-    threshold: 0,
     filter: (item, value) => matchesItemQuery(item, value, locale),
   });
 

@@ -84,29 +84,13 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatPersianDigits(value: string | number): string {
-  const map: Record<string, string> = {
-    "0": "۰",
-    "1": "۱",
-    "2": "۲",
-    "3": "۳",
-    "4": "۴",
-    "5": "۵",
-    "6": "۶",
-    "7": "۷",
-    "8": "۸",
-    "9": "۹",
-  };
-  return String(value).replace(/\d/g, (d) => map[d] || d);
-}
-
 export type ReceiptWizardProps = {
   onSubmit: (draft: ReceiptDraft) => Promise<void>;
   onClose: () => void;
 };
 
 export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -143,20 +127,12 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
   const handleFileProcess = (file: File) => {
     setErrorMessage(null);
     if (file.size > MAX_FILE_BYTES) {
-      setErrorMessage(
-        locale === "fa"
-          ? "فایل از ۱۰ مگابایت بزرگتره؛ یه فایل کوچیکتر بفرستین."
-          : "File size exceeds 10MB limit.",
-      );
+      setErrorMessage(t("receiptFileTooLarge"));
       return;
     }
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setErrorMessage(
-        locale === "fa"
-          ? "فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه."
-          : "Only JPEG, PNG or PDF files are accepted.",
-      );
+      setErrorMessage(t("receiptFileType"));
       return;
     }
 
@@ -292,9 +268,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     </div>
 
                     <p className="text-xs text-muted-foreground">
-                      {locale === "fa"
-                        ? "تصویر فاکتور با موفقیت دریافت شد. برای بزرگ‌نمایی روی عکس کلیک کنید."
-                        : "Receipt photo attached successfully. Tap photo to inspect details."}
+                      {t("receiptAttached")}
                     </p>
 
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-xs">
@@ -341,11 +315,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                   <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <Icon name="info" />
                   </div>
-                  <p className="m-0 leading-relaxed">
-                    {locale === "fa"
-                      ? "در نسخه آینده، موتور هوشمند به‌صورت خودکار اطلاعات، اقلام و مبالغ فاکتور را از این تصویر بازخوانی و پر خواهد کرد."
-                      : "In an upcoming release, intelligent OCR will automatically extract totals, items, and metadata directly from this receipt image."}
-                  </p>
+                  <p className="m-0 leading-relaxed">{t("receiptOcrNotice")}</p>
                 </div>
 
                 <input
@@ -527,7 +497,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     </div>
                     <div className="flex items-center gap-1 text-muted-foreground shrink-0">
                       <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                        {locale === "fa" ? "انتخاب" : "Change"}
+                        {t("change")}
                       </span>
                       <Icon name="chevron" className="size-4" />
                     </div>
@@ -569,7 +539,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     onValueChange={setAmount}
                     unitLabel={t("toman")}
                     locale={locale}
-                    placeholder={locale === "fa" ? "۰" : "0"}
+                    placeholder={localizeDigits("0")}
                     className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                   />
                 </div>
@@ -578,13 +548,10 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
               {/* Quick Amount Addition Chips */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-[11px] text-muted-foreground">
-                  {locale === "fa" ? "افزودن سریع:" : "Quick add:"}
+                  {t("quickAdd")}
                 </span>
                 {quickAmountIncrements.map((increment) => {
-                  const label =
-                    locale === "fa"
-                      ? `+${formatPersianDigits(increment / 1000)} هزار`
-                      : `+${increment / 1000}k`;
+                  const label = `+${localizeDigits(String(increment / 1000))}${t("thousandUnit")}`;
                   return (
                     <button
                       key={increment}
@@ -751,9 +718,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
               {t("receiptCategory")}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              {locale === "fa"
-                ? "دسته‌بندی متناسب با هزینه این فاکتور را انتخاب نمایید:"
-                : "Select the category that best matches this receipt expense:"}
+              {t("receiptCategoryHint")}
             </DialogDescription>
           </DialogHeader>
 

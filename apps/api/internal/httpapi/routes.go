@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
@@ -60,4 +61,5 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 		DB: dependencies.DB, Storage: dependencies.ObjectStore,
 		MaxUpload: dependencies.ReceiptMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+	itemlogos.Handler{Store: itemlogos.Store{Objects: dependencies.ObjectStore}}.RegisterRoutes(v1)
 }
