@@ -49,6 +49,15 @@ export type MovementSummaryBucket = {
     adjust: number;
 };
 
+export type MovementOperator = {
+    operator_id: string;
+    operator_name: string;
+};
+
+export type MovementOperatorPage = PageBase & {
+    items: Array<MovementOperator>;
+};
+
 export type MovementPage = PageBase & {
     items: Array<StockMovement>;
 };
@@ -384,6 +393,11 @@ export type ReasonCode = string;
  * Filter by location UUID.
  */
 export type LocationId = string;
+
+/**
+ * Matches one history transaction by id: its batch id, or the movement id when the movement has no batch. Rows from other people are excluded for staff and supervisors.
+ */
+export type TransactionId = string;
 
 /**
  * When true, return only item-location pairs that have ledger rows. Other pairs have zero stock, so clients may treat them as absent.
@@ -1342,6 +1356,10 @@ export type ListMovementsData = {
          */
         reason_code?: string;
         /**
+         * Matches one history transaction by id: its batch id, or the movement id when the movement has no batch. Rows from other people are excluded for staff and supervisors.
+         */
+        transaction_id?: string;
+        /**
          * Logical audit operation types, comma-separated; transfers count once. Each value is one of intake, transfer, usage, waste, adjust.
          */
         movement_type?: string;
@@ -1382,6 +1400,40 @@ export type ListMovementsResponses = {
 };
 
 export type ListMovementsResponse = ListMovementsResponses[keyof ListMovementsResponses];
+
+export type ListMovementOperatorsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/movements/operators';
+};
+
+export type ListMovementOperatorsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMovementOperatorsError = ListMovementOperatorsErrors[keyof ListMovementOperatorsErrors];
+
+export type ListMovementOperatorsResponses = {
+    /**
+     * Operators with ledger rows
+     */
+    200: MovementOperatorPage;
+};
+
+export type ListMovementOperatorsResponse = ListMovementOperatorsResponses[keyof ListMovementOperatorsResponses];
 
 export type GetMovementSummaryData = {
     body?: never;

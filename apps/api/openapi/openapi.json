@@ -161,6 +161,15 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}($|T)",
           "type": "string"
         }
+      },
+      "TransactionId": {
+        "description": "Matches one history transaction by id: its batch id, or the movement id when the movement has no batch. Rows from other people are excluded for staff and supervisors.",
+        "in": "query",
+        "name": "transaction_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
       }
     },
     "responses": {
@@ -903,6 +912,42 @@
           "entries"
         ],
         "type": "object"
+      },
+      "MovementOperator": {
+        "properties": {
+          "operator_id": {
+            "type": "string"
+          },
+          "operator_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operator_id",
+          "operator_name"
+        ],
+        "type": "object"
+      },
+      "MovementOperatorPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/MovementOperator"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "MovementPage": {
         "allOf": [
@@ -2848,6 +2893,9 @@
             "$ref": "#/components/parameters/ReasonCode"
           },
           {
+            "$ref": "#/components/parameters/TransactionId"
+          },
+          {
             "$ref": "#/components/parameters/MovementType"
           },
           {
@@ -2936,6 +2984,36 @@
           }
         },
         "summary": "Record one atomic inventory workflow (requires inventory.write)"
+      }
+    },
+    "/api/v1/movements/operators": {
+      "get": {
+        "description": "Staff and supervisors see only themselves. Admins and developers see everyone.",
+        "operationId": "listMovementOperators",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementOperatorPage"
+                }
+              }
+            },
+            "description": "Operators with ledger rows"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List people who have recorded ledger rows"
       }
     },
     "/api/v1/movements/summary": {

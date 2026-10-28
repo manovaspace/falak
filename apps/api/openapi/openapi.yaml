@@ -452,6 +452,7 @@ paths:
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/LocationId"
         - $ref: "#/components/parameters/ReasonCode"
+        - $ref: "#/components/parameters/TransactionId"
         - $ref: "#/components/parameters/MovementType"
         - name: sort
           in: query
@@ -467,6 +468,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MovementPage" }
+  /api/v1/movements/operators:
+    get:
+      operationId: listMovementOperators
+      summary: List people who have recorded ledger rows
+      description: Staff and supervisors see only themselves. Admins and developers see everyone.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Operators with ledger rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementOperatorPage" }
   /api/v1/movements/summary:
     get:
       operationId: getMovementSummary
@@ -854,6 +870,13 @@ components:
       in: query
       description: Filter by location UUID.
       schema: { type: string, format: uuid }
+    TransactionId:
+      name: transaction_id
+      in: query
+      description: >-
+        Matches one history transaction by id: its batch id, or the movement id when the
+        movement has no batch. Rows from other people are excluded for staff and supervisors.
+      schema: { type: string, format: uuid }
     HasMovements:
       name: has_movements
       in: query
@@ -965,6 +988,19 @@ components:
         usage: { type: integer }
         waste: { type: integer }
         adjust: { type: integer }
+    MovementOperator:
+      type: object
+      required: [operator_id, operator_name]
+      properties:
+        operator_id: { type: string }
+        operator_name: { type: string }
+    MovementOperatorPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/MovementOperator" } }
     MovementPage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }

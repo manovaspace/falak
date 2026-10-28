@@ -4,7 +4,7 @@ import type {
   Item as ApiItem,
   InventoryBalance,
   MovementBatchInput,
-  StockMovement,
+  MovementOperator,
 } from "@fryto/ops-core/api/generated";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
@@ -27,14 +27,13 @@ import {
   itemToUi,
   locationInputFromUi,
   locationToUi,
-  movementsToTransactions,
-  operatorsFromMovements,
+  operatorsToUi,
   wasteReasons,
 } from "./mappers";
 
 const PAGE_SIZE = 100;
-// Ledger and balances are bounded for now; server-side filtering is a follow-up.
-const MAX_PAGES = { catalog: 10, balances: 30, movements: 5 };
+// Balances are capped for now; server-side filtering is a follow-up.
+const MAX_PAGES = { catalog: 10, balances: 30, operators: 10 };
 
 type Page<T> = { items: T[]; total: number };
 
@@ -59,17 +58,22 @@ export const inventoryKeys = {
   locations: ["inventory", "locations"] as const,
   items: ["inventory", "items"] as const,
   balances: ["inventory", "balances"] as const,
+  operators: ["inventory", "operators"] as const,
   movements: ["inventory", "movements"] as const,
 };
 
 export type InventoryData = Pick<
   Store,
-  "items" | "categories" | "locations" | "reasons" | "transactions" | "balances"
+  "items" | "categories" | "locations" | "reasons" | "balances"
 > & { operators: (users: User[]) => User[] };
 
 export type InventoryStatus = "disabled" | "loading" | "ready" | "error";
 
-/** Reads the whole inventory read model; every list refreshes after a write. */
+/**
+ * Reads the catalog, balances and operator directory. History is not loaded
+ * here; each screen reads the ledger rows it shows. Every list refreshes after
+ * a write.
+ */
 export function useInventoryData(
   enabled: boolean,
   permissions: ReadonlySet<string>,
@@ -116,17 +120,17 @@ export function useInventoryData(
         enabled: enabled && canReadBalances,
       },
       {
-        queryKey: inventoryKeys.movements,
+        queryKey: inventoryKeys.operators,
         queryFn: () =>
           fetchAll(
-            (page) => opsApi.listMovements(query(page)),
-            MAX_PAGES.movements,
+            (page) => opsApi.listMovementOperators(query(page)),
+            MAX_PAGES.operators,
           ),
         enabled,
       },
     ],
   });
-  const [categories, locations, items, balances, movements] = results;
+  const [categories, locations, items, balances, operators] = results;
 
   const required = results.filter((_, index) => index !== 3 || canReadBalances);
   const status: InventoryStatus = !enabled
@@ -138,22 +142,21 @@ export function useInventoryData(
         : "loading";
 
   const data = useMemo<InventoryData>(() => {
-    const ledger = (movements?.data ?? []) as StockMovement[];
+    const operatorRows = (operators?.data ?? []) as MovementOperator[];
     return {
       categories: (categories?.data ?? []).map(categoryToUi),
       locations: (locations?.data ?? []).map(locationToUi),
       items: ((items?.data ?? []) as ApiItem[]).map(itemToUi),
       balances: balancesToUi((balances?.data ?? []) as InventoryBalance[]),
       reasons: wasteReasons(),
-      transactions: movementsToTransactions(ledger),
-      operators: (users) => operatorsFromMovements(ledger, users),
+      operators: (users) => operatorsToUi(operatorRows, users),
     };
   }, [
     categories?.data,
     locations?.data,
     items?.data,
     balances?.data,
-    movements?.data,
+    operators?.data,
   ]);
 
   const refetch = useCallback(() => {

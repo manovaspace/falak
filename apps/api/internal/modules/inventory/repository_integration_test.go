@@ -144,6 +144,56 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		}
 	})
 
+	t.Run("single movement and operator directory honor scope", func(t *testing.T) {
+		all, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 100}, MovementFilters{})
+		if err != nil || len(all.Items) == 0 {
+			t.Fatalf("movements = %+v, err %v", all, err)
+		}
+		first := all.Items[0]
+
+		transactionKey := first.ID
+		if first.BatchID != nil {
+			transactionKey = *first.BatchID
+		}
+		transaction, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 100}, MovementFilters{TransactionID: &transactionKey})
+		if err != nil || len(transaction.Items) == 0 {
+			t.Fatalf("transaction rows = %+v, err %v", transaction, err)
+		}
+		for _, row := range transaction.Items {
+			key := row.ID
+			if row.BatchID != nil {
+				key = *row.BatchID
+			}
+			if key != transactionKey {
+				t.Fatalf("row %s belongs to transaction %s, want %s", row.ID, key, transactionKey)
+			}
+		}
+		missing := uuid.New()
+		if none, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 10}, MovementFilters{TransactionID: &missing}); err != nil || none.Total != 0 {
+			t.Fatalf("unknown transaction rows = %+v, err %v", none, err)
+		}
+		scopedOut, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 100}, MovementFilters{TransactionID: &transactionKey, OperatorID: "not-an-operator"})
+		if err != nil || scopedOut.Total != 0 {
+			t.Fatalf("out-of-scope transaction rows = %+v, err %v", scopedOut, err)
+		}
+
+		operators, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, "")
+		if err != nil || operators.Total == 0 || operators.Total != len(operators.Items) {
+			t.Fatalf("operators = %+v, err %v", operators, err)
+		}
+		seen := map[string]bool{}
+		for _, op := range operators.Items {
+			if seen[op.OperatorID] {
+				t.Fatalf("operator %s listed twice", op.OperatorID)
+			}
+			seen[op.OperatorID] = true
+		}
+		scoped, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, first.OperatorID)
+		if err != nil || scoped.Total != 1 || scoped.Items[0].OperatorID != first.OperatorID {
+			t.Fatalf("scoped operators = %+v, err %v", scoped, err)
+		}
+	})
+
 	t.Run("movement filters group transfers and dashboard counts ledger", func(t *testing.T) {
 		all, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 2}, MovementFilters{})
 		if err != nil || all.Total != 5 || len(all.Items) != 2 || all.Items[0].ID != uuid.MustParse("e0000000-0000-0000-0000-000000000006") {
