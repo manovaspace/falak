@@ -449,16 +449,7 @@ func (s *Store) GetRecentMovements(ctx context.Context, limit int) ([]MovementOp
 
 // SeedDemoData inserts the optional development catalog without resetting data.
 func (s *Store) SeedDemoData(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO items (id, category_id, sku, name_fa, name_en, unit, min_threshold, target_stock, storage_requirement)
-		VALUES
-		('b1111111-1111-1111-1111-111111111111','11111111-1111-1111-1111-111111111111','RAW-CHK-01','فیله مرغ مرینیت شده','Marinated Chicken Breast','kg',10,50,'fridge'),
-		('b2222222-2222-2222-2222-222222222222','22222222-2222-2222-2222-222222222222','PRD-POT-01','سیب‌زمینی تازه بلژیکی','Belgian Fresh Potatoes','kg',20,100,'ambient'),
-		('b3333333-3333-3333-3333-333333333333','33333333-3333-3333-3333-333333333333','SAU-FRY-01','سس مخصوص فرایتو','Special Fryto Sauce','kg',4,20,'fridge'),
-		('b4444444-4444-4444-4444-444444444444','44444444-4444-4444-4444-444444444444','PKG-BOX-L','جعبه سیب‌زمینی بزرگ','Large Fry Box','each',100,500,'ambient'),
-		('b5555555-5555-5555-5555-555555555555','55555555-5555-5555-5555-555555555555','BEV-COL-01','نوشابه قوطی کوکاکولا','Coca-Cola Can','pack',15,60,'ambient')
-		ON CONFLICT (sku) DO NOTHING`)
-	if err != nil {
+	if err := seedDemoCatalog(ctx, s.db, nowUTC()); err != nil {
 		return fmt.Errorf("seed demo inventory: %w", err)
 	}
 	return nil
