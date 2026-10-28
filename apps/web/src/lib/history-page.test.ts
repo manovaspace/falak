@@ -6,12 +6,7 @@ import {
   updateDateRangeFrom,
   updateDateRangeTo,
 } from "./date-filter";
-import {
-  type ActivityFilter,
-  ALL_FILTER_VALUE,
-  filterTransactions,
-  type Transaction,
-} from "./store";
+import type { Transaction } from "./store";
 
 describe("History page operations, sorting, and pagination integration", () => {
   const mockTransactions: Transaction[] = [
@@ -68,7 +63,7 @@ describe("History page operations, sorting, and pagination integration", () => {
     });
   });
 
-  describe("Combining date range with category, item, and user filters", () => {
+  describe("Date range filtering", () => {
     it("filters transactions by specific date range", () => {
       const range: DateRange = { from: "2026-10-21", to: "2026-10-22" };
       const matched = mockTransactions.filter((tx) =>
@@ -80,118 +75,6 @@ describe("History page operations, sorting, and pagination integration", () => {
         matched.map((tx) => tx.id),
         ["tx-2", "tx-3"],
       );
-    });
-
-    it("filters by date range AND operation type", () => {
-      const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
-      const filter: ActivityFilter = {
-        type: "receive",
-        itemIds: [],
-        userId: ALL_FILTER_VALUE,
-      };
-
-      const typeFiltered = filterTransactions(mockTransactions, filter);
-      const fullyFiltered = typeFiltered.filter((tx) =>
-        isTransactionInDateRange(tx.createdAt, range),
-      );
-
-      assert.equal(fullyFiltered.length, 1);
-      assert.equal(fullyFiltered[0]?.id, "tx-1");
-    });
-
-    it("filters by date range AND item id", () => {
-      const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
-      const filter: ActivityFilter = {
-        type: ALL_FILTER_VALUE,
-        itemIds: ["item-1"],
-        userId: ALL_FILTER_VALUE,
-      };
-
-      const itemFiltered = filterTransactions(mockTransactions, filter);
-      const fullyFiltered = itemFiltered.filter((tx) =>
-        isTransactionInDateRange(tx.createdAt, range),
-      );
-
-      assert.equal(fullyFiltered.length, 3);
-      assert.deepEqual(
-        fullyFiltered.map((tx) => tx.id),
-        ["tx-1", "tx-3", "tx-5"],
-      );
-    });
-
-    it("filters by date range AND user id", () => {
-      const range: DateRange = { from: "2026-10-20", to: "2026-10-23" };
-      const filter: ActivityFilter = {
-        type: ALL_FILTER_VALUE,
-        itemIds: [],
-        userId: "user-2",
-      };
-
-      const userFiltered = filterTransactions(mockTransactions, filter);
-      const fullyFiltered = userFiltered.filter((tx) =>
-        isTransactionInDateRange(tx.createdAt, range),
-      );
-
-      assert.equal(fullyFiltered.length, 2);
-      assert.deepEqual(
-        fullyFiltered.map((tx) => tx.id),
-        ["tx-2", "tx-4"],
-      );
-    });
-  });
-
-  describe("Item list filter", () => {
-    const base: ActivityFilter = {
-      type: ALL_FILTER_VALUE,
-      itemIds: [],
-      userId: ALL_FILTER_VALUE,
-    };
-
-    it("empty itemIds matches every transaction", () => {
-      const matched = filterTransactions(mockTransactions, base);
-      assert.deepEqual(
-        matched.map((tx) => tx.id),
-        ["tx-1", "tx-2", "tx-3", "tx-4", "tx-5"],
-      );
-    });
-
-    it("itemIds matches transactions with any selected item", () => {
-      const both = filterTransactions(mockTransactions, {
-        ...base,
-        itemIds: ["item-1", "item-2"],
-      });
-      assert.deepEqual(
-        both.map((tx) => tx.id),
-        ["tx-1", "tx-2", "tx-3", "tx-4", "tx-5"],
-      );
-
-      const second = filterTransactions(mockTransactions, {
-        ...base,
-        itemIds: ["item-2"],
-      });
-      assert.deepEqual(
-        second.map((tx) => tx.id),
-        ["tx-2", "tx-4"],
-      );
-    });
-
-    it("itemIds combines with type and user", () => {
-      const byType = filterTransactions(mockTransactions, {
-        ...base,
-        itemIds: ["item-1"],
-        type: "receive",
-      });
-      assert.deepEqual(
-        byType.map((tx) => tx.id),
-        ["tx-1"],
-      );
-
-      const byUser = filterTransactions(mockTransactions, {
-        ...base,
-        itemIds: ["item-1"],
-        userId: "user-2",
-      });
-      assert.deepEqual(byUser, []);
     });
   });
 

@@ -10,14 +10,39 @@ type SheetProps = {
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
-  variant?: "modal" | "drawer";
+  /** Pinned below the scrolling body; only the `full` variant renders it. */
+  footer?: ReactNode;
+  /**
+   * `modal` and `drawer` are the original centred and side panels. `bottom`
+   * rises from the bottom edge at its content height; `full` fills the screen
+   * on phones and becomes a tall bottom panel on larger screens.
+   */
+  variant?: "modal" | "drawer" | "bottom" | "full";
 };
+
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const BACKDROP_CLASS = {
+  modal: "dialog-backdrop",
+  drawer: "dialog-backdrop dialog-backdrop--drawer",
+  bottom: "dialog-backdrop dialog-backdrop--bottom",
+  full: "dialog-backdrop dialog-backdrop--bottom",
+} as const;
+
+const SHEET_CLASS = {
+  modal: "sheet",
+  drawer: "sheet sheet--drawer",
+  bottom: "sheet sheet--bottom",
+  full: "sheet sheet--full",
+} as const;
 
 export default function Sheet({
   title,
   subtitle,
   onClose,
   children,
+  footer,
   variant = "modal",
 }: SheetProps) {
   const { t } = useI18n();
@@ -26,7 +51,6 @@ export default function Sheet({
   // Read the latest close handler without re-running the focus setup on
   // every render, so callers do not need to memoize it.
   const closeRef = useRef(onClose);
-  const isDrawer = variant === "drawer";
 
   useEffect(() => {
     closeRef.current = onClose;
@@ -34,7 +58,7 @@ export default function Sheet({
 
   useEffect(() => {
     const returnFocus = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLElement>("button")?.focus();
+    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     document.body.classList.add("dialog-open");
 
     const onKey = (event: KeyboardEvent) => {
@@ -44,7 +68,7 @@ export default function Sheet({
       }
       if (event.key !== "Tab" || !panelRef.current) return;
       const elements = [
-        ...panelRef.current.querySelectorAll<HTMLElement>("button"),
+        ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
       ];
       const first = elements[0];
       const last = elements[elements.length - 1];
@@ -70,14 +94,12 @@ export default function Sheet({
 
   return createPortal(
     <div
-      className={
-        isDrawer ? "dialog-backdrop dialog-backdrop--drawer" : "dialog-backdrop"
-      }
+      className={BACKDROP_CLASS[variant]}
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
-        className={isDrawer ? "sheet sheet--drawer" : "sheet"}
+        className={SHEET_CLASS[variant]}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -90,7 +112,14 @@ export default function Sheet({
           </div>
           <IconButton icon="close" label={t("close")} onClick={onClose} />
         </header>
-        {children}
+        {variant === "full" ? (
+          <>
+            <div className="sheet__body">{children}</div>
+            {footer && <footer className="sheet__footer">{footer}</footer>}
+          </>
+        ) : (
+          children
+        )}
       </div>
     </div>,
     document.body,

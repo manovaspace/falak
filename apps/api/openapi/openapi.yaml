@@ -412,6 +412,9 @@ paths:
         Returns logical operations and counts each transfer once. The movement type filter accepts
         intake, transfer, usage, waste, or adjust; usage includes OUTBOUND and CONSUME. A transfer
         is represented by its TRANSFER_OUT row and includes its destination in to_location_id.
+        Filters combine with AND. movement_type and item_ids accept comma-separated lists (up to
+        50 values) and match any listed value. category_id includes sub-categories. location_id
+        matches a movement's source or destination. reason_code matches a waste or usage reason.
         RFC3339 from is inclusive and to is exclusive. Date-only bounds use Asia/Tehran, and a
         date-only to includes the full business day.
       parameters:
@@ -419,7 +422,15 @@ paths:
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ItemIds"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/LocationId"
+        - $ref: "#/components/parameters/ReasonCode"
         - $ref: "#/components/parameters/MovementType"
+        - name: sort
+          in: query
+          description: Ledger order by time; defaults to newest.
+          schema: { type: string, enum: [newest, oldest], default: newest }
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/OperatorId"
@@ -731,6 +742,16 @@ components:
       in: query
       description: Filter by item UUID.
       schema: { type: string, format: uuid }
+    ItemIds:
+      name: item_ids
+      in: query
+      description: Comma-separated item UUIDs (up to 50); matches any listed item.
+      schema: { type: string }
+    ReasonCode:
+      name: reason_code
+      in: query
+      description: Filter by waste or usage reason code.
+      schema: { type: string, maxLength: 100 }
     LocationId:
       name: location_id
       in: query
@@ -739,8 +760,10 @@ components:
     MovementType:
       name: movement_type
       in: query
-      description: Logical audit operation type; transfers count once.
-      schema: { type: string, enum: [intake, transfer, usage, waste, adjust] }
+      description: >-
+        Logical audit operation types, comma-separated; transfers count once. Each value is one of
+        intake, transfer, usage, waste, adjust.
+      schema: { type: string, pattern: '^(intake|transfer|usage|waste|adjust)(,(intake|transfer|usage|waste|adjust))*$' }
     From:
       name: from
       in: query

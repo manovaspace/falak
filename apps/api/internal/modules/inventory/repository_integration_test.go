@@ -162,6 +162,44 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			t.Fatalf("dashboard summary = %+v, want 2 active items/locations, 5 operations, 2 critical, 2 approaching and 3 recent", summary)
 		}
 	})
+	t.Run("movement filters combine lists, category, location and reason", func(t *testing.T) {
+		if _, err := db.ExecContext(ctx, `UPDATE stock_movements SET reason_code='spoiled' WHERE id='e0000000-0000-0000-0000-000000000006'`); err != nil {
+			t.Fatalf("set reason fixture: %v", err)
+		}
+		var officeID uuid.UUID
+		if err := db.QueryRowContext(ctx, `SELECT id FROM categories WHERE slug='office'`).Scan(&officeID); err != nil {
+			t.Fatalf("find office category: %v", err)
+		}
+		cold, dry := uuid.MustParse(coldItemID), uuid.MustParse(dryItemID)
+		locA, locB := uuid.MustParse(locAID), uuid.MustParse(locBID)
+		page := pagination.Params{Page: 1, PageSize: 20}
+		oldest, err := store.GetMovements(ctx, page, MovementFilters{Oldest: true})
+		if err != nil || len(oldest.Items) != 5 || oldest.Items[0].ID != uuid.MustParse("e0000000-0000-0000-0000-000000000001") {
+			t.Fatalf("oldest-first movements = %+v, err %v", oldest, err)
+		}
+		for name, tc := range map[string]struct {
+			filter MovementFilters
+			want   int
+		}{
+			"several types":            {MovementFilters{MovementTypes: []string{"usage", "waste"}}, 2},
+			"several items":            {MovementFilters{ItemIDs: []uuid.UUID{cold, dry}}, 5},
+			"one listed item":          {MovementFilters{ItemIDs: []uuid.UUID{dry}}, 2},
+			"category":                 {MovementFilters{CategoryID: &categoryID}, 5},
+			"other category":           {MovementFilters{CategoryID: &officeID}, 0},
+			"location as source":       {MovementFilters{LocationID: &locA}, 3},
+			"location incl. transfers": {MovementFilters{LocationID: &locB}, 3},
+			"reason":                   {MovementFilters{ReasonCode: "spoiled"}, 1},
+			"unknown reason":           {MovementFilters{ReasonCode: "nope"}, 0},
+			"unknown type":             {MovementFilters{MovementType: "bogus"}, 0},
+			"combined":                 {MovementFilters{MovementTypes: []string{"waste"}, LocationID: &locB, ItemIDs: []uuid.UUID{dry}}, 1},
+			"combined excludes":        {MovementFilters{MovementTypes: []string{"waste"}, LocationID: &locA}, 0},
+		} {
+			result, err := store.GetMovements(ctx, page, tc.filter)
+			if err != nil || result.Total != tc.want || len(result.Items) != tc.want {
+				t.Errorf("%s: total %d rows %d, want %d; err %v", name, result.Total, len(result.Items), tc.want, err)
+			}
+		}
+	})
 }
 
 func nullableUUID(value string) *uuid.UUID {

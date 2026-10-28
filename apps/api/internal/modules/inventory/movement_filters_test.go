@@ -1,0 +1,89 @@
+package inventory
+
+import (
+	"io"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+)
+
+func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
+	args := movementFilterArgs(MovementFilters{})
+	if len(args) != 9 {
+		t.Fatalf("expected nine bound parameters, got %d", len(args))
+	}
+	if args[1] != nil || args[2] != nil {
+		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[1], args[2])
+	}
+
+	itemA, itemB := uuid.New(), uuid.New()
+	args = movementFilterArgs(MovementFilters{
+		ItemID:        &itemA,
+		ItemIDs:       []uuid.UUID{itemA, itemB},
+		MovementTypes: []string{"usage", "waste"},
+	})
+	items, ok := args[1].([]string)
+	if !ok || len(items) != 2 || items[0] != itemA.String() || items[1] != itemB.String() {
+		t.Fatalf("item ids must be de-duplicated and kept in order, got %v", args[1])
+	}
+	types, ok := args[2].([]string)
+	if !ok || strings.Join(types, ",") != "OUTBOUND,CONSUME,WASTE" {
+		t.Fatalf("usage must expand to OUTBOUND and CONSUME, got %v", args[2])
+	}
+}
+
+func TestMovementFilterArgsUnknownTypeMatchesNothing(t *testing.T) {
+	args := movementFilterArgs(MovementFilters{MovementType: "bogus"})
+	types, ok := args[2].([]string)
+	if !ok || len(types) != 0 {
+		t.Fatalf("an unknown type must bind an empty list, not NULL, got %#v", args[2])
+	}
+}
+
+func TestMovementQueryListParsing(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error {
+		ids, err := queryIDList(c, "item_ids")
+		if err != nil {
+			return err
+		}
+		types, err := queryMovementTypes(c)
+		if err != nil {
+			return err
+		}
+		return c.SendString(strings.Join([]string{strconv.Itoa(len(ids)), strings.Join(types, "|")}, ";"))
+	})
+	good := uuid.NewString() + "," + uuid.NewString()
+	cases := []struct {
+		name, query string
+		status      int
+		body        string
+	}{
+		{"empty", "", 200, "0;"},
+		{"lists", "?item_ids=" + good + "&movement_type=waste,usage", 200, "2;waste|usage"},
+		{"bad uuid", "?item_ids=nope", 400, ""},
+		{"bad type", "?movement_type=waste,bogus", 400, ""},
+		{"too many ids", "?item_ids=" + strings.TrimSuffix(strings.Repeat(uuid.NewString()+",", maxFilterListLen+1), ","), 400, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := app.Test(httptest.NewRequest("GET", "/"+tc.query, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.StatusCode != tc.status {
+				t.Fatalf("status %d, want %d", res.StatusCode, tc.status)
+			}
+			if tc.status == 200 {
+				body, _ := io.ReadAll(res.Body)
+				if string(body) != tc.body {
+					t.Fatalf("body %q, want %q", body, tc.body)
+				}
+			}
+		})
+	}
+}
