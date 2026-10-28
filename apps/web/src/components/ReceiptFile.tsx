@@ -9,15 +9,27 @@ export function ReceiptFile({
   receipt,
   alt,
   className,
+  onOpen,
 }: {
   receipt: Pick<Receipt, "id" | "mediaType">;
   alt: string;
   className?: string;
+  onOpen?: () => void;
 }) {
   const isImage = receipt.mediaType.startsWith("image/");
   const { url } = useReceiptFile(receipt.id, isImage);
   if (isImage && url) {
-    return <img src={url} alt={alt} className={className} />;
+    const image = <img src={url} alt={alt} className={className} />;
+    if (!onOpen) return image;
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex cursor-zoom-in rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {image}
+      </button>
+    );
   }
   return <Icon name="receipt" />;
 }
