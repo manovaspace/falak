@@ -29,7 +29,9 @@ routes and Compose services.
   and `16001` for the web app, following ADR-006 purpose ranges.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/fryto-ops.caddy`; shared Caddy routes the
-  hostname to host port `16001` and applies HTTP Basic Auth.
+  hostname to host port `16001` with no edge auth; sign-in is Orbit Auth in the
+  app. The Caddy container reaches host port `16001` through a host firewall
+  rule for the Docker bridge (`172.16.0.0/12`).
 - Live Caddy is managed through `/opt/orbit-infra`; the product repo does not
   own or reload the shared Caddy process.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
