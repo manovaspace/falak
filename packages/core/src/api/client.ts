@@ -3,6 +3,7 @@ import type {
   DashboardSummary as ApiDashboardSummary,
   Category,
   CategoryInput,
+  CreateReceiptData,
   InventoryBalance,
   InventoryBalancePage,
   Item,
@@ -14,11 +15,14 @@ import type {
   ListItemsData,
   ListLocationsData,
   ListMovementsData,
+  ListReceiptsData,
   Location,
   LocationInput,
   MovementBatch,
   MovementBatchInput,
   MovementPage,
+  Receipt,
+  ReceiptPage,
   StockMovement,
   ThresholdInput,
 } from "./generated";
@@ -27,6 +31,7 @@ import {
   createItem,
   createLocation,
   createMovementBatch,
+  createReceipt,
   getDashboardSummary,
   listCategories,
   listInventoryBalances,
@@ -34,6 +39,7 @@ import {
   listItems,
   listLocations,
   listMovements,
+  listReceipts,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
@@ -288,6 +294,26 @@ export class OpsApiClient {
     return this.read(
       createMovementBatch({ client: this.sdkClient, body: input }),
     );
+  }
+
+  listReceipts(
+    query: NonNullable<ListReceiptsData["query"]>,
+  ): Promise<ReceiptPage> {
+    return this.read(listReceipts({ client: this.sdkClient, query }));
+  }
+
+  /** Uploads the receipt file and metadata as one multipart request. */
+  createReceipt(body: CreateReceiptData["body"]): Promise<Receipt> {
+    return this.read(createReceipt({ client: this.sdkClient, body }));
+  }
+
+  /** Fetches the stored receipt file; the endpoint needs the bearer token, so it cannot be an <img src>. */
+  async downloadReceiptFile(id: string): Promise<Blob> {
+    const response = await this.request(
+      `/receipts/${encodeURIComponent(id)}/file`,
+    );
+    if (!response.ok) throw await this.error(response, undefined);
+    return response.blob();
   }
 
   private async read<T>(operation: OperationResult<T>): Promise<T> {

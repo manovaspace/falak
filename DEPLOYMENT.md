@@ -46,11 +46,12 @@ routes and Compose services.
   `docker compose run --rm api /usr/local/bin/fryto-migrate`; the API refuses
   to start on an unmigrated schema. Bootstrap the first Admin with
   `docker compose run --rm api /usr/local/bin/fryto-assign-role -subject <orbit-subject> -role admin`.
-- Provision a private development bucket in Manova's shared Cloudflare R2
-  account (for example `fryto-ops-dev`) and a bucket-scoped S3 key. Set
-  `FRYTO_S3_ENDPOINT`, `FRYTO_S3_BUCKET`, `FRYTO_S3_ACCESS_KEY_ID`, and
-  `FRYTO_S3_SECRET_ACCESS_KEY` in the host environment; never commit these
-  values. Keep public access disabled.
+- Receipt files use the self-hosted Garage store on the Manova VPS (see
+  `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
+  bucket-scoped key there, then set `S3_ENDPOINT` (`http://127.0.0.1:11130`),
+  `S3_REGION` (`garage`), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and
+  `S3_SECRET_ACCESS_KEY` in the API env file. Never commit these values.
+  Keep public access disabled.
 - Receipt objects use opaque `receipts/{uuid}` keys and are streamed through
   authenticated API routes. Configure object retention/versioning and include
   the bucket in the same recovery plan as PostgreSQL. Verify that a restore

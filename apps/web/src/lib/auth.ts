@@ -20,3 +20,9 @@ export function useCurrentUser(): User | null {
   const { session } = useAuthState();
   return useMemo(() => (session ? sessionUser(session) : null), [session]);
 }
+
+/** Server-evaluated permission names for the signed-in account. */
+export function usePermissions(): ReadonlySet<string> {
+  const { session } = useAuthState();
+  return useMemo(() => new Set(session?.permissions ?? []), [session]);
+}

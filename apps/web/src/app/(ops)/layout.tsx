@@ -33,7 +33,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     update,
     addTransaction,
     setActualBalance,
-    addReceipt,
+    createReceipt,
   } = useStore();
   const pathname = usePathname();
   const { status: authStatus } = useAuthState();
@@ -147,11 +147,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           />
         ) : activeAction === "receipt" ? (
           <ReceiptWizard
-            store={store}
-            user={user}
-            onSubmit={(receipt) => {
-              addReceipt(receipt);
-              setActiveAction(null);
+            onSubmit={async (draft) => {
+              await createReceipt(draft);
             }}
             onClose={closeAction}
           />

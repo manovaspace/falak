@@ -25,7 +25,6 @@ export function sessionUser(session: Session): User | null {
     id: session.subject,
     name: { fa: label, en: label },
     phone: "",
-    pin: "",
     role,
     active: true,
   };

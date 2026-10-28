@@ -29,7 +29,7 @@ describe("session user", () => {
     const user = sessionUser({ ...base, roles: ["staff"] });
     assert.equal(user?.id, base.subject);
     assert.equal(user?.role, "staff");
-    assert.equal(user?.pin, "");
+    assert.equal(user ? "pin" in user : true, false);
     assert.equal(user?.active, true);
   });
 });

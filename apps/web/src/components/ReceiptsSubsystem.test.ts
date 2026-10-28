@@ -1,50 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { operationsForRole } from "../lib/operations";
-import {
-  addReceiptToStore,
-  deleteReceiptFromStore,
-  RECEIPT_CATEGORIES,
-  type Receipt,
-  type Store,
-} from "../lib/store";
+import { RECEIPT_CATEGORIES } from "../lib/store";
 import { getNavItemsForRole, NAV_ITEMS } from "./MainNav";
-
-const mockStore: Store = {
-  users: [
-    {
-      id: "u1",
-      name: { fa: "مدیر آزمایشی", en: "Test Admin" },
-      phone: "09120000001",
-      pin: "1111",
-      role: "admin",
-      active: true,
-    },
-  ],
-  items: [],
-  categories: [],
-  locations: [],
-  reasons: [],
-  transactions: [],
-  messages: [],
-  balances: {},
-  receipts: [
-    {
-      id: "rc-test-1",
-      title: "خرید گوشت و مرغ",
-      categoryId: "c1111111-1111-1111-1111-111111111111",
-      amount: 4500000,
-      purchaseAt: "2026-10-24T12:00:00.000Z",
-      uploaderSubject: "u1",
-      payerId: "u1",
-      originalFilename: "poultry.jpg",
-      mediaType: "image/jpeg",
-      fileSize: 120000,
-      imageData: "data:image/jpeg;base64,...",
-      createdAt: "2026-10-24T12:00:00.000Z",
-    },
-  ],
-};
 
 describe("Receipts Subsystem", () => {
   it("defines standard predefined receipt categories", () => {
@@ -58,31 +16,6 @@ describe("Receipts Subsystem", () => {
       "utilities",
       "other",
     ]);
-  });
-
-  it("adds a receipt to the store", () => {
-    const newReceipt: Receipt = {
-      id: "rc-test-2",
-      title: "جعبه پیتزا",
-      categoryId: "c3333333-3333-3333-3333-333333333333",
-      amount: 850000,
-      purchaseAt: "2026-10-24T14:00:00.000Z",
-      uploaderSubject: "u1",
-      originalFilename: "boxes.png",
-      mediaType: "image/png",
-      fileSize: 45000,
-      createdAt: "2026-10-24T14:00:00.000Z",
-    };
-
-    const updated = addReceiptToStore(mockStore, newReceipt);
-    assert.equal(updated.receipts.length, 2);
-    assert.equal(updated.receipts[0]?.id, "rc-test-2");
-    assert.equal(updated.receipts[0]?.title, "جعبه پیتزا");
-  });
-
-  it("deletes a receipt from the store", () => {
-    const updated = deleteReceiptFromStore(mockStore, "rc-test-1");
-    assert.equal(updated.receipts.length, 0);
   });
 
   it("configures operations menu based on user role", () => {

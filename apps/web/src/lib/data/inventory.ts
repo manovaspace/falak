@@ -69,7 +69,13 @@ export type InventoryData = Pick<
 export type InventoryStatus = "disabled" | "loading" | "ready" | "error";
 
 /** Reads the whole inventory read model; every list refreshes after a write. */
-export function useInventoryData(enabled: boolean) {
+export function useInventoryData(
+  enabled: boolean,
+  permissions: ReadonlySet<string>,
+) {
+  // Balances are a separate permission; roles without it still work with the
+  // catalog and their own movements, and the server enforces stock limits.
+  const canReadBalances = permissions.has("inventory.balance.read");
   const results = useQueries({
     queries: [
       {
@@ -103,7 +109,7 @@ export function useInventoryData(enabled: boolean) {
             (page) => opsApi.listBalances(query(page)),
             MAX_PAGES.balances,
           ),
-        enabled,
+        enabled: enabled && canReadBalances,
       },
       {
         queryKey: inventoryKeys.movements,
@@ -118,11 +124,12 @@ export function useInventoryData(enabled: boolean) {
   });
   const [categories, locations, items, balances, movements] = results;
 
+  const required = results.filter((_, index) => index !== 3 || canReadBalances);
   const status: InventoryStatus = !enabled
     ? "disabled"
-    : results.some((result) => result.isError)
+    : required.some((result) => result.isError)
       ? "error"
-      : results.every((result) => result.isSuccess)
+      : required.every((result) => result.isSuccess)
         ? "ready"
         : "loading";
 
@@ -153,6 +160,7 @@ export function useInventoryData(enabled: boolean) {
     data,
     status,
     refetch,
+    canReadBalances,
     apiItems: items?.data as ApiItem[] | undefined,
   };
 }

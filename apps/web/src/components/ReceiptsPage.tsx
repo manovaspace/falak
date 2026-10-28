@@ -3,7 +3,6 @@
 import {
   Badge,
   Button,
-  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -16,10 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import type { ReceiptsStatus } from "../lib/data/receipts";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
-  type LocalStore,
   RECEIPT_CATEGORIES,
   type Receipt,
   type ReceiptCategory,
@@ -28,6 +27,7 @@ import {
 } from "../lib/store";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
+import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
 import { IconButton } from "./ui";
 
 function formatCurrency(amount: number, locale: Locale): string {
@@ -68,14 +68,14 @@ type ReceiptSort = "newest" | "oldest" | "amountHigh" | "amountLow";
 
 export type ReceiptsPageProps = {
   store: Store;
-  update: (updater: (current: LocalStore) => LocalStore) => void;
+  status: ReceiptsStatus;
   onOpenReceiptWizard: () => void;
   user?: User;
 };
 
 export default function ReceiptsPage({
   store,
-  update,
+  status,
   onOpenReceiptWizard,
 }: ReceiptsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
@@ -83,7 +83,6 @@ export default function ReceiptsPage({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [sort, setSort] = useState<ReceiptSort>("newest");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
 
@@ -95,6 +94,13 @@ export default function ReceiptsPage({
     }
     return map;
   }, []);
+
+  const uploaderName = useCallback(
+    (receipt: Receipt) =>
+      store.users.find((u) => u.id === receipt.uploaderSubject)?.name[locale] ??
+      receipt.uploaderSubject.slice(0, 8),
+    [store.users, locale],
+  );
 
   // Filtered receipts
   const filteredReceipts = useMemo(() => {
@@ -110,9 +116,8 @@ export default function ReceiptsPage({
         const titleMatch = receipt.title?.toLowerCase().includes(q);
         const notesMatch = receipt.notes?.toLowerCase().includes(q);
         const fileMatch = receipt.originalFilename.toLowerCase().includes(q);
-        const payerUser = store.users.find((u) => u.id === receipt.payerId);
-        const payerMatch = payerUser?.name[locale]?.toLowerCase().includes(q);
-        if (!titleMatch && !notesMatch && !fileMatch && !payerMatch) {
+        const uploaderMatch = uploaderName(receipt).toLowerCase().includes(q);
+        if (!titleMatch && !notesMatch && !fileMatch && !uploaderMatch) {
           return false;
         }
       }
@@ -130,7 +135,7 @@ export default function ReceiptsPage({
           return b.purchaseAt.localeCompare(a.purchaseAt);
       }
     });
-  }, [receipts, selectedCategory, searchQuery, sort, store.users, locale]);
+  }, [receipts, selectedCategory, searchQuery, sort, uploaderName]);
 
   // Aggregate Metrics
   const totalAmount = useMemo(
@@ -143,8 +148,8 @@ export default function ReceiptsPage({
   );
 
   const queryState: EntityListQueryState = {
-    isLoading: false,
-    isError: false,
+    isLoading: status === "loading",
+    isError: status === "error",
     isEmpty: filteredReceipts.length === 0,
     hasActiveFilters: selectedCategory !== "all" || searchQuery !== "",
     loadErrorMessage:
@@ -156,17 +161,6 @@ export default function ReceiptsPage({
       setSearchQuery("");
       setSelectedCategory("all");
     },
-  };
-
-  const handleDeleteReceipt = (id: string) => {
-    update((current) => ({
-      ...current,
-      receipts: (current.receipts || []).filter((r) => r.id !== id),
-    }));
-    if (selectedReceipt?.id === id) {
-      setSelectedReceipt(null);
-    }
-    setDeleteConfirmId(null);
   };
 
   const tableHeader = (
@@ -186,7 +180,7 @@ export default function ReceiptsPage({
           {t("receiptDate")}
         </TableHead>
         <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
-          {t("payer")}
+          {t("uploadedBy")}
         </TableHead>
         <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-center w-16">
           <span className="sr-only">{locale === "fa" ? "مشاهده" : "View"}</span>
@@ -199,7 +193,6 @@ export default function ReceiptsPage({
     <div className="divide-y divide-border">
       {filteredReceipts.map((receipt) => {
         const cat = categoryMap.get(receipt.categoryId);
-        const payer = store.users.find((u) => u.id === receipt.payerId);
         return (
           <button
             key={receipt.id}
@@ -209,15 +202,11 @@ export default function ReceiptsPage({
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="size-12 rounded-lg bg-muted border border-border overflow-hidden shrink-0 flex items-center justify-center">
-                {receipt.imageData ? (
-                  <img
-                    src={receipt.imageData}
-                    alt="Receipt thumbnail"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <Icon name="receipt" />
-                )}
+                <ReceiptFile
+                  receipt={receipt}
+                  alt={t("receiptDetails")}
+                  className="size-full object-cover"
+                />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold truncate text-foreground m-0">
@@ -234,11 +223,9 @@ export default function ReceiptsPage({
                     {formatDate(receipt.purchaseAt, locale)}
                   </span>
                 </div>
-                {payer && (
-                  <p className="text-[10px] text-muted-foreground mt-0.5 m-0 truncate">
-                    {t("payer")}: {payer.name[locale]}
-                  </p>
-                )}
+                <p className="text-[10px] text-muted-foreground mt-0.5 m-0 truncate">
+                  {t("uploadedBy")}: {uploaderName(receipt)}
+                </p>
               </div>
             </div>
             <div className="text-end shrink-0">
@@ -368,7 +355,6 @@ export default function ReceiptsPage({
           >
             {filteredReceipts.map((receipt) => {
               const cat = categoryMap.get(receipt.categoryId);
-              const payer = store.users.find((u) => u.id === receipt.payerId);
               return (
                 <TableRow
                   key={receipt.id}
@@ -377,15 +363,11 @@ export default function ReceiptsPage({
                 >
                   <TableCell className="py-3 px-4">
                     <div className="size-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center shrink-0">
-                      {receipt.imageData ? (
-                        <img
-                          src={receipt.imageData}
-                          alt="Thumb"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <Icon name="receipt" />
-                      )}
+                      <ReceiptFile
+                        receipt={receipt}
+                        alt={t("receiptDetails")}
+                        className="size-full object-cover"
+                      />
                     </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs font-medium">
@@ -413,7 +395,7 @@ export default function ReceiptsPage({
                     {formatDate(receipt.purchaseAt, locale)}
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs text-foreground">
-                    {payer ? payer.name[locale] : "—"}
+                    {uploaderName(receipt)}
                   </TableCell>
                   <TableCell className="py-3 px-4 text-center">
                     <IconButton
@@ -456,36 +438,19 @@ export default function ReceiptsPage({
               </DialogHeader>
 
               {/* Receipt Image Display */}
-              {selectedReceipt.imageData ? (
-                <div className="relative rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center max-h-72">
-                  <img
-                    src={selectedReceipt.imageData}
-                    alt="Receipt Document"
-                    className="max-h-72 w-auto object-contain"
-                  />
-                  <a
-                    href={selectedReceipt.imageData}
-                    download={selectedReceipt.originalFilename}
-                    className="absolute top-2 end-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg text-xs flex items-center gap-1 backdrop-blur-xs transition-colors"
-                  >
-                    <span>{t("downloadImage")}</span>
-                  </a>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-border bg-muted/30 p-6 flex flex-col items-center justify-center text-center gap-2">
-                  <div className="size-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-                    <Icon name="receipt" />
-                  </div>
-                  <p className="text-xs font-semibold text-foreground m-0">
-                    {locale === "fa"
-                      ? "تصویر فاکتور ضمیمه نشده است"
-                      : "No receipt image attached"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground m-0">
-                    {selectedReceipt.originalFilename}
-                  </p>
-                </div>
-              )}
+              <div className="relative rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center max-h-72 min-h-32">
+                <ReceiptFile
+                  receipt={selectedReceipt}
+                  alt={t("receiptDetails")}
+                  className="max-h-72 w-auto object-contain"
+                />
+                <ReceiptDownload
+                  receipt={selectedReceipt}
+                  className="absolute top-2 end-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg text-xs flex items-center gap-1 backdrop-blur-xs transition-colors"
+                >
+                  <span>{t("downloadImage")}</span>
+                </ReceiptDownload>
+              </div>
 
               {/* Amount Highlight */}
               <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
@@ -522,11 +487,10 @@ export default function ReceiptsPage({
                 </div>
                 <div className="p-2.5 rounded-lg bg-muted/40">
                   <span className="text-muted-foreground block text-[11px]">
-                    {t("payer")}
+                    {t("uploadedBy")}
                   </span>
                   <span className="font-semibold text-foreground mt-0.5 block">
-                    {store.users.find((u) => u.id === selectedReceipt.payerId)
-                      ?.name[locale] || "—"}
+                    {uploaderName(selectedReceipt)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-muted/40">
@@ -567,16 +531,7 @@ export default function ReceiptsPage({
               )}
 
               {/* Footer Actions */}
-              <div className="pt-3 border-t border-border flex items-center justify-between">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setDeleteConfirmId(selectedReceipt.id)}
-                  className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive font-medium cursor-pointer"
-                >
-                  {t("deleteReceipt")}
-                </Button>
-
+              <div className="pt-3 border-t border-border flex items-center justify-end">
                 <Button
                   type="button"
                   variant="outline"
@@ -590,28 +545,6 @@ export default function ReceiptsPage({
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Unified ConfirmDialog for Receipt Deletion */}
-      <ConfirmDialog
-        open={Boolean(deleteConfirmId)}
-        onOpenChange={(open: boolean) => {
-          if (!open) setDeleteConfirmId(null);
-        }}
-        title={locale === "fa" ? "حذف فاکتور" : "Delete Receipt"}
-        description={
-          locale === "fa"
-            ? "آیا از حذف این فاکتور اطمینان دارید؟ این عملیات غیرقابل بازگشت است."
-            : "Are you sure you want to delete this receipt? This action cannot be undone."
-        }
-        confirmLabel={locale === "fa" ? "بله، حذف شود" : "Delete"}
-        cancelLabel={t("cancel")}
-        variant="destructive"
-        onConfirm={() => {
-          if (deleteConfirmId) {
-            handleDeleteReceipt(deleteConfirmId);
-          }
-        }}
-      />
     </div>
   );
 }

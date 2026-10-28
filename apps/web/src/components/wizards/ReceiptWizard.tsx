@@ -9,32 +9,29 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  Select,
   SelectableOptionCard,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from "@manovaspace/ui";
 import { type FormEvent, useRef, useState } from "react";
 import { type Locale, useI18n } from "../../lib/i18n";
 import {
   RECEIPT_CATEGORIES,
-  type Receipt,
   type ReceiptCategory,
-  type Store,
-  type User,
+  type ReceiptDraft,
 } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
 import {
+  SubmitError,
   SuccessPage,
+  useSubmitState,
   WizardFooter,
   WizardSection,
   WizardShell,
 } from "./WizardComponents";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
+// The API accepts JPEG, PNG and PDF only.
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "application/pdf"];
 
 function getTodayString(): string {
   const now = new Date();
@@ -103,18 +100,11 @@ function formatPersianDigits(value: string | number): string {
 }
 
 export type ReceiptWizardProps = {
-  store: Store;
-  user: User;
-  onSubmit: (receipt: Omit<Receipt, "id" | "createdAt">) => void;
+  onSubmit: (draft: ReceiptDraft) => Promise<void>;
   onClose: () => void;
 };
 
-export function ReceiptWizard({
-  store,
-  user,
-  onSubmit,
-  onClose,
-}: ReceiptWizardProps) {
+export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
   const { locale, t } = useI18n();
   const dialog = useDialog();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -126,9 +116,8 @@ export function ReceiptWizard({
 
   // Image data
   const [imageData, setImageData] = useState<string>("");
-  const [originalFilename, setOriginalFilename] = useState<string>("");
+  const [_originalFilename, setOriginalFilename] = useState<string>("");
   const [fileSize, setFileSize] = useState<number>(0);
-  const [mediaType, setMediaType] = useState<string>("image/jpeg");
 
   // Field data
   const [amount, setAmount] = useState<string>("");
@@ -137,7 +126,8 @@ export function ReceiptWizard({
   );
   const [title, setTitle] = useState<string>("");
   const [purchaseDate, setPurchaseDate] = useState<string>(getTodayString());
-  const [payerId, setPayerId] = useState<string>(user.id);
+  const [file, setFile] = useState<File | null>(null);
+  const submitState = useSubmitState();
   const [notes, setNotes] = useState<string>("");
 
   const [isDragging, setIsDragging] = useState(false);
@@ -160,9 +150,18 @@ export function ReceiptWizard({
       return;
     }
 
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      setErrorMessage(
+        locale === "fa"
+          ? "فقط تصویر JPEG یا PNG و فایل PDF پذیرفته می‌شود."
+          : "Only JPEG, PNG or PDF files are accepted.",
+      );
+      return;
+    }
+
+    setFile(file);
     setOriginalFilename(file.name);
     setFileSize(file.size);
-    setMediaType(file.type || "image/jpeg");
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -202,36 +201,27 @@ export function ReceiptWizard({
   };
 
   const parsedAmount = Number.parseInt(amount.replace(/\D/g, ""), 10);
-  const canContinueStep1 = Boolean(imageData);
+  const canContinueStep1 = Boolean(imageData && file);
   const canSubmitStep2 = Boolean(
     parsedAmount && parsedAmount > 0 && categoryId,
   );
 
-  const handleSubmit = (e?: FormEvent) => {
+  const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!canSubmitStep2) return;
-
-    const finalImageData =
-      imageData ||
-      `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" fill="%23fafaf7"><rect width="400" height="600" fill="%23f7f6f1"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="20" fill="%236f776f">Receipt Document</text></svg>`;
+    if (!canSubmitStep2 || !file) return;
 
     const purchaseIso = new Date(`${purchaseDate}T12:00:00.000Z`).toISOString();
-
-    onSubmit({
-      title: title.trim() || undefined,
-      categoryId,
-      amount: parsedAmount,
-      notes: notes.trim() || undefined,
-      purchaseAt: purchaseIso,
-      uploaderSubject: user.id,
-      payerId: payerId || undefined,
-      originalFilename: originalFilename || "receipt.jpg",
-      mediaType: mediaType || "image/jpeg",
-      fileSize: fileSize || 1024,
-      imageData: finalImageData,
-    });
-
-    setComplete(true);
+    const done = await submitState.run(() =>
+      onSubmit({
+        title: title.trim() || undefined,
+        categoryId,
+        amount: parsedAmount,
+        notes: notes.trim() || undefined,
+        purchaseAt: purchaseIso,
+        file,
+      }),
+    );
+    if (done) setComplete(true);
   };
 
   if (complete) {
@@ -359,7 +349,7 @@ export function ReceiptWizard({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,application/pdf"
+                  accept="image/jpeg,image/png,application/pdf"
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files?.[0]) {
@@ -370,7 +360,7 @@ export function ReceiptWizard({
                 <input
                   ref={cameraInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png"
                   capture="environment"
                   className="hidden"
                   onChange={(e) => {
@@ -400,7 +390,7 @@ export function ReceiptWizard({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,application/pdf"
+                  accept="image/jpeg,image/png,application/pdf"
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files?.[0]) {
@@ -411,7 +401,7 @@ export function ReceiptWizard({
                 <input
                   ref={cameraInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png"
                   capture="environment"
                   className="hidden"
                   onChange={(e) => {
@@ -637,7 +627,7 @@ export function ReceiptWizard({
                 </div>
               </div>
 
-              {/* Purchase Date & Payer Grid */}
+              {/* Purchase date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
@@ -683,30 +673,6 @@ export function ReceiptWizard({
                     className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="wizard-receipt-payer"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    {t("payer")}
-                  </label>
-                  <Select value={payerId} onValueChange={setPayerId}>
-                    <SelectTrigger
-                      id="wizard-receipt-payer"
-                      className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground"
-                    >
-                      <SelectValue placeholder={t("selectPayer")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {store.users.map((u) => (
-                        <SelectItem key={u.id} value={u.id}>
-                          {u.name[locale]} ({t(u.role)})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
               </div>
 
               {/* Notes */}
@@ -732,6 +698,7 @@ export function ReceiptWizard({
 
         {/* FOOTER ACTIONS */}
         <WizardFooter>
+          <SubmitError message={submitState.error} />
           {step === 0 ? (
             <Button
               className="button--wide"
@@ -743,7 +710,7 @@ export function ReceiptWizard({
           ) : (
             <Button
               className="button--wide"
-              disabled={!canSubmitStep2}
+              disabled={!canSubmitStep2 || submitState.pending}
               onClick={() => handleSubmit()}
             >
               {t("submit")}

@@ -2,8 +2,10 @@ import { balanceKey } from "@fryto/ops-core";
 import type {
   Item as ApiItem,
   Location as ApiLocation,
+  Receipt as ApiReceipt,
   Category,
   CategoryInput,
+  CreateReceiptData,
   InventoryBalance,
   ItemInput,
   LocationInput,
@@ -14,6 +16,8 @@ import type {
   Item,
   MovementLine,
   NamedEntity,
+  Receipt,
+  ReceiptDraft,
   Transaction,
   User,
 } from "../store";
@@ -214,7 +218,6 @@ export function operatorsFromMovements(
       id: movement.operator_id,
       name: { fa: name, en: name },
       phone: "",
-      pin: "",
       role: "staff",
       active: true,
     });
@@ -288,5 +291,46 @@ export function itemInputFromUi(
     image_slug: existing?.image_slug ?? null,
     glyph: item.glyph,
     color: item.color,
+  };
+}
+
+function optionalNumber(value: string | null | undefined): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export function receiptToUi(receipt: ApiReceipt): Receipt {
+  return {
+    id: receipt.id,
+    title: receipt.title ?? undefined,
+    categoryId: receipt.category_id,
+    amount: Number(receipt.entered_amount),
+    quantity: optionalNumber(receipt.quantity),
+    quantityUnit: receipt.quantity_unit ?? undefined,
+    notes: receipt.notes ?? undefined,
+    purchaseAt: receipt.purchase_at,
+    uploaderSubject: receipt.uploader_subject,
+    originalFilename: receipt.original_filename,
+    mediaType: receipt.media_type,
+    fileSize: receipt.file_size,
+    createdAt: receipt.created_at,
+  };
+}
+
+/** Multipart body for the receipt upload; amounts travel as exact decimal strings. */
+export function receiptDraftToBody(
+  draft: ReceiptDraft,
+): CreateReceiptData["body"] {
+  return {
+    category_id: draft.categoryId,
+    amount: String(draft.amount),
+    file: draft.file,
+    purchase_at: draft.purchaseAt,
+    ...(draft.title ? { title: draft.title } : {}),
+    ...(draft.notes ? { notes: draft.notes } : {}),
+    ...(draft.quantity !== undefined && draft.quantityUnit
+      ? { quantity: String(draft.quantity), quantity_unit: draft.quantityUnit }
+      : {}),
   };
 }

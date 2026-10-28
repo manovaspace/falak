@@ -11,6 +11,8 @@ import {
   locationToUi,
   movementsToTransactions,
   operatorsFromMovements,
+  receiptDraftToBody,
+  receiptToUi,
   requirementFromCondition,
   wasteReasons,
 } from "./mappers";
@@ -213,5 +215,62 @@ describe("operators and reasons", () => {
       reasons.find((reason) => reason.id === "other")?.isOther,
       true,
     );
+  });
+});
+
+describe("receipts", () => {
+  it("maps an API receipt to the UI model", () => {
+    const receipt = receiptToUi({
+      id: "r1",
+      title: null,
+      category_id: "c1",
+      entered_amount: "4500000",
+      amount_minor_units: "45000000",
+      quantity: "2.5",
+      quantity_unit: "kg",
+      notes: null,
+      purchase_at: "2026-10-24T12:00:00Z",
+      uploader_subject: "sub",
+      original_filename: "a.jpg",
+      media_type: "image/jpeg",
+      file_size: 1200,
+      created_at: "2026-10-24T12:00:00Z",
+    } as never);
+    assert.equal(receipt.amount, 4500000);
+    assert.equal(receipt.quantity, 2.5);
+    assert.equal(receipt.title, undefined);
+    assert.equal(receipt.notes, undefined);
+    assert.equal(receipt.quantityUnit, "kg");
+  });
+
+  it("builds a multipart body with only the provided optional fields", () => {
+    const file = new File(["x"], "r.png", { type: "image/png" });
+    const body = receiptDraftToBody({
+      categoryId: "c1",
+      amount: 850000,
+      purchaseAt: "2026-10-24T12:00:00.000Z",
+      file,
+    });
+    assert.deepEqual(Object.keys(body).sort(), [
+      "amount",
+      "category_id",
+      "file",
+      "purchase_at",
+    ]);
+    assert.equal(body.amount, "850000");
+    assert.equal(body.file, file);
+    const full = receiptDraftToBody({
+      categoryId: "c1",
+      amount: 1,
+      purchaseAt: "2026-10-24T12:00:00.000Z",
+      file,
+      title: "T",
+      notes: "N",
+      quantity: 2,
+      quantityUnit: "pack",
+    });
+    assert.equal(full.title, "T");
+    assert.equal(full.quantity, "2");
+    assert.equal(full.quantity_unit, "pack");
   });
 });

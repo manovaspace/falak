@@ -1,8 +1,9 @@
 import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useCurrentUser } from "./auth";
+import { useCurrentUser, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
-import { createDemoStore, DEMO_SEED_VERSION } from "./demo-seed";
+import { useReceiptActions, useReceiptsData } from "./data/receipts";
+import { createLocalSeed, LOCAL_SEED_VERSION } from "./local-seed";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
@@ -21,7 +22,6 @@ export type User = {
     en: string;
   };
   phone: string;
-  pin: string;
   role: Role;
   active: boolean;
 };
@@ -106,15 +106,27 @@ export type Receipt = {
   notes?: string;
   purchaseAt: string;
   uploaderSubject: string;
-  payerId?: string;
   originalFilename: string;
   mediaType: string;
   fileSize: number;
-  imageData?: string;
   createdAt: string;
 };
 
+/** What the receipt wizard collects; the API assigns id, uploader and timestamps. */
+export type ReceiptDraft = {
+  title?: string;
+  categoryId: string;
+  amount: number;
+  quantity?: number;
+  quantityUnit?: Receipt["quantityUnit"];
+  notes?: string;
+  purchaseAt: string;
+  file: File;
+};
+
 export type Store = {
+  /** False when the role cannot read balances (the server still enforces stock limits). */
+  balancesVisible: boolean;
   users: User[];
   items: Item[];
   categories: NamedEntity[];
@@ -139,43 +151,25 @@ export interface CatalogActions {
 }
 
 /**
- * Parts of the store that still live in the browser: people, messages and
- * receipts. Inventory comes from the API and is never persisted locally.
+ * Parts of the store that still live in the browser: people and messages.
+ * Inventory and receipts come from the API and are never persisted locally.
  */
-export type LocalStore = Pick<Store, "users" | "messages" | "receipts">;
+export type LocalStore = Pick<Store, "users" | "messages">;
 
-const KEY = `fryto-store-v${DEMO_SEED_VERSION}`;
-const LEGACY_KEYS = ["fryto-store-v1"];
-
-function pickLocal(store: Store): LocalStore {
-  return {
-    users: store.users,
-    messages: store.messages,
-    receipts: store.receipts,
-  };
-}
+const KEY = `fryto-store-v${LOCAL_SEED_VERSION}`;
+const LEGACY_KEYS = ["fryto-store-v1", "fryto-store-v2"];
 
 function loadLocal(): LocalStore {
-  const demo = pickLocal(createDemoStore());
+  const demo = createLocalSeed();
   if (typeof window === "undefined") return demo;
   try {
     for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
     const stored = localStorage.getItem(KEY);
     if (!stored) return demo;
     const parsed = JSON.parse(stored) as Partial<Store>;
-    const receipts = (parsed.receipts ?? demo.receipts).map((receipt) =>
-      receipt.imageData
-        ? receipt
-        : {
-            ...receipt,
-            imageData: demo.receipts.find((seed) => seed.id === receipt.id)
-              ?.imageData,
-          },
-    );
     return {
       users: parsed.users ?? demo.users,
       messages: parsed.messages ?? demo.messages,
-      receipts,
     };
   } catch {
     return demo;
@@ -192,8 +186,13 @@ function saveLocal(local: LocalStore) {
 export function useStore() {
   const account = useCurrentUser();
   const [local, setLocalState] = useState<LocalStore>(loadLocal);
-  const inventory = useInventoryData(Boolean(account));
+  const permissions = usePermissions();
+  const inventory = useInventoryData(Boolean(account), permissions);
   const actions = useInventoryActions(inventory.apiItems);
+  const receiptsData = useReceiptsData(
+    Boolean(account) && permissions.has("receipts.read"),
+  );
+  const receiptActions = useReceiptActions();
   const { data } = inventory;
 
   useEffect(() => {
@@ -204,7 +203,8 @@ export function useStore() {
     () => ({
       users: [...local.users, ...data.operators(local.users)],
       messages: local.messages,
-      receipts: local.receipts,
+      receipts: receiptsData.receipts,
+      balancesVisible: inventory.canReadBalances,
       items: data.items,
       categories: data.categories,
       locations: data.locations,
@@ -212,7 +212,7 @@ export function useStore() {
       transactions: data.transactions,
       balances: data.balances,
     }),
-    [local, data],
+    [local, data, receiptsData.receipts, inventory.canReadBalances],
   );
 
   const update = useCallback((updater: (current: LocalStore) => LocalStore) => {
@@ -229,32 +229,6 @@ export function useStore() {
     [actions],
   );
 
-  const addReceipt = useCallback(
-    (receipt: Omit<Receipt, "id" | "createdAt">) => {
-      const newReceipt: Receipt = {
-        ...receipt,
-        id: `rc-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        createdAt: new Date().toISOString(),
-      };
-      update((current) => ({
-        ...current,
-        receipts: [newReceipt, ...(current.receipts || [])],
-      }));
-      return newReceipt;
-    },
-    [update],
-  );
-
-  const deleteReceipt = useCallback(
-    (id: string) => {
-      update((current) => ({
-        ...current,
-        receipts: (current.receipts || []).filter((r) => r.id !== id),
-      }));
-    },
-    [update],
-  );
-
   return {
     store,
     status: inventory.status,
@@ -264,28 +238,8 @@ export function useStore() {
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,
     setCatalogEntryActive: actions.setActive,
-    addReceipt,
-    deleteReceipt,
-  };
-}
-
-export function addReceiptToStore(
-  store: LocalStore,
-  receipt: Receipt,
-): LocalStore {
-  return {
-    ...store,
-    receipts: [receipt, ...(store.receipts || [])],
-  };
-}
-
-export function deleteReceiptFromStore(
-  store: LocalStore,
-  receiptId: string,
-): LocalStore {
-  return {
-    ...store,
-    receipts: (store.receipts || []).filter((r) => r.id !== receiptId),
+    receiptsStatus: receiptsData.status,
+    createReceipt: receiptActions.createReceipt,
   };
 }
 
