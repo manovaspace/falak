@@ -416,6 +416,7 @@ paths:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ItemId"
         - $ref: "#/components/parameters/LocationId"
+        - $ref: "#/components/parameters/HasMovements"
         - name: status
           in: query
           description: Filter balances using the same severity rules as inventory alerts.
@@ -853,6 +854,13 @@ components:
       in: query
       description: Filter by location UUID.
       schema: { type: string, format: uuid }
+    HasMovements:
+      name: has_movements
+      in: query
+      description: >-
+        When true, return only item-location pairs that have ledger rows. Other pairs have zero
+        stock, so clients may treat them as absent.
+      schema: { type: boolean }
     MovementType:
       name: movement_type
       in: query

@@ -155,7 +155,11 @@ func (h *Handler) GetBalances(c *fiber.Ctx) error {
 	default:
 		return fiber.NewError(400, "status must be critical, approaching, ok, or alert")
 	}
-	items, err := h.store.GetInventoryBalances(c.UserContext(), page, BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, Status: status})
+	withMovements, err := queryWithMovements(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetInventoryBalances(c.UserContext(), page, BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, Status: status, WithMovements: withMovements})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -338,6 +342,18 @@ func collectionPage(c *fiber.Ctx) (pagination.Params, error) {
 		return pagination.Params{}, fiber.NewError(400, err.Error())
 	}
 	return page, nil
+}
+
+// queryWithMovements reads has_movements; absent means false.
+func queryWithMovements(c *fiber.Ctx) (bool, error) {
+	switch strings.TrimSpace(c.Query("has_movements")) {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, fiber.NewError(400, "has_movements must be true or false")
+	}
 }
 
 func queryActive(c *fiber.Ctx) (*bool, error) {

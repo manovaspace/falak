@@ -386,6 +386,11 @@ export type ReasonCode = string;
 export type LocationId = string;
 
 /**
+ * When true, return only item-location pairs that have ledger rows. Other pairs have zero stock, so clients may treat them as absent.
+ */
+export type HasMovements = boolean;
+
+/**
  * Logical audit operation types, comma-separated; transfers count once. Each value is one of intake, transfer, usage, waste, adjust.
  */
 export type MovementType = string;
@@ -1270,6 +1275,10 @@ export type ListInventoryBalancesData = {
          * Filter by location UUID.
          */
         location_id?: string;
+        /**
+         * When true, return only item-location pairs that have ledger rows. Other pairs have zero stock, so clients may treat them as absent.
+         */
+        has_movements?: boolean;
         /**
          * Filter balances using the same severity rules as inventory alerts.
          */

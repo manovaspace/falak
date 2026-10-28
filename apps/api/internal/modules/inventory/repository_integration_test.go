@@ -127,6 +127,15 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		if balance.CurrentStock != 4 || balance.MinThreshold != 2 || balance.WarnThreshold == nil || *balance.WarnThreshold != 5 || balance.StockStatus != "NORMAL" || balance.LastMovementAt == nil {
 			t.Fatalf("balance = %+v, want stock 4 with location thresholds and movement timestamp", balance)
 		}
+		withMovements, err := store.GetInventoryBalances(ctx, pagination.Params{Page: 1, PageSize: 100}, BalanceFilters{WithMovements: true})
+		if err != nil || withMovements.Total != len(withMovements.Items) || withMovements.Total == 0 {
+			t.Fatalf("with-movement balances = %+v, err %v", withMovements, err)
+		}
+		for _, row := range withMovements.Items {
+			if row.LastMovementAt == nil {
+				t.Fatalf("with-movement balance %s/%s has no ledger rows", row.ItemID, row.LocationID)
+			}
+		}
 		for status, want := range map[string]int{"critical": 2, "approaching": 2, "ok": 0, "alert": 4} {
 			result, err := store.GetInventoryBalances(ctx, pagination.Params{Page: 1, PageSize: 20}, BalanceFilters{Status: status})
 			if err != nil || result.Total != want {

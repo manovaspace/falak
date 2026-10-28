@@ -105,9 +105,12 @@ export function useInventoryData(
       },
       {
         queryKey: inventoryKeys.balances,
+        // Pairs without ledger rows have zero stock, and balancesToUi reads a
+        // missing key as zero, so only pairs that have movements are fetched.
         queryFn: () =>
           fetchAll(
-            (page) => opsApi.listBalances(query(page)),
+            (page) =>
+              opsApi.listBalances({ ...query(page), has_movements: true }),
             MAX_PAGES.balances,
           ),
         enabled: enabled && canReadBalances,
