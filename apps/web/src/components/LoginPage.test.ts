@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { DEV_QUICK_LOGIN_ACCOUNTS } from "../lib/dev-quick-login";
+import { toE164IranMobile } from "../lib/phone";
 import { LoginPage } from "./LoginPage";
 
 describe("LoginPage modern component architecture", () => {
@@ -46,12 +48,45 @@ describe("LoginPage modern component architecture", () => {
     assert.ok(fileContent.includes('dir="ltr"'));
   });
 
-  it("has no PIN field and no quick-login shortcuts", () => {
+  it("has no PIN field", () => {
     assert.equal(fileContent.includes("maxLength={4}"), false);
-    assert.equal(
-      /quickLogin|handleQuickLogin|fastLoginAs/.test(fileContent),
-      false,
+  });
+
+  it("shows dev quick-login buttons only in development and signs in through onLogin", () => {
+    assert.ok(
+      fileContent.includes("isDevQuickLoginEnabled()"),
+      "Must gate quick login on the development check",
     );
+    assert.ok(
+      fileContent.includes("DEV_QUICK_LOGIN_ACCOUNTS.map"),
+      "Must render one button per dev account",
+    );
+    assert.ok(
+      fileContent.includes("await attempt(account.mobile"),
+      "Must sign in through the same attempt path as the form",
+    );
+    assert.equal(/quick_login|dev_login|localStorage/.test(fileContent), false);
+  });
+
+  it("only enables dev quick login outside production builds", () => {
+    const devLogin = fs.readFileSync(
+      path.resolve(__dirname, "../lib/dev-quick-login.ts"),
+      "utf-8",
+    );
+    assert.ok(
+      devLogin.includes('process.env.NODE_ENV === "development"'),
+      "Must check NODE_ENV === development",
+    );
+    assert.equal(/search|location\.hostname|window\./.test(devLogin), false);
+  });
+
+  it("uses E.164-convertible mobiles for every dev account", () => {
+    for (const account of DEV_QUICK_LOGIN_ACCOUNTS) {
+      assert.ok(
+        toE164IranMobile(account.mobile),
+        `${account.role} mobile must convert to E.164`,
+      );
+    }
   });
 
   it("uses a default-variant submit button that is disabled while submitting", () => {
