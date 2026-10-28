@@ -2382,6 +2382,42 @@ html[dir="rtl"] .period-picker__button svg {
   grid-column: 1 / 3;
 }
 
+/* One header row labels the columns on desktop; phones keep labels on each row. */
+.allocation-head {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.allocation-head > span {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.allocation-head + .allocation-row {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (min-width: 481px) {
+  .allocation-row .allocation-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .allocation-head {
+    display: none;
+  }
+}
+
 .text-action {
   display: flex;
   align-items: center;
@@ -3041,4 +3077,76 @@ body.dialog-open {
   width: 0.75rem !important;
   height: 0.75rem !important;
   stroke-width: 2.5 !important;
+}
+
+/* Sheets that rise from the bottom edge: `bottom` hugs its content, `full`
+   fills the screen on phones and is a tall bottom panel on larger screens. */
+.dialog-backdrop.dialog-backdrop--bottom {
+  align-items: end;
+  padding: 0;
+}
+
+.sheet.sheet--bottom,
+.sheet.sheet--full {
+  width: min(100%, 40rem);
+  margin: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  animation: sheet-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet.sheet--bottom {
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.sheet.sheet--full {
+  display: flex;
+  flex-direction: column;
+  height: min(100dvh, 52rem);
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 40rem) {
+  .sheet.sheet--full {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+.sheet--full .sheet__header {
+  padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.sheet__footer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet.sheet--bottom,
+  .sheet.sheet--full {
+    animation: none;
+  }
 }

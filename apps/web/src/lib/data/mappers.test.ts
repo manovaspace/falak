@@ -168,6 +168,19 @@ describe("movementsToTransactions", () => {
     ]);
   });
 
+  it("reads a transfer destination from the logical operation row", () => {
+    const [transfer] = movementsToTransactions([
+      move({
+        movement_type: "TRANSFER_OUT",
+        location_id: "src",
+        to_location_id: "dest",
+        quantity: -4,
+      }),
+    ]);
+    assert.equal(transfer?.lines[0]?.from, "src");
+    assert.equal(transfer?.lines[0]?.to, "dest");
+  });
+
   it("records waste and consume as positive quantities leaving a location", () => {
     const [waste] = movementsToTransactions([
       move({ movement_type: "WASTE", quantity: -2, reason_code: "spoiled" }),

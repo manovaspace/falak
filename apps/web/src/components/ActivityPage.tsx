@@ -6,27 +6,20 @@ import {
   EntityDataTable,
   type EntityFilterChip,
   type EntityListQueryState,
-  EntityPagination,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import Link from "next/link";
 import { useState } from "react";
+import { type ActivitySort, useActivityMovements } from "../lib/data/activity";
+import type { DateRange } from "../lib/date-filter";
 import {
-  type DateRange,
-  getTodayDateString,
-  isTransactionInDateRange,
-  updateDateRangeFrom,
-  updateDateRangeTo,
-} from "../lib/date-filter";
+  activePreset,
+  effectiveDateRange,
+  getBusinessToday,
+  presetRange,
+} from "../lib/date-presets";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import {
@@ -34,12 +27,11 @@ import {
   type ActivityFilter,
   ALL_FILTER_VALUE,
   defaultActivityFilter,
-  filterTransactions,
   type Store,
   type Transaction,
   type User,
 } from "../lib/store";
-import DatePicker from "./DatePicker";
+import ActivityFilters from "./ActivityFilters";
 import Icon from "./Icon";
 import ListToolbar from "./ListToolbar";
 import { Badge } from "./ui";
@@ -180,6 +172,13 @@ export function ActivityRow({
   );
 }
 
+function formatDay(date: string, locale: Locale) {
+  return new Intl.DateTimeFormat(
+    locale === "fa" ? "fa-IR-u-ca-persian" : "en-US",
+    { dateStyle: "medium", timeZone: "UTC" },
+  ).format(new Date(`${date}T00:00:00Z`));
+}
+
 export type ActivityPageProps = {
   store: Store;
   filter: ActivityFilter;
@@ -204,121 +203,157 @@ export default function ActivityPage({
   user,
 }: ActivityPageProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<"newest" | "oldest">("newest");
-  const PAGE_SIZE = 15;
+  const [sort, setSort] = useState<ActivitySort>("newest");
+  const today = getBusinessToday();
 
+  // Staff only ever see their own operations and supervisors start from theirs
+  // (the API enforces both); everyone else starts from all operators.
   const isStaff = user.role === "staff";
-  const effectiveUserId = isStaff ? user.id : filter.userId;
+  const isSupervisor = user.role === "supervisor";
+  const defaultUserId = isStaff || isSupervisor ? user.id : ALL_FILTER_VALUE;
+  const effectiveUserId = isStaff
+    ? user.id
+    : filter.userId === ALL_FILTER_VALUE
+      ? defaultUserId
+      : filter.userId;
   const effectiveFilter: ActivityFilter = {
     ...filter,
     userId: effectiveUserId,
   };
 
-  const handleFromChange = (newFrom: string) => {
-    const updated = updateDateRangeFrom(dateRange, newFrom);
-    onDateRangeChange(updated);
-    setPage(1);
-  };
-
-  const handleToChange = (newTo: string) => {
-    const updated = updateDateRangeTo(dateRange, newTo);
-    onDateRangeChange(updated);
-    setPage(1);
-  };
-
-  const handleClearTo = () => {
-    onDateRangeChange({ from: dateRange.from, to: undefined });
-    setPage(1);
-  };
+  const {
+    transactions,
+    total,
+    status,
+    hasMore,
+    isFetchingMore,
+    loadMore,
+    retry,
+    loadedRows,
+  } = useActivityMovements(
+    { filter: effectiveFilter, dateRange, sort, today },
+    true,
+  );
 
   const handleFilterPatch = (patch: Partial<ActivityFilter>) => {
-    if (isStaff && "userId" in patch) {
-      delete patch.userId;
-    }
-    onFilterChange({ ...effectiveFilter, ...patch });
-    setPage(1);
+    const { userId: _ignored, ...allowed } = patch;
+    onFilterChange({ ...filter, ...(isStaff ? allowed : patch) });
   };
 
   const handleResetAll = () => {
-    const defaultUserId =
-      user.role === "staff" || user.role === "supervisor"
-        ? user.id
-        : ALL_FILTER_VALUE;
-    onFilterChange({
-      ...defaultActivityFilter,
-      userId: defaultUserId,
-    });
-    onDateRangeChange({ from: "", to: undefined });
-    setPage(1);
+    onFilterChange({ ...defaultActivityFilter, userId: defaultUserId });
+    onDateRangeChange({ from: "" });
   };
-
-  // 1. Filter by ActivityFilter (type, itemIds, userId, categoryId)
-  const matchedTransactions = filterTransactions(
-    store.transactions,
-    effectiveFilter,
-    store,
-  );
-
-  // 2. Filter by DateRange (from, to)
-  // When dateRange.from is empty (the default visible state), default results to today
-  const effectiveDateRange: DateRange =
-    dateRange.from && dateRange.from.trim() !== ""
-      ? dateRange
-      : { from: getTodayDateString(), to: getTodayDateString() };
-
-  const inRangeTransactions = matchedTransactions.filter((tx) =>
-    isTransactionInDateRange(tx.createdAt, effectiveDateRange),
-  );
-
-  // 3. Sort by date descending (most recent first)
-  const sortedTransactions = [...inRangeTransactions].sort((a, b) => {
-    const timeA = new Date(a.createdAt).getTime();
-    const timeB = new Date(b.createdAt).getTime();
-    return sort === "oldest" ? timeA - timeB : timeB - timeA;
-  });
-
-  // 4. Pagination
-  const totalPages = Math.max(
-    1,
-    Math.ceil(sortedTransactions.length / PAGE_SIZE),
-  );
-  const safePage = Math.min(Math.max(1, page), totalPages);
-  const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedTransactions = sortedTransactions.slice(
-    startIndex,
-    startIndex + PAGE_SIZE,
-  );
 
   const selectedItem =
     filter.itemIds.length > 0
       ? store.items.find((item) => item.id === filter.itemIds[0])
       : null;
-
-  const selectedUser =
-    effectiveFilter.userId !== ALL_FILTER_VALUE
-      ? store.users.find((u) => u.id === effectiveFilter.userId)
-      : null;
-
+  const selectedUser = store.users.find((u) => u.id === effectiveUserId);
   const selectedCategory =
     filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE
       ? store.categories.find((c) => c.id === filter.categoryId)
       : null;
+  const selectedLocation =
+    filter.locationId && filter.locationId !== ALL_FILTER_VALUE
+      ? store.locations.find((l) => l.id === filter.locationId)
+      : null;
+  const selectedReason =
+    filter.reasonId && filter.reasonId !== ALL_FILTER_VALUE
+      ? store.reasons.find((r) => r.id === filter.reasonId)
+      : null;
 
-  const hasActiveFilters =
-    filter.type !== ALL_FILTER_VALUE ||
-    filter.itemIds.length > 0 ||
-    (!isStaff && effectiveFilter.userId !== ALL_FILTER_VALUE) ||
-    Boolean(filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE) ||
-    Boolean(dateRange.from && dateRange.from.trim() !== "");
+  const preset = activePreset(dateRange, today);
+  const range = effectiveDateRange(dateRange, today);
+  const dateIsDefault = preset === "today";
+
+  const filterChips: EntityFilterChip[] = [];
+
+  if (filter.types.length > 0) {
+    filterChips.push({
+      key: "type",
+      label: `${t("filterByType")}: ${filter.types.map((type) => t(type)).join(locale === "fa" ? "، " : ", ")}`,
+      onRemove: () => handleFilterPatch({ types: [] }),
+    });
+  }
+
+  if (selectedCategory) {
+    filterChips.push({
+      key: "category",
+      label: `${t("categories")}: ${localized(selectedCategory, locale)}`,
+      onRemove: () => handleFilterPatch({ categoryId: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (filter.itemIds.length > 0) {
+    filterChips.push({
+      key: "item",
+      label:
+        filter.itemIds.length === 1 && selectedItem
+          ? `${t("filterByItem")}: ${localized(selectedItem, locale)}`
+          : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))}`,
+      onRemove: () => handleFilterPatch({ itemIds: [] }),
+    });
+  }
+
+  if (selectedLocation) {
+    filterChips.push({
+      key: "location",
+      label: `${t("filterByLocation")}: ${localized(selectedLocation, locale)}`,
+      onRemove: () => handleFilterPatch({ locationId: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (selectedReason) {
+    filterChips.push({
+      key: "reason",
+      label: `${t("filterByReason")}: ${localized(selectedReason, locale)}`,
+      onRemove: () => handleFilterPatch({ reasonId: ALL_FILTER_VALUE }),
+    });
+  }
+
+  if (!isStaff && effectiveUserId !== defaultUserId) {
+    filterChips.push({
+      key: "user",
+      label: `${t("filterByUser")}: ${selectedUser ? localized(selectedUser, locale) : effectiveUserId}`,
+      onRemove: () => handleFilterPatch({ userId: defaultUserId }),
+    });
+  }
+
+  if (!dateIsDefault) {
+    filterChips.push({
+      key: "date",
+      label: `${t("date")}: ${
+        range.all
+          ? t("datePresetAll")
+          : range.to && range.to !== range.from
+            ? `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`
+            : formatDay(range.from, locale)
+      }`,
+      onRemove: () => onDateRangeChange({ from: "" }),
+    });
+  }
+
+  const showAllTime = () => onDateRangeChange(presetRange("all", today));
+  const operators = isStaff
+    ? null
+    : store.users.map((u) => ({ id: u.id, name: localized(u, locale) }));
 
   const queryState: EntityListQueryState = {
-    isLoading: false,
-    isError: false,
-    isEmpty: sortedTransactions.length === 0,
-    hasActiveFilters,
-    loadErrorMessage: "",
+    isLoading: status === "loading",
+    isError: status === "error",
+    isEmpty: transactions.length === 0,
+    hasActiveFilters: filterChips.length > 0,
+    loadErrorMessage: t("historyLoadFailed"),
     emptyMessage: t("noActivity"),
+    emptyContent: (
+      <span className="flex flex-col items-center gap-3 py-2">
+        <span>{t("noActivityToday")}</span>
+        <Button variant="outline" size="sm" onClick={showAllTime}>
+          {t("showAllTime")}
+        </Button>
+      </span>
+    ),
     emptyFilteredMessage: t("noOperationsFound"),
     clearFiltersLabel: t("clearAllFilters"),
     onClearFilters: handleResetAll,
@@ -351,7 +386,7 @@ export default function ActivityPage({
 
   const mobileList = (
     <div className="divide-y divide-border">
-      {paginatedTransactions.map((tx) => (
+      {transactions.map((tx) => (
         <ActivityRow
           key={tx.id}
           transaction={tx}
@@ -363,64 +398,35 @@ export default function ActivityPage({
     </div>
   );
 
-  const filterChips: EntityFilterChip[] = [];
-
-  if (filter.type !== ALL_FILTER_VALUE) {
-    filterChips.push({
-      key: "type",
-      label: `${t("filterByType")}: ${t(filter.type)}`,
-      onRemove: () => handleFilterPatch({ type: ALL_FILTER_VALUE }),
-    });
-  }
-
-  if (selectedCategory) {
-    filterChips.push({
-      key: "category",
-      label: `${t("categories")}: ${selectedCategory.name[locale]}`,
-      onRemove: () => handleFilterPatch({ categoryId: ALL_FILTER_VALUE }),
-    });
-  }
-
-  if (filter.itemIds.length > 0) {
-    filterChips.push({
-      key: "item",
-      label:
-        filter.itemIds.length === 1 && selectedItem
-          ? `${t("filterByItem")}: ${selectedItem.name[locale]}`
-          : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))}`,
-      onRemove: () => handleFilterPatch({ itemIds: [] }),
-    });
-  }
-
-  if (selectedUser && !isStaff) {
-    filterChips.push({
-      key: "user",
-      label: `${t("filterByUser")}: ${localized(selectedUser, locale)}`,
-      onRemove: () =>
-        handleFilterPatch({
-          userId: user.role === "supervisor" ? user.id : ALL_FILTER_VALUE,
-        }),
-    });
-  }
-
-  if (dateRange.from && dateRange.from.trim() !== "") {
-    filterChips.push({
-      key: "date",
-      label: `${t("date")}: ${dateRange.from}${dateRange.to && dateRange.to !== dateRange.from ? ` تا ${dateRange.to}` : ""}`,
-      onRemove: () => onDateRangeChange({ from: "", to: undefined }),
-    });
-  }
+  const footer =
+    status === "error" ? (
+      <div className="pt-2">
+        <Button variant="outline" onClick={retry}>
+          {t("retry")}
+        </Button>
+      </div>
+    ) : hasMore ? (
+      <div className="flex flex-col items-center gap-2 pt-2">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {t("movementsShown")
+            .replace("{shown}", formatNumber(loadedRows, locale))
+            .replace("{total}", formatNumber(total, locale))}
+        </span>
+        <Button variant="outline" disabled={isFetchingMore} onClick={loadMore}>
+          {t("showMore")}
+        </Button>
+      </div>
+    ) : null;
 
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
-        description={`${formatNumber(sortedTransactions.length, locale)} ${t("transactions")}`}
+        description={`${formatNumber(total, locale)} ${t("transactions")}`}
         resultMeta={
           <span className="text-xs text-muted-foreground font-medium tabular-nums">
-            {formatNumber(sortedTransactions.length, locale)}{" "}
-            {t("transactions")}
+            {formatNumber(total, locale)} {t("transactions")}
           </span>
         }
         toolbar={
@@ -437,210 +443,24 @@ export default function ActivityPage({
             filter={{
               activeCount: filterChips.length,
               onReset: handleResetAll,
+              resultCount: status === "ready" ? total : undefined,
               children: (
-                <>
-                  {/* 1. Operation Type Dropdown */}
-                  <div className="flex flex-col gap-1 w-full sm:w-auto">
-                    <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                      {t("filterByType")}
-                    </Label>
-                    <Select
-                      value={filter.type}
-                      onValueChange={(val: string) =>
-                        handleFilterPatch({
-                          type: val as ActionType | typeof ALL_FILTER_VALUE,
-                        })
-                      }
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
-                      >
-                        <SelectValue placeholder={t("filterByType")} />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
-                        <SelectItem
-                          value={ALL_FILTER_VALUE}
-                          className="text-xs"
-                        >
-                          {locale === "fa" ? "همه عملیات‌ها" : "All operations"}
-                        </SelectItem>
-                        <SelectItem value="receive" className="text-xs">
-                          {t("receive")}
-                        </SelectItem>
-                        <SelectItem value="transfer" className="text-xs">
-                          {t("transfer")}
-                        </SelectItem>
-                        <SelectItem value="waste" className="text-xs">
-                          {t("waste")}
-                        </SelectItem>
-                        <SelectItem value="consume" className="text-xs">
-                          {t("consume")}
-                        </SelectItem>
-                        <SelectItem value="adjust" className="text-xs">
-                          {t("adjust")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* 2. Category Dropdown */}
-                  <div className="flex flex-col gap-1 w-full sm:w-auto">
-                    <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                      {t("categories")}
-                    </Label>
-                    <Select
-                      value={filter.categoryId || ALL_FILTER_VALUE}
-                      onValueChange={(val: string) =>
-                        handleFilterPatch({ categoryId: val })
-                      }
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
-                      >
-                        <SelectValue placeholder={t("categories")} />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                        <SelectItem
-                          value={ALL_FILTER_VALUE}
-                          className="text-xs"
-                        >
-                          {locale === "fa"
-                            ? "همه دسته‌بندی‌ها"
-                            : "All categories"}
-                        </SelectItem>
-                        {store.categories.map((c) => (
-                          <SelectItem
-                            key={c.id}
-                            value={c.id}
-                            className="text-xs"
-                          >
-                            {c.name[locale]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* 3. Searchable Item Dropdown with search bar */}
-                  <div className="flex flex-col gap-1 w-full sm:w-auto">
-                    <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                      {t("items")}
-                    </Label>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-8 w-full justify-start text-xs sm:w-44"
-                    >
-                      <Link href={itemsPickerHref}>
-                        <span className="truncate">
-                          {filter.itemIds.length === 0
-                            ? t("allItems")
-                            : filter.itemIds.length === 1 && selectedItem
-                              ? selectedItem.name[locale]
-                              : `${localizeDigits(String(filter.itemIds.length))} ${t("itemsSelected")}`}
-                        </span>
-                      </Link>
-                    </Button>
-                  </div>
-
-                  {/* 4. Operator Dropdown */}
-                  {!isStaff && (
-                    <div className="flex flex-col gap-1 w-full sm:w-auto">
-                      <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                        {t("operator")}
-                      </Label>
-                      <Select
-                        value={effectiveFilter.userId}
-                        onValueChange={(val: string) =>
-                          handleFilterPatch({ userId: val })
-                        }
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          className="w-full sm:w-36 h-8 text-xs rounded-lg border-border bg-card"
-                        >
-                          <SelectValue placeholder={t("filterByUser")} />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50 max-h-60">
-                          <SelectItem
-                            value={ALL_FILTER_VALUE}
-                            className="text-xs"
-                          >
-                            {locale === "fa" ? "همه کاربران" : "All users"}
-                          </SelectItem>
-                          {store.users.map((u) => (
-                            <SelectItem
-                              key={u.id}
-                              value={u.id}
-                              className="text-xs"
-                            >
-                              {localized(u, locale)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* 5. DatePickers (From & To) */}
-                  <div className="flex flex-col gap-1 w-full sm:w-auto">
-                    <Label className="text-xs font-semibold text-muted-foreground block h-4 leading-4">
-                      {t("date")}
-                    </Label>
-                    <div className="flex items-center gap-1 w-full sm:w-auto h-8">
-                      <DatePicker
-                        size="sm"
-                        placeholder={t("fromDate")}
-                        value={dateRange.from}
-                        onValueChange={handleFromChange}
-                        clearable
-                        onClear={() =>
-                          onDateRangeChange({ from: "", to: undefined })
-                        }
-                        className="w-full sm:w-auto"
-                      />
-                      <span className="text-xs text-muted-foreground shrink-0">
-                        تا
-                      </span>
-                      <DatePicker
-                        size="sm"
-                        placeholder={t("toDate")}
-                        value={dateRange.to}
-                        onValueChange={handleToChange}
-                        clearable
-                        onClear={handleClearTo}
-                        minDate={dateRange.from}
-                        className="w-full sm:w-auto"
-                      />
-                    </div>
-                  </div>
-                </>
+                <ActivityFilters
+                  store={store}
+                  filter={effectiveFilter}
+                  onFilterChange={handleFilterPatch}
+                  dateRange={dateRange}
+                  onDateRangeChange={onDateRangeChange}
+                  today={today}
+                  operators={operators}
+                  allowAllOperators={!isSupervisor}
+                  itemsPickerHref={itemsPickerHref}
+                />
               ),
             }}
           />
         }
-        footer={
-          totalPages > 1 ? (
-            <div className="pt-2">
-              <EntityPagination
-                page={safePage}
-                totalPages={totalPages}
-                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-                nextLabel={locale === "fa" ? "بعدی" : "Next"}
-                pageOf={({ page: p, total: tot }) =>
-                  locale === "fa"
-                    ? `صفحه ${p} از ${tot}`
-                    : `Page ${p} of ${tot}`
-                }
-                onPageChange={setPage}
-                locale={locale === "fa" ? "fa-IR" : "en-US"}
-              />
-            </div>
-          ) : null
-        }
+        footer={footer}
       >
         <EntityDataTable
           colSpan={6}
@@ -648,8 +468,8 @@ export default function ActivityPage({
           header={tableHeader}
           mobile={mobileList}
         >
-          {paginatedTransactions.map((tx) => {
-            const user = store.users.find((u) => u.id === tx.userId);
+          {transactions.map((tx) => {
+            const operator = store.users.find((u) => u.id === tx.userId);
             return (
               <TableRow
                 key={tx.id}
@@ -669,7 +489,7 @@ export default function ActivityPage({
                   <TransactionMovementSummary transaction={tx} store={store} />
                 </TableCell>
                 <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                  {user ? localized(user, locale) : "—"}
+                  {operator ? localized(operator, locale) : "—"}
                 </TableCell>
                 <TableCell className="py-3 px-4 text-end whitespace-nowrap">
                   {tx.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
