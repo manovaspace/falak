@@ -3,35 +3,17 @@
 import { Button } from "@manovaspace/ui";
 import { type FormEvent, useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
-import type { Message, User } from "../lib/store";
-import Icon from "./Icon";
-import { Badge, EmptyState, TextField } from "./ui";
+import type { User } from "../lib/store";
+import { Badge, TextField } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
-}
-
-function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatDate(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
 }
 
 export type ProfilePageProps = {
   user: User;
   /** The account's own name as saved; empty until it is set. */
   displayName: string;
-  messages: Message[];
-  onReadMessage: (messageId: string) => void;
   onSaveName: (name: string) => Promise<void>;
   onBack?: () => void;
   onLogout: () => void;
@@ -40,29 +22,16 @@ export type ProfilePageProps = {
 export default function ProfilePage({
   user,
   displayName,
-  messages,
-  onReadMessage,
   onSaveName,
   onBack: _onBack,
   onLogout,
 }: ProfilePageProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const [openMessageId, setOpenMessageId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
   const nameSet = displayName.trim() !== "";
-  const sortedMessages = [...messages].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
-  const unreadCount = messages.filter((message) => !message.read).length;
-
-  const toggleMessage = (message: Message) => {
-    setOpenMessageId(openMessageId === message.id ? null : message.id);
-    if (!message.read) onReadMessage(message.id);
-  };
-
   const startEditingName = () => {
     setNameDraft(displayName);
     setNameError(null);
@@ -171,61 +140,6 @@ export default function ProfilePage({
             </dd>
           </div>
         </dl>
-      </section>
-      <section className="section-block" aria-labelledby="messages-heading">
-        <div className="section-heading">
-          <h2 id="messages-heading">{t("messages")}</h2>
-          {unreadCount > 0 && (
-            <span
-              className="unread-badge"
-              aria-label={`${formatNumber(unreadCount, locale)} ${t("unreadMessages")}`}
-            >
-              {formatNumber(unreadCount, locale)}
-            </span>
-          )}
-        </div>
-        <div className="activity-list">
-          {sortedMessages.length ? (
-            sortedMessages.map((message) => (
-              <article className="message-item" key={message.id}>
-                <button
-                  type="button"
-                  className="activity-row"
-                  aria-expanded={openMessageId === message.id}
-                  onClick={() => toggleMessage(message)}
-                >
-                  <span className="activity-row__icon action-card--blue">
-                    <Icon name="message" />
-                  </span>
-                  <span className="activity-row__copy">
-                    <strong>{message.title[locale]}</strong>
-                    <small>{formatDate(message.createdAt, locale)}</small>
-                  </span>
-                  {!message.read && (
-                    <span
-                      className="unread-dot"
-                      role="img"
-                      aria-label={t("newMessage")}
-                    />
-                  )}
-                  <Icon
-                    name="chevron"
-                    className={
-                      openMessageId === message.id
-                        ? "activity-row__arrow is-open"
-                        : "activity-row__arrow"
-                    }
-                  />
-                </button>
-                {openMessageId === message.id && (
-                  <p className="message-item__body">{message.body[locale]}</p>
-                )}
-              </article>
-            ))
-          ) : (
-            <EmptyState title={t("noMessages")} />
-          )}
-        </div>
       </section>
       <Button variant="secondary" className="button--wide" onClick={onLogout}>
         {t("logout")}

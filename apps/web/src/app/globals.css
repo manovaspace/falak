@@ -618,57 +618,6 @@ html[dir="rtl"] .management-row--action > svg {
   font-weight: 600;
 }
 
-.message-item {
-  border-bottom: 1px solid var(--line);
-}
-
-.message-item:last-child {
-  border-bottom: 0;
-}
-
-.message-item > .activity-row {
-  border-bottom: 0;
-}
-
-.message-item .activity-row__arrow {
-  transition: transform 160ms ease;
-}
-
-.message-item .activity-row__arrow.is-open {
-  transform: rotate(90deg);
-}
-
-.message-item__body {
-  margin: 0;
-  padding: 0 1rem 1rem;
-  color: var(--muted-foreground);
-  font-size: 0.88rem;
-  line-height: 1.8;
-}
-
-.unread-badge {
-  display: inline-grid;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding-inline: 0.4rem;
-  place-items: center;
-  border-radius: 999px;
-  color: #fff;
-  background: var(--danger);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.unread-dot {
-  flex: 0 0 auto;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 3px var(--coral-soft);
-}
-
 .detail-summary {
   display: flex;
   align-items: center;
