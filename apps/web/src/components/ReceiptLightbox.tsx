@@ -22,23 +22,23 @@ export function ReceiptLightbox({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="w-[min(96vw,80rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none"
+        className="w-[min(94vw,72rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out"
       >
         <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
-        {url && (
-          <img
-            src={url}
-            alt={t("receiptDetails")}
-            className="max-h-[88dvh] w-full object-contain"
-          />
-        )}
         <IconButton
           type="button"
           icon="close"
           label={t("close")}
           onClick={() => onOpenChange(false)}
-          className="absolute top-2 end-2 bg-card/90 text-foreground"
+          className="absolute -top-12 end-0 bg-card text-foreground"
         />
+        {url && (
+          <img
+            src={url}
+            alt={t("receiptDetails")}
+            className="max-h-[80dvh] w-full rounded-2xl bg-card object-contain shadow-2xl"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
