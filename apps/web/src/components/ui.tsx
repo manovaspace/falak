@@ -1,9 +1,11 @@
+import { Button, cn, FieldMessage, Input, Label } from "@manovaspace/ui";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
+import { useId } from "react";
 import { useOptionalI18n } from "../lib/i18n";
 import {
   formatIranPhoneDisplay,
@@ -13,41 +15,6 @@ import {
 } from "../lib/numerals";
 import Icon, { type IconName } from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
-
-export function Button({
-  children,
-  variant = "primary",
-  size,
-  icon,
-  loading = false,
-  disabled,
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
-  size?: "default" | "sm" | "lg" | "icon";
-  icon?: IconName;
-  /** Shows a spinner in place of the icon and holds the button disabled while a request runs. */
-  loading?: boolean;
-}) {
-  const sizeClass = size === "sm" ? "button--sm text-xs py-1 px-2.5" : "";
-  const onFill = variant === "primary" || variant === "danger";
-  return (
-    <button
-      className={`button button--${variant} ${sizeClass} ${className}`.trim()}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      {...props}
-    >
-      {loading ? (
-        <LoadingSpinner size="sm" tone={onFill ? "inverse" : "brand"} />
-      ) : (
-        icon && <Icon name={icon} />
-      )}
-      <span>{children}</span>
-    </button>
-  );
-}
 
 export function IconButton({
   label,
@@ -59,14 +26,16 @@ export function IconButton({
   icon: IconName;
 }) {
   return (
-    <button
-      className={`icon-button ${className}`}
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
       aria-label={label}
       title={label}
       {...props}
     >
       <Icon name={icon} />
-    </button>
+    </Button>
   );
 }
 
@@ -75,21 +44,34 @@ export function TextField({
   icon,
   error,
   className = "",
+  id,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
   icon?: IconName;
   error?: string;
 }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   return (
-    <label className={`field ${className}`}>
-      {label && <span className="field__label">{label}</span>}
-      <span className="field__control">
-        {icon && <Icon name={icon} />}
-        <input {...props} />
-      </span>
-      {error && <span className="field__error">{error}</span>}
-    </label>
+    <div className={cn("grid gap-1.5", className)}>
+      {label && <Label htmlFor={inputId}>{label}</Label>}
+      <div className="relative">
+        {icon && (
+          <Icon
+            name={icon}
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+        )}
+        <Input
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          className={icon ? "ps-9" : undefined}
+          {...props}
+        />
+      </div>
+      {error && <FieldMessage>{error}</FieldMessage>}
+    </div>
   );
 }
 

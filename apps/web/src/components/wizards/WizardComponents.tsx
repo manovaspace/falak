@@ -1,12 +1,13 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { type ReactNode, useCallback, useState } from "react";
 import { describeError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
-import { Button, IconButton, SearchField } from "../ui";
+import { IconButton, SearchField } from "../ui";
 
 export type DraftLine = {
   quantity: string;

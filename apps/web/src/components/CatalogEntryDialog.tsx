@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Button,
   DecimalInput,
   Select,
   SelectContent,
@@ -17,7 +18,7 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { Button, IconButton, TextField } from "./ui";
+import { IconButton, TextField } from "./ui";
 
 export const catalogTitleKeys = {
   items: "addItem",

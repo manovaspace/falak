@@ -1,7 +1,19 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef } from "react";
-import { createPortal } from "react-dom";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  Sheet as SheetRoot,
+  SheetTitle,
+} from "@manovaspace/ui";
+import type { ReactNode } from "react";
 import { useI18n } from "../lib/i18n";
 import { IconButton } from "./ui";
 
@@ -20,23 +32,8 @@ type SheetProps = {
   variant?: "modal" | "drawer" | "bottom" | "full";
 };
 
-const FOCUSABLE =
-  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const BACKDROP_CLASS = {
-  modal: "dialog-backdrop",
-  drawer: "dialog-backdrop dialog-backdrop--drawer",
-  bottom: "dialog-backdrop dialog-backdrop--bottom",
-  full: "dialog-backdrop dialog-backdrop--bottom",
-} as const;
-
-const SHEET_CLASS = {
-  modal: "sheet",
-  drawer: "sheet sheet--drawer",
-  bottom: "sheet sheet--bottom",
-  full: "sheet sheet--full",
-} as const;
-
+// Callers mount this only while it is open. Radix handles focus, Escape and
+// outside clicks, and reports them through onOpenChange.
 export default function Sheet({
   title,
   subtitle,
@@ -46,82 +43,82 @@ export default function Sheet({
   variant = "modal",
 }: SheetProps) {
   const { t } = useI18n();
-  const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Read the latest close handler without re-running the focus setup on
-  // every render, so callers do not need to memoize it.
-  const closeRef = useRef(onClose);
+  const onOpenChange = (open: boolean) => {
+    if (!open) onClose();
+  };
+  // The library close button has an English-only label, so the app renders its own.
+  const closeButton = (
+    <IconButton icon="close" label={t("close")} onClick={onClose} />
+  );
 
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const returnFocus = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    document.body.classList.add("dialog-open");
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeRef.current();
-        return;
-      }
-      if (event.key !== "Tab" || !panelRef.current) return;
-      const elements = [
-        ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ];
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.classList.remove("dialog-open");
-      returnFocus?.focus();
-    };
-  }, []);
-
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <div
-      className={BACKDROP_CLASS[variant]}
-      role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
-      <div
-        className={SHEET_CLASS[variant]}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        ref={panelRef}
-      >
-        <header className="sheet__header">
-          <div>
-            <h2 id={titleId}>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
+  if (variant === "drawer") {
+    return (
+      <SheetRoot open onOpenChange={onOpenChange}>
+        <SheetContent side="right" showCloseButton={false}>
+          <div className="flex items-start justify-between gap-4">
+            <SheetHeader className="flex-1">
+              <SheetTitle>{title}</SheetTitle>
+              {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
+            </SheetHeader>
+            {closeButton}
           </div>
-          <IconButton icon="close" label={t("close")} onClick={onClose} />
-        </header>
-        {variant === "full" ? (
-          <>
-            <div className="sheet__body">{children}</div>
-            {footer && <footer className="sheet__footer">{footer}</footer>}
-          </>
-        ) : (
-          children
-        )}
-      </div>
-    </div>,
-    document.body,
+          {children}
+        </SheetContent>
+      </SheetRoot>
+    );
+  }
+
+  if (variant === "bottom" || variant === "full") {
+    const full = variant === "full";
+    return (
+      <SheetRoot open onOpenChange={onOpenChange}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className={
+            full
+              ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-sm:h-dvh"
+              : "max-h-[85dvh] gap-0 overflow-y-auto p-0"
+          }
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
+            <SheetHeader className="flex-1 gap-1 p-0">
+              <SheetTitle>{title}</SheetTitle>
+              {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
+            </SheetHeader>
+            {closeButton}
+          </div>
+          {full ? (
+            <>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+                {children}
+              </div>
+              {footer && (
+                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  {footer}
+                </SheetFooter>
+              )}
+            </>
+          ) : (
+            <div className="p-5">{children}</div>
+          )}
+        </SheetContent>
+      </SheetRoot>
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent showCloseButton={false}>
+        <div className="flex items-start justify-between gap-4">
+          <DialogHeader className="flex-1">
+            <DialogTitle>{title}</DialogTitle>
+            {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
+          </DialogHeader>
+          {closeButton}
+        </div>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
