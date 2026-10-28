@@ -96,7 +96,12 @@ export default function CatalogDetailPanel({
   return (
     <div className="page catalog-detail">
       <div className="catalog-detail__header">
-        <IconButton icon="back" label={t("back")} onClick={onBack} />
+        <IconButton
+          className="page-back border-border bg-card"
+          icon="back"
+          label={t("back")}
+          onClick={onBack}
+        />
         <div className="catalog-detail__title-wrap">
           <h2>{localized(entity, locale)}</h2>
           <div className="catalog-detail__tags">

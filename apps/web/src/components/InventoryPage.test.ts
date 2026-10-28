@@ -80,8 +80,8 @@ describe("InventoryPage adaptive search and discrete pagination", () => {
       "InventoryPage must conditionally show search based on store.locations.length > 6",
     );
     assert.ok(
-      content.includes("<EntitySearchField"),
-      "InventoryPage must render EntitySearchField inside EntityFilterBar",
+      content.includes("<ListToolbar"),
+      "InventoryPage must render search through ListToolbar",
     );
   });
 

@@ -60,13 +60,12 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
 
   it("conditionally renders EntitySearchField only when shouldShowSearch is true", () => {
     assert.ok(
-      content.includes("shouldShowSearch &&") ||
-        content.includes("shouldShowSearch ?"),
+      /shouldShowSearch\s*(&&|\?)/.test(content),
       "CatalogPage must conditionally render EntitySearchField based on shouldShowSearch",
     );
     assert.ok(
-      content.includes("<EntitySearchField"),
-      "CatalogPage must render EntitySearchField inside EntityFilterBar",
+      content.includes("<ListToolbar"),
+      "CatalogPage must render search through ListToolbar",
     );
   });
 
