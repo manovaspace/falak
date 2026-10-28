@@ -12,7 +12,13 @@ import {
   MsisdnInput,
 } from "@manovaspace/ui";
 import type React from "react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  DEV_QUICK_LOGIN_ACCOUNTS,
+  DEV_QUICK_LOGIN_PASSWORD,
+  type DevQuickLoginAccount,
+  isDevQuickLoginEnabled,
+} from "../lib/dev-quick-login";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
 
@@ -28,18 +34,42 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (submitting) return;
+  // Signing in unmounts this form while the password field still holds the
+  // secret. Browsers read that as a successful sign-in and offer to save it on
+  // the next form submit, such as a receipt. Empty the field as the form leaves.
+  useLayoutEffect(() => {
+    const input = passwordRef.current;
+    return () => {
+      if (input) input.value = "";
+    };
+  }, []);
+
+  const attempt = async (identifier: string, secret: string) => {
     setSubmitting(true);
     setError("");
-    const result = await onLogin(phone, password);
+    const result = await onLogin(identifier, secret);
     setSubmitting(false);
     if (result === "invalid-phone") setError(t("invalidPhone"));
     else if (result === "unavailable") setError(t("loginUnavailable"));
     else if (result === "invalid") setError(t("invalidLogin"));
   };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitting) return;
+    await attempt(phone, password);
+  };
+
+  const quickLogin = async (account: DevQuickLoginAccount) => {
+    if (submitting) return;
+    setPhone(account.mobile);
+    setPassword(DEV_QUICK_LOGIN_PASSWORD);
+    await attempt(account.mobile, DEV_QUICK_LOGIN_PASSWORD);
+  };
+
+  const showDevQuickLogin = isDevQuickLoginEnabled();
 
   return (
     <main className="login-page">
@@ -80,6 +110,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <div className="space-y-1.5">
                 <Label htmlFor="login-password">{t("password")}</Label>
                 <Input
+                  ref={passwordRef}
                   id="login-password"
                   type="password"
                   autoComplete="current-password"
@@ -110,6 +141,28 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 {t("login")}
               </Button>
             </form>
+
+            {showDevQuickLogin && (
+              <div className="dev-login-actions border-t border-dashed border-border pt-4">
+                <div className="dev-login-divider text-xs font-semibold text-muted-foreground">
+                  <span>{t("fastLoginAs")}</span>
+                </div>
+                <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
+                  {DEV_QUICK_LOGIN_ACCOUNTS.map((account) => (
+                    <Button
+                      key={account.role}
+                      type="button"
+                      variant="secondary"
+                      className="w-full font-bold text-xs"
+                      disabled={submitting}
+                      onClick={() => quickLogin(account)}
+                    >
+                      {t(account.role)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
