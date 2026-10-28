@@ -156,7 +156,6 @@ html[dir="rtl"] .wizard-header > strong,
 html[dir="rtl"] .location-card > strong,
 html[dir="rtl"] .review-context > span,
 html[dir="rtl"] .review-line > span,
-html[dir="rtl"] .button > span,
 html[dir="rtl"] .filter-pill,
 html[dir="rtl"] .segmented-control button {
   direction: rtl;
@@ -247,30 +246,6 @@ html[dir="rtl"] .dialog {
   font-weight: 700;
   line-height: 1.2rem;
   text-align: center;
-}
-
-.icon-button {
-  display: inline-grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  color: var(--ink);
-  background: transparent;
-  transition: 160ms ease;
-}
-
-.icon-button:hover {
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-.icon-button.is-active {
-  color: var(--brand-dark);
-  border-color: var(--line);
-  background: var(--brand-soft);
 }
 
 .avatar {
@@ -857,64 +832,9 @@ html[dir="rtl"] .management-row--action > svg {
   background: var(--brand-soft);
 }
 
-.sheet {
-  position: relative;
-  width: min(100%, 27rem);
-  padding: 1.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-  animation: dialog-in 180ms ease;
-}
-
-.sheet__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.sheet__header h2 {
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.sheet__header p {
-  margin: 0.35rem 0 0;
-  color: var(--muted-foreground);
-  font-size: 0.88rem;
-  line-height: 1.7;
-}
-
-.dialog-backdrop.dialog-backdrop--drawer {
-  display: flex;
-  align-items: stretch;
-  justify-content: flex-end;
-  direction: ltr;
-  padding: 0;
-}
-
-.sheet.sheet--drawer {
-  width: min(20rem, 88vw);
-  height: 100%;
-  margin: 0;
-  padding: 1.5rem 1.25rem;
-  overflow-y: auto;
-  direction: rtl;
-  border-radius: 0;
-  animation: drawer-in 200ms ease;
-}
-
 @keyframes drawer-in {
   from {
     transform: translateX(100%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .sheet.sheet--drawer {
-    animation: none;
   }
 }
 
@@ -1233,62 +1153,6 @@ html[dir="rtl"] .management-row--action > svg {
   height: 4rem;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-}
-
-.button {
-  display: inline-flex;
-  min-height: 3.35rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.7rem 1.3rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  transition: 160ms ease;
-}
-
-.button--primary {
-  color: white;
-  background: var(--brand);
-  box-shadow: 0 7px 20px rgb(23 107 69 / 18%);
-}
-
-.button--primary:hover {
-  background: var(--brand-dark);
-}
-
-.button--secondary {
-  color: var(--ink);
-  border-color: var(--line);
-  background: var(--surface-soft);
-}
-
-.button--secondary:hover {
-  background: var(--line-strong);
-}
-
-.button--ghost:hover {
-  background: var(--surface-soft);
-}
-
-.button--ghost {
-  background: transparent;
-}
-
-.button--outline {
-  color: var(--ink);
-  border-color: var(--line);
-  background: transparent;
-}
-
-.button--outline:hover {
-  background: var(--surface-soft);
-}
-
-.button--danger {
-  color: white;
-  background: var(--danger);
 }
 
 .button--wide {
@@ -2516,10 +2380,6 @@ html[dir="rtl"] .period-picker__button svg {
   color: var(--muted-foreground);
 }
 
-.success-page .button {
-  min-width: 13rem;
-}
-
 .dialog-open,
 html.dialog-open,
 body.dialog-open {
@@ -2631,7 +2491,6 @@ body.dialog-open {
   gap: 1rem;
 }
 
-.login-form .button,
 .login-panel button[type="submit"] {
   margin-top: 0.4rem;
   color: var(--primary-foreground) !important;
@@ -2667,7 +2526,6 @@ body.dialog-open {
   gap: 0.6rem;
 }
 
-.dev-login-buttons .button,
 .dev-login-buttons [data-slot="button"] {
   min-height: 2.5rem;
   padding: 0.4rem 0.75rem;
@@ -2683,7 +2541,6 @@ body.dialog-open {
     border-color 150ms ease;
 }
 
-.dev-login-buttons .button:hover,
 .dev-login-buttons [data-slot="button"]:hover {
   background-color: var(--secondary-hover);
   border-color: var(--line-strong);
@@ -2971,18 +2828,13 @@ body.dialog-open {
     grid-template-columns: 1fr;
   }
 
-  .allocation-row > .icon-button {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
 
   .dialog-backdrop {
     align-items: end;
     padding: 0;
   }
 
-  .dialog,
-  .sheet {
+  .dialog {
     width: 100%;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     padding: 1.3rem 1.2rem max(1.3rem, env(safe-area-inset-bottom));
