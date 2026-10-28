@@ -1,10 +1,11 @@
-import { Button } from "@manovaspace/ui";
+import { Button, cn, FieldMessage, Input, Label } from "@manovaspace/ui";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
+import { useId } from "react";
 import { useOptionalI18n } from "../lib/i18n";
 import {
   formatIranPhoneDisplay,
@@ -42,21 +43,34 @@ export function TextField({
   icon,
   error,
   className = "",
+  id,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
   icon?: IconName;
   error?: string;
 }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   return (
-    <label className={`field ${className}`}>
-      {label && <span className="field__label">{label}</span>}
-      <span className="field__control">
-        {icon && <Icon name={icon} />}
-        <input {...props} />
-      </span>
-      {error && <span className="field__error">{error}</span>}
-    </label>
+    <div className={cn("grid gap-1.5", className)}>
+      {label && <Label htmlFor={inputId}>{label}</Label>}
+      <div className="relative">
+        {icon && (
+          <Icon
+            name={icon}
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+        )}
+        <Input
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          className={icon ? "ps-9" : undefined}
+          {...props}
+        />
+      </div>
+      {error && <FieldMessage>{error}</FieldMessage>}
+    </div>
   );
 }
 
