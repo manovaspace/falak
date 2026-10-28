@@ -337,42 +337,24 @@ export function matchesInventoryFilter(
 export const ALL_FILTER_VALUE = "all";
 
 export type ActivityFilter = {
-  type: ActionType | typeof ALL_FILTER_VALUE;
+  /** Operation types to include; empty means every type. */
+  types: ActionType[];
   itemIds: string[];
   userId: string;
   categoryId?: string;
+  locationId?: string;
+  /** Waste/usage reason code. */
+  reasonId?: string;
 };
 
 export const defaultActivityFilter: ActivityFilter = {
-  type: ALL_FILTER_VALUE,
+  types: [],
   itemIds: [],
   userId: ALL_FILTER_VALUE,
   categoryId: ALL_FILTER_VALUE,
+  locationId: ALL_FILTER_VALUE,
+  reasonId: ALL_FILTER_VALUE,
 };
-
-export function filterTransactions(
-  transactions: Transaction[],
-  filter: ActivityFilter,
-  store?: Store,
-) {
-  return transactions.filter(
-    (transaction) =>
-      (filter.type === ALL_FILTER_VALUE || transaction.type === filter.type) &&
-      (filter.userId === ALL_FILTER_VALUE ||
-        transaction.userId === filter.userId) &&
-      (filter.itemIds.length === 0 ||
-        transaction.lines.some((line) =>
-          filter.itemIds.includes(line.itemId),
-        )) &&
-      (!filter.categoryId ||
-        filter.categoryId === ALL_FILTER_VALUE ||
-        (store &&
-          transaction.lines.some((line) => {
-            const itm = store.items.find((i) => i.id === line.itemId);
-            return itm?.categoryId === filter.categoryId;
-          }))),
-  );
-}
 
 // Counts transactions recorded since the start of the local calendar day.
 export function todayTransactionCounts(

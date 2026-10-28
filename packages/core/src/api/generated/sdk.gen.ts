@@ -271,7 +271,7 @@ export const listInventoryBalances = <ThrowOnError extends boolean = false>(opti
 /**
  * List the immutable inventory movement ledger
  *
- * Returns logical operations and counts each transfer once. The movement type filter accepts intake, transfer, usage, waste, or adjust; usage includes OUTBOUND and CONSUME. A transfer is represented by its TRANSFER_OUT row and includes its destination in to_location_id. RFC3339 from is inclusive and to is exclusive. Date-only bounds use Asia/Tehran, and a date-only to includes the full business day.
+ * Returns logical operations and counts each transfer once. The movement type filter accepts intake, transfer, usage, waste, or adjust; usage includes OUTBOUND and CONSUME. A transfer is represented by its TRANSFER_OUT row and includes its destination in to_location_id. Filters combine with AND. movement_type and item_ids accept comma-separated lists (up to 50 values) and match any listed value. category_id includes sub-categories. location_id matches a movement's source or destination. reason_code matches a waste or usage reason. RFC3339 from is inclusive and to is exclusive. Date-only bounds use Asia/Tehran, and a date-only to includes the full business day.
  */
 export const listMovements = <ThrowOnError extends boolean = false>(options?: Options<ListMovementsData, ThrowOnError>): RequestResult<ListMovementsResponses, ListMovementsErrors, ThrowOnError> => (options?.client ?? client).get<ListMovementsResponses, ListMovementsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

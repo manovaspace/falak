@@ -27,8 +27,14 @@ import {
 } from "../lib/store";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
+import {
+  MetricSkeleton,
+  MobileRowsSkeleton,
+  TableRowsSkeleton,
+} from "./loading/Skeletons";
 import { PriceValue } from "./PriceValue";
 import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
+import { ReceiptLightbox } from "./ReceiptLightbox";
 import { IconButton } from "./ui";
 
 function formatCount(count: number, locale: Locale): string {
@@ -84,6 +90,7 @@ export default function ReceiptsPage({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [sort, setSort] = useState<ReceiptSort>("newest");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+  const [imageOpen, setImageOpen] = useState(false);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
 
@@ -148,10 +155,12 @@ export default function ReceiptsPage({
     [receipts.length, totalAmount],
   );
 
+  // Loading rows are rendered by the table itself so they match its columns.
+  const loading = status === "loading";
   const queryState: EntityListQueryState = {
-    isLoading: status === "loading",
+    isLoading: false,
     isError: status === "error",
-    isEmpty: filteredReceipts.length === 0,
+    isEmpty: !loading && filteredReceipts.length === 0,
     hasActiveFilters: selectedCategory !== "all" || searchQuery !== "",
     loadErrorMessage:
       locale === "fa" ? "خطا در بارگذاری اطلاعات" : "Error loading data",
@@ -252,9 +261,13 @@ export default function ReceiptsPage({
             <span>{t("totalReceipts")}</span>
             <Icon name="receipt" />
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {formatCount(receipts.length, locale)}
-          </div>
+          {loading ? (
+            <MetricSkeleton />
+          ) : (
+            <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+              {formatCount(receipts.length, locale)}
+            </div>
+          )}
         </div>
 
         <div className="p-4 rounded-xl bg-card border border-border shadow-2xs">
@@ -264,12 +277,16 @@ export default function ReceiptsPage({
               {t("toman")}
             </span>
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-primary">
-            <PriceValue amount={totalAmount} locale={locale} />{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
-          </div>
+          {loading ? (
+            <MetricSkeleton />
+          ) : (
+            <div className="mt-2 text-2xl font-bold tracking-tight text-primary">
+              <PriceValue amount={totalAmount} locale={locale} />{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t("toman")}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="p-4 rounded-xl bg-card border border-border shadow-2xs">
@@ -279,12 +296,16 @@ export default function ReceiptsPage({
               {t("toman")}
             </span>
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            <PriceValue amount={averageAmount} locale={locale} />{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
-          </div>
+          {loading ? (
+            <MetricSkeleton />
+          ) : (
+            <div className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+              <PriceValue amount={averageAmount} locale={locale} />{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t("toman")}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -352,8 +373,21 @@ export default function ReceiptsPage({
             colSpan={7}
             state={queryState}
             header={tableHeader}
-            mobile={mobileList}
+            mobile={loading ? <MobileRowsSkeleton /> : mobileList}
           >
+            {loading ? (
+              <TableRowsSkeleton
+                widths={[
+                  "w-10",
+                  "w-3/5",
+                  "w-20",
+                  "w-24",
+                  "w-20",
+                  "w-28",
+                  "w-6",
+                ]}
+              />
+            ) : null}
             {filteredReceipts.map((receipt) => {
               const cat = categoryMap.get(receipt.categoryId);
               return (
@@ -444,6 +478,7 @@ export default function ReceiptsPage({
                   receipt={selectedReceipt}
                   alt={t("receiptDetails")}
                   className="max-h-72 w-auto object-contain"
+                  onOpen={() => setImageOpen(true)}
                 />
                 <ReceiptDownload
                   receipt={selectedReceipt}
@@ -542,6 +577,14 @@ export default function ReceiptsPage({
                   {t("close")}
                 </Button>
               </div>
+
+              {selectedReceipt.mediaType.startsWith("image/") && (
+                <ReceiptLightbox
+                  receipt={selectedReceipt}
+                  open={imageOpen}
+                  onOpenChange={setImageOpen}
+                />
+              )}
             </div>
           )}
         </DialogContent>

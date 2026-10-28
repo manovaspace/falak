@@ -3,6 +3,7 @@
 import { Button, Checkbox } from "@manovaspace/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
+import { ItemPickerSkeleton } from "../../../../components/loading/Skeletons";
 import { SearchField } from "../../../../components/ui";
 import {
   dropUnknownItemIds,
@@ -184,7 +185,7 @@ function ItemPickerContent() {
 
 export default function ActivityItemsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ItemPickerSkeleton />}>
       <ItemPickerContent />
     </Suspense>
   );

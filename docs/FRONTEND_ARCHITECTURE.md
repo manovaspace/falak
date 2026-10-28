@@ -86,3 +86,24 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 - **Optimistic State & API Synchronization:**
   Mutations in [`src/lib/store.ts`](../src/lib/store.ts) (`addTransaction`, `setActualBalance`) apply instant optimistic updates to the UI, while asynchronously posting typed `MovementBatchInput` payloads to the Go API (`/api/v1/movements`).
   Offline and local prototype states gracefully fall back to local storage when the Go API server is unreachable.
+
+---
+
+## 5. Loading States
+
+Shared pieces live in `apps/web/src/components/loading/`:
+
+| Piece | Use |
+| :--- | :--- |
+| `LoadingSpinner` | The one spinner: solid arc over a track. `size` `sm`/`md`/`lg`, `tone` `brand`/`inverse` (on brand fills). Has a screen-reader label. |
+| `Button` `loading` prop | Local button: swaps the icon for a spinner, sets `aria-busy`, holds the button disabled. |
+| `BootScreen` | Full-screen state while the session is restored. Never a blank page. |
+| `ListPageSkeleton`, `ItemPickerSkeleton` | Page placeholders that mirror the real header, toolbar and rows. Used by route `loading.tsx`, Suspense fallbacks and the inventory bootstrap. |
+| `TableRowsSkeleton`, `MobileRowsSkeleton`, `MetricSkeleton` | In-page placeholders rendered inside `EntityDataTable` so the loading rows match the real columns. |
+
+Rules:
+
+- Keep the shell (`AppShell`) mounted while data loads; fill the content area with a skeleton instead of replacing the whole screen with text.
+- Skeletons use the `fryto-skeleton` class (sweep, static under `prefers-reduced-motion`) and must match the final layout's heights and widths.
+- Refreshes that keep previous rows (filter or sort changes) show a small spinner next to the result count after 300 ms, not a skeleton.
+- Route `loading.tsx` covers route transitions only; data loading is handled in the page.

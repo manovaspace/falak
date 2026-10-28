@@ -6,7 +6,7 @@ import {
   parseActivityQuery,
   serializeActivityQuery,
 } from "./activity-filter-url";
-import { ALL_FILTER_VALUE, defaultActivityFilter } from "./store";
+import { defaultActivityFilter } from "./store";
 
 const defaultQuery: ActivityQuery = {
   filter: { ...defaultActivityFilter, itemIds: [] },
@@ -25,8 +25,10 @@ describe("activity filter URL", () => {
   it("round-trips a query with every field set", () => {
     const query: ActivityQuery = {
       filter: {
-        type: "waste",
+        types: ["waste", "consume"],
         categoryId: "cat-1",
+        locationId: "loc-3",
+        reasonId: "spoiled",
         itemIds: ["item-a", "item-b"],
         userId: "user-9",
       },
@@ -43,7 +45,7 @@ describe("activity filter URL", () => {
   it("omits params that equal defaults", () => {
     const serialized = serializeActivityQuery({
       ...defaultQuery,
-      filter: { ...defaultQuery.filter, type: "receive" },
+      filter: { ...defaultQuery.filter, types: ["receive"] },
     });
     assert.equal(serialized, "type=receive");
   });
@@ -53,9 +55,23 @@ describe("activity filter URL", () => {
     assert.deepEqual(parsed.filter.itemIds, ["a", "b"]);
   });
 
-  it("falls back to all for unknown types", () => {
-    const parsed = parseActivityQuery(new URLSearchParams("type=bogus"));
-    assert.equal(parsed.filter.type, ALL_FILTER_VALUE);
+  it("drops unknown and repeated types", () => {
+    const parsed = parseActivityQuery(
+      new URLSearchParams("type=bogus,waste,waste,adjust"),
+    );
+    assert.deepEqual(parsed.filter.types, ["waste", "adjust"]);
+    assert.deepEqual(
+      parseActivityQuery(new URLSearchParams("type=bogus")).filter.types,
+      [],
+    );
+  });
+
+  it("round-trips the all-time range and ignores dates alongside it", () => {
+    const parsed = parseActivityQuery(
+      new URLSearchParams("range=all&from=2026-10-20&to=2026-10-21"),
+    );
+    assert.deepEqual(parsed.dateRange, { from: "", all: true });
+    assert.equal(serializeActivityQuery(parsed), "range=all");
   });
 
   it("ignores malformed dates", () => {

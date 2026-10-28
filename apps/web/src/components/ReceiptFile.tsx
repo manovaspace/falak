@@ -1,23 +1,46 @@
 "use client";
 
+import { Skeleton } from "@manovaspace/ui";
 import { useReceiptFile } from "../lib/data/receipts";
 import type { Receipt } from "../lib/store";
 import Icon from "./Icon";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
 
 /** Receipt file preview; the bytes are fetched with the session token, then shown from an object URL. */
 export function ReceiptFile({
   receipt,
   alt,
   className,
+  onOpen,
 }: {
   receipt: Pick<Receipt, "id" | "mediaType">;
   alt: string;
   className?: string;
+  onOpen?: () => void;
 }) {
   const isImage = receipt.mediaType.startsWith("image/");
-  const { url } = useReceiptFile(receipt.id, isImage);
+  const { url, loading } = useReceiptFile(receipt.id, isImage);
+  if (isImage && loading) {
+    return <Skeleton className="fryto-skeleton size-full rounded-none" />;
+  }
   if (isImage && url) {
-    return <img src={url} alt={alt} className={className} />;
+    const image = (
+      <img
+        src={url}
+        alt={alt}
+        className={`${className ?? ""} animate-[fade-in_200ms_ease-out]`.trim()}
+      />
+    );
+    if (!onOpen) return image;
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex cursor-zoom-in rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {image}
+      </button>
+    );
   }
   return <Icon name="receipt" />;
 }
@@ -32,8 +55,16 @@ export function ReceiptDownload({
   className?: string;
   children: React.ReactNode;
 }) {
-  const { url } = useReceiptFile(receipt.id);
-  if (!url) return null;
+  const { url, failed } = useReceiptFile(receipt.id);
+  if (!url && failed) return null;
+  if (!url) {
+    return (
+      <span aria-busy="true" className={className}>
+        <LoadingSpinner size="sm" className="me-2" />
+        {children}
+      </span>
+    );
+  }
   return (
     <a href={url} download={receipt.originalFilename} className={className}>
       {children}
