@@ -27,7 +27,10 @@ the bootstrap CLI records a subject.
 ## What `cmd/seed` adds
 
 `go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
-a large multi-site restaurant.
+a large multi-site restaurant. Every item gets a logo from the food set
+(`image_slug`, stored in object storage; see handbook
+`clients/fryto/products/ops/item-logos.md`). Re-running the seed fills the logo
+of rows that have none.
 
 | Data | Rows | Notes |
 | --- | --- | --- |
