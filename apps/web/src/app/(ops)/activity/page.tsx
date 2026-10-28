@@ -11,6 +11,7 @@ import {
   serializeActivityQuery,
 } from "../../../lib/activity-filter-url";
 import { useCurrentUser } from "../../../lib/auth";
+import { transactionHref } from "../../../lib/operations";
 import { useStore } from "../../../lib/store";
 
 const FILTER_PARAM_KEYS = ["type", "cat", "items", "user", "from", "to"];
@@ -54,7 +55,7 @@ function ActivityRouteContent() {
       onDateRangeChange={(next) => writeQuery({ filter, dateRange: next })}
       itemsPickerHref={itemsPickerHref}
       onBack={() => router.back()}
-      onOpenTransaction={(id) => router.push(`/activity?transaction=${id}`)}
+      onOpenTransaction={(id) => router.push(transactionHref(id))}
       user={activeUser}
     />
   );
