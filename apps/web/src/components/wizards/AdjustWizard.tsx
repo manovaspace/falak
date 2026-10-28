@@ -202,7 +202,8 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
           <SubmitError message={submitState.error} />
           <Button
             className="button--wide"
-            disabled={!validActual || submitState.pending}
+            disabled={!validActual}
+            loading={submitState.pending}
             onClick={async () => {
               const ok = await submitState.run(() =>
                 onSubmit(item, location, Number(actual)),

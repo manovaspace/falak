@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import ActivityPage from "../../../components/ActivityPage";
+import { ListPageSkeleton } from "../../../components/loading/Skeletons";
 import {
   type ActivityQuery,
   dropUnknownItemIds,
@@ -61,7 +62,7 @@ function ActivityRouteContent() {
 
 export default function ActivityRoute() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ListPageSkeleton rows={8} />}>
       <ActivityRouteContent />
     </Suspense>
   );

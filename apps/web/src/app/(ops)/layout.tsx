@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
+import { BootScreen } from "../../components/loading/BootScreen";
+import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import PendingAccess from "../../components/PendingAccess";
 import { Button } from "../../components/ui";
 import {
@@ -99,11 +101,21 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     return <PendingAccess onLogout={handleLogout} />;
   }
   if (!user) {
-    return null;
+    return <BootScreen />;
   }
   if (status === "loading") {
+    // Keep the shell in place and fill the content area, so nothing jumps
+    // when the inventory arrives.
     return (
-      <p className="page text-muted-foreground">{t("loadingInventory")}</p>
+      <AppShell
+        user={user}
+        store={store}
+        onOpenInventory={handleOpenInventory}
+        onAction={handleAction}
+        onLogout={handleLogout}
+      >
+        <ListPageSkeleton rows={8} />
+      </AppShell>
     );
   }
   if (status === "error") {

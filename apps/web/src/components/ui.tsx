@@ -12,26 +12,38 @@ import {
   toPersianNumerals,
 } from "../lib/numerals";
 import Icon, { type IconName } from "./Icon";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
 
 export function Button({
   children,
   variant = "primary",
   size,
   icon,
+  loading = false,
+  disabled,
   className = "",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
   size?: "default" | "sm" | "lg" | "icon";
   icon?: IconName;
+  /** Shows a spinner in place of the icon and holds the button disabled while a request runs. */
+  loading?: boolean;
 }) {
   const sizeClass = size === "sm" ? "button--sm text-xs py-1 px-2.5" : "";
+  const onFill = variant === "primary" || variant === "danger";
   return (
     <button
       className={`button button--${variant} ${sizeClass} ${className}`.trim()}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {icon && <Icon name={icon} />}
+      {loading ? (
+        <LoadingSpinner size="sm" tone={onFill ? "inverse" : "brand"} />
+      ) : (
+        icon && <Icon name={icon} />
+      )}
       <span>{children}</span>
     </button>
   );

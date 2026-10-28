@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import LoginPage, { type LoginResult } from "../../../components/LoginPage";
+import { BootScreen } from "../../../components/loading/BootScreen";
 import { useAuthState } from "../../../lib/auth";
 import { AuthError, signIn } from "../../../lib/auth-client";
 import { I18nProvider } from "../../../lib/i18n";
@@ -32,7 +33,7 @@ function LoginRouteContent() {
     if (status === "authenticated") router.replace("/");
   }, [status, router]);
 
-  if (status !== "anonymous") return null;
+  if (status !== "anonymous") return <BootScreen />;
   return <LoginPage onLogin={handleLogin} />;
 }
 

@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from "@manovaspace/ui";
 import { useReceiptFile } from "../lib/data/receipts";
 import { useI18n } from "../lib/i18n";
 import type { Receipt } from "../lib/store";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { IconButton } from "./ui";
 
 /** Full-size receipt image over the details dialog; shows the picture only. */
@@ -25,12 +26,16 @@ export function ReceiptLightbox({
         className="w-[min(96vw,80rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none"
       >
         <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
-        {url && (
+        {url ? (
           <img
             src={url}
             alt={t("receiptDetails")}
-            className="max-h-[88dvh] w-full object-contain"
+            className="max-h-[88dvh] w-full object-contain animate-[fade-in_200ms_ease-out]"
           />
+        ) : (
+          <div className="flex h-[40dvh] w-full items-center justify-center">
+            <LoadingSpinner size="lg" />
+          </div>
         )}
         <IconButton
           type="button"
