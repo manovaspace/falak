@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
   dropUnknownItemIds,
   parseActivityQuery,
@@ -114,5 +115,36 @@ describe("activity filter URL", () => {
   it("dropUnknownItemIds keeps only ids present in items, preserving order", () => {
     const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
     assert.deepEqual(dropUnknownItemIds(["c", "x", "a"], items), ["c", "a"]);
+  });
+
+  it("lists every key the serializer can write so the route can clear them", () => {
+    const everything: ActivityQuery = {
+      filter: {
+        ...defaultActivityFilter,
+        types: ["waste"],
+        categoryId: "c1",
+        itemIds: ["i1"],
+        userId: "u1",
+        locationId: "l1",
+        reasonId: "spoiled",
+      },
+      dateRange: { from: "2026-10-01", to: "2026-10-02" },
+    };
+    const written = [
+      ...new URLSearchParams(serializeActivityQuery(everything)).keys(),
+      ...new URLSearchParams(
+        serializeActivityQuery({
+          ...defaultQuery,
+          dateRange: { all: true, from: "" },
+        }),
+      ).keys(),
+    ];
+    for (const key of written) {
+      assert.ok(
+        (ACTIVITY_QUERY_KEYS as readonly string[]).includes(key),
+        `${key} is missing from ACTIVITY_QUERY_KEYS`,
+      );
+    }
+    assert.equal(new Set(written).size, ACTIVITY_QUERY_KEYS.length);
   });
 });

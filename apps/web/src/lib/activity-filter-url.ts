@@ -19,6 +19,19 @@ const ACTION_TYPES: readonly ActionType[] = [
   "adjust",
 ];
 
+/** Every query key the history filters own; callers clear these before rewriting. */
+export const ACTIVITY_QUERY_KEYS = [
+  "type",
+  "cat",
+  "items",
+  "user",
+  "loc",
+  "reason",
+  "range",
+  "from",
+  "to",
+] as const;
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Reads `type=waste,consume`; unknown names are dropped, repeats collapse. */

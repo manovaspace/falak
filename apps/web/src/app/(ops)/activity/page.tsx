@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import ActivityPage from "../../../components/ActivityPage";
 import {
+  ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
   dropUnknownItemIds,
   parseActivityQuery,
@@ -11,8 +12,6 @@ import {
 } from "../../../lib/activity-filter-url";
 import { useCurrentUser } from "../../../lib/auth";
 import { useStore } from "../../../lib/store";
-
-const FILTER_PARAM_KEYS = ["type", "cat", "items", "user", "from", "to"];
 
 function ActivityRouteContent() {
   const router = useRouter();
@@ -37,7 +36,7 @@ function ActivityRouteContent() {
 
   const writeQuery = (next: ActivityQuery) => {
     const params = new URLSearchParams(paramsString);
-    for (const key of FILTER_PARAM_KEYS) params.delete(key);
+    for (const key of ACTIVITY_QUERY_KEYS) params.delete(key);
     const merged = new URLSearchParams(serializeActivityQuery(next));
     for (const [key, value] of merged) params.set(key, value);
     const qs = params.toString();
