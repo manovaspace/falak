@@ -337,7 +337,7 @@ func (s *Store) getInventoryBalancesPage(ctx context.Context, page pagination.Pa
 const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 		LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id
 		WHERE sm.movement_type <> 'TRANSFER_IN'
-		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR fas.display_name ILIKE $1 OR sm.operator_id ILIKE $1)
+		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR fas.display_name ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1)
 		AND ($2::uuid[] IS NULL OR sm.item_id = ANY($2::uuid[]))
 		AND ($3::text[] IS NULL OR sm.movement_type = ANY($3::text[]))
 		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
@@ -355,7 +355,7 @@ const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 // resolves its paired incoming row independently of filters and page bounds.
 const movementSelection = `
 		SELECT sm.id, sm.item_id, sm.location_id, sm.movement_type, sm.quantity::float8,
-		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(fas.display_name,''), sm.notes, sm.reason_code, sm.created_at,
+		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''), sm.notes, sm.reason_code, sm.created_at,
 		       CASE WHEN sm.movement_type='TRANSFER_OUT' THEN (
 		         SELECT incoming.location_id FROM stock_movements incoming
 		         WHERE incoming.movement_type='TRANSFER_IN' AND incoming.item_id=sm.item_id
@@ -523,7 +523,7 @@ func (s *Store) existingBatch(ctx context.Context, requestID uuid.UUID, requestH
 	if oldHash != requestHash || oldSubject != subject {
 		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(fas.display_name,''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
+	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}

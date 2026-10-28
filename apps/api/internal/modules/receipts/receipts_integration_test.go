@@ -73,7 +73,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES('receipt-manager','manager','test')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES('receipt-manager','admin','test')`); err != nil {
 		t.Fatal(err)
 	}
 
