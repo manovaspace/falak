@@ -39,8 +39,9 @@ roles, upload storage, and export behavior.
 ### Authentication and roles
 
 Orbit Auth handles sign-in. Fryto stores product role assignments and resolves
-them on each protected request. Admin manages Fryto assignments; Manager and
-Staff have narrower product permissions. Bootstrap the first Admin through
+them on each protected request. Admin (and Developer) manages Fryto assignments;
+Supervisor and Staff have narrower product permissions. The role list and grants
+are in `apps/api/internal/modules/identity/permissions.go`. Bootstrap the first Admin through
 `go -C apps/api run ./cmd/assign-role -subject <orbit-subject> -role admin`.
 An Orbit account with no Fryto assignment receives a pending-access screen.
 
