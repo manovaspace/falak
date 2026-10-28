@@ -1,9 +1,12 @@
 "use client";
 
+import { usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
+import { AccountsSection } from "./AccountsSection";
 
 export default function SettingsPage() {
   const { locale, setLocale, t } = useI18n();
+  const permissions = usePermissions();
 
   return (
     <div className="page">
@@ -28,6 +31,7 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      {permissions.has("users.staff.manage") && <AccountsSection />}
     </div>
   );
 }

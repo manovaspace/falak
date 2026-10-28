@@ -18,6 +18,7 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
+import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { IconButton, TextField } from "./ui";
 
 export const catalogTitleKeys = {
@@ -429,7 +430,12 @@ export default function CatalogEntryDialog({
           )}
         </div>
         <div className="dialog__actions">
-          <Button type="submit" disabled={!canSave} loading={saving}>
+          <Button
+            type="submit"
+            disabled={!canSave}
+            aria-busy={saving || undefined}
+          >
+            {saving && <LoadingSpinner size="sm" tone="inverse" />}
             {t("save")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>

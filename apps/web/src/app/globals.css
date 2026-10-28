@@ -2858,7 +2858,6 @@ body.dialog-open {
     grid-template-columns: 1fr;
   }
 
-
   .dialog-backdrop {
     align-items: end;
     padding: 0;

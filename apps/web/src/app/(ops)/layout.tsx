@@ -7,6 +7,7 @@ import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
 import ClocheMascot from "../../components/ClocheMascot";
 import { DialogProvider } from "../../components/Dialog";
+import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import PendingAccess from "../../components/PendingAccess";
@@ -30,6 +31,8 @@ import {
   type OperationAction,
   useStore,
 } from "../../lib/store";
+
+const noop = () => {};
 
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -131,7 +134,18 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         onAction={handleAction}
         onLogout={handleLogout}
       >
-        <ListPageSkeleton rows={8} />
+        {pathname === "/" ? (
+          <HomePage
+            pending
+            store={store}
+            user={user}
+            onAction={handleAction}
+            onViewActivity={noop}
+            onOpenTransaction={noop}
+          />
+        ) : (
+          <ListPageSkeleton rows={8} />
+        )}
       </AppShell>
     );
   }

@@ -173,7 +173,7 @@ func TestReceiptUploadUpdateDownloadPaginationAndCSVExport(t *testing.T) {
 	if first.EnteredAmount != "125.50000000" || first.AmountMinorUnits != "1255" || first.Quantity == nil || *first.Quantity != "2.250000" {
 		t.Fatalf("unexpected persisted receipt values: %+v", first)
 	}
-	if first.OriginalFilename != "first.pdf" || first.CurrencyLabel != "Rial" || first.Denomination != "toman" {
+	if first.OriginalFilename == nil || *first.OriginalFilename != "first.pdf" || first.CurrencyLabel != "Rial" || first.Denomination != "toman" {
 		t.Fatalf("unexpected receipt metadata: %+v", first)
 	}
 

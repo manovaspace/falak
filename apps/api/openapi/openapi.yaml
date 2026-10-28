@@ -158,8 +158,33 @@ paths:
                 required: [subject, roles, permissions]
                 properties:
                   subject: { type: string }
+                  display_name: { type: string, description: Self-reported name; empty until the account sets one }
                   roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
                   permissions: { type: array, items: { type: string } }
+  /api/v1/auth/profile:
+    put:
+      operationId: updateProfile
+      summary: Set the display name for the signed-in account, including accounts awaiting a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved display name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [display_name]
+                properties:
+                  display_name: { type: string }
   /api/v1/categories:
     get:
       operationId: listCategories
@@ -614,7 +639,7 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [category_id, amount, file]
+              required: [category_id, amount]
               properties:
                 title: { type: string, maxLength: 200 }
                 category_id: { type: string, format: uuid }
@@ -623,7 +648,7 @@ paths:
                 quantity_unit: { type: string, enum: [kg, g, l, ml, count, pack] }
                 notes: { type: string, maxLength: 10000 }
                 purchase_at: { type: string, format: date-time, description: Defaults to server time }
-                file: { type: string, format: binary, description: PDF, JPEG, or PNG; default limit 10 MiB }
+                file: { type: string, format: binary, description: Optional photo. PDF, JPEG, or PNG; default limit 10 MiB }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "201":
@@ -712,6 +737,33 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentPage" }
+  /api/v1/admin/users/{subject}/display-name:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    put:
+      operationId: updateAccountDisplayName
+      summary: Set the display name for another account. Admins cannot rename Admin or Developer accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved display name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, display_name]
+                properties:
+                  subject: { type: string }
+                  display_name: { type: string }
   /api/v1/admin/users/{subject}/roles:
     parameters:
       - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
@@ -956,6 +1008,7 @@ components:
       required: [subject, roles, permissions]
       properties:
         subject: { type: string }
+        display_name: { type: string }
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
         permissions: { type: array, items: { type: string } }
     RoleAssignment:
@@ -963,6 +1016,7 @@ components:
       required: [subject, roles, first_seen_at, last_seen_at]
       properties:
         subject: { type: string }
+        display_name: { type: string, description: Self-reported name; empty until the account sets one }
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
         first_seen_at: { type: string, format: date-time }
         last_seen_at: { type: string, format: date-time }
@@ -977,7 +1031,7 @@ components:
         sort_order: { type: integer }
     Receipt:
       type: object
-      required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, purchase_at, uploader_subject, original_filename, media_type, file_size, created_at]
+      required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, "null"] }
@@ -994,9 +1048,10 @@ components:
         notes: { type: [string, "null"] }
         purchase_at: { type: string, format: date-time }
         uploader_subject: { type: string }
-        original_filename: { type: string }
-        media_type: { type: string }
-        file_size: { type: integer, minimum: 0 }
+        uploader_name: { type: string, description: Current display name of the uploader; empty when unset }
+        original_filename: { type: [string, "null"], description: Null when the receipt has no photo }
+        media_type: { type: [string, "null"] }
+        file_size: { type: [integer, "null"], minimum: 0 }
         created_at: { type: string, format: date-time }
     ReceiptUpdateInput:
       type: object

@@ -106,9 +106,12 @@ export type Receipt = {
   notes?: string;
   purchaseAt: string;
   uploaderSubject: string;
-  originalFilename: string;
-  mediaType: string;
-  fileSize: number;
+  /** Current name of the uploader; empty when unset. */
+  uploaderName: string;
+  /** Absent when the receipt was recorded without a photo. */
+  originalFilename?: string;
+  mediaType?: string;
+  fileSize?: number;
   createdAt: string;
 };
 
@@ -121,7 +124,7 @@ export type ReceiptDraft = {
   quantityUnit?: Receipt["quantityUnit"];
   notes?: string;
   purchaseAt: string;
-  file: File;
+  file?: File;
 };
 
 export type Store = {

@@ -30,10 +30,15 @@ type SheetProps = {
    * on phones and becomes a tall bottom panel on larger screens.
    */
   variant?: "modal" | "drawer" | "bottom" | "full";
+  /**
+   * Defaults to true. Keep the sheet mounted and toggle this to close it, so
+   * Radix can play the exit animation before removing the content.
+   */
+  open?: boolean;
 };
 
-// Callers mount this only while it is open. Radix handles focus, Escape and
-// outside clicks, and reports them through onOpenChange.
+// Radix handles focus, Escape and outside clicks, and reports them through
+// onOpenChange. Callers that mount this only while open skip the exit animation.
 export default function Sheet({
   title,
   subtitle,
@@ -41,10 +46,11 @@ export default function Sheet({
   children,
   footer,
   variant = "modal",
+  open = true,
 }: SheetProps) {
   const { t } = useI18n();
-  const onOpenChange = (open: boolean) => {
-    if (!open) onClose();
+  const onOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) onClose();
   };
   // The library close button has an English-only label, so the app renders its own.
   const closeButton = (
@@ -53,7 +59,7 @@ export default function Sheet({
 
   if (variant === "drawer") {
     return (
-      <SheetRoot open onOpenChange={onOpenChange}>
+      <SheetRoot open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right" showCloseButton={false}>
           <div className="flex items-start justify-between gap-4">
             <SheetHeader className="flex-1">
@@ -71,7 +77,7 @@ export default function Sheet({
   if (variant === "bottom" || variant === "full") {
     const full = variant === "full";
     return (
-      <SheetRoot open onOpenChange={onOpenChange}>
+      <SheetRoot open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
           showCloseButton={false}
@@ -108,7 +114,7 @@ export default function Sheet({
   }
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false}>
         <div className="flex items-start justify-between gap-4">
           <DialogHeader className="flex-1">

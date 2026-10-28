@@ -39,6 +39,7 @@ func (h AuthHandler) Register(app fiber.Router) {
 	app.Post("/auth/refresh", h.refresh)
 	app.Post("/auth/logout", h.logout)
 	app.Get("/auth/session", h.Authenticator.Middleware(""), h.session)
+	app.Put("/auth/profile", h.Authenticator.Middleware(""), h.updateProfile)
 }
 
 func (h AuthHandler) requestOTP(c *fiber.Ctx) error {
@@ -72,6 +73,10 @@ func (h AuthHandler) session(c *fiber.Ctx) error {
 	if err := h.Authenticator.Repository.TouchSubject(c.UserContext(), principal.Subject); err != nil {
 		return fiber.NewError(500, "unable to record Fryto account")
 	}
+	displayName, err := h.Authenticator.Repository.DisplayName(c.UserContext(), principal.Subject)
+	if err != nil {
+		return fiber.NewError(500, "unable to load Fryto account")
+	}
 	permissions := h.Authenticator.Evaluator.Permissions(principal.Roles)
 	permissionStrings := make([]string, len(permissions))
 	for i, permission := range permissions {
@@ -81,7 +86,83 @@ func (h AuthHandler) session(c *fiber.Ctx) error {
 	for i, role := range principal.Roles {
 		roleStrings[i] = string(role)
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "roles": roleStrings, "permissions": permissionStrings})
+	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings})
+}
+
+// normalizeDisplayName trims the name and collapses runs of whitespace.
+func normalizeDisplayName(raw string) (string, error) {
+	name := strings.Join(strings.Fields(raw), " ")
+	if name == "" || len([]rune(name)) > 120 {
+		return "", fiber.NewError(400, "display_name must be 1 to 120 characters")
+	}
+	return name, nil
+}
+
+// UpdateAccountDisplayName lets a Fryto admin name another account. As with
+// role changes, only a developer can rename an Admin or Developer account.
+func (r Repository) UpdateAccountDisplayName(c *fiber.Ctx) error {
+	var request struct {
+		DisplayName string `json:"display_name"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "display_name is required")
+	}
+	name, err := normalizeDisplayName(request.DisplayName)
+	if err != nil {
+		return err
+	}
+	subject := strings.TrimSpace(c.Params("subject"))
+	if subject == "" || len(subject) > 128 {
+		return fiber.NewError(400, "invalid subject")
+	}
+	canManageAdmins := false
+	principal := PrincipalFromCtx(c)
+	if r.Evaluator != nil {
+		canManageAdmins = r.Evaluator.Allows(principal.Roles, PermUsersAdminsManage)
+	} else {
+		canManageAdmins = HasPermission(c, PermUsersAdminsManage)
+	}
+	ctx := c.UserContext()
+	if !canManageAdmins {
+		var targetIsAdmin bool
+		if err := r.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, subject).Scan(&targetIsAdmin); err != nil {
+			return fiber.NewError(500, "unable to save display name")
+		}
+		if targetIsAdmin {
+			return fiber.NewError(fiber.StatusForbidden, "cannot rename admin or developer accounts")
+		}
+	}
+	result, err := r.DB.ExecContext(ctx, `UPDATE fryto_access_subjects SET display_name=$2 WHERE subject_id=$1`, subject, name)
+	if err != nil {
+		return fiber.NewError(500, "unable to save display name")
+	}
+	if rows, err := result.RowsAffected(); err != nil || rows == 0 {
+		if err != nil {
+			return fiber.NewError(500, "unable to save display name")
+		}
+		return fiber.NewError(404, "account not found")
+	}
+	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
+}
+
+// updateProfile lets any signed-in account, including one still waiting for a
+// Fryto role, set the name shown on its profile and in shared history.
+func (h AuthHandler) updateProfile(c *fiber.Ctx) error {
+	var request struct {
+		DisplayName string `json:"display_name"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "display_name is required")
+	}
+	name, err := normalizeDisplayName(request.DisplayName)
+	if err != nil {
+		return err
+	}
+	principal, _ := c.Locals("principal").(Principal)
+	if err := h.Authenticator.Repository.SetDisplayName(c.UserContext(), principal.Subject, name); err != nil {
+		return fiber.NewError(500, "unable to save display name")
+	}
+	return c.JSON(fiber.Map{"display_name": name})
 }
 
 func (h AuthHandler) proxy(c *fiber.Ctx, path string) error {
@@ -141,10 +222,11 @@ func (h AuthHandler) request(c *fiber.Ctx, path string, body []byte) (*http.Resp
 }
 
 type RoleAssignment struct {
-	Subject   string    `json:"subject"`
-	Roles     []string  `json:"roles"`
-	FirstSeen time.Time `json:"first_seen_at"`
-	LastSeen  time.Time `json:"last_seen_at"`
+	Subject     string    `json:"subject"`
+	DisplayName string    `json:"display_name,omitempty"`
+	Roles       []string  `json:"roles"`
+	FirstSeen   time.Time `json:"first_seen_at"`
+	LastSeen    time.Time `json:"last_seen_at"`
 }
 
 type AssignmentFilters struct {
@@ -196,10 +278,10 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	// Page accounts first, then join every role assigned to those accounts.
 	// A role filter selects accounts without truncating their returned role arrays.
 	query := `WITH selected_accounts AS (
-		SELECT u.subject_id,u.first_seen_at,u.last_seen_at,
+		SELECT u.subject_id,COALESCE(u.display_name,'') AS display_name,u.first_seen_at,u.last_seen_at,
 		NOT EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id) AS pending` + source + `
 		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $4 OFFSET $5)
-		SELECT u.subject_id,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
+		SELECT u.subject_id,u.display_name,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
 		LEFT JOIN fryto_user_roles r ON r.subject_id=u.subject_id
 		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role`
 	args = append(args, page.PageSize, page.Offset())
@@ -210,14 +292,14 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	defer rows.Close()
 	items := make([]RoleAssignment, 0)
 	for rows.Next() {
-		var subject string
+		var subject, displayName string
 		var role sql.NullString
 		var firstSeen, lastSeen time.Time
-		if err := rows.Scan(&subject, &role, &firstSeen, &lastSeen); err != nil {
+		if err := rows.Scan(&subject, &displayName, &role, &firstSeen, &lastSeen); err != nil {
 			return fiber.NewError(500, "unable to list assignments")
 		}
 		if len(items) == 0 || items[len(items)-1].Subject != subject {
-			items = append(items, RoleAssignment{Subject: subject, Roles: make([]string, 0, 1), FirstSeen: firstSeen, LastSeen: lastSeen})
+			items = append(items, RoleAssignment{Subject: subject, DisplayName: displayName, Roles: make([]string, 0, 1), FirstSeen: firstSeen, LastSeen: lastSeen})
 		}
 		if role.Valid {
 			items[len(items)-1].Roles = append(items[len(items)-1].Roles, role.String)

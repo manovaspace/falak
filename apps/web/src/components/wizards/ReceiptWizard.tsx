@@ -202,14 +202,13 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
   };
 
   const parsedAmount = Number.parseInt(amount.replace(/\D/g, ""), 10);
-  const canContinueStep1 = Boolean(imageData && file);
   const canSubmitStep2 = Boolean(
     parsedAmount && parsedAmount > 0 && categoryId,
   );
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!canSubmitStep2 || !file) return;
+    if (!canSubmitStep2) return;
 
     const purchaseIso = new Date(`${purchaseDate}T12:00:00.000Z`).toISOString();
     const done = await submitState.run(() =>
@@ -219,7 +218,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
         amount: parsedAmount,
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
-        file,
+        file: file ?? undefined,
       }),
     );
     if (done) setComplete(true);
@@ -247,7 +246,9 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
         {step === 0 && (
           <WizardSection
             title={t("receiptImage")}
-            subtitle={t("uploadReceiptHint")}
+            subtitle={
+              imageData ? t("uploadReceiptHint") : t("receiptPhotoOptional")
+            }
           >
             {errorMessage && (
               <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
@@ -700,11 +701,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
         <WizardFooter>
           <SubmitError message={submitState.error} />
           {step === 0 ? (
-            <Button
-              className="button--wide"
-              disabled={!canContinueStep1}
-              onClick={() => setStep(1)}
-            >
+            <Button className="button--wide" onClick={() => setStep(1)}>
               {t("continue")}
             </Button>
           ) : (

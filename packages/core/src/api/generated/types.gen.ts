@@ -95,12 +95,17 @@ export type VersionMetadata = {
 
 export type Session = {
     subject: string;
+    display_name?: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
 };
 
 export type RoleAssignment = {
     subject: string;
+    /**
+     * Self-reported name; empty until the account sets one
+     */
+    display_name?: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     first_seen_at: string;
     last_seen_at: string;
@@ -130,9 +135,16 @@ export type Receipt = {
     notes?: string | null;
     purchase_at: string;
     uploader_subject: string;
-    original_filename: string;
-    media_type: string;
-    file_size: number;
+    /**
+     * Current display name of the uploader; empty when unset
+     */
+    uploader_name: string;
+    /**
+     * Null when the receipt has no photo
+     */
+    original_filename: string | null;
+    media_type: string | null;
+    file_size: number | null;
     created_at: string;
 };
 
@@ -665,12 +677,45 @@ export type GetSessionResponses = {
      */
     200: {
         subject: string;
+        /**
+         * Self-reported name; empty until the account sets one
+         */
+        display_name?: string;
         roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
         permissions: Array<string>;
     };
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type UpdateProfileData = {
+    body: {
+        display_name: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/profile';
+};
+
+export type UpdateProfileErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateProfileError = UpdateProfileErrors[keyof UpdateProfileErrors];
+
+export type UpdateProfileResponses = {
+    /**
+     * Saved display name
+     */
+    200: {
+        display_name: string;
+    };
+};
+
+export type UpdateProfileResponse = UpdateProfileResponses[keyof UpdateProfileResponses];
 
 export type ListCategoriesData = {
     body?: never;
@@ -1693,9 +1738,9 @@ export type CreateReceiptData = {
          */
         purchase_at?: string;
         /**
-         * PDF
+         * Optional photo. PDF
          */
-        file: Blob | File;
+        file?: Blob | File;
     };
     path?: never;
     query?: never;
@@ -1898,6 +1943,38 @@ export type ListRoleAssignmentsResponses = {
 };
 
 export type ListRoleAssignmentsResponse = ListRoleAssignmentsResponses[keyof ListRoleAssignmentsResponses];
+
+export type UpdateAccountDisplayNameData = {
+    body: {
+        display_name: string;
+    };
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{subject}/display-name';
+};
+
+export type UpdateAccountDisplayNameErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateAccountDisplayNameError = UpdateAccountDisplayNameErrors[keyof UpdateAccountDisplayNameErrors];
+
+export type UpdateAccountDisplayNameResponses = {
+    /**
+     * Saved display name
+     */
+    200: {
+        subject: string;
+        display_name: string;
+    };
+};
+
+export type UpdateAccountDisplayNameResponse = UpdateAccountDisplayNameResponses[keyof UpdateAccountDisplayNameResponses];
 
 export type ReplaceRoleAssignmentData = {
     body: {

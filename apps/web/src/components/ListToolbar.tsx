@@ -37,7 +37,7 @@ type ListToolbarProps<T extends string> = {
 };
 
 const toolButton =
-  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
+  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
  * Standard list toolbar: sort (start) · search (fill) · filter (end).
@@ -103,10 +103,11 @@ export default function ListToolbar<T extends string>({
         </button>
       )}
 
-      {sheet === "sort" && sort && (
+      {sort && (
         <Sheet
           variant="bottom"
           title={t("sortBy")}
+          open={sheet === "sort"}
           onClose={() => setSheet(null)}
         >
           <div className="sheet-list">
@@ -134,10 +135,11 @@ export default function ListToolbar<T extends string>({
         </Sheet>
       )}
 
-      {sheet === "filter" && filter && (
+      {filter && (
         <Sheet
           variant="full"
           title={t("filters")}
+          open={sheet === "filter"}
           onClose={() => setSheet(null)}
           footer={
             <>
