@@ -218,7 +218,8 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatalf("removing the last developer status = %d, want 409", got)
 	}
 
-	list := request(http.MethodGet, "/api/v1/admin/users/roles?role=staff&access_state=assigned&page=1&page_size=10", tokens["admin-subject"], "")
+	// admin-subject was demoted above, so list as the developer who is still an admin.
+	list := request(http.MethodGet, "/api/v1/admin/users/roles?role=staff&access_state=assigned&page=1&page_size=10", tokens["developer-subject"], "")
 	if list.StatusCode != fiber.StatusOK {
 		t.Fatalf("admin assignment list status = %d, want 200", list.StatusCode)
 	}
