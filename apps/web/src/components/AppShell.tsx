@@ -221,6 +221,7 @@ export default function AppShell({
             )}
             <SystemVersion
               placement="rail"
+              fetchOnOpen
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               packageVersion="0.1.0"
             />
