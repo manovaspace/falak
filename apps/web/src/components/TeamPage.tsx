@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Button,
   Label,
   Select,
   SelectContent,
@@ -18,7 +19,7 @@ import {
 } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
-import { Badge, Button, EmptyState, IconButton, PhoneField } from "./ui";
+import { Badge, EmptyState, IconButton, PhoneField } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];

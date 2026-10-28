@@ -1,12 +1,12 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
 import PendingAccess from "../../components/PendingAccess";
-import { Button } from "../../components/ui";
 import {
   AdjustWizard,
   MovementWizard,

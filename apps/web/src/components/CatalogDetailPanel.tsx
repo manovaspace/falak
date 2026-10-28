@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
@@ -11,7 +12,7 @@ import {
   type Store,
 } from "../lib/store";
 import { useDialog } from "./Dialog";
-import { Badge, Button, IconButton } from "./ui";
+import { Badge, IconButton } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];

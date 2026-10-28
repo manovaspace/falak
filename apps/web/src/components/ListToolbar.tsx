@@ -1,11 +1,10 @@
 "use client";
 
-import { EntitySearchField } from "@manovaspace/ui";
+import { Button, EntitySearchField } from "@manovaspace/ui";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
 import Sheet from "./Sheet";
-import { Button } from "./ui";
 
 export type SortOption<T extends string = string> = {
   value: T;
