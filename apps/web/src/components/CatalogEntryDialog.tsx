@@ -34,7 +34,7 @@ const colors: Item["color"][] = [
   "rose",
   "clay",
 ];
-const units: Item["unit"][] = ["kg", "liter", "each"];
+const units: Item["unit"][] = ["kg", "liter", "each", "pack"];
 const conditions: Item["condition"][] = ["freezer", "fridge", "ambient"];
 const reasonTypes = ["waste", "consume"] as const;
 
@@ -56,7 +56,7 @@ export default function CatalogEntryDialog({
   // Backward compatibility alias: 'item' or generic 'initialValue'
   item?: Item;
   initialValue?: Item | NamedEntity;
-  onSave: (entry: CatalogEntry) => void;
+  onSave: (entry: CatalogEntry) => void | Promise<void>;
   onClose: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -113,9 +113,15 @@ export default function CatalogEntryDialog({
   const needsCategory = kind === "items";
   const canSave = Boolean(trimmedFa) && (!needsCategory || Boolean(categoryId));
 
+  const [saving, setSaving] = useState(false);
+  const commit = (entry: CatalogEntry) => {
+    setSaving(true);
+    void Promise.resolve(onSave(entry)).finally(() => setSaving(false));
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!canSave) return;
+    if (!canSave || saving) return;
     const id = isEditing ? targetEntity.id : crypto.randomUUID();
     const active = isEditing ? (targetEntity.active ?? true) : true;
     const name = { fa: trimmedFa, en: primaryName };
@@ -139,7 +145,7 @@ export default function CatalogEntryDialog({
         color,
         minStock: minStockDraft === "" ? undefined : Number(minStockDraft),
       };
-      onSave({
+      commit({
         kind,
         value: targetItem
           ? { ...targetItem, ...fields }
@@ -149,7 +155,7 @@ export default function CatalogEntryDialog({
     }
 
     if (kind === "locations") {
-      onSave({
+      commit({
         kind,
         value: {
           id,
@@ -162,7 +168,7 @@ export default function CatalogEntryDialog({
     }
 
     if (kind === "reasons") {
-      onSave({
+      commit({
         kind,
         value: {
           id,
@@ -175,7 +181,7 @@ export default function CatalogEntryDialog({
       return;
     }
 
-    onSave({ kind, value: { id, name, active } });
+    commit({ kind, value: { id, name, active } });
   };
 
   return (
@@ -422,7 +428,7 @@ export default function CatalogEntryDialog({
           )}
         </div>
         <div className="dialog__actions">
-          <Button type="submit" disabled={!canSave}>
+          <Button type="submit" disabled={!canSave || saving}>
             {t("save")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>

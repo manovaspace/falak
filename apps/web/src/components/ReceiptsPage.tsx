@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
+  type LocalStore,
   RECEIPT_CATEGORIES,
   type Receipt,
   type ReceiptCategory,
@@ -67,7 +68,7 @@ type ReceiptSort = "newest" | "oldest" | "amountHigh" | "amountLow";
 
 export type ReceiptsPageProps = {
   store: Store;
-  update: (updater: (current: Store) => Store) => void;
+  update: (updater: (current: LocalStore) => LocalStore) => void;
   onOpenReceiptWizard: () => void;
   user?: User;
 };

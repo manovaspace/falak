@@ -22,6 +22,7 @@ Dev server runs on **port 16001**.
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
 - `@fryto/ops-core` — inventory domain + typed API client (workspace package)
+- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, ledger) with the still-local people, messages and receipts. Inventory is never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.4.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)

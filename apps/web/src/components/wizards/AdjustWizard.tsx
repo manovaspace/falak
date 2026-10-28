@@ -1,18 +1,19 @@
 "use client";
 
-import { DecimalInput, Label } from "@manovaspace/ui";
+import { DecimalInput } from "@manovaspace/ui";
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { itemBalance, type Store, type User } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
-import { SearchableSelect } from "../SearchableSelect";
 import { Button, SearchField } from "../ui";
 import {
   formatNumber,
   ItemSelectCard,
   LocationSelector,
   localized,
+  SubmitError,
   SuccessPage,
+  useSubmitState,
   WizardFooter,
   WizardSection,
   WizardShell,
@@ -22,40 +23,30 @@ export interface AdjustWizardProps {
   store: Store;
   user: User;
   onSubmit: (
-    userId: string,
     itemId: string,
     locationId: string,
     actual: number,
-    reason?: string,
-  ) => void;
+  ) => Promise<void>;
   onClose: () => void;
 }
 
-export function AdjustWizard({
-  store,
-  user,
-  onSubmit,
-  onClose,
-}: AdjustWizardProps) {
+export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [step, setStep] = useState(0);
   const [location, setLocation] = useState("");
   const [item, setItem] = useState("");
   const [actual, setActual] = useState("");
-  const [reasonId, setReasonId] = useState("");
   const [complete, setComplete] = useState(false);
+  const submitState = useSubmitState();
 
   const expected = item && location ? itemBalance(store, item, location) : 0;
   const hasActual = actual.trim() !== "";
   const numericActual = hasActual ? Number(actual) : 0;
+  const validActual =
+    hasActual && Number.isFinite(numericActual) && numericActual >= 0;
   const difference = hasActual ? numericActual - expected : 0;
-  const hasVariance = hasActual && Math.abs(difference) > 0.0001;
 
   const stepLabels = [t("chooseLocation"), t("chooseItem"), t("actualCount")];
-
-  const adjustReasons = store.reasons.filter(
-    (entry) => entry.type === "adjust" && entry.active !== false,
-  );
 
   const {
     query: itemQuery,
@@ -85,7 +76,6 @@ export function AdjustWizard({
             onClick={() => {
               setItem("");
               setActual("");
-              setReasonId("");
               setItemQuery("");
               setStep(1);
               setComplete(false);
@@ -204,42 +194,20 @@ export function AdjustWizard({
                 </strong>
               )}
             </div>
-
-            {hasVariance && adjustReasons.length > 0 && (
-              <div className="flex flex-col gap-1 w-full min-w-0 mt-3 pt-3 border-t border-border">
-                <Label className="text-xs font-semibold text-foreground">
-                  {t("varianceReason")}
-                </Label>
-                <SearchableSelect
-                  value={reasonId}
-                  onValueChange={setReasonId}
-                  options={adjustReasons.map((r) => ({
-                    id: r.id,
-                    label: localized(r, locale),
-                  }))}
-                  placeholder={t("chooseReason")}
-                  searchPlaceholder={t("searchReasons")}
-                  className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
-                />
-              </div>
-            )}
           </div>
         </WizardSection>
       )}
       {step === 2 && (
         <WizardFooter>
+          <SubmitError message={submitState.error} />
           <Button
             className="button--wide"
-            disabled={!hasActual}
-            onClick={() => {
-              onSubmit(
-                user.id,
-                item,
-                location,
-                Number(actual),
-                reasonId || undefined,
+            disabled={!validActual || submitState.pending}
+            onClick={async () => {
+              const ok = await submitState.run(() =>
+                onSubmit(item, location, Number(actual)),
               );
-              setComplete(true);
+              if (ok) setComplete(true);
             }}
           >
             {t("submit")}

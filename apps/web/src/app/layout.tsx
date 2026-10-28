@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Vazirmatn } from "next/font/google";
 import "./globals.css";
+import { Providers } from "./providers";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -35,7 +36,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={vazirmatn.variable}
     >
-      <body className={vazirmatn.className}>{children}</body>
+      <body className={vazirmatn.className}>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

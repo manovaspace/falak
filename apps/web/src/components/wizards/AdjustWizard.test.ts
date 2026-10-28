@@ -48,18 +48,10 @@ describe("AdjustWizard structure and submit button presence", () => {
     );
   });
 
-  it("includes variance reason selector when variance occurs", () => {
-    assert.ok(
-      content.includes("hasVariance") &&
-        content.includes('t("varianceReason")') &&
-        content.includes("reasonId"),
-      "AdjustWizard must support selecting a variance reason when difference exists",
-    );
-    assert.ok(
-      content.includes("<SearchableSelect") &&
-        content.includes("options={adjustReasons.map"),
-      "AdjustWizard must use SearchableSelect for variance reasons",
-    );
+  it("records the physical count with no variance reason and blocks negative counts", () => {
+    assert.equal(content.includes("varianceReason"), false);
+    assert.ok(content.includes("numericActual >= 0"));
+    assert.ok(content.includes("useSubmitState"));
   });
 
   it("provides auditNextItem shortcut button on completion", () => {

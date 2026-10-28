@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
 import PendingAccess from "../../components/PendingAccess";
+import { Button } from "../../components/ui";
 import {
   AdjustWizard,
   MovementWizard,
@@ -13,6 +14,7 @@ import {
 } from "../../components/wizards";
 import { useAuthState, useCurrentUser } from "../../lib/auth";
 import { signOut } from "../../lib/auth-client";
+import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, useI18n } from "../../lib/i18n";
 import { OperationsContext } from "../../lib/operations-context";
 import {
@@ -23,19 +25,26 @@ import {
 
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { locale } = useI18n();
-  const { store, update, addTransaction, setActualBalance, addReceipt } =
-    useStore();
+  const { locale, t } = useI18n();
+  const {
+    store,
+    status,
+    refetch,
+    update,
+    addTransaction,
+    setActualBalance,
+    addReceipt,
+  } = useStore();
   const pathname = usePathname();
-  const { status } = useAuthState();
+  const { status: authStatus } = useAuthState();
   const user = useCurrentUser();
   const [activeAction, setActiveAction] = useState<OperationAction | null>(
     null,
   );
 
   useEffect(() => {
-    if (status === "anonymous") router.replace("/login");
-  }, [status, router]);
+    if (authStatus === "anonymous") router.replace("/login");
+  }, [authStatus, router]);
 
   // Staff never see these screens in the navigation; keep them off the URL too.
   // The API enforces the same limits, so this only avoids dead-end screens.
@@ -61,6 +70,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleLogout = () => {
     void signOut();
+    queryClient.clear();
     router.replace("/login");
   };
 
@@ -85,11 +95,28 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     setActiveAction(null);
   }, []);
 
-  if (status === "authenticated" && !user) {
+  if (authStatus === "authenticated" && !user) {
     return <PendingAccess onLogout={handleLogout} />;
   }
   if (!user) {
     return null;
+  }
+  if (status === "loading") {
+    return (
+      <p className="page text-muted-foreground">{t("loadingInventory")}</p>
+    );
+  }
+  if (status === "error") {
+    return (
+      <div className="page space-y-3">
+        <p role="alert" className="font-medium text-destructive">
+          {t("loadFailed")}
+        </p>
+        <Button variant="secondary" onClick={refetch}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -115,10 +142,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           <AdjustWizard
             store={store}
             user={user}
-            onSubmit={(userId, itemId, locationId, actual, reason) => {
-              setActualBalance(userId, itemId, locationId, actual, reason);
-              setActiveAction(null);
-            }}
+            onSubmit={setActualBalance}
             onClose={closeAction}
           />
         ) : activeAction === "receipt" ? (
@@ -136,10 +160,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
             type={activeAction}
             store={store}
             user={user}
-            onSubmit={(transaction) => {
-              addTransaction(transaction);
-              setActiveAction(null);
-            }}
+            onSubmit={addTransaction}
             onClose={closeAction}
           />
         ))}

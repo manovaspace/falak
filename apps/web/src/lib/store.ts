@@ -1,6 +1,7 @@
 import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
-import { useCallback, useEffect, useState } from "react";
-import { type MovementBatchInput, opsApi } from "./api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCurrentUser } from "./auth";
+import { useInventoryActions, useInventoryData } from "./data/inventory";
 import { createDemoStore, DEMO_SEED_VERSION } from "./demo-seed";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
@@ -32,7 +33,7 @@ export type Item = {
     en: string;
   };
   categoryId: string;
-  unit: "kg" | "liter" | "each";
+  unit: "kg" | "liter" | "each" | "pack";
   condition: "freezer" | "fridge" | "ambient";
   glyph: string;
   color: "sage" | "gold" | "sand" | "blue" | "rose" | "clay";
@@ -131,31 +132,37 @@ export type CatalogEntry =
 
 export type CatalogKind = CatalogEntry["kind"];
 
-export function addCatalogEntry(store: Store, entry: CatalogEntry): Store {
-  switch (entry.kind) {
-    case "items":
-      return { ...store, items: [...store.items, entry.value] };
-    case "categories":
-      return { ...store, categories: [...store.categories, entry.value] };
-    case "locations":
-      return { ...store, locations: [...store.locations, entry.value] };
-    case "reasons":
-      return { ...store, reasons: [...store.reasons, entry.value] };
-  }
+/** Catalog writes go to the API; screens only see these two operations. */
+export interface CatalogActions {
+  save: (entry: CatalogEntry, creating: boolean) => Promise<void>;
+  setActive: (kind: CatalogKind, id: string, active: boolean) => Promise<void>;
 }
 
-// v1 held the prototype seed with hard-coded balances; it is discarded.
+/**
+ * Parts of the store that still live in the browser: people, messages and
+ * receipts. Inventory comes from the API and is never persisted locally.
+ */
+export type LocalStore = Pick<Store, "users" | "messages" | "receipts">;
+
 const KEY = `fryto-store-v${DEMO_SEED_VERSION}`;
 const LEGACY_KEYS = ["fryto-store-v1"];
 
-function loadStore(): Store {
-  if (typeof window === "undefined") return createDemoStore();
+function pickLocal(store: Store): LocalStore {
+  return {
+    users: store.users,
+    messages: store.messages,
+    receipts: store.receipts,
+  };
+}
+
+function loadLocal(): LocalStore {
+  const demo = pickLocal(createDemoStore());
+  if (typeof window === "undefined") return demo;
   try {
     for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
     const stored = localStorage.getItem(KEY);
-    if (!stored) return createDemoStore();
+    if (!stored) return demo;
     const parsed = JSON.parse(stored) as Partial<Store>;
-    const demo = createDemoStore();
     const receipts = (parsed.receipts ?? demo.receipts).map((receipt) =>
       receipt.imageData
         ? receipt
@@ -165,130 +172,61 @@ function loadStore(): Store {
               ?.imageData,
           },
     );
-    return { ...demo, ...parsed, receipts };
+    return {
+      users: parsed.users ?? demo.users,
+      messages: parsed.messages ?? demo.messages,
+      receipts,
+    };
   } catch {
-    return createDemoStore();
+    return demo;
   }
 }
 
-function saveStore(store: Store) {
+function saveLocal(local: LocalStore) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(store));
+    localStorage.setItem(KEY, JSON.stringify(local));
   } catch {}
 }
 
 export function useStore() {
-  const [store, setStoreState] = useState<Store>(loadStore);
+  const account = useCurrentUser();
+  const [local, setLocalState] = useState<LocalStore>(loadLocal);
+  const inventory = useInventoryData(Boolean(account));
+  const actions = useInventoryActions(inventory.apiItems);
+  const { data } = inventory;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setStoreState(loadStore());
-    }
+    if (typeof window !== "undefined") setLocalState(loadLocal());
   }, []);
 
-  const update = useCallback((updater: (current: Store) => Store) => {
-    setStoreState((current) => {
+  const store = useMemo<Store>(
+    () => ({
+      users: [...local.users, ...data.operators(local.users)],
+      messages: local.messages,
+      receipts: local.receipts,
+      items: data.items,
+      categories: data.categories,
+      locations: data.locations,
+      reasons: data.reasons,
+      transactions: data.transactions,
+      balances: data.balances,
+    }),
+    [local, data],
+  );
+
+  const update = useCallback((updater: (current: LocalStore) => LocalStore) => {
+    setLocalState((current) => {
       const next = updater(current);
-      saveStore(next);
+      saveLocal(next);
       return next;
     });
   }, []);
 
-  const addTransaction = useCallback(
-    (transaction: Transaction) => {
-      update((current) => {
-        const balances = { ...current.balances };
-        for (const line of transaction.lines) {
-          if (line.from) {
-            const key = balanceKey(line.itemId, line.from);
-            balances[key] = (balances[key] || 0) - line.quantity;
-          }
-          if (line.to) {
-            const key = balanceKey(line.itemId, line.to);
-            balances[key] = (balances[key] || 0) + line.quantity;
-          }
-        }
-        return {
-          ...current,
-          balances,
-          transactions: [transaction, ...current.transactions],
-        };
-      });
-
-      // Background sync with Go API if reachable
-      if (typeof window !== "undefined") {
-        const batchInput: MovementBatchInput = {
-          request_id: transaction.id || crypto.randomUUID(),
-          action: transaction.type,
-          entries: transaction.lines.map((l) => ({
-            item_id: l.itemId,
-            from_location_id: l.from || null,
-            to_location_id: l.to || null,
-            quantity: l.quantity,
-          })),
-        };
-        opsApi.recordMovementBatch(batchInput).catch(() => {
-          // Gracefully handles offline / local fallback mode
-        });
-      }
-    },
-    [update],
-  );
-
   const setActualBalance = useCallback(
-    (
-      userId: string,
-      itemId: string,
-      locationId: string,
-      actual: number,
-      reasonId?: string,
-    ) => {
-      update((current) => {
-        const key = balanceKey(itemId, locationId);
-        const expected = current.balances[key] || 0;
-        const difference = actual - expected;
-        const transaction: Transaction = {
-          id: crypto.randomUUID(),
-          type: "adjust",
-          userId,
-          createdAt: new Date().toISOString(),
-          lines: [
-            difference >= 0
-              ? { itemId, quantity: difference, to: locationId, reasonId }
-              : {
-                  itemId,
-                  quantity: Math.abs(difference),
-                  from: locationId,
-                  reasonId,
-                },
-          ],
-        };
-
-        // Background sync with Go API
-        if (typeof window !== "undefined") {
-          const batchInput: MovementBatchInput = {
-            request_id: transaction.id,
-            action: "adjust",
-            entries: [
-              {
-                item_id: itemId,
-                location_id: locationId,
-                physical_count: actual,
-              },
-            ],
-          };
-          opsApi.recordMovementBatch(batchInput).catch(() => {});
-        }
-
-        return {
-          ...current,
-          balances: { ...current.balances, [key]: actual },
-          transactions: [transaction, ...current.transactions],
-        };
-      });
-    },
-    [update],
+    (itemId: string, locationId: string, actual: number) =>
+      actions.adjustBalance(crypto.randomUUID(), itemId, locationId, actual),
+    [actions],
   );
 
   const addReceipt = useCallback(
@@ -319,29 +257,42 @@ export function useStore() {
 
   return {
     store,
+    status: inventory.status,
+    refetch: inventory.refetch,
     update,
-    addTransaction,
+    addTransaction: actions.recordTransaction,
     setActualBalance,
+    saveCatalogEntry: actions.saveEntry,
+    setCatalogEntryActive: actions.setActive,
     addReceipt,
     deleteReceipt,
   };
 }
 
-export function addReceiptToStore(store: Store, receipt: Receipt): Store {
+export function addReceiptToStore(
+  store: LocalStore,
+  receipt: Receipt,
+): LocalStore {
   return {
     ...store,
     receipts: [receipt, ...(store.receipts || [])],
   };
 }
 
-export function deleteReceiptFromStore(store: Store, receiptId: string): Store {
+export function deleteReceiptFromStore(
+  store: LocalStore,
+  receiptId: string,
+): LocalStore {
   return {
     ...store,
     receipts: (store.receipts || []).filter((r) => r.id !== receiptId),
   };
 }
 
-export function markMessageRead(store: Store, messageId: string): Store {
+export function markMessageRead(
+  store: LocalStore,
+  messageId: string,
+): LocalStore {
   return {
     ...store,
     messages: store.messages.map((message) =>
@@ -357,189 +308,11 @@ export function itemBalance(store: Store, itemId: string, locationId?: string) {
     .reduce((sum, [, value]) => sum + value, 0);
 }
 
-export function updateItem(store: Store, updated: Item): Store {
-  return {
-    ...store,
-    items: store.items.map((item) => (item.id === updated.id ? updated : item)),
-  };
-}
-
-export function updateCategory(store: Store, updated: NamedEntity): Store {
-  return {
-    ...store,
-    categories: store.categories.map((c) =>
-      c.id === updated.id ? updated : c,
-    ),
-  };
-}
-
-export function updateLocation(store: Store, updated: NamedEntity): Store {
-  return {
-    ...store,
-    locations: store.locations.map((l) => (l.id === updated.id ? updated : l)),
-  };
-}
-
-export function updateReason(store: Store, updated: NamedEntity): Store {
-  return {
-    ...store,
-    reasons: store.reasons.map((r) => (r.id === updated.id ? updated : r)),
-  };
-}
-
-export function setCatalogEntityActive(
-  store: Store,
-  kind: CatalogKind,
-  id: string,
-  active: boolean,
-): Store {
-  switch (kind) {
-    case "items":
-      return {
-        ...store,
-        items: store.items.map((i) => (i.id === id ? { ...i, active } : i)),
-      };
-    case "categories":
-      return {
-        ...store,
-        categories: store.categories.map((c) =>
-          c.id === id ? { ...c, active } : c,
-        ),
-      };
-    case "locations":
-      return {
-        ...store,
-        locations: store.locations.map((l) =>
-          l.id === id ? { ...l, active } : l,
-        ),
-      };
-    case "reasons":
-      return {
-        ...store,
-        reasons: store.reasons.map((r) => (r.id === id ? { ...r, active } : r)),
-      };
-  }
-}
-
-export interface DeleteCheckResult {
-  allowed: boolean;
-  reasonCode?:
-    | "has_balance"
-    | "has_transactions"
-    | "has_linked_items"
-    | "has_location_stock"
-    | "has_reason_movements";
-}
-
-export function canDeleteCatalogEntity(
-  store: Store,
-  kind: CatalogKind,
-  id: string,
-): DeleteCheckResult {
-  if (kind === "items") {
-    const totalBalance = itemBalance(store, id);
-    if (totalBalance > 0) {
-      return { allowed: false, reasonCode: "has_balance" };
-    }
-    const hasTx = store.transactions.some((tx) =>
-      tx.lines.some((line) => line.itemId === id),
-    );
-    if (hasTx) {
-      return { allowed: false, reasonCode: "has_transactions" };
-    }
-    return { allowed: true };
-  }
-
-  if (kind === "categories") {
-    const hasItems = store.items.some((item) => item.categoryId === id);
-    if (hasItems) {
-      return { allowed: false, reasonCode: "has_linked_items" };
-    }
-    return { allowed: true };
-  }
-
-  if (kind === "locations") {
-    const hasStock = Object.entries(store.balances).some(
-      ([key, val]) => key.endsWith(`:${id}`) && val > 0,
-    );
-    if (hasStock) {
-      return { allowed: false, reasonCode: "has_location_stock" };
-    }
-    const hasTx = store.transactions.some(
-      (tx) =>
-        tx.locationId === id ||
-        tx.lines.some(
-          (line) =>
-            line.destination === id || line.to === id || line.from === id,
-        ),
-    );
-    if (hasTx) {
-      return { allowed: false, reasonCode: "has_location_stock" };
-    }
-    return { allowed: true };
-  }
-
-  if (kind === "reasons") {
-    const hasTx = store.transactions.some((tx) =>
-      tx.lines.some((line) => line.reason === id || line.reasonId === id),
-    );
-    if (hasTx) {
-      return { allowed: false, reasonCode: "has_reason_movements" };
-    }
-    return { allowed: true };
-  }
-
-  return { allowed: true };
-}
-
-export function deleteCatalogEntity(
-  store: Store,
-  kind: CatalogKind,
-  id: string,
-): Store {
-  const check = canDeleteCatalogEntity(store, kind, id);
-  if (!check.allowed) return store;
-
-  switch (kind) {
-    case "items": {
-      const remainingBalances = Object.fromEntries(
-        Object.entries(store.balances).filter(
-          ([key]) => !key.startsWith(`${id}:`),
-        ),
-      );
-      return {
-        ...store,
-        items: store.items.filter((i) => i.id !== id),
-        balances: remainingBalances,
-      };
-    }
-    case "categories":
-      return {
-        ...store,
-        categories: store.categories.filter((c) => c.id !== id),
-      };
-    case "locations": {
-      const remainingBalances = Object.fromEntries(
-        Object.entries(store.balances).filter(
-          ([key]) => !key.endsWith(`:${id}`),
-        ),
-      );
-      return {
-        ...store,
-        locations: store.locations.filter((l) => l.id !== id),
-        balances: remainingBalances,
-      };
-    }
-    case "reasons":
-      return { ...store, reasons: store.reasons.filter((r) => r.id !== id) };
-  }
-}
-
 export function updateUser(
-  store: Store,
+  store: LocalStore,
   userId: string,
   patch: Partial<Pick<User, "role" | "phone" | "active">>,
-): Store {
+): LocalStore {
   return {
     ...store,
     users: store.users.map((user) =>

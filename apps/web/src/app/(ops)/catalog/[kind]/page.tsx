@@ -11,11 +11,15 @@ export default function CatalogKindRoute({
   params: Promise<{ kind: string }>;
 }) {
   const { kind } = use(params);
-  const { store, update } = useStore();
+  const { store, saveCatalogEntry, setCatalogEntryActive } = useStore();
   if (!CATALOG_KINDS.includes(kind as CatalogKind)) notFound();
   return (
     <Suspense fallback={null}>
-      <CatalogPage kind={kind as CatalogKind} store={store} update={update} />
+      <CatalogPage
+        kind={kind as CatalogKind}
+        store={store}
+        actions={{ save: saveCatalogEntry, setActive: setCatalogEntryActive }}
+      />
     </Suspense>
   );
 }

@@ -10,7 +10,12 @@ import {
 } from "@manovaspace/ui";
 import { useState } from "react";
 import { type Locale, useI18n } from "../lib/i18n";
-import { type Store, type User, updateUser } from "../lib/store";
+import {
+  type LocalStore,
+  type Store,
+  type User,
+  updateUser,
+} from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 import { Badge, Button, EmptyState, IconButton, PhoneField } from "./ui";
@@ -23,7 +28,7 @@ export type UserDetailPanelProps = {
   store: Store;
   target: User;
   currentUser: User;
-  update: (updater: (store: Store) => Store) => void;
+  update: (updater: (store: LocalStore) => LocalStore) => void;
   onBack: () => void;
   onOpenTransaction: (id: string) => void;
 };
@@ -197,7 +202,7 @@ export function UserDetailPanel({
 
 export type TeamPageProps = {
   store: Store;
-  update: (updater: (store: Store) => Store) => void;
+  update: (updater: (store: LocalStore) => LocalStore) => void;
   user: User;
   onOpenTransaction: (id: string) => void;
 };

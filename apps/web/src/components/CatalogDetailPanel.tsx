@@ -1,15 +1,14 @@
 "use client";
 
+import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
+  type CatalogActions,
   type CatalogKind,
-  canDeleteCatalogEntity,
-  deleteCatalogEntity,
   type Item,
   itemBalance,
   type NamedEntity,
   type Store,
-  setCatalogEntityActive,
 } from "../lib/store";
 import { useDialog } from "./Dialog";
 import { Badge, Button, IconButton } from "./ui";
@@ -22,14 +21,14 @@ export default function CatalogDetailPanel({
   kind,
   id,
   store,
-  update,
+  catalog,
   onBack,
   onEdit,
 }: {
   kind: CatalogKind;
   id: string;
   store: Store;
-  update: (updater: (store: Store) => Store) => void;
+  catalog: CatalogActions;
   onBack: () => void;
   onEdit: () => void;
 }) {
@@ -44,7 +43,8 @@ export default function CatalogDetailPanel({
   if (!entity) return null;
 
   const isActive = entity.active !== false;
-  const deleteCheck = canDeleteCatalogEntity(store, kind, id);
+  // Waste reasons are a fixed list owned by the API.
+  const readOnly = kind === "reasons";
 
   const handleToggleActive = async () => {
     if (isActive) {
@@ -56,41 +56,17 @@ export default function CatalogDetailPanel({
       });
       if (!ok) return;
     }
-    update((current) => setCatalogEntityActive(current, kind, id, !isActive));
-  };
-
-  const handleDelete = async () => {
-    if (!deleteCheck.allowed) {
-      const reasonKey =
-        deleteCheck.reasonCode === "has_balance" ||
-        deleteCheck.reasonCode === "has_transactions"
-          ? "cannotDeleteItemWithTransactions"
-          : deleteCheck.reasonCode === "has_linked_items"
-            ? "cannotDeleteCategoryWithItems"
-            : deleteCheck.reasonCode === "has_location_stock"
-              ? "cannotDeleteLocationWithStock"
-              : "cannotDeleteReasonWithMovements";
-
+    try {
+      await catalog.setActive(kind, id, !isActive);
+    } catch (error) {
       await confirm({
-        title: t("cannotDeleteTitle"),
-        body: t(reasonKey),
+        title: t("actionFailedTitle"),
+        body: describeError(error, t("actionFailedFallback")),
         confirmLabel: t("close"),
         cancelLabel: "",
         tone: "warning",
       });
-      return;
     }
-
-    const ok = await confirm({
-      title: t("deleteConfirmTitle"),
-      body: t("deleteConfirmBody"),
-      confirmLabel: t("delete"),
-      tone: "danger",
-    });
-    if (!ok) return;
-
-    update((current) => deleteCatalogEntity(current, kind, id));
-    onBack();
   };
 
   return (
@@ -113,21 +89,16 @@ export default function CatalogDetailPanel({
         </div>
       </div>
 
-      <div className="catalog-detail__action-bar">
-        <Button variant="secondary" onClick={onEdit}>
-          {t("edit")}
-        </Button>
-        <Button variant="secondary" onClick={handleToggleActive}>
-          {isActive ? t("deactivate") : t("activate")}
-        </Button>
-        <Button
-          variant="danger"
-          onClick={handleDelete}
-          title={!deleteCheck.allowed ? t("cannotDeleteTitle") : undefined}
-        >
-          {t("delete")}
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="catalog-detail__action-bar">
+          <Button variant="secondary" onClick={onEdit}>
+            {t("edit")}
+          </Button>
+          <Button variant="secondary" onClick={handleToggleActive}>
+            {isActive ? t("deactivate") : t("activate")}
+          </Button>
+        </div>
+      )}
 
       <div className="catalog-detail__body">
         {kind === "items" && (

@@ -13,21 +13,20 @@ import {
 } from "@manovaspace/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
-import {
-  addCatalogEntry,
-  type CatalogKind,
-  type Item,
-  type NamedEntity,
-  type Store,
-  updateCategory,
-  updateItem,
-  updateLocation,
-  updateReason,
+import type {
+  CatalogActions,
+  CatalogEntry,
+  CatalogKind,
+  Item,
+  NamedEntity,
+  Store,
 } from "../lib/store";
 import { useAdaptiveList } from "../lib/useAdaptiveList";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
+import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 
@@ -74,12 +73,13 @@ export const CATALOG_KINDS: readonly CatalogKind[] = KINDS;
 export default function CatalogPage({
   kind: catalog,
   store,
-  update,
+  actions,
 }: {
   kind: CatalogKind;
   store: Store;
-  update: (updater: (store: Store) => Store) => void;
+  actions: CatalogActions;
 }) {
+  const { confirm } = useDialog();
   const { locale, t, localizeDigits } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
@@ -280,23 +280,30 @@ export default function CatalogPage({
     </div>
   );
 
+  const saveEntry = async (entry: CatalogEntry, creating: boolean) => {
+    try {
+      await actions.save(entry, creating);
+      return true;
+    } catch (error) {
+      await confirm({
+        title: t("actionFailedTitle"),
+        body: describeError(error, t("actionFailedFallback")),
+        confirmLabel: t("close"),
+        cancelLabel: "",
+        tone: "warning",
+      });
+      return false;
+    }
+  };
+
   const editDialog = editingEntry && (
     <CatalogEntryDialog
       kind={editingEntry.kind}
       store={store}
       initialValue={editingEntry.value}
       onClose={() => setEditingEntry(null)}
-      onSave={(entry) => {
-        if (entry.kind === "items") {
-          update((current) => updateItem(current, entry.value));
-        } else if (entry.kind === "categories") {
-          update((current) => updateCategory(current, entry.value));
-        } else if (entry.kind === "locations") {
-          update((current) => updateLocation(current, entry.value));
-        } else if (entry.kind === "reasons") {
-          update((current) => updateReason(current, entry.value));
-        }
-        setEditingEntry(null);
+      onSave={async (entry) => {
+        if (await saveEntry(entry, false)) setEditingEntry(null);
       }}
     />
   );
@@ -314,7 +321,7 @@ export default function CatalogPage({
           kind={catalog}
           id={selectedEntityId}
           store={store}
-          update={update}
+          catalog={actions}
           onBack={closeEntity}
           onEdit={() => {
             setEditingEntry({ kind: catalog, value: selectedEntity });
@@ -332,14 +339,16 @@ export default function CatalogPage({
           <p className="text-sm font-medium tabular-nums text-muted-foreground">
             {localizeDigits(String(totalMatching))} {t(catalog)}
           </p>
-          <Button
-            size="sm"
-            className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"
-            onClick={() => setAddingEntry(true)}
-          >
-            <Icon name="plus" />
-            {t(catalogTitleKeys[catalog])}
-          </Button>
+          {catalog !== "reasons" && (
+            <Button
+              size="sm"
+              className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"
+              onClick={() => setAddingEntry(true)}
+            >
+              <Icon name="plus" />
+              {t(catalogTitleKeys[catalog])}
+            </Button>
+          )}
         </header>
 
         <ListToolbar
@@ -484,9 +493,8 @@ export default function CatalogPage({
           kind={catalog}
           store={store}
           onClose={() => setAddingEntry(false)}
-          onSave={(entry) => {
-            update((current) => addCatalogEntry(current, entry));
-            setAddingEntry(false);
+          onSave={async (entry) => {
+            if (await saveEntry(entry, true)) setAddingEntry(false);
           }}
         />
       )}

@@ -16,10 +16,11 @@ import {
   TabsTrigger,
 } from "@manovaspace/ui";
 import { useState } from "react";
+import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import {
-  addCatalogEntry,
+  type CatalogActions,
   type InventoryFilter,
   type Item,
   type ItemMovement,
@@ -32,6 +33,7 @@ import {
   stockStatus,
 } from "../lib/store";
 import CatalogEntryDialog from "./CatalogEntryDialog";
+import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup, type SortOption } from "./ListToolbar";
 import { EmptyState, IconButton, PageTitle } from "./ui";
@@ -310,16 +312,17 @@ type InventorySort = "nameAsc" | "nameDesc" | "stockLow" | "stockHigh";
 
 export default function InventoryPage({
   store,
-  update,
+  catalog,
   filter,
   onFilterChange,
 }: {
   store: Store;
-  update: (updater: (store: Store) => Store) => void;
+  catalog: CatalogActions;
   filter: InventoryFilter;
   onFilterChange: (filter: InventoryFilter) => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
+  const { confirm } = useDialog();
   const [tab, setTab] = useState<InventoryTab>("items");
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [query, setQuery] = useState("");
@@ -754,9 +757,19 @@ export default function InventoryPage({
           kind="items"
           store={store}
           onClose={() => setAddingItem(false)}
-          onSave={(entry) => {
-            update((current) => addCatalogEntry(current, entry));
-            setAddingItem(false);
+          onSave={async (entry) => {
+            try {
+              await catalog.save(entry, true);
+              setAddingItem(false);
+            } catch (error) {
+              await confirm({
+                title: t("actionFailedTitle"),
+                body: describeError(error, t("actionFailedFallback")),
+                confirmLabel: t("close"),
+                cancelLabel: "",
+                tone: "warning",
+              });
+            }
           }}
         />
       )}

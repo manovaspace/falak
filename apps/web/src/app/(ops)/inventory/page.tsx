@@ -5,13 +5,13 @@ import InventoryPage from "../../../components/InventoryPage";
 import { type InventoryFilter, useStore } from "../../../lib/store";
 
 export default function InventoryRoute() {
-  const { store, update } = useStore();
+  const { store, saveCatalogEntry, setCatalogEntryActive } = useStore();
   const [filter, setFilter] = useState<InventoryFilter>("all");
 
   return (
     <InventoryPage
       store={store}
-      update={update}
+      catalog={{ save: saveCatalogEntry, setActive: setCatalogEntryActive }}
       filter={filter}
       onFilterChange={setFilter}
     />

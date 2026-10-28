@@ -34,7 +34,9 @@ import {
   LocationSelector,
   localized,
   ReviewContext,
+  SubmitError,
   SuccessPage,
+  useSubmitState,
   WizardFooter,
   WizardSection,
   WizardShell,
@@ -44,7 +46,7 @@ export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;
   store: Store;
   user: User;
-  onSubmit: (transaction: Transaction) => void;
+  onSubmit: (transaction: Transaction) => Promise<void>;
   onClose: () => void;
 }
 
@@ -58,7 +60,11 @@ export function MovementWizard({
   const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
   const needsSource = type !== "receive";
-  const needsReason = type === "waste" || type === "consume";
+  // The API takes a reason only on waste, and one item per transfer, waste or
+  // consume. Receive may spread several items across locations.
+  const needsReason = type === "waste";
+  const singleItem = type !== "receive";
+  const submitState = useSubmitState();
   type StepKey = "source" | "items" | "details" | "review";
   const steps: StepKey[] = needsSource
     ? ["source", "items", "details", "review"]
@@ -85,7 +91,9 @@ export function MovementWizard({
   const candidateItems = useMemo(
     () =>
       store.items.filter(
-        (item) => !needsSource || itemBalance(store, item.id, source) !== 0,
+        (item) =>
+          item.active !== false &&
+          (!needsSource || itemBalance(store, item.id, source) > 0),
       ),
     [store, needsSource, source],
   );
@@ -106,6 +114,11 @@ export function MovementWizard({
   });
 
   const toggleItem = (itemId: string) => {
+    if (singleItem) {
+      setSelected([itemId]);
+      setDrafts({ [itemId]: [createDraftLine(defaultDestination)] });
+      return;
+    }
     if (selected.includes(itemId)) {
       setSelected(selected.filter((id) => id !== itemId));
       return;
@@ -151,9 +164,18 @@ export function MovementWizard({
     }));
   };
 
+  const requested = (itemId: string) =>
+    (drafts[itemId] ?? []).reduce(
+      (sum, line) => sum + (Number(line.quantity) || 0),
+      0,
+    );
+  const exceedsBalance = (itemId: string) =>
+    needsSource && requested(itemId) > itemBalance(store, itemId, source);
+
   const detailsValid = selected.every((itemId) =>
     drafts[itemId]?.every((line) => {
       if (!(Number(line.quantity) > 0)) return false;
+      if (exceedsBalance(itemId)) return false;
       if (type === "receive" || type === "transfer")
         return Boolean(line.destination) && line.destination !== source;
       if (needsReason) {
@@ -206,32 +228,16 @@ export function MovementWizard({
         description: line.description || undefined,
       })),
     );
-    const insufficient =
-      needsSource &&
-      selected.some((itemId) => {
-        const requested = lines
-          .filter((line) => line.itemId === itemId)
-          .reduce((sum, line) => sum + line.quantity, 0);
-        return requested > itemBalance(store, itemId, source);
-      });
-    if (insufficient) {
-      const proceed = await dialog.confirm({
-        title: t("insufficientTitle"),
-        body: t("insufficientBody"),
-        confirmLabel: t("continueAnyway"),
-        tone: "warning",
-      });
-      if (!proceed) return;
-    }
-    onSubmit({
-      id: crypto.randomUUID(),
-      type,
-      userId: user.id,
-      createdAt: new Date().toISOString(),
-      lines,
-      flagged: insufficient,
-    });
-    setComplete(true);
+    const done = await submitState.run(() =>
+      onSubmit({
+        id: crypto.randomUUID(),
+        type,
+        userId: user.id,
+        createdAt: new Date().toISOString(),
+        lines,
+      }),
+    );
+    if (done) setComplete(true);
   };
 
   if (complete) {
@@ -538,16 +544,24 @@ export function MovementWizard({
                         </div>
                       );
                     })}
-                    <button
-                      type="button"
-                      className="text-action"
-                      onClick={() => addAllocation(itemId)}
-                    >
-                      <Icon name="plus" />
-                      {type === "receive" || type === "transfer"
-                        ? t("addAllocation")
-                        : t("addReasonLine")}
-                    </button>
+                    {exceedsBalance(itemId) && (
+                      <p
+                        className="text-sm font-medium text-destructive"
+                        role="alert"
+                      >
+                        {t("insufficientStock")}
+                      </p>
+                    )}
+                    {!singleItem && (
+                      <button
+                        type="button"
+                        className="text-action"
+                        onClick={() => addAllocation(itemId)}
+                      >
+                        <Icon name="plus" />
+                        {t("addAllocation")}
+                      </button>
+                    )}
                   </section>
                 </div>
               );
@@ -602,12 +616,14 @@ export function MovementWizard({
                               )!,
                               locale,
                             )
-                          : localized(
-                              store.reasons.find(
-                                (entry) => entry.id === line.reason,
-                              )!,
-                              locale,
-                            )}
+                          : needsReason
+                            ? localized(
+                                store.reasons.find(
+                                  (entry) => entry.id === line.reason,
+                                )!,
+                                locale,
+                              )
+                            : null}
                       </span>
                     </div>
                   ))}
@@ -619,9 +635,12 @@ export function MovementWizard({
       )}
       {current !== "source" && (
         <WizardFooter>
+          <SubmitError message={submitState.error} />
           <Button
             className="button--wide"
-            disabled={current !== "review" && !canContinue}
+            disabled={
+              (current !== "review" && !canContinue) || submitState.pending
+            }
             onClick={() =>
               current === "review" ? submit() : setStep(step + 1)
             }

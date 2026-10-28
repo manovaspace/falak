@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useState } from "react";
+import { describeError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
@@ -300,5 +301,39 @@ export function SuccessPage({
         </Button>
       </div>
     </main>
+  );
+}
+
+/** Tracks an async submit so wizards can block double sends and show failures. */
+export function useSubmitState() {
+  const { t } = useI18n();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const run = useCallback(
+    async (action: () => Promise<void>) => {
+      if (pending) return false;
+      setPending(true);
+      setError("");
+      try {
+        await action();
+        return true;
+      } catch (failure) {
+        setError(describeError(failure, t("actionFailedFallback")));
+        return false;
+      } finally {
+        setPending(false);
+      }
+    },
+    [pending, t],
+  );
+  return { pending, error, run };
+}
+
+export function SubmitError({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p className="mb-2 text-sm font-medium text-destructive" role="alert">
+      {message}
+    </p>
   );
 }
