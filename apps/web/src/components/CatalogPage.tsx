@@ -181,7 +181,7 @@ export default function CatalogPage({
       locale === "fa"
         ? "اطلاعات نیومد! یه دفه دیگه امتحان کنین."
         : "Error loading data",
-    emptyMessage: t("noResults"),
+    emptyMessage: t("noEntriesYet"),
     emptyFilteredMessage: t("noResults"),
     clearFiltersLabel: t("clearAllFilters"),
     onClearFilters: handleClearAll,

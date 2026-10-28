@@ -568,8 +568,8 @@ export default function InventoryPage({
               isEmpty: items.length === 0,
               hasActiveFilters: Boolean(query || filter !== "all"),
               loadErrorMessage: t("noResults"),
-              emptyMessage: t("noResults"),
-              emptyFilteredMessage: t("noResults"),
+              emptyMessage: t("noItemsYet"),
+              emptyFilteredMessage: t("noItemsFound"),
               clearFiltersLabel: t("clearAllFilters"),
               onClearFilters: handleClearAll,
             }}
@@ -674,8 +674,8 @@ export default function InventoryPage({
               isEmpty: locations.length === 0,
               hasActiveFilters: Boolean(query),
               loadErrorMessage: t("noResults"),
-              emptyMessage: t("noResults"),
-              emptyFilteredMessage: t("noResults"),
+              emptyMessage: t("noLocationsYet"),
+              emptyFilteredMessage: t("noLocationsFound"),
               clearFiltersLabel: t("clearAllFilters"),
               onClearFilters: () => setQuery(""),
             }}

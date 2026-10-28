@@ -266,15 +266,18 @@ export function Badge({
 export function EmptyState({
   title,
   description,
+  action,
 }: {
   title: string;
   description?: string;
+  action?: ReactNode;
 }) {
   return (
     <div className="empty-state">
       <ClocheMascot />
       <p>{title}</p>
       {description && <small>{description}</small>}
+      {action}
     </div>
   );
 }
