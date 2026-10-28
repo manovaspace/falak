@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Fryto role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00010 and `cmd/seed` on 2026-10-28.
+Last verified against migrations 00001–00011 and `cmd/seed` on 2026-10-28.
 
 ## What migrations create
 
@@ -26,33 +26,45 @@ the bootstrap CLI records a subject.
 
 ## What `cmd/seed` adds
 
-`go run ./cmd/seed` (from `apps/api`) inserts five demo items:
+`go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
+a large multi-site restaurant.
 
-| SKU | Name (en) | Unit | Storage | Category |
-| --- | --- | --- | --- | --- |
-| `RAW-CHK-01` | Marinated Chicken Breast | kg | fridge | Raw Ingredients |
-| `PRD-POT-01` | Belgian Fresh Potatoes | kg | ambient | Produce |
-| `SAU-FRY-01` | Special Fryto Sauce | kg | fridge | Sauces |
-| `PKG-BOX-L` | Large Fry Box | each | ambient | Packaging |
-| `BEV-COL-01` | Coca-Cola Can | pack | ambient | Beverages |
+| Data | Rows | Notes |
+| --- | --- | --- |
+| `items` | 197 | 18 categories. Protein, seafood, dairy, produce, bakery, dry goods, oils, sauces, spices, beverages, packaging, disposables, cleaning, smallwares, equipment, uniforms, office |
+| `item_location_settings` | 412 | Min, warn and target at the restaurant storage, the warehouse and, for fryer stock, the fryer line |
+| `locations` | 12 added (16 in total) | Central Warehouse (chiller, freezer, dry store), Branch 2 (chiller, dry store), restaurant dry, beverage, packaging and chemical stores, fryer line fridge |
+| `reasons` | 7 | Four waste reasons (the same codes the API accepts) and three usage reasons |
+| `inventory_movement_batches` | 35 | About two weeks of history, 16–28 October |
+| `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
 
-The command is idempotent for these rows (`ON CONFLICT (sku) DO NOTHING`). It
-does not reset data, and it does not import anything from a browser.
+The stock is a history, not a snapshot. Balances are the sum of its movements.
+Some items are out at the restaurant but stocked at the warehouse, some are
+low, and most are normal. None is negative.
+
+The first five items are the original demo SKUs. They keep their names and
+thresholds. Two of them, `RAW-CHK-01` and `SAU-FRY-01`, move from the legacy
+Raw Ingredients and Sauces categories to Protein and Sauces & Condiments.
+
+The command never resets data. It runs in one transaction, and every row has a
+stable ID, so running it again adds nothing. It does not import anything from a
+browser.
 
 ## What is never seeded
 
 A database that has only run migrations and `cmd/seed` has:
 
-- **No stock.** There are no movements, batches or balances, so every item is at
-  zero in every location. Inventory balances, alerts and the history ledger show
-  their empty states.
-- **No reasons.** The `reasons` table is empty. Movements that rely on a reason
-  list will have nothing to choose from.
-- **No receipts.** Receipt rows come from manual use, not from a seed.
+- **No receipts.** Each receipt row needs a file in object storage, and the seed
+  does not upload files. Receipt rows come from manual use.
 - **No Orbit accounts and no Fryto role assignments.** Sign-in is handled by Orbit
   Auth, and a Fryto role must be granted to an existing subject (see below).
-- **No item-to-location settings.** `item_location_settings` stays empty until
-  someone sets pars or storage for a location.
+- **No users in the database.** The team list in the web app is browser-only.
+- **Consume reasons are not accepted by movements.** The API only accepts a
+  reason on waste. The three usage reasons are listed in `reasons` but no
+  movement can use them yet.
+- **Balances cover every pair.** The balances query returns every active item at
+  every active location, so most of its rows are zero. The 407 pairs that hold
+  stock are the ones to look at.
 
 ## Checking what a database holds
 
@@ -66,8 +78,9 @@ psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM stock_movements;"
 psql "$DATABASE_URL" -c "SELECT role, count(*) FROM fryto_user_roles GROUP BY role ORDER BY role;"
 ```
 
-A freshly seeded dev database should show `items = 5`, `locations = 4`,
-`movements = 0`. Role counts depend on who has been bootstrapped.
+A freshly seeded database that has run migrations 00001–00011 should show
+`items = 197`, `locations = 16`, `item_location_settings = 412` and
+`stock_movements = 2036`. Role counts depend on who has been bootstrapped.
 
 ## Getting a signed-in account with a Fryto role
 
