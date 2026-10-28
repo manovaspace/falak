@@ -69,7 +69,7 @@ The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <o
 
 Inventory is API-backed. The old browser mock-data reset and import paths were removed; the API seed command is an explicit, idempotent development bootstrap and never imports localStorage.
 
-Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — Caddy HTTP Basic Auth at the edge. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
+Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — shared Caddy with no edge auth; sign-in is Orbit Auth in the app. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 
 ## Deployment environments
 
