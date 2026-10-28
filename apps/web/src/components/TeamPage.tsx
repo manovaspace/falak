@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import { useState } from "react";
+import { useLedgerPage } from "../lib/data/ledger";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
   type LocalStore,
@@ -19,6 +20,8 @@ import {
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 import { Badge, Button, EmptyState, IconButton, PhoneField } from "./ui";
+
+const RECENT_CHANGES_LIMIT = 5;
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -86,9 +89,10 @@ export function UserDetailPanel({
         ? t("ownAccountLocked")
         : null;
 
-  const recentTransactions = store.transactions
-    .filter((transaction) => transaction.userId === target.id)
-    .slice(0, 5);
+  const { transactions: recentTransactions } = useLedgerPage(
+    { operator_id: target.id },
+    RECENT_CHANGES_LIMIT,
+  );
 
   const save = () => {
     if (isAdminBlocked) return;

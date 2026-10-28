@@ -31,6 +31,24 @@ export type InventoryBalancePage = PageBase & {
     items: Array<InventoryBalance>;
 };
 
+export type MovementSummary = {
+    interval: 'day' | '3h';
+    timezone: string;
+    buckets: Array<MovementSummaryBucket>;
+};
+
+export type MovementSummaryBucket = {
+    /**
+     * Instant the bucket begins.
+     */
+    start: string;
+    intake: number;
+    transfer: number;
+    usage: number;
+    waste: number;
+    adjust: number;
+};
+
 export type MovementPage = PageBase & {
     items: Array<StockMovement>;
 };
@@ -329,14 +347,24 @@ export type CategoryId = string;
 export type ItemId = string;
 
 /**
+ * Comma-separated item UUIDs (up to 50); matches any listed item.
+ */
+export type ItemIds = string;
+
+/**
+ * Filter by waste or usage reason code.
+ */
+export type ReasonCode = string;
+
+/**
  * Filter by location UUID.
  */
 export type LocationId = string;
 
 /**
- * Logical audit operation type; transfers count once.
+ * Logical audit operation types, comma-separated; transfers count once. Each value is one of intake, transfer, usage, waste, adjust.
  */
-export type MovementType = 'intake' | 'transfer' | 'usage' | 'waste' | 'adjust';
+export type MovementType = string;
 
 /**
  * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
@@ -1232,9 +1260,29 @@ export type ListMovementsData = {
          */
         item_id?: string;
         /**
-         * Logical audit operation type; transfers count once.
+         * Comma-separated item UUIDs (up to 50); matches any listed item.
          */
-        movement_type?: 'intake' | 'transfer' | 'usage' | 'waste' | 'adjust';
+        item_ids?: string;
+        /**
+         * Filter by category UUID.
+         */
+        category_id?: string;
+        /**
+         * Filter by location UUID.
+         */
+        location_id?: string;
+        /**
+         * Filter by waste or usage reason code.
+         */
+        reason_code?: string;
+        /**
+         * Logical audit operation types, comma-separated; transfers count once. Each value is one of intake, transfer, usage, waste, adjust.
+         */
+        movement_type?: string;
+        /**
+         * Ledger order by time; defaults to newest.
+         */
+        sort?: 'newest' | 'oldest';
         /**
          * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
          */
@@ -1268,6 +1316,52 @@ export type ListMovementsResponses = {
 };
 
 export type ListMovementsResponse = ListMovementsResponses[keyof ListMovementsResponses];
+
+export type GetMovementSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        /**
+         * Bucket width; defaults to day.
+         */
+        interval?: 'day' | '3h';
+        /**
+         * IANA timezone the buckets are cut in; defaults to Asia/Tehran.
+         */
+        timezone?: string;
+        /**
+         * Filter by operator subject ID.
+         */
+        operator_id?: string;
+    };
+    url: '/api/v1/movements/summary';
+};
+
+export type GetMovementSummaryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMovementSummaryError = GetMovementSummaryErrors[keyof GetMovementSummaryErrors];
+
+export type GetMovementSummaryResponses = {
+    /**
+     * Operation counts per bucket.
+     */
+    200: MovementSummary;
+};
+
+export type GetMovementSummaryResponse = GetMovementSummaryResponses[keyof GetMovementSummaryResponses];
 
 export type GetDashboardSummaryData = {
     body?: never;

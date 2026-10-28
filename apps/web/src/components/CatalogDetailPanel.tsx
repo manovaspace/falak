@@ -1,5 +1,6 @@
 "use client";
 
+import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
@@ -123,11 +124,7 @@ export default function CatalogDetailPanel({
           />
         )}
         {kind === "reasons" && (
-          <ReasonDetailCards
-            reason={entity as NamedEntity}
-            store={store}
-            locale={locale}
-          />
+          <ReasonDetailCards reason={entity as NamedEntity} locale={locale} />
         )}
       </div>
     </div>
@@ -303,21 +300,14 @@ function CategoryDetailCards({
 
 function ReasonDetailCards({
   reason,
-  store,
   locale: _locale,
 }: {
   reason: NamedEntity;
-  store: Store;
   locale?: Locale;
 }) {
   const { t, localizeDigits } = useI18n();
-  const usageCount = store.transactions.reduce(
-    (count, tx) =>
-      count +
-      tx.lines.filter((l) => l.reason === reason.id || l.reasonId === reason.id)
-        .length,
-    0,
-  );
+  // The API counts every ledger line recorded with this reason, across all history.
+  const { total: usageCount } = useLedgerPage({ reason_code: reason.id }, 1);
 
   return (
     <div className="detail-cards">

@@ -162,6 +162,73 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			t.Fatalf("dashboard summary = %+v, want 2 active items/locations, 5 operations, 2 critical, 2 approaching and 3 recent", summary)
 		}
 	})
+	t.Run("movement summary counts whole operations per bucket in the requested timezone", func(t *testing.T) {
+		// Fixtures: intake +0d, usage +1d, transfer batch +2d (two rows, one
+		// operation), intake +3d, waste +4d, all at 12:00 UTC (15:30 Tehran).
+		from, to := base.Add(-time.Hour), base.Add(5*24*time.Hour)
+		daily, err := store.GetMovementSummary(ctx, MovementSummaryFilters{From: from, To: to, Interval: summaryIntervalDay, Timezone: "Asia/Tehran"})
+		if err != nil || len(daily.Buckets) != 5 {
+			t.Fatalf("daily summary = %+v, err %v; want 5 buckets", daily, err)
+		}
+		want := []MovementSummaryBucket{{Intake: 1}, {Usage: 1}, {Transfer: 1}, {Intake: 1}, {Waste: 1}}
+		for i, bucket := range daily.Buckets {
+			wanted := want[i]
+			wanted.Start = bucket.Start
+			if bucket != wanted {
+				t.Errorf("bucket %d = %+v, want counts %+v", i, bucket, wanted)
+			}
+		}
+		// Buckets are cut on the Tehran wall clock: midnight there is 20:30 UTC.
+		if got := daily.Buckets[0].Start.UTC(); got != time.Date(2026, 1, 9, 20, 30, 0, 0, time.UTC) {
+			t.Errorf("first daily bucket starts %s, want Tehran midnight 2026-01-09T20:30Z", got)
+		}
+		hourly, err := store.GetMovementSummary(ctx, MovementSummaryFilters{From: from, To: base.Add(time.Hour), Interval: summaryIntervalHours, Timezone: "Asia/Tehran"})
+		if err != nil || len(hourly.Buckets) != 1 || hourly.Buckets[0].Start.UTC() != time.Date(2026, 1, 10, 11, 30, 0, 0, time.UTC) {
+			t.Fatalf("3h summary = %+v, err %v; want one 15:00 Tehran bucket (11:30Z)", hourly, err)
+		}
+		mine, err := store.GetMovementSummary(ctx, MovementSummaryFilters{From: from, To: to, Interval: summaryIntervalDay, Timezone: "UTC", OperatorID: "someone-else"})
+		if err != nil || len(mine.Buckets) != 0 {
+			t.Fatalf("summary for another operator = %+v, err %v; want no buckets", mine, err)
+		}
+	})
+	t.Run("movement filters combine lists, category, location and reason", func(t *testing.T) {
+		if _, err := db.ExecContext(ctx, `UPDATE stock_movements SET reason_code='spoiled' WHERE id='e0000000-0000-0000-0000-000000000006'`); err != nil {
+			t.Fatalf("set reason fixture: %v", err)
+		}
+		var officeID uuid.UUID
+		if err := db.QueryRowContext(ctx, `SELECT id FROM categories WHERE slug='office'`).Scan(&officeID); err != nil {
+			t.Fatalf("find office category: %v", err)
+		}
+		cold, dry := uuid.MustParse(coldItemID), uuid.MustParse(dryItemID)
+		locA, locB := uuid.MustParse(locAID), uuid.MustParse(locBID)
+		page := pagination.Params{Page: 1, PageSize: 20}
+		oldest, err := store.GetMovements(ctx, page, MovementFilters{Oldest: true})
+		if err != nil || len(oldest.Items) != 5 || oldest.Items[0].ID != uuid.MustParse("e0000000-0000-0000-0000-000000000001") {
+			t.Fatalf("oldest-first movements = %+v, err %v", oldest, err)
+		}
+		for name, tc := range map[string]struct {
+			filter MovementFilters
+			want   int
+		}{
+			"several types":            {MovementFilters{MovementTypes: []string{"usage", "waste"}}, 2},
+			"several items":            {MovementFilters{ItemIDs: []uuid.UUID{cold, dry}}, 5},
+			"one listed item":          {MovementFilters{ItemIDs: []uuid.UUID{dry}}, 2},
+			"category":                 {MovementFilters{CategoryID: &categoryID}, 5},
+			"other category":           {MovementFilters{CategoryID: &officeID}, 0},
+			"location as source":       {MovementFilters{LocationID: &locA}, 3},
+			"location incl. transfers": {MovementFilters{LocationID: &locB}, 3},
+			"reason":                   {MovementFilters{ReasonCode: "spoiled"}, 1},
+			"unknown reason":           {MovementFilters{ReasonCode: "nope"}, 0},
+			"unknown type":             {MovementFilters{MovementType: "bogus"}, 0},
+			"combined":                 {MovementFilters{MovementTypes: []string{"waste"}, LocationID: &locB, ItemIDs: []uuid.UUID{dry}}, 1},
+			"combined excludes":        {MovementFilters{MovementTypes: []string{"waste"}, LocationID: &locA}, 0},
+		} {
+			result, err := store.GetMovements(ctx, page, tc.filter)
+			if err != nil || result.Total != tc.want || len(result.Items) != tc.want {
+				t.Errorf("%s: total %d rows %d, want %d; err %v", name, result.Total, len(result.Items), tc.want, err)
+			}
+		}
+	})
 }
 
 func nullableUUID(value string) *uuid.UUID {

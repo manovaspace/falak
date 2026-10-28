@@ -5,15 +5,15 @@ import { Suspense, useMemo } from "react";
 import ActivityPage from "../../../components/ActivityPage";
 import { ListPageSkeleton } from "../../../components/loading/Skeletons";
 import {
+  ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
   dropUnknownItemIds,
   parseActivityQuery,
   serializeActivityQuery,
 } from "../../../lib/activity-filter-url";
 import { useCurrentUser } from "../../../lib/auth";
+import { transactionHref } from "../../../lib/operations";
 import { useStore } from "../../../lib/store";
-
-const FILTER_PARAM_KEYS = ["type", "cat", "items", "user", "from", "to"];
 
 function ActivityRouteContent() {
   const router = useRouter();
@@ -38,7 +38,7 @@ function ActivityRouteContent() {
 
   const writeQuery = (next: ActivityQuery) => {
     const params = new URLSearchParams(paramsString);
-    for (const key of FILTER_PARAM_KEYS) params.delete(key);
+    for (const key of ACTIVITY_QUERY_KEYS) params.delete(key);
     const merged = new URLSearchParams(serializeActivityQuery(next));
     for (const [key, value] of merged) params.set(key, value);
     const qs = params.toString();
@@ -54,7 +54,7 @@ function ActivityRouteContent() {
       onDateRangeChange={(next) => writeQuery({ filter, dateRange: next })}
       itemsPickerHref={itemsPickerHref}
       onBack={() => router.back()}
-      onOpenTransaction={(id) => router.push(`/activity?transaction=${id}`)}
+      onOpenTransaction={(id) => router.push(transactionHref(id))}
       user={activeUser}
     />
   );

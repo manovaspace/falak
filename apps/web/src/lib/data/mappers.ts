@@ -173,7 +173,9 @@ export function movementsToTransactions(
       to:
         type === "receive" || (type === "adjust" && incoming)
           ? movement.location_id
-          : undefined,
+          : type === "transfer"
+            ? movement.to_location_id
+            : undefined,
       reasonId: movement.reason_code,
       description: movement.notes ?? undefined,
     };

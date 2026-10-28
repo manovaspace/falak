@@ -1,6 +1,8 @@
 export type DateRange = {
   from: string; // "YYYY-MM-DD"
   to?: string; // "YYYY-MM-DD"
+  /** Explicit "all time"; an empty `from` otherwise falls back to today. */
+  all?: boolean;
 };
 
 /**

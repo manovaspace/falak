@@ -30,6 +30,8 @@ type ListToolbarProps<T extends string> = {
   filter?: {
     activeCount: number;
     onReset: () => void;
+    /** Matches for the current filters; shown on the confirm button. */
+    resultCount?: number;
     children: ReactNode;
   };
   className?: string;
@@ -40,7 +42,8 @@ const toolButton =
 
 /**
  * Standard list toolbar: sort (start) · search (fill) · filter (end).
- * Sort and filter open bottom sheets, so the pattern stays one row on phones.
+ * Sort opens a bottom sheet and filter a full-screen one, so the pattern stays
+ * one row on phones.
  */
 export default function ListToolbar<T extends string>({
   id,
@@ -103,7 +106,7 @@ export default function ListToolbar<T extends string>({
 
       {sheet === "sort" && sort && (
         <Sheet
-          variant="drawer"
+          variant="bottom"
           title={t("sortBy")}
           onClose={() => setSheet(null)}
         >
@@ -134,24 +137,28 @@ export default function ListToolbar<T extends string>({
 
       {sheet === "filter" && filter && (
         <Sheet
-          variant="drawer"
+          variant="full"
           title={t("filters")}
           onClose={() => setSheet(null)}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                className="flex-1"
+                disabled={filter.activeCount === 0}
+                onClick={filter.onReset}
+              >
+                {t("clearAllFilters")}
+              </Button>
+              <Button className="flex-[2]" onClick={() => setSheet(null)}>
+                {filter.resultCount === undefined
+                  ? t("showResults")
+                  : `${t("showResults")} (${localizeDigits(String(filter.resultCount))})`}
+              </Button>
+            </>
+          }
         >
-          <div className="mt-4 space-y-5">{filter.children}</div>
-          <div className="mt-6 flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              disabled={filter.activeCount === 0}
-              onClick={filter.onReset}
-            >
-              {t("clearAllFilters")}
-            </Button>
-            <Button className="flex-1" onClick={() => setSheet(null)}>
-              {t("showResults")}
-            </Button>
-          </div>
+          <div className="flex flex-col gap-6">{filter.children}</div>
         </Sheet>
       )}
     </div>
@@ -183,11 +190,7 @@ export function FilterGroup<T extends string>({
               key={option.value}
               type="button"
               aria-pressed={selected}
-              className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-                selected
-                  ? "border-transparent bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
-              }`}
+              className={chipClass(selected)}
               onClick={() => onChange(option.value)}
             >
               {option.label}
@@ -197,4 +200,55 @@ export function FilterGroup<T extends string>({
       </div>
     </fieldset>
   );
+}
+
+/** Like FilterGroup, but any number of options can be on; none means "all". */
+export function FilterMultiGroup<T extends string>({
+  label,
+  options,
+  values,
+  onChange,
+}: {
+  label: string;
+  options: SortOption<T>[];
+  values: T[];
+  onChange: (values: T[]) => void;
+}) {
+  return (
+    <fieldset className="m-0 min-w-0 border-0 p-0">
+      <legend className="mb-2 text-xs font-semibold text-muted-foreground">
+        {label}
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const selected = values.includes(option.value);
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={selected}
+              className={chipClass(selected)}
+              onClick={() =>
+                onChange(
+                  selected
+                    ? values.filter((value) => value !== option.value)
+                    : [...values, option.value],
+                )
+              }
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function chipClass(selected: boolean) {
+  return `min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+    selected
+      ? "border-transparent bg-primary text-primary-foreground"
+      : "border-border bg-card text-muted-foreground hover:text-foreground"
+  }`;
 }

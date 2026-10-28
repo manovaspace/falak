@@ -25,18 +25,23 @@ access control.
 
 ## Roles
 
+Roles are defined in `permissions.go`, which is the authority. This table is a
+summary for readers and must match that file.
+
 | Role | Grants |
 | --- | --- |
-| `admin` | All defined permissions, including catalog and role management |
-| `manager` | Inventory read/write and receipt read/write/export |
-| `staff` | Inventory read/write only |
+| `developer` | Every defined permission, including `system.manage` and `users.admins.manage` (may assign `admin` and `developer`) |
+| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read |
+| `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
+| `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
 
 Each route names a required permission where it is registered. Missing/invalid
 tokens return 401, a verified subject without a Fryto role receives only the
 session response and pending-access UI, and protected product routes return
-403. A subject lacking a route permission also receives 403. The assignment API requires
-`users.roles.manage`, only accepts the fixed role IDs, and preserves at least
-one Admin. The first Admin is assigned through the one-time CLI after the
+403. A subject lacking a route permission also receives 403. Every `/admin` route
+requires `users.staff.manage`. Assigning or revoking `admin` or `developer` also
+requires `users.admins.manage`. The assignment API only accepts the fixed role
+IDs and preserves at least one Admin or Developer. The first Admin is assigned through the one-time CLI after the
 subject exists in Orbit Auth.
 
 Do not trust request headers, JSON identity fields, browser role state, or a
@@ -46,8 +51,8 @@ attribution.
 `GET /admin/users/roles` returns the [shared pagination contract](../../internal/platform/pagination/pagination.go),
 described in [OpenAPI](../../openapi/openapi.yaml). Invalid page
 values return the standard 400 envelope before list SQL. Optional filters are
-`q` (literal subject substring, maximum 200 bytes), `role` (`admin`, `manager`,
-`staff`), and `access_state` (`pending`, `assigned`); invalid filters return 400.
+`q` (literal subject substring, maximum 200 bytes), `role` (`developer`, `admin`,
+`supervisor`, `staff`), and `access_state` (`pending`, `assigned`); invalid filters return 400.
 Pending accounts appear first, then most recently seen, with subject ID as the
 unique tie-breaker. Counts and page bounds apply to accounts, and each returned
 account includes all its roles even when filtering by one role.

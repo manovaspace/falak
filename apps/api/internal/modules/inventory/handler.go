@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +50,7 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 
 	api.Get("/balances", balanceRead, h.GetBalances)
 	api.Get("/movements", movementsRead, h.GetMovements)
+	api.Get("/movements/summary", movementsRead, h.GetMovementSummary)
 	api.Get("/dashboard-summary", read, h.GetDashboardSummary)
 	api.Post("/movements/batches", write, h.CreateMovementBatch)
 
@@ -168,15 +170,38 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	itemID, err := queryID(c, "item_id")
+	itemIDs, err := queryIDList(c, "item_id")
 	if err != nil {
 		return err
 	}
-	movementType := strings.TrimSpace(c.Query("movement_type"))
-	switch movementType {
-	case "", "intake", "transfer", "usage", "waste", "adjust":
+	moreItemIDs, err := queryIDList(c, "item_ids")
+	if err != nil {
+		return err
+	}
+	itemIDs = append(itemIDs, moreItemIDs...)
+	categoryID, err := queryID(c, "category_id")
+	if err != nil {
+		return err
+	}
+	locationID, err := queryID(c, "location_id")
+	if err != nil {
+		return err
+	}
+	movementTypes, err := queryMovementTypes(c)
+	if err != nil {
+		return err
+	}
+	var oldest bool
+	switch strings.TrimSpace(c.Query("sort")) {
+	case "", "newest":
+	case "oldest":
+		oldest = true
 	default:
-		return fiber.NewError(400, "movement_type must be intake, transfer, usage, waste, or adjust")
+		return fiber.NewError(400, "sort must be newest or oldest")
+	}
+	reasonCode := strings.TrimSpace(c.Query("reason_code"))
+	if len(reasonCode) > 100 {
+		return fiber.NewError(400, "reason_code must be at most 100 characters")
 	}
 	from, err := queryTime(c, "from", false)
 	if err != nil {
@@ -190,6 +215,19 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 		return fiber.NewError(400, "from must be before to")
 	}
 
+	operatorID := movementOperatorScope(c)
+
+	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(items)
+}
+
+// movementOperatorScope applies the ledger visibility rules: admins and
+// developers may filter by any operator, supervisors default to themselves,
+// and everyone else only ever sees their own movements.
+func movementOperatorScope(c *fiber.Ctx) string {
 	subject := identity.Subject(c)
 	operatorID := strings.TrimSpace(c.Query("operator_id"))
 
@@ -205,23 +243,69 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 		}
 	}
 
-	if isAdminOrDeveloper {
-		// Admin/Developer: default to all (allow query param filter)
-	} else if isSupervisor {
-		// Supervisor: if filter.OperatorID is empty, default to claims.Subject, but allow query param filter
-		if operatorID == "" {
-			operatorID = subject
-		}
-	} else {
-		// Caller has only PermMovementsReadOwn (Staff): force filter.OperatorID = claims.Subject
-		operatorID = subject
+	switch {
+	case isAdminOrDeveloper:
+		return operatorID
+	case isSupervisor && operatorID == "":
+		return subject
+	case isSupervisor:
+		return operatorID
+	default:
+		return subject
 	}
+}
 
-	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemID: itemID, MovementType: movementType, From: from, To: to, OperatorID: operatorID})
+// Report ranges stay bounded so one request cannot scan the whole ledger.
+const (
+	maxSummaryDays      = 366
+	maxSummaryHourlyDay = 31
+)
+
+func (h *Handler) GetMovementSummary(c *fiber.Ctx) error {
+	from, err := queryTime(c, "from", false)
+	if err != nil {
+		return err
+	}
+	to, err := queryTime(c, "to", true)
+	if err != nil {
+		return err
+	}
+	if from == nil || to == nil {
+		return fiber.NewError(400, "from and to are required")
+	}
+	if !from.Before(*to) {
+		return fiber.NewError(400, "from must be before to")
+	}
+	interval := strings.TrimSpace(c.Query("interval"))
+	maxDays := maxSummaryDays
+	switch interval {
+	case "", summaryIntervalDay:
+		interval = summaryIntervalDay
+	case summaryIntervalHours:
+		maxDays = maxSummaryHourlyDay
+	default:
+		return fiber.NewError(400, "interval must be day or 3h")
+	}
+	if to.Sub(*from) > time.Duration(maxDays)*24*time.Hour {
+		return fiber.NewError(400, fmt.Sprintf("range for interval %s is at most %d days", interval, maxDays))
+	}
+	timezone := strings.TrimSpace(c.Query("timezone"))
+	if timezone == "" {
+		timezone = "Asia/Tehran"
+	}
+	if len(timezone) > 64 || timezone == "Local" {
+		return fiber.NewError(400, "timezone must be an IANA timezone name")
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return fiber.NewError(400, "timezone must be an IANA timezone name")
+	}
+	summary, err := h.store.GetMovementSummary(c.UserContext(), MovementSummaryFilters{
+		From: *from, To: *to, Interval: interval, Timezone: timezone, OperatorID: movementOperatorScope(c),
+	})
 	if err != nil {
 		return inventoryError(err)
 	}
-	return c.JSON(items)
+	return c.JSON(summary)
 }
 
 const (
@@ -281,6 +365,48 @@ func queryID(c *fiber.Ctx, name string) (*uuid.UUID, error) {
 		return nil, fiber.NewError(400, name+" must be a UUID")
 	}
 	return &id, nil
+}
+
+// maxFilterListLen bounds list filters so a request cannot build an unbounded
+// ANY(...) predicate.
+const maxFilterListLen = 50
+
+// queryIDList reads a comma-separated list of UUIDs; absent or blank is empty.
+func queryIDList(c *fiber.Ctx, name string) ([]uuid.UUID, error) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return nil, nil
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) > maxFilterListLen {
+		return nil, fiber.NewError(400, fmt.Sprintf("%s accepts at most %d values", name, maxFilterListLen))
+	}
+	ids := make([]uuid.UUID, 0, len(parts))
+	for _, part := range parts {
+		id, err := uuid.Parse(strings.TrimSpace(part))
+		if err != nil {
+			return nil, fiber.NewError(400, name+" must be a comma-separated list of UUIDs")
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// queryMovementTypes reads the comma-separated movement_type filter.
+func queryMovementTypes(c *fiber.Ctx) ([]string, error) {
+	raw := strings.TrimSpace(c.Query("movement_type"))
+	if raw == "" {
+		return nil, nil
+	}
+	var types []string
+	for _, part := range strings.Split(raw, ",") {
+		name := strings.TrimSpace(part)
+		if _, ok := movementTypeRows[name]; !ok {
+			return nil, fiber.NewError(400, "movement_type must be a comma-separated list of intake, transfer, usage, waste, or adjust")
+		}
+		types = append(types, name)
+	}
+	return types, nil
 }
 
 func querySearch(c *fiber.Ctx) (string, error) {

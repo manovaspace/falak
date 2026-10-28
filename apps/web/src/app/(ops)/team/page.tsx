@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import TeamPage from "../../../components/TeamPage";
 import { useCurrentUser } from "../../../lib/auth";
+import { transactionHref } from "../../../lib/operations";
 import { useStore } from "../../../lib/store";
 
 export default function TeamRoute() {
@@ -16,7 +17,7 @@ export default function TeamRoute() {
       store={store}
       update={update}
       user={activeUser}
-      onOpenTransaction={(id) => router.push(`/activity?transaction=${id}`)}
+      onOpenTransaction={(id) => router.push(transactionHref(id))}
     />
   );
 }

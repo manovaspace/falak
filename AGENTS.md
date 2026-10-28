@@ -59,9 +59,14 @@ Orbit Auth owns authentication and signs access tokens. Fryto stores Orbit subje
 
 | Role | Permissions |
 | --- | --- |
-| Admin | User/role assignment, catalog management, inventory workflows, receipts and exports |
-| Manager | Routine inventory workflows, receipts and exports |
-| Staff | Permitted inventory workflows only |
+| Developer | Everything, including assigning Admin and Developer roles |
+| Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, receipts and exports |
+| Supervisor | Inventory workflows, adjustments and all movements. No receipts or user management |
+| Staff | Permitted inventory workflows on own movements. No receipts or user management |
+
+The source of truth is `apps/api/internal/modules/identity/permissions.go`. The
+database check constraint in migration 00009 must match it. Dev accounts and
+seed data are described in `apps/api/docs/dev-data.md`.
 
 The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Fryto role can see only the pending-access screen.
 

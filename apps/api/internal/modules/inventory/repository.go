@@ -35,13 +35,38 @@ type BalanceFilters struct {
 	LocationID *uuid.UUID
 	Status     string
 }
+
+// MovementFilters narrows the audit ledger. Every dimension is optional and
+// combines with AND; list dimensions (items, types) match any listed value.
 type MovementFilters struct {
-	Q            string
-	ItemID       *uuid.UUID
-	MovementType string
-	From         *time.Time
-	To           *time.Time
-	OperatorID   string
+	Q string
+	// ItemID is kept for single-item callers; it is merged into ItemIDs.
+	ItemID  *uuid.UUID
+	ItemIDs []uuid.UUID
+	// CategoryID matches the category and all of its descendants.
+	CategoryID *uuid.UUID
+	// LocationID matches movements leaving or entering the location, so a
+	// transfer appears for both its source and its destination.
+	LocationID *uuid.UUID
+	// MovementType is kept for single-type callers; it is merged into MovementTypes.
+	MovementType  string
+	MovementTypes []string
+	ReasonCode    string
+	From          *time.Time
+	To            *time.Time
+	OperatorID    string
+	// Oldest lists the ledger oldest first; the default is newest first.
+	Oldest bool
+}
+
+// movementTypeRows maps the audit operation vocabulary to ledger row types.
+// A transfer is audited by its outgoing row only.
+var movementTypeRows = map[string][]string{
+	"intake":   {"INBOUND"},
+	"transfer": {"TRANSFER_OUT"},
+	"usage":    {"OUTBOUND", "CONSUME"},
+	"waste":    {"WASTE"},
+	"adjust":   {"ADJUSTMENT"},
 }
 
 // MovementOperation is one displayed audit operation. Transfers retain their
@@ -312,14 +337,18 @@ func (s *Store) getInventoryBalancesPage(ctx context.Context, page pagination.Pa
 const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 		WHERE sm.movement_type <> 'TRANSFER_IN'
 		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1)
-		AND ($2::uuid IS NULL OR sm.item_id=$2)
-		AND ($3::text = '' OR ($3='intake' AND sm.movement_type='INBOUND')
-		OR ($3='transfer' AND sm.movement_type='TRANSFER_OUT')
-		OR ($3='usage' AND sm.movement_type IN ('OUTBOUND','CONSUME'))
-		OR ($3='waste' AND sm.movement_type='WASTE')
-		OR ($3='adjust' AND sm.movement_type='ADJUSTMENT'))
+		AND ($2::uuid[] IS NULL OR sm.item_id = ANY($2::uuid[]))
+		AND ($3::text[] IS NULL OR sm.movement_type = ANY($3::text[]))
 		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
-		AND ($6::text = '' OR sm.operator_id=$6)`
+		AND ($6::text = '' OR sm.operator_id=$6)
+		AND ($7::uuid IS NULL OR i.category_id IN (
+		       SELECT c.id FROM categories c JOIN categories root ON root.id=$7 WHERE c.path <@ root.path))
+		AND ($8::uuid IS NULL OR sm.location_id=$8 OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		       SELECT 1 FROM stock_movements incoming
+		       WHERE incoming.movement_type='TRANSFER_IN' AND incoming.location_id=$8 AND incoming.item_id=sm.item_id
+		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
+		AND ($9::text = '' OR sm.reason_code=$9)`
 
 // The scalar destination lookup keeps a transfer as one logical operation and
 // resolves its paired incoming row independently of filters and page bounds.
@@ -334,10 +363,47 @@ const movementSelection = `
 		         ORDER BY incoming.created_at,incoming.id LIMIT 1
 		       ) END AS to_location_id`
 
-const movementOrder = ` ORDER BY sm.created_at DESC, sm.id DESC`
+const (
+	movementOrder       = ` ORDER BY sm.created_at DESC, sm.id DESC`
+	movementOrderOldest = ` ORDER BY sm.created_at ASC, sm.id ASC`
+)
 
+// movementFilterArgs binds the nine positional parameters of movementSource.
+// Empty lists bind as NULL so the SQL can skip the dimension.
 func movementFilterArgs(filter MovementFilters) []any {
-	return []any{searchPattern(filter.Q), filter.ItemID, filter.MovementType, filter.From, filter.To, filter.OperatorID}
+	var itemIDs []string
+	seen := map[uuid.UUID]bool{}
+	ids := filter.ItemIDs
+	if filter.ItemID != nil {
+		ids = append(append([]uuid.UUID{}, ids...), *filter.ItemID)
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			itemIDs = append(itemIDs, id.String())
+		}
+	}
+	var rowTypes []string
+	types := filter.MovementTypes
+	if filter.MovementType != "" {
+		types = append(append([]string{}, types...), filter.MovementType)
+	}
+	for _, name := range types {
+		rowTypes = append(rowTypes, movementTypeRows[name]...)
+	}
+	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode}
+}
+
+// nilIfEmpty binds a list filter: NULL when the dimension is unused, the list
+// (possibly empty, matching nothing) when it was requested.
+func nilIfEmpty(values []string, requested bool) any {
+	if !requested {
+		return nil
+	}
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
@@ -354,7 +420,11 @@ func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
 }
 
 func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (pagination.Result[MovementOperation], error) {
-	rows, total, err := s.pageRows(ctx, page, movementSelection, movementSource, movementOrder, movementFilterArgs(filter)...)
+	order := movementOrder
+	if filter.Oldest {
+		order = movementOrderOldest
+	}
+	rows, total, err := s.pageRows(ctx, page, movementSelection, movementSource, order, movementFilterArgs(filter)...)
 	if err != nil {
 		return pagination.Result[MovementOperation]{}, err
 	}
@@ -367,8 +437,9 @@ func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter
 
 func (s *Store) GetRecentMovements(ctx context.Context, limit int) ([]MovementOperation, error) {
 	page := pagination.Params{Page: 1, PageSize: limit}
-	query := movementSelection + movementSource + movementOrder + ` LIMIT $6 OFFSET $7`
-	args := append(movementFilterArgs(MovementFilters{}), page.PageSize, page.Offset())
+	args := movementFilterArgs(MovementFilters{})
+	query := movementSelection + movementSource + movementOrder + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -537,4 +608,96 @@ func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// MovementSummaryBucket counts the operations that started in one time bucket.
+// An operation is a whole workflow (a batch), so a receipt of five items counts
+// once. Adjustments are included; callers decide whether to chart them.
+type MovementSummaryBucket struct {
+	Start    time.Time `json:"start"`
+	Intake   int       `json:"intake"`
+	Transfer int       `json:"transfer"`
+	Usage    int       `json:"usage"`
+	Waste    int       `json:"waste"`
+	Adjust   int       `json:"adjust"`
+}
+
+type MovementSummary struct {
+	Interval string                  `json:"interval"`
+	Timezone string                  `json:"timezone"`
+	Buckets  []MovementSummaryBucket `json:"buckets"`
+}
+
+type MovementSummaryFilters struct {
+	From       time.Time
+	To         time.Time
+	Interval   string
+	Timezone   string
+	OperatorID string
+}
+
+const (
+	summaryIntervalDay   = "day"
+	summaryIntervalHours = "3h"
+)
+
+// GetMovementSummary counts operations per kind and bucket entirely in the
+// database, so reports stay correct however long the ledger grows. Buckets are
+// cut on the wall clock of the requested timezone; empty buckets are omitted.
+func (s *Store) GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH ops AS (
+			SELECT COALESCE(sm.batch_id, sm.id) AS op_id,
+			       CASE sm.movement_type
+			         WHEN 'INBOUND' THEN 'intake'
+			         WHEN 'TRANSFER_OUT' THEN 'transfer'
+			         WHEN 'OUTBOUND' THEN 'usage'
+			         WHEN 'CONSUME' THEN 'usage'
+			         WHEN 'WASTE' THEN 'waste'
+			         WHEN 'ADJUSTMENT' THEN 'adjust'
+			       END AS kind,
+			       sm.created_at AT TIME ZONE $3::text AS local_at
+			FROM stock_movements sm
+			WHERE sm.created_at >= $1 AND sm.created_at < $2
+			  AND ($4::text = '' OR sm.operator_id = $4)
+		)
+		SELECT (CASE WHEN $5::text = 'day' THEN date_trunc('day', local_at)
+		             ELSE date_trunc('day', local_at) + floor(extract(hour FROM local_at) / 3) * interval '3 hours'
+		        END) AT TIME ZONE $3::text AS bucket_start,
+		       kind, COUNT(DISTINCT op_id)
+		FROM ops WHERE kind IS NOT NULL
+		GROUP BY 1, 2 ORDER BY 1`,
+		filter.From, filter.To, filter.Timezone, filter.OperatorID, filter.Interval)
+	if err != nil {
+		return MovementSummary{}, err
+	}
+	defer rows.Close()
+	summary := MovementSummary{Interval: filter.Interval, Timezone: filter.Timezone, Buckets: []MovementSummaryBucket{}}
+	for rows.Next() {
+		var start time.Time
+		var kind string
+		var count int
+		if err := rows.Scan(&start, &kind, &count); err != nil {
+			return MovementSummary{}, err
+		}
+		last := len(summary.Buckets) - 1
+		if last < 0 || !summary.Buckets[last].Start.Equal(start) {
+			summary.Buckets = append(summary.Buckets, MovementSummaryBucket{Start: start})
+			last++
+		}
+		bucket := &summary.Buckets[last]
+		switch kind {
+		case "intake":
+			bucket.Intake = count
+		case "transfer":
+			bucket.Transfer = count
+		case "usage":
+			bucket.Usage = count
+		case "waste":
+			bucket.Waste = count
+		case "adjust":
+			bucket.Adjust = count
+		}
+	}
+	return summary, rows.Err()
 }

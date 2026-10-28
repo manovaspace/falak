@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
   dropUnknownItemIds,
   parseActivityQuery,
   serializeActivityQuery,
 } from "./activity-filter-url";
-import { ALL_FILTER_VALUE, defaultActivityFilter } from "./store";
+import { defaultActivityFilter } from "./store";
 
 const defaultQuery: ActivityQuery = {
   filter: { ...defaultActivityFilter, itemIds: [] },
@@ -25,8 +26,10 @@ describe("activity filter URL", () => {
   it("round-trips a query with every field set", () => {
     const query: ActivityQuery = {
       filter: {
-        type: "waste",
+        types: ["waste", "consume"],
         categoryId: "cat-1",
+        locationId: "loc-3",
+        reasonId: "spoiled",
         itemIds: ["item-a", "item-b"],
         userId: "user-9",
       },
@@ -43,7 +46,7 @@ describe("activity filter URL", () => {
   it("omits params that equal defaults", () => {
     const serialized = serializeActivityQuery({
       ...defaultQuery,
-      filter: { ...defaultQuery.filter, type: "receive" },
+      filter: { ...defaultQuery.filter, types: ["receive"] },
     });
     assert.equal(serialized, "type=receive");
   });
@@ -53,9 +56,23 @@ describe("activity filter URL", () => {
     assert.deepEqual(parsed.filter.itemIds, ["a", "b"]);
   });
 
-  it("falls back to all for unknown types", () => {
-    const parsed = parseActivityQuery(new URLSearchParams("type=bogus"));
-    assert.equal(parsed.filter.type, ALL_FILTER_VALUE);
+  it("drops unknown and repeated types", () => {
+    const parsed = parseActivityQuery(
+      new URLSearchParams("type=bogus,waste,waste,adjust"),
+    );
+    assert.deepEqual(parsed.filter.types, ["waste", "adjust"]);
+    assert.deepEqual(
+      parseActivityQuery(new URLSearchParams("type=bogus")).filter.types,
+      [],
+    );
+  });
+
+  it("round-trips the all-time range and ignores dates alongside it", () => {
+    const parsed = parseActivityQuery(
+      new URLSearchParams("range=all&from=2026-10-20&to=2026-10-21"),
+    );
+    assert.deepEqual(parsed.dateRange, { from: "", all: true });
+    assert.equal(serializeActivityQuery(parsed), "range=all");
   });
 
   it("ignores malformed dates", () => {
@@ -98,5 +115,36 @@ describe("activity filter URL", () => {
   it("dropUnknownItemIds keeps only ids present in items, preserving order", () => {
     const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
     assert.deepEqual(dropUnknownItemIds(["c", "x", "a"], items), ["c", "a"]);
+  });
+
+  it("lists every key the serializer can write so the route can clear them", () => {
+    const everything: ActivityQuery = {
+      filter: {
+        ...defaultActivityFilter,
+        types: ["waste"],
+        categoryId: "c1",
+        itemIds: ["i1"],
+        userId: "u1",
+        locationId: "l1",
+        reasonId: "spoiled",
+      },
+      dateRange: { from: "2026-10-01", to: "2026-10-02" },
+    };
+    const written = [
+      ...new URLSearchParams(serializeActivityQuery(everything)).keys(),
+      ...new URLSearchParams(
+        serializeActivityQuery({
+          ...defaultQuery,
+          dateRange: { all: true, from: "" },
+        }),
+      ).keys(),
+    ];
+    for (const key of written) {
+      assert.ok(
+        (ACTIVITY_QUERY_KEYS as readonly string[]).includes(key),
+        `${key} is missing from ACTIVITY_QUERY_KEYS`,
+      );
+    }
+    assert.equal(new Set(written).size, ACTIVITY_QUERY_KEYS.length);
   });
 });
