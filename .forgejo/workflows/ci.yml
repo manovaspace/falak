@@ -15,9 +15,30 @@ jobs:
     runs-on: vps
     steps:
       - name: Lint, typecheck, build
+        env:
+          REPO: /home/opmc/Dev/Manova/clients/fryto/ops
+          SHA: ${{ forgejo.sha }}
+          RUN_ID: ${{ forgejo.run_id }}
+          # Runs inside the helper container as the host owner of REPO.
+          HOST_CI: |
+            set -euo pipefail
+            /home/opmc/Dev/Manova/orbit/orbit-infra/scripts/ci-host-ts.sh "$REPO" "$SHA" "$RUN_ID"
         run: |
           set -euo pipefail
-          runuser -u opmc -- \
-            /home/opmc/Dev/Manova/orbit/orbit-infra/scripts/ci-host-ts.sh \
-            /home/opmc/Dev/Manova/clients/fryto/ops \
-            "${{ forgejo.sha }}" "${{ forgejo.run_id }}"
+          # The runner is a container without runuser, the opmc user, bun or SSH
+          # keys. Run the host CI in a helper container with the host paths
+          # mounted, as the handbook and dev-portal jobs do.
+          export RUN_AS="$(stat -c '%u:%g' "$REPO")"
+          docker run --rm \
+            -v /home/opmc:/home/opmc \
+            -v /mnt/HC_Volume_106461512/opmc-data/bun:/mnt/HC_Volume_106461512/opmc-data/bun \
+            -v /home/opmc/.ssh:/home/opmc/.ssh:ro \
+            -e HOME=/home/opmc -e XDG_CACHE_HOME=/tmp/xdg \
+            -e GIT_SSH_COMMAND='ssh -i /home/opmc/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/home/opmc/.ssh/known_hosts' \
+            -e RUN_AS -e REPO -e SHA -e RUN_ID -e HOST_CI \
+            node:24-bookworm bash -euo pipefail -c '
+              # ssh needs a passwd entry for the uid it runs as.
+              IFS=: read -r uid gid <<<"$RUN_AS"
+              echo "opmc:x:$uid:$gid::/home/opmc:/bin/bash" >> /etc/passwd
+              exec setpriv --reuid="$uid" --regid="$gid" --clear-groups bash -c "$HOST_CI"
+            '
