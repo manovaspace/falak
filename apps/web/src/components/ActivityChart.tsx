@@ -35,7 +35,7 @@ export default function ActivityChart({
         <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
       </div>
       {maxTotal === 0 ? (
-        <EmptyState icon="history" title={t("noPeriodActivity")} />
+        <EmptyState title={t("noPeriodActivity")} />
       ) : (
         <>
           <p className="chart-hint">{t("chartHint")}</p>

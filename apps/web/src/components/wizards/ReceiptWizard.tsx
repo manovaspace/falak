@@ -145,7 +145,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
     if (file.size > MAX_FILE_BYTES) {
       setErrorMessage(
         locale === "fa"
-          ? "حجم فایل بیشتر از ۱۰ مگابایت است."
+          ? "فایل از ۱۰ مگابایت بزرگتره؛ یه فایل کوچیکتر بفرستین."
           : "File size exceeds 10MB limit.",
       );
       return;
@@ -154,7 +154,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
     if (!ACCEPTED_TYPES.includes(file.type)) {
       setErrorMessage(
         locale === "fa"
-          ? "فقط تصویر JPEG یا PNG و فایل PDF پذیرفته می‌شود."
+          ? "فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه."
           : "Only JPEG, PNG or PDF files are accepted.",
       );
       return;

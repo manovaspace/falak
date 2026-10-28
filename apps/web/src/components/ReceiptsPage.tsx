@@ -163,8 +163,16 @@ export default function ReceiptsPage({
     isEmpty: !loading && filteredReceipts.length === 0,
     hasActiveFilters: selectedCategory !== "all" || searchQuery !== "",
     loadErrorMessage:
-      locale === "fa" ? "خطا در بارگذاری اطلاعات" : "Error loading data",
+      locale === "fa"
+        ? "اطلاعات نیومد! یه دفه دیگه امتحان کنین."
+        : "Error loading data",
     emptyMessage: t("noReceiptsFound"),
+    emptyContent: (
+      <span className="flex flex-col items-center gap-1 py-2">
+        <span>{t("noReceiptsFound")}</span>
+        <span className="text-sm">{t("noReceiptsHint")}</span>
+      </span>
+    ),
     emptyFilteredMessage: t("noReceiptsFound"),
     clearFiltersLabel: t("clearAllFilters"),
     onClearFilters: () => {

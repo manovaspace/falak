@@ -247,7 +247,7 @@ export function ItemDetailPage({
             ))}
           </div>
         ) : (
-          <EmptyState icon="history" title={t("noActivity")} />
+          <EmptyState title={t("noActivity")} />
         )}
       </section>
     </div>
@@ -307,7 +307,10 @@ export function LocationDetailPage({
           })}
         </div>
       ) : (
-        <EmptyState icon="box" title={t("noStockInLocation")} />
+        <EmptyState
+          title={t("noStockInLocation")}
+          description={t("noStockInLocationHint")}
+        />
       )}
     </div>
   );
@@ -342,7 +345,7 @@ export default function InventoryPage({
     if (!item) {
       return (
         <div className="page p-6">
-          <EmptyState icon="box" title={t("noResults")} />
+          <EmptyState title={t("itemNotFound")} />
         </div>
       );
     }
@@ -356,7 +359,7 @@ export default function InventoryPage({
     if (!location) {
       return (
         <div className="page p-6">
-          <EmptyState icon="location" title={t("noResults")} />
+          <EmptyState title={t("locationNotFound")} />
         </div>
       );
     }

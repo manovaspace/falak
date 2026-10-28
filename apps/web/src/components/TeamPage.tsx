@@ -197,7 +197,7 @@ export function UserDetailPanel({
               />
             ))
           ) : (
-            <EmptyState icon="history" title={t("noUserChanges")} />
+            <EmptyState title={t("noUserChanges")} />
           )}
         </div>
       </section>

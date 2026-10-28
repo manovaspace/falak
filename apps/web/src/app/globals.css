@@ -1394,12 +1394,6 @@ html[dir="rtl"] .management-row--action > svg {
   color: var(--muted-foreground);
 }
 
-.empty-state svg {
-  width: 2rem;
-  height: 2rem;
-  color: var(--faint);
-}
-
 .filter-row {
   display: flex;
   flex-wrap: nowrap;
