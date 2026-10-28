@@ -34,6 +34,9 @@ type BalanceFilters struct {
 	ItemID     *uuid.UUID
 	LocationID *uuid.UUID
 	Status     string
+	// WithMovements keeps only item-location pairs that have ledger rows.
+	// Other pairs have no stock, so clients can treat their absence as zero.
+	WithMovements bool
 }
 
 // MovementFilters narrows the audit ledger. Every dimension is optional and
@@ -107,6 +110,7 @@ const inventoryBalancesCTE = `WITH balances AS (
 	WHERE i.is_active AND l.is_active
 	  AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
 	  AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)
+	  AND ($4::boolean = false OR EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id=i.id AND m.location_id=l.id))
 	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
 	         i.min_threshold, i.warn_threshold, i.target_stock,
 	         ils.min_threshold, ils.warn_threshold, ils.target_stock
@@ -223,12 +227,12 @@ func (s *Store) GetInventoryBalances(ctx context.Context, page pagination.Params
 	if filter.Status == "" {
 		return s.getInventoryBalancesPage(ctx, page, filter)
 	}
-	const severity = `($4::text = '' OR
-		($4 = 'critical' AND ` + criticalStockPredicate + `) OR
-		($4 = 'approaching' AND ` + approachingStockPredicate + `) OR
-		($4 = 'ok' AND current_stock > min_threshold AND (warn_threshold IS NULL OR current_stock > warn_threshold)) OR
-		($4 = 'alert' AND (` + criticalStockPredicate + ` OR ` + approachingStockPredicate + `)))`
-	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.Status}
+	const severity = `($5::text = '' OR
+		($5 = 'critical' AND ` + criticalStockPredicate + `) OR
+		($5 = 'approaching' AND ` + approachingStockPredicate + `) OR
+		($5 = 'ok' AND current_stock > min_threshold AND (warn_threshold IS NULL OR current_stock > warn_threshold)) OR
+		($5 = 'alert' AND (` + criticalStockPredicate + ` OR ` + approachingStockPredicate + `)))`
+	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements, filter.Status}
 	var total int
 	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT COUNT(*) FROM balances WHERE `+severity, args...).Scan(&total); err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
@@ -236,7 +240,7 @@ func (s *Store) GetInventoryBalances(ctx context.Context, page pagination.Params
 	query := inventoryBalancesCTE + ` SELECT item_id, location_id, item_name_fa, item_name_en, unit,
 		min_threshold, warn_threshold, target_stock, current_stock, stock_status, last_movement_at
 		FROM balances WHERE ` + severity + `
-		ORDER BY sku, path, item_id, location_id LIMIT $5 OFFSET $6`
+		ORDER BY sku, path, item_id, location_id LIMIT $6 OFFSET $7`
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -272,7 +276,7 @@ func (s *Store) GetDashboardSummary(ctx context.Context, recentLimit int) (Dashb
 	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
 		COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
 		COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
-		FROM balances`, "", nil, nil).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
+		FROM balances`, "", nil, nil, false).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
 		return DashboardSummary{}, err
 	}
 	recent, err := s.GetRecentMovements(ctx, recentLimit)
@@ -286,14 +290,15 @@ func (s *Store) GetDashboardSummary(ctx context.Context, recentLimit int) (Dashb
 func (s *Store) getInventoryBalancesPage(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error) {
 	const pairs = ` FROM items i CROSS JOIN locations l WHERE i.is_active AND l.is_active
 		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
-		AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)`
-	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID}
+		AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)
+		AND ($4::boolean = false OR EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id=i.id AND m.location_id=l.id))`
+	args := []any{searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements}
 	var total int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+pairs, args...).Scan(&total); err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
 	}
 	query := `WITH selected_pairs AS (SELECT i.id AS item_id,l.id AS location_id` + pairs + `
-		ORDER BY i.sku,l.path,i.id,l.id LIMIT $4 OFFSET $5)
+		ORDER BY i.sku,l.path,i.id,l.id LIMIT $5 OFFSET $6)
 		SELECT i.id, l.id, i.name_fa, i.name_en, i.unit,
 		       COALESCE(ils.min_threshold, i.min_threshold),
 		       COALESCE(ils.warn_threshold, i.warn_threshold),

@@ -30,6 +30,14 @@
           "type": "string"
         }
       },
+      "HasMovements": {
+        "description": "When true, return only item-location pairs that have ledger rows. Other pairs have zero stock, so clients may treat them as absent.",
+        "in": "query",
+        "name": "has_movements",
+        "schema": {
+          "type": "boolean"
+        }
+      },
       "IsActive": {
         "description": "Filter by active state.",
         "in": "query",
@@ -2088,6 +2096,9 @@
           },
           {
             "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/HasMovements"
           },
           {
             "description": "Filter balances using the same severity rules as inventory alerts.",
