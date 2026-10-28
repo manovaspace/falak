@@ -31,6 +31,24 @@ export type InventoryBalancePage = PageBase & {
     items: Array<InventoryBalance>;
 };
 
+export type MovementSummary = {
+    interval: 'day' | '3h';
+    timezone: string;
+    buckets: Array<MovementSummaryBucket>;
+};
+
+export type MovementSummaryBucket = {
+    /**
+     * Instant the bucket begins.
+     */
+    start: string;
+    intake: number;
+    transfer: number;
+    usage: number;
+    waste: number;
+    adjust: number;
+};
+
 export type MovementPage = PageBase & {
     items: Array<StockMovement>;
 };
@@ -1298,6 +1316,52 @@ export type ListMovementsResponses = {
 };
 
 export type ListMovementsResponse = ListMovementsResponses[keyof ListMovementsResponses];
+
+export type GetMovementSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        /**
+         * Bucket width; defaults to day.
+         */
+        interval?: 'day' | '3h';
+        /**
+         * IANA timezone the buckets are cut in; defaults to Asia/Tehran.
+         */
+        timezone?: string;
+        /**
+         * Filter by operator subject ID.
+         */
+        operator_id?: string;
+    };
+    url: '/api/v1/movements/summary';
+};
+
+export type GetMovementSummaryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMovementSummaryError = GetMovementSummaryErrors[keyof GetMovementSummaryErrors];
+
+export type GetMovementSummaryResponses = {
+    /**
+     * Operation counts per bucket.
+     */
+    200: MovementSummary;
+};
+
+export type GetMovementSummaryResponse = GetMovementSummaryResponses[keyof GetMovementSummaryResponses];
 
 export type GetDashboardSummaryData = {
     body?: never;

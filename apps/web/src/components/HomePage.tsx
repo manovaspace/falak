@@ -1,13 +1,9 @@
 "use client";
 
+import { useTodayCounts } from "../lib/data/reports";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
-import {
-  type ActionType,
-  type Store,
-  todayTransactionCounts,
-  type User,
-} from "../lib/store";
+import type { ActionType, Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 
@@ -33,7 +29,7 @@ export default function HomePage({
   onOpenTransaction,
 }: HomePageProps) {
   const { t, locale } = useI18n();
-  const todayCounts = todayTransactionCounts(store);
+  const { counts: todayCounts } = useTodayCounts();
   const operations: Exclude<ActionType, "adjust">[] = [
     "receive",
     "transfer",

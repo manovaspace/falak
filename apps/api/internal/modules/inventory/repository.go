@@ -609,3 +609,95 @@ func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
 	}
 	return nil
 }
+
+// MovementSummaryBucket counts the operations that started in one time bucket.
+// An operation is a whole workflow (a batch), so a receipt of five items counts
+// once. Adjustments are included; callers decide whether to chart them.
+type MovementSummaryBucket struct {
+	Start    time.Time `json:"start"`
+	Intake   int       `json:"intake"`
+	Transfer int       `json:"transfer"`
+	Usage    int       `json:"usage"`
+	Waste    int       `json:"waste"`
+	Adjust   int       `json:"adjust"`
+}
+
+type MovementSummary struct {
+	Interval string                  `json:"interval"`
+	Timezone string                  `json:"timezone"`
+	Buckets  []MovementSummaryBucket `json:"buckets"`
+}
+
+type MovementSummaryFilters struct {
+	From       time.Time
+	To         time.Time
+	Interval   string
+	Timezone   string
+	OperatorID string
+}
+
+const (
+	summaryIntervalDay   = "day"
+	summaryIntervalHours = "3h"
+)
+
+// GetMovementSummary counts operations per kind and bucket entirely in the
+// database, so reports stay correct however long the ledger grows. Buckets are
+// cut on the wall clock of the requested timezone; empty buckets are omitted.
+func (s *Store) GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH ops AS (
+			SELECT COALESCE(sm.batch_id, sm.id) AS op_id,
+			       CASE sm.movement_type
+			         WHEN 'INBOUND' THEN 'intake'
+			         WHEN 'TRANSFER_OUT' THEN 'transfer'
+			         WHEN 'OUTBOUND' THEN 'usage'
+			         WHEN 'CONSUME' THEN 'usage'
+			         WHEN 'WASTE' THEN 'waste'
+			         WHEN 'ADJUSTMENT' THEN 'adjust'
+			       END AS kind,
+			       sm.created_at AT TIME ZONE $3::text AS local_at
+			FROM stock_movements sm
+			WHERE sm.created_at >= $1 AND sm.created_at < $2
+			  AND ($4::text = '' OR sm.operator_id = $4)
+		)
+		SELECT (CASE WHEN $5::text = 'day' THEN date_trunc('day', local_at)
+		             ELSE date_trunc('day', local_at) + floor(extract(hour FROM local_at) / 3) * interval '3 hours'
+		        END) AT TIME ZONE $3::text AS bucket_start,
+		       kind, COUNT(DISTINCT op_id)
+		FROM ops WHERE kind IS NOT NULL
+		GROUP BY 1, 2 ORDER BY 1`,
+		filter.From, filter.To, filter.Timezone, filter.OperatorID, filter.Interval)
+	if err != nil {
+		return MovementSummary{}, err
+	}
+	defer rows.Close()
+	summary := MovementSummary{Interval: filter.Interval, Timezone: filter.Timezone, Buckets: []MovementSummaryBucket{}}
+	for rows.Next() {
+		var start time.Time
+		var kind string
+		var count int
+		if err := rows.Scan(&start, &kind, &count); err != nil {
+			return MovementSummary{}, err
+		}
+		last := len(summary.Buckets) - 1
+		if last < 0 || !summary.Buckets[last].Start.Equal(start) {
+			summary.Buckets = append(summary.Buckets, MovementSummaryBucket{Start: start})
+			last++
+		}
+		bucket := &summary.Buckets[last]
+		switch kind {
+		case "intake":
+			bucket.Intake = count
+		case "transfer":
+			bucket.Transfer = count
+		case "usage":
+			bucket.Usage = count
+		case "waste":
+			bucket.Waste = count
+		case "adjust":
+			bucket.Adjust = count
+		}
+	}
+	return summary, rows.Err()
+}

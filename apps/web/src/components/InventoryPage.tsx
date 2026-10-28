@@ -16,6 +16,7 @@ import {
   TabsTrigger,
 } from "@manovaspace/ui";
 import { useState } from "react";
+import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
@@ -158,7 +159,11 @@ export function ItemDetailPage({
   const category = store.categories.find(
     (entry) => entry.id === item.categoryId,
   );
-  const movements = itemMovements(store, item.id).slice(
+  const { transactions } = useLedgerPage(
+    { item_ids: item.id },
+    RECENT_MOVEMENT_LIMIT,
+  );
+  const movements = itemMovements(transactions, item.id).slice(
     0,
     RECENT_MOVEMENT_LIMIT,
   );

@@ -1,12 +1,13 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { useState } from "react";
+import { countsByColumn, useMovementSummary } from "../lib/data/reports";
 import { useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import {
   type ActionCounts,
   chartedActions,
-  countActions,
   formatPeriodTitle,
   formatSubPeriodLabel,
   nextPeriod,
@@ -16,8 +17,8 @@ import {
   periodOf,
   previousPeriod,
   subPeriods,
+  sumCounts,
   totalOf,
-  transactionsIn,
 } from "../lib/period";
 import type { Store } from "../lib/store";
 import ActivityChart, { type ChartBucket } from "./ActivityChart";
@@ -38,7 +39,7 @@ export type ReportsPageProps = {
 };
 
 export default function ReportsPage({
-  store,
+  store: _store,
   onBack: _onBack,
 }: ReportsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
@@ -49,19 +50,22 @@ export default function ReportsPage({
 
   const selected = periodOf(new Date(period.anchor), period.mode, locale);
   const canGoNext = selected.end.getTime() <= Date.now();
-  const inPeriod = transactionsIn(store.transactions, selected);
+  const columns = subPeriods(selected, period.mode);
+  const summary = useMovementSummary(
+    selected,
+    period.mode === "day" ? "3h" : "day",
+  );
+  const columnCounts = countsByColumn(summary.data, columns);
 
   const selectPeriod = (next: Period) =>
     setPeriod({ mode: period.mode, anchor: next.start.getTime() });
 
-  const chartBuckets: ChartBucket[] = subPeriods(selected, period.mode).map(
-    (bucket) => ({
-      label: formatSubPeriodLabel(bucket, period.mode, locale),
-      counts: countActions(transactionsIn(inPeriod, bucket)),
-    }),
-  );
+  const chartBuckets: ChartBucket[] = columns.map((bucket, index) => ({
+    label: formatSubPeriodLabel(bucket, period.mode, locale),
+    counts: columnCounts[index] as ActionCounts,
+  }));
 
-  const totalCounts: ActionCounts = countActions(inPeriod);
+  const totalCounts: ActionCounts = sumCounts(columnCounts);
   const grandTotal = totalOf(totalCounts);
 
   return (
@@ -71,6 +75,18 @@ export default function ReportsPage({
           {localizeDigits(String(grandTotal))} {t("transactions")}
         </span>
       </div>
+
+      {summary.isError ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-sm"
+        >
+          <span>{t("reportLoadFailed")}</span>
+          <Button variant="outline" onClick={() => void summary.refetch()}>
+            {t("retry")}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="segmented-control">
         {periodModes.map((mode) => (
