@@ -16,12 +16,13 @@ apps/web/src/app/
 │       └── page.tsx               # Dedicated /login route (LoginPage + quick-login flags)
 └── (ops)/
     ├── layout.tsx                 # Persistent AppShell (NavRail, ShellHeader, AppVersionToast, Session Guard)
-    ├── page.tsx                   # / -> Dashboard / Action Grid (Home) + Inbound/Outbound Wizards
+    ├── page.tsx                   # / -> Dashboard / Action Grid (Home); wizards open via ?action=
     ├── inventory/
     │   ├── page.tsx               # /inventory -> Item & location balance browser (EntityBrowser)
     │   └── loading.tsx            # Skeleton table fallback
     ├── activity/
     │   ├── page.tsx               # /activity -> Audit ledger & movement history; filters stored in the URL
+    │   ├── [id]/page.tsx          # /activity/:id -> Single movement detail (TransactionPage)
     │   ├── items/page.tsx         # /activity/items -> Multi-select item picker with search
     │   └── loading.tsx            # Skeleton list fallback
     ├── catalog/

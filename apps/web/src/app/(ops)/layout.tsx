@@ -1,8 +1,8 @@
 "use client";
 
 import { AppVersionToast } from "@manovaspace/versioning";
-import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
 import { DialogProvider } from "../../components/Dialog";
 import PendingAccess from "../../components/PendingAccess";
@@ -16,6 +16,11 @@ import { useAuthState, useCurrentUser } from "../../lib/auth";
 import { signOut } from "../../lib/auth-client";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, useI18n } from "../../lib/i18n";
+import {
+  OPERATION_PARAM,
+  operationFromParam,
+  withOperationParam,
+} from "../../lib/operations";
 import { OperationsContext } from "../../lib/operations-context";
 import {
   type InventoryFilter,
@@ -36,10 +41,12 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     createReceipt,
   } = useStore();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { status: authStatus } = useAuthState();
   const user = useCurrentUser();
-  const [activeAction, setActiveAction] = useState<OperationAction | null>(
-    null,
+  const activeAction = operationFromParam(
+    searchParams.get(OPERATION_PARAM),
+    user?.role,
   );
 
   useEffect(() => {
@@ -80,20 +87,29 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleAction = useCallback(
     (action: OperationAction) => {
-      if (
-        user?.role === "staff" &&
-        (action === "adjust" || action === "receipt")
-      ) {
-        return;
-      }
-      setActiveAction(action);
+      if (operationFromParam(action, user?.role) !== action) return;
+      router.push(
+        withOperationParam(
+          pathname,
+          new URLSearchParams(searchParams.toString()),
+          action,
+        ),
+        { scroll: false },
+      );
     },
-    [user?.role],
+    [user?.role, pathname, searchParams, router],
   );
 
   const closeAction = useCallback(() => {
-    setActiveAction(null);
-  }, []);
+    router.replace(
+      withOperationParam(
+        pathname,
+        new URLSearchParams(searchParams.toString()),
+        null,
+      ),
+      { scroll: false },
+    );
+  }, [pathname, searchParams, router]);
 
   if (authStatus === "authenticated" && !user) {
     return <PendingAccess onLogout={handleLogout} />;
@@ -169,7 +185,9 @@ export default function OpsLayout({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
       <DialogProvider>
-        <OpsLayoutContent>{children}</OpsLayoutContent>
+        <Suspense fallback={null}>
+          <OpsLayoutContent>{children}</OpsLayoutContent>
+        </Suspense>
       </DialogProvider>
     </I18nProvider>
   );

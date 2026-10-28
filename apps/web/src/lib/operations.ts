@@ -38,3 +38,31 @@ export function operationsForRole(role: Role): OperationAction[] {
   }
   return ["receive", "transfer", "consume", "waste", "adjust", "receipt"];
 }
+
+export const OPERATION_PARAM = "action";
+
+export function transactionHref(id: string): string {
+  return `/activity/${encodeURIComponent(id)}`;
+}
+
+// Staff never get the adjust or receipt wizards, even when the URL asks for one.
+export function operationFromParam(
+  value: string | null,
+  role: Role | undefined,
+): OperationAction | null {
+  if (!value) return null;
+  const allowed = role ? operationsForRole(role) : [];
+  return allowed.find((action) => action === value) ?? null;
+}
+
+export function withOperationParam(
+  pathname: string,
+  params: URLSearchParams,
+  action: OperationAction | null,
+): string {
+  const next = new URLSearchParams(params.toString());
+  if (action) next.set(OPERATION_PARAM, action);
+  else next.delete(OPERATION_PARAM);
+  const qs = next.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
