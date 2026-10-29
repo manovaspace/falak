@@ -669,7 +669,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
           <SubmitError message={submitState.error} />
           {step === 0 ? (
             <Button className="button--wide" onClick={() => setStep(1)}>
-              {t("continue")}
+              {imageData ? t("continue") : t("continueWithoutImage")}
             </Button>
           ) : (
             <Button
