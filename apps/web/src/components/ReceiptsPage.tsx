@@ -28,6 +28,8 @@ import { type Locale, useI18n } from "../lib/i18n";
 import {
   formatReceiptDate as formatDate,
   formatReceiptDueDate,
+  matchesStatus,
+  type ReceiptFilterStatus,
 } from "../lib/receipt-payments";
 import {
   RECEIPT_CATEGORIES,
@@ -65,7 +67,20 @@ function formatFileSize(
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-type ReceiptSort = "newest" | "oldest" | "amountHigh" | "amountLow";
+type ReceiptSort =
+  | "newest"
+  | "oldest"
+  | "amountHigh"
+  | "amountLow"
+  | "remainingHigh"
+  | "dueSoon";
+
+/** Semantic status tones; one badge per row, overdue first. */
+const statusBadgeClass = {
+  success: "bg-status-success/15 text-status-success border-status-success/30",
+  warning: "bg-status-warning/15 text-status-warning border-status-warning/30",
+  muted: "bg-muted text-muted-foreground border-border",
+} as const;
 
 export type ReceiptsPageProps = {
   store: Store;
@@ -94,15 +109,52 @@ export default function ReceiptsPage({
   const permissions = usePermissions();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedStatus, setSelectedStatus] =
+    useState<ReceiptFilterStatus>("all");
   const [sort, setSort] = useState<ReceiptSort>("newest");
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
     null,
   );
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [quickPaymentId, setQuickPaymentId] = useState<string | null>(null);
   const [voidTarget, setVoidTarget] = useState<ReceiptPayment | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
+
+  // The row-level quick action opens the sheet without the detail dialog.
+  const quickPaymentReceipt = useMemo(
+    () => receipts.find((receipt) => receipt.id === quickPaymentId) ?? null,
+    [receipts, quickPaymentId],
+  );
+
+  const statusBadge = useCallback(
+    (receipt: Receipt) => {
+      if (receipt.isOverdue) {
+        return {
+          label: t("receiptStatusOverdue"),
+          className: statusBadgeClass.warning,
+        };
+      }
+      if (receipt.status === "paid") {
+        return {
+          label: t("receiptStatusPaid"),
+          className: statusBadgeClass.success,
+        };
+      }
+      if (receipt.status === "partial") {
+        return {
+          label: t("receiptStatusPartial"),
+          className: statusBadgeClass.warning,
+        };
+      }
+      return {
+        label: t("receiptStatusUnpaid"),
+        className: statusBadgeClass.muted,
+      };
+    },
+    [t],
+  );
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
   const selectedRow = useMemo(
@@ -127,6 +179,7 @@ export default function ReceiptsPage({
 
   const openReceipt = useCallback((receipt: Receipt) => {
     setSelectedReceiptId(receipt.id);
+    setQuickPaymentId(null);
     setPaymentOpen(false);
     setVoidTarget(null);
   }, []);
@@ -154,6 +207,9 @@ export default function ReceiptsPage({
   // Filtered receipts
   const filteredReceipts = useMemo(() => {
     const matches = receipts.filter((receipt) => {
+      if (!matchesStatus(receipt, selectedStatus)) {
+        return false;
+      }
       if (
         selectedCategory !== "all" &&
         receipt.categoryId !== selectedCategory
@@ -181,11 +237,26 @@ export default function ReceiptsPage({
           return b.amount - a.amount;
         case "amountLow":
           return a.amount - b.amount;
+        case "remainingHigh":
+          return b.remaining - a.remaining;
+        case "dueSoon":
+          // Receipts without a due date trail the dated ones.
+          if (a.dueOn && b.dueOn) return a.dueOn.localeCompare(b.dueOn);
+          if (a.dueOn) return -1;
+          if (b.dueOn) return 1;
+          return b.purchaseAt.localeCompare(a.purchaseAt);
         default:
           return b.purchaseAt.localeCompare(a.purchaseAt);
       }
     });
-  }, [receipts, selectedCategory, searchQuery, sort, uploaderName]);
+  }, [
+    receipts,
+    selectedCategory,
+    selectedStatus,
+    searchQuery,
+    sort,
+    uploaderName,
+  ]);
 
   // Loading rows are rendered by the table itself so they match its columns.
   const loading = status === "loading";
@@ -193,7 +264,10 @@ export default function ReceiptsPage({
     isLoading: false,
     isError: status === "error",
     isEmpty: !loading && filteredReceipts.length === 0,
-    hasActiveFilters: selectedCategory !== "all" || searchQuery !== "",
+    hasActiveFilters:
+      selectedCategory !== "all" ||
+      selectedStatus !== "all" ||
+      searchQuery !== "",
     loadErrorMessage:
       locale === "fa"
         ? "اطلاعات نیومد! یه دفه دیگه امتحان کنین."
@@ -210,6 +284,7 @@ export default function ReceiptsPage({
     onClearFilters: () => {
       setSearchQuery("");
       setSelectedCategory("all");
+      setSelectedStatus("all");
     },
   };
 
@@ -243,50 +318,89 @@ export default function ReceiptsPage({
     <div className="divide-y divide-border">
       {filteredReceipts.map((receipt) => {
         const cat = categoryMap.get(receipt.categoryId);
+        const badge = statusBadge(receipt);
         return (
-          <button
+          <div
             key={receipt.id}
-            type="button"
-            className="flex w-full items-center justify-between gap-3 p-3.5 text-start hover:bg-surface-sunken/60 transition-colors cursor-pointer"
-            onClick={() => openReceipt(receipt)}
+            className="flex items-center gap-2 p-3.5 hover:bg-surface-sunken/60 transition-colors"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="size-12 rounded-lg bg-muted border border-border overflow-hidden shrink-0 flex items-center justify-center">
-                <ReceiptFile
-                  receipt={receipt}
-                  alt={t("receiptDetails")}
-                  className="size-full object-cover"
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold truncate text-foreground m-0">
-                  {receipt.title || cat?.name[locale] || t("receiptAction")}
-                </p>
-                <div className="flex items-center gap-1.5 mt-1">
-                  <Badge
-                    variant="secondary"
-                    className="text-[10px] py-0 px-1.5"
-                  >
-                    {cat ? cat.name[locale] : t("receiptCategory")}
-                  </Badge>
-                  <span className="text-[10px] text-muted-foreground">
-                    {formatDate(receipt.purchaseAt, locale)}
-                  </span>
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 flex-col gap-1.5 text-start cursor-pointer"
+              onClick={() => openReceipt(receipt)}
+            >
+              <div className="flex w-full items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-12 rounded-lg bg-muted border border-border overflow-hidden shrink-0 flex items-center justify-center">
+                    <ReceiptFile
+                      receipt={receipt}
+                      alt={t("receiptDetails")}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold truncate text-foreground m-0">
+                      {receipt.title || cat?.name[locale] || t("receiptAction")}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] py-0 px-1.5"
+                      >
+                        {cat ? cat.name[locale] : t("receiptCategory")}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] py-0 px-1.5 font-semibold",
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </Badge>
+                      <span className="text-[10px] text-muted-foreground">
+                        {formatDate(receipt.purchaseAt, locale)}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 m-0 truncate">
+                      {t("uploadedBy")}: {uploaderName(receipt)}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5 m-0 truncate">
-                  {t("uploadedBy")}: {uploaderName(receipt)}
-                </p>
+                <div className="text-end shrink-0">
+                  <span className="text-xs font-bold tabular-nums text-primary block">
+                    <PriceValue amount={receipt.amount} locale={locale} />
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {t("toman")}
+                  </span>
+                  {receipt.remaining > 0 && (
+                    <span className="text-[10px] text-muted-foreground block tabular-nums">
+                      <PriceValue amount={receipt.remaining} locale={locale} />{" "}
+                      {t("receiptRemaining")}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="text-end shrink-0">
-              <span className="text-xs font-bold tabular-nums text-primary block">
-                <PriceValue amount={receipt.amount} locale={locale} />
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {t("toman")}
-              </span>
-            </div>
-          </button>
+              <ReceiptPaymentProgress
+                paid={receipt.paid}
+                total={receipt.amount}
+                locale={locale}
+              />
+            </button>
+            {canRecord && receipt.remaining > 0 && (
+              <IconButton
+                type="button"
+                icon="plus"
+                label={t("recordPayment")}
+                className="size-11 shrink-0 rounded-xl"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setQuickPaymentId(receipt.id);
+                }}
+              />
+            )}
+          </div>
         );
       })}
     </div>
@@ -329,26 +443,47 @@ export default function ReceiptsPage({
                   { value: "oldest", label: t("sortOldest") },
                   { value: "amountHigh", label: t("sortAmountHigh") },
                   { value: "amountLow", label: t("sortAmountLow") },
+                  { value: "remainingHigh", label: t("sortRemainingHigh") },
+                  { value: "dueSoon", label: t("sortDueSoon") },
                 ],
                 value: sort,
                 onChange: setSort,
               }}
               filter={{
-                activeCount: selectedCategory !== "all" ? 1 : 0,
-                onReset: () => setSelectedCategory("all"),
+                activeCount:
+                  (selectedCategory !== "all" ? 1 : 0) +
+                  (selectedStatus !== "all" ? 1 : 0),
+                onReset: () => {
+                  setSelectedCategory("all");
+                  setSelectedStatus("all");
+                },
                 children: (
-                  <FilterGroup
-                    label={t("receiptCategory")}
-                    options={[
-                      { value: "all", label: t("allCategories") },
-                      ...RECEIPT_CATEGORIES.map((cat: ReceiptCategory) => ({
-                        value: cat.id,
-                        label: cat.name[locale],
-                      })),
-                    ]}
-                    value={selectedCategory}
-                    onChange={setSelectedCategory}
-                  />
+                  <>
+                    <FilterGroup
+                      label={t("receiptCategory")}
+                      options={[
+                        { value: "all", label: t("allCategories") },
+                        ...RECEIPT_CATEGORIES.map((cat: ReceiptCategory) => ({
+                          value: cat.id,
+                          label: cat.name[locale],
+                        })),
+                      ]}
+                      value={selectedCategory}
+                      onChange={setSelectedCategory}
+                    />
+                    <FilterGroup<ReceiptFilterStatus>
+                      label={t("status")}
+                      options={[
+                        { value: "all", label: t("allStatuses") },
+                        { value: "unpaid", label: t("receiptStatusUnpaid") },
+                        { value: "partial", label: t("receiptStatusPartial") },
+                        { value: "paid", label: t("receiptStatusPaid") },
+                        { value: "overdue", label: t("receiptStatusOverdue") },
+                      ]}
+                      value={selectedStatus}
+                      onChange={setSelectedStatus}
+                    />
+                  </>
                 ),
               }}
             />
@@ -375,6 +510,7 @@ export default function ReceiptsPage({
             ) : null}
             {filteredReceipts.map((receipt) => {
               const cat = categoryMap.get(receipt.categoryId);
+              const badge = statusBadge(receipt);
               return (
                 <TableRow
                   key={receipt.id}
@@ -401,15 +537,46 @@ export default function ReceiptsPage({
                     )}
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    <Badge variant="secondary" className="text-[10px]">
-                      {cat ? cat.name[locale] : t("receiptCategory")}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="secondary" className="text-[10px]">
+                        {cat ? cat.name[locale] : t("receiptCategory")}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] py-0 px-1.5 font-semibold",
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </Badge>
+                    </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-end font-bold tabular-nums text-foreground">
-                    <PriceValue amount={receipt.amount} locale={locale} />{" "}
-                    <span className="text-[10px] font-normal text-muted-foreground">
-                      {t("toman")}
-                    </span>
+                    <div className="ms-auto flex w-52 max-w-full flex-col items-end gap-1">
+                      <div>
+                        <PriceValue amount={receipt.amount} locale={locale} />{" "}
+                        <span className="text-[10px] font-normal text-muted-foreground">
+                          {t("toman")}
+                        </span>
+                      </div>
+                      <div className="w-full font-normal">
+                        <ReceiptPaymentProgress
+                          paid={receipt.paid}
+                          total={receipt.amount}
+                          locale={locale}
+                        />
+                      </div>
+                      {receipt.remaining > 0 && (
+                        <span className="text-[10px] font-normal text-muted-foreground tabular-nums">
+                          <PriceValue
+                            amount={receipt.remaining}
+                            locale={locale}
+                          />{" "}
+                          {t("receiptRemaining")}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
                     {formatDate(receipt.purchaseAt, locale)}
@@ -680,6 +847,19 @@ export default function ReceiptsPage({
           onOpenChange={setPaymentOpen}
           onSubmit={async (input) => {
             await recordPayment(selectedReceipt.id, input);
+          }}
+        />
+      )}
+
+      {quickPaymentReceipt && (
+        <PaymentSheet
+          receipt={quickPaymentReceipt}
+          open
+          onOpenChange={(open) => {
+            if (!open) setQuickPaymentId(null);
+          }}
+          onSubmit={async (input) => {
+            await recordPayment(quickPaymentReceipt.id, input);
           }}
         />
       )}

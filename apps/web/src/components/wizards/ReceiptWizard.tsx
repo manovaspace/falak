@@ -111,6 +111,8 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
   );
   const [title, setTitle] = useState<string>("");
   const [purchaseDate, setPurchaseDate] = useState<string>(getTodayString());
+  const [paymentChoice, setPaymentChoice] = useState<"paid" | "later">("paid");
+  const [dueOn, setDueOn] = useState<string>("");
   const [file, setFile] = useState<File | null>(null);
   const submitState = useSubmitState();
   const [notes, setNotes] = useState<string>("");
@@ -192,6 +194,9 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
         title: title.trim() || undefined,
         categoryId,
         amount: parsedAmount,
+        // "Paid now" records the whole amount as the first ledger entry.
+        ...(paymentChoice === "paid" ? { paidAmount: parsedAmount } : {}),
+        ...(paymentChoice === "later" && dueOn ? { dueOn } : {}),
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
         file: file ?? undefined,
@@ -563,6 +568,58 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Payment choice: settled now, or later with an optional due date */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-foreground">
+                  {t("receiptPaid")}
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { value: "paid", label: t("receiptPaidNow") },
+                      { value: "later", label: t("receiptPayLater") },
+                    ] as const
+                  ).map((choice) => {
+                    const isSelected = paymentChoice === choice.value;
+                    return (
+                      <button
+                        key={choice.value}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setPaymentChoice(choice.value);
+                          if (choice.value === "paid") setDueOn("");
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                            : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {choice.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {paymentChoice === "later" && (
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <label
+                      htmlFor="wizard-receipt-due-date"
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      {t("receiptDueDate")}
+                    </label>
+                    <input
+                      id="wizard-receipt-due-date"
+                      type="date"
+                      value={dueOn}
+                      onChange={(e) => setDueOn(e.target.value)}
+                      className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Title with Quick Suggestions */}
