@@ -2,7 +2,7 @@
 
 import { Button, FieldMessage, Label } from "@manovaspace/ui";
 import { useState } from "react";
-import { describeError } from "../lib/errors";
+import { apiErrorKind } from "../lib/errors";
 import { useI18n } from "../lib/i18n";
 import { formatReceiptDate } from "../lib/receipt-payments";
 import type { ReceiptPayment } from "../lib/store";
@@ -18,6 +18,12 @@ export type VoidPaymentSheetProps = {
 };
 
 const MIN_REASON_LENGTH = 3;
+
+const voidErrorKeys = {
+  conflict: "voidConflict",
+  invalid: "voidInvalid",
+  failed: "voidFailed",
+} as const;
 
 /** Confirmation form for voiding one ledger entry; the reason is required. */
 export function VoidPaymentSheet({
@@ -42,7 +48,7 @@ export function VoidPaymentSheet({
       await onSubmit(trimmed);
       onClose();
     } catch (failure) {
-      setError(describeError(failure, t("voidPaymentFailed")));
+      setError(t(voidErrorKeys[apiErrorKind(failure)]));
     } finally {
       setPending(false);
     }

@@ -4,7 +4,7 @@ import { Button, cn, FieldMessage, Label } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/receipts";
 import { getTodayDateString } from "../lib/date-filter";
-import { describeError } from "../lib/errors";
+import { apiErrorKind } from "../lib/errors";
 import { useI18n } from "../lib/i18n";
 import { paymentMethodLabelKeys } from "../lib/receipt-payments";
 import type { PaymentMethod, Receipt } from "../lib/store";
@@ -22,6 +22,12 @@ const METHODS: PaymentMethod[] = [
 ];
 
 const PLUS_ONE_MILLION = 1_000_000;
+
+const paymentErrorKeys = {
+  conflict: "paymentConflict",
+  invalid: "paymentInvalid",
+  failed: "paymentFailed",
+} as const;
 
 export type PaymentSheetProps = {
   receipt: Receipt;
@@ -111,7 +117,7 @@ export function PaymentSheet({
       onOpenChange(false);
     } catch (failure) {
       // A 409 keeps the sheet open so the operator can lower the amount.
-      setError(describeError(failure, t("recordPaymentFailed")));
+      setError(t(paymentErrorKeys[apiErrorKind(failure)]));
     } finally {
       setPending(false);
     }

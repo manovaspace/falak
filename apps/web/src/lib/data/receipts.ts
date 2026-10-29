@@ -76,7 +76,7 @@ export function useReceiptDetail(id: string | undefined, enabled = true) {
       : query.isSuccess
         ? "ready"
         : "loading";
-  return { receipt: query.data, status };
+  return { receipt: query.data, status, refetch: query.refetch };
 }
 
 /** One ledger entry to record; the key makes retries idempotent server-side. */

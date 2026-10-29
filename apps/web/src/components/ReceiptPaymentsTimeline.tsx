@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, cn } from "@manovaspace/ui";
+import { Badge, Button, cn } from "@manovaspace/ui";
 import { displayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
 import {
@@ -17,6 +17,9 @@ export type ReceiptPaymentsTimelineProps = {
   onVoid: (payment: ReceiptPayment) => void;
   /** The ledger is still loading; list rows arrive without payments. */
   loading?: boolean;
+  /** The detail query failed, so an empty ledger is unknown, not empty. */
+  error?: boolean;
+  onRetry?: () => void;
 };
 
 /** Every ledger entry, oldest first; voided rows stay visible and muted. */
@@ -25,6 +28,8 @@ export function ReceiptPaymentsTimeline({
   canVoid,
   onVoid,
   loading = false,
+  error = false,
+  onRetry,
 }: ReceiptPaymentsTimelineProps) {
   const { locale, t, localizeDigits } = useI18n();
   const payments = receipt.payments;
@@ -43,10 +48,31 @@ export function ReceiptPaymentsTimeline({
         )}
       </div>
 
+      {error && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
+          <p className="m-0 text-[11px] text-destructive">
+            {t("paymentsLoadFailed")}
+          </p>
+          {onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 px-3 text-[11px]"
+              onClick={onRetry}
+            >
+              {t("retry")}
+            </Button>
+          )}
+        </div>
+      )}
+
       {payments.length === 0 ? (
-        <p className="m-0 rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">
-          {loading ? t("commonLoading") : t("noPaymentsYet")}
-        </p>
+        error ? null : (
+          <p className="m-0 rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">
+            {loading ? t("commonLoading") : t("noPaymentsYet")}
+          </p>
+        )
       ) : (
         <ol className="m-0 list-none divide-y divide-border rounded-xl border border-border p-0">
           {payments.map((payment) => {

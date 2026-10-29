@@ -480,9 +480,14 @@ export const messages = {
     paymentChipPlusMillion: "+۱ میلیون",
     paymentRemainingHint: "تا سقف باقی‌مانده فاکتور",
     submitPayment: "ثبت پرداخت",
-    recordPaymentFailed: "ثبت پرداخت انجام نشد.",
+    paymentConflict:
+      "پرداخت ثبت نشد؛ مانده فاکتور تغییر کرده. مبلغ را دوباره بررسی کنید.",
+    paymentInvalid:
+      "اطلاعات پرداخت پذیرفته نشد؛ مبلغ و تاریخ پرداخت را بررسی کنید.",
+    paymentFailed: "ثبت پرداخت انجام نشد.",
     paymentAmountRequired: "مبلغ پرداخت باید بیشتر از صفر باشد.",
     paymentExceedsRemaining: "مبلغ از باقی‌مانده فاکتور بیشتر است.",
+    paymentsLoadFailed: "تاریخچه پرداخت‌ها نیومد. یه دفه دیگه امتحان کنین.",
     voidPayment: "ابطال پرداخت",
     voidPaymentTitle: "ابطال پرداخت",
     voidPaymentSubtitle:
@@ -490,7 +495,9 @@ export const messages = {
     voidReason: "دلیل ابطال",
     voidReasonPlaceholder: "چرا این پرداخت باطل می‌شود؟",
     voidReasonTooShort: "دلیل را دست‌کم در ۳ حرف بنویسید.",
-    voidPaymentFailed: "ابطال پرداخت انجام نشد.",
+    voidConflict: "این پرداخت قبلاً ابطال شده است.",
+    voidInvalid: "این پرداخت قابل ابطال نیست؛ تاریخچه را دوباره ببینید.",
+    voidFailed: "ابطال پرداخت انجام نشد.",
     voidedPayment: "باطل‌شده",
     voidedReason: "دلیل ابطال",
   },
@@ -963,9 +970,14 @@ export const messages = {
     paymentChipPlusMillion: "+1M",
     paymentRemainingHint: "Up to the remaining balance",
     submitPayment: "Record payment",
-    recordPaymentFailed: "The payment was not recorded.",
+    paymentConflict:
+      "The payment was not recorded; the remaining balance changed. Check the amount and try again.",
+    paymentInvalid:
+      "Those payment details were rejected. Check the amount and payment date.",
+    paymentFailed: "The payment was not recorded.",
     paymentAmountRequired: "The payment amount must be more than zero.",
     paymentExceedsRemaining: "The amount is more than the remaining balance.",
+    paymentsLoadFailed: "The payment history did not load. Try again.",
     voidPayment: "Void payment",
     voidPaymentTitle: "Void this payment",
     voidPaymentSubtitle:
@@ -973,7 +985,9 @@ export const messages = {
     voidReason: "Reason",
     voidReasonPlaceholder: "Why is this payment being voided?",
     voidReasonTooShort: "Give a reason of at least 3 characters.",
-    voidPaymentFailed: "The payment was not voided.",
+    voidConflict: "This payment has already been voided.",
+    voidInvalid: "This payment cannot be voided. Reload the history.",
+    voidFailed: "The payment was not voided.",
     voidedPayment: "Voided",
     voidedReason: "Void reason",
   },

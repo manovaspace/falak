@@ -565,6 +565,10 @@ export default function ReceiptsPage({
                 canVoid={canRecord}
                 onVoid={setVoidTarget}
                 loading={detail.status === "loading"}
+                error={detail.status === "error"}
+                onRetry={() => {
+                  void detail.refetch();
+                }}
               />
 
               {/* Metadata Key-Value Grid */}
