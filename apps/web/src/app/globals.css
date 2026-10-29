@@ -12,39 +12,41 @@
   --color-danger-hover: var(--destructive-hover);
 }
 
+/* Fryto brand palette. Anabi is the action colour, charcoal the structure,
+   steel the quiet text. The UI package ships neutral defaults; the product
+   owns the brand values here and nowhere else. */
 :root {
-  /* Semantic Tokens (matching @manovaspace/ui & @manovaspace/tokens) */
-  --background: #f7f6f1;
-  --foreground: #17231c;
+  --background: #f7f6f4;
+  --foreground: #1a1a1a;
   --card: #ffffff;
-  --card-foreground: #17231c;
+  --card-foreground: #1a1a1a;
   --popover: #ffffff;
-  --popover-foreground: #17231c;
-  --primary: #176b45;
+  --popover-foreground: #1a1a1a;
+  --primary: #b82132;
   --primary-foreground: #ffffff;
-  --primary-hover: #105437;
-  --secondary: #f0f1eb;
-  --secondary-foreground: #17231c;
-  --secondary-hover: #d2d6ce;
-  --muted: #f0f1eb;
-  --muted-foreground: #6f776f;
-  --muted-hover: #e5e7df;
-  --accent: #e2f0e8;
-  --accent-foreground: #105437;
-  --accent-hover: #d5e9de;
-  --destructive: #b64c3c;
+  --primary-hover: #971b29;
+  --secondary: #f1f0ed;
+  --secondary-foreground: #1a1a1a;
+  --secondary-hover: #e0ded9;
+  --muted: #f1f0ed;
+  --muted-foreground: #6b6f72;
+  --muted-hover: #e8e6e2;
+  --accent: #fbeaec;
+  --accent-foreground: #8d1523;
+  --accent-hover: #f7dadd;
+  --destructive: #9b1c1c;
   --destructive-foreground: #ffffff;
-  --destructive-hover: #a33e30;
-  --border: #e3e5de;
-  --input: #e3e5de;
-  --ring: #176b45;
-  --sidebar: #f7f6f1;
-  --sidebar-foreground: #17231c;
-  --sidebar-border: #e3e5de;
-  --sidebar-primary: #176b45;
+  --destructive-hover: #831717;
+  --border: #e5e3df;
+  --input: #e5e3df;
+  --ring: #b82132;
+  --sidebar: #f7f6f4;
+  --sidebar-foreground: #1a1a1a;
+  --sidebar-border: #e5e3df;
+  --sidebar-primary: #b82132;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e2f0e8;
-  --sidebar-accent-foreground: #105437;
+  --sidebar-accent: #fbeaec;
+  --sidebar-accent-foreground: #8d1523;
 
   /* Legacy Fryto token mappings */
   --ink: var(--foreground);
@@ -58,17 +60,19 @@
   --danger: var(--destructive);
 
   /* Ancillary palette and layout tokens */
-  --faint: #9ba29c;
-  --line-strong: #d2d6ce;
+  --faint: #9aa1a8;
+  --line-strong: #d6d3cf;
   --gold: #e9aa35;
   --gold-soft: #fbefd3;
+  --gold-ink: #8a5a10;
   --coral: #cf664e;
   --coral-soft: #f8e7e2;
   --blue: #477a88;
   --blue-soft: #e3eff2;
-  --slate-soft: #e8ebe9;
-  --shadow-sm: 0 1px 2px rgb(23 35 28 / 5%), 0 5px 18px rgb(23 35 28 / 4%);
-  --shadow-md: 0 18px 60px rgb(23 35 28 / 14%);
+  --slate-soft: #e8e9e8;
+  --slate-ink: #4a5750;
+  --shadow-sm: 0 1px 2px rgb(26 26 26 / 5%), 0 5px 18px rgb(26 26 26 / 4%);
+  --shadow-md: 0 18px 60px rgb(26 26 26 / 14%);
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
@@ -76,19 +80,40 @@
   --content: 72rem;
 }
 
+/* Dark values mirror the light roles so the app inverts as a whole if a theme
+   switch is added; no screen toggles this today. */
 .dark {
-  --primary: #176b45;
+  --background: #141414;
+  --foreground: #f5f3f0;
+  --card: #1c1c1c;
+  --card-foreground: #f5f3f0;
+  --popover: #1c1c1c;
+  --popover-foreground: #f5f3f0;
+  --primary: #cf3a49;
   --primary-foreground: #ffffff;
-  --primary-hover: #1b7d51;
-  --secondary-hover: #223228;
-  --muted-hover: #223228;
-  --accent-hover: #1f3328;
-  --destructive-hover: #c95746;
-  --ring: #176b45;
-  --sidebar-primary: #176b45;
+  --primary-hover: #e04b5a;
+  --secondary: #242424;
+  --secondary-foreground: #f5f3f0;
+  --secondary-hover: #2f2f2f;
+  --muted: #242424;
+  --muted-foreground: #a5a9ad;
+  --muted-hover: #2f2f2f;
+  --accent: #3a1b20;
+  --accent-foreground: #f3b7be;
+  --accent-hover: #462028;
+  --destructive: #c33b3b;
+  --destructive-foreground: #ffffff;
+  --destructive-hover: #d24d4d;
+  --border: #2c2c2c;
+  --input: #2c2c2c;
+  --ring: #cf3a49;
+  --sidebar: #141414;
+  --sidebar-foreground: #f5f3f0;
+  --sidebar-border: #2c2c2c;
+  --sidebar-primary: #cf3a49;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #17231c;
-  --sidebar-accent-foreground: #e2f0e8;
+  --sidebar-accent: #3a1b20;
+  --sidebar-accent-foreground: #f3b7be;
   --ink: var(--foreground);
   --paper: var(--background);
   --surface: var(--card);
@@ -98,6 +123,8 @@
   --brand-dark: var(--accent-foreground);
   --brand-soft: var(--accent);
   --danger: var(--destructive);
+  --faint: #8a9096;
+  --line-strong: #3a3a3a;
 }
 
 @layer base {
@@ -135,7 +162,7 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 3px solid rgb(23 107 69 / 22%);
+    outline: 3px solid color-mix(in srgb, var(--brand) 22%, transparent);
     outline-offset: 2px;
   }
 
@@ -212,7 +239,7 @@ html[dir="rtl"] .dialog {
   border-radius: 0.8rem;
   color: white;
   background: var(--brand);
-  box-shadow: 0 7px 18px rgb(23 107 69 / 22%);
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--brand) 22%, transparent);
 }
 
 .topbar__side {
@@ -337,7 +364,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .adjust-strip:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 12px 30px rgb(23 35 28 / 9%);
+  box-shadow: 0 12px 30px rgb(26 26 26 / 9%);
 }
 
 .adjust-strip__icon {
@@ -409,7 +436,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .action-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 12px 30px rgb(23 35 28 / 9%);
+  box-shadow: 0 12px 30px rgb(26 26 26 / 9%);
   transform: translateY(-3px);
 }
 
@@ -428,6 +455,7 @@ html[dir="rtl"] .management-row--action > svg {
   height: 1.55rem;
 }
 
+.action-card--brand,
 .action-card--green {
   color: var(--brand);
   background-color: var(--brand-soft);
@@ -444,12 +472,12 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .action-card--gold {
-  color: #946213;
+  color: var(--gold-ink);
   background-color: var(--gold-soft);
 }
 
 .action-card--slate {
-  color: #4a5750;
+  color: var(--slate-ink);
   background-color: var(--slate-soft);
 }
 
@@ -1084,7 +1112,7 @@ html[dir="rtl"] .management-row--action > svg {
 .field input:focus,
 .field select:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgb(23 107 69 / 10%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent);
   outline: 0;
 }
 
@@ -1174,7 +1202,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .entity-card.is-selected {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgb(23 107 69 / 9%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 .toolbar {
@@ -1210,7 +1238,7 @@ html[dir="rtl"] .management-row--action > svg {
   border-radius: var(--radius-sm);
   color: white;
   background: var(--brand);
-  box-shadow: 0 7px 20px rgb(23 107 69 / 18%);
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--brand) 18%, transparent);
 }
 
 .toolbar-add:hover {
@@ -1411,7 +1439,7 @@ html[dir="rtl"] .management-row--action > svg {
   border-color: var(--ink);
   color: white;
   background: var(--ink);
-  box-shadow: 0 2px 6px rgb(23 35 28 / 14%);
+  box-shadow: 0 2px 6px rgb(26 26 26 / 14%);
 }
 
 .filter-pill__count {
@@ -1692,6 +1720,7 @@ html[dir="rtl"] .period-picker__button svg {
   min-height: 0;
 }
 
+.chart-tone--brand,
 .chart-tone--green {
   background-color: var(--brand);
 }
@@ -2095,7 +2124,7 @@ html[dir="rtl"] .period-picker__button svg {
 
 .location-card.is-selected {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgb(23 107 69 / 9%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 .location-card.is-selected > svg {
@@ -2341,7 +2370,8 @@ html[dir="rtl"] .period-picker__button svg {
   border: 4px solid var(--paper);
   border-radius: 50%;
   color: white;
-  background: var(--brand);
+  /* Success keeps its own colour: the brand red must not read as a warning. */
+  background: var(--status-success);
 }
 
 .success-mark span svg {

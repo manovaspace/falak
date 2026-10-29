@@ -234,7 +234,7 @@ export function ItemSelectCard({
         <strong>{localized(item, locale)}</strong>
         <small>{localized(category, locale)}</small>
         {counted && (
-          <small className="font-semibold text-emerald-600 dark:text-emerald-400">
+          <small className="font-semibold text-status-success">
             {t("counted")}
           </small>
         )}

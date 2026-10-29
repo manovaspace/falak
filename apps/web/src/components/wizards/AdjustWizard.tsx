@@ -238,7 +238,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               {!hasActual ? (
                 <span className="text-muted-foreground">—</span>
               ) : difference === 0 ? (
-                <strong className="text-emerald-600 dark:text-emerald-400">
+                <strong className="text-status-success">
                   0 ({t("balancedCount")})
                 </strong>
               ) : difference < 0 ? (

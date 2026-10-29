@@ -77,7 +77,7 @@ export function StockStatusBadge({ status }: { status: StockStatus }) {
     out: "destructive",
   } as const;
   const toneClasses = {
-    ok: "border-emerald-500/30 text-emerald-700 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/40 dark:border-emerald-800",
+    ok: "border-status-success/30 text-status-success bg-status-success/10",
     low: "border-amber-500/30 text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/40 dark:border-amber-800",
     out: "",
   } as const;
