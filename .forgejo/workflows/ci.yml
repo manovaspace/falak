@@ -10,35 +10,51 @@ concurrency:
   group: ci-${{ forgejo.workflow }}-${{ forgejo.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   check:
-    runs-on: vps
+    # Host-native runner (forgejo-ci, ci.slice). No docker, no /home/opmc, no SSH key.
+    runs-on: native
     steps:
-      - name: Lint, typecheck, build
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          token: ${{ github.token }}
+          persist-credentials: false
+      - name: gitleaks
+        uses: ./.forgejo/actions/gitleaks
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
+        with:
+          bun-version: "1.4.0"
+          # Fresh download each run; never a bun left in the shared runner HOME cache.
+          no-cache: true
+      - name: Prepare workspace overlay
         env:
-          REPO: /home/opmc/Dev/Manova/clients/fryto/ops
+          # Read-only org token: the overlay clones the repo under test by HTTPS.
+          CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
           SHA: ${{ forgejo.sha }}
           RUN_ID: ${{ forgejo.run_id }}
-          # Runs inside the helper container as the host owner of REPO.
-          HOST_CI: |
-            set -euo pipefail
-            /home/opmc/Dev/Manova/orbit/orbit-infra/scripts/ci-host-ts.sh "$REPO" "$SHA" "$RUN_ID"
         run: |
           set -euo pipefail
-          # The runner is a container without runuser, the opmc user, bun or SSH
-          # keys. Run the host CI in a helper container with the host paths
-          # mounted, as the handbook and dev-portal jobs do.
-          export RUN_AS="$(stat -c '%u:%g' "$REPO")"
-          docker run --rm \
-            -v /home/opmc:/home/opmc \
-            -v /mnt/HC_Volume_106461512/opmc-data/bun:/mnt/HC_Volume_106461512/opmc-data/bun \
-            -v /home/opmc/.ssh:/home/opmc/.ssh:ro \
-            -e HOME=/home/opmc -e XDG_CACHE_HOME=/tmp/xdg \
-            -e GIT_SSH_COMMAND='ssh -i /home/opmc/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/home/opmc/.ssh/known_hosts' \
-            -e RUN_AS -e REPO -e SHA -e RUN_ID -e HOST_CI \
-            node:24-bookworm bash -euo pipefail -c '
-              # ssh needs a passwd entry for the uid it runs as.
-              IFS=: read -r uid gid <<<"$RUN_AS"
-              echo "opmc:x:$uid:$gid::/home/opmc:/bin/bash" >> /etc/passwd
-              exec setpriv --reuid="$uid" --regid="$gid" --clear-groups bash -c "$HOST_CI"
-            '
+          work="$(/usr/local/lib/forgejo-ci/ci-workspace.sh clients/fryto/ops "$SHA" "$RUN_ID")"
+          echo "CI commit: $(git -C "$work" rev-parse HEAD)"
+          echo "CI_WORK=$work" >>"$GITHUB_ENV"
+      - name: Lint, typecheck, build
+        run: |
+          set -euo pipefail
+          cd "$CI_WORK"
+          : "${RUNNER_TEMP:?}"
+          # Per-job caches: never the shared runner HOME, which a later job could poison.
+          export BUN_INSTALL_CACHE_DIR="$RUNNER_TEMP/bun-install"
+          export BUN_RUNTIME_TRANSPILER_CACHE_PATH="$RUNNER_TEMP/bun-transpiler"
+          [[ $(bun --version) == 1.4.0 ]]
+          bun install --frozen-lockfile
+          bun run lint
+          bun run typecheck
+          bun run build
+      - name: Remove workspace overlay
+        if: ${{ always() }}
+        env:
+          RUN_ID: ${{ forgejo.run_id }}
+        run: /usr/local/lib/forgejo-ci/ci-workspace.sh --clean "$RUN_ID"
