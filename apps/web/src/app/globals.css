@@ -1,4 +1,5 @@
 @import "@manovaspace/ui/styles.css";
+@import "./tokens.css";
 @import "tailwindcss";
 @source "../../node_modules/@manovaspace/ui/dist";
 @source "../../../../packages";
@@ -19,42 +20,10 @@
   --color-status-danger: var(--status-danger);
 }
 
-/* Fryto brand palette. Anabi is the action colour, charcoal the structure,
-   steel the quiet text. The UI package ships neutral defaults; the product
-   owns the brand values here and nowhere else. */
+/* Product palette. Colour values come from public/theme.json through
+   @manovaspace/ui's runtime token style; this block keeps the product's own
+   aliases and the ancillary tones those values do not cover. */
 :root {
-  --background: #f7f6f4;
-  --foreground: #1a1a1a;
-  --card: #ffffff;
-  --card-foreground: #1a1a1a;
-  --popover: #ffffff;
-  --popover-foreground: #1a1a1a;
-  --primary: #b82132;
-  --primary-foreground: #ffffff;
-  --primary-hover: #971b29;
-  --secondary: #f1f0ed;
-  --secondary-foreground: #1a1a1a;
-  --secondary-hover: #e0ded9;
-  --muted: #f1f0ed;
-  --muted-foreground: #6b6f72;
-  --muted-hover: #e8e6e2;
-  --accent: #fbeaec;
-  --accent-foreground: #8d1523;
-  --accent-hover: #f7dadd;
-  --destructive: #9b1c1c;
-  --destructive-foreground: #ffffff;
-  --destructive-hover: #831717;
-  --border: #e5e3df;
-  --input: #e5e3df;
-  --ring: #b82132;
-  --sidebar: #f7f6f4;
-  --sidebar-foreground: #1a1a1a;
-  --sidebar-border: #e5e3df;
-  --sidebar-primary: #b82132;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #fbeaec;
-  --sidebar-accent-foreground: #8d1523;
-
   /* Legacy Fryto token mappings */
   --ink: var(--foreground);
   --paper: var(--background);
@@ -87,49 +56,8 @@
   --content: 72rem;
 }
 
-/* Dark values mirror the light roles so the app inverts as a whole if a theme
-   switch is added; no screen toggles this today. */
+/* The runtime token style derives every dark role; these two are product-only. */
 .dark {
-  --background: #141414;
-  --foreground: #f5f3f0;
-  --card: #1c1c1c;
-  --card-foreground: #f5f3f0;
-  --popover: #1c1c1c;
-  --popover-foreground: #f5f3f0;
-  --primary: #cf3a49;
-  --primary-foreground: #ffffff;
-  --primary-hover: #e04b5a;
-  --secondary: #242424;
-  --secondary-foreground: #f5f3f0;
-  --secondary-hover: #2f2f2f;
-  --muted: #242424;
-  --muted-foreground: #a5a9ad;
-  --muted-hover: #2f2f2f;
-  --accent: #3a1b20;
-  --accent-foreground: #f3b7be;
-  --accent-hover: #462028;
-  --destructive: #c33b3b;
-  --destructive-foreground: #ffffff;
-  --destructive-hover: #d24d4d;
-  --border: #2c2c2c;
-  --input: #2c2c2c;
-  --ring: #cf3a49;
-  --sidebar: #141414;
-  --sidebar-foreground: #f5f3f0;
-  --sidebar-border: #2c2c2c;
-  --sidebar-primary: #cf3a49;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #3a1b20;
-  --sidebar-accent-foreground: #f3b7be;
-  --ink: var(--foreground);
-  --paper: var(--background);
-  --surface: var(--card);
-  --surface-soft: var(--muted);
-  --line: var(--border);
-  --brand: var(--primary);
-  --brand-dark: var(--accent-foreground);
-  --brand-soft: var(--accent);
-  --danger: var(--destructive);
   --faint: #8a9096;
   --line-strong: #3a3a3a;
 }

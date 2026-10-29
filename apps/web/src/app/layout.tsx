@@ -1,5 +1,7 @@
+import { TokenProvider } from "@manovaspace/ui";
 import type { Metadata, Viewport } from "next";
 import { Vazirmatn } from "next/font/google";
+import { tokens } from "../lib/tokens.generated";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -37,7 +39,9 @@ export default function RootLayout({
       className={vazirmatn.variable}
     >
       <body className={vazirmatn.className}>
-        <Providers>{children}</Providers>
+        <TokenProvider initialTokens={tokens} overridePath="/theme.json">
+          <Providers>{children}</Providers>
+        </TokenProvider>
       </body>
     </html>
   );
