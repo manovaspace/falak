@@ -8,12 +8,12 @@ export const actionMeta: Record<
     tone: string;
   }
 > = {
-  receive: { icon: "arrowIn", tone: "green" },
+  receive: { icon: "arrowIn", tone: "brand" },
   transfer: { icon: "transfer", tone: "blue" },
   waste: { icon: "waste", tone: "coral" },
   consume: { icon: "consume", tone: "gold" },
   adjust: { icon: "adjust", tone: "slate" },
-  receipt: { icon: "receipt", tone: "emerald" },
+  receipt: { icon: "receipt", tone: "brand" },
 };
 
 export const operationTitles = {

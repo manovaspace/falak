@@ -52,7 +52,7 @@ function StatusBadge({ active }: { active: boolean }) {
       variant={active ? "default" : "secondary"}
       className={
         active
-          ? "border-emerald-500/20 bg-emerald-500/15 text-[11px] text-emerald-700 dark:text-emerald-400"
+          ? "border-status-success/20 bg-status-success/15 text-[11px] text-status-success"
           : "text-[11px]"
       }
     >

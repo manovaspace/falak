@@ -257,9 +257,9 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                       <Badge
                         variant="secondary"
-                        className="text-xs px-2.5 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 shrink-0 gap-1.5"
+                        className="text-xs px-2.5 py-0.5 bg-status-success/10 text-status-success border-status-success/20 shrink-0 gap-1.5"
                       >
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        <span className="size-1.5 rounded-full bg-status-success" />
                         <span>{t("attachedBadge")}</span>
                       </Badge>
                       <span className="text-xs text-muted-foreground font-mono">
