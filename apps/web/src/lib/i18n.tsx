@@ -14,6 +14,7 @@ export const messages = {
   fa: {
     appName: "فرایـتو",
     appTagline: "انبار، ساده و دقیق",
+    bootSlow: "اتصال بیشتر از معمول طول کشید.",
     loginTitle: "خوش آمدید",
     loginSubtitle: "برای ورود، شماره موبایل و رمز خود را وارد کنید.",
     phone: "شماره موبایل",
@@ -452,6 +453,7 @@ export const messages = {
   en: {
     appName: "Fryto",
     appTagline: "Inventory, made simple",
+    bootSlow: "This is taking longer than usual.",
     loginTitle: "Welcome back",
     loginSubtitle: "Enter your phone number and password to continue.",
     phone: "Phone number",

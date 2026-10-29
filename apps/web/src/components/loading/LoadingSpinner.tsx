@@ -17,8 +17,8 @@ export function useLoadingLabel() {
 }
 
 /**
- * A solid arc over a quiet track. `inverse` is for use on the brand-colored
- * surfaces (primary buttons, the boot screen).
+ * A solid arc over a quiet track. `inverse` is for brand-colored surfaces
+ * such as primary buttons.
  */
 export function LoadingSpinner({
   size = "md",
@@ -45,7 +45,7 @@ export function LoadingSpinner({
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className="size-full motion-safe:animate-spin motion-reduce:animate-pulse"
+        className="size-full motion-safe:animate-spin"
       >
         <circle
           cx="12"
