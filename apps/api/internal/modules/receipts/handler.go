@@ -179,18 +179,44 @@ func (h Handler) create(c *fiber.Ctx) error {
 		}
 		purchaseAt = purchaseAt.UTC()
 	}
+	var dueOn *string
+	if value := strings.TrimSpace(c.FormValue("due_on")); value != "" {
+		dueOn = &value
+	}
+	// No paid_amount means no payment, whatever payment_method or paid_at say.
+	var initialPayment *CreatePaymentInput
+	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" {
+		paidMinor, err := toMinorUnits(paidAmount)
+		if err != nil {
+			return fiber.NewError(400, "paid_amount must be a positive whole Toman value")
+		}
+		method := strings.ToLower(strings.TrimSpace(c.FormValue("payment_method")))
+		if method == "" {
+			method = "cash"
+		}
+		paidAt := purchaseAt
+		if value := strings.TrimSpace(c.FormValue("paid_at")); value != "" {
+			paidAt, err = time.Parse(time.RFC3339, value)
+			if err != nil {
+				return fiber.NewError(400, "paid_at must be an ISO-8601 instant")
+			}
+			paidAt = paidAt.UTC()
+		}
+		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
+	}
 	created, err := NewReceiptCreationApplication(h.DB, h.Storage).Create(c.UserContext(), CreateReceiptInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
+		DueOn: dueOn, InitialPayment: initialPayment,
 	})
 	if err != nil {
 		switch err {
 		case errReceiptStorageUnavailable, errReceiptUpload:
 			return fiber.NewError(503, err.Error())
-		case errReceiptTitleTooLong, errReceiptNotesTooLong:
+		case errReceiptTitleTooLong, errReceiptNotesTooLong, errReceiptDueOnInvalid, errReceiptPaymentInvalid, errReceiptPaymentExceedsTotal, errReceiptPaymentMethod:
 			return fiber.NewError(400, err.Error())
 		default:
 			return fiber.NewError(500, "unable to save receipt metadata")

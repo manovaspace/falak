@@ -1,11 +1,92 @@
 package receipts
 
 import (
+	"database/sql"
+	"io"
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
+
+func TestCreateReceiptWithInitialPayment(t *testing.T) {
+	server := newReceiptTestServer(t)
+	fields := map[string]string{
+		"title":          "advance payment",
+		"category_id":    "c1111111-1111-1111-1111-111111111111",
+		"amount":         "10000000",
+		"purchase_at":    "2026-10-10T06:00:00+03:30",
+		"due_on":         "2026-11-10",
+		"paid_amount":    "2000000",
+		"payment_method": "transfer",
+	}
+	response := server.upload(t, fields, "advance.pdf", []byte("%PDF-1.7\nadvance"))
+	if response.StatusCode != fiber.StatusCreated {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("create with initial payment status = %d, body = %s", response.StatusCode, body)
+	}
+	created := decodeReceipt(t, response)
+	if created.Status != "partial" || created.PaidEnteredAmount != "2000000" || created.RemainingEnteredAmount != "8000000" {
+		t.Fatalf("created receipt = %q / %q / %q, want partial / 2000000 / 8000000", created.Status, created.PaidEnteredAmount, created.RemainingEnteredAmount)
+	}
+	if created.PaidMinorUnits != "20000000" || created.RemainingMinorUnits != "80000000" {
+		t.Fatalf("created minor units = %q / %q, want 20000000 / 80000000", created.PaidMinorUnits, created.RemainingMinorUnits)
+	}
+	if created.DueOn == nil || *created.DueOn != "2026-11-10" {
+		t.Fatalf("created due_on = %v, want 2026-11-10", created.DueOn)
+	}
+	if len(created.Payments) != 1 {
+		t.Fatalf("created receipt carries %d payments, want 1", len(created.Payments))
+	}
+	payment := created.Payments[0]
+	if payment.Method != "transfer" || payment.EnteredAmount != "2000000.00000000" || payment.AmountMinorUnits != "20000000" {
+		t.Fatalf("initial payment = %+v", payment)
+	}
+	if payment.ReceiptID != created.ID || payment.RecordedBySubject != "receipt-manager" || payment.VoidedAt != nil {
+		t.Fatalf("initial payment attribution = %+v", payment)
+	}
+	// paid_at defaults to the receipt's purchase_at: 06:00+03:30 is 02:30 UTC.
+	if want := time.Date(2026, 10, 10, 2, 30, 0, 0, time.UTC); !payment.PaidAt.Equal(want) {
+		t.Fatalf("initial payment paid_at = %v, want %v", payment.PaidAt, want)
+	}
+	// A create-time payment has no idempotency key; the column must hold NULL.
+	var idempotencyKey sql.NullString
+	if err := server.db.QueryRow(`SELECT idempotency_key FROM receipt_payments WHERE id=$1`, payment.ID).Scan(&idempotencyKey); err != nil {
+		t.Fatal(err)
+	}
+	if idempotencyKey.Valid {
+		t.Fatalf("create-time payment stored idempotency_key %q, want NULL", idempotencyKey.String)
+	}
+
+	var receiptsBefore, paymentsBefore int
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipts`).Scan(&receiptsBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipt_payments`).Scan(&paymentsBefore); err != nil {
+		t.Fatal(err)
+	}
+	fields["paid_amount"] = "11000000"
+	overpaid := server.upload(t, fields, "overpaid.pdf", []byte("%PDF-1.7\noverpaid"))
+	if overpaid.StatusCode != fiber.StatusBadRequest {
+		body, _ := io.ReadAll(overpaid.Body)
+		t.Fatalf("overpaid initial payment status = %d, want 400, body = %s", overpaid.StatusCode, body)
+	}
+	_ = overpaid.Body.Close()
+	var receiptsAfter, paymentsAfter int
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipts`).Scan(&receiptsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipt_payments`).Scan(&paymentsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if receiptsAfter != receiptsBefore || paymentsAfter != paymentsBefore {
+		t.Fatalf("rejected create persisted rows: receipts %d -> %d, payments %d -> %d", receiptsBefore, receiptsAfter, paymentsBefore, paymentsAfter)
+	}
+	if len(server.objects.objects) != 1 {
+		t.Fatalf("rejected create left %d object(s), want only the accepted receipt", len(server.objects.objects))
+	}
+}
 
 func TestPaymentSchemaConstraints(t *testing.T) {
 	server := newReceiptTestServer(t)

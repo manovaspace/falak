@@ -16,7 +16,8 @@ CREATE TABLE receipt_payments (
   reference VARCHAR(120),
   note TEXT,
   recorded_by_subject VARCHAR(128) NOT NULL,
-  idempotency_key VARCHAR(64) NOT NULL UNIQUE,
+  -- Optional: a payment recorded inline with its receipt has no caller key.
+  idempotency_key VARCHAR(64) UNIQUE,
   voided_at TIMESTAMPTZ,
   voided_by_subject VARCHAR(128),
   void_reason VARCHAR(200),
