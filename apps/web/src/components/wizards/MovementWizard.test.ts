@@ -61,6 +61,15 @@ describe("MovementWizard composition", () => {
       "Choosing a source must dispatch the reducer's chooseSource action",
     );
   });
+
+  it("shows one progress segment per step and one page per selected item", () => {
+    assert.ok(
+      wizard.includes('progress="segments"') &&
+        wizard.includes("parts:") &&
+        wizard.includes("flow.detailPage"),
+      "Progress must be split per step, with the details step split per item page",
+    );
+  });
 });
 
 describe("Movement step components", () => {
@@ -77,6 +86,10 @@ describe("Movement step components", () => {
   });
 
   it("gives each item one row per destination and only receive can split an item", () => {
+    assert.ok(
+      details.includes("detailsItemId(flow)"),
+      "The details step must page one selected item at a time",
+    );
     assert.ok(
       details.includes("takenDestinations(flow, itemId)"),
       "Destination options must exclude locations already used by the item",

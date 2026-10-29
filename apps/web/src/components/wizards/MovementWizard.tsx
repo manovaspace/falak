@@ -8,6 +8,7 @@ import {
   initialItemPickerState,
 } from "../../lib/item-picker";
 import {
+  allDetailsValid,
   canContinue,
   type FlowAction,
   type FlowContext,
@@ -81,7 +82,26 @@ export function MovementWizard({
   const index = stepIndex(flow, type);
   const current = flow.step;
   const proceed = canContinue(flow, flowContext);
-  const dialogSteps = steps.map((id) => ({ id, label: stepTitles[id] }));
+  const nextItemPending =
+    current === "details" && flow.detailPage < flow.selected.length - 1;
+  const validToSubmit = allDetailsValid(flow, flowContext);
+  const currentIndex = steps.indexOf(current);
+  const dialogSteps = steps.map((id, order) => ({
+    id,
+    label: stepTitles[id],
+    parts:
+      id === "details" && flow.selected.length > 1
+        ? {
+            completed:
+              order < currentIndex
+                ? flow.selected.length
+                : order === currentIndex
+                  ? Math.min(flow.detailPage + 1, flow.selected.length)
+                  : 0,
+            total: flow.selected.length,
+          }
+        : undefined,
+  }));
   const labels = {
     close: t("close"),
     back: t("back"),
@@ -142,12 +162,19 @@ export function MovementWizard({
       title={t(type)}
       steps={dialogSteps}
       stepIndex={index}
+      progress="segments"
+      focusKey={`${current}:${flow.detailPage}`}
       onBack={goBack}
       primaryAction={{
-        label: current === "review" ? t("submit") : t("continue"),
+        label:
+          current === "review"
+            ? t("submit")
+            : nextItemPending
+              ? t("nextItem")
+              : t("continue"),
         onClick: () =>
           current === "review" ? submit() : dispatch({ type: "continue" }),
-        disabled: current !== "review" && !proceed,
+        disabled: current === "review" ? !validToSubmit : !proceed,
         pending: submitState.pending,
       }}
       error={submitState.error || null}

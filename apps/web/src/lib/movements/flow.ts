@@ -14,6 +14,8 @@ export type FlowState = {
   source: string;
   selected: string[];
   drafts: Record<string, DraftRow[]>;
+  /** Zero-based page inside the details step: one page per selected item. */
+  detailPage: number;
 };
 
 /** Facts the reducer needs to gate navigation; supplied by the caller each render. */
@@ -52,11 +54,17 @@ export function initialFlow(kind: MovementKind): FlowState {
     source: "",
     selected: [],
     drafts: {},
+    detailPage: 0,
   };
 }
 
 export function stepIndex(state: FlowState, kind: MovementKind): number {
   return stepsFor(kind).indexOf(state.step);
+}
+
+/** The item whose page the details step is showing. */
+export function detailsItemId(state: FlowState): string | undefined {
+  return state.selected[state.detailPage];
 }
 
 export function newDraftRow(destination = ""): DraftRow {
@@ -85,8 +93,9 @@ export function allDetailsValid(
 }
 
 /**
- * Whether the footer's Continue may move on from the current step. The review
- * step submits instead of navigating, so it always reports true here.
+ * Whether the footer's Continue may move on from the current step. The details
+ * step pages through one item at a time, so it only checks the visible item.
+ * The review step submits instead of navigating, so it always reports true.
  */
 export function canContinue(state: FlowState, context: FlowContext): boolean {
   switch (state.step) {
@@ -94,8 +103,15 @@ export function canContinue(state: FlowState, context: FlowContext): boolean {
       return Boolean(state.source);
     case "items":
       return state.selected.length > 0;
-    case "details":
-      return allDetailsValid(state, context);
+    case "details": {
+      const itemId = detailsItemId(state);
+      if (!itemId) return allDetailsValid(state, context);
+      return itemDetailsValid(context.kind, state.drafts[itemId] ?? [], {
+        source: state.source,
+        available: context.balance(itemId, state.source),
+        reasonNeedsText: context.reasonNeedsText,
+      });
+    }
     case "review":
       return true;
   }
@@ -164,9 +180,14 @@ export function reduceFlow(
 
     case "toggleItem": {
       if (state.selected.includes(action.itemId)) {
+        const selected = state.selected.filter((id) => id !== action.itemId);
         return {
           ...state,
-          selected: state.selected.filter((id) => id !== action.itemId),
+          selected,
+          detailPage: Math.min(
+            state.detailPage,
+            Math.max(0, selected.length - 1),
+          ),
         };
       }
       return {
@@ -179,7 +200,7 @@ export function reduceFlow(
     }
 
     case "clearSelection":
-      return { ...state, selected: [] };
+      return { ...state, selected: [], detailPage: 0 };
 
     case "updateRow":
       return {
@@ -217,9 +238,19 @@ export function reduceFlow(
 
     case "continue":
       if (state.step === "review" || !canContinue(state, context)) return state;
+      // The details step pages through the selected items one by one.
+      if (
+        state.step === "details" &&
+        state.detailPage < state.selected.length - 1
+      ) {
+        return { ...state, detailPage: state.detailPage + 1 };
+      }
       return moveStep(state, context.kind, 1);
 
     case "back":
+      if (state.step === "details" && state.detailPage > 0) {
+        return { ...state, detailPage: state.detailPage - 1 };
+      }
       return moveStep(state, context.kind, -1);
   }
 }
