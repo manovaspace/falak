@@ -4,6 +4,9 @@
 @source "../../../../packages";
 
 @theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
   --color-danger: var(--destructive);
   --color-danger-foreground: var(--destructive-foreground);
   --color-danger-hover: var(--destructive-hover);
