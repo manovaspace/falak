@@ -25,6 +25,7 @@ import {
 } from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
 import { type Locale, useI18n } from "../lib/i18n";
+import { formatPrice } from "../lib/price-format";
 import {
   formatReceiptDate as formatDate,
   formatReceiptDueDate,
@@ -154,6 +155,20 @@ export default function ReceiptsPage({
       };
     },
     [t],
+  );
+
+  // Unique per row, so screen readers and voice control can target one `+`.
+  const quickPaymentLabel = useCallback(
+    (receipt: Receipt, categoryName?: string) => {
+      const target = receipt.title || categoryName || t("receiptAction");
+      const amount = localizeDigits(
+        formatPrice(String(Math.round(receipt.remaining)), locale),
+      );
+      return locale === "fa"
+        ? `${t("recordPayment")} برای ${target} — ${t("receiptRemaining")} ${amount} ${t("toman")}`
+        : `${t("recordPayment")} for ${target} — ${amount} ${t("toman")} ${t("receiptRemaining")}`;
+    },
+    [t, locale, localizeDigits],
   );
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
@@ -319,6 +334,7 @@ export default function ReceiptsPage({
       {filteredReceipts.map((receipt) => {
         const cat = categoryMap.get(receipt.categoryId);
         const badge = statusBadge(receipt);
+        const quickLabel = quickPaymentLabel(receipt, cat?.name[locale]);
         return (
           <div
             key={receipt.id}
@@ -392,7 +408,7 @@ export default function ReceiptsPage({
               <IconButton
                 type="button"
                 icon="plus"
-                label={t("recordPayment")}
+                label={quickLabel}
                 className="size-11 shrink-0 rounded-xl"
                 onClick={(event) => {
                   event.stopPropagation();
