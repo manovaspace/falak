@@ -3,8 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { opsApi } from "../api";
-import type { Receipt, ReceiptDraft } from "../store";
-import { receiptDraftToBody, receiptToUi } from "./mappers";
+import type {
+  PaymentMethod,
+  Receipt,
+  ReceiptDraft,
+  ReceiptPayment,
+} from "../store";
+import { paymentToUi, receiptDraftToBody, receiptToUi } from "./mappers";
 
 const PAGE_SIZE = 100;
 // Receipts are loaded newest-first up to this many pages; search and export
@@ -47,16 +52,72 @@ export function useReceiptsData(enabled: boolean) {
   return { receipts, status, refetch: query.refetch };
 }
 
+/** One ledger entry to record; the key makes retries idempotent server-side. */
+export type PaymentInput = {
+  /** Positive Toman amount. */
+  amount: number;
+  paidAt: string;
+  method: PaymentMethod;
+  reference?: string;
+  note?: string;
+  idempotencyKey: string;
+};
+
 export function useReceiptActions() {
   const client = useQueryClient();
+  const invalidate = () =>
+    client.invalidateQueries({ queryKey: receiptKeys.all });
   const create = useMutation({
     mutationFn: (draft: ReceiptDraft) =>
       opsApi.createReceipt(receiptDraftToBody(draft)),
-    onSuccess: () => client.invalidateQueries({ queryKey: receiptKeys.all }),
+    onSuccess: invalidate,
+  });
+  const record = useMutation({
+    mutationFn: ({
+      receiptId,
+      input,
+    }: {
+      receiptId: string;
+      input: PaymentInput;
+    }) =>
+      opsApi.recordReceiptPayment(receiptId, {
+        amount: String(input.amount),
+        method: input.method,
+        paid_at: input.paidAt,
+        ...(input.reference ? { reference: input.reference } : {}),
+        ...(input.note ? { note: input.note } : {}),
+        idempotency_key: input.idempotencyKey,
+      }),
+    onSuccess: invalidate,
+  });
+  const voidPaymentMutation = useMutation({
+    mutationFn: ({
+      receiptId,
+      paymentId,
+      reason,
+    }: {
+      receiptId: string;
+      paymentId: string;
+      reason: string;
+    }) => opsApi.voidReceiptPayment(receiptId, paymentId, { reason }),
+    onSuccess: invalidate,
   });
   return {
     createReceipt: (draft: ReceiptDraft) =>
       create.mutateAsync(draft).then(receiptToUi),
+    recordPayment: (
+      receiptId: string,
+      input: PaymentInput,
+    ): Promise<ReceiptPayment> =>
+      record.mutateAsync({ receiptId, input }).then(paymentToUi),
+    voidPayment: (
+      receiptId: string,
+      paymentId: string,
+      reason: string,
+    ): Promise<void> =>
+      voidPaymentMutation
+        .mutateAsync({ receiptId, paymentId, reason })
+        .then(() => undefined),
   };
 }
 

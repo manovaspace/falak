@@ -3,6 +3,7 @@ import type {
   Item as ApiItem,
   Location as ApiLocation,
   Receipt as ApiReceipt,
+  ReceiptPayment as ApiReceiptPayment,
   Category,
   CategoryInput,
   CreateReceiptData,
@@ -20,6 +21,7 @@ import type {
   NamedEntity,
   Receipt,
   ReceiptDraft,
+  ReceiptPayment,
   Transaction,
   User,
 } from "../store";
@@ -301,12 +303,36 @@ function optionalNumber(value: string | null | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/** Maps one ledger row; voided rows stay in the list for audit. */
+export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
+  return {
+    id: payment.id,
+    amount: Number(payment.entered_amount),
+    paidAt: payment.paid_at,
+    recordedAt: payment.recorded_at,
+    method: payment.method,
+    reference: payment.reference ?? undefined,
+    note: payment.note ?? undefined,
+    recordedByName: payment.recorded_by_name,
+    voidedAt: payment.voided_at ?? undefined,
+    voidReason: payment.void_reason ?? undefined,
+  };
+}
+
 export function receiptToUi(receipt: ApiReceipt): Receipt {
   return {
     id: receipt.id,
     title: receipt.title ?? undefined,
     categoryId: receipt.category_id,
     amount: Number(receipt.entered_amount),
+    dueOn: receipt.due_on ?? undefined,
+    // Rows written before the payment ledger existed have no totals; default
+    // rather than emit NaN.
+    paid: Number(receipt.paid_entered_amount ?? "0"),
+    remaining: Number(receipt.remaining_entered_amount ?? "0"),
+    status: receipt.status ?? "unpaid",
+    isOverdue: receipt.is_overdue ?? false,
+    payments: (receipt.payments ?? []).map(paymentToUi),
     quantity: optionalNumber(receipt.quantity),
     quantityUnit: receipt.quantity_unit ?? undefined,
     notes: receipt.notes ?? undefined,
@@ -331,6 +357,14 @@ export function receiptDraftToBody(
     ...(draft.file ? { file: draft.file } : {}),
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
+    ...(draft.dueOn ? { due_on: draft.dueOn } : {}),
+    ...(draft.paidAmount !== undefined
+      ? {
+          paid_amount: String(draft.paidAmount),
+          payment_method: draft.paymentMethod ?? "cash",
+          ...(draft.paidAt ? { paid_at: draft.paidAt } : {}),
+        }
+      : {}),
     ...(draft.quantity !== undefined && draft.quantityUnit
       ? { quantity: String(draft.quantity), quantity_unit: draft.quantityUnit }
       : {}),
