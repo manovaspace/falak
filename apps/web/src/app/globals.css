@@ -9,6 +9,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
   --color-status-success: var(--status-success);
+  --color-success-ink: var(--success-ink);
   --color-status-success-foreground: var(--status-success-foreground);
   --color-status-warning: var(--status-warning);
   --color-status-warning-foreground: var(--status-warning-foreground);
@@ -16,6 +17,7 @@
   --color-danger-foreground: var(--destructive-foreground);
   --color-danger-hover: var(--destructive-hover);
   --color-status-success: var(--status-success);
+  --color-success-ink: var(--success-ink);
   --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
 }
@@ -47,6 +49,8 @@
   --blue-soft: #e3eff2;
   --slate-soft: #e8e9e8;
   --slate-ink: #4a5750;
+  /* Readable green for small text; the token green is 3.5:1 on white. */
+  --success-ink: #047857;
   --shadow-sm: 0 1px 2px rgb(26 26 26 / 5%), 0 5px 18px rgb(26 26 26 / 4%);
   --shadow-md: 0 18px 60px rgb(26 26 26 / 14%);
   --radius-sm: 0.5rem;
@@ -56,10 +60,11 @@
   --content: 72rem;
 }
 
-/* The runtime token style derives every dark role; these two are product-only. */
+/* The token stylesheet derives every dark role; these are product-only. */
 .dark {
   --faint: #8a9096;
   --line-strong: #3a3a3a;
+  --success-ink: #6ee7b7;
 }
 
 @layer base {
@@ -1083,8 +1088,8 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .badge--success {
-  color: var(--brand-dark);
-  background: var(--brand-soft);
+  color: var(--success-ink);
+  background: color-mix(in srgb, var(--status-success) 12%, transparent);
 }
 
 .badge--warning {
