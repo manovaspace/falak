@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -72,6 +73,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/receipts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.create)
 	api.Get("/receipts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.list)
 	api.Get("/receipts/export.csv", h.Auth.Middleware(identity.PermissionReceiptsExport), h.exportCSV)
+	// Payment routes precede the receipt-by-id routes so "payments" is never
+	// read as a receipt id.
+	api.Post("/receipts/:id/payments", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.recordPayment)
+	api.Post("/receipts/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.voidPayment)
 	api.Get("/receipts/:id/file", h.Auth.Middleware(identity.PermissionReceiptsRead), h.download)
 	api.Get("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsRead), h.get)
 	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
@@ -333,6 +338,76 @@ func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
 	return instant, nil
 }
 
+func (h Handler) recordPayment(c *fiber.Ctx) error {
+	var request struct {
+		Amount         string     `json:"amount"`
+		Method         string     `json:"method"`
+		PaidAt         *time.Time `json:"paid_at"`
+		Reference      string     `json:"reference"`
+		Note           string     `json:"note"`
+		IdempotencyKey string     `json:"idempotency_key"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "invalid payment body")
+	}
+	var paidAt time.Time
+	if request.PaidAt != nil {
+		paidAt = request.PaidAt.UTC()
+	}
+	payment, err := NewPaymentApplication(h.DB).Record(c.UserContext(), RecordPaymentInput{
+		ReceiptID:      c.Params("id"),
+		EnteredAmount:  request.Amount,
+		Method:         request.Method,
+		PaidAt:         paidAt,
+		Reference:      request.Reference,
+		Note:           request.Note,
+		ActorSubject:   identity.Subject(c),
+		IdempotencyKey: request.IdempotencyKey,
+	})
+	if err != nil {
+		return paymentError(err, "unable to save receipt payment")
+	}
+	return c.Status(201).JSON(payment)
+}
+
+func (h Handler) voidPayment(c *fiber.Ctx) error {
+	var request struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "invalid void body")
+	}
+	payment, err := NewPaymentApplication(h.DB).Void(c.UserContext(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
+	if err != nil {
+		return paymentError(err, "unable to void receipt payment")
+	}
+	return c.JSON(payment)
+}
+
+// paymentError maps receipt payment errors onto the HTTP envelope: a stale
+// ledger is 409, a missing row is 404, and caller input is 400. The fallback
+// names the operation so a database failure never reads as a payment failure.
+func paymentError(err error, fallback string) error {
+	var overpayment *OverpaymentError
+	var belowPaid *TotalBelowPaidError
+	switch {
+	case errors.As(err, &overpayment), errors.As(err, &belowPaid):
+		return fiber.NewError(409, err.Error())
+	case errors.Is(err, ErrReceiptNotFound), errors.Is(err, ErrPaymentNotFound):
+		return fiber.NewError(404, err.Error())
+	case errors.Is(err, ErrPaymentAlreadyVoided), errors.Is(err, ErrIdempotencyKeyConflict):
+		return fiber.NewError(409, err.Error())
+	case errors.Is(err, errInvalidReceiptID), errors.Is(err, errInvalidPaymentID),
+		errors.Is(err, errPaymentAmount), errors.Is(err, errPaymentMethod),
+		errors.Is(err, errPaymentReference), errors.Is(err, errPaymentNote),
+		errors.Is(err, errPaymentIdempotencyKey), errors.Is(err, errPaymentActor),
+		errors.Is(err, errVoidReason):
+		return fiber.NewError(400, err.Error())
+	default:
+		return fiber.NewError(500, fallback)
+	}
+}
+
 func (h Handler) get(c *fiber.Ctx) error {
 	item, _, err := h.find(c)
 	if err != nil {
@@ -390,6 +465,8 @@ func (h Handler) update(c *fiber.Ctx) error {
 		QuantityUnit *string    `json:"quantity_unit"`
 		Notes        *string    `json:"notes"`
 		PurchaseAt   *time.Time `json:"purchase_at"`
+		// RawMessage keeps absent, null, and a string distinct.
+		DueOn json.RawMessage `json:"due_on"`
 	}
 	if err := c.BodyParser(&request); err != nil {
 		return fiber.NewError(400, "invalid receipt body")
@@ -456,8 +533,59 @@ func (h Handler) update(c *fiber.Ctx) error {
 	if notes != nil && len(*notes) > 10000 {
 		return fiber.NewError(400, "notes must be at most 10000 characters")
 	}
-	_, err = h.DB.ExecContext(c.UserContext(), `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9,updated_at=now() WHERE id=$1`, id, title, categoryID, amount, minor, q, u, notes, purchase)
+	// due_on is three-state: a valid date sets it, null or an empty string clears
+	// it, and an absent field keeps it. RawMessage preserves that distinction.
+	dueOnClause := ""
+	var dueOn any
+	if len(request.DueOn) > 0 {
+		dueOnClause = ",due_on=$10"
+		if raw := bytes.TrimSpace(request.DueOn); !bytes.Equal(raw, []byte("null")) {
+			var value string
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+			}
+			if value = strings.TrimSpace(value); value != "" {
+				parsed, err := time.Parse("2006-01-02", value)
+				if err != nil {
+					return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+				}
+				dueOn = parsed
+			}
+		}
+	}
+	// Lock the receipt so a payment cannot land between the paid sum and the
+	// update. The lock also confirms the row still exists after the read above.
+	tx, err := h.DB.BeginTx(c.UserContext(), nil)
 	if err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	defer func() { _ = tx.Rollback() }()
+	var lockedTotal string
+	// The stored total is not compared here: the guard is new total versus paid.
+	// The locked read exists to serialize with payment inserts and to notice a
+	// receipt deleted after the read above.
+	if err := tx.QueryRowContext(c.UserContext(), `SELECT amount_minor_units::text FROM receipts WHERE id=$1 FOR UPDATE`, id).Scan(&lockedTotal); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fiber.NewError(404, "receipt not found")
+		}
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	var paidMinor string
+	if err := tx.QueryRowContext(c.UserContext(), `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, id).Scan(&paidMinor); err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	if err := checkTotalCoversPaid(minor, paidMinor); err != nil {
+		return paymentError(err, "unable to update receipt")
+	}
+	updateSQL := `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1`
+	args := []any{id, title, categoryID, amount, minor, q, u, notes, purchase}
+	if dueOnClause != "" {
+		args = append(args, dueOn)
+	}
+	if _, err := tx.ExecContext(c.UserContext(), updateSQL, args...); err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	if err := tx.Commit(); err != nil {
 		return fiber.NewError(500, "unable to update receipt")
 	}
 	updated, _, err := h.find(c)

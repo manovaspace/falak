@@ -20,6 +20,9 @@ const (
 	PermReceiptsRead           = authorization.Permission("receipts.read")
 	PermReceiptsWrite          = authorization.Permission("receipts.write")
 	PermReceiptsExport         = authorization.Permission("receipts.export")
+	// Recording and voiding a payment moves money; it is narrower than editing
+	// receipt metadata so a future role can keep one without the other.
+	PermReceiptsPaymentsRecord = authorization.Permission("receipts.payments.record")
 	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
 	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
 	PermSystemManage           = authorization.Permission("system.manage")
@@ -33,6 +36,8 @@ const (
 	PermissionReceiptsWrite  = PermReceiptsWrite
 	PermissionReceiptsExport = PermReceiptsExport
 	PermissionRolesManage    = PermUsersStaffManage
+	// PermissionReceiptsPaymentsRecord guards recording and voiding payments.
+	PermissionReceiptsPaymentsRecord = PermReceiptsPaymentsRecord
 )
 
 func NewEvaluator() (*authorization.Evaluator, error) {
@@ -48,6 +53,7 @@ func NewEvaluator() (*authorization.Evaluator, error) {
 			PermReceiptsRead,
 			PermReceiptsWrite,
 			PermReceiptsExport,
+			PermReceiptsPaymentsRecord,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -63,6 +69,7 @@ func NewEvaluator() (*authorization.Evaluator, error) {
 			PermReceiptsRead,
 			PermReceiptsWrite,
 			PermReceiptsExport,
+			PermReceiptsPaymentsRecord,
 			PermUsersStaffManage,
 			PermReportsRead,
 		},
