@@ -10,6 +10,9 @@
   --color-danger: var(--destructive);
   --color-danger-foreground: var(--destructive-foreground);
   --color-danger-hover: var(--destructive-hover);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
 }
 
 :root {

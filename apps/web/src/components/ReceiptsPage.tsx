@@ -3,6 +3,7 @@
 import {
   Badge,
   Button,
+  cn,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -16,35 +17,37 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { useCallback, useMemo, useState } from "react";
-import type { ReceiptsStatus } from "../lib/data/receipts";
+import { usePermissions } from "../lib/auth";
+import {
+  type PaymentInput,
+  type ReceiptsStatus,
+  useReceiptDetail,
+} from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
 import { type Locale, useI18n } from "../lib/i18n";
+import {
+  formatReceiptDate as formatDate,
+  formatReceiptDueDate,
+} from "../lib/receipt-payments";
 import {
   RECEIPT_CATEGORIES,
   type Receipt,
   type ReceiptCategory,
+  type ReceiptPayment,
   type Store,
   type User,
 } from "../lib/store";
 import Icon from "./Icon";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
+import { PaymentSheet } from "./PaymentSheet";
 import { PriceValue } from "./PriceValue";
 import { ReceiptDownload, ReceiptFile } from "./ReceiptFile";
 import { ReceiptLightbox } from "./ReceiptLightbox";
+import { ReceiptPaymentProgress } from "./ReceiptPaymentProgress";
+import { ReceiptPaymentsTimeline } from "./ReceiptPaymentsTimeline";
 import { IconButton } from "./ui";
-
-function formatDate(dateString: string, locale: Locale): string {
-  try {
-    return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    }).format(new Date(dateString));
-  } catch {
-    return dateString;
-  }
-}
+import { VoidPaymentSheet } from "./VoidPaymentSheet";
 
 function formatFileSize(
   bytes: number,
@@ -68,6 +71,15 @@ export type ReceiptsPageProps = {
   store: Store;
   status: ReceiptsStatus;
   onOpenReceiptWizard: () => void;
+  recordPayment: (
+    receiptId: string,
+    input: PaymentInput,
+  ) => Promise<ReceiptPayment>;
+  voidPayment: (
+    receiptId: string,
+    paymentId: string,
+    reason: string,
+  ) => Promise<void>;
   user?: User;
 };
 
@@ -75,15 +87,55 @@ export default function ReceiptsPage({
   store,
   status,
   onOpenReceiptWizard,
+  recordPayment,
+  voidPayment,
 }: ReceiptsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
+  const permissions = usePermissions();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [sort, setSort] = useState<ReceiptSort>("newest");
-  const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
+    null,
+  );
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [voidTarget, setVoidTarget] = useState<ReceiptPayment | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
+
+  // The list row renders the dialog immediately; the detail query adds the ledger.
+  const selectedRow = useMemo(
+    () => receipts.find((receipt) => receipt.id === selectedReceiptId) ?? null,
+    [receipts, selectedReceiptId],
+  );
+  const detail = useReceiptDetail(selectedReceiptId ?? undefined);
+  const selectedReceipt = detail.receipt ?? selectedRow;
+  const canRecord = permissions.has("receipts.payments.record");
+  const statusTone =
+    selectedReceipt?.status === "paid"
+      ? "bg-status-success/10 text-status-success"
+      : selectedReceipt?.status === "partial"
+        ? "bg-status-warning/10 text-status-warning"
+        : "bg-muted text-muted-foreground";
+  const statusLabel =
+    selectedReceipt?.status === "paid"
+      ? t("statusPaid")
+      : selectedReceipt?.status === "partial"
+        ? t("statusPartial")
+        : t("statusUnpaid");
+
+  const openReceipt = useCallback((receipt: Receipt) => {
+    setSelectedReceiptId(receipt.id);
+    setPaymentOpen(false);
+    setVoidTarget(null);
+  }, []);
+
+  const closeReceipt = useCallback(() => {
+    setSelectedReceiptId(null);
+    setPaymentOpen(false);
+    setVoidTarget(null);
+  }, []);
 
   // Category map for quick lookup
   const categoryMap = useMemo(() => {
@@ -196,7 +248,7 @@ export default function ReceiptsPage({
             key={receipt.id}
             type="button"
             className="flex w-full items-center justify-between gap-3 p-3.5 text-start hover:bg-surface-sunken/60 transition-colors cursor-pointer"
-            onClick={() => setSelectedReceipt(receipt)}
+            onClick={() => openReceipt(receipt)}
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="size-12 rounded-lg bg-muted border border-border overflow-hidden shrink-0 flex items-center justify-center">
@@ -327,7 +379,7 @@ export default function ReceiptsPage({
                 <TableRow
                   key={receipt.id}
                   className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
-                  onClick={() => setSelectedReceipt(receipt)}
+                  onClick={() => openReceipt(receipt)}
                 >
                   <TableCell className="py-3 px-4">
                     <div className="size-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center shrink-0">
@@ -382,7 +434,7 @@ export default function ReceiptsPage({
       {/* Receipt Details Modal Dialog */}
       <Dialog
         open={Boolean(selectedReceipt)}
-        onOpenChange={(open: boolean) => !open && setSelectedReceipt(null)}
+        onOpenChange={(open: boolean) => !open && closeReceipt()}
       >
         <DialogContent
           showCloseButton={false}
@@ -401,9 +453,35 @@ export default function ReceiptsPage({
                   type="button"
                   icon="close"
                   label={t("close")}
-                  onClick={() => setSelectedReceipt(null)}
+                  onClick={closeReceipt}
                 />
               </DialogHeader>
+
+              {/* Status, due date and overdue flag */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="secondary"
+                  className={cn("text-[10px] font-semibold", statusTone)}
+                >
+                  {statusLabel}
+                </Badge>
+                {selectedReceipt.dueOn && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {t("dueDate")}:{" "}
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {formatReceiptDueDate(selectedReceipt.dueOn, locale)}
+                    </span>
+                  </span>
+                )}
+                {selectedReceipt.isOverdue && (
+                  <Badge
+                    variant="destructive"
+                    className="text-[10px] font-semibold"
+                  >
+                    {t("overdue")}
+                  </Badge>
+                )}
+              </div>
 
               {/* Receipt Image Display */}
               <div className="relative rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center max-h-72 min-h-32">
@@ -429,18 +507,65 @@ export default function ReceiptsPage({
                 )}
               </div>
 
-              {/* Amount Highlight */}
-              <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t("amount")}
-                </span>
-                <span className="text-xl font-black text-primary tabular-nums">
-                  <PriceValue amount={selectedReceipt.amount} locale={locale} />{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {t("toman")}
+              {/* Balance: total, paid, remaining, progress */}
+              <div className="space-y-2.5 p-3.5 rounded-xl bg-muted/30 border border-border">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("receiptTotal")}
                   </span>
-                </span>
+                  <span className="text-sm font-bold text-foreground tabular-nums">
+                    <PriceValue
+                      amount={selectedReceipt.amount}
+                      locale={locale}
+                    />{" "}
+                    <span className="text-[10px] font-normal text-muted-foreground">
+                      {t("toman")}
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("paidAmount")}
+                  </span>
+                  <span className="text-sm font-bold text-status-success tabular-nums">
+                    <PriceValue amount={selectedReceipt.paid} locale={locale} />
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("remainingAmount")}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-lg font-black tabular-nums",
+                      selectedReceipt.remaining > 0
+                        ? "text-primary"
+                        : "text-status-success",
+                    )}
+                  >
+                    <PriceValue
+                      amount={selectedReceipt.remaining}
+                      locale={locale}
+                    />{" "}
+                    <span className="text-[10px] font-normal text-muted-foreground">
+                      {t("toman")}
+                    </span>
+                  </span>
+                </div>
+                <ReceiptPaymentProgress
+                  paid={selectedReceipt.paid}
+                  total={selectedReceipt.amount}
+                  locale={locale}
+                />
               </div>
+
+              {/* Payment ledger */}
+              <ReceiptPaymentsTimeline
+                receipt={selectedReceipt}
+                canVoid={canRecord}
+                onVoid={setVoidTarget}
+                loading={detail.status === "loading"}
+              />
 
               {/* Metadata Key-Value Grid */}
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -510,15 +635,25 @@ export default function ReceiptsPage({
               )}
 
               {/* Footer Actions */}
-              <div className="pt-3 border-t border-border flex items-center justify-end">
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setSelectedReceipt(null)}
+                  onClick={closeReceipt}
                   className="text-xs px-4"
                 >
                   {t("close")}
                 </Button>
+                {canRecord && selectedReceipt.remaining > 0 && (
+                  <Button
+                    type="button"
+                    onClick={() => setPaymentOpen(true)}
+                    className="gap-1.5 text-xs px-4"
+                  >
+                    <Icon name="plus" />
+                    <span>{t("recordPayment")}</span>
+                  </Button>
+                )}
               </div>
 
               {selectedReceipt.mediaType?.startsWith("image/") && (
@@ -532,6 +667,29 @@ export default function ReceiptsPage({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Payment sheets open over the detail dialog */}
+      {selectedReceipt && (
+        <PaymentSheet
+          receipt={selectedReceipt}
+          open={paymentOpen}
+          onOpenChange={setPaymentOpen}
+          onSubmit={async (input) => {
+            await recordPayment(selectedReceipt.id, input);
+          }}
+        />
+      )}
+
+      {selectedReceipt && voidTarget && (
+        <VoidPaymentSheet
+          key={voidTarget.id}
+          payment={voidTarget}
+          onClose={() => setVoidTarget(null)}
+          onSubmit={async (reason) => {
+            await voidPayment(selectedReceipt.id, voidTarget.id, reason);
+          }}
+        />
+      )}
     </div>
   );
 }

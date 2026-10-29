@@ -263,6 +263,8 @@ export function useStore() {
     setCatalogEntryActive: actions.setActive,
     receiptsStatus: receiptsData.status,
     createReceipt: receiptActions.createReceipt,
+    recordPayment: receiptActions.recordPayment,
+    voidPayment: receiptActions.voidPayment,
   };
 }
 

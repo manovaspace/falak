@@ -7,7 +7,7 @@ import { useOperations } from "../../../lib/operations-context";
 import { useStore } from "../../../lib/store";
 
 export default function ReceiptsRoute() {
-  const { store, receiptsStatus } = useStore();
+  const { store, receiptsStatus, recordPayment, voidPayment } = useStore();
   const { openAction } = useOperations();
   const { t } = useI18n();
   const activeUser = useCurrentUser();
@@ -22,6 +22,8 @@ export default function ReceiptsRoute() {
       store={store}
       status={receiptsStatus}
       onOpenReceiptWizard={() => openAction("receipt")}
+      recordPayment={recordPayment}
+      voidPayment={voidPayment}
       user={activeUser}
     />
   );
