@@ -9,6 +9,7 @@ import type {
   InventoryBalance,
   ItemInput,
   LocationInput,
+  MovementOperator,
   StockMovement,
 } from "@fryto/ops-core/api/generated";
 import { displayName } from "../display-name";
@@ -207,25 +208,21 @@ export function movementsToTransactions(
   );
 }
 
-/** Operators who appear in the ledger but not in the local people list. */
-export function operatorsFromMovements(
-  movements: StockMovement[],
+/** Operators from the ledger directory who are not in the local people list. */
+export function operatorsToUi(
+  operators: MovementOperator[],
   known: User[],
 ): User[] {
   const knownIds = new Set(known.map((user) => user.id));
-  const added = new Map<string, User>();
-  for (const movement of movements) {
-    if (knownIds.has(movement.operator_id) || added.has(movement.operator_id))
-      continue;
-    added.set(movement.operator_id, {
-      id: movement.operator_id,
-      name: displayName(movement.operator_name),
+  return operators
+    .filter((operator) => !knownIds.has(operator.operator_id))
+    .map((operator) => ({
+      id: operator.operator_id,
+      name: displayName(operator.operator_name),
       phone: "",
-      role: "staff",
+      role: "staff" as const,
       active: true,
-    });
-  }
-  return [...added.values()];
+    }));
 }
 
 function slugify(value: string): string {

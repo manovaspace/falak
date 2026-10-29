@@ -15,6 +15,7 @@ import type {
   ListItemLocationSettingsData,
   ListItemsData,
   ListLocationsData,
+  ListMovementOperatorsData,
   ListMovementsData,
   ListReceiptsData,
   ListRoleAssignmentsData,
@@ -22,6 +23,7 @@ import type {
   LocationInput,
   MovementBatch,
   MovementBatchInput,
+  MovementOperatorPage,
   MovementPage,
   MovementSummary,
   Receipt,
@@ -43,6 +45,7 @@ import {
   listItemLocationSettings,
   listItems,
   listLocations,
+  listMovementOperators,
   listMovements,
   listReceipts,
   listRoleAssignments,
@@ -193,6 +196,12 @@ export class OpsApiClient {
           : [];
       }),
     };
+  }
+
+  listMovementOperators(
+    query: NonNullable<ListMovementOperatorsData["query"]>,
+  ): Promise<MovementOperatorPage> {
+    return this.read(listMovementOperators({ client: this.sdkClient, query }));
   }
 
   listMovements(

@@ -13,11 +13,14 @@ import (
 
 func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 	args := movementFilterArgs(MovementFilters{})
-	if len(args) != 9 {
-		t.Fatalf("expected nine bound parameters, got %d", len(args))
+	if len(args) != 10 {
+		t.Fatalf("expected ten bound parameters, got %d", len(args))
 	}
 	if args[1] != nil || args[2] != nil {
 		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[1], args[2])
+	}
+	if transaction, ok := args[9].(*uuid.UUID); !ok || transaction != nil {
+		t.Fatalf("unused transaction filter must bind as a NULL uuid, got %v", args[9])
 	}
 
 	itemA, itemB := uuid.New(), uuid.New()

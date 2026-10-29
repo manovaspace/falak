@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton } from "@manovaspace/ui";
+import { useLedgerPage } from "../lib/data/ledger";
 import { useTodayCounts } from "../lib/data/reports";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
@@ -15,6 +16,8 @@ function formatNumber(value: number, locale: Locale) {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+const RECENT_ROWS_LIMIT = 20;
 
 export type HomePageProps = {
   store: Store;
@@ -40,6 +43,10 @@ export default function HomePage({
   const { t, locale } = useI18n();
   const loadingLabel = useLoadingLabel();
   const { counts: todayCounts } = useTodayCounts();
+  // Newest rows only; a batch spans several rows, so read more rows than the
+  // three transactions shown.
+  const { transactions: recentTransactions, isLoading: recentLoading } =
+    useLedgerPage({}, RECENT_ROWS_LIMIT);
   const operations: Exclude<ActionType, "adjust">[] = [
     "receive",
     "transfer",
@@ -114,11 +121,11 @@ export default function HomePage({
           </button>
         </div>
         <div className="activity-list">
-          {pending
+          {pending || recentLoading
             ? Array.from({ length: 3 }, (_, index) => (
                 <ActivityRowSkeleton key={index} />
               ))
-            : store.transactions
+            : recentTransactions
                 .slice(0, 3)
                 .map((transaction) => (
                   <ActivityRow

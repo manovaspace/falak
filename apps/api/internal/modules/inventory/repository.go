@@ -55,6 +55,9 @@ type MovementFilters struct {
 	MovementType  string
 	MovementTypes []string
 	ReasonCode    string
+	// TransactionID matches one transaction: its batch, or the movement itself
+	// when it has no batch. This is the id clients use for a history entry.
+	TransactionID *uuid.UUID
 	From          *time.Time
 	To            *time.Time
 	OperatorID    string
@@ -354,7 +357,8 @@ const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 		       WHERE incoming.movement_type='TRANSFER_IN' AND incoming.location_id=$8 AND incoming.item_id=sm.item_id
 		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
 		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
-		AND ($9::text = '' OR sm.reason_code=$9)`
+		AND ($9::text = '' OR sm.reason_code=$9)
+		AND ($10::uuid IS NULL OR COALESCE(sm.batch_id, sm.id)=$10)`
 
 // The scalar destination lookup keeps a transfer as one logical operation and
 // resolves its paired incoming row independently of filters and page bounds.
@@ -374,7 +378,7 @@ const (
 	movementOrderOldest = ` ORDER BY sm.created_at ASC, sm.id ASC`
 )
 
-// movementFilterArgs binds the nine positional parameters of movementSource.
+// movementFilterArgs binds the ten positional parameters of movementSource.
 // Empty lists bind as NULL so the SQL can skip the dimension.
 func movementFilterArgs(filter MovementFilters) []any {
 	var itemIDs []string
@@ -397,7 +401,7 @@ func movementFilterArgs(filter MovementFilters) []any {
 	for _, name := range types {
 		rowTypes = append(rowTypes, movementTypeRows[name]...)
 	}
-	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode}
+	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID}
 }
 
 // nilIfEmpty binds a list filter: NULL when the dimension is unused, the list
@@ -649,6 +653,40 @@ const (
 // GetMovementSummary counts operations per kind and bucket entirely in the
 // database, so reports stay correct however long the ledger grows. Buckets are
 // cut on the wall clock of the requested timezone; empty buckets are omitted.
+// MovementOperator is a person who has recorded ledger rows, with the name the
+// ledger shows for them.
+type MovementOperator struct {
+	OperatorID   string `json:"operator_id"`
+	OperatorName string `json:"operator_name"`
+}
+
+// GetMovementOperators lists distinct operators from the ledger. A non-empty
+// operatorID narrows the list to that operator and is how staff see only
+// themselves.
+func (s *Store) GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error) {
+	const source = ` FROM (
+		SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
+		       COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '') AS operator_name
+		FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id
+		WHERE sm.movement_type <> 'TRANSFER_IN' AND ($1::text = '' OR sm.operator_id=$1)
+		ORDER BY sm.operator_id, sm.created_at DESC, sm.id DESC
+	) operators`
+	rows, total, err := s.pageRows(ctx, page, `SELECT operator_id, operator_name`, source, ` ORDER BY operator_name, operator_id`, operatorID)
+	if err != nil {
+		return pagination.Result[MovementOperator]{}, err
+	}
+	defer rows.Close()
+	list := make([]MovementOperator, 0)
+	for rows.Next() {
+		var item MovementOperator
+		if err := rows.Scan(&item.OperatorID, &item.OperatorName); err != nil {
+			return pagination.Result[MovementOperator]{}, err
+		}
+		list = append(list, item)
+	}
+	return pagination.Result[MovementOperator]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
 func (s *Store) GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH ops AS (

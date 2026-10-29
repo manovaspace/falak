@@ -50,6 +50,7 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 
 	api.Get("/balances", balanceRead, h.GetBalances)
 	api.Get("/movements", movementsRead, h.GetMovements)
+	api.Get("/movements/operators", movementsRead, h.GetMovementOperators)
 	api.Get("/movements/summary", movementsRead, h.GetMovementSummary)
 	api.Get("/dashboard-summary", read, h.GetDashboardSummary)
 	api.Post("/movements/batches", write, h.CreateMovementBatch)
@@ -219,9 +220,13 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 		return fiber.NewError(400, "from must be before to")
 	}
 
+	transactionID, err := queryID(c, "transaction_id")
+	if err != nil {
+		return err
+	}
 	operatorID := movementOperatorScope(c)
 
-	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -264,6 +269,18 @@ const (
 	maxSummaryDays      = 366
 	maxSummaryHourlyDay = 31
 )
+
+func (h *Handler) GetMovementOperators(c *fiber.Ctx) error {
+	page, err := collectionPage(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetMovementOperators(c.UserContext(), page, movementOperatorScope(c))
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(items)
+}
 
 func (h *Handler) GetMovementSummary(c *fiber.Ctx) error {
 	from, err := queryTime(c, "from", false)

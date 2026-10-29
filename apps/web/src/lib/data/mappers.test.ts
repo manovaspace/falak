@@ -10,7 +10,7 @@ import {
   locationInputFromUi,
   locationToUi,
   movementsToTransactions,
-  operatorsFromMovements,
+  operatorsToUi,
   receiptDraftToBody,
   receiptToUi,
   requirementFromCondition,
@@ -208,17 +208,17 @@ describe("movementsToTransactions", () => {
 });
 
 describe("operators and reasons", () => {
-  it("adds ledger operators missing from the local people list once", () => {
+  it("adds ledger operators missing from the local people list", () => {
     const known = [{ id: "u1" }] as never;
-    const added = operatorsFromMovements(
+    const added = operatorsToUi(
       [
-        move({ operator_id: "u1" }),
-        move({ operator_id: "op2", operator_name: "Nima" }),
-        move({ operator_id: "op2", operator_name: "Nima" }),
+        { operator_id: "u1", operator_name: "Ali" },
+        { operator_id: "op2", operator_name: "Nima" },
       ],
       known,
     );
     assert.equal(added.length, 1);
+    assert.equal(added[0]?.id, "op2");
     assert.equal(added[0]?.name.en, "Nima");
   });
 
