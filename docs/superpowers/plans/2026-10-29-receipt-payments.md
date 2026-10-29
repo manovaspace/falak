@@ -340,7 +340,7 @@ Add the two paths with operationIds `recordReceiptPayment` and `voidReceiptPayme
 ```bash
 go -C apps/api run ./cmd/openapi-export
 go -C apps/api run ./cmd/openapi-check
-bunx @hey-api/openapi-ts -c openapi-ts.config.ts
+bunx @hey-api/openapi-ts -f openapi-ts.config.ts
 ```
 
 Expected: `OpenAPI paths and operation IDs match the Fiber route table`.
