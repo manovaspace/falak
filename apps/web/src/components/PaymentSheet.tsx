@@ -151,8 +151,8 @@ export function PaymentSheet({
             <span>
               {value > 0 ? (
                 <>
-                  {t("submitPayment")} ·{" "}
-                  <PriceValue amount={value} locale={locale} />
+                  {t("submitPayment")}{" "}
+                  <PriceValue amount={value} locale={locale} /> {t("toman")}
                 </>
               ) : (
                 t("submitPayment")

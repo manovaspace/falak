@@ -37,6 +37,11 @@ CREATE INDEX receipt_payments_active_idx
   ON receipt_payments(receipt_id, paid_at)
   WHERE voided_at IS NULL;
 
+-- The full ledger (paid and voided rows) and the receipt_id foreign-key check
+-- cannot use the partial index above.
+CREATE INDEX receipt_payments_receipt_idx
+  ON receipt_payments(receipt_id, paid_at);
+
 -- Recorded payments are append-only: only the first void may change a row.
 -- +goose StatementBegin
 CREATE FUNCTION receipt_payments_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -73,6 +78,7 @@ CREATE TRIGGER receipt_payments_append_only
 -- +goose Down
 DROP TRIGGER receipt_payments_append_only ON receipt_payments;
 DROP FUNCTION receipt_payments_append_only();
+DROP INDEX receipt_payments_receipt_idx;
 DROP INDEX receipt_payments_active_idx;
 DROP TABLE receipt_payments;
 ALTER TABLE receipts

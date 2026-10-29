@@ -39,13 +39,15 @@ function displayLocale(locale: Locale): string {
   return locale === "fa" ? "fa-IR" : "en-US";
 }
 
-/** Display form of an instant (purchase or paid-at) in the active locale calendar. */
+/** Display form of an instant (purchase or paid-at) in the active locale calendar.
+ * Tehran keeps the day stable for the business timezone instead of the
+ * runner's local clock. */
 export function formatReceiptDate(value: string, locale: Locale): string {
   try {
-    return new Intl.DateTimeFormat(
-      displayLocale(locale),
-      dateFormatOptions,
-    ).format(new Date(value));
+    return new Intl.DateTimeFormat(displayLocale(locale), {
+      ...dateFormatOptions,
+      timeZone: "Asia/Tehran",
+    }).format(new Date(value));
   } catch {
     return value;
   }

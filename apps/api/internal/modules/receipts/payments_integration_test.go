@@ -166,7 +166,7 @@ func TestCreateReceiptPaymentFieldsWithoutAmountAreIgnored(t *testing.T) {
 	fields := map[string]string{
 		"title": "no payment", "category_id": "c1111111-1111-1111-1111-111111111111",
 		"amount": "10000000", "purchase_at": "2026-10-10T06:00:00+03:30",
-		"due_on": "2026-11-10", "payment_method": "transfer", "paid_at": "2026-10-20T10:00:00Z",
+		"due_on": "2126-11-10", "payment_method": "transfer", "paid_at": "2026-10-20T10:00:00Z",
 	}
 	response := server.upload(t, fields, "no-payment.pdf", []byte("%PDF-1.7\nno payment"))
 	if response.StatusCode != fiber.StatusCreated {
@@ -238,7 +238,9 @@ func TestPaymentSchemaConstraints(t *testing.T) {
 		t.Fatal("void reason shorter than 3 characters was accepted")
 	}
 
-	if _, err := server.db.Exec(`UPDATE receipt_payments SET amount_minor_units=20 WHERE id=$1`, paymentID); err == nil {
+	// Both amount columns move together so only the append-only trigger can
+	// reject the update; the Rial/toman ratio CHECK stays satisfied.
+	if _, err := server.db.Exec(`UPDATE receipt_payments SET entered_amount=2, amount_minor_units=20 WHERE id=$1`, paymentID); err == nil {
 		t.Fatal("recorded payment amount was updated")
 	}
 

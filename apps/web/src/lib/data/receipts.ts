@@ -119,6 +119,9 @@ export function useReceiptActions() {
         idempotency_key: input.idempotencyKey,
       }),
     onSuccess: (_payment, { receiptId }) => invalidateLedger(receiptId),
+    // A 409 means the receipt moved on; refresh the ledger and the remaining
+    // amount so the retry is based on the current balance.
+    onError: (_error, { receiptId }) => invalidateLedger(receiptId),
   });
   const voidPaymentMutation = useMutation({
     mutationFn: ({
@@ -131,6 +134,7 @@ export function useReceiptActions() {
       reason: string;
     }) => opsApi.voidReceiptPayment(receiptId, paymentId, { reason }),
     onSuccess: (_payment, { receiptId }) => invalidateLedger(receiptId),
+    onError: (_error, { receiptId }) => invalidateLedger(receiptId),
   });
   return {
     createReceipt: (draft: ReceiptDraft) =>

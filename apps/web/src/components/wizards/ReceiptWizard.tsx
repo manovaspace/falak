@@ -573,7 +573,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
               {/* Payment choice: settled now, or later with an optional due date */}
               <div className="space-y-1.5">
                 <span className="text-xs font-semibold text-foreground">
-                  {t("receiptPaid")}
+                  {t("paymentStatus")}
                 </span>
                 <div className="flex flex-wrap items-center gap-1">
                   {(
