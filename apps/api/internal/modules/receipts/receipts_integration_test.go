@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
@@ -274,6 +275,140 @@ func TestReceiptUploadUpdateDownloadPaginationAndCSVExport(t *testing.T) {
 	}
 	if !bytes.Equal(gotContents, contents) {
 		t.Fatalf("downloaded content = %q, want original PDF bytes", gotContents)
+	}
+}
+
+func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
+	server := newReceiptTestServer(t)
+	contents := []byte("%PDF-1.7\nreceipt")
+	fields := func(title, amount string) map[string]string {
+		return map[string]string{
+			"title": title, "category_id": "c1111111-1111-1111-1111-111111111111",
+			"amount": amount, "purchase_at": "2026-10-10T06:00:00+03:30",
+		}
+	}
+	first := decodeReceipt(t, server.upload(t, fields("ten million", "10000000"), "first.pdf", contents))
+	second := decodeReceipt(t, server.upload(t, fields("five hundred", "500"), "second.pdf", contents))
+	if first.AmountMinorUnits != "100000000" {
+		t.Fatalf("first receipt minor units = %q, want 100000000", first.AmountMinorUnits)
+	}
+	if _, err := server.db.Exec(`UPDATE receipts SET due_on='2020-01-01' WHERE id=$1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES('payer','Pardis Payer')`); err != nil {
+		t.Fatal(err)
+	}
+	const insert = `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,'cash','payer',$6,$7,$8,$9)`
+	paidAt := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
+	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	// A voided payment must never count towards the paid aggregate.
+	voidedAt := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
+	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
+		t.Fatal(err)
+	}
+
+	listResponse := server.request(t, http.MethodGet, "/api/v1/receipts", "", "")
+	if listResponse.StatusCode != fiber.StatusOK {
+		t.Fatalf("list status = %d", listResponse.StatusCode)
+	}
+	var page struct {
+		Items []Receipt `json:"items"`
+	}
+	if err := json.NewDecoder(listResponse.Body).Decode(&page); err != nil {
+		t.Fatal(err)
+	}
+	_ = listResponse.Body.Close()
+	listed := make(map[string]Receipt, len(page.Items))
+	for _, item := range page.Items {
+		listed[item.ID] = item
+	}
+	partial := listed[first.ID]
+	if partial.Status != "partial" || partial.PaidEnteredAmount != "2000000" || partial.PaidMinorUnits != "20000000" {
+		t.Fatalf("list paid values = %q / %q / %q, want partial / 2000000 / 20000000", partial.Status, partial.PaidEnteredAmount, partial.PaidMinorUnits)
+	}
+	if partial.RemainingEnteredAmount != "8000000" || partial.RemainingMinorUnits != "80000000" {
+		t.Fatalf("list remaining = %q / %q, want 8000000 / 80000000", partial.RemainingEnteredAmount, partial.RemainingMinorUnits)
+	}
+	if partial.DueOn == nil || *partial.DueOn != "2020-01-01" || !partial.IsOverdue {
+		t.Fatalf("list due_on/overdue = %v / %v, want 2020-01-01 overdue", partial.DueOn, partial.IsOverdue)
+	}
+	if len(partial.Payments) != 0 {
+		t.Fatalf("list rows carry %d payments, want none", len(partial.Payments))
+	}
+	unpaid := listed[second.ID]
+	if unpaid.Status != "unpaid" || unpaid.PaidEnteredAmount != "0" || unpaid.RemainingEnteredAmount != "500" || unpaid.IsOverdue {
+		t.Fatalf("second receipt = %+v, want unpaid with 500 remaining and not overdue", unpaid)
+	}
+
+	csvResponse := server.request(t, http.MethodGet, "/api/v1/receipts/export.csv", "", "")
+	if csvResponse.StatusCode != fiber.StatusOK {
+		t.Fatalf("CSV status = %d", csvResponse.StatusCode)
+	}
+	rows, err := csv.NewReader(csvResponse.Body).ReadAll()
+	_ = csvResponse.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("CSV has %d rows, want header plus two receipts", len(rows))
+	}
+	wantHeader := []string{"due_on", "paid_toman", "remaining_toman", "status"}
+	if len(rows[0]) != 13+len(wantHeader) {
+		t.Fatalf("CSV header = %v, want 13 original columns plus %v", rows[0], wantHeader)
+	}
+	for i, column := range wantHeader {
+		if rows[0][13+i] != column {
+			t.Fatalf("CSV header column %d = %q, want %q", 13+i, rows[0][13+i], column)
+		}
+	}
+	for _, row := range rows[1:] {
+		if len(row) != 13+len(wantHeader) {
+			t.Fatalf("CSV row %q has %d columns", row[0], len(row))
+		}
+		switch row[0] {
+		case first.ID:
+			if row[13] != "2020-01-01" || row[14] != "2000000" || row[15] != "8000000" || row[16] != "partial" {
+				t.Fatalf("first CSV row tail = %v, want 2020-01-01 / 2000000 / 8000000 / partial", row[13:])
+			}
+			if row[6] != "100000000" || row[9] != "" {
+				t.Fatalf("first CSV row moved the amount or notes column: %v", row)
+			}
+		case second.ID:
+			if row[13] != "" || row[14] != "0" || row[15] != "500" || row[16] != "unpaid" {
+				t.Fatalf("second CSV row tail = %v, want empty due_on / 0 / 500 / unpaid", row[13:])
+			}
+		default:
+			t.Fatalf("unexpected CSV row id %q", row[0])
+		}
+	}
+
+	// A second, earlier payment proves oldest-first ordering and the recorded-by join.
+	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	getResponse := server.request(t, http.MethodGet, "/api/v1/receipts/"+first.ID, "", "")
+	if getResponse.StatusCode != fiber.StatusOK {
+		t.Fatalf("get status = %d", getResponse.StatusCode)
+	}
+	detail := decodeReceipt(t, getResponse)
+	if detail.Status != "partial" || detail.PaidEnteredAmount != "2500000" || detail.RemainingEnteredAmount != "7500000" {
+		t.Fatalf("detail = %q / %q / %q, want partial / 2500000 / 7500000", detail.Status, detail.PaidEnteredAmount, detail.RemainingEnteredAmount)
+	}
+	if len(detail.Payments) != 3 {
+		t.Fatalf("detail has %d payments, want 3 including the void", len(detail.Payments))
+	}
+	if detail.Payments[0].PaidAt.After(detail.Payments[1].PaidAt) {
+		t.Fatalf("payments are not oldest-first: %v then %v", detail.Payments[0].PaidAt, detail.Payments[1].PaidAt)
+	}
+	active := detail.Payments[0]
+	if active.EnteredAmount != "500000.00000000" || active.RecordedByName != "Pardis Payer" || active.Method != "cash" || active.VoidedAt != nil {
+		t.Fatalf("oldest payment = %+v", active)
+	}
+	voided := detail.Payments[2]
+	if voided.VoidedAt == nil || voided.VoidReason == nil || *voided.VoidReason != "duplicate entry" || voided.RecordedByName != "Pardis Payer" {
+		t.Fatalf("voided payment = %+v", voided)
 	}
 }
 

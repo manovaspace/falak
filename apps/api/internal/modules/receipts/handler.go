@@ -34,16 +34,27 @@ type Handler struct {
 }
 
 type Receipt struct {
-	ID               string    `json:"id"`
-	Title            *string   `json:"title,omitempty"`
-	CategoryID       string    `json:"category_id"`
-	CategoryNameFA   string    `json:"category_name_fa"`
-	CategoryNameEN   string    `json:"category_name_en"`
-	CurrencyCode     string    `json:"currency_code"`
-	CurrencyLabel    string    `json:"currency_label"`
-	Denomination     string    `json:"denomination"`
-	EnteredAmount    string    `json:"entered_amount"`
-	AmountMinorUnits string    `json:"amount_minor_units"`
+	ID               string  `json:"id"`
+	Title            *string `json:"title,omitempty"`
+	CategoryID       string  `json:"category_id"`
+	CategoryNameFA   string  `json:"category_name_fa"`
+	CategoryNameEN   string  `json:"category_name_en"`
+	CurrencyCode     string  `json:"currency_code"`
+	CurrencyLabel    string  `json:"currency_label"`
+	Denomination     string  `json:"denomination"`
+	EnteredAmount    string  `json:"entered_amount"`
+	AmountMinorUnits string  `json:"amount_minor_units"`
+	DueOn            *string `json:"due_on,omitempty"`
+
+	// Derived from the payment ledger on every read; never stored on receipts.
+	PaidEnteredAmount      string    `json:"paid_entered_amount"`
+	PaidMinorUnits         string    `json:"paid_minor_units"`
+	RemainingEnteredAmount string    `json:"remaining_entered_amount"`
+	RemainingMinorUnits    string    `json:"remaining_minor_units"`
+	Status                 string    `json:"status"`
+	IsOverdue              bool      `json:"is_overdue"`
+	Payments               []Payment `json:"payments,omitempty"`
+
 	Quantity         *string   `json:"quantity,omitempty"`
 	QuantityUnit     *string   `json:"quantity_unit,omitempty"`
 	Notes            *string   `json:"notes,omitempty"`
@@ -190,12 +201,12 @@ func (h Handler) create(c *fiber.Ctx) error {
 	return c.Status(201).JSON(created)
 }
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject`
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
 
 func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {
 	var item Receipt
 	var objectKey *string
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
 }
@@ -220,11 +231,13 @@ func (h Handler) list(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 	items := make([]Receipt, 0)
+	today := todayTehran(time.Now())
 	for rows.Next() {
 		item, _, err := scanReceipt(rows)
 		if err != nil {
 			return fiber.NewError(500, "unable to list receipts")
 		}
+		deriveReceiptForDay(&item, today)
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -303,18 +316,17 @@ func (h Handler) get(c *fiber.Ctx) error {
 }
 
 func (h Handler) find(c *fiber.Ctx) (Receipt, *string, error) {
-	id, err := uuid.Parse(c.Params("id"))
-	if err != nil {
+	item, key, err := loadReceipt(c.UserContext(), h.DB, c.Params("id"))
+	switch {
+	case err == nil:
+		return item, key, nil
+	case errors.Is(err, errInvalidReceiptID):
 		return Receipt{}, nil, fiber.NewError(400, "invalid receipt ID")
-	}
-	item, key, err := scanReceipt(h.DB.QueryRowContext(c.UserContext(), receiptSelect+` WHERE r.id=$1`, id))
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Receipt{}, nil, fiber.NewError(404, "receipt not found")
-		}
+	case errors.Is(err, sql.ErrNoRows):
+		return Receipt{}, nil, fiber.NewError(404, "receipt not found")
+	default:
 		return Receipt{}, nil, fiber.NewError(500, "unable to load receipt")
 	}
-	return item, key, nil
 }
 
 func (h Handler) download(c *fiber.Ctx) error {
@@ -434,7 +446,7 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,'') FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return fiber.NewError(500, "unable to export receipts")
 	}
@@ -443,12 +455,13 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	// Read one row at a time under socket backpressure. fasthttp closes the
 	// reader (and DB rows) on completion or client disconnect. A read error
 	// aborts chunked transmission, so a partial CSV cannot end successfully.
-	return c.SendStream(observability.Stream(c.UserContext(), &receiptCSVStream{rows: rows, ctx: c.UserContext()}))
+	return c.SendStream(observability.Stream(c.UserContext(), &receiptCSVStream{rows: rows, ctx: c.UserContext(), today: todayTehran(time.Now())}))
 }
 
 type receiptCSVStream struct {
 	rows       *sql.Rows
 	ctx        context.Context
+	today      string
 	buffer     bytes.Buffer
 	headerSent bool
 	complete   bool
@@ -483,7 +496,7 @@ func (s *receiptCSVStream) Read(p []byte) (int, error) {
 	var record []string
 	if !s.headerSent {
 		s.headerSent = true
-		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename"}
+		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename", "due_on", "paid_toman", "remaining_toman", "status"}
 	} else {
 		if !s.rows.Next() {
 			if err := s.rows.Err(); err != nil {
@@ -492,12 +505,19 @@ func (s *receiptCSVStream) Read(p []byte) (int, error) {
 			s.complete = true
 			return 0, io.EOF
 		}
-		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename string
+		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename, dueOn, paidMinor string
 		var at time.Time
-		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename); err != nil {
+		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename, &dueOn, &paidMinor); err != nil {
 			return s.fail(err)
 		}
-		record = []string{id, title, category, currency, denomination, amount, minor, quantity, unit, notes, at.UTC().Format(time.RFC3339), subject, filename}
+		// One derivation path for list, get, and CSV: the receipt's totals come
+		// from the same rules, not a second SQL expression.
+		item := Receipt{AmountMinorUnits: minor, PaidMinorUnits: paidMinor}
+		if dueOn != "" {
+			item.DueOn = &dueOn
+		}
+		deriveReceiptForDay(&item, s.today)
+		record = []string{id, title, category, currency, denomination, amount, minor, quantity, unit, notes, at.UTC().Format(time.RFC3339), subject, filename, dueOn, item.PaidEnteredAmount, item.RemainingEnteredAmount, item.Status}
 		for i := range record {
 			record[i] = spreadsheetSafe(record[i])
 		}
