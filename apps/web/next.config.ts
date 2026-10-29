@@ -1,7 +1,18 @@
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { NextConfig } from "next";
+
+const require = createRequire(import.meta.url);
+const reactQueryDir = path.dirname(
+  require.resolve("@tanstack/react-query/package.json"),
+);
+const queryCoreDir = path.dirname(
+  require.resolve("@tanstack/query-core/package.json", {
+    paths: [reactQueryDir],
+  }),
+);
 
 const monorepoRoot = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -29,7 +40,16 @@ const nextConfig: NextConfig = {
     "@manovaspace/tokens",
     "@manovaspace/versioning",
     "@fryto/ops-core",
+    "@tanstack/react-query",
   ],
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@tanstack/react-query": reactQueryDir,
+      "@tanstack/query-core": queryCoreDir,
+    };
+    return config;
+  },
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
     "ops.fryto.localhost",
