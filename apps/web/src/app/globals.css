@@ -1,4 +1,5 @@
 @import "@manovaspace/ui/styles.css";
+@import "./tokens.css";
 @import "tailwindcss";
 @source "../../node_modules/@manovaspace/ui/dist";
 @source "../../../../packages";

@@ -16,7 +16,9 @@
       "!public",
       "!prototypes",
       "!apps/api/openapi/openapi.json",
-      "!packages/core/src/api/generated"
+      "!packages/core/src/api/generated",
+      "!apps/web/src/app/tokens.css",
+      "!apps/web/src/lib/tokens.generated.ts"
     ]
   },
   "formatter": {

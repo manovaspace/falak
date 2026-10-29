@@ -1,0 +1,178 @@
+// Generated from public/theme.json — run `bun run tokens`.
+import type { OrbitTokensRaw } from "@manovaspace/tokens";
+
+export const tokens = {
+  "version": 1,
+  "color": {
+    "primary": {
+      "50": "#fafafa",
+      "100": "#f4f4f4",
+      "200": "#e5e5e5",
+      "300": "#d4d4d4",
+      "400": "#a3a3a3",
+      "500": "#737373",
+      "600": "#9aa1a8",
+      "700": "#404040",
+      "800": "#262626",
+      "900": "#1a1a1a",
+      "950": "#0a0a0a"
+    },
+    "secondary": {
+      "50": "#fafafa",
+      "100": "#f4f4f4",
+      "200": "#e7e7e7",
+      "300": "#d4d4d4",
+      "400": "#9f9f9f",
+      "500": "#727272",
+      "600": "#545454",
+      "700": "#404040",
+      "800": "#525252",
+      "900": "#181818",
+      "950": "#070707"
+    },
+    "action": {
+      "50": "#fdf2f3",
+      "100": "#fce7e9",
+      "200": "#f9d0d5",
+      "300": "#f2a8b1",
+      "400": "#e66f7d",
+      "500": "#b82132",
+      "600": "#a01c2b",
+      "700": "#851724",
+      "800": "#6f1521",
+      "900": "#5e1520",
+      "950": "#33080f"
+    },
+    "tertiary": {
+      "50": "#ddfaff",
+      "100": "#d7f4ff",
+      "200": "#9de0ff",
+      "300": "#8bccff",
+      "400": "#5995ff",
+      "500": "#2e64ef",
+      "600": "#1240c9",
+      "700": "#1d4ed8",
+      "800": "#050091",
+      "900": "#0e007a",
+      "950": "#100056"
+    },
+    "content": {
+      "50": "#fafafa",
+      "100": "#f4f4f4",
+      "200": "#e5e5e5",
+      "300": "#d4d4d4",
+      "400": "#9f9f9f",
+      "500": "#727272",
+      "600": "#545454",
+      "700": "#404040",
+      "800": "#292929",
+      "900": "#181818",
+      "950": "#070707"
+    },
+    "supporting": {
+      "50": "#ddfcff",
+      "100": "#d7f6ff",
+      "200": "#9ae6ff",
+      "300": "#87d2ff",
+      "400": "#549cff",
+      "500": "#3b82f6",
+      "600": "#004ab9",
+      "700": "#0032a1",
+      "800": "#000c82",
+      "900": "#00006c",
+      "950": "#07004b"
+    }
+  },
+  "semantic": {
+    "light": {
+      "background": "#f7f6f4",
+      "foreground": "{color.primary.900}",
+      "card": "#ffffff",
+      "card-foreground": "{color.primary.900}",
+      "popover": "#ffffff",
+      "popover-foreground": "{color.primary.900}",
+      "primary": "{color.action.500}",
+      "primary-foreground": "#ffffff",
+      "secondary": "#f1f0ed",
+      "secondary-foreground": "{color.primary.900}",
+      "muted": "#f1f0ed",
+      "muted-foreground": "#6b6f72",
+      "accent": "#fbeaec",
+      "accent-foreground": "#8d1523",
+      "destructive": "#9b1c1c",
+      "border": "#e5e3df",
+      "input": "#e5e3df",
+      "ring": "{color.action.500}",
+      "chart-1": "{color.action.500}",
+      "chart-2": "{color.supporting.500}",
+      "chart-3": "{color.tertiary.700}",
+      "chart-4": "{color.secondary.600}",
+      "chart-5": "{color.primary.500}",
+      "radius": "{radii.lg}",
+      "sidebar": "#f7f6f4",
+      "sidebar-foreground": "{color.primary.900}",
+      "sidebar-primary": "{color.action.500}",
+      "sidebar-primary-foreground": "#ffffff",
+      "sidebar-accent": "#fbeaec",
+      "sidebar-accent-foreground": "#8d1523",
+      "sidebar-border": "#e5e3df",
+      "sidebar-ring": "{color.action.500}",
+      "destructive-foreground": "#ffffff"
+    }
+  },
+  "spacing": {
+    "0": "0",
+    "1": "0.25rem",
+    "2": "0.5rem",
+    "3": "0.75rem",
+    "4": "1rem",
+    "5": "1.25rem",
+    "6": "1.5rem",
+    "8": "2rem",
+    "10": "2.5rem",
+    "12": "3rem",
+    "16": "4rem"
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": "Estedad, Fredoka, Inter, Arial, sans-serif",
+      "latin": "Fredoka, Inter, Arial, sans-serif",
+      "arabic": "Estedad, Arial, sans-serif",
+      "data": "Estedad, Arial, sans-serif",
+      "mono": "\"IBM Plex Mono\", ui-monospace, monospace"
+    },
+    "fontSize": {
+      "display": "3rem",
+      "heading": "1.875rem",
+      "body": "1rem",
+      "caption": "0.875rem"
+    },
+    "lineHeight": {
+      "tight": "1.25",
+      "normal": "1.5",
+      "relaxed": "1.75"
+    }
+  },
+  "radii": {
+    "sm": "0.375rem",
+    "md": "0.5rem",
+    "lg": "0.75rem",
+    "xl": "1rem",
+    "full": "9999px"
+  },
+  "shadow": {
+    "sm": "0 1px 2px oklch(0.22 0.02 250 / 0.06)",
+    "md": "0 4px 12px oklch(0.22 0.02 250 / 0.08)",
+    "lg": "0 8px 24px oklch(0.22 0.02 250 / 0.1)",
+    "brutal": "4px 4px 0 0 var(--foreground)",
+    "brutal-lg": "6px 6px 0 0 var(--foreground)",
+    "brutal-sm": "2px 2px 0 0 var(--foreground)"
+  },
+  "breakpoint": {
+    "sm": "640px",
+    "md": "768px",
+    "lg": "1024px",
+    "xl": "1280px",
+    "2xl": "1536px"
+  }
+} as OrbitTokensRaw;
