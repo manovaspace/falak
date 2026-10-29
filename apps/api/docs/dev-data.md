@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Fryto role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00011 and `cmd/seed` on 2026-10-28.
+Last verified against migrations 00001–00014 and `cmd/seed` on 2026-10-29.
 
 ## What migrations create
 
@@ -27,7 +27,8 @@ the bootstrap CLI records a subject.
 ## What `cmd/seed` adds
 
 `go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
-a large multi-site restaurant. Every item gets a logo from the food set
+a large multi-site restaurant, then four demo receipts with their payments.
+Every item gets a logo from the food set
 (`image_slug`, stored in object storage; see handbook
 `clients/fryto/products/ops/item-logos.md`). Re-running the seed fills the logo
 of rows that have none.
@@ -40,6 +41,9 @@ of rows that have none.
 | `reasons` | 7 | Four waste reasons (the same codes the API accepts) and three usage reasons |
 | `inventory_movement_batches` | 35 | About two weeks of history, 16–28 October |
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
+| `receipts` | 4 | Amount-only demo receipts with no file (see below) |
+| `receipt_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
+| `fryto_access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
 Some items are out at the restaurant but stocked at the warehouse, some are
@@ -49,16 +53,34 @@ The first five items are the original demo SKUs. They keep their names and
 thresholds. Two of them, `RAW-CHK-01` and `SAU-FRY-01`, move from the legacy
 Raw Ingredients and Sauces categories to Protein and Sauces & Condiments.
 
-The command never resets data. It runs in one transaction, and every row has a
-stable ID, so running it again adds nothing. It does not import anything from a
-browser.
+### Seeded receipts
+
+Four file-less receipts cover the states the receipts screens render. The
+`seed-demo` subject records all of them. Dates are relative to the Tehran
+calendar day when the rows are first inserted; a later re-run adds nothing, so
+it does not move them.
+
+| Case | Title | Category | Total (Toman) | Payments | Due |
+| --- | --- | --- | --- | --- | --- |
+| Fully paid | خرید مواد اولیه از بازار | `ingredients` | 4,500,000 | 4,500,000 cash | none |
+| Unpaid, future | خرید هفتگی مواد اولیه | `ingredients` | 10,000,000 | none | today + 7 |
+| Partial | خرید میوه و سبزیجات | `produce` | 10,000,000 | 2,000,000 transfer, 1,000,000 cash | today + 14 |
+| Overdue | خرید تجهیزات آشپزخانه | `equipment` | 6,000,000 | 2,400,000 cash | today − 5 |
+
+Because the dates are fixed at insertion, the unpaid case stops being
+"future" seven days after the seed runs, and the partial case follows two
+weeks later. Reset and re-seed a development database when a fresh set of
+relative dates is needed.
+
+The command never resets data. Every row has a stable ID, so running it again
+adds nothing. It does not import anything from a browser.
 
 ## What is never seeded
 
 A database that has only run migrations and `cmd/seed` has:
 
-- **No receipts.** Each receipt row needs a file in object storage, and the seed
-  does not upload files. Receipt rows come from manual use.
+- **No receipt files.** Receipt rows are inserted without a file, and the seed
+  never uploads anything to object storage.
 - **No Orbit accounts and no Fryto role assignments.** Sign-in is handled by Orbit
   Auth, and a Fryto role must be granted to an existing subject (see below).
 - **No users in the database.** The team list in the web app is browser-only.
@@ -78,12 +100,15 @@ These queries are read-only. Run them with the environment's `DATABASE_URL`
 psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM items;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM stock_movements;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipt_payments;"
 psql "$DATABASE_URL" -c "SELECT role, count(*) FROM fryto_user_roles GROUP BY role ORDER BY role;"
 ```
 
-A freshly seeded database that has run migrations 00001–00011 should show
-`items = 197`, `locations = 16`, `item_location_settings = 412` and
-`stock_movements = 2036`. Role counts depend on who has been bootstrapped.
+A freshly seeded database that has run migrations 00001–00014 should show
+`items = 197`, `locations = 16`, `item_location_settings = 412`,
+`stock_movements = 2036`, `receipts = 4` and `receipt_payments = 4`. Role counts
+depend on who has been bootstrapped.
 
 ## Getting a signed-in account with a Fryto role
 

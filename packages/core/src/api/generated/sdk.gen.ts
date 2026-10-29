@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen';
+import type { CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -446,6 +446,36 @@ export const getReceipt = <ThrowOnError extends boolean = false>(options: Option
 export const updateReceipt = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiptData, ThrowOnError>): RequestResult<UpdateReceiptResponses, UpdateReceiptErrors, ThrowOnError> => (options.client ?? client).put<UpdateReceiptResponses, UpdateReceiptErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/receipts/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Record a payment against a receipt (requires receipts.payments.record)
+ *
+ * The payment ledger is append-only. A payment may not take the receipt past its total; a retried `idempotency_key` returns the payment already recorded for this receipt.
+ */
+export const recordReceiptPayment = <ThrowOnError extends boolean = false>(options: Options<RecordReceiptPaymentData, ThrowOnError>): RequestResult<RecordReceiptPaymentResponses, RecordReceiptPaymentErrors, ThrowOnError> => (options.client ?? client).post<RecordReceiptPaymentResponses, RecordReceiptPaymentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipts/{id}/payments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Void one recorded receipt payment (requires receipts.payments.record)
+ *
+ * Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the receipt total.
+ */
+export const voidReceiptPayment = <ThrowOnError extends boolean = false>(options: Options<VoidReceiptPaymentData, ThrowOnError>): RequestResult<VoidReceiptPaymentResponses, VoidReceiptPaymentErrors, ThrowOnError> => (options.client ?? client).post<VoidReceiptPaymentResponses, VoidReceiptPaymentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipts/{id}/payments/{paymentId}/void',
     ...options,
     headers: {
         'Content-Type': 'application/json',

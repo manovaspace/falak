@@ -28,9 +28,12 @@ import type {
   MovementSummary,
   Receipt,
   ReceiptPage,
+  ReceiptPayment,
+  RecordReceiptPaymentInput,
   RoleAssignmentPage,
   StockMovement,
   ThresholdInput,
+  VoidReceiptPaymentInput,
 } from "./generated";
 import {
   createCategory,
@@ -40,6 +43,7 @@ import {
   createReceipt,
   getDashboardSummary,
   getMovementSummary,
+  getReceipt,
   listCategories,
   listInventoryBalances,
   listItemLocationSettings,
@@ -49,6 +53,7 @@ import {
   listMovements,
   listReceipts,
   listRoleAssignments,
+  recordReceiptPayment,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
@@ -57,6 +62,7 @@ import {
   updateCategory,
   updateItem,
   updateLocation,
+  voidReceiptPayment,
 } from "./generated";
 import { createClient as createFetchClient } from "./generated/client";
 
@@ -324,6 +330,11 @@ export class OpsApiClient {
     return this.read(listReceipts({ client: this.sdkClient, query }));
   }
 
+  /** One receipt with its payment ledger; list rows omit the ledger. */
+  getReceipt(id: string): Promise<Receipt> {
+    return this.read(getReceipt({ client: this.sdkClient, path: { id } }));
+  }
+
   /** Accounts known to Fryto, including signed-in accounts awaiting a role. Admin only. */
   listRoleAssignments(
     query: NonNullable<ListRoleAssignmentsData["query"]>,
@@ -348,6 +359,31 @@ export class OpsApiClient {
   /** Uploads the receipt file and metadata as one multipart request. */
   createReceipt(body: CreateReceiptData["body"]): Promise<Receipt> {
     return this.read(createReceipt({ client: this.sdkClient, body }));
+  }
+
+  /** Adds one payment to the receipt ledger; a full receipt rejects it with 409. */
+  recordReceiptPayment(
+    id: string,
+    body: RecordReceiptPaymentInput,
+  ): Promise<ReceiptPayment> {
+    return this.read(
+      recordReceiptPayment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Voids one recorded payment; the row stays in the ledger and leaves the paid total. */
+  voidReceiptPayment(
+    id: string,
+    paymentId: string,
+    body: VoidReceiptPaymentInput,
+  ): Promise<ReceiptPayment> {
+    return this.read(
+      voidReceiptPayment({
+        client: this.sdkClient,
+        path: { id, paymentId },
+        body,
+      }),
+    );
   }
 
   /** Fetches the stored receipt file; the endpoint needs the bearer token, so it cannot be an <img src>. */

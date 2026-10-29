@@ -83,11 +83,43 @@ export {
   type ReceiptCategory,
 } from "./receipt-categories";
 
+export type ReceiptStatus = "unpaid" | "partial" | "paid";
+
+export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
+
+/** One entry of a receipt's payment ledger. */
+export type ReceiptPayment = {
+  id: string;
+  /** Paid Toman amount as a number. */
+  amount: number;
+  paidAt: string;
+  recordedAt: string;
+  method: PaymentMethod;
+  reference?: string;
+  note?: string;
+  /** Current name of the recorder; empty when unset. */
+  recordedByName: string;
+  /** Set once the payment is voided; the row stays in the ledger. */
+  voidedAt?: string;
+  voidReason?: string;
+};
+
 export type Receipt = {
   id: string;
   title?: string;
   categoryId: string;
   amount: number;
+  /** Calendar due date (YYYY-MM-DD); absent when the receipt has none. */
+  dueOn?: string;
+  /** Toman amount paid, derived from the unvoided payment ledger. */
+  paid: number;
+  /** Toman amount still owed; never negative. */
+  remaining: number;
+  status: ReceiptStatus;
+  /** True when a due date has passed and money is still owed. */
+  isOverdue: boolean;
+  /** Payment ledger, oldest first; empty when nothing has been paid. */
+  payments: ReceiptPayment[];
   quantity?: number;
   quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
   notes?: string;
@@ -107,6 +139,14 @@ export type ReceiptDraft = {
   title?: string;
   categoryId: string;
   amount: number;
+  /** Calendar due date (YYYY-MM-DD); omitted means no due date. */
+  dueOn?: string;
+  /** First payment, as a Toman amount; omitted means the receipt is unpaid. */
+  paidAmount?: number;
+  /** Method for `paidAmount`; the API assumes cash when omitted. */
+  paymentMethod?: PaymentMethod;
+  /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
+  paidAt?: string;
   quantity?: number;
   quantityUnit?: Receipt["quantityUnit"];
   notes?: string;
@@ -223,6 +263,8 @@ export function useStore() {
     setCatalogEntryActive: actions.setActive,
     receiptsStatus: receiptsData.status,
     createReceipt: receiptActions.createReceipt,
+    recordPayment: receiptActions.recordPayment,
+    voidPayment: receiptActions.voidPayment,
   };
 }
 

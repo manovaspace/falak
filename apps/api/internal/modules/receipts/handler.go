@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -34,16 +35,27 @@ type Handler struct {
 }
 
 type Receipt struct {
-	ID               string    `json:"id"`
-	Title            *string   `json:"title,omitempty"`
-	CategoryID       string    `json:"category_id"`
-	CategoryNameFA   string    `json:"category_name_fa"`
-	CategoryNameEN   string    `json:"category_name_en"`
-	CurrencyCode     string    `json:"currency_code"`
-	CurrencyLabel    string    `json:"currency_label"`
-	Denomination     string    `json:"denomination"`
-	EnteredAmount    string    `json:"entered_amount"`
-	AmountMinorUnits string    `json:"amount_minor_units"`
+	ID               string  `json:"id"`
+	Title            *string `json:"title,omitempty"`
+	CategoryID       string  `json:"category_id"`
+	CategoryNameFA   string  `json:"category_name_fa"`
+	CategoryNameEN   string  `json:"category_name_en"`
+	CurrencyCode     string  `json:"currency_code"`
+	CurrencyLabel    string  `json:"currency_label"`
+	Denomination     string  `json:"denomination"`
+	EnteredAmount    string  `json:"entered_amount"`
+	AmountMinorUnits string  `json:"amount_minor_units"`
+	DueOn            *string `json:"due_on"`
+
+	// Derived from the payment ledger on every read; never stored on receipts.
+	PaidEnteredAmount      string    `json:"paid_entered_amount"`
+	PaidMinorUnits         string    `json:"paid_minor_units"`
+	RemainingEnteredAmount string    `json:"remaining_entered_amount"`
+	RemainingMinorUnits    string    `json:"remaining_minor_units"`
+	Status                 string    `json:"status"`
+	IsOverdue              bool      `json:"is_overdue"`
+	Payments               []Payment `json:"payments,omitempty"`
+
 	Quantity         *string   `json:"quantity,omitempty"`
 	QuantityUnit     *string   `json:"quantity_unit,omitempty"`
 	Notes            *string   `json:"notes,omitempty"`
@@ -61,6 +73,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/receipts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.create)
 	api.Get("/receipts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.list)
 	api.Get("/receipts/export.csv", h.Auth.Middleware(identity.PermissionReceiptsExport), h.exportCSV)
+	// Payment routes precede the receipt-by-id routes so "payments" is never
+	// read as a receipt id.
+	api.Post("/receipts/:id/payments", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.recordPayment)
+	api.Post("/receipts/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.voidPayment)
 	api.Get("/receipts/:id/file", h.Auth.Middleware(identity.PermissionReceiptsRead), h.download)
 	api.Get("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsRead), h.get)
 	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
@@ -168,18 +184,44 @@ func (h Handler) create(c *fiber.Ctx) error {
 		}
 		purchaseAt = purchaseAt.UTC()
 	}
+	var dueOn *string
+	if value := strings.TrimSpace(c.FormValue("due_on")); value != "" {
+		dueOn = &value
+	}
+	// No paid_amount means no payment, whatever payment_method or paid_at say.
+	var initialPayment *CreatePaymentInput
+	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" {
+		paidMinor, err := toMinorUnits(paidAmount)
+		if err != nil {
+			return fiber.NewError(400, "paid_amount must be a positive whole Toman value")
+		}
+		method := strings.ToLower(strings.TrimSpace(c.FormValue("payment_method")))
+		if method == "" {
+			method = "cash"
+		}
+		paidAt := purchaseAt
+		if value := strings.TrimSpace(c.FormValue("paid_at")); value != "" {
+			paidAt, err = time.Parse(time.RFC3339, value)
+			if err != nil {
+				return fiber.NewError(400, "paid_at must be an ISO-8601 instant")
+			}
+			paidAt = paidAt.UTC()
+		}
+		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
+	}
 	created, err := NewReceiptCreationApplication(h.DB, h.Storage).Create(c.UserContext(), CreateReceiptInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
+		DueOn: dueOn, InitialPayment: initialPayment,
 	})
 	if err != nil {
 		switch err {
 		case errReceiptStorageUnavailable, errReceiptUpload:
 			return fiber.NewError(503, err.Error())
-		case errReceiptTitleTooLong, errReceiptNotesTooLong:
+		case errReceiptTitleTooLong, errReceiptNotesTooLong, errReceiptDueOnInvalid, errReceiptPaymentInvalid, errReceiptPaymentExceedsTotal, errReceiptPaymentMethod:
 			return fiber.NewError(400, err.Error())
 		default:
 			return fiber.NewError(500, "unable to save receipt metadata")
@@ -190,12 +232,12 @@ func (h Handler) create(c *fiber.Ctx) error {
 	return c.Status(201).JSON(created)
 }
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject`
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
 
 func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {
 	var item Receipt
 	var objectKey *string
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
 }
@@ -220,11 +262,13 @@ func (h Handler) list(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 	items := make([]Receipt, 0)
+	today := todayTehran(time.Now())
 	for rows.Next() {
 		item, _, err := scanReceipt(rows)
 		if err != nil {
 			return fiber.NewError(500, "unable to list receipts")
 		}
+		deriveReceiptForDay(&item, today)
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -294,6 +338,76 @@ func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
 	return instant, nil
 }
 
+func (h Handler) recordPayment(c *fiber.Ctx) error {
+	var request struct {
+		Amount         string     `json:"amount"`
+		Method         string     `json:"method"`
+		PaidAt         *time.Time `json:"paid_at"`
+		Reference      string     `json:"reference"`
+		Note           string     `json:"note"`
+		IdempotencyKey string     `json:"idempotency_key"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "invalid payment body")
+	}
+	var paidAt time.Time
+	if request.PaidAt != nil {
+		paidAt = request.PaidAt.UTC()
+	}
+	payment, err := NewPaymentApplication(h.DB).Record(c.UserContext(), RecordPaymentInput{
+		ReceiptID:      c.Params("id"),
+		EnteredAmount:  request.Amount,
+		Method:         request.Method,
+		PaidAt:         paidAt,
+		Reference:      request.Reference,
+		Note:           request.Note,
+		ActorSubject:   identity.Subject(c),
+		IdempotencyKey: request.IdempotencyKey,
+	})
+	if err != nil {
+		return paymentError(err, "unable to save receipt payment")
+	}
+	return c.Status(201).JSON(payment)
+}
+
+func (h Handler) voidPayment(c *fiber.Ctx) error {
+	var request struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.BodyParser(&request); err != nil {
+		return fiber.NewError(400, "invalid void body")
+	}
+	payment, err := NewPaymentApplication(h.DB).Void(c.UserContext(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
+	if err != nil {
+		return paymentError(err, "unable to void receipt payment")
+	}
+	return c.JSON(payment)
+}
+
+// paymentError maps receipt payment errors onto the HTTP envelope: a stale
+// ledger is 409, a missing row is 404, and caller input is 400. The fallback
+// names the operation so a database failure never reads as a payment failure.
+func paymentError(err error, fallback string) error {
+	var overpayment *OverpaymentError
+	var belowPaid *TotalBelowPaidError
+	switch {
+	case errors.As(err, &overpayment), errors.As(err, &belowPaid):
+		return fiber.NewError(409, err.Error())
+	case errors.Is(err, ErrReceiptNotFound), errors.Is(err, ErrPaymentNotFound):
+		return fiber.NewError(404, err.Error())
+	case errors.Is(err, ErrPaymentAlreadyVoided), errors.Is(err, ErrIdempotencyKeyConflict):
+		return fiber.NewError(409, err.Error())
+	case errors.Is(err, errInvalidReceiptID), errors.Is(err, errInvalidPaymentID),
+		errors.Is(err, errPaymentAmount), errors.Is(err, errPaymentMethod),
+		errors.Is(err, errPaymentReference), errors.Is(err, errPaymentNote),
+		errors.Is(err, errPaymentIdempotencyKey), errors.Is(err, errPaymentActor),
+		errors.Is(err, errVoidReason):
+		return fiber.NewError(400, err.Error())
+	default:
+		return fiber.NewError(500, fallback)
+	}
+}
+
 func (h Handler) get(c *fiber.Ctx) error {
 	item, _, err := h.find(c)
 	if err != nil {
@@ -303,18 +417,17 @@ func (h Handler) get(c *fiber.Ctx) error {
 }
 
 func (h Handler) find(c *fiber.Ctx) (Receipt, *string, error) {
-	id, err := uuid.Parse(c.Params("id"))
-	if err != nil {
+	item, key, err := loadReceipt(c.UserContext(), h.DB, c.Params("id"))
+	switch {
+	case err == nil:
+		return item, key, nil
+	case errors.Is(err, errInvalidReceiptID):
 		return Receipt{}, nil, fiber.NewError(400, "invalid receipt ID")
-	}
-	item, key, err := scanReceipt(h.DB.QueryRowContext(c.UserContext(), receiptSelect+` WHERE r.id=$1`, id))
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Receipt{}, nil, fiber.NewError(404, "receipt not found")
-		}
+	case errors.Is(err, sql.ErrNoRows):
+		return Receipt{}, nil, fiber.NewError(404, "receipt not found")
+	default:
 		return Receipt{}, nil, fiber.NewError(500, "unable to load receipt")
 	}
-	return item, key, nil
 }
 
 func (h Handler) download(c *fiber.Ctx) error {
@@ -352,6 +465,8 @@ func (h Handler) update(c *fiber.Ctx) error {
 		QuantityUnit *string    `json:"quantity_unit"`
 		Notes        *string    `json:"notes"`
 		PurchaseAt   *time.Time `json:"purchase_at"`
+		// RawMessage keeps absent, null, and a string distinct.
+		DueOn json.RawMessage `json:"due_on"`
 	}
 	if err := c.BodyParser(&request); err != nil {
 		return fiber.NewError(400, "invalid receipt body")
@@ -418,8 +533,59 @@ func (h Handler) update(c *fiber.Ctx) error {
 	if notes != nil && len(*notes) > 10000 {
 		return fiber.NewError(400, "notes must be at most 10000 characters")
 	}
-	_, err = h.DB.ExecContext(c.UserContext(), `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9,updated_at=now() WHERE id=$1`, id, title, categoryID, amount, minor, q, u, notes, purchase)
+	// due_on is three-state: a valid date sets it, null or an empty string clears
+	// it, and an absent field keeps it. RawMessage preserves that distinction.
+	dueOnClause := ""
+	var dueOn any
+	if len(request.DueOn) > 0 {
+		dueOnClause = ",due_on=$10"
+		if raw := bytes.TrimSpace(request.DueOn); !bytes.Equal(raw, []byte("null")) {
+			var value string
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+			}
+			if value = strings.TrimSpace(value); value != "" {
+				parsed, err := time.Parse("2006-01-02", value)
+				if err != nil {
+					return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+				}
+				dueOn = parsed
+			}
+		}
+	}
+	// Lock the receipt so a payment cannot land between the paid sum and the
+	// update. The lock also confirms the row still exists after the read above.
+	tx, err := h.DB.BeginTx(c.UserContext(), nil)
 	if err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	defer func() { _ = tx.Rollback() }()
+	var lockedTotal string
+	// The stored total is not compared here: the guard is new total versus paid.
+	// The locked read exists to serialize with payment inserts and to notice a
+	// receipt deleted after the read above.
+	if err := tx.QueryRowContext(c.UserContext(), `SELECT amount_minor_units::text FROM receipts WHERE id=$1 FOR UPDATE`, id).Scan(&lockedTotal); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fiber.NewError(404, "receipt not found")
+		}
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	var paidMinor string
+	if err := tx.QueryRowContext(c.UserContext(), `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, id).Scan(&paidMinor); err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	if err := checkTotalCoversPaid(minor, paidMinor); err != nil {
+		return paymentError(err, "unable to update receipt")
+	}
+	updateSQL := `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1`
+	args := []any{id, title, categoryID, amount, minor, q, u, notes, purchase}
+	if dueOnClause != "" {
+		args = append(args, dueOn)
+	}
+	if _, err := tx.ExecContext(c.UserContext(), updateSQL, args...); err != nil {
+		return fiber.NewError(500, "unable to update receipt")
+	}
+	if err := tx.Commit(); err != nil {
 		return fiber.NewError(500, "unable to update receipt")
 	}
 	updated, _, err := h.find(c)
@@ -434,7 +600,7 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,'') FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := h.DB.QueryContext(c.UserContext(), `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return fiber.NewError(500, "unable to export receipts")
 	}
@@ -443,12 +609,13 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	// Read one row at a time under socket backpressure. fasthttp closes the
 	// reader (and DB rows) on completion or client disconnect. A read error
 	// aborts chunked transmission, so a partial CSV cannot end successfully.
-	return c.SendStream(observability.Stream(c.UserContext(), &receiptCSVStream{rows: rows, ctx: c.UserContext()}))
+	return c.SendStream(observability.Stream(c.UserContext(), &receiptCSVStream{rows: rows, ctx: c.UserContext(), today: todayTehran(time.Now())}))
 }
 
 type receiptCSVStream struct {
 	rows       *sql.Rows
 	ctx        context.Context
+	today      string
 	buffer     bytes.Buffer
 	headerSent bool
 	complete   bool
@@ -483,7 +650,7 @@ func (s *receiptCSVStream) Read(p []byte) (int, error) {
 	var record []string
 	if !s.headerSent {
 		s.headerSent = true
-		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename"}
+		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename", "due_on", "paid_toman", "remaining_toman", "status"}
 	} else {
 		if !s.rows.Next() {
 			if err := s.rows.Err(); err != nil {
@@ -492,12 +659,19 @@ func (s *receiptCSVStream) Read(p []byte) (int, error) {
 			s.complete = true
 			return 0, io.EOF
 		}
-		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename string
+		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename, dueOn, paidMinor string
 		var at time.Time
-		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename); err != nil {
+		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename, &dueOn, &paidMinor); err != nil {
 			return s.fail(err)
 		}
-		record = []string{id, title, category, currency, denomination, amount, minor, quantity, unit, notes, at.UTC().Format(time.RFC3339), subject, filename}
+		// One derivation path for list, get, and CSV: the receipt's totals come
+		// from the same rules, not a second SQL expression.
+		item := Receipt{AmountMinorUnits: minor, PaidMinorUnits: paidMinor}
+		if dueOn != "" {
+			item.DueOn = &dueOn
+		}
+		deriveReceiptForDay(&item, s.today)
+		record = []string{id, title, category, currency, denomination, amount, minor, quantity, unit, notes, at.UTC().Format(time.RFC3339), subject, filename, dueOn, item.PaidEnteredAmount, item.RemainingEnteredAmount, item.Status}
 		for i := range record {
 			record[i] = spreadsheetSafe(record[i])
 		}

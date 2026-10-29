@@ -139,6 +139,35 @@ export type Receipt = {
     denomination: string;
     entered_amount: string;
     amount_minor_units: string;
+    /**
+     * Calendar due date as YYYY-MM-DD, or null when the receipt has none
+     */
+    due_on: string | null;
+    /**
+     * Paid Toman decimal derived from the unvoided ledger
+     */
+    paid_entered_amount: string;
+    /**
+     * Paid Rial value derived from the unvoided ledger
+     */
+    paid_minor_units: string;
+    /**
+     * Remaining Toman decimal; never negative
+     */
+    remaining_entered_amount: string;
+    /**
+     * Remaining Rial value; never negative
+     */
+    remaining_minor_units: string;
+    status: 'unpaid' | 'partial' | 'paid';
+    /**
+     * True when a due date is before today in Asia/Tehran and money is still owed
+     */
+    is_overdue: boolean;
+    /**
+     * Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty
+     */
+    payments?: Array<ReceiptPayment>;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -157,17 +186,75 @@ export type Receipt = {
     created_at: string;
 };
 
+export type ReceiptPayment = {
+    id: string;
+    receipt_id: string;
+    /**
+     * Toman decimal exactly as recorded
+     */
+    entered_amount: string;
+    /**
+     * Exact Rial value
+     */
+    amount_minor_units: string;
+    paid_at: string;
+    recorded_at: string;
+    method: 'cash' | 'card' | 'transfer' | 'cheque' | 'other';
+    reference?: string | null;
+    note?: string | null;
+    recorded_by_subject: string;
+    /**
+     * Current display name of the recorder; empty when unset
+     */
+    recorded_by_name: string;
+    /**
+     * Set once the payment is voided
+     */
+    voided_at?: string | null;
+    voided_by_subject?: string | null;
+    void_reason?: string | null;
+};
+
+export type RecordReceiptPaymentInput = {
+    /**
+     * Positive Toman decimal; stored as exact Rial value
+     */
+    amount: string;
+    method: 'cash' | 'card' | 'transfer' | 'cheque' | 'other';
+    /**
+     * Defaults to server time
+     */
+    paid_at?: string | null;
+    reference?: string | null;
+    note?: string | null;
+    /**
+     * Reuse across retries so a replayed request returns the recorded payment instead of a second one
+     */
+    idempotency_key?: string | null;
+};
+
+export type VoidReceiptPaymentInput = {
+    /**
+     * Why the payment is voided; kept with the voided row for audit
+     */
+    reason: string;
+};
+
 export type ReceiptUpdateInput = {
     title?: string | null;
     category_id?: string;
     /**
-     * Positive Toman decimal.
+     * Positive Toman decimal. Must not fall below the amount already paid.
      */
     amount?: string;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
     purchase_at?: string;
+    /**
+     * Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD
+     */
+    due_on?: string | null;
 };
 
 export type RoleAssignmentInput = {
@@ -1811,7 +1898,23 @@ export type CreateReceiptData = {
          */
         purchase_at?: string;
         /**
-         * Optional photo. PDF
+         * Calendar due date as YYYY-MM-DD; empty or omitted means no due date
+         */
+        due_on?: string;
+        /**
+         * Optional first payment as a positive Toman decimal; stored as exact Rial value
+         */
+        paid_amount?: string;
+        /**
+         * Method for paid_amount; defaults to cash and is ignored without paid_amount
+         */
+        payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other';
+        /**
+         * Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount
+         */
+        paid_at?: string;
+        /**
+         * Optional photo. PDF, JPEG, or PNG; default limit 10 MiB
          */
         file?: Blob | File;
     };
@@ -1936,6 +2039,10 @@ export type UpdateReceiptErrors = {
     /**
      * Standard API error envelope.
      */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -1949,6 +2056,85 @@ export type UpdateReceiptResponses = {
 };
 
 export type UpdateReceiptResponse = UpdateReceiptResponses[keyof UpdateReceiptResponses];
+
+export type RecordReceiptPaymentData = {
+    body: RecordReceiptPaymentInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/receipts/{id}/payments';
+};
+
+export type RecordReceiptPaymentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RecordReceiptPaymentError = RecordReceiptPaymentErrors[keyof RecordReceiptPaymentErrors];
+
+export type RecordReceiptPaymentResponses = {
+    /**
+     * Payment recorded.
+     */
+    201: ReceiptPayment;
+};
+
+export type RecordReceiptPaymentResponse = RecordReceiptPaymentResponses[keyof RecordReceiptPaymentResponses];
+
+export type VoidReceiptPaymentData = {
+    body: VoidReceiptPaymentInput;
+    path: {
+        id: string;
+        paymentId: string;
+    };
+    query?: never;
+    url: '/api/v1/receipts/{id}/payments/{paymentId}/void';
+};
+
+export type VoidReceiptPaymentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type VoidReceiptPaymentError = VoidReceiptPaymentErrors[keyof VoidReceiptPaymentErrors];
+
+export type VoidReceiptPaymentResponses = {
+    /**
+     * Payment voided; the response carries the void fields.
+     */
+    200: ReceiptPayment;
+};
+
+export type VoidReceiptPaymentResponse = VoidReceiptPaymentResponses[keyof VoidReceiptPaymentResponses];
 
 export type DownloadReceiptFileData = {
     body?: never;
