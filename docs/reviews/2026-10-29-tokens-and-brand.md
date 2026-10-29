@@ -48,9 +48,12 @@ The green also leaked into values that are not tokens at all: `rgb(23 107 69 / 2
 
 Contrast after the change (WCAG 2.2): white on Anabi 6.36:1, Anabi on paper 5.89:1, body ink on paper 16.1:1, quiet text on paper 4.69:1, danger 8.15:1, accent text 7.99:1, gold ink 5.18:1. All pass AA for normal text.
 
+## Resolved after this review
+
+- **Token layer wired.** `layout.tsx` resolves `public/theme.json` on the server, emits the runtime token style in `<body>` (so the first paint is branded) and mounts `TokenProvider` for client reloads. The hand-written `:root`/`.dark` semantic blocks are gone; `globals.css` keeps aliases and product-only tones.
+- **Two wizard shells.** The receipt wizard moved to `ProgressiveDialog`; `WizardShell`, `StepProgress`, `WizardSection`, `WizardFooter` and `SuccessPage` are deleted.
+
 ## What is still open
 
-1. **Wire the token layer.** Mount `TokenProvider` with `initialTokens` resolved from `public/theme.json` on the server, delete the hand-written `:root` semantic block, and keep `globals.css` for layout only. That removes the third source of truth for good.
-2. **Red brand vs danger.** Both are red now. Keep icon + label on destructive actions and never signal danger by colour alone.
-3. **Two wizard shells.** `WizardShell`/`StepProgress` (receipt, adjust) and `ProgressiveDialog` (movement) still coexist; `ProgressiveDialog` now covers the segmented progress both need.
-4. **`globals.css` is a second design system** (406 bespoke rules, local `Button`, `TextField`, `Dialog`, `Sheet` shadowing `@manovaspace/ui`). Unchanged by this review; it remains the largest structural gap between the product and the shared system.
+1. **Red brand vs danger.** Both are red. Keep icon + label on destructive actions and never signal danger by colour alone.
+2. **`globals.css` is a second design system** (local `Badge`, `TextField`, `Dropdown`, `DatePicker`, `Icon` shadowing `@manovaspace/ui`, plus hundreds of bespoke rules). The leaf primitives are being replaced screen by screen.
