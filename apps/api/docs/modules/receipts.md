@@ -44,8 +44,8 @@ safe: a repeated request returns the payment that already succeeded, even when
 the receipt is now fully paid. A key already used by a different receipt is
 `409`, never a cross-receipt replay.
 
-`POST /api/v1/receipts/:id/payments/:paymentId/void` appends a correction
-instead of rewriting or deleting a row: it sets `voided_at`,
+`POST /api/v1/receipts/:id/payments/:paymentId/void` marks the ledger row voided
+in place, once, instead of rewriting or deleting it: it sets `voided_at`,
 `voided_by_subject`, and a `void_reason` of 3–200 characters. Voiding only lowers
 the paid total, and a second void of the same row is `409`. A trigger rejects
 changes to recorded fields and every delete, so the ledger stays auditable.

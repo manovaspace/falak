@@ -52,10 +52,10 @@ purchase date/time with Fryto's timezone-aware control built from Manova UI
 inputs, and export spreadsheet-safe
 UTF-8 CSV for Google Sheets. Amounts are entered in tomans and stored as exact
 Rial values. A receipt can also be recorded without a file when only its amount
-is known, carries an optional due date, and tracks money against an append-only
-payment ledger: partial payments in cash, card, transfer, cheque, or other;
-voids with a reason; and paid, remaining, overdue, and status values derived on
-every read. Receipt
+is known. Every receipt carries an optional due date and tracks money against
+an append-only payment ledger: partial payments in cash, card, transfer, cheque,
+or other; voids with a reason; and paid, remaining, overdue, and status values
+derived on every read. Receipt
 metadata is in PostgreSQL; private file objects are in the
 Fryto environment's bucket on Manova's shared S3-compatible object storage.
 Receipt lists support search, category/date filters, bounded pages, and matching

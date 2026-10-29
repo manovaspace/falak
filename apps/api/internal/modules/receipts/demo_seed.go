@@ -119,23 +119,31 @@ func seedDemoReceipts(ctx context.Context, db *sql.DB) error {
 
 func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) error {
 	receiptID := demoSeedID("receipt", item.key)
-	// Whole-Toman amounts are stored exactly; appending a zero multiplies by ten
-	// for the Rial minor units, which the receipts table checks as well.
+	// Use the API's conversion so a fractional Rial fails the seed instead of
+	// being rounded or mis-scaled.
+	totalMinor, err := toMinorUnits(item.total)
+	if err != nil {
+		return fmt.Errorf("receipt %s amount: %w", item.key, err)
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
 		VALUES($1,$2,(SELECT id FROM receipt_categories WHERE slug=$3),'IRR','toman',$4,$5,
 			((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int + time '10:00') AT TIME ZONE 'Asia/Tehran',
 			$7,(now() AT TIME ZONE 'Asia/Tehran')::date + $8::int)
 		ON CONFLICT (id) DO NOTHING`,
-		receiptID, item.title, item.category, item.total, item.total+"0", item.purchaseDay, demoSeedSubject, item.dueOffset); err != nil {
+		receiptID, item.title, item.category, item.total, totalMinor, item.purchaseDay, demoSeedSubject, item.dueOffset); err != nil {
 		return fmt.Errorf("receipt %s: %w", item.key, err)
 	}
 	for _, payment := range item.payments {
+		paymentMinor, err := toMinorUnits(payment.amount)
+		if err != nil {
+			return fmt.Errorf("receipt %s payment %s amount: %w", item.key, payment.key, err)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
 			VALUES($1,$2,$3,$4,
 				((now() AT TIME ZONE 'Asia/Tehran')::date - $5::int + time '12:00') AT TIME ZONE 'Asia/Tehran',
 				$6,$7)
 			ON CONFLICT (id) DO NOTHING`,
-			demoSeedID("payment", item.key, payment.key), receiptID, payment.amount, payment.amount+"0",
+			demoSeedID("payment", item.key, payment.key), receiptID, payment.amount, paymentMinor,
 			payment.dayOffset, payment.method, demoSeedSubject); err != nil {
 			return fmt.Errorf("receipt %s payment %s: %w", item.key, payment.key, err)
 		}
