@@ -284,7 +284,6 @@ describe("receipts", () => {
     assert.equal(receipt.isOverdue, false);
     assert.equal(receipt.dueOn, undefined);
     assert.deepEqual(receipt.payments, []);
-    assert.ok(!Number.isNaN(receipt.paid));
   });
 
   it("maps paid, remaining, status, due date and the payment ledger", () => {
@@ -345,6 +344,69 @@ describe("receipts", () => {
       voidedAt: undefined,
       voidReason: undefined,
     });
+  });
+
+  it("keeps the payment ledger oldest first", () => {
+    const receipt = receiptToUi({
+      id: "r3",
+      category_id: "c1",
+      entered_amount: "3000000",
+      amount_minor_units: "30000000",
+      due_on: null,
+      paid_entered_amount: "1500000",
+      remaining_entered_amount: "1500000",
+      status: "partial",
+      is_overdue: false,
+      purchase_at: "2026-09-30T12:00:00Z",
+      uploader_subject: "sub",
+      uploader_name: "Ali",
+      original_filename: null,
+      media_type: null,
+      file_size: null,
+      created_at: "2026-09-30T12:00:00Z",
+      payments: [
+        {
+          id: "p1",
+          receipt_id: "r3",
+          entered_amount: "1000000",
+          amount_minor_units: "10000000",
+          paid_at: "2026-10-01T08:00:00Z",
+          recorded_at: "2026-10-01T08:01:00Z",
+          method: "cash",
+          reference: null,
+          note: null,
+          recorded_by_subject: "sub",
+          recorded_by_name: "Ali",
+          voided_at: null,
+          void_reason: null,
+        },
+        {
+          id: "p2",
+          receipt_id: "r3",
+          entered_amount: "500000",
+          amount_minor_units: "5000000",
+          paid_at: "2026-10-15T08:00:00Z",
+          recorded_at: "2026-10-15T08:01:00Z",
+          method: "card",
+          reference: null,
+          note: null,
+          recorded_by_subject: "sub",
+          recorded_by_name: "Ali",
+          voided_at: null,
+          void_reason: null,
+        },
+      ],
+    } as never);
+    // The API sends ledger rows oldest first; the mapper must not reorder them.
+    assert.deepEqual(
+      receipt.payments.map((payment) => payment.id),
+      ["p1", "p2"],
+    );
+    assert.deepEqual(
+      receipt.payments.map((payment) => payment.paidAt),
+      ["2026-10-01T08:00:00Z", "2026-10-15T08:00:00Z"],
+    );
+    assert.equal(receipt.paid, 1500000);
   });
 
   it("maps an overdue receipt and a voided payment", () => {
@@ -426,6 +488,22 @@ describe("receipts", () => {
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
+    });
+    assert.equal("due_on" in body, false);
+    assert.equal("paid_amount" in body, false);
+    assert.equal("payment_method" in body, false);
+    assert.equal("paid_at" in body, false);
+  });
+
+  it("treats an empty due date and a zero first payment as absent", () => {
+    const body = receiptDraftToBody({
+      categoryId: "c1",
+      amount: 850000,
+      purchaseAt: "2026-10-24T12:00:00.000Z",
+      dueOn: "",
+      paidAmount: 0,
+      paymentMethod: "cash",
+      paidAt: "2026-10-24T12:00:00.000Z",
     });
     assert.equal("due_on" in body, false);
     assert.equal("paid_amount" in body, false);

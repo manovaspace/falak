@@ -43,6 +43,7 @@ import {
   createReceipt,
   getDashboardSummary,
   getMovementSummary,
+  getReceipt,
   listCategories,
   listInventoryBalances,
   listItemLocationSettings,
@@ -327,6 +328,11 @@ export class OpsApiClient {
     query: NonNullable<ListReceiptsData["query"]>,
   ): Promise<ReceiptPage> {
     return this.read(listReceipts({ client: this.sdkClient, query }));
+  }
+
+  /** One receipt with its payment ledger; list rows omit the ledger. */
+  getReceipt(id: string): Promise<Receipt> {
+    return this.read(getReceipt({ client: this.sdkClient, path: { id } }));
   }
 
   /** Accounts known to Fryto, including signed-in accounts awaiting a role. Admin only. */

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { opsApi } from "../api";
+import { usePermissions } from "../auth";
 import type {
   PaymentMethod,
   Receipt,
@@ -19,6 +20,7 @@ const MAX_PAGES = 5;
 export const receiptKeys = {
   all: ["receipts"] as const,
   list: ["receipts", "list"] as const,
+  detail: (id: string) => ["receipts", "detail", id] as const,
   file: (id: string) => ["receipts", "file", id] as const,
 };
 
@@ -52,6 +54,31 @@ export function useReceiptsData(enabled: boolean) {
   return { receipts, status, refetch: query.refetch };
 }
 
+/**
+ * One receipt with its payment ledger. List rows omit the ledger, so the
+ * timeline reads from here; roles without `receipts.read` never fire it.
+ */
+export function useReceiptDetail(id: string | undefined, enabled = true) {
+  const permissions = usePermissions();
+  const allowed = Boolean(id) && enabled && permissions.has("receipts.read");
+  const query = useQuery({
+    queryKey: receiptKeys.detail(id ?? ""),
+    queryFn: async () => {
+      if (!id) throw new Error("useReceiptDetail requires a receipt id");
+      return receiptToUi(await opsApi.getReceipt(id));
+    },
+    enabled: allowed,
+  });
+  const status: ReceiptsStatus = !allowed
+    ? "disabled"
+    : query.isError
+      ? "error"
+      : query.isSuccess
+        ? "ready"
+        : "loading";
+  return { receipt: query.data, status };
+}
+
 /** One ledger entry to record; the key makes retries idempotent server-side. */
 export type PaymentInput = {
   /** Positive Toman amount. */
@@ -65,12 +92,15 @@ export type PaymentInput = {
 
 export function useReceiptActions() {
   const client = useQueryClient();
-  const invalidate = () =>
-    client.invalidateQueries({ queryKey: receiptKeys.all });
+  // Payment writes refresh the list and this receipt, not the image blob.
+  const invalidateLedger = (receiptId: string) => {
+    void client.invalidateQueries({ queryKey: receiptKeys.list });
+    void client.invalidateQueries({ queryKey: receiptKeys.detail(receiptId) });
+  };
   const create = useMutation({
     mutationFn: (draft: ReceiptDraft) =>
       opsApi.createReceipt(receiptDraftToBody(draft)),
-    onSuccess: invalidate,
+    onSuccess: () => client.invalidateQueries({ queryKey: receiptKeys.all }),
   });
   const record = useMutation({
     mutationFn: ({
@@ -88,7 +118,7 @@ export function useReceiptActions() {
         ...(input.note ? { note: input.note } : {}),
         idempotency_key: input.idempotencyKey,
       }),
-    onSuccess: invalidate,
+    onSuccess: (_payment, { receiptId }) => invalidateLedger(receiptId),
   });
   const voidPaymentMutation = useMutation({
     mutationFn: ({
@@ -100,7 +130,7 @@ export function useReceiptActions() {
       paymentId: string;
       reason: string;
     }) => opsApi.voidReceiptPayment(receiptId, paymentId, { reason }),
-    onSuccess: invalidate,
+    onSuccess: (_payment, { receiptId }) => invalidateLedger(receiptId),
   });
   return {
     createReceipt: (draft: ReceiptDraft) =>

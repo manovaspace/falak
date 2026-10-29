@@ -307,7 +307,7 @@ function optionalNumber(value: string | null | undefined): number | undefined {
 export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
   return {
     id: payment.id,
-    amount: Number(payment.entered_amount),
+    amount: optionalNumber(payment.entered_amount) ?? 0,
     paidAt: payment.paid_at,
     recordedAt: payment.recorded_at,
     method: payment.method,
@@ -324,12 +324,12 @@ export function receiptToUi(receipt: ApiReceipt): Receipt {
     id: receipt.id,
     title: receipt.title ?? undefined,
     categoryId: receipt.category_id,
-    amount: Number(receipt.entered_amount),
+    amount: optionalNumber(receipt.entered_amount) ?? 0,
     dueOn: receipt.due_on ?? undefined,
     // Rows written before the payment ledger existed have no totals; default
     // rather than emit NaN.
-    paid: Number(receipt.paid_entered_amount ?? "0"),
-    remaining: Number(receipt.remaining_entered_amount ?? "0"),
+    paid: optionalNumber(receipt.paid_entered_amount) ?? 0,
+    remaining: optionalNumber(receipt.remaining_entered_amount) ?? 0,
     status: receipt.status ?? "unpaid",
     isOverdue: receipt.is_overdue ?? false,
     payments: (receipt.payments ?? []).map(paymentToUi),
@@ -358,7 +358,8 @@ export function receiptDraftToBody(
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
     ...(draft.dueOn ? { due_on: draft.dueOn } : {}),
-    ...(draft.paidAmount !== undefined
+    // A zero first payment means "unpaid", not a zero-amount ledger row.
+    ...(draft.paidAmount !== undefined && draft.paidAmount > 0
       ? {
           paid_amount: String(draft.paidAmount),
           payment_method: draft.paymentMethod ?? "cash",
