@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 )
@@ -22,5 +23,8 @@ func main() {
 	if err := inventory.NewStoreFromDB(db).SeedDemoData(context.Background()); err != nil {
 		log.Fatal(err)
 	}
-	log.Print("development inventory sample inserted; schema migration remains a separate command")
+	if err := receipts.SeedDemoReceipts(context.Background(), db); err != nil {
+		log.Fatal(err)
+	}
+	log.Print("development inventory and receipt samples inserted; schema migration remains a separate command")
 }

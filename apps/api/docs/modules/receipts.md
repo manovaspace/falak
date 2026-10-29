@@ -15,16 +15,57 @@ composition. It never queries or updates inventory tables.
 - `purchase_at` defaults to server time and accepts an ISO instant. Persist UTC;
   the shared UI picker displays/edits in `Asia/Tehran`.
 
+## Payments
+
+`receipt_payments` is an append-only ledger. Each row records one movement of
+money against a receipt: the entered Toman amount, its exact Rial minor units,
+`paid_at`, `method` (`cash`, `card`, `transfer`, `cheque`, or `other`), optional
+`reference` and `note`, the recording subject, and an optional
+`idempotency_key`. No paid total is stored on `receipts`; list, detail, and CSV
+reads derive `paid`, `remaining`, `status`, and `is_overdue` from the sum of
+non-voided ledger rows, so the three outputs cannot disagree.
+
+Status is `unpaid` at zero paid, `paid` when the paid total reaches the receipt
+total, and `partial` in between. `is_overdue` is true only while money remains
+outstanding and `due_on` is before the current Tehran calendar day, so a receipt
+due today is not overdue yet.
+
+`POST /api/v1/receipts/:id/payments` records a payment. The write locks the
+receipt row, sums the non-voided ledger, and inserts only when the new amount
+still fits under the total. An overpayment returns `409` with the remaining
+amount, and a receipt edit that would drop the total below the money already
+paid returns `409` as well. Both checks run under the receipt lock, so two
+concurrent payments cannot overpay the same receipt. `entered_amount` and
+`amount_minor_units` must agree at ten Rials per Toman; a table check enforces
+the same rule.
+
+The optional `idempotency_key` (at most 64 characters, unique) makes retries
+safe: a repeated request returns the payment that already succeeded, even when
+the receipt is now fully paid. A key already used by a different receipt is
+`409`, never a cross-receipt replay.
+
+`POST /api/v1/receipts/:id/payments/:paymentId/void` appends a correction
+instead of rewriting or deleting a row: it sets `voided_at`,
+`voided_by_subject`, and a `void_reason` of 3–200 characters. Voiding only lowers
+the paid total, and a second void of the same row is `409`. A trigger rejects
+changes to recorded fields and every delete, so the ledger stays auditable.
+
+CSV export keeps its original 13 columns and appends `due_on`, `paid_toman`,
+`remaining_toman`, and `status`, in that order, so existing spreadsheet imports
+keep working.
+
 ## File lifecycle
 
 The API accepts one PDF, JPEG, or PNG, checks the content signature, and
 enforces `RECEIPT_MAX_BYTES` (default 10 MiB). Fiber's request body limit also
-includes multipart overhead. Bytes are uploaded to the private environment
-bucket using an opaque `receipts/{uuid}` key before metadata is inserted; a
-failed upload or database insert triggers best-effort object deletion. Clients never
-choose object keys. Downloads stream through an authenticated API route and do
-not expose provider URLs. Keep object retention/versioning and recovery
-coordinated with PostgreSQL backups.
+includes multipart overhead. The file is optional: a receipt can be recorded
+from its amount, category, and purchase time alone, in which case every file
+column stays NULL together (migration 00012). Bytes are uploaded to the private
+environment bucket using an opaque `receipts/{uuid}` key before metadata is
+inserted; a failed upload or database insert triggers best-effort object
+deletion. Clients never choose object keys. Downloads stream through an
+authenticated API route and do not expose provider URLs. Keep object
+retention/versioning and recovery coordinated with PostgreSQL backups.
 
 `ReceiptCreationApplication.Create(ctx, input)` owns private key generation,
 storage availability, title/notes limits and filename normalization, upload,

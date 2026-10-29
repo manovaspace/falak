@@ -1,0 +1,153 @@
+package receipts
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+// demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
+// the rows it wrote earlier instead of adding copies.
+var demoSeedNamespace = uuid.MustParse("6a34b7d1-9e2c-4f58-8d17-2f0c5b9e4a63")
+
+// demoSeedSubject is the uploader and payer recorded on every demo receipt. It
+// has no Orbit account, so it cannot sign in; it only names demo rows.
+const (
+	demoSeedSubject     = "seed-demo"
+	demoSeedSubjectName = "دمو"
+)
+
+// demoReceiptPayment is one movement of money seeded against a demo receipt.
+// amount is Toman as entered; dayOffset counts days before the Tehran today.
+type demoReceiptPayment struct {
+	key       string
+	amount    string
+	method    string
+	dayOffset int
+}
+
+// demoReceiptCase is one demo receipt. total is Toman as entered, purchaseDay
+// counts days before the Tehran today, and dueOffset counts days from it.
+type demoReceiptCase struct {
+	key         string
+	title       string
+	category    string
+	total       string
+	purchaseDay int
+	dueOffset   *int
+	payments    []demoReceiptPayment
+}
+
+// demoReceipts covers the four payment states the UI renders: paid, unpaid with
+// a future due date, partially paid, and overdue. Every receipt is file-less,
+// which migration 00012 allows, so the seed uploads nothing to object storage.
+var demoReceipts = []demoReceiptCase{
+	{
+		key:         "paid",
+		title:       "خرید مواد اولیه از بازار",
+		category:    "ingredients",
+		total:       "4500000",
+		purchaseDay: 8,
+		payments: []demoReceiptPayment{
+			{key: "paid-cash", amount: "4500000", method: "cash", dayOffset: 8},
+		},
+	},
+	{
+		key:         "unpaid",
+		title:       "خرید هفتگی مواد اولیه",
+		category:    "ingredients",
+		total:       "10000000",
+		purchaseDay: 2,
+		dueOffset:   demoDayOffset(7),
+	},
+	{
+		key:         "partial",
+		title:       "خرید میوه و سبزیجات",
+		category:    "produce",
+		total:       "10000000",
+		purchaseDay: 12,
+		dueOffset:   demoDayOffset(14),
+		payments: []demoReceiptPayment{
+			{key: "partial-transfer", amount: "2000000", method: "transfer", dayOffset: 11},
+			{key: "partial-cash", amount: "1000000", method: "cash", dayOffset: 6},
+		},
+	},
+	{
+		key:         "overdue",
+		title:       "خرید تجهیزات آشپزخانه",
+		category:    "equipment",
+		total:       "6000000",
+		purchaseDay: 20,
+		dueOffset:   demoDayOffset(-5),
+		payments: []demoReceiptPayment{
+			{key: "overdue-cash", amount: "2400000", method: "cash", dayOffset: 18},
+		},
+	},
+}
+
+// SeedDemoReceipts inserts four development receipts and their payments. It is
+// idempotent: every row has a stable ID, and ON CONFLICT (id) DO NOTHING leaves
+// an existing row alone. The seed never deletes or rewrites receipt data.
+func SeedDemoReceipts(ctx context.Context, db *sql.DB) error {
+	if err := seedDemoReceipts(ctx, db); err != nil {
+		return fmt.Errorf("seed demo receipts: %w", err)
+	}
+	return nil
+}
+
+func seedDemoReceipts(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name)
+		VALUES($1,$2) ON CONFLICT (subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`,
+		demoSeedSubject, demoSeedSubjectName); err != nil {
+		return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
+	}
+	for _, item := range demoReceipts {
+		if err := seedDemoReceipt(ctx, tx, item); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) error {
+	receiptID := demoSeedID("receipt", item.key)
+	// Whole-Toman amounts are stored exactly; appending a zero multiplies by ten
+	// for the Rial minor units, which the receipts table checks as well.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
+		VALUES($1,$2,(SELECT id FROM receipt_categories WHERE slug=$3),'IRR','toman',$4,$5,
+			((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int + time '10:00') AT TIME ZONE 'Asia/Tehran',
+			$7,(now() AT TIME ZONE 'Asia/Tehran')::date + $8::int)
+		ON CONFLICT (id) DO NOTHING`,
+		receiptID, item.title, item.category, item.total, item.total+"0", item.purchaseDay, demoSeedSubject, item.dueOffset); err != nil {
+		return fmt.Errorf("receipt %s: %w", item.key, err)
+	}
+	for _, payment := range item.payments {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
+			VALUES($1,$2,$3,$4,
+				((now() AT TIME ZONE 'Asia/Tehran')::date - $5::int + time '12:00') AT TIME ZONE 'Asia/Tehran',
+				$6,$7)
+			ON CONFLICT (id) DO NOTHING`,
+			demoSeedID("payment", item.key, payment.key), receiptID, payment.amount, payment.amount+"0",
+			payment.dayOffset, payment.method, demoSeedSubject); err != nil {
+			return fmt.Errorf("receipt %s payment %s: %w", item.key, payment.key, err)
+		}
+	}
+	return nil
+}
+
+// demoDayOffset returns a due-date offset as a pointer, so a receipt without a
+// due date can store NULL instead of a zero offset.
+func demoDayOffset(days int) *int { return &days }
+
+// demoSeedID derives a stable UUID from the parts that identify a demo row.
+func demoSeedID(parts ...string) uuid.UUID {
+	return uuid.NewSHA1(demoSeedNamespace, []byte(strings.Join(parts, "|")))
+}
