@@ -12,6 +12,7 @@ import {
 import type { Dispatch } from "react";
 import { useI18n } from "../../../lib/i18n";
 import {
+  detailsItemId,
   type FlowAction,
   type FlowState,
   openLocationId,
@@ -45,6 +46,15 @@ export function DetailsStep({
   const { source, selected, drafts } = flow;
   const locationIds = store.locations.map((entry) => entry.id);
 
+  // One page per selected item, so the operator fills a single item at a time.
+  const currentItem = store.items.find(
+    (entry) => entry.id === detailsItemId(flow),
+  );
+  const pageItems = currentItem ? [currentItem.id] : [];
+  const pageLabel = `${localizeDigits(String(flow.detailPage + 1))} / ${localizeDigits(
+    String(selected.length),
+  )}`;
+
   const updateLine = (
     itemId: string,
     index: number,
@@ -66,10 +76,10 @@ export function DetailsStep({
   return (
     <StepSection
       title={rules.needsReason ? t("setUsage") : t("setDetails")}
-      subtitle={`${formatNumber(selected.length, locale)} ${t("selected")}`}
+      subtitle={`${pageLabel} · ${currentItem ? localized(currentItem, locale) : t("item")}`}
     >
       <div className="draft-list">
-        {selected.map((itemId) => {
+        {pageItems.map((itemId) => {
           const item = store.items.find((entry) => entry.id === itemId)!;
           return (
             <div className="draft-group" key={itemId}>

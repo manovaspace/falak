@@ -106,6 +106,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
         title={t("adjust")}
         steps={dialogSteps}
         stepIndex={STEP_IDS.length - 1}
+        progress="segments"
         primaryAction={{ label: t("returnHome"), onClick: onClose }}
         labels={labels}
       >
@@ -151,6 +152,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
       title={t("adjust")}
       steps={dialogSteps}
       stepIndex={step}
+      progress="segments"
       onBack={() => setStep(step - 1)}
       primaryAction={primaryAction}
       error={submitState.error || null}

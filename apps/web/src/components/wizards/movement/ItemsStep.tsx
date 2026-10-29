@@ -38,7 +38,7 @@ export function ItemsStep({
   onClear: () => void;
   onAnotherLocation: () => void;
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const needsSource = type !== "receive";
   const candidateItems = useMemo(
     () =>
@@ -73,16 +73,25 @@ export function ItemsStep({
           : t(`${type}Hint` as "receiveHint")
       }
     >
-      {selected.length > 0 && (
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="font-semibold text-foreground">
-            {selected.length} {t("selected")}
-          </span>
+      {/* One stable row: the count and clear action never push the list down. */}
+      <div className="flex min-h-9 items-center justify-between gap-2 text-sm">
+        <span className="min-w-0 truncate">
+          {selected.length > 0 ? (
+            <span className="font-semibold text-foreground">
+              {localizeDigits(String(selected.length))} {t("selected")}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              {t("noItemsSelected")}
+            </span>
+          )}
+        </span>
+        {selected.length > 0 && (
           <Button variant="outline" size="sm" onClick={onClear}>
             {t("clearSelection")}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <ItemPicker
         id="movement-items"
         rows={rows}

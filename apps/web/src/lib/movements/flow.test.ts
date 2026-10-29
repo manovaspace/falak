@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   allDetailsValid,
   canContinue,
+  detailsItemId,
   type FlowContext,
   type FlowState,
   initialFlow,
@@ -152,6 +153,82 @@ describe("drafts survive going back", () => {
       draftOf(state, "rice").map((row) => row.quantity),
       ["3"],
     );
+  });
+});
+
+describe("details paging", () => {
+  const twoItems = () =>
+    run("transfer", [
+      { type: "chooseSource", locationId: "dry" },
+      { type: "continue" },
+      { type: "toggleItem", itemId: "rice" },
+      { type: "toggleItem", itemId: "oil" },
+      { type: "continue" },
+    ]);
+
+  const fill = (state: FlowState, itemId: string, quantity: string) =>
+    run(
+      "transfer",
+      [
+        {
+          type: "updateRow",
+          itemId,
+          index: 0,
+          patch: { quantity, destination: "kitchen" },
+        },
+      ],
+      state,
+    );
+
+  it("opens the details step on the first selected item", () => {
+    const state = twoItems();
+    assert.equal(state.step, "details");
+    assert.equal(state.detailPage, 0);
+    assert.equal(detailsItemId(state), "rice");
+  });
+
+  it("stays on the current item until it is valid", () => {
+    const state = run("transfer", [{ type: "continue" }], twoItems());
+    assert.equal(state.detailPage, 0);
+  });
+
+  it("pages to the next item, then to review after the last one", () => {
+    const first = fill(twoItems(), "rice", "2");
+    const second = run("transfer", [{ type: "continue" }], first);
+    assert.equal(second.step, "details");
+    assert.equal(second.detailPage, 1);
+    assert.equal(detailsItemId(second), "oil");
+
+    const ready = fill(second, "oil", "1");
+    assert.equal(run("transfer", [{ type: "continue" }], ready).step, "review");
+  });
+
+  it("back walks the item pages before leaving the step", () => {
+    const second = run(
+      "transfer",
+      [{ type: "continue" }],
+      fill(twoItems(), "rice", "2"),
+    );
+    const first = run("transfer", [{ type: "back" }], second);
+    assert.equal(first.step, "details");
+    assert.equal(first.detailPage, 0);
+    assert.equal(run("transfer", [{ type: "back" }], first).step, "items");
+  });
+
+  it("keeps the page in range when the selection shrinks", () => {
+    const second = run(
+      "transfer",
+      [{ type: "continue" }],
+      fill(twoItems(), "rice", "2"),
+    );
+    const shrunk = run(
+      "transfer",
+      [{ type: "toggleItem", itemId: "oil" }],
+      second,
+    );
+    assert.equal(shrunk.detailPage, 0);
+    const cleared = run("transfer", [{ type: "clearSelection" }], shrunk);
+    assert.equal(cleared.detailPage, 0);
   });
 });
 
