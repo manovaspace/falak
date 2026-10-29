@@ -45,7 +45,7 @@ type Receipt struct {
 	Denomination     string  `json:"denomination"`
 	EnteredAmount    string  `json:"entered_amount"`
 	AmountMinorUnits string  `json:"amount_minor_units"`
-	DueOn            *string `json:"due_on,omitempty"`
+	DueOn            *string `json:"due_on"`
 
 	// Derived from the payment ledger on every read; never stored on receipts.
 	PaidEnteredAmount      string    `json:"paid_entered_amount"`

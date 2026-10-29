@@ -1159,6 +1159,13 @@
           "denomination": {
             "type": "string"
           },
+          "due_on": {
+            "description": "Calendar due date as YYYY-MM-DD, or null when the receipt has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "entered_amount": {
             "type": "string"
           },
@@ -1172,6 +1179,10 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "is_overdue": {
+            "description": "True when a due date is before today in Asia/Tehran and money is still owed",
+            "type": "boolean"
           },
           "media_type": {
             "type": [
@@ -1191,6 +1202,21 @@
               "string",
               "null"
             ]
+          },
+          "paid_entered_amount": {
+            "description": "Paid Toman decimal derived from the unvoided ledger",
+            "type": "string"
+          },
+          "paid_minor_units": {
+            "description": "Paid Rial value derived from the unvoided ledger",
+            "type": "string"
+          },
+          "payments": {
+            "description": "Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptPayment"
+            },
+            "type": "array"
           },
           "purchase_at": {
             "format": "date-time",
@@ -1217,6 +1243,22 @@
               "null"
             ]
           },
+          "remaining_entered_amount": {
+            "description": "Remaining Toman decimal; never negative",
+            "type": "string"
+          },
+          "remaining_minor_units": {
+            "description": "Remaining Rial value; never negative",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unpaid",
+              "partial",
+              "paid"
+            ],
+            "type": "string"
+          },
           "title": {
             "type": [
               "string",
@@ -1241,6 +1283,13 @@
           "denomination",
           "entered_amount",
           "amount_minor_units",
+          "due_on",
+          "paid_entered_amount",
+          "paid_minor_units",
+          "remaining_entered_amount",
+          "remaining_minor_units",
+          "status",
+          "is_overdue",
           "purchase_at",
           "uploader_subject",
           "uploader_name",
@@ -1309,15 +1358,114 @@
         ],
         "type": "object"
       },
+      "ReceiptPayment": {
+        "properties": {
+          "amount_minor_units": {
+            "description": "Exact Rial value",
+            "type": "string"
+          },
+          "entered_amount": {
+            "description": "Toman decimal exactly as recorded",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "card",
+              "transfer",
+              "cheque",
+              "other"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "receipt_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "description": "Current display name of the recorder; empty when unset",
+            "type": "string"
+          },
+          "recorded_by_subject": {
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "void_reason": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "description": "Set once the payment is voided",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "receipt_id",
+          "entered_amount",
+          "amount_minor_units",
+          "paid_at",
+          "recorded_at",
+          "method",
+          "recorded_by_subject",
+          "recorded_by_name"
+        ],
+        "type": "object"
+      },
       "ReceiptUpdateInput": {
         "properties": {
           "amount": {
-            "description": "Positive Toman decimal.",
+            "description": "Positive Toman decimal. Must not fall below the amount already paid.",
             "type": "string"
           },
           "category_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "due_on": {
+            "description": "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notes": {
             "maxLength": 10000,
@@ -1359,6 +1507,59 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "RecordReceiptPaymentInput": {
+        "properties": {
+          "amount": {
+            "description": "Positive Toman decimal; stored as exact Rial value",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Reuse across retries so a replayed request returns the recorded payment instead of a second one",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "card",
+              "transfer",
+              "cheque",
+              "other"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "description": "Defaults to server time",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ],
         "type": "object"
       },
       "RoleAssignment": {
@@ -1634,6 +1835,20 @@
           "builtAt",
           "environment",
           "contractVersion"
+        ],
+        "type": "object"
+      },
+      "VoidReceiptPaymentInput": {
+        "properties": {
+          "reason": {
+            "description": "Why the payment is voided; kept with the voided row for audit",
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       }
@@ -3336,15 +3551,37 @@
                     "format": "uuid",
                     "type": "string"
                   },
+                  "due_on": {
+                    "description": "Calendar due date as YYYY-MM-DD; empty or omitted means no due date",
+                    "type": "string"
+                  },
                   "file": {
-                    "JPEG": null,
-                    "description": "Optional photo. PDF",
+                    "description": "Optional photo. PDF, JPEG, or PNG; default limit 10 MiB",
                     "format": "binary",
-                    "or PNG; default limit 10 MiB": null,
                     "type": "string"
                   },
                   "notes": {
                     "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "paid_amount": {
+                    "description": "Optional first payment as a positive Toman decimal; stored as exact Rial value",
+                    "type": "string"
+                  },
+                  "paid_at": {
+                    "description": "Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "payment_method": {
+                    "description": "Method for paid_amount; defaults to cash and is ignored without paid_amount",
+                    "enum": [
+                      "cash",
+                      "card",
+                      "transfer",
+                      "cheque",
+                      "other"
+                    ],
                     "type": "string"
                   },
                   "purchase_at": {
@@ -3506,6 +3743,10 @@
             },
             "description": "Updated receipt metadata."
           },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "New total is less than the amount already paid"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -3545,6 +3786,125 @@
           }
         }
       ]
+    },
+    "/api/v1/receipts/{id}/payments": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "The payment ledger is append-only. A payment may not take the receipt past its total; a retried `idempotency_key` returns the payment already recorded for this receipt.",
+        "operationId": "recordReceiptPayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReceiptPaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPayment"
+                }
+              }
+            },
+            "description": "Payment recorded."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receipt ID, amount, method, reference, note, or idempotency key"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment exceeds the remaining total, or the idempotency key belongs to another receipt"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record a payment against a receipt (requires receipts.payments.record)"
+      }
+    },
+    "/api/v1/receipts/{id}/payments/{paymentId}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "paymentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the receipt total.",
+        "operationId": "voidReceiptPayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidReceiptPaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPayment"
+                }
+              }
+            },
+            "description": "Payment voided; the response carries the void fields."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receipt or payment ID, or void reason outside 3-200 characters"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt or payment not found for this receipt"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment is already voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void one recorded receipt payment (requires receipts.payments.record)"
+      }
     },
     "/healthz": {
       "get": {

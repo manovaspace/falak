@@ -154,6 +154,22 @@ func decodeReceipt(t *testing.T, response *http.Response) Receipt {
 	return receipt
 }
 
+// decodeReceiptRaw also returns the response bytes. Decoding into Receipt cannot
+// tell an omitted key from an explicit null, so presence assertions read the JSON.
+func decodeReceiptRaw(t *testing.T, response *http.Response) (Receipt, []byte) {
+	t.Helper()
+	defer response.Body.Close()
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var receipt Receipt
+	if err := json.Unmarshal(raw, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	return receipt, raw
+}
+
 func receiptFields(title, purchaseAt, notes string) map[string]string {
 	return map[string]string{
 		"title": title, "category_id": "c1111111-1111-1111-1111-111111111111",
@@ -287,8 +303,12 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 			"amount": amount, "purchase_at": "2026-10-10T06:00:00+03:30",
 		}
 	}
-	first := decodeReceipt(t, server.upload(t, fields("ten million", "10000000"), "first.pdf", contents))
+	first, firstRaw := decodeReceiptRaw(t, server.upload(t, fields("ten million", "10000000"), "first.pdf", contents))
 	second := decodeReceipt(t, server.upload(t, fields("five hundred", "500"), "second.pdf", contents))
+	// A receipt created without a due date must still carry the key, as null.
+	if !bytes.Contains(firstRaw, []byte(`"due_on":null`)) {
+		t.Fatalf("receipt without a due date must serialize due_on as null: %s", firstRaw)
+	}
 	if first.AmountMinorUnits != "100000000" {
 		t.Fatalf("first receipt minor units = %q, want 100000000", first.AmountMinorUnits)
 	}
