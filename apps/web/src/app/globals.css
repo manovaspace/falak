@@ -7,6 +7,10 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
+  --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
   --color-danger: var(--destructive);
   --color-danger-foreground: var(--destructive-foreground);
   --color-danger-hover: var(--destructive-hover);
