@@ -381,6 +381,8 @@ git commit -m "feat(api): publish receipt payment contract"
   - `paymentToUi(p: ApiReceiptPayment): ReceiptPayment`
   - `recordPayment(receiptId, input: PaymentInput): Promise<ReceiptPayment>` and `voidPayment(receiptId, paymentId, reason): Promise<void>` on `useReceiptActions`
   - `type PaymentInput = { amount: number; paidAt: string; method: PaymentMethod; reference?: string; note?: string; idempotencyKey: string }`
+  - `getReceipt(id): Promise<Receipt>` on `OpsApiClient`; `receiptKeys.detail(id)`; `useReceiptDetail(id, enabled)` returning `{ receipt, status }`
+  - List rows omit `payments`, so the ledger is loaded only by the detail query.
 
 - [ ] **Step 1: Write the failing mapper tests**
 
@@ -430,7 +432,7 @@ git commit -m "feat(web): model receipt payments in the data layer"
 - `ReceiptPaymentProgress({ paid, total, locale })`
 - `ReceiptPaymentsTimeline({ receipt, canVoid, onVoid })`
 - `PaymentSheet({ receipt, open, onOpenChange, onSubmit })` where `onSubmit: (input: PaymentInput) => Promise<void>`; the sheet owns the idempotency key per opening.
-- `ReceiptsPage` keeps `selectedReceiptId` and derives the live receipt with `receipts.find(...)` so it refreshes after a payment.
+- `ReceiptsPage` keeps `selectedReceiptId`, renders the cached list row immediately, and reads the ledger from `useReceiptDetail(selectedReceiptId)` so the timeline and derived amounts stay fresh after a payment.
 - `canVoid` is `usePermissions().has("receipts.payments.record")`. The session exposes it once the API grants the new permission; hide the action when absent.
 
 - [ ] **Step 1: Write the failing helper test**
