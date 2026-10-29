@@ -186,7 +186,6 @@ html[dir="rtl"] .action-card__copy,
 html[dir="rtl"] .activity-row__copy,
 html[dir="rtl"] .entity-card__copy,
 html[dir="rtl"] .management-row > span:nth-child(2),
-html[dir="rtl"] .wizard-header > strong,
 html[dir="rtl"] .location-card > strong,
 html[dir="rtl"] .review-context > span,
 html[dir="rtl"] .review-line > span,
@@ -317,7 +316,6 @@ html[dir="rtl"] .dialog {
 }
 
 html[dir="rtl"] .page-back svg,
-html[dir="rtl"] .wizard-header [data-icon="back"],
 html[dir="rtl"] .user-detail [data-icon="back"] {
   transform: scaleX(-1);
 }
@@ -332,8 +330,6 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .page-title h1,
-.wizard-section h1,
-.success-page h1,
 .login-copy h1 {
   margin: 0;
   font-size: clamp(1.7rem, 3.4vw, 2.4rem);
@@ -342,7 +338,6 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .page-title p,
-.wizard-section header p,
 .login-copy p {
   margin: 0.45rem 0 0;
   color: var(--muted-foreground);
@@ -2003,94 +1998,6 @@ html[dir="rtl"] .period-picker__button svg {
   accent-color: var(--brand);
 }
 
-.wizard-shell {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  overflow-y: auto;
-  min-height: 100vh;
-  padding-bottom: 7rem;
-  background: var(--paper);
-}
-
-.wizard-header {
-  display: grid;
-  height: 4.7rem;
-  grid-template-columns: 3rem 1fr 3rem;
-  align-items: center;
-  padding-inline: max(1rem, calc((100vw - 54rem) / 2));
-  background: var(--surface);
-}
-
-.wizard-header > strong {
-  text-align: center;
-  font-size: 1rem;
-}
-
-.step-progress {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 0.6rem;
-  width: min(calc(100% - 2rem), 54rem);
-  margin: 1.1rem auto 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step-progress li {
-  display: grid;
-  min-width: 0;
-  gap: 0.5rem;
-}
-
-.step-progress__bar {
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--line);
-  transition: background-color 240ms ease;
-}
-
-.step-progress li.is-done .step-progress__bar,
-.step-progress li.is-current .step-progress__bar {
-  background: var(--brand);
-}
-
-.step-progress__label {
-  overflow: hidden;
-  color: var(--faint);
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.step-progress li.is-done .step-progress__label {
-  color: var(--muted-foreground);
-}
-
-.step-progress li.is-current .step-progress__label {
-  color: var(--ink);
-  font-weight: 750;
-}
-
-.wizard-content {
-  width: min(calc(100% - 2rem), 54rem);
-  margin-inline: auto;
-}
-
-.wizard-section {
-  padding-block: 3rem;
-}
-
-.wizard-section > header {
-  margin-bottom: 2rem;
-}
-
-.wizard-section h1 {
-  font-size: clamp(1.6rem, 4vw, 2.1rem);
-}
-
 .location-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -2133,23 +2040,6 @@ html[dir="rtl"] .period-picker__button svg {
 
 .location-card.is-selected > svg {
   color: var(--brand);
-}
-
-.wizard-footer {
-  position: fixed;
-  z-index: 60;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 0.9rem 1rem max(0.9rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(18px);
-}
-
-.wizard-footer > div {
-  width: min(100%, 34rem);
-  margin-inline: auto;
 }
 
 .draft-list,
@@ -2335,16 +2225,6 @@ html[dir="rtl"] .period-picker__button svg {
   border-top: 1px solid var(--line);
 }
 
-.success-page {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  align-content: center;
-  padding: 2rem;
-  text-align: center;
-  background: var(--paper);
-}
-
 .success-mark {
   position: relative;
   display: grid;
@@ -2380,11 +2260,6 @@ html[dir="rtl"] .period-picker__button svg {
 
 .success-mark span svg {
   width: 1.1rem;
-}
-
-.success-page p {
-  margin: 0.5rem 0 2rem;
-  color: var(--muted-foreground);
 }
 
 .dialog-open,

@@ -1,14 +1,14 @@
 "use client";
 
-import { Button, Progress } from "@manovaspace/ui";
-import { type ReactNode, useCallback, useState } from "react";
+import { Button } from "@manovaspace/ui";
+import { useCallback, useState } from "react";
 import { describeError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
 import { ItemAvatar } from "../ItemAvatar";
-import { IconButton, SearchField } from "../ui";
+import { SearchField } from "../ui";
 
 export { ItemAvatar };
 
@@ -41,103 +41,6 @@ export function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
     maximumFractionDigits: 2,
   }).format(value);
-}
-
-export function WizardShell({
-  title,
-  step,
-  total,
-  stepLabels,
-  onBack,
-  onClose,
-  children,
-}: {
-  title: string;
-  step: number;
-  total: number;
-  stepLabels?: string[];
-  onBack: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="wizard-shell">
-      <header className="wizard-header">
-        <IconButton
-          icon="back"
-          label={t("back")}
-          onClick={onBack}
-          className="page-back"
-        />
-        <strong>{title}</strong>
-        <IconButton icon="close" label={t("close")} onClick={onClose} />
-      </header>
-      {stepLabels ? (
-        <StepProgress labels={stepLabels} step={step} />
-      ) : (
-        <Progress
-          value={((step + 1) / total) * 100}
-          aria-label={title}
-          className="h-1"
-        />
-      )}
-      <main className="wizard-content">{children}</main>
-    </div>
-  );
-}
-
-export function StepProgress({
-  labels,
-  step,
-}: {
-  labels: string[];
-  step: number;
-}) {
-  return (
-    <ol className="step-progress">
-      {labels.map((label, index) => (
-        <li
-          key={label}
-          className={
-            index < step ? "is-done" : index === step ? "is-current" : undefined
-          }
-          aria-current={index === step ? "step" : undefined}
-        >
-          <span className="step-progress__bar" />
-          <span className="step-progress__label">{label}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function WizardSection({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="wizard-section">
-      <header>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-export function WizardFooter({ children }: { children: ReactNode }) {
-  return (
-    <footer className="wizard-footer">
-      <div>{children}</div>
-    </footer>
-  );
 }
 
 export function LocationSelector({
@@ -271,38 +174,6 @@ export function ReviewContext({
         <strong>{value}</strong>
       </span>
     </div>
-  );
-}
-
-export function SuccessPage({
-  title,
-  icon,
-  onClose,
-  extraAction,
-}: {
-  title: string;
-  icon: IconName;
-  onClose: () => void;
-  extraAction?: ReactNode;
-}) {
-  const { t } = useI18n();
-  return (
-    <main className="success-page">
-      <div className="success-mark">
-        <Icon name={icon} />
-        <span>
-          <Icon name="check" />
-        </span>
-      </div>
-      <h1>{title}</h1>
-      <p>{t("done")}</p>
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 w-full max-w-sm mt-2">
-        {extraAction}
-        <Button onClick={onClose} className="w-full sm:w-auto">
-          {t("returnHome")}
-        </Button>
-      </div>
-    </main>
   );
 }
 

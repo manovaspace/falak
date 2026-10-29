@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  ProgressiveDialog,
   SelectableOptionCard,
 } from "@manovaspace/ui";
 import { type FormEvent, useRef, useState } from "react";
@@ -19,16 +20,9 @@ import {
 } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
-import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { PriceInput } from "../PriceInput";
-import {
-  SubmitError,
-  SuccessPage,
-  useSubmitState,
-  WizardFooter,
-  WizardSection,
-  WizardShell,
-} from "./WizardComponents";
+import { StepSection, SuccessContent } from "./StepContent";
+import { useSubmitState } from "./WizardComponents";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
 // The API accepts JPEG, PNG and PDF only.
@@ -200,27 +194,66 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
     if (done) setComplete(true);
   };
 
+  const dialogSteps = [
+    { id: "image", label: t("receiptImage") },
+    { id: "details", label: t("receiptDetails") },
+  ];
+  const dialogLabels = {
+    close: t("close"),
+    back: t("back"),
+    steps: t("wizardSteps"),
+  };
+  const primaryAction =
+    step === 0
+      ? {
+          label: imageData ? t("continue") : t("continueWithoutImage"),
+          onClick: () => setStep(1),
+        }
+      : {
+          label: t("submit"),
+          onClick: () => void handleSubmit(),
+          disabled: !canSubmitStep2 || submitState.pending,
+          pending: submitState.pending,
+        };
+
   if (complete) {
     return (
-      <SuccessPage title={t("saveSuccess")} icon="receipt" onClose={onClose} />
+      <ProgressiveDialog
+        open
+        onClose={onClose}
+        title={t("receiptAction")}
+        steps={dialogSteps}
+        stepIndex={1}
+        progress="segments"
+        primaryAction={{ label: t("returnHome"), onClick: onClose }}
+        labels={dialogLabels}
+      >
+        <SuccessContent
+          icon="receipt"
+          title={t("saveSuccess")}
+          message={t("done")}
+        />
+      </ProgressiveDialog>
     );
   }
 
-  const stepLabels = [t("receiptImage"), t("receiptDetails")];
-
   return (
     <>
-      <WizardShell
-        title={t("receiptAction")}
-        step={step}
-        total={2}
-        stepLabels={stepLabels}
-        onBack={step ? () => setStep(0) : attemptClose}
+      <ProgressiveDialog
+        open
         onClose={attemptClose}
+        title={t("receiptAction")}
+        steps={dialogSteps}
+        stepIndex={step}
+        progress="segments"
+        onBack={() => setStep(0)}
+        primaryAction={primaryAction}
+        error={submitState.error || null}
+        labels={dialogLabels}
       >
         {/* PAGE 1: RECEIPT IMAGE */}
         {step === 0 && (
-          <WizardSection
+          <StepSection
             title={t("receiptImage")}
             subtitle={
               imageData ? t("uploadReceiptHint") : t("receiptPhotoOptional")
@@ -411,12 +444,12 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                 </div>
               </div>
             )}
-          </WizardSection>
+          </StepSection>
         )}
 
         {/* PAGE 2: FIELDS */}
         {step === 1 && (
-          <WizardSection
+          <StepSection
             title={t("receiptDetails")}
             subtitle={t("receiptsSubtitle")}
           >
@@ -661,31 +694,9 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                 />
               </div>
             </form>
-          </WizardSection>
+          </StepSection>
         )}
-
-        {/* FOOTER ACTIONS */}
-        <WizardFooter>
-          <SubmitError message={submitState.error} />
-          {step === 0 ? (
-            <Button className="button--wide" onClick={() => setStep(1)}>
-              {imageData ? t("continue") : t("continueWithoutImage")}
-            </Button>
-          ) : (
-            <Button
-              className="button--wide"
-              disabled={!canSubmitStep2 || submitState.pending}
-              aria-busy={submitState.pending || undefined}
-              onClick={() => handleSubmit()}
-            >
-              {submitState.pending && (
-                <LoadingSpinner size="sm" tone="inverse" />
-              )}
-              {t("submit")}
-            </Button>
-          )}
-        </WizardFooter>
-      </WizardShell>
+      </ProgressiveDialog>
 
       {/* Full Image Preview Modal Lightbox */}
       <Dialog open={showFullPreview} onOpenChange={setShowFullPreview}>
