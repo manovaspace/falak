@@ -88,6 +88,117 @@ func TestCreateReceiptWithInitialPayment(t *testing.T) {
 	}
 }
 
+func TestCreateReceiptRollsBackWhenPaymentInsertFails(t *testing.T) {
+	server := newReceiptTestServer(t)
+	if _, err := server.db.Exec(`CREATE FUNCTION reject_payment_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected payment failure'; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.db.Exec(`CREATE TRIGGER reject_payment_insert BEFORE INSERT ON receipt_payments FOR EACH ROW EXECUTE FUNCTION reject_payment_insert()`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = server.db.Exec(`DROP TRIGGER IF EXISTS reject_payment_insert ON receipt_payments`)
+		_, _ = server.db.Exec(`DROP FUNCTION IF EXISTS reject_payment_insert()`)
+	})
+	fields := map[string]string{
+		"title": "rolled back", "category_id": "c1111111-1111-1111-1111-111111111111",
+		"amount": "10000000", "purchase_at": "2026-10-10T06:00:00+03:30",
+		"paid_amount": "2000000", "payment_method": "cash",
+	}
+	response := server.upload(t, fields, "rolled-back.pdf", []byte("%PDF-1.7\nrolled back"))
+	if response.StatusCode != fiber.StatusInternalServerError {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("failed payment insert status = %d, want 500, body = %s", response.StatusCode, body)
+	}
+	_ = response.Body.Close()
+	var receipts int
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipts`).Scan(&receipts); err != nil {
+		t.Fatal(err)
+	}
+	if receipts != 0 {
+		t.Fatalf("failed payment insert persisted %d receipt row(s), want zero", receipts)
+	}
+	if len(server.objects.objects) != 0 {
+		t.Fatalf("failed payment insert left %d object(s), want cleanup", len(server.objects.objects))
+	}
+}
+
+func TestCreateReceiptRejectsInvalidDueOnBeforeUpload(t *testing.T) {
+	server := newReceiptTestServer(t)
+	for _, dueOn := range []string{"2026-02-30", "2026-11-10T00:00:00Z"} {
+		fields := map[string]string{
+			"title": "bad due date", "category_id": "c1111111-1111-1111-1111-111111111111",
+			"amount": "10000000", "purchase_at": "2026-10-10T06:00:00+03:30",
+			"due_on": dueOn,
+		}
+		response := server.upload(t, fields, "bad-due-on.pdf", []byte("%PDF-1.7\nbad due date"))
+		if response.StatusCode != fiber.StatusBadRequest {
+			body, _ := io.ReadAll(response.Body)
+			t.Fatalf("due_on %q status = %d, want 400, body = %s", dueOn, response.StatusCode, body)
+		}
+		_ = response.Body.Close()
+		var receipts int
+		if err := server.db.QueryRow(`SELECT count(*) FROM receipts`).Scan(&receipts); err != nil {
+			t.Fatal(err)
+		}
+		if receipts != 0 {
+			t.Fatalf("due_on %q persisted %d receipt row(s), want zero", dueOn, receipts)
+		}
+		if len(server.objects.objects) != 0 {
+			t.Fatalf("due_on %q left %d object(s), want validation before upload", dueOn, len(server.objects.objects))
+		}
+	}
+}
+
+func TestCreateReceiptPaymentFieldsWithoutAmountAreIgnored(t *testing.T) {
+	server := newReceiptTestServer(t)
+	fields := map[string]string{
+		"title": "no payment", "category_id": "c1111111-1111-1111-1111-111111111111",
+		"amount": "10000000", "purchase_at": "2026-10-10T06:00:00+03:30",
+		"due_on": "2026-11-10", "payment_method": "transfer", "paid_at": "2026-10-20T10:00:00Z",
+	}
+	response := server.upload(t, fields, "no-payment.pdf", []byte("%PDF-1.7\nno payment"))
+	if response.StatusCode != fiber.StatusCreated {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("create without paid_amount status = %d, want 201, body = %s", response.StatusCode, body)
+	}
+	created := decodeReceipt(t, response)
+	if created.Status != "unpaid" || created.IsOverdue || created.PaidEnteredAmount != "0" || created.RemainingEnteredAmount != "10000000" {
+		t.Fatalf("receipt without paid_amount = %q / overdue %v / %q / %q, want unpaid / false / 0 / 10000000", created.Status, created.IsOverdue, created.PaidEnteredAmount, created.RemainingEnteredAmount)
+	}
+	if len(created.Payments) != 0 {
+		t.Fatalf("receipt without paid_amount carries %d payments, want none", len(created.Payments))
+	}
+	var payments int
+	if err := server.db.QueryRow(`SELECT count(*) FROM receipt_payments WHERE receipt_id=$1`, created.ID).Scan(&payments); err != nil {
+		t.Fatal(err)
+	}
+	if payments != 0 {
+		t.Fatalf("receipt without paid_amount stored %d payment row(s), want none", payments)
+	}
+
+	fields["title"] = "explicit paid at"
+	fields["paid_amount"] = "1000000"
+	fields["payment_method"] = "card"
+	fields["paid_at"] = "2026-10-20T10:00:00Z"
+	response = server.upload(t, fields, "explicit-paid-at.pdf", []byte("%PDF-1.7\nexplicit paid at"))
+	if response.StatusCode != fiber.StatusCreated {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("create with explicit paid_at status = %d, want 201, body = %s", response.StatusCode, body)
+	}
+	created = decodeReceipt(t, response)
+	if len(created.Payments) != 1 {
+		t.Fatalf("receipt with explicit paid_at carries %d payments, want 1", len(created.Payments))
+	}
+	wantPaidAt := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
+	if !created.Payments[0].PaidAt.Equal(wantPaidAt) || created.Payments[0].Method != "card" {
+		t.Fatalf("explicit payment = %v / %q, want %v / card", created.Payments[0].PaidAt, created.Payments[0].Method, wantPaidAt)
+	}
+	if created.Payments[0].PaidAt.Equal(created.PurchaseAt) {
+		t.Fatal("explicit paid_at was replaced by purchase_at")
+	}
+}
+
 func TestPaymentSchemaConstraints(t *testing.T) {
 	server := newReceiptTestServer(t)
 	receipt := decodeReceipt(t, server.upload(t, receiptFields("schema", "2026-10-10T06:00:00+03:30", ""), "r.pdf", []byte("%PDF-1.7\nx")))
