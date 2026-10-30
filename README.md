@@ -13,7 +13,7 @@ localStorage-backed module during its staged migration.
 | `@fryto/ops-people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
 | Go API | Modular Fiber API, PostgreSQL modules, migrations (`apps/api`) |
 
-Uses Bun workspaces for Fryto packages and the `@manovaspace/versioning` package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; webpack handles the remaining workspace packages.
+Uses Bun workspaces for Fryto packages and the `@manovaspace/versioning` package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; Turbopack bundles the remaining workspace packages.
 
 ## Quick start (Manova workspace)
 

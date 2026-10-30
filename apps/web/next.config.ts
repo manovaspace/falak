@@ -19,7 +19,6 @@ const monorepoRoot = path.join(
   "../..",
 );
 
-// ponytail: webpack — Turbopack fails on link:/workspace packages (vercel/next.js#92060)
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_IS_VERCEL: process.env.VERCEL ? "true" : "false",
@@ -42,14 +41,6 @@ const nextConfig: NextConfig = {
     "@fryto/ops-core",
     "@tanstack/react-query",
   ],
-  webpack(config) {
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      "@tanstack/react-query": reactQueryDir,
-      "@tanstack/query-core": queryCoreDir,
-    };
-    return config;
-  },
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
     "ops.fryto.localhost",
@@ -77,7 +68,18 @@ const nextConfig: NextConfig = {
     "172.30.*.*",
     "172.31.*.*",
   ],
-  turbopack: {},
+  turbopack: {
+    root: monorepoRoot,
+    resolveAlias: {
+      "@tanstack/react-query": reactQueryDir,
+      "@tanstack/query-core": queryCoreDir,
+    },
+  },
+  experimental: {
+    // Turbopack in-memory cache eviction (Next.js 16.3+): evict to disk under
+    // memory pressure, which cuts dev RAM use.
+    turbopackMemoryEviction: "auto",
+  },
 };
 
 export default nextConfig;
