@@ -205,7 +205,7 @@ export function SystemVersion({
             </DialogTitle>
             <Badge
               variant="outline"
-              className="text-[10px] font-mono uppercase"
+              className="text-[10px] font-data uppercase"
             >
               {webIdentity.environment}
             </Badge>
@@ -227,7 +227,7 @@ export function SystemVersion({
 
         <div className="space-y-3 text-xs">
           <section
-            className="space-y-1.5 rounded-lg bg-muted/40 p-3 font-mono"
+            className="space-y-1.5 rounded-lg bg-muted/40 p-3"
             dir="ltr"
             aria-label={labels.webFrontend}
           >
@@ -269,7 +269,7 @@ export function SystemVersion({
           </section>
 
           <section
-            className="space-y-1.5 rounded-lg bg-muted/40 p-3 font-mono"
+            className="space-y-1.5 rounded-lg bg-muted/40 p-3"
             dir="ltr"
             aria-label={labels.apiBackend}
           >

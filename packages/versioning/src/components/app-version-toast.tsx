@@ -100,7 +100,7 @@ export function AppVersionToast({
           {resolvedLabels.updateAvailable}
         </p>
         {versionDisplay ? (
-          <p className="text-xs text-muted-foreground font-mono">
+          <p className="text-xs text-muted-foreground font-data tabular-nums">
             {versionDisplay}
           </p>
         ) : null}

@@ -70,6 +70,7 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
   });
   ```
 - **Zero CLS & No Render-Blocking `<link>`:** Fonts are preloaded and hosted on the same origin, eliminating external network roundtrips to Google Fonts.
+- **One family for text and numerals:** Vazirmatn is the only webfont the app loads, so every typography token (`--font-sans`, `--font-prose`, `--font-latin`, `--font-arabic`, `--font-data`, `--font-numeric`) resolves to `var(--font-vazirmatn)` through `public/theme.json`. `--font-mono` is reserved for machine-readable ASCII and resolves to the operating system's monospace stack. Never name a family the app does not load: an unloaded family silently falls back to the system UI font, which renders digits and Persian text in a different typeface from their labels. `body` takes its family from `var(--font-sans)`; number formatters (`<DataValue>`, `MsisdnInput`, `DecimalInput`, `PriceInput`) all read `--font-data`, so amounts, phone numbers, dates and version strings stay in the same family as the surrounding copy. `apps/web/src/app/theme.test.ts` guards the token mapping.
 - **Route-Level Code Splitting:** Heavy modules (`ActivityChart`, `DatePicker`, action wizards) are loaded dynamically or bounded within their respective route chunks.
 
 ---

@@ -148,7 +148,7 @@ export default function ReportsPage({
                 />
                 <span>{t(action)}</span>
               </div>
-              <span className="text-lg font-bold text-foreground font-mono">
+              <span className="text-lg font-bold text-foreground tabular-nums">
                 {localizeDigits(String(count))}
               </span>
             </div>
