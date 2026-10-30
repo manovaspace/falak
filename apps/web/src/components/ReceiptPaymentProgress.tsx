@@ -5,6 +5,7 @@ import type { Locale } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
 import { toPersianNumerals } from "../lib/numerals";
 import { progressPercent } from "../lib/receipt-payments";
+import { PriceValue } from "./PriceValue";
 
 export type ReceiptPaymentProgressProps = {
   /** Toman amount already paid, excluding voided entries. */
@@ -12,54 +13,74 @@ export type ReceiptPaymentProgressProps = {
   /** Toman amount of the receipt itself. */
   total: number;
   locale: Locale;
+  /** Set false where the surrounding card already prints the outstanding amount. */
+  hint?: boolean;
 };
 
-const tone = {
-  success: {
-    fill: "accent-status-success [&::-webkit-progress-value]:bg-status-success [&::-moz-progress-bar]:bg-status-success",
-    label: "text-status-success",
-  },
-  warning: {
-    fill: "accent-status-warning [&::-webkit-progress-value]:bg-status-warning [&::-moz-progress-bar]:bg-status-warning",
-    label: "text-foreground",
-  },
-} as const;
-
 /**
- * Paid share of a receipt as a 2px bar with a "۲۰٪ پرداخت شده" readout.
- * A native progress element keeps the fill on the inline-start edge in RTL.
+ * Paid share of a receipt as a completion meter: the percentage reads above the
+ * bar and the outstanding amount below it. The bar is a div rather than a
+ * native `progress` so both ends keep the pill cap from the design.
  */
 export function ReceiptPaymentProgress({
   paid,
   total,
   locale,
+  hint = true,
 }: ReceiptPaymentProgressProps) {
   const { t } = useI18n();
   const percent = progressPercent(paid, total);
-  const complete = total > 0 && paid >= total;
+  const remaining = Math.max(total - paid, 0);
+  const complete = total > 0 && remaining === 0;
   const digits =
     locale === "fa" ? toPersianNumerals(String(percent)) : String(percent);
   const label = `${digits}${t("paidProgress")}`;
-  const colors = tone[complete ? "success" : "warning"];
+  const [hintLead, hintTail] = t("paidProgressHint").split("{amount}");
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="text-muted-foreground">{t("paidAmount")}</span>
-        <span className={cn("font-semibold tabular-nums", colors.label)}>
-          {label}
-        </span>
-      </div>
-      <progress
-        value={percent}
-        max={100}
-        aria-label={label}
+    <div className="grid gap-2">
+      <p
         className={cn(
-          "block h-0.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-muted",
-          "[&::-webkit-progress-bar]:bg-muted",
-          colors.fill,
+          "text-sm font-semibold",
+          complete ? "text-status-success" : "text-foreground",
         )}
-      />
+      >
+        {label}
+      </p>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+            complete ? "bg-status-success" : "bg-primary",
+          )}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      {hint && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {remaining > 0 ? (
+            <>
+              {hintLead}
+              <PriceValue
+                amount={remaining}
+                locale={locale}
+                className="tabular-nums"
+              />
+              {` ${t("toman")}`}
+              {hintTail}
+            </>
+          ) : (
+            t("paidCompleteHint")
+          )}
+        </p>
+      )}
     </div>
   );
 }

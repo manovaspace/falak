@@ -375,12 +375,6 @@ export default function ReceiptsPage({
                   <span className="text-[10px] text-muted-foreground">
                     {t("toman")}
                   </span>
-                  {receipt.remaining > 0 && (
-                    <span className="text-[10px] text-muted-foreground block tabular-nums">
-                      <PriceValue amount={receipt.remaining} locale={locale} />{" "}
-                      {t("receiptRemaining")}
-                    </span>
-                  )}
                 </div>
               </div>
               <ReceiptPaymentProgress
@@ -568,15 +562,6 @@ export default function ReceiptsPage({
                           locale={locale}
                         />
                       </div>
-                      {receipt.remaining > 0 && (
-                        <span className="text-[10px] font-normal text-muted-foreground tabular-nums">
-                          <PriceValue
-                            amount={receipt.remaining}
-                            locale={locale}
-                          />{" "}
-                          {t("receiptRemaining")}
-                        </span>
-                      )}
                     </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
@@ -724,6 +709,7 @@ export default function ReceiptsPage({
                   paid={selectedReceipt.paid}
                   total={selectedReceipt.amount}
                   locale={locale}
+                  hint={false}
                 />
               </div>
 
