@@ -75,11 +75,6 @@ const nextConfig: NextConfig = {
       "@tanstack/query-core": queryCoreDir,
     },
   },
-  experimental: {
-    // Turbopack in-memory cache eviction (Next.js 16.3+): evict to disk under
-    // memory pressure, which cuts dev RAM use.
-    turbopackMemoryEviction: "auto",
-  },
 };
 
 export default nextConfig;

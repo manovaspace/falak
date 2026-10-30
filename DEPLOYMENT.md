@@ -34,6 +34,30 @@ routes and Compose services.
   rule for the Docker bridge (`172.16.0.0/12`).
 - Live Caddy is managed through `/opt/orbit-infra`; the product repo does not
   own or reload the shared Caddy process.
+
+### Hosted demo runtime
+
+The live demo does not run through Compose today. Two systemd units on the shared
+VPS own the two host ports:
+
+| Unit | Command | Port |
+| --- | --- | --- |
+| `fryto-ops-api.service` | Go API, host binary | `16000` |
+| `fryto-ops-web.service` | `next start --hostname 0.0.0.0 --port 16001` | `16001` |
+
+- The web unit serves a **production build**. Rebuild before restarting:
+  `API_INTERNAL_URL=http://127.0.0.1:16000 bun run build`, then
+  `sudo systemctl restart fryto-ops-web.service`.
+- Never run `bun run dev` from this checkout while the unit is active. Both bind
+  `16001`, and the losing process logs `EADDRINUSE` in a restart loop. A dev
+  server also leaves visitors on the boot spinner while Turbopack compiles: the
+  same `/` load measured 13 s on `next dev` and 0.6 s on `next start`.
+- The unit sets `API_INTERNAL_URL=http://127.0.0.1:16000`, so `/api/v1/*`
+  rewrites reach the host API, and `NODE_ENV=production` keeps the dev-only quick
+  login off.
+- Memory is capped by the `memory.conf` drop-in (`MemoryHigh=1200M`,
+  `MemoryMax=1536M`). A production server idles near 75 MB; the dev server held
+  about 420 MB.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
