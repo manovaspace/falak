@@ -57,8 +57,21 @@ VPS own the two host ports:
   server also leaves visitors on the boot spinner while Turbopack compiles: the
   same `/` load measured 13 s on `next dev` and 0.6 s on `next start`.
 - The unit sets `API_INTERNAL_URL=http://127.0.0.1:16000`, so `/api/v1/*`
-  rewrites reach the host API, and `NODE_ENV=production` keeps the dev-only quick
-  login off.
+  rewrites reach the host API.
+- `NODE_ENV=production` turns the dev-only quick login off. The demo opts back in
+  with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1` in `apps/web/.env.local`, because
+  reviewers need to switch between the Developer, Admin, Supervisor and Staff
+  personas. The flag is **inlined at build time**, so set it before
+  `bun run build`; setting it only in the unit leaves the client bundle without
+  the buttons. Only the literal `1` enables them.
+  - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
+    password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
+    subject holds its Fryto role (`DEMO_MODE=true`,
+    `DEPLOYMENT_ENVIRONMENT=dev`). See
+    [`apps/api/docs/dev-data.md`](apps/api/docs/dev-data.md).
+  - Anyone who can reach the host can sign in as Developer with one click. The
+    demo host has no edge auth, so never set this flag on an environment that
+    holds real data.
 - Memory is capped by the `memory.conf` drop-in (`MemoryHigh=1200M`,
   `MemoryMax=1536M`). A production server idles near 75 MB; the dev server held
   about 420 MB.
