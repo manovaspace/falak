@@ -24,7 +24,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_IS_VERCEL: process.env.VERCEL ? "true" : "false",
     NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV || "",
   },
-  output: process.env.VERCEL ? undefined : "standalone",
+  // Standalone output is only for the container image, which sets
+  // NEXT_STANDALONE=1. Host builds use plain `next start`, which Next rejects
+  // when standalone output is enabled.
+  output:
+    process.env.NEXT_STANDALONE === "1" && !process.env.VERCEL
+      ? "standalone"
+      : undefined,
   outputFileTracingRoot: monorepoRoot,
   async rewrites() {
     const apiOrigin = (

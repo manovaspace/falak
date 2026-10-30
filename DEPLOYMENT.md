@@ -47,7 +47,11 @@ VPS own the two host ports:
 
 - The web unit serves a **production build**. Rebuild before restarting:
   `API_INTERNAL_URL=http://127.0.0.1:16000 bun run build`, then
-  `sudo systemctl restart fryto-ops-web.service`.
+  `sudo systemctl restart fryto-ops-web.service`. The build must run on Node 24
+  (`engines: node >=24`); the unit pins that binary too.
+- Host builds use plain `next start`, so `NEXT_STANDALONE` stays unset. Only the
+  container image sets `NEXT_STANDALONE=1`, because Next rejects `next start`
+  when standalone output is enabled.
 - Never run `bun run dev` from this checkout while the unit is active. Both bind
   `16001`, and the losing process logs `EADDRINUSE` in a restart loop. A dev
   server also leaves visitors on the boot spinner while Turbopack compiles: the
