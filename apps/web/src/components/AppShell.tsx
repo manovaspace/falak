@@ -223,6 +223,7 @@ export default function AppShell({
               placement="rail"
               fetchOnOpen
               locale={locale === "fa" ? "fa-IR" : "en-US"}
+              persianDigits={locale === "fa"}
               packageVersion="0.1.0"
             />
           </div>

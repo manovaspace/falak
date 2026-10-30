@@ -92,7 +92,7 @@ export function TransactionMovementSummary({
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
-      <span className="font-mono text-xs">
+      <span className="text-xs">
         {localized(fromLoc, locale)} → {localized(toLoc, locale)}
       </span>
     );
@@ -515,7 +515,7 @@ export default function ActivityPage({
                 className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
                 onClick={() => onOpenTransaction(tx.id)}
               >
-                <TableCell className="py-3 px-4 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                   {formatDate(tx.createdAt, locale)}
                 </TableCell>
                 <TableCell className="py-3 px-4">

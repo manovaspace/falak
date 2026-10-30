@@ -83,7 +83,9 @@
     margin: 0;
     color: var(--ink);
     background: var(--paper);
-    font-family: var(--font-vazirmatn), "Vazirmatn", system-ui, sans-serif;
+    /* The token stack owns the family: --font-sans and every other role point
+       at the Vazirmatn face that `next/font` loads (see public/theme.json). */
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 

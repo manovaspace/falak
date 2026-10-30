@@ -29,6 +29,17 @@
         "950": "#33080f"
       }
     },
+    "typography": {
+      "fontFamily": {
+        "sans": "var(--font-vazirmatn), system-ui, sans-serif",
+        "prose": "var(--font-vazirmatn), system-ui, sans-serif",
+        "latin": "var(--font-vazirmatn), system-ui, sans-serif",
+        "arabic": "var(--font-vazirmatn), system-ui, sans-serif",
+        "data": "var(--font-vazirmatn), system-ui, sans-serif",
+        "numeric": "var(--font-vazirmatn), system-ui, sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      }
+    },
     "semantic": {
       "light": {
         "background": "#f7f6f4",

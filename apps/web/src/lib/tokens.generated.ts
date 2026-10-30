@@ -135,11 +135,13 @@ export const tokens = {
   },
   "typography": {
     "fontFamily": {
-      "sans": "Estedad, Fredoka, Inter, Arial, sans-serif",
-      "latin": "Fredoka, Inter, Arial, sans-serif",
-      "arabic": "Estedad, Arial, sans-serif",
-      "data": "Estedad, Arial, sans-serif",
-      "mono": "\"IBM Plex Mono\", ui-monospace, monospace"
+      "sans": "var(--font-vazirmatn), system-ui, sans-serif",
+      "latin": "var(--font-vazirmatn), system-ui, sans-serif",
+      "arabic": "var(--font-vazirmatn), system-ui, sans-serif",
+      "data": "var(--font-vazirmatn), system-ui, sans-serif",
+      "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      "prose": "var(--font-vazirmatn), system-ui, sans-serif",
+      "numeric": "var(--font-vazirmatn), system-ui, sans-serif"
     },
     "fontSize": {
       "display": "3rem",

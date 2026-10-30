@@ -135,6 +135,7 @@ fryto-ops/
   - **Adaptive Shell (Desktop + Mobile)**: Never constrain desktop to a narrow phone mock-up (`max-w-lg`). On desktop (`md:`), provide a wide fluid layout (`max-w-7xl`) with `@manovaspace/ui` `NavRail` / `ShellHeader`; on mobile/tablets, use greasy-thumb bottom navigation and the 4-Action Wizard.
   - **Entity Browser Standard**: All directories, balance tables, movement audit logs, and catalog screens MUST follow the `EntityBrowser` pattern (`@manovaspace/ui`): search toolbar, filter chips, responsive data table, and empty states.
   - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
+  - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
 - Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `go run ./cmd/migrate`; the server does not create schema or fall back to memory.

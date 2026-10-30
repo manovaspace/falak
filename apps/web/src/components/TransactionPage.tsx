@@ -51,7 +51,7 @@ export function TransactionMovementSummary({
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
-      <span className="font-mono text-xs">
+      <span className="text-xs">
         {localized(fromLoc, locale)} → {localized(toLoc, locale)}
       </span>
     );

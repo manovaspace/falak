@@ -12,6 +12,7 @@ import {
   SelectableOptionCard,
 } from "@manovaspace/ui";
 import { type FormEvent, useRef, useState } from "react";
+import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
 import {
   RECEIPT_CATEGORIES,
@@ -53,12 +54,6 @@ const categoryIcons: Record<string, IconName> = {
   utilities: "chart",
   other: "more",
 };
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export type ReceiptWizardProps = {
   onSubmit: (draft: ReceiptDraft) => Promise<void>;
@@ -304,8 +299,8 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                         <span className="size-1.5 rounded-full bg-status-success" />
                         <span>{t("attachedBadge")}</span>
                       </Badge>
-                      <span className="text-xs text-muted-foreground font-mono">
-                        {formatFileSize(fileSize)}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatFileSize(fileSize, locale, localizeDigits)}
                       </span>
                     </div>
 
@@ -522,8 +517,8 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                       <span className="text-xs font-semibold text-foreground">
                         {t("receiptImage")}
                       </span>
-                      <span className="text-[11px] text-muted-foreground font-mono">
-                        {formatFileSize(fileSize)}
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {formatFileSize(fileSize, locale, localizeDigits)}
                       </span>
                     </div>
                   </div>

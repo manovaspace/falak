@@ -78,11 +78,13 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
-  --font-sans: Estedad, Fredoka, Inter, Arial, sans-serif;
-  --font-latin: Fredoka, Inter, Arial, sans-serif;
-  --font-arabic: Estedad, Arial, sans-serif;
-  --font-data: Estedad, Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-latin: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-arabic: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-data: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-prose: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-numeric: var(--font-vazirmatn), system-ui, sans-serif;
   --font-size-display: 3rem;
   --font-size-heading: 1.875rem;
   --font-size-body: 1rem;

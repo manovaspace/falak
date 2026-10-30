@@ -24,7 +24,8 @@ import {
   useReceiptDetail,
 } from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
-import { type Locale, useI18n } from "../lib/i18n";
+import { formatFileSize } from "../lib/file-size";
+import { useI18n } from "../lib/i18n";
 import { formatPrice } from "../lib/price-format";
 import {
   formatReceiptDate as formatDate,
@@ -51,22 +52,6 @@ import { ReceiptPaymentProgress } from "./ReceiptPaymentProgress";
 import { ReceiptPaymentsTimeline } from "./ReceiptPaymentsTimeline";
 import { IconButton } from "./ui";
 import { VoidPaymentSheet } from "./VoidPaymentSheet";
-
-function formatFileSize(
-  bytes: number,
-  locale: Locale,
-  localizeDigits: (s: string) => string,
-): string {
-  if (locale === "fa") {
-    if (bytes < 1024) return `${localizeDigits(String(bytes))} بایت`;
-    if (bytes < 1024 * 1024)
-      return `${localizeDigits(String(Math.round(bytes / 1024)))} کیلوبایت`;
-    return `${localizeDigits((bytes / (1024 * 1024)).toFixed(1))} مگابایت`;
-  }
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 type ReceiptSort =
   | "newest"

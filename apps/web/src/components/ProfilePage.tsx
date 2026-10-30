@@ -125,7 +125,9 @@ export default function ProfilePage({
           </div>
           <div>
             <dt>{t("phone")}</dt>
-            <dd dir="ltr">{localizeDigits(user.phone)}</dd>
+            <dd dir="ltr" className="font-data tabular-nums">
+              {localizeDigits(user.phone)}
+            </dd>
           </div>
           <div>
             <dt>{t("role")}</dt>
