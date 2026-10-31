@@ -141,6 +141,7 @@
   --sidebar-border: hsl(40 10.3% 88.6%);
   --sidebar-ring: hsl(353.2 69.6% 42.5%);
   --destructive-foreground: hsl(0 0% 100%);
+  --status-warning: hsl(36.3 82.1% 28.4%);
   --primary-hover: hsl(353.2 69.6% 34.5%);
   --secondary-hover: hsl(45 12.5% 81.7%);
   --destructive-hover: hsl(0 69.4% 27.9%);
@@ -182,6 +183,7 @@
   --sidebar-border: hsl(40 10.3% 11.400000000000006%);
   --sidebar-ring: hsl(353.2 69.6% 42.5%);
   --destructive-foreground: hsl(0 0% 0%);
+  --status-warning: hsl(36.3 82.1% 71.6%);
   --primary-hover: hsl(353.2 69.6% 50.5%);
   --secondary-hover: hsl(45 12.5% 18.299999999999997%);
   --destructive-hover: hsl(0 69.4% 43.9%);

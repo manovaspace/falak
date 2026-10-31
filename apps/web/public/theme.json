@@ -58,6 +58,7 @@
         "accent-foreground": "#8d1523",
         "destructive": "#9b1c1c",
         "destructive-foreground": "#ffffff",
+        "status-warning": "#84550d",
         "border": "#e5e3df",
         "input": "#e5e3df",
         "ring": "{color.action.500}",

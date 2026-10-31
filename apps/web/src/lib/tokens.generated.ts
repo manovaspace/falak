@@ -117,7 +117,8 @@ export const tokens = {
       "sidebar-accent-foreground": "#8d1523",
       "sidebar-border": "#e5e3df",
       "sidebar-ring": "{color.action.500}",
-      "destructive-foreground": "#ffffff"
+      "destructive-foreground": "#ffffff",
+      "status-warning": "#84550d"
     }
   },
   "spacing": {
