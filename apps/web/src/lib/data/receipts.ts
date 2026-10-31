@@ -1,68 +1,215 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReceiptPage } from "@fryto/ops-core/api/generated";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { opsApi } from "../api";
 import { usePermissions } from "../auth";
+import {
+  asReceiptId,
+  type ListQuery,
+  type ListStatus,
+  listSearchParams,
+  type PageSize,
+  pageFromSearch,
+  pageSizeFromSearch,
+  type ReceiptId,
+} from "../list";
 import type {
   PaymentMethod,
   Receipt,
   ReceiptDraft,
   ReceiptPayment,
+  ReceiptStatus,
 } from "../store";
 import { paymentToUi, receiptDraftToBody, receiptToUi } from "./mappers";
 
-const PAGE_SIZE = 100;
-// Receipts are loaded newest-first up to this many pages; search and export
-// move server-side if volume grows.
-const MAX_PAGES = 5;
+/** Wait for a pause in typing before asking the server for a new page. */
+export const RECEIPT_SEARCH_DEBOUNCE_MS = 250;
+
+/** The receipt list only accepts the time order the API supports. */
+export type ReceiptSortKey = "newest" | "oldest";
+
+/** "all" is a UI value; the API only receives a concrete payment status. */
+export type ReceiptStatusFilter = ReceiptStatus | "all";
+
+/**
+ * Server parameters for one receipt page. The committed OpenAPI client lags
+ * the handler by `status` and `sort`, so the contract is typed here and passed
+ * as a variable instead of a fresh object literal.
+ */
+export type ReceiptListRequest = {
+  page: number;
+  page_size: PageSize;
+  q?: string;
+  status?: ReceiptStatus;
+  category_id?: string;
+  sort: ReceiptSortKey;
+};
+
+/** Read model handed to `ListResults`; filters are URL-safe strings. */
+export type ReceiptListQuery = ListQuery<ReceiptSortKey>;
+
+const STATUS_FILTER = "status";
+const CATEGORY_FILTER = "category";
+
+function filterValue(
+  query: Pick<ReceiptListQuery, "filters">,
+  key: string,
+): string | undefined {
+  const value = query.filters[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+export function toReceiptSortKey(value: unknown): ReceiptSortKey {
+  return value === "oldest" ? "oldest" : "newest";
+}
+
+export function toReceiptStatusFilter(value: unknown): ReceiptStatusFilter {
+  return value === "unpaid" || value === "partial" || value === "paid"
+    ? value
+    : "all";
+}
+
+/** Status chip value from the shared query filters. */
+export function receiptStatusOf(
+  query: Pick<ReceiptListQuery, "filters">,
+): ReceiptStatusFilter {
+  return toReceiptStatusFilter(filterValue(query, STATUS_FILTER));
+}
+
+/** Optional category filter from the shared query filters. */
+export function receiptCategoryOf(
+  query: Pick<ReceiptListQuery, "filters">,
+): string | undefined {
+  return filterValue(query, CATEGORY_FILTER);
+}
+
+/**
+ * Translate the typed list query into exactly the server's parameters. Blank
+ * search text and "all" filters are omitted; trimming happens once here.
+ */
+export function receiptListParams(query: ReceiptListQuery): ReceiptListRequest {
+  const params: ReceiptListRequest = {
+    page: query.page,
+    page_size: query.size,
+    sort: query.sort,
+  };
+  const q = query.q.trim();
+  if (q) params.q = q;
+  const status = receiptStatusOf(query);
+  if (status !== "all") params.status = status;
+  const categoryId = receiptCategoryOf(query);
+  if (categoryId) params.category_id = categoryId;
+  return params;
+}
+
+/** Read the list state from a URL search string, ignoring stale values. */
+export function receiptListQueryFromSearch(search: string): ReceiptListQuery {
+  const params = new URLSearchParams(search);
+  const filters: Record<string, string> = {};
+  const status = toReceiptStatusFilter(params.get(STATUS_FILTER));
+  if (status !== "all") filters[STATUS_FILTER] = status;
+  const category = params.get(CATEGORY_FILTER)?.trim();
+  if (category) filters[CATEGORY_FILTER] = category;
+  return {
+    page: pageFromSearch(search),
+    size: pageSizeFromSearch(search),
+    q: params.get("q") ?? "",
+    filters,
+    sort: toReceiptSortKey(params.get("sort")),
+  };
+}
+
+/**
+ * Canonical receipt URL. Page 1 and the default size are implied by the shared
+ * contract; search, filter and sort stay explicit so the URL is the state.
+ */
+export function receiptListSearch(query: ReceiptListQuery): URLSearchParams {
+  const params = listSearchParams({ page: query.page, size: query.size });
+  const q = query.q.trim();
+  if (q) params.set("q", q);
+  const status = receiptStatusOf(query);
+  if (status !== "all") params.set(STATUS_FILTER, status);
+  const categoryId = receiptCategoryOf(query);
+  if (categoryId) params.set(CATEGORY_FILTER, categoryId);
+  params.set("sort", query.sort);
+  return params;
+}
+
+/** One server page in the UI shape. The total is the server's, never a guess. */
+export function receiptsPageToResult(page: ReceiptPage): {
+  items: Receipt[];
+  total: number;
+} {
+  return {
+    items: page.items.map(receiptToUi),
+    total: page.total,
+  };
+}
 
 export const receiptKeys = {
   all: ["receipts"] as const,
   list: ["receipts", "list"] as const,
-  detail: (id: string) => ["receipts", "detail", id] as const,
+  listQuery: (params: ReceiptListRequest) =>
+    ["receipts", "list", params] as const,
+  detail: (id: ReceiptId) => ["receipts", "detail", id] as const,
   file: (id: string) => ["receipts", "file", id] as const,
 };
 
-async function fetchAllReceipts(): Promise<Receipt[]> {
-  const all: Receipt[] = [];
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await opsApi.listReceipts({ page, page_size: PAGE_SIZE });
-    all.push(...result.items.map(receiptToUi));
-    if (all.length >= result.total || result.items.length === 0) break;
-  }
-  return all;
-}
-
 export type ReceiptsStatus = "disabled" | "loading" | "ready" | "error";
 
-/** Receipts need `receipts.read`; roles without it never fire the request. */
-export function useReceiptsData(enabled: boolean) {
-  const query = useQuery({
-    queryKey: receiptKeys.list,
-    queryFn: fetchAllReceipts,
+/**
+ * One server page per query. Previous rows stay mounted while the next page or
+ * a new filter loads, so the list never flashes empty between requests.
+ */
+export function useReceiptsList(
+  query: ReceiptListQuery,
+  enabled = true,
+): {
+  items: Receipt[];
+  total: number;
+  status: ListStatus;
+  isFetching: boolean;
+  refetch: () => void;
+} {
+  const params = receiptListParams(query);
+  const result = useQuery({
+    queryKey: receiptKeys.listQuery(params),
+    queryFn: async () =>
+      receiptsPageToResult(await opsApi.listReceipts(params)),
     enabled,
+    placeholderData: keepPreviousData,
   });
-  const status: ReceiptsStatus = !enabled
-    ? "disabled"
-    : query.isError
-      ? "error"
-      : query.isSuccess
-        ? "ready"
-        : "loading";
-  const receipts = useMemo(() => query.data ?? [], [query.data]);
-  return { receipts, status, refetch: query.refetch };
+  const status: ListStatus = result.isError
+    ? "error"
+    : result.isFetching || !result.data
+      ? "loading"
+      : "ready";
+  const items = useMemo(() => result.data?.items ?? [], [result.data]);
+  return {
+    items,
+    total: result.data?.total ?? 0,
+    status,
+    isFetching: result.isFetching,
+    refetch: () => void result.refetch(),
+  };
 }
 
 /**
  * One receipt with its payment ledger. List rows omit the ledger, so the
  * timeline reads from here; roles without `receipts.read` never fire it.
  */
-export function useReceiptDetail(id: string | undefined, enabled = true) {
+export function useReceiptDetail(id: ReceiptId | undefined, enabled = true) {
   const permissions = usePermissions();
   const allowed = Boolean(id) && enabled && permissions.has("receipts.read");
   const query = useQuery({
-    queryKey: receiptKeys.detail(id ?? ""),
+    queryKey: receiptKeys.detail(id ?? asReceiptId("")),
     queryFn: async () => {
       if (!id) throw new Error("useReceiptDetail requires a receipt id");
       return receiptToUi(await opsApi.getReceipt(id));
@@ -95,7 +242,9 @@ export function useReceiptActions() {
   // Payment writes refresh the list and this receipt, not the image blob.
   const invalidateLedger = (receiptId: string) => {
     void client.invalidateQueries({ queryKey: receiptKeys.list });
-    void client.invalidateQueries({ queryKey: receiptKeys.detail(receiptId) });
+    void client.invalidateQueries({
+      queryKey: receiptKeys.detail(asReceiptId(receiptId)),
+    });
   };
   const create = useMutation({
     mutationFn: (draft: ReceiptDraft) =>
