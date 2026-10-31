@@ -621,6 +621,7 @@ export default function ReceiptsPage({
       >
         <DialogContent
           showCloseButton={false}
+          aria-modal="true"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             detailTitleRef.current?.focus();
