@@ -43,7 +43,7 @@ import { ItemsStep } from "./movement/ItemsStep";
 import { ReviewStep } from "./movement/ReviewStep";
 import { SourceStep } from "./movement/SourceStep";
 import { SuccessContent } from "./StepContent";
-import { SubmitError, useSubmitState } from "./WizardComponents";
+import { useSubmitState } from "./WizardComponents";
 
 export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;
@@ -128,12 +128,21 @@ export function MovementWizard({
   }));
   const labels = {
     close: t("close"),
-    back: t("back"),
+    // A storage mismatch is only fixed by another destination, so the footer's
+    // secondary action says so while that error is showing.
+    back: submitState.storageMismatch ? t("changeDestination") : t("back"),
     steps: t("wizardSteps"),
   };
 
   // Non-destructive back navigation: the reducer keeps every entered value.
   const goBack = () => dispatch({ type: "back" });
+
+  const backFromError = () => {
+    // Choosing another destination answers the storage error; the retry that
+    // belongs to it must not stay on the details step.
+    if (submitState.storageMismatch) submitState.reset();
+    goBack();
+  };
 
   const attemptClose = async () => {
     if (isPristine(flow, type)) return onClose();
@@ -196,7 +205,7 @@ export function MovementWizard({
       stepIndex={index}
       progress="segments"
       focusKey={`${current}:${flow.detailPage}`}
-      onBack={goBack}
+      onBack={backFromError}
       primaryAction={{
         label:
           current === "review"
@@ -209,9 +218,14 @@ export function MovementWizard({
         disabled: current === "review" ? !validToSubmit : !proceed,
         pending: submitState.pending,
       }}
+      error={submitState.error}
+      errorAction={{
+        label: t("retry"),
+        onClick: submit,
+        pending: submitState.pending,
+      }}
       labels={labels}
     >
-      <SubmitError message={submitState.error} onRetry={submit} />
       {current === "source" && (
         <SourceStep
           store={store}

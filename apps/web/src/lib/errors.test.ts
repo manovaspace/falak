@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiError } from "@fryto/ops-core";
-import { apiErrorKind, describeSubmitError, networkErrorKey } from "./errors";
+import {
+  apiErrorKind,
+  describeSubmitError,
+  isStorageMismatch,
+  networkErrorKey,
+} from "./errors";
 
 describe("networkErrorKey", () => {
   it("picks offline copy only when the device reports no connection", () => {
@@ -16,6 +21,7 @@ describe("describeSubmitError", () => {
     networkError: "network",
     offlineError: "offline",
     actionFailedFallback: "fallback",
+    storageError: "storage",
   };
 
   it("uses localized network copy for fetch failures", () => {
@@ -72,6 +78,22 @@ describe("describeSubmitError", () => {
       describeSubmitError(new OpsApiError("Not enough stock.", 409), copy),
       "Not enough stock.",
     );
+  });
+
+  it("localizes a storage mismatch instead of echoing the API English", () => {
+    const storage = new OpsApiError(
+      "item cannot be stored at this location",
+      409,
+    );
+    assert.equal(isStorageMismatch(storage), true);
+    assert.equal(describeSubmitError(storage, copy), "storage");
+  });
+
+  it("does not treat any other conflict as a storage mismatch", () => {
+    const stock = new OpsApiError("Not enough stock.", 409);
+    assert.equal(isStorageMismatch(stock), false);
+    assert.equal(isStorageMismatch(new OpsApiError("storage", 500)), false);
+    assert.equal(isStorageMismatch(new Error("cannot be stored")), false);
   });
 
   it("keeps the generic server message for a 500", () => {

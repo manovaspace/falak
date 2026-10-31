@@ -45,21 +45,40 @@ export function networkErrorKey(online: boolean): NetworkErrorKey {
 }
 
 /**
+ * A 409 that says the item's storage condition does not fit the picked
+ * location. The API answers in English ("item cannot be stored at this
+ * location"), so the operator gets localized copy instead of that string.
+ */
+export function isStorageMismatch(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError &&
+    error.status === 409 &&
+    /cannot be stored|cannot store|storage/i.test(error.message)
+  );
+}
+
+/** Every string a failed submit may show, localized by the caller. */
+export type SubmitErrorCopy = {
+  online: boolean;
+  networkError: string;
+  offlineError: string;
+  actionFailedFallback: string;
+  storageError: string;
+};
+
+/**
  * Copy for a failed submit. Fetch failures only carry a raw browser message
- * ("Failed to fetch"), so they use localized copy; API errors keep their
- * operator-readable server message. `online` is read when the failure happens,
- * so a request that died after the connection dropped shows offline copy.
+ * ("Failed to fetch"), so they use localized copy; a storage mismatch uses
+ * localized copy too, and every other API error keeps its operator-readable
+ * server message. `online` is read when the failure happens, so a request that
+ * died after the connection dropped shows offline copy.
  */
 export function describeSubmitError(
   error: unknown,
-  copy: {
-    online: boolean;
-    networkError: string;
-    offlineError: string;
-    actionFailedFallback: string;
-  },
+  copy: SubmitErrorCopy,
 ): string {
   if (isTransportError(error)) return copy[networkErrorKey(copy.online)];
+  if (isStorageMismatch(error)) return copy.storageError;
   return describeError(error, copy.actionFailedFallback);
 }
 
