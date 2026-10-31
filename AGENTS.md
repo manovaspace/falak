@@ -2,6 +2,14 @@
 
 Fryto Ops — restaurant operations app. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
+## Product constraints
+
+**Mobile and tablet first, together; desktop second.** Design and verify every screen at 390 px and 768 px before 1440 px. Tables become lists/cards below `md`, multi-step flows use full-screen sheets below `md`, touch targets are ≥ 44×44 px, no hover-only affordances.
+
+**Receipts are a separate domain, separation pending.** The owner intends to move receipts into their own sub-app; nothing is decided or scheduled. Until then, do not deepen coupling from inventory or movements into receipt code, keep receipt data access behind `lib/data/receipts.ts`, and do not build cross-domain features that would need splitting later. New receipt work is paused.
+
+Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAINTS.md`](docs/PRODUCT-CONSTRAINTS.md).
+
 ## Commands
 
 ```bash
