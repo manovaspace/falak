@@ -41,6 +41,7 @@ import {
   replaceListSearch,
 } from "../lib/list";
 import { formatPrice } from "../lib/price-format";
+import { queryViewState } from "../lib/query-state";
 import {
   formatReceiptDate as formatDate,
   formatReceiptDueDate,
@@ -52,6 +53,7 @@ import {
   type ReceiptPayment,
 } from "../lib/store";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
 import { PaymentSheet } from "./PaymentSheet";
@@ -284,13 +286,21 @@ export default function ReceiptsPage({
 
   const listStatus: ListStatus = list.status;
   const loading = listStatus === "loading";
-  const initialLoading = loading && receipts.length === 0;
+  const listView = queryViewState({
+    isError: listStatus === "error",
+    isPending: loading,
+    isEmpty: list.total === 0 && receipts.length === 0,
+  });
+  const initialLoading = listView === "loading" && receipts.length === 0;
 
-  const receiptCount = `${localizeDigits(String(list.total))} ${countLabel(
-    "receipt",
-    list.total,
-    t,
-  )}`;
+  const receiptCount =
+    listView === "error"
+      ? "—"
+      : `${localizeDigits(String(list.total))} ${countLabel(
+          "receipt",
+          list.total,
+          t,
+        )}`;
 
   const labels: ListLabels = {
     previous: locale === "fa" ? "قبلی" : "Previous",
@@ -632,6 +642,12 @@ export default function ReceiptsPage({
             hasMore={false}
             renderItem={renderReceiptRow}
             emptyState={emptyState}
+            errorState={
+              <InlineLoadError
+                message={t("receiptsLoadFailed")}
+                onRetry={list.refetch}
+              />
+            }
             labels={labels}
           />
         </EntityBrowser>

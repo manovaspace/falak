@@ -122,5 +122,12 @@ export function useTodayCounts(now: Date = new Date()) {
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   const summary = useMovementSummary({ start, end }, "day");
-  return { counts: totalCounts(summary.data), isLoading: summary.isPending };
+  return {
+    counts: totalCounts(summary.data),
+    isLoading: summary.isPending,
+    isError: summary.isError,
+    retry: () => {
+      void summary.refetch();
+    },
+  };
 }

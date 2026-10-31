@@ -122,6 +122,7 @@ export const messages = {
       "دستگاه آفلاین است؛ تغییرات ذخیره نشدند. اتصال اینترنت را وصل کنید و دوباره تلاش کنید.",
     loading: "در حال بارگذاری…",
     loadFailed: "انبار نیومد! یه دفه دیگه امتحان کنین.",
+    homeLoadFailed: "خلاصهٔ گردش‌های امروز نیومد! یه دفه دیگه امتحان کنین.",
     retry: "تلاش دوباره",
     storageMismatch: "این کالا در این مکان قابل نگهداری نیست",
     changeDestination: "تغییر مقصد",
@@ -491,6 +492,7 @@ export const messages = {
     noReceiptsFound: "فاکتوری پیدا نشد.",
     noReceiptsHint:
       "با کلیک روی «ثبت فاکتور جدید» اولین فاکتور خرید شعبه را ثبت کنید.",
+    receiptsLoadFailed: "فاکتورها نیومدن! یه دفه دیگه امتحان کنین.",
     saveReceipt: "ثبت نهایی فاکتور",
     deleteReceipt: "حذف فاکتور",
     deleteReceiptConfirmTitle: "آیا از حذف این فاکتور مطمئن هستید؟",
@@ -682,6 +684,7 @@ export const messages = {
       "This device is offline, so the change was not saved. Reconnect and try again.",
     loading: "Loading…",
     loadFailed: "Inventory could not be loaded.",
+    homeLoadFailed: "Today's activity summary could not be loaded.",
     retry: "Try again",
     storageMismatch: "This item cannot be stored at this location.",
     changeDestination: "Change destination",
@@ -1049,6 +1052,7 @@ export const messages = {
     noReceiptsFound: "No receipts found",
     noReceiptsHint:
       'Click "New Receipt" above to log the first expense receipt.',
+    receiptsLoadFailed: "Receipts could not be loaded.",
     saveReceipt: "Save Receipt",
     deleteReceipt: "Delete Receipt",
     deleteReceiptConfirmTitle: "Delete this receipt?",
