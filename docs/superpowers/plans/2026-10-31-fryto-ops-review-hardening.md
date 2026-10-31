@@ -167,12 +167,14 @@ Result: the boot error includes the JWKS URL via the library cause; the query is
 
 Measured 2026-10-31 by running `manovaspace/ci/ci/go.sh` on a clean export of `apps/api` with Go 1.26.10 (CI resolves `GO_VERSION=1.26` to the newest 1.26.x): gitleaks, gofmt, vet, `go test -race` and govulncheck pass; **golangci-lint fails with 100 issues** once its repeat caps are lifted (`--max-same-issues=0 --max-issues-per-linter=0`): 54 `errcheck` and 46 `ST1018`. The default output shows only 29. `orbit-auth` and `orbit-observability` are public, so no `GH_READ_TOKEN` is needed.
 
-- [ ] **Step 1: Enable web tests** — add a root `package.json` script `"test": "bun test apps/web/src"`; remove `skip-tests` and its comment from `.github/workflows/ci.yml`; add `extra: selfcheck` so the core asserts run too. Also add the root `api:codegen` script that `apps/api/Makefile` calls: `make openapi` currently fails with Script not found, and Task 2 ran `openapi-ts` directly.
-- [ ] **Step 2: Fix the Go lint** — add `apps/api/.golangci.yml` that disables only `ST1018` (ZWNJ in Persian seed strings is correct text), and fix the 54 `errcheck` hits (11 are in `repository.go`, which Task 2 also edits, so this runs after Task 2 merges). `defer func() { _ = x.Close() }()` where the error is unusable; `t.Setenv` in `versioning_test.go`.
-- [ ] **Step 3: Add the Go job** — `stack: go`, `working-directory: apps/api`. Confirm locally: `GOWORK=off GOTOOLCHAIN=go1.26.10 bash ~/Dev/Manova/manovaspace/ci/ci/go.sh .` from a clean export, because a working tree's ignored `.env` trips gitleaks.
-- [ ] **Step 4: Prove it fails** — one deliberately broken web assertion and one broken Go assertion on the branch, each observed red, then reverted. Never leave a broken commit on `main`.
-- [ ] **Step 5: Prove it passes** — final PR run green with both jobs visible in the job log, not just the YAML.
-- [ ] **Step 6: Commit** — `ci: run web tests and the Go suite`.
+- [x] **Step 1: Enable web tests** — add a root `package.json` script `"test": "bun test apps/web/src"`; remove `skip-tests` and its comment from `.github/workflows/ci.yml`; add `extra: selfcheck` so the core asserts run too. Also add the root `api:codegen` script that `apps/api/Makefile` calls: `make openapi` currently fails with Script not found, and Task 2 ran `openapi-ts` directly.
+- [x] **Step 2: Fix the Go lint** — add `apps/api/.golangci.yml` that disables only `ST1018` (ZWNJ in Persian seed strings is correct text), and fix the 54 `errcheck` hits (11 are in `repository.go`, which Task 2 also edits, so this runs after Task 2 merges). `defer func() { _ = x.Close() }()` where the error is unusable; `t.Setenv` in `versioning_test.go`.
+- [x] **Step 3: Add the Go job** — `stack: go`, `working-directory: apps/api`. Confirm locally: `GOWORK=off GOTOOLCHAIN=go1.26.10 bash ~/Dev/Manova/manovaspace/ci/ci/go.sh .` from a clean export, because a working tree's ignored `.env` trips gitleaks.
+- [x] **Step 4: Prove it fails** — one deliberately broken web assertion and one broken Go assertion on the branch, each observed red, then dropped from the branch. Never leave a broken commit on `main`.
+- [x] **Step 5: Prove it passes** — final PR run green with both jobs visible in the job log, not just the YAML.
+- [x] **Step 6: Commit** — `ci: run web tests and the Go suite`.
+
+Result: on the proof run (41245969506) `check` failed at `bun run test` on the broken web assertion and `go` failed at `go test` on `TestGetCurrentIdentityDefaults`. The proof commit was dropped from the branch and never reached `main`. Integration tests still skip in CI because there is no database; they need a local `FRYTO_TEST_DATABASE_URL`.
 
 ## Task 5: People API — spec first, no code
 
@@ -243,9 +245,9 @@ Commit: `fix(web): empty states have padding, wizard step label fits`.
 
 ## Handoff notes for Claude
 
-- State: Tasks 1–3 merged; no open PRs; no extra worktrees or branches, local or remote.
+- State: Tasks 1–4 merged; no open PRs; no extra worktrees or branches, local or remote.
 - You own git and deploy. Rebuild `fryto-ops-web` only after stopping it; `next start` serves the demo on `:16001`. API service `fryto-ops-api`, binary `/var/lib/orbit/tier2/bin/fryto-api`, which must be rebuilt from `apps/api/cmd/server` before a restart picks up Go changes; migrations are manual (`go run ./cmd/migrate`, currently version 15).
-- Every code or doc change goes through opencode: `opencode run --agent manova-implementer --auto -f <brief> "<task>"`, then line-by-line diff review, then `bun test apps/web/src`, `bun --filter @fryto/ops-web typecheck`, `bunx biome check apps/web/src`, and for Go `go test ./... -count=1`.
+- Every code or doc change goes through opencode: `opencode run --agent manova-implementer --auto -f <brief> "<task>"`, then line-by-line diff review, then `bun test apps/web/src`, `bun --filter @fryto/ops-web typecheck`, `bunx biome check apps/web/src`, and for Go `go test ./... -count=1`; CI now runs these too, with the Go gate.
 - Do not invent CI inputs for `manovaspace/ci@v1`; read the action before changing `ci.yml`.
 - Task 5 is spec-only by design: do not let an implementation slice start from it.
 
