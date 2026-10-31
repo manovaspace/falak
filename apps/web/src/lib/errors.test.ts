@@ -1,15 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiError } from "@fryto/ops-core";
-import { apiErrorKind, describeSubmitError } from "./errors";
+import { apiErrorKind, describeSubmitError, networkErrorKey } from "./errors";
+
+describe("networkErrorKey", () => {
+  it("picks offline copy only when the device reports no connection", () => {
+    assert.equal(networkErrorKey(false), "offlineError");
+    assert.equal(networkErrorKey(true), "networkError");
+  });
+});
 
 describe("describeSubmitError", () => {
-  const copy = { networkError: "network", actionFailedFallback: "fallback" };
+  const copy = {
+    online: true,
+    networkError: "network",
+    offlineError: "offline",
+    actionFailedFallback: "fallback",
+  };
 
   it("uses localized network copy for fetch failures", () => {
     assert.equal(
       describeSubmitError(new TypeError("Failed to fetch"), copy),
       "network",
+    );
+  });
+
+  it("uses offline copy when the failure happened offline", () => {
+    assert.equal(
+      describeSubmitError(new TypeError("Failed to fetch"), {
+        ...copy,
+        online: false,
+      }),
+      "offline",
     );
   });
 

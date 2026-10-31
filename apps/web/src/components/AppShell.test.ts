@@ -109,6 +109,21 @@ describe("AppShell Component Contract", () => {
     );
   });
 
+  it("renders a reserved-height offline status banner", () => {
+    assert.ok(
+      fileContent.includes("useOnline"),
+      "AppShell must read connectivity from useOnline",
+    );
+    assert.ok(
+      fileContent.includes('role="status"'),
+      "The offline banner must be a status region",
+    );
+    assert.ok(
+      fileContent.includes('t("offlineBanner")'),
+      "The offline banner must use the localized copy",
+    );
+  });
+
   it("contains zero raw inline style attributes or hardcoded hex colors", () => {
     assert.equal(
       /style\s*=\s*\{\{/.test(fileContent),

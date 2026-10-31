@@ -25,7 +25,13 @@ export function useLedgerPage(
   filter: LedgerFilter,
   pageSize: number,
   enabled = true,
-): { transactions: Transaction[]; total: number; isLoading: boolean } {
+): {
+  transactions: Transaction[];
+  total: number;
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+} {
   const query = useQuery({
     queryKey: [...inventoryKeys.movements, "page", filter, pageSize],
     queryFn: () =>
@@ -42,5 +48,9 @@ export function useLedgerPage(
     transactions,
     total: query.data?.total ?? 0,
     isLoading: query.isPending,
+    isError: query.isError,
+    retry: () => {
+      void query.refetch();
+    },
   };
 }

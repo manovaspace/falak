@@ -102,6 +102,9 @@ export const messages = {
     actionFailedFallback: "کارش جور ونشد. یه دفه دیگه امتحان کنین.",
     networkError:
       "به سرور وصل نشدیم؛ اتصال اینترنت رو بررسی کنین و یه دفه دیگه امتحان کنین.",
+    offlineBanner: "اتصال اینترنت قطع است؛ تغییرات ذخیره نمی‌شوند",
+    offlineError:
+      "دستگاه آفلاین است؛ تغییرات ذخیره نشدند. اتصال اینترنت را وصل کنید و دوباره تلاش کنید.",
     loading: "در حال بارگذاری…",
     loadFailed: "انبار نیومد! یه دفه دیگه امتحان کنین.",
     retry: "تلاش دوباره",
@@ -615,6 +618,9 @@ export const messages = {
     actionFailedFallback: "The action failed. Try again.",
     networkError:
       "Could not reach the server. Check your connection and try again.",
+    offlineBanner: "You're offline. Changes are not saved.",
+    offlineError:
+      "This device is offline, so the change was not saved. Reconnect and try again.",
     loading: "Loading…",
     loadFailed: "Inventory could not be loaded.",
     retry: "Try again",

@@ -42,7 +42,7 @@ import { ItemsStep } from "./movement/ItemsStep";
 import { ReviewStep } from "./movement/ReviewStep";
 import { SourceStep } from "./movement/SourceStep";
 import { SuccessContent } from "./StepContent";
-import { useSubmitState } from "./WizardComponents";
+import { SubmitError, useSubmitState } from "./WizardComponents";
 
 export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;
@@ -194,9 +194,9 @@ export function MovementWizard({
         disabled: current === "review" ? !validToSubmit : !proceed,
         pending: submitState.pending,
       }}
-      error={submitState.error || null}
       labels={labels}
     >
+      <SubmitError message={submitState.error} onRetry={submit} />
       {current === "source" && (
         <SourceStep
           store={store}
