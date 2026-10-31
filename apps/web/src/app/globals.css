@@ -755,6 +755,20 @@ html[dir="rtl"] .management-row--action > svg {
   background: var(--brand-soft);
 }
 
+/* ShellHeader renders its own menu trigger as a 36px icon and hides it from
+   `md` up. The rail only starts at `lg`, so keep that trigger through tablet
+   widths and give it the 44px touch target the product requires. */
+.app-shell-header [data-slot="button"][aria-controls="app-menu"] {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+  .app-shell-header [data-slot="button"][aria-controls="app-menu"] {
+    display: inline-flex;
+  }
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(100%);
