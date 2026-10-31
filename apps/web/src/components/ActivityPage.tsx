@@ -353,7 +353,7 @@ export default function ActivityPage({
   if (filter.types.length > 0) {
     filterChips.push({
       key: "type",
-      label: `${t("filterByType")}: ${filter.types.map((type) => t(type)).join(locale === "fa" ? "، " : ", ")}`,
+      label: `${t("filterByType")}: ${filter.types.map((type) => t(type)).join(t("listSeparator"))}`,
       onRemove: () => handleFilterPatch({ types: [] }),
     });
   }
@@ -372,7 +372,7 @@ export default function ActivityPage({
       label:
         filter.itemIds.length === 1 && selectedItem
           ? `${t("filterByItem")}: ${localized(selectedItem, locale)}`
-          : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))}`,
+          : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))} ${countLabel("item", filter.itemIds.length, t)}`,
       onRemove: () => handleFilterPatch({ itemIds: [] }),
     });
   }
@@ -456,17 +456,20 @@ export default function ActivityPage({
   };
 
   const labels: ListLabels = {
-    previous: locale === "fa" ? "قبلی" : "Previous",
-    next: locale === "fa" ? "بعدی" : "Next",
+    previous: t("paginationPrevious"),
+    next: t("paginationNext"),
     page: (page, of) =>
-      locale === "fa"
-        ? `صفحه ${localizeDigits(String(page))} از ${localizeDigits(String(of))}`
-        : `Page ${page} of ${of}`,
+      t("pageOf")
+        .replace("{page}", localizeDigits(String(page)))
+        .replace("{total}", localizeDigits(String(of))),
     showing: (_from, to, total) =>
-      locale === "fa"
-        ? `${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${countLabel("row", total, t)}`
-        : `${to} of ${total} ${countLabel("row", total, t)}`,
-    loadMore: locale === "fa" ? "بیشتر" : "Load more",
+      `${t("showingRows")
+        .replace("{to}", localizeDigits(String(to)))
+        .replace(
+          "{total}",
+          localizeDigits(String(total)),
+        )} ${countLabel("row", total, t)}`,
+    loadMore: t("paginationLoadMore"),
   };
 
   const tableHeader = (

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { countLabel } from "../lib/count-label";
 import type { DateRange } from "../lib/date-filter";
 import {
   activePreset,
@@ -124,7 +125,7 @@ export default function ActivityFilters({
       ? t("allItems")
       : selectedItems === 1 && firstItem
         ? localized(firstItem, locale)
-        : `${localizeDigits(String(selectedItems))} ${t("itemsSelected")}`;
+        : `${localizeDigits(String(selectedItems))} ${countLabel("item", selectedItems, t)}`;
 
   // Reasons only exist for waste, so offering them elsewhere is a dead end.
   const showReasons =

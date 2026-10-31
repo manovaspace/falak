@@ -537,16 +537,17 @@ export default function InventoryPage({
   ];
 
   const labels: ListLabels = {
-    previous: locale === "fa" ? "قبلی" : "Previous",
-    next: locale === "fa" ? "بعدی" : "Next",
+    previous: t("paginationPrevious"),
+    next: t("paginationNext"),
     page: (page, of) =>
-      locale === "fa"
-        ? `صفحه ${localizeDigits(String(page))} از ${localizeDigits(String(of))}`
-        : `Page ${page} of ${of}`,
+      t("pageOf")
+        .replace("{page}", localizeDigits(String(page)))
+        .replace("{total}", localizeDigits(String(of))),
     showing: (from, to, total) =>
-      locale === "fa"
-        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))}`
-        : `${from}–${to} of ${total}`,
+      t("showingRange")
+        .replace("{from}", localizeDigits(String(from)))
+        .replace("{to}", localizeDigits(String(to)))
+        .replace("{total}", localizeDigits(String(total))),
     loadMore: t("showMore"),
   };
 

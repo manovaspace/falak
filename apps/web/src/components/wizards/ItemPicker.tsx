@@ -125,7 +125,7 @@ export function ItemPicker<T extends PickerRow>({
               />
               {showStock && (
                 <FilterGroup
-                  label={t("balance")}
+                  label={t("stockBalance")}
                   options={stockOptions}
                   value={state.stock}
                   onChange={(stock) => update({ stock })}
@@ -161,12 +161,12 @@ export function ItemPicker<T extends PickerRow>({
         <EntityPagination
           page={pageView.page}
           totalPages={pageView.totalPages}
-          prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-          nextLabel={locale === "fa" ? "بعدی" : "Next"}
+          prevLabel={t("paginationPrevious")}
+          nextLabel={t("paginationNext")}
           pageOf={({ page: p, total: tot }) =>
-            locale === "fa"
-              ? `صفحه ${localizeDigits(String(p))} از ${localizeDigits(String(tot))}`
-              : `Page ${p} of ${tot}`
+            t("pageOf")
+              .replace("{page}", localizeDigits(String(p)))
+              .replace("{total}", localizeDigits(String(tot)))
           }
           onPageChange={(page) => onChange({ ...state, page })}
           locale={locale === "fa" ? "fa-IR" : "en-US"}

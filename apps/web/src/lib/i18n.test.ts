@@ -1,8 +1,116 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { messages } from "./i18n";
 
 declare const expect: (actual: unknown) => { toBeDefined: () => void };
+
+/**
+ * Screens in the English beta smoke path: login, the shell and navigation, Home,
+ * Inventory list, the movement wizard, Activity with its filters, and Settings.
+ */
+const SMOKE_FILES = [
+  "app/(auth)/login/page.tsx",
+  "app/(ops)/layout.tsx",
+  "app/(ops)/page.tsx",
+  "app/(ops)/inventory/page.tsx",
+  "app/(ops)/activity/page.tsx",
+  "app/(ops)/settings/page.tsx",
+  "components/LoginPage.tsx",
+  "components/AppShell.tsx",
+  "components/MainNav.tsx",
+  "components/MenuSheet.tsx",
+  "components/OperationsSheet.tsx",
+  "components/AlertsSheet.tsx",
+  "components/HomePage.tsx",
+  "components/InventoryPage.tsx",
+  "components/ActivityPage.tsx",
+  "components/ActivityFilters.tsx",
+  "components/DatePicker.tsx",
+  "components/SettingsPage.tsx",
+  "components/wizards/MovementWizard.tsx",
+  "components/wizards/ItemPicker.tsx",
+  "components/wizards/StepContent.tsx",
+  "components/wizards/WizardComponents.tsx",
+  "components/wizards/movement/SourceStep.tsx",
+  "components/wizards/movement/ItemsStep.tsx",
+  "components/wizards/movement/DetailsStep.tsx",
+  "components/wizards/movement/ReviewStep.tsx",
+] as const;
+
+const sourceRoot = path.resolve(__dirname, "..");
+const PERSIAN_LITERAL = /[\u0600-\u06FF]/;
+// A language name is data, not copy: allow a bare "فارسی" literal if a screen
+// ever needs to show the language in its own script.
+const ALLOWED_PERSIAN_LITERALS = [/^\s*(?:"فارسی"|'فارسی'|فارسی)\s*[,;]?\s*$/];
+
+function readSmokeFile(file: string): string {
+  return fs.readFileSync(path.join(sourceRoot, file), "utf-8");
+}
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+function copyFor(locale: "fa" | "en", key: string): string | undefined {
+  return (messages[locale] as unknown as Record<string, string | undefined>)[
+    key
+  ];
+}
+
+describe("i18n key parity", () => {
+  it("defines the same keys in Persian and English", () => {
+    assert.deepEqual(
+      Object.keys(messages.fa).sort(),
+      Object.keys(messages.en).sort(),
+    );
+  });
+
+  it("has Persian and English copy for every literal key used by smoke components", () => {
+    const usedKeys = new Set<string>();
+    for (const file of SMOKE_FILES) {
+      const source = stripComments(readSmokeFile(file));
+      for (const match of source.matchAll(
+        /\bt\(\s*["']([A-Za-z0-9_]+)["']\s*\)/g,
+      )) {
+        const key = match[1];
+        if (key) usedKeys.add(key);
+      }
+    }
+
+    assert.ok(usedKeys.size > 0, "no t() keys found in smoke components");
+    for (const key of usedKeys) {
+      assert.equal(
+        typeof copyFor("fa", key),
+        "string",
+        `missing Persian copy for t("${key}")`,
+      );
+      assert.equal(
+        typeof copyFor("en", key),
+        "string",
+        `missing English copy for t("${key}")`,
+      );
+    }
+  });
+});
+
+describe("English smoke-path source guard", () => {
+  it("contains no Persian literals outside comments and i18n files", () => {
+    const offenders: string[] = [];
+    for (const file of SMOKE_FILES) {
+      const lines = stripComments(readSmokeFile(file)).split("\n");
+      lines.forEach((line, index) => {
+        if (!PERSIAN_LITERAL.test(line)) return;
+        if (ALLOWED_PERSIAN_LITERALS.some((allowed) => allowed.test(line)))
+          return;
+        offenders.push(`${file}:${index + 1}: ${line.trim()}`);
+      });
+    }
+
+    assert.deepEqual(offenders, [], offenders.join("\n"));
+  });
+});
 
 describe("i18n navigation keys", () => {
   it("provides correct Persian navigation labels", () => {
@@ -15,7 +123,8 @@ describe("i18n navigation keys", () => {
 
   it("provides correct English navigation labels", () => {
     assert.equal(messages.en.home, "Home");
-    assert.equal(messages.en.balance, "Balance");
+    assert.equal(messages.en.balance, "Inventory");
+    assert.equal(messages.en.stockBalance, "Balance");
     assert.equal(messages.en.operations, "Operations");
     assert.equal(messages.en.adjustNav, "Adjust");
     assert.equal(messages.en.history, "History");

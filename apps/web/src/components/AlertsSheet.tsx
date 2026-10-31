@@ -39,7 +39,7 @@ export default function AlertsSheet({
 }: AlertsSheetProps) {
   const { locale, t, localizeDigits } = useI18n();
   const alerts = stockAlerts(store);
-  const separator = locale === "fa" ? "، " : ", ";
+  const separator = t("listSeparator");
   const groups = alertGroups.filter((group) => alerts[group.filter].length);
 
   return (

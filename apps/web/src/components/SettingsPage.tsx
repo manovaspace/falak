@@ -20,16 +20,20 @@ export default function SettingsPage() {
             className={locale === "fa" ? "is-active" : ""}
             onClick={() => setLocale("fa")}
           >
-            فارسی
+            {t("languagePersian")}
           </button>
           <button
             type="button"
             className={locale === "en" ? "is-active" : ""}
             onClick={() => setLocale("en")}
+            aria-describedby="language-hint"
           >
-            English
+            {t("languageEnglishBeta")}
           </button>
         </div>
+        <p id="language-hint" className="text-muted-foreground mt-2 text-xs">
+          {t("languageHint")}
+        </p>
       </section>
       {permissions.has("users.staff.manage") && <AccountsSection />}
     </div>

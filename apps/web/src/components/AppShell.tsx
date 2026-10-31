@@ -238,7 +238,9 @@ export default function AppShell({
               className="flex min-h-11 items-center gap-2 w-full px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
             >
               <Icon name="language" />
-              <span>{locale === "fa" ? "English" : "فارسی"}</span>
+              <span>
+                {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
+              </span>
             </button>
             {onLogout && (
               <button
@@ -264,7 +266,7 @@ export default function AppShell({
         {/* Primary destinations */}
         <div className="space-y-1">
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            {locale === "fa" ? "اصلی" : "Primary"}
+            {t("navPrimary")}
           </div>
           {primaryNav.map((item) => {
             const page = navPage(item);
@@ -306,7 +308,7 @@ export default function AppShell({
         {/* Management */}
         <div className="mt-4 space-y-1">
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            {locale === "fa" ? "مدیریت" : "Management"}
+            {t("navManagement")}
           </div>
           {managementNav.map((item) => {
             if (item.key === "catalog") {
