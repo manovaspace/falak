@@ -109,6 +109,18 @@ describe("AppShell Component Contract", () => {
     );
   });
 
+  it("accepts a title override so the denial never claims the route page", () => {
+    assert.ok(
+      /title\?:\s*string/.test(fileContent),
+      "AppShellProps must expose an optional title override",
+    );
+    assert.ok(
+      fileContent.includes("title ??") &&
+        fileContent.includes("title={pageTitle}"),
+      "ShellHeader must render the override when provided",
+    );
+  });
+
   it("renders a reserved-height offline status banner", () => {
     assert.ok(
       fileContent.includes("useOnline"),

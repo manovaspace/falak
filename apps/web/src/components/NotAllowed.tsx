@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, LockIcon } from "@manovaspace/ui";
 import Link from "next/link";
 import { useI18n } from "../lib/i18n";
 
@@ -11,9 +11,21 @@ export function NotAllowed() {
   return (
     <section
       role="alert"
+      aria-labelledby="not-allowed-title"
       className="mx-auto flex min-h-[52vh] w-full max-w-md flex-col items-center justify-center gap-4 text-center"
     >
-      <p className="text-base font-semibold text-foreground">{t("noAccess")}</p>
+      <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <LockIcon className="size-7" aria-hidden="true" />
+      </span>
+      <div className="space-y-2">
+        <h1
+          id="not-allowed-title"
+          className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+        >
+          {t("noAccess")}
+        </h1>
+        <p className="text-sm text-muted-foreground">{t("noAccessHint")}</p>
+      </div>
       <Button asChild variant="secondary" className="min-h-11">
         <Link href="/">{t("returnHome")}</Link>
       </Button>
