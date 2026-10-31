@@ -19,7 +19,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	if err := inventory.NewStoreFromDB(db).SeedDemoData(context.Background()); err != nil {
 		log.Fatal(err)
 	}

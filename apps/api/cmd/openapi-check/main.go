@@ -31,7 +31,7 @@ func check(path string) error {
 	if err != nil {
 		return fmt.Errorf("open OpenAPI JSON: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	var api contract
 	if err := json.NewDecoder(file).Decode(&api); err != nil {
 		return fmt.Errorf("decode OpenAPI JSON: %w", err)

@@ -135,7 +135,7 @@ func loadPayments(ctx context.Context, db *sql.DB, receiptID string) ([]Payment,
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	payments := make([]Payment, 0)
 	for rows.Next() {
 		var payment Payment

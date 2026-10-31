@@ -33,7 +33,7 @@ func (h Handler) get(c *fiber.Ctx) error {
 	}
 	// Read the logo before responding: a streamed body would be read after the
 	// handler returns, when the storage reader is already closed.
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(body, MaxBytes+1))
 	if err != nil || len(data) > MaxBytes {
 		return fiber.NewError(fiber.StatusServiceUnavailable, "item logo unavailable")

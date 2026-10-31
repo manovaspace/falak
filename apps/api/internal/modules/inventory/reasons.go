@@ -29,7 +29,7 @@ func (s *Store) GetReasons(ctx context.Context, page pagination.Params, filter R
 	if err != nil {
 		return pagination.Result[models.Reason]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.Reason, 0)
 	for rows.Next() {
 		var r models.Reason

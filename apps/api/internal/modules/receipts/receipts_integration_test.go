@@ -146,7 +146,7 @@ func (s receiptTestServer) upload(t *testing.T, fields map[string]string, filena
 
 func decodeReceipt(t *testing.T, response *http.Response) Receipt {
 	t.Helper()
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	var receipt Receipt
 	if err := json.NewDecoder(response.Body).Decode(&receipt); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func decodeReceipt(t *testing.T, response *http.Response) Receipt {
 // tell an omitted key from an explicit null, so presence assertions read the JSON.
 func decodeReceiptRaw(t *testing.T, response *http.Response) (Receipt, []byte) {
 	t.Helper()
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(response.Body)
 	if err != nil {
 		t.Fatal(err)

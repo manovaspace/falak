@@ -360,7 +360,7 @@ func (s paymentTestServer) postJSON(t *testing.T, method, path, body, token stri
 
 func decodePayment(t *testing.T, response *http.Response) Payment {
 	t.Helper()
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	var payment Payment
 	if err := json.NewDecoder(response.Body).Decode(&payment); err != nil {
 		t.Fatal(err)
@@ -727,7 +727,7 @@ func TestConcurrentSameKeyPaymentsAreIdempotent(t *testing.T) {
 				results <- result{err: err}
 				return
 			}
-			defer response.Body.Close()
+			defer func() { _ = response.Body.Close() }()
 			contents, readErr := io.ReadAll(response.Body)
 			if readErr != nil {
 				results <- result{err: readErr}

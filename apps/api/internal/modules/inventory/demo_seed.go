@@ -100,7 +100,7 @@ func seedDemoCatalog(ctx context.Context, db *sql.DB, today time.Time) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	locations, err := seedDemoLocations(ctx, tx)
 	if err != nil {
 		return err
@@ -131,12 +131,12 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocation
 		var code string
 		var ref demoLocationRef
 		if err := rows.Scan(&code, &ref.id, &ref.path); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		refs[code] = ref
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func demoUUIDs(ctx context.Context, tx *sql.Tx, query string) (map[string]uuid.U
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[string]uuid.UUID{}
 	for rows.Next() {
 		var key string

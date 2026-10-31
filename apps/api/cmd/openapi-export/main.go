@@ -24,7 +24,7 @@ func export(input, output string) error {
 	if err != nil {
 		return fmt.Errorf("open OpenAPI YAML: %w", err)
 	}
-	defer source.Close()
+	defer func() { _ = source.Close() }()
 
 	var document yaml.Node
 	if err := yaml.NewDecoder(source).Decode(&document); err != nil {
@@ -42,7 +42,7 @@ func export(input, output string) error {
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(value); err != nil {
-		file.Close()
+		_ = file.Close()
 		return fmt.Errorf("write OpenAPI JSON: %w", err)
 	}
 	if err := file.Close(); err != nil {
