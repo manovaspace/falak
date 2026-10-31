@@ -57,7 +57,9 @@ export default function ListToolbar<T extends string>({
   const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
 
   return (
-    <div className={`flex items-center gap-2 ${className}`.trim()}>
+    <div
+      className={`flex touch-target-field items-center gap-2 ${className}`.trim()}
+    >
       {sort && (
         <button
           type="button"

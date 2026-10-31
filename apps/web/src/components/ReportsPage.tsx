@@ -105,7 +105,7 @@ export default function ReportsPage({
       <div className="flex items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border shadow-xs">
         <button
           type="button"
-          className="p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer"
+          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer"
           onClick={() =>
             selectPeriod(previousPeriod(selected, period.mode, locale))
           }
@@ -121,7 +121,7 @@ export default function ReportsPage({
 
         <button
           type="button"
-          className="p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
           disabled={!canGoNext}
           onClick={() =>
             selectPeriod(nextPeriod(selected, period.mode, locale))

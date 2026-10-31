@@ -167,7 +167,7 @@ export function AccountsSection() {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="h-8 px-3 text-xs"
+                      className="h-8 touch-target px-3 text-xs"
                       disabled={locked}
                       onClick={() =>
                         startEditing(
@@ -262,7 +262,7 @@ export function AccountsSection() {
                           <Button
                             type="button"
                             variant="secondary"
-                            className="h-8 px-3 text-xs"
+                            className="h-8 touch-target px-3 text-xs"
                             onClick={() => startEditingRoles(account)}
                           >
                             {t("accountRolesEdit")}

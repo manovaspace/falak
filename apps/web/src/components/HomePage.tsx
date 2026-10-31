@@ -121,7 +121,12 @@ export default function HomePage({
         )}
         <div className="section-heading">
           <h2>{t("recentActivity")}</h2>
-          <button type="button" disabled={pending} onClick={onViewActivity}>
+          <button
+            type="button"
+            className="touch-target-text"
+            disabled={pending}
+            onClick={onViewActivity}
+          >
             {t("viewAll")}
           </button>
         </div>
