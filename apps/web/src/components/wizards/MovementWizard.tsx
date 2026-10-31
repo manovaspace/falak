@@ -1,7 +1,8 @@
 "use client";
 
 import { ProgressiveDialog } from "@manovaspace/ui";
-import { useReducer, useState } from "react";
+import { useMemo, useState } from "react";
+import { useSourceBalances } from "../../lib/data/inventory";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
@@ -67,18 +68,32 @@ export function MovementWizard({
     details: t(movementRules[type].needsReason ? "setUsage" : "setDetails"),
     review: t("review"),
   };
+  // Roles that cannot read the whole balance table still read the balance of
+  // the location the movement leaves from, so the flow sees exactly that.
+  const [flow, setFlow] = useState<FlowState>(() => initialFlow(type));
+  const dispatch = (action: FlowAction) =>
+    setFlow((state) => reduceFlow(state, action, flowContext));
+  const sourceBalances = useSourceBalances(flow.source, !store.balancesVisible);
+  const balancesKnown =
+    store.balancesVisible || sourceBalances.status === "ready";
+  const flowStore = useMemo<Store>(
+    () =>
+      store.balancesVisible
+        ? store
+        : { ...store, balances: sourceBalances.balances },
+    [store, sourceBalances.balances],
+  );
   const flowContext: FlowContext = {
     kind: type,
-    balance: (itemId, locationId) => itemBalance(store, itemId, locationId),
+    // Unlimited when the balance is unknown: the server still rejects a draw
+    // larger than the stock it holds.
+    balance: (itemId, locationId) =>
+      balancesKnown
+        ? itemBalance(flowStore, itemId, locationId)
+        : Number.POSITIVE_INFINITY,
     reasonNeedsText: (reasonId) =>
       Boolean(store.reasons.find((entry) => entry.id === reasonId)?.isOther),
   };
-  const [flow, dispatch] = useReducer(
-    (state: FlowState, action: FlowAction) =>
-      reduceFlow(state, action, flowContext),
-    type,
-    initialFlow,
-  );
   const index = stepIndex(flow, type);
   const current = flow.step;
   const proceed = canContinue(flow, flowContext);
@@ -192,12 +207,13 @@ export function MovementWizard({
       )}
       {current === "items" && (
         <ItemsStep
-          store={store}
+          store={flowStore}
           type={type}
           source={flow.source}
           picker={picker}
           onPickerChange={setPicker}
           selected={flow.selected}
+          balanceStatus={sourceBalances.status}
           onToggle={(itemId) => dispatch({ type: "toggleItem", itemId })}
           onClear={() => dispatch({ type: "clearSelection" })}
           onAnotherLocation={goBack}
@@ -205,14 +221,15 @@ export function MovementWizard({
       )}
       {current === "details" && (
         <DetailsStep
-          store={store}
+          store={flowStore}
           type={type}
           flow={flow}
+          balancesKnown={balancesKnown}
           dispatch={dispatch}
         />
       )}
       {current === "review" && (
-        <ReviewStep store={store} type={type} flow={flow} />
+        <ReviewStep store={flowStore} type={type} flow={flow} />
       )}
     </ProgressiveDialog>
   );

@@ -108,6 +108,7 @@ export function ItemSelectCard({
   source,
   selected,
   counted = false,
+  balanceVisible = true,
   onClick,
 }: {
   item: Item;
@@ -115,6 +116,8 @@ export function ItemSelectCard({
   source?: string;
   selected: boolean;
   counted?: boolean;
+  /** False when this flow may not know the item's stock at the source. */
+  balanceVisible?: boolean;
   onClick: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -142,7 +145,7 @@ export function ItemSelectCard({
           </small>
         )}
       </span>
-      {source && (
+      {source && balanceVisible && (
         <span className="balance-value">
           <strong>
             {formatNumber(itemBalance(store, item.id, source), locale)}

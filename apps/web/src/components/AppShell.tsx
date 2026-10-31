@@ -359,22 +359,24 @@ export default function AppShell({
           brandMark={<BrandMark className="size-8 md:hidden" />}
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                className="relative p-2 rounded-lg text-foreground hover:bg-muted transition-colors"
-                aria-label={t("alerts")}
-                title={t("alerts")}
-                aria-haspopup="dialog"
-                aria-expanded={alertsOpen}
-                onClick={() => setAlertsOpen(true)}
-              >
-                <Icon name="bell" />
-                {alertCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-xs">
-                    {formatNumber(alertCount, locale)}
-                  </span>
-                )}
-              </button>
+              {store.balancesVisible && (
+                <button
+                  type="button"
+                  className="relative p-2 rounded-lg text-foreground hover:bg-muted transition-colors"
+                  aria-label={t("alerts")}
+                  title={t("alerts")}
+                  aria-haspopup="dialog"
+                  aria-expanded={alertsOpen}
+                  onClick={() => setAlertsOpen(true)}
+                >
+                  <Icon name="bell" />
+                  {alertCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-xs">
+                      {formatNumber(alertCount, locale)}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           }
           openMenuLabel={t("menu")}

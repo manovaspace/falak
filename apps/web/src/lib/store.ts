@@ -157,6 +157,8 @@ export type ReceiptDraft = {
 export type Store = {
   /** False when the role cannot read balances (the server still enforces stock limits). */
   balancesVisible: boolean;
+  /** True when the role may create and edit catalog entries and thresholds. */
+  canManageCatalog: boolean;
   users: User[];
   items: Item[];
   categories: NamedEntity[];
@@ -229,13 +231,20 @@ export function useStore() {
       users: [...local.users, ...data.operators(local.users)],
       receipts: receiptsData.receipts,
       balancesVisible: inventory.canReadBalances,
+      canManageCatalog: permissions.has("inventory.catalog.manage"),
       items: data.items,
       categories: data.categories,
       locations: data.locations,
       reasons: data.reasons,
       balances: data.balances,
     }),
-    [local, data, receiptsData.receipts, inventory.canReadBalances],
+    [
+      local,
+      data,
+      receiptsData.receipts,
+      inventory.canReadBalances,
+      permissions,
+    ],
   );
 
   const update = useCallback((updater: (current: LocalStore) => LocalStore) => {
