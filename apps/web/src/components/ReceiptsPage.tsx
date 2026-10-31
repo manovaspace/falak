@@ -63,7 +63,7 @@ type ReceiptSort =
 
 /** Semantic status tones; one badge per row, overdue first. */
 const statusBadgeClass = {
-  success: "bg-status-success/15 text-status-success border-status-success/30",
+  success: "bg-status-success/10 text-success-ink border-status-success/30",
   warning: "bg-status-warning/15 text-status-warning border-status-warning/30",
   muted: "bg-muted text-muted-foreground border-border",
 } as const;
@@ -166,7 +166,7 @@ export default function ReceiptsPage({
   const canRecord = permissions.has("receipts.payments.record");
   const statusTone =
     selectedReceipt?.status === "paid"
-      ? "bg-status-success/10 text-status-success"
+      ? "bg-status-success/10 text-success-ink"
       : selectedReceipt?.status === "partial"
         ? "bg-status-warning/10 text-status-warning"
         : "bg-muted text-muted-foreground";
@@ -680,7 +680,7 @@ export default function ReceiptsPage({
                   <span className="text-xs font-medium text-muted-foreground">
                     {t("paidAmount")}
                   </span>
-                  <span className="text-sm font-bold text-status-success tabular-nums">
+                  <span className="text-sm font-bold text-success-ink tabular-nums">
                     <PriceValue amount={selectedReceipt.paid} locale={locale} />
                   </span>
                 </div>
@@ -693,7 +693,7 @@ export default function ReceiptsPage({
                       "text-lg font-black tabular-nums",
                       selectedReceipt.remaining > 0
                         ? "text-primary"
-                        : "text-status-success",
+                        : "text-success-ink",
                     )}
                   >
                     <PriceValue

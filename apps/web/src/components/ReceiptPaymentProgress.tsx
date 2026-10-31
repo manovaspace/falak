@@ -42,7 +42,7 @@ export function ReceiptPaymentProgress({
       <p
         className={cn(
           "text-sm font-semibold",
-          complete ? "text-status-success" : "text-foreground",
+          complete ? "text-success-ink" : "text-foreground",
         )}
       >
         {label}

@@ -96,7 +96,7 @@ export const tokens = {
       "secondary": "#f1f0ed",
       "secondary-foreground": "{color.primary.900}",
       "muted": "#f1f0ed",
-      "muted-foreground": "#6b6f72",
+      "muted-foreground": "#666a6d",
       "accent": "#fbeaec",
       "accent-foreground": "#8d1523",
       "destructive": "#9b1c1c",
