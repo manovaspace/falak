@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ReceiptPage } from "@fryto/ops-core/api/generated";
 import {
+  RECEIPT_SORT_KEYS,
+  RECEIPT_STATUS_KEYS,
   type ReceiptListQuery,
   receiptListParams,
   receiptListQueryFromSearch,
@@ -155,11 +157,31 @@ describe("receipt list URL state", () => {
 });
 
 describe("receipt list values", () => {
-  it("narrows sort and status filters", () => {
-    assert.equal(toReceiptSortKey("oldest"), "oldest");
+  it("narrows every generated sort and status value", () => {
+    for (const sort of RECEIPT_SORT_KEYS) {
+      assert.equal(toReceiptSortKey(sort), sort);
+    }
+    for (const status of RECEIPT_STATUS_KEYS) {
+      assert.equal(toReceiptStatusFilter(status), status);
+    }
     assert.equal(toReceiptSortKey("amountHigh"), "newest");
-    assert.equal(toReceiptStatusFilter("partial"), "partial");
-    assert.equal(toReceiptStatusFilter("overdue"), "all");
+    assert.equal(toReceiptStatusFilter("void"), "all");
+  });
+
+  it("maps the restored chips to the server sort params", () => {
+    const cases = [
+      ["amount_desc", "amount_desc"],
+      ["amount_asc", "amount_asc"],
+      ["remaining_desc", "remaining_desc"],
+      ["due_asc", "due_asc"],
+    ] as const;
+    for (const [chip, serverSort] of cases) {
+      const query = receiptListQueryFromSearch(`?sort=${chip}&status=overdue`);
+      assert.deepEqual(
+        { ...receiptListParams(query) },
+        { page: 1, page_size: 20, status: "overdue", sort: serverSort },
+      );
+    }
   });
 
   it("takes the total from the server response", () => {

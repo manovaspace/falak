@@ -1846,6 +1846,14 @@ export type ListReceiptsData = {
          */
         q?: string;
         /**
+         * Filter by derived payment status. `overdue` matches a due date before the current Asia/Tehran day that is not fully paid, the same rule as the overdue badge.
+         */
+        status?: 'unpaid' | 'partial' | 'paid' | 'overdue';
+        /**
+         * Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the receipt id, so paging never repeats or skips a row.
+         */
+        sort?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc' | 'due_asc';
+        /**
          * Filter by category UUID.
          */
         category_id?: string;

@@ -257,25 +257,17 @@ func (h Handler) list(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	// sort flips the time order only; a search still ranks prefix, contains, and
-	// fuzzy hits ahead of the purchase date.
-	oldest := false
-	switch strings.TrimSpace(c.Query("sort")) {
-	case "", "newest":
-	case "oldest":
-		oldest = true
-	default:
-		return fiber.NewError(400, "sort must be newest or oldest")
-	}
-	direction := "DESC"
-	if oldest {
-		direction = "ASC"
+	// A search still ranks prefix, contains, and fuzzy hits ahead of the time
+	// sorts; the value sorts order by the key the caller asked for.
+	sort, err := receiptSort(c.Query("sort"))
+	if err != nil {
+		return fiber.NewError(400, err.Error())
 	}
 	order := " ORDER BY "
-	if rank != "" {
+	if rank != "" && sort.ranked {
 		order += rank + ","
 	}
-	order += "r.purchase_at " + direction + ",r.created_at " + direction + ",r.id " + direction
+	order += sort.orderBy
 	var total int
 	if err := h.DB.QueryRowContext(c.UserContext(), `SELECT count(*)`+receiptCountFrom+where, args...).Scan(&total); err != nil {
 		return fiber.NewError(500, "unable to count receipts")
@@ -300,6 +292,57 @@ func (h Handler) list(c *fiber.Ctx) error {
 		return fiber.NewError(500, "unable to list receipts")
 	}
 	return c.JSON(pagination.Result[Receipt]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+// receiptSortSpec is one accepted sort: the ORDER BY body and whether a search
+// relevance rank stays ahead of it. Every order ends with r.id so a page never
+// repeats or skips a row.
+type receiptSortSpec struct {
+	ranked  bool
+	orderBy string
+}
+
+// receiptSorts is the API's sort contract. Time sorts keep the search rank in
+// front; value sorts order by the requested key, because a caller sorting by
+// amount means it.
+var receiptSorts = map[string]receiptSortSpec{
+	"newest":         {ranked: true, orderBy: "r.purchase_at DESC,r.created_at DESC,r.id DESC"},
+	"oldest":         {ranked: true, orderBy: "r.purchase_at ASC,r.created_at ASC,r.id ASC"},
+	"amount_desc":    {orderBy: "r.amount_minor_units DESC,r.id DESC"},
+	"amount_asc":     {orderBy: "r.amount_minor_units ASC,r.id ASC"},
+	"remaining_desc": {orderBy: "(r.amount_minor_units - pay.paid) DESC,r.id DESC"},
+	"due_asc":        {orderBy: "r.due_on ASC NULLS LAST,r.id ASC"},
+}
+
+func receiptSort(value string) (receiptSortSpec, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		value = "newest"
+	}
+	spec, ok := receiptSorts[value]
+	if !ok {
+		return receiptSortSpec{}, fmt.Errorf("sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
+	}
+	return spec, nil
+}
+
+// statusFilterOverdue is a list filter, never a stored receipt status: it is
+// the overdue badge as a query predicate.
+const statusFilterOverdue = "overdue"
+
+// receiptStatusCondition returns the SQL predicate for one derived status and
+// whether it binds the status value as the next $n argument. The ledger
+// statuses reuse the deriveReceiptForDay rules; overdue reuses the badge rule,
+// a due date before the current Tehran day with a remaining balance.
+func receiptStatusCondition(status string, next int) (condition string, binds bool, err error) {
+	switch status {
+	case statusUnpaid, statusPartial, statusPaid:
+		return fmt.Sprintf(`(CASE WHEN pay.paid = 0 THEN 'unpaid' WHEN pay.paid >= r.amount_minor_units THEN 'paid' ELSE 'partial' END) = $%d`, next), true, nil
+	case statusFilterOverdue:
+		return `(r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < r.amount_minor_units)`, false, nil
+	default:
+		return "", false, fmt.Errorf("status must be unpaid, partial, paid, or overdue")
+	}
 }
 
 func likeEscaped(value string) string {
@@ -341,13 +384,16 @@ func receiptFilters(c *fiber.Ctx) (string, []any, string, error) {
 			" THEN 1 ELSE 2 END"
 	}
 	if value := strings.TrimSpace(c.Query("status")); value != "" {
-		switch value {
-		case "unpaid", "partial", "paid":
-		default:
-			return "", nil, "", fmt.Errorf("status must be unpaid, partial, or paid")
+		// Status is derived from the ledger with the same rules as
+		// deriveReceiptForDay; overdue is the badge rule as a predicate.
+		condition, binds, err := receiptStatusCondition(value, len(args)+1)
+		if err != nil {
+			return "", nil, "", err
 		}
-		// Status is derived from the ledger with the same rules as deriveReceipt.
-		add(`(CASE WHEN pay.paid = 0 THEN 'unpaid' WHEN pay.paid >= r.amount_minor_units THEN 'paid' ELSE 'partial' END) = $%d`, value)
+		if binds {
+			args = append(args, value)
+		}
+		conditions = append(conditions, condition)
 	}
 	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
 		categoryID, err := uuid.Parse(value)
