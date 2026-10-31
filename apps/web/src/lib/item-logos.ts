@@ -4,9 +4,16 @@
  * Style rules and the generation fallback are in
  * handbook/docs/clients/fryto/products/ops/item-logos.md.
  */
+import type { Locale } from "./i18n";
+import { normalizeSearchText } from "./search-text";
+
 export type ItemLogo = {
   slug: string;
   nameFa: string;
+  /** English label, when the logo has one. The bundled set is Persian-only. */
+  nameEn?: string;
+  /** Extra search terms, for example synonyms a user might type. */
+  keywords?: readonly string[];
 };
 
 export const ITEM_LOGOS: readonly ItemLogo[] = [
@@ -92,6 +99,40 @@ export const ITEM_LOGOS: readonly ItemLogo[] = [
 ];
 
 const LOGO_SLUGS = new Set(ITEM_LOGOS.map((logo) => logo.slug));
+
+/**
+ * Search terms for one logo: the active locale's name first, then everything
+ * else a user might type. Slugs are split so "bell pepper" finds bell-pepper.
+ */
+function logoSearchTerms(logo: ItemLogo, locale: Locale): string[] {
+  const localized = locale === "en" ? logo.nameEn : logo.nameFa;
+  const other = locale === "en" ? logo.nameFa : logo.nameEn;
+  return [
+    localized ?? "",
+    other ?? "",
+    logo.slug,
+    logo.slug.replaceAll("-", " "),
+    ...(logo.keywords ?? []),
+  ];
+}
+
+/**
+ * In-memory filter for the bundled logo set. This is reference data, not
+ * business records, so it is filtered on the client instead of the API.
+ */
+export function filterItemLogos(
+  query: string,
+  locale: Locale,
+  logos: readonly ItemLogo[] = ITEM_LOGOS,
+): readonly ItemLogo[] {
+  const needle = normalizeSearchText(query);
+  if (!needle) return logos;
+  return logos.filter((logo) =>
+    logoSearchTerms(logo, locale).some((term) =>
+      normalizeSearchText(term).includes(needle),
+    ),
+  );
+}
 
 /** API URL of an item's logo, or undefined when the slug is not in the set. */
 export function itemLogoSrc(slug: string | null | undefined) {
