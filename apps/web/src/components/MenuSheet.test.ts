@@ -4,9 +4,34 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import MenuSheet, { getMenuEntries, type MenuTarget } from "./MenuSheet";
 
+const adminPermissions = new Set([
+  "inventory.catalog.manage",
+  "inventory.balance.read",
+  "receipts.read",
+  "users.staff.manage",
+  "reports.read",
+]);
+const staffPermissions = new Set([
+  "inventory.catalog.read",
+  "inventory.write",
+  "movements.read.own",
+]);
+const supervisorPermissions = new Set([
+  "inventory.catalog.read",
+  "inventory.balance.read",
+  "inventory.adjust",
+  "inventory.write",
+  "movements.read.all",
+]);
+const developerPermissions = new Set([
+  ...adminPermissions,
+  "users.admins.manage",
+  "system.manage",
+]);
+
 describe("MenuSheet navigation items", () => {
   it("only includes non-navbar items for admin users", () => {
-    const entries = getMenuEntries("admin");
+    const entries = getMenuEntries(adminPermissions);
     const targets = entries.map((e) => e.target);
 
     // Kept items
@@ -37,13 +62,13 @@ describe("MenuSheet navigation items", () => {
   });
 
   it("only includes profile and settings for non-admin users (staff and supervisor)", () => {
-    const staffEntries = getMenuEntries("staff");
+    const staffEntries = getMenuEntries(staffPermissions);
     assert.deepEqual(
       staffEntries.map((e) => e.target),
       ["profile", "settings"],
     );
 
-    const supervisorEntries = getMenuEntries("supervisor");
+    const supervisorEntries = getMenuEntries(supervisorPermissions);
     assert.deepEqual(
       supervisorEntries.map((e) => e.target),
       ["profile", "settings"],
@@ -51,7 +76,7 @@ describe("MenuSheet navigation items", () => {
   });
 
   it("includes reports, catalog, and team for developer users", () => {
-    const devEntries = getMenuEntries("developer");
+    const devEntries = getMenuEntries(developerPermissions);
     assert.deepEqual(
       devEntries.map((e) => e.target),
       ["profile", "reports", "catalog", "team", "people", "settings"],

@@ -332,7 +332,7 @@ export default function CatalogPage({
           <p className="text-sm font-medium tabular-nums text-muted-foreground">
             {localizeDigits(String(totalMatching))} {t(catalog)}
           </p>
-          {catalog !== "reasons" && (
+          {store.canManageCatalog && catalog !== "reasons" && (
             <Button
               size="sm"
               className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"

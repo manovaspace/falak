@@ -46,8 +46,9 @@ export default function CatalogDetailPanel({
   if (!entity) return null;
 
   const isActive = entity.active !== false;
-  // Waste reasons are a fixed list owned by the API.
-  const readOnly = kind === "reasons";
+  // Waste reasons are a fixed list owned by the API; catalog writes need the
+  // manage permission even if the route guard was bypassed.
+  const readOnly = kind === "reasons" || !store.canManageCatalog;
 
   const handleToggleActive = async () => {
     if (isActive) {

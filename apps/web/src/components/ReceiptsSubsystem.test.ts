@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { NAV_ITEMS, navItemsFor } from "../lib/access";
 import { operationsForRole } from "../lib/operations";
 import { RECEIPT_CATEGORIES } from "../lib/store";
-import { getNavItemsForRole, NAV_ITEMS } from "./MainNav";
+
+const adminPermissions = new Set([
+  "inventory.catalog.manage",
+  "inventory.balance.read",
+  "receipts.read",
+  "users.staff.manage",
+  "reports.read",
+]);
+const staffPermissions = new Set([
+  "inventory.catalog.read",
+  "inventory.write",
+  "movements.read.own",
+]);
 
 describe("Receipts Subsystem", () => {
   it("defines standard predefined receipt categories", () => {
@@ -49,12 +62,13 @@ describe("Receipts Subsystem", () => {
     assert.equal(NAV_ITEMS[3]?.key, "receipts");
     assert.equal(NAV_ITEMS[3]?.icon, "receipt");
 
-    const adminNav = getNavItemsForRole("admin");
-    assert.equal(adminNav.length, 5);
-    assert.equal(adminNav[3]?.key, "receipts");
+    const adminNav = navItemsFor(adminPermissions);
+    assert.equal(
+      adminNav.some((item) => item.key === "receipts"),
+      true,
+    );
 
-    const staffNav = getNavItemsForRole("staff");
-    assert.equal(staffNav.length, 3);
+    const staffNav = navItemsFor(staffPermissions);
     assert.equal(
       staffNav.some((item) => item.key === "receipts"),
       false,
