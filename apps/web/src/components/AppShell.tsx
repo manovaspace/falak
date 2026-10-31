@@ -44,6 +44,8 @@ export type Page =
 export type AppShellProps = {
   page?: Page;
   setPage?: (page: Page) => void;
+  /** Overrides the route-derived page title, e.g. when access is denied. */
+  title?: string;
   user: User;
   store: Store;
   onOpenInventory?: (filter: InventoryFilter) => void;
@@ -92,6 +94,7 @@ function navPage(item: NavItem): Page | null {
 export default function AppShell({
   page,
   setPage,
+  title,
   user,
   store,
   onOpenInventory,
@@ -137,7 +140,8 @@ export default function AppShell({
   const operationsItem = navItems.find((item) => item.section === "operations");
 
   const pageTitle =
-    activePage === "catalog" && catalogSection
+    title ??
+    (activePage === "catalog" && catalogSection
       ? t(catalogSection)
       : activePage === "home"
         ? t("home")
@@ -159,7 +163,7 @@ export default function AppShell({
                         ? t("profile")
                         : activePage === "people"
                           ? t("peopleTitle")
-                          : t("appName");
+                          : t("appName"));
 
   const navButtonClass = (active: boolean) =>
     [

@@ -25,4 +25,26 @@ describe("Ops layout access guard", () => {
       "layout.tsx must not branch on role === 'staff'",
     );
   });
+
+  it("passes a neutral header title when access is denied", () => {
+    const deniedStart = fileContent.indexOf(
+      "if (!canAccess(pathname, permissions))",
+    );
+    assert.notEqual(deniedStart, -1);
+    const deniedBlock = fileContent.slice(
+      deniedStart,
+      fileContent.indexOf("<NotAllowed />", deniedStart),
+    );
+
+    assert.match(
+      deniedBlock,
+      /title=\{t\("accessTitle"\)\}/,
+      "the denial shell must show a neutral title, not the route title",
+    );
+    assert.equal(
+      /title=\{t\("balance"\)\}|title=\{t\("receipts"\)\}/.test(deniedBlock),
+      false,
+      "the denial shell must not render route-specific titles",
+    );
+  });
 });

@@ -125,6 +125,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   if (!canAccess(pathname, permissions)) {
     return (
       <AppShell
+        title={t("accessTitle")}
         user={user}
         store={store}
         onOpenInventory={handleOpenInventory}

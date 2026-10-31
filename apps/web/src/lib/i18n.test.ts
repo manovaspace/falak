@@ -22,6 +22,23 @@ describe("i18n navigation keys", () => {
   });
 });
 
+describe("Access denial copy", () => {
+  it("states the denial calmly in both locales", () => {
+    assert.equal(messages.fa.accessTitle, "دسترسی");
+    assert.equal(messages.fa.noAccess, "به این بخش دسترسی ندارید");
+    assert.equal(
+      messages.fa.noAccessHint,
+      "برای دسترسی، با مدیر سیستم تماس بگیرید.",
+    );
+    assert.equal(messages.en.accessTitle, "Access");
+    assert.equal(
+      messages.en.noAccess,
+      "You do not have access to this section",
+    );
+    assert.equal(messages.en.noAccessHint, "Ask an administrator for access.");
+  });
+});
+
 describe("Catalog translations", () => {
   it("provides complete action and safety translation keys in Persian and English", () => {
     const requiredKeys = [
