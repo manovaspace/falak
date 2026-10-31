@@ -56,6 +56,8 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 | `components/TransactionPage.tsx` | Deep-inspect view for a single transaction receipt with multi-line movement breakdown. |
 | `components/wizards/` | Guided step-by-step transaction dialogs: `MovementWizard`, `AdjustWizard`, `WizardShell`, `StepProgress`. |
 
+The app is mobile- and tablet-first: every screen is designed and verified at 390 px and 768 px before 1440 px. See [`PRODUCT-CONSTRAINTS.md`](./PRODUCT-CONSTRAINTS.md) for the rules and the pre-done checklist.
+
 ---
 
 ## 3. Font & Asset Optimization
