@@ -24,7 +24,7 @@ import Icon, { type IconName } from "../Icon";
 import { PriceInput } from "../PriceInput";
 import { SearchField } from "../ui";
 import { StepSection, SuccessContent } from "./StepContent";
-import { useSubmitState } from "./WizardComponents";
+import { SubmitError, useSubmitState } from "./WizardComponents";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
 // The API accepts JPEG, PNG and PDF only.
@@ -252,9 +252,9 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
               : undefined
         }
         primaryAction={primaryAction}
-        error={submitState.error || null}
         labels={dialogLabels}
       >
+        <SubmitError message={submitState.error} onRetry={handleSubmit} />
         {/* PAGE 1: RECEIPT IMAGE */}
         {step === 0 && (
           <StepSection

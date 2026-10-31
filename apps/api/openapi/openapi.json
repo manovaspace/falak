@@ -961,10 +961,16 @@
                   "$ref": "#/components/schemas/StockMovement"
                 },
                 "type": "array"
+              },
+              "op_total": {
+                "description": "Whole operations matching the filters: a batch counts once however many item lines it has, and a legacy row without a batch counts as one operation. `total` keeps counting ledger rows.",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
-              "items"
+              "items",
+              "op_total"
             ],
             "type": "object"
           }

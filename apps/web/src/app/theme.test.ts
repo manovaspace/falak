@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import {
+  defaultTokensRaw,
+  mergeTokenOverrides,
+  type OrbitTokenOverride,
+} from "@manovaspace/tokens";
+import { contrastRatio } from "../lib/contrast";
 
 /**
  * The app loads exactly one webfont: the Vazirmatn face that `next/font`
@@ -71,4 +77,40 @@ describe("Typography tokens point at the loaded font", () => {
       "globals.css must set body font-family from var(--font-sans)",
     );
   });
+});
+
+/**
+ * Muted text is the small print on cards, tabs and secondary surfaces. It has
+ * to clear WCAG AA (4.5:1) on every light surface it can land on, and the dark
+ * palette is derived from the light one, so the same assertion guards both.
+ */
+describe("Muted foreground meets WCAG AA", () => {
+  const themePath = path.resolve(__dirname, "../../public/theme.json");
+  const theme = JSON.parse(fs.readFileSync(themePath, "utf-8")) as {
+    tokens: OrbitTokenOverride;
+  };
+  const tokens = mergeTokenOverrides(defaultTokensRaw, theme.tokens);
+  const surfaces = ["background", "muted", "secondary"] as const;
+  const schemes = ["light", "dark"] as const;
+
+  for (const scheme of schemes) {
+    const semantic = tokens.semantic[scheme];
+    for (const surface of surfaces) {
+      it(`--muted-foreground on --${surface} in ${scheme}`, () => {
+        const foreground = semantic["muted-foreground"];
+        const background = semantic[surface];
+        assert.ok(
+          foreground && background,
+          `missing --muted-foreground or --${surface} in ${scheme}`,
+        );
+        const ratio = contrastRatio(foreground, background);
+        assert.ok(
+          ratio >= 4.5,
+          `--muted-foreground on --${surface} in ${scheme} is ${ratio.toFixed(
+            2,
+          )}:1, below 4.5:1`,
+        );
+      });
+    }
+  }
 });

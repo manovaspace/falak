@@ -1054,7 +1054,8 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .field input::placeholder {
-  color: var(--faint);
+  /* Placeholder text is text: use the AA muted role, not the decorative faint. */
+  color: var(--muted-foreground);
 }
 
 .field__error {

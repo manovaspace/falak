@@ -256,8 +256,8 @@ export function useStore() {
   }, []);
 
   const setActualBalance = useCallback(
-    (itemId: string, locationId: string, actual: number) =>
-      actions.adjustBalance(crypto.randomUUID(), itemId, locationId, actual),
+    (requestId: string, itemId: string, locationId: string, actual: number) =>
+      actions.adjustBalance(requestId, itemId, locationId, actual),
     [actions],
   );
 
@@ -282,19 +282,6 @@ export function itemBalance(store: Store, itemId: string, locationId?: string) {
   return Object.entries(store.balances)
     .filter(([key]) => parseBalanceKey(key).itemId === itemId)
     .reduce((sum, [, value]) => sum + value, 0);
-}
-
-export function updateUser(
-  store: LocalStore,
-  userId: string,
-  patch: Partial<Pick<User, "role" | "phone" | "active">>,
-): LocalStore {
-  return {
-    ...store,
-    users: store.users.map((user) =>
-      user.id === userId ? { ...user, ...patch } : user,
-    ),
-  };
 }
 
 export function isLowStock(store: Store, item: Item) {

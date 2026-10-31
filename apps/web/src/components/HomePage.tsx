@@ -8,6 +8,7 @@ import { actionMeta, operationTitles } from "../lib/operations";
 import type { ActionType, Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { useLoadingLabel } from "./loading/LoadingSpinner";
 import { ActivityRowSkeleton } from "./loading/Skeletons";
 
@@ -45,8 +46,12 @@ export default function HomePage({
   const { counts: todayCounts } = useTodayCounts();
   // Newest rows only; a batch spans several rows, so read more rows than the
   // three transactions shown.
-  const { transactions: recentTransactions, isLoading: recentLoading } =
-    useLedgerPage({}, RECENT_ROWS_LIMIT);
+  const {
+    transactions: recentTransactions,
+    isLoading: recentLoading,
+    isError: recentError,
+    retry: retryRecent,
+  } = useLedgerPage({}, RECENT_ROWS_LIMIT);
   const operations: Exclude<ActionType, "adjust">[] = [
     "receive",
     "transfer",
@@ -121,20 +126,27 @@ export default function HomePage({
           </button>
         </div>
         <div className="activity-list">
-          {pending || recentLoading
-            ? Array.from({ length: 3 }, (_, index) => (
-                <ActivityRowSkeleton key={index} />
+          {recentError ? (
+            <InlineLoadError
+              message={t("historyLoadFailed")}
+              onRetry={retryRecent}
+            />
+          ) : pending || recentLoading ? (
+            Array.from({ length: 3 }, (_, index) => (
+              <ActivityRowSkeleton key={index} />
+            ))
+          ) : (
+            recentTransactions
+              .slice(0, 3)
+              .map((transaction) => (
+                <ActivityRow
+                  key={transaction.id}
+                  transaction={transaction}
+                  store={store}
+                  onOpen={() => onOpenTransaction(transaction.id)}
+                />
               ))
-            : recentTransactions
-                .slice(0, 3)
-                .map((transaction) => (
-                  <ActivityRow
-                    key={transaction.id}
-                    transaction={transaction}
-                    store={store}
-                    onOpen={() => onOpenTransaction(transaction.id)}
-                  />
-                ))}
+          )}
         </div>
       </section>
     </div>

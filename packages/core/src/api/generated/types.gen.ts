@@ -60,6 +60,10 @@ export type MovementOperatorPage = PageBase & {
 
 export type MovementPage = PageBase & {
     items: Array<StockMovement>;
+    /**
+     * Whole operations matching the filters: a batch counts once however many item lines it has, and a legacy row without a batch counts as one operation. `total` keeps counting ledger rows.
+     */
+    op_total: number;
 };
 
 export type ReasonPage = PageBase & {

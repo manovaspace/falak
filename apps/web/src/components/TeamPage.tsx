@@ -1,26 +1,14 @@
 "use client";
 
-import {
-  Button,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@manovaspace/ui";
+import { Button } from "@manovaspace/ui";
 import { useState } from "react";
 import { useLedgerPage } from "../lib/data/ledger";
 import { type Locale, useI18n } from "../lib/i18n";
-import {
-  type LocalStore,
-  type Store,
-  type User,
-  updateUser,
-} from "../lib/store";
+import type { Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
-import { Badge, EmptyState, IconButton, PhoneField } from "./ui";
+import { InlineLoadError } from "./InlineLoadError";
+import { Badge, EmptyState, IconButton } from "./ui";
 
 const RECENT_CHANGES_LIMIT = 5;
 
@@ -31,90 +19,26 @@ function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
 export type UserDetailPanelProps = {
   store: Store;
   target: User;
-  currentUser: User;
-  update: (updater: (store: LocalStore) => LocalStore) => void;
   onBack: () => void;
   onOpenTransaction: (id: string) => void;
+  onOpenSettings: () => void;
 };
 
+/** Read-only operator profile. Roles are assigned from Settings, where the API is authoritative. */
 export function UserDetailPanel({
   store,
   target,
-  currentUser,
-  update,
   onBack,
   onOpenTransaction,
+  onOpenSettings,
 }: UserDetailPanelProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const [role, setRole] = useState<User["role"]>(target.role);
-  const [phone, setPhone] = useState(target.phone);
-  const [error, setError] = useState("");
 
-  const isSelf = target.id === currentUser.id;
-  const isCurrentAdmin = currentUser.role === "admin";
-  const isCurrentDeveloper = currentUser.role === "developer";
-
-  const isAdminBlocked =
-    isCurrentAdmin && (target.role === "admin" || target.role === "developer");
-
-  const activeDevelopers = store.users.filter(
-    (entry) => entry.role === "developer" && entry.active,
-  );
-  const isLastActiveDeveloper =
-    target.role === "developer" &&
-    target.active &&
-    activeDevelopers.length <= 1;
-
-  const roleSelectDisabled = isAdminBlocked || isLastActiveDeveloper;
-
-  const availableRoles: User["role"][] = isCurrentDeveloper
-    ? ["developer", "admin", "supervisor", "staff"]
-    : target.role === "admin" || target.role === "developer"
-      ? [target.role]
-      : ["supervisor", "staff"];
-
-  const phoneDisabled = isAdminBlocked;
-
-  const toggleActiveDisabled =
-    isAdminBlocked || isSelf || isLastActiveDeveloper;
-
-  const phoneChanged = phone !== target.phone;
-  const roleChanged = role !== target.role;
-  const saveDisabled = isAdminBlocked || (!phoneChanged && !roleChanged);
-
-  const lockNote = isAdminBlocked
-    ? t("adminCannotEditAdmins")
-    : isLastActiveDeveloper
-      ? t("lastDeveloperLocked")
-      : isSelf
-        ? t("ownAccountLocked")
-        : null;
-
-  const { transactions: recentTransactions } = useLedgerPage(
-    { operator_id: target.id },
-    RECENT_CHANGES_LIMIT,
-  );
-
-  const save = () => {
-    if (isAdminBlocked) return;
-    if (isLastActiveDeveloper && role !== "developer") {
-      setError(t("lastDeveloperLocked"));
-      return;
-    }
-    if (!/^09\d{9}$/.test(phone)) {
-      setError(t("invalidPhone"));
-      return;
-    }
-    if (
-      store.users.some(
-        (entry) => entry.id !== target.id && entry.phone === phone,
-      )
-    ) {
-      setError(t("phoneTaken"));
-      return;
-    }
-    update((current) => updateUser(current, target.id, { role, phone }));
-  };
+  const {
+    transactions: recentTransactions,
+    isError: recentError,
+    retry: retryRecent,
+  } = useLedgerPage({ operator_id: target.id }, RECENT_CHANGES_LIMIT);
 
   return (
     <div className="user-detail">
@@ -134,52 +58,34 @@ export function UserDetailPanel({
       </div>
       <section className="user-detail-card">
         <div className="flex flex-col gap-1 w-full min-w-0">
-          <Label className="text-xs font-semibold text-foreground">
+          <span className="text-xs font-semibold text-foreground">
             {t("role")}
-          </Label>
-          <Select
-            value={role}
-            onValueChange={(val: string) => setRole(val as User["role"])}
-            disabled={roleSelectDisabled}
-          >
-            <SelectTrigger className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border border-border bg-card shadow-lg z-50">
-              {availableRoles.map((r) => (
-                <SelectItem key={r} value={r} className="text-sm">
-                  {t(r)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          </span>
+          <Badge>{t(target.role)}</Badge>
         </div>
-        <PhoneField
-          label={t("phone")}
-          value={phone}
-          error={error}
-          disabled={phoneDisabled}
-          onChange={(val) => {
-            setPhone(val);
-            setError("");
-          }}
-        />
-        {lockNote && <p className="settings-note">{lockNote}</p>}
-        <Button className="button--wide" disabled={saveDisabled} onClick={save}>
-          {t("save")}
-        </Button>
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <span className="text-xs font-semibold text-foreground">
+            {t("phone")}
+          </span>
+          <span dir="ltr" className="text-sm text-foreground">
+            {target.phone ? localizeDigits(target.phone) : "—"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <span className="text-xs font-semibold text-foreground">
+            {t("status")}
+          </span>
+          <Badge tone={target.active ? "success" : "neutral"}>
+            {target.active ? t("active") : t("inactive")}
+          </Badge>
+        </div>
+        <p className="settings-note">{t("teamAccessInSettings")}</p>
         <Button
           variant="secondary"
           className="button--wide"
-          disabled={toggleActiveDisabled}
-          onClick={() => {
-            if (toggleActiveDisabled) return;
-            update((current) =>
-              updateUser(current, target.id, { active: !target.active }),
-            );
-          }}
+          onClick={onOpenSettings}
         >
-          {target.active ? t("deactivate") : t("activate")}
+          {t("openSettings")}
         </Button>
       </section>
       <section className="section-block" aria-labelledby="recent-changes">
@@ -187,7 +93,12 @@ export function UserDetailPanel({
           <h2 id="recent-changes">{t("recentChanges")}</h2>
         </div>
         <div className="activity-list">
-          {recentTransactions.length ? (
+          {recentError ? (
+            <InlineLoadError
+              message={t("historyLoadFailed")}
+              onRetry={retryRecent}
+            />
+          ) : recentTransactions.length ? (
             recentTransactions.map((transaction) => (
               <ActivityRow
                 key={transaction.id}
@@ -207,16 +118,14 @@ export function UserDetailPanel({
 
 export type TeamPageProps = {
   store: Store;
-  update: (updater: (store: LocalStore) => LocalStore) => void;
-  user: User;
   onOpenTransaction: (id: string) => void;
+  onOpenSettings: () => void;
 };
 
 export default function TeamPage({
   store,
-  update,
-  user,
   onOpenTransaction,
+  onOpenSettings,
 }: TeamPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -229,36 +138,38 @@ export default function TeamPage({
           key={selectedUser.id}
           store={store}
           target={selectedUser}
-          currentUser={user}
-          update={update}
           onBack={() => setSelectedUserId(null)}
           onOpenTransaction={onOpenTransaction}
+          onOpenSettings={onOpenSettings}
         />
       ) : (
-        <div className="management-list">
-          {store.users.map((entry) => (
-            <button
-              type="button"
-              key={entry.id}
-              className="management-row management-row--action"
-              onClick={() => setSelectedUserId(entry.id)}
-            >
-              <span className="avatar">
-                {localized(entry, locale).slice(0, 1)}
-              </span>
-              <span>
-                <strong>{localized(entry, locale)}</strong>
-                <small dir="ltr">
-                  {t(entry.role)} · {localizeDigits(entry.phone)}
-                </small>
-              </span>
-              <Badge tone={entry.active ? "success" : "neutral"}>
-                {entry.active ? t("active") : "—"}
-              </Badge>
-              <Icon name="chevron" />
-            </button>
-          ))}
-        </div>
+        <>
+          <p className="settings-note">{t("teamReadOnly")}</p>
+          <div className="management-list">
+            {store.users.map((entry) => (
+              <button
+                type="button"
+                key={entry.id}
+                className="management-row management-row--action"
+                onClick={() => setSelectedUserId(entry.id)}
+              >
+                <span className="avatar">
+                  {localized(entry, locale).slice(0, 1)}
+                </span>
+                <span>
+                  <strong>{localized(entry, locale)}</strong>
+                  <small dir="ltr">
+                    {t(entry.role)} · {localizeDigits(entry.phone)}
+                  </small>
+                </span>
+                <Badge tone={entry.active ? "success" : "neutral"}>
+                  {entry.active ? t("active") : "—"}
+                </Badge>
+                <Icon name="chevron" />
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -15,11 +15,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "@manovaspace/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
+import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type CatalogActions,
   type InventoryFilter,
@@ -36,6 +37,7 @@ import {
 import CatalogEntryDialog from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar, { FilterGroup, type SortOption } from "./ListToolbar";
 import { EmptyState, IconButton, PageTitle } from "./ui";
@@ -152,7 +154,7 @@ export function ItemDetailPage({
   const category = store.categories.find(
     (entry) => entry.id === item.categoryId,
   );
-  const { transactions } = useLedgerPage(
+  const { transactions, isError, retry } = useLedgerPage(
     { item_ids: item.id },
     RECENT_MOVEMENT_LIMIT,
   );
@@ -160,9 +162,20 @@ export function ItemDetailPage({
     0,
     RECENT_MOVEMENT_LIMIT,
   );
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // The row that opened this view is gone; put focus on the detail panel so
+  // keyboard users stay oriented. InventoryPage returns focus to the row on back.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, []);
 
   return (
-    <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 focus:outline-none"
+    >
       <PageTitle
         title={localized(item, locale)}
         subtitle={category ? localized(category, locale) : undefined}
@@ -235,7 +248,9 @@ export function ItemDetailPage({
         <div className="section-heading">
           <h2>{t("recentActivity")}</h2>
         </div>
-        {movements.length ? (
+        {isError ? (
+          <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
+        ) : movements.length ? (
           <div className="activity-list">
             {movements.map((movement, index) => (
               <ItemMovementRow
@@ -270,6 +285,11 @@ export function LocationDetailPage({
       balance: itemBalance(store, item.id, location.id),
     }))
     .filter((row) => row.balance !== 0);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, []);
 
   // A location page is a balance page; without the permission it would show an
   // empty shelf for every location.
@@ -296,7 +316,11 @@ export function LocationDetailPage({
   }
 
   return (
-    <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 focus:outline-none"
+    >
       <PageTitle
         title={localized(location, locale)}
         subtitle={`${formatNumber(rows.length, locale)} ${t("items")}`}
@@ -357,6 +381,8 @@ export default function InventoryPage({
   const { confirm } = useDialog();
   const [tab, setTab] = useState<InventoryTab>("items");
   const [view, setView] = useState<InventoryView>({ kind: "list" });
+  const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
+  const lastOpenedRowId = useRef<string | null>(null);
   const [query, setQuery] = useState("");
   const [addingItem, setAddingItem] = useState(false);
   const [page, setPage] = useState(1);
@@ -365,7 +391,28 @@ export default function InventoryPage({
   // no quantities, status badges, stock filters or alert counts.
   const stockVisible = store.balancesVisible;
 
-  const backToList = () => setView({ kind: "list" });
+  // Back from a detail view must land keyboard focus on the row that opened it.
+  useEffect(() => {
+    if (view.kind !== "list" || !returnFocusId) return;
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-row-id]"),
+    ).filter((row) => row.dataset.rowId === returnFocusId);
+    const target =
+      candidates.find((row) => row.offsetParent !== null) ?? candidates[0];
+    target?.focus();
+    setReturnFocusId(null);
+  }, [view.kind, returnFocusId]);
+
+  const openRow = (nextView: InventoryView, rowId: string) => {
+    lastOpenedRowId.current = rowId;
+    setReturnFocusId(null);
+    setView(nextView);
+  };
+
+  const backToList = () => {
+    setView({ kind: "list" });
+    setReturnFocusId(lastOpenedRowId.current);
+  };
 
   if (view.kind === "item") {
     const item = store.items.find((entry) => entry.id === view.itemId);
@@ -511,10 +558,20 @@ export default function InventoryPage({
                 className="w-full sm:w-auto"
               >
                 <TabsList className="grid w-full grid-cols-2 sm:w-auto">
-                  <TabsTrigger value="items" className="text-xs">
+                  {/* The lists render inside EntityBrowser, not TabsContent, so
+                      Radix must not point aria-controls at a missing panel. */}
+                  <TabsTrigger
+                    value="items"
+                    aria-controls={undefined}
+                    className="text-xs text-muted-foreground"
+                  >
                     {t("items")}
                   </TabsTrigger>
-                  <TabsTrigger value="locations" className="text-xs">
+                  <TabsTrigger
+                    value="locations"
+                    aria-controls={undefined}
+                    className="text-xs text-muted-foreground"
+                  >
                     {t("locations")}
                   </TabsTrigger>
                 </TabsList>
@@ -635,8 +692,11 @@ export default function InventoryPage({
                     <button
                       type="button"
                       key={item.id}
+                      data-row-id={item.id}
                       className="entity-card"
-                      onClick={() => setView({ kind: "item", itemId: item.id })}
+                      onClick={() =>
+                        openRow({ kind: "item", itemId: item.id }, item.id)
+                      }
                     >
                       <ItemAvatar item={item} />
                       <span className="entity-card__copy">
@@ -673,8 +733,19 @@ export default function InventoryPage({
               return (
                 <TableRow
                   key={item.id}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
-                  onClick={() => setView({ kind: "item", itemId: item.id })}
+                  data-row-id={item.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${localized(item, locale)}, ${formatNumber(itemBalance(store, item.id), locale)} ${t(item.unit)}`}
+                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                  onClick={() =>
+                    openRow({ kind: "item", itemId: item.id }, item.id)
+                  }
+                  onKeyDown={(event) => {
+                    if (!rowKeyActivates(event)) return;
+                    event.preventDefault();
+                    openRow({ kind: "item", itemId: item.id }, item.id);
+                  }}
                 >
                   <TableCell className="py-3 px-4">
                     <div className="flex items-center gap-3">
@@ -746,9 +817,13 @@ export default function InventoryPage({
                     <button
                       type="button"
                       key={location.id}
+                      data-row-id={location.id}
                       className="entity-card"
                       onClick={() =>
-                        setView({ kind: "location", locationId: location.id })
+                        openRow(
+                          { kind: "location", locationId: location.id },
+                          location.id,
+                        )
                       }
                     >
                       <span className="location-row__icon">
@@ -774,10 +849,25 @@ export default function InventoryPage({
               return (
                 <TableRow
                   key={location.id}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                  data-row-id={location.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${localized(location, locale)}, ${formatNumber(itemCount, locale)} ${t("items")}`}
+                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                   onClick={() =>
-                    setView({ kind: "location", locationId: location.id })
+                    openRow(
+                      { kind: "location", locationId: location.id },
+                      location.id,
+                    )
                   }
+                  onKeyDown={(event) => {
+                    if (!rowKeyActivates(event)) return;
+                    event.preventDefault();
+                    openRow(
+                      { kind: "location", locationId: location.id },
+                      location.id,
+                    );
+                  }}
                 >
                   <TableCell className="py-3 px-4">
                     <div className="flex items-center gap-3">

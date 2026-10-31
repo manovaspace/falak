@@ -2,6 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useEffect, useState } from "react";
+import { retry } from "../../lib/auth-client";
 import { useI18n } from "../../lib/i18n";
 import { LoadingSpinner } from "./LoadingSpinner";
 
@@ -37,7 +38,7 @@ export function BootScreen() {
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => window.location.reload()}
+            onClick={() => void retry()}
           >
             {t("retry")}
           </Button>

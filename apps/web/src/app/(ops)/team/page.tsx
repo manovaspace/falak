@@ -8,16 +8,15 @@ import { useStore } from "../../../lib/store";
 
 export default function TeamRoute() {
   const router = useRouter();
-  const { store, update } = useStore();
+  const { store } = useStore();
   const activeUser = useCurrentUser();
   if (!activeUser) return null;
 
   return (
     <TeamPage
       store={store}
-      update={update}
-      user={activeUser}
       onOpenTransaction={(id) => router.push(transactionHref(id))}
+      onOpenSettings={() => router.push("/settings")}
     />
   );
 }

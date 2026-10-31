@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   AuthError,
   authenticatedRequest,
+  BOOT_TIMEOUT_MS,
   getState,
+  REQUEST_TIMEOUT_MS,
   refresh,
   resetForTests,
+  retry,
   signIn,
   signOut,
 } from "./auth-client";
@@ -32,6 +35,32 @@ function stub(handler: (call: Call) => Response | Promise<Response>) {
     calls.push(call);
     return handler(call);
   }) as typeof fetch;
+}
+
+/**
+ * Replaces the global timer so a test can fire the request budget on demand,
+ * without waiting 8 or 15 real seconds and without hitting the network.
+ */
+function fakeTimer() {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  let fire: (() => void) | null = null;
+  globalThis.setTimeout = ((handler: () => void) => {
+    fire = handler;
+    return 1;
+  }) as unknown as typeof setTimeout;
+  globalThis.clearTimeout = (() => {}) as unknown as typeof clearTimeout;
+  return {
+    trigger() {
+      const handler = fire;
+      fire = null;
+      handler?.();
+    },
+    restore() {
+      globalThis.setTimeout = realSetTimeout;
+      globalThis.clearTimeout = realClearTimeout;
+    },
+  };
 }
 
 beforeEach(() => {
@@ -100,6 +129,74 @@ describe("refresh", () => {
     assert.equal(await refresh(), false);
     assert.equal(getState().status, "anonymous");
   });
+
+  it("clears an established session only when the refresh is rejected", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json(SESSION),
+    );
+    await signIn("+989121234567", "pw");
+    assert.equal(getState().status, "authenticated");
+
+    stub(() => json({ error: "expired" }, 401));
+    assert.equal(await refresh(), false);
+    assert.equal(getState().status, "anonymous");
+  });
+
+  it("keeps the session and reports unavailable on a server failure", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json(SESSION),
+    );
+    await signIn("+989121234567", "pw");
+    assert.equal(getState().status, "authenticated");
+
+    stub(() => json({ error: "down" }, 500));
+    assert.equal(await refresh(), false);
+    const state = getState();
+    assert.equal(state.status, "unavailable");
+    if (state.status === "unavailable") {
+      assert.equal(state.reason, "unreachable");
+    }
+  });
+
+  it("reports a boot timeout as unavailable instead of hanging", async () => {
+    const timer = fakeTimer();
+    try {
+      stub(() => new Promise<Response>(() => {}));
+      const pending = refresh();
+      timer.trigger();
+      assert.equal(await pending, false);
+      const state = getState();
+      assert.equal(state.status, "unavailable");
+      if (state.status === "unavailable") {
+        assert.equal(state.reason, "timeout");
+      }
+    } finally {
+      timer.restore();
+    }
+  });
+
+  it("retries after an unavailable boot and reaches the authenticated state", async () => {
+    stub(() => json({ error: "down" }, 500));
+    assert.equal(await refresh(), false);
+    assert.equal(getState().status, "unavailable");
+
+    stub(({ url }) =>
+      url.endsWith("/auth/refresh")
+        ? json({ access_token: "tok" })
+        : json(SESSION),
+    );
+    assert.equal(await retry(), true);
+    assert.equal(getState().status, "authenticated");
+  });
+
+  it("uses an 8 s boot budget and a 15 s request budget", () => {
+    assert.equal(BOOT_TIMEOUT_MS, 8_000);
+    assert.equal(REQUEST_TIMEOUT_MS, 15_000);
+  });
 });
 
 describe("authenticatedRequest", () => {
@@ -117,6 +214,22 @@ describe("authenticatedRequest", () => {
     const response = await authenticatedRequest("/balances");
     assert.equal(response.status, 200);
     assert.equal(apiHits, 2);
+  });
+
+  it("rejects a hung API call when the budget expires", async () => {
+    stub(() => new Promise<Response>(() => {}));
+    const timer = fakeTimer();
+    try {
+      const pending = authenticatedRequest("/balances");
+      timer.trigger();
+      await assert.rejects(
+        pending,
+        (error: unknown) =>
+          (error as { name?: string }).name === "TimeoutError",
+      );
+    } finally {
+      timer.restore();
+    }
   });
 });
 

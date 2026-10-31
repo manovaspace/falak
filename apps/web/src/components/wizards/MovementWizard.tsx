@@ -1,13 +1,14 @@
 "use client";
 
 import { ProgressiveDialog } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSourceBalances } from "../../lib/data/inventory";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
   initialItemPickerState,
 } from "../../lib/item-picker";
+import { transactionToBatch } from "../../lib/movements/batch";
 import {
   allDetailsValid,
   canContinue,
@@ -22,6 +23,11 @@ import {
   stepIndex,
   stepsFor,
 } from "../../lib/movements/flow";
+import {
+  type MovementRequestKey,
+  requestKeyFor,
+  stableSignature,
+} from "../../lib/movements/request-key";
 import { movementRules } from "../../lib/movements/rules";
 import { actionMeta } from "../../lib/operations";
 import {
@@ -37,7 +43,7 @@ import { ItemsStep } from "./movement/ItemsStep";
 import { ReviewStep } from "./movement/ReviewStep";
 import { SourceStep } from "./movement/SourceStep";
 import { SuccessContent } from "./StepContent";
-import { useSubmitState } from "./WizardComponents";
+import { SubmitError, useSubmitState } from "./WizardComponents";
 
 export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;
@@ -58,6 +64,9 @@ export function MovementWizard({
   const dialog = useDialog();
   const submitState = useSubmitState();
   const [complete, setComplete] = useState(false);
+  // One idempotency key per draft, reused when the operator retries the same
+  // submission.
+  const requestKey = useRef<MovementRequestKey | null>(null);
   // Selection and search live here, so they survive back navigation.
   const [picker, setPicker] = useState<ItemPickerState>(initialItemPickerState);
 
@@ -138,14 +147,22 @@ export function MovementWizard({
   };
 
   const submit = async () => {
+    const draft: Transaction = {
+      id: "",
+      type,
+      userId: user.id,
+      createdAt: new Date().toISOString(),
+      lines: movementLines(flow, type),
+    };
+    // The signature covers the batch body; request_id keeps its fixed empty
+    // placeholder, so only a change to the draft changes the signature.
+    const key = requestKeyFor(
+      requestKey.current,
+      stableSignature(transactionToBatch(draft)),
+    );
+    requestKey.current = key;
     const done = await submitState.run(() =>
-      onSubmit({
-        id: crypto.randomUUID(),
-        type,
-        userId: user.id,
-        createdAt: new Date().toISOString(),
-        lines: movementLines(flow, type),
-      }),
+      onSubmit({ ...draft, id: key.id }),
     );
     if (done) setComplete(true);
   };
@@ -192,9 +209,9 @@ export function MovementWizard({
         disabled: current === "review" ? !validToSubmit : !proceed,
         pending: submitState.pending,
       }}
-      error={submitState.error || null}
       labels={labels}
     >
+      <SubmitError message={submitState.error} onRetry={submit} />
       {current === "source" && (
         <SourceStep
           store={store}

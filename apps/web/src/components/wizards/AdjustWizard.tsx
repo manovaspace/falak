@@ -1,13 +1,18 @@
 "use client";
 
 import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
   initialItemPickerState,
   type PickerRow,
 } from "../../lib/item-picker";
+import {
+  type MovementRequestKey,
+  requestKeyFor,
+  stableSignature,
+} from "../../lib/movements/request-key";
 import { type Item, itemBalance, type Store, type User } from "../../lib/store";
 import { ItemPicker } from "./ItemPicker";
 import { StepSection, SuccessContent } from "./StepContent";
@@ -17,6 +22,7 @@ import {
   ItemSelectCard,
   LocationSelector,
   localized,
+  SubmitError,
   useSubmitState,
 } from "./WizardComponents";
 
@@ -24,6 +30,7 @@ export interface AdjustWizardProps {
   store: Store;
   user: User;
   onSubmit: (
+    requestId: string,
     itemId: string,
     locationId: string,
     actual: number,
@@ -49,6 +56,9 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   });
   // Item ids counted in this session, per location.
   const [countedAt, setCountedAt] = useState<Record<string, string[]>>({});
+  // One idempotency key per count, so retrying the same count replays instead
+  // of applying a second adjustment.
+  const countKey = useRef<MovementRequestKey | null>(null);
   const submitState = useSubmitState();
 
   const expected = item && location ? itemBalance(store, item, location) : 0;
@@ -85,10 +95,19 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const categories = categoryOptions(store, locale);
 
   const submit = async () => {
+    const count = Number(actual);
+    const key = requestKeyFor(
+      countKey.current,
+      stableSignature({ itemId: item, locationId: location, actual: count }),
+    );
+    countKey.current = key;
     const ok = await submitState.run(() =>
-      onSubmit(item, location, Number(actual)),
+      onSubmit(key.id, item, location, count),
     );
     if (!ok) return;
+    // The count is recorded; a later count of the same item must be a new
+    // request, not a replay of this one. Failures keep the key for retrying.
+    countKey.current = null;
     setCountedAt((current) => {
       const counted = current[location] ?? [];
       return counted.includes(item)
@@ -155,9 +174,9 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
       progress="segments"
       onBack={() => setStep(step - 1)}
       primaryAction={primaryAction}
-      error={submitState.error || null}
       labels={labels}
     >
+      <SubmitError message={submitState.error} onRetry={submit} />
       {step === 0 && (
         <StepSection title={t("chooseLocation")}>
           <LocationSelector

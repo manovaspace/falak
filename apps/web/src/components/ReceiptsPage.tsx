@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import {
   type PaymentInput,
@@ -33,6 +33,7 @@ import {
   matchesStatus,
   type ReceiptFilterStatus,
 } from "../lib/receipt-payments";
+import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   RECEIPT_CATEGORIES,
   type Receipt,
@@ -63,7 +64,7 @@ type ReceiptSort =
 
 /** Semantic status tones; one badge per row, overdue first. */
 const statusBadgeClass = {
-  success: "bg-status-success/15 text-status-success border-status-success/30",
+  success: "bg-status-success/10 text-success-ink border-status-success/30",
   warning: "bg-status-warning/15 text-status-warning border-status-warning/30",
   muted: "bg-muted text-muted-foreground border-border",
 } as const;
@@ -105,6 +106,18 @@ export default function ReceiptsPage({
   const [quickPaymentId, setQuickPaymentId] = useState<string | null>(null);
   const [voidTarget, setVoidTarget] = useState<ReceiptPayment | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
+  const lastOpenedRowId = useRef<string | null>(null);
+  const detailTitleRef = useRef<HTMLHeadingElement>(null);
+
+  const focusRow = useCallback((rowId: string | null) => {
+    if (!rowId) return;
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-row-id]"),
+    ).filter((row) => row.dataset.rowId === rowId);
+    const target =
+      candidates.find((row) => row.offsetParent !== null) ?? candidates[0];
+    target?.focus();
+  }, []);
 
   const receipts = useMemo(() => store.receipts || [], [store.receipts]);
 
@@ -166,7 +179,7 @@ export default function ReceiptsPage({
   const canRecord = permissions.has("receipts.payments.record");
   const statusTone =
     selectedReceipt?.status === "paid"
-      ? "bg-status-success/10 text-status-success"
+      ? "bg-status-success/10 text-success-ink"
       : selectedReceipt?.status === "partial"
         ? "bg-status-warning/10 text-status-warning"
         : "bg-muted text-muted-foreground";
@@ -178,6 +191,7 @@ export default function ReceiptsPage({
         : t("statusUnpaid");
 
   const openReceipt = useCallback((receipt: Receipt) => {
+    lastOpenedRowId.current = receipt.id;
     setSelectedReceiptId(receipt.id);
     setQuickPaymentId(null);
     setPaymentOpen(false);
@@ -327,6 +341,7 @@ export default function ReceiptsPage({
           >
             <button
               type="button"
+              data-row-id={receipt.id}
               className="flex min-w-0 flex-1 flex-col gap-1.5 text-start cursor-pointer"
               onClick={() => openReceipt(receipt)}
             >
@@ -509,8 +524,19 @@ export default function ReceiptsPage({
               return (
                 <TableRow
                   key={receipt.id}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                  data-row-id={receipt.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-haspopup="dialog"
+                  aria-expanded={selectedReceiptId === receipt.id}
+                  aria-label={`${receipt.title || cat?.name[locale] || t("receiptAction")}, ${badge.label}, ${formatDate(receipt.purchaseAt, locale)}`}
+                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                   onClick={() => openReceipt(receipt)}
+                  onKeyDown={(event) => {
+                    if (!rowKeyActivates(event)) return;
+                    event.preventDefault();
+                    openReceipt(receipt);
+                  }}
                 >
                   <TableCell className="py-3 px-4">
                     <div className="size-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center shrink-0">
@@ -573,8 +599,12 @@ export default function ReceiptsPage({
                   <TableCell className="py-3 px-4 text-center">
                     <IconButton
                       icon="chevron"
-                      label={t("receiptDetails")}
+                      label={`${t("receiptDetails")}: ${receipt.title || cat?.name[locale] || t("receiptAction")}`}
                       className="size-7"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openReceipt(receipt);
+                      }}
                     />
                   </TableCell>
                 </TableRow>
@@ -591,14 +621,25 @@ export default function ReceiptsPage({
       >
         <DialogContent
           showCloseButton={false}
+          aria-modal="true"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            detailTitleRef.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusRow(lastOpenedRowId.current);
+          }}
           className="max-w-lg w-full max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-card text-foreground rounded-2xl shadow-xl border border-border"
         >
           {selectedReceipt && (
             <div className="space-y-4">
               <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-border text-start">
                 <DialogTitle
+                  ref={detailTitleRef}
                   id="receipt-detail-title"
-                  className="text-base font-bold text-foreground m-0"
+                  tabIndex={-1}
+                  className="text-base font-bold text-foreground m-0 focus:outline-none"
                 >
                   {t("receiptDetails")}
                 </DialogTitle>
@@ -680,7 +721,7 @@ export default function ReceiptsPage({
                   <span className="text-xs font-medium text-muted-foreground">
                     {t("paidAmount")}
                   </span>
-                  <span className="text-sm font-bold text-status-success tabular-nums">
+                  <span className="text-sm font-bold text-success-ink tabular-nums">
                     <PriceValue amount={selectedReceipt.paid} locale={locale} />
                   </span>
                 </div>
@@ -693,7 +734,7 @@ export default function ReceiptsPage({
                       "text-lg font-black tabular-nums",
                       selectedReceipt.remaining > 0
                         ? "text-primary"
-                        : "text-status-success",
+                        : "text-success-ink",
                     )}
                   >
                     <PriceValue

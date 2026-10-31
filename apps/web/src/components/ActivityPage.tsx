@@ -23,6 +23,7 @@ import {
 } from "../lib/date-presets";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
+import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type ActionType,
   type ActivityFilter,
@@ -235,6 +236,7 @@ export default function ActivityPage({
   const {
     transactions,
     total,
+    operationTotal,
     status,
     hasMore,
     isFetching,
@@ -429,7 +431,7 @@ export default function ActivityPage({
     ) : hasMore ? (
       <div className="flex flex-col items-center gap-2 pt-2">
         <span className="text-xs text-muted-foreground tabular-nums">
-          {t("movementsShown")
+          {t("movementsShownRows")
             .replace("{shown}", formatNumber(loadedRows, locale))
             .replace("{total}", formatNumber(total, locale))}
         </span>
@@ -451,10 +453,10 @@ export default function ActivityPage({
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
-        description={`${formatNumber(total, locale)} ${t("transactions")}`}
+        description={`${formatNumber(operationTotal, locale)} ${t("transactions")}`}
         resultMeta={
           <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">
-            {formatNumber(total, locale)} {t("transactions")}
+            {formatNumber(operationTotal, locale)} {t("transactions")}
             {refreshing && <LoadingSpinner size="sm" />}
           </span>
         }
@@ -477,7 +479,7 @@ export default function ActivityPage({
             filter={{
               activeCount: filterChips.length,
               onReset: handleResetAll,
-              resultCount: status === "ready" ? total : undefined,
+              resultCount: status === "ready" ? operationTotal : undefined,
               children: (
                 <ActivityFilters
                   store={store}
@@ -512,8 +514,18 @@ export default function ActivityPage({
             return (
               <TableRow
                 key={tx.id}
-                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                tabIndex={0}
+                role="button"
+                aria-label={`${t(tx.type)}, ${formatDate(tx.createdAt, locale)}${
+                  operator ? `, ${localized(operator, locale)}` : ""
+                }`}
+                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenTransaction(tx.id)}
+                onKeyDown={(event) => {
+                  if (!rowKeyActivates(event)) return;
+                  event.preventDefault();
+                  onOpenTransaction(tx.id);
+                }}
               >
                 <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                   {formatDate(tx.createdAt, locale)}

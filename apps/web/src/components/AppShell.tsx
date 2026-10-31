@@ -15,6 +15,7 @@ import {
   stockAlerts,
   type User,
 } from "../lib/store";
+import { useOnline } from "../lib/use-online";
 import AlertsSheet from "./AlertsSheet";
 import BrandMark from "./BrandMark";
 import Icon from "./Icon";
@@ -83,6 +84,7 @@ export default function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const { locale, setLocale, t } = useI18n();
+  const online = useOnline();
   const [operationsOpen, setOperationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -384,6 +386,21 @@ export default function AppShell({
           onMenuOpenChange={setMenuOpen}
           className="sticky top-0 z-20 backdrop-blur-md"
         />
+
+        {/* Connectivity status. The row is always reserved so going offline
+            never shifts the page; the region auto-clears on `online`. */}
+        <div
+          role="status"
+          aria-live="polite"
+          className="h-8 shrink-0 overflow-hidden"
+        >
+          {!online && (
+            <div className="flex h-full items-center justify-center gap-2 border-b border-status-warning/30 bg-status-warning/10 px-4 text-xs font-medium text-status-warning">
+              <Icon name="warning" />
+              <span>{t("offlineBanner")}</span>
+            </div>
+          )}
+        </div>
 
         <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-24 md:pb-8">
           {children}

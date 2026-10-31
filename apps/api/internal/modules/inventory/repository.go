@@ -82,6 +82,17 @@ type MovementOperation struct {
 	ToLocationID *uuid.UUID `json:"to_location_id,omitempty"`
 }
 
+// MovementPage is the ledger list response. Total counts matching ledger rows,
+// which paging depends on; OperationTotal counts whole operations, so a batch
+// with several item lines reports once.
+type MovementPage struct {
+	Items          []MovementOperation `json:"items"`
+	Page           int                 `json:"page"`
+	PageSize       int                 `json:"page_size"`
+	Total          int                 `json:"total"`
+	OperationTotal int                 `json:"op_total"`
+}
+
 type DashboardSummary struct {
 	ActiveItems      int                 `json:"active_items"`
 	ActiveLocations  int                 `json:"active_locations"`
@@ -429,20 +440,29 @@ func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
 	return list, rows.Err()
 }
 
-func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (pagination.Result[MovementOperation], error) {
+func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error) {
 	order := movementOrder
 	if filter.Oldest {
 		order = movementOrderOldest
 	}
-	rows, total, err := s.pageRows(ctx, page, movementSelection, movementSource, order, movementFilterArgs(filter)...)
+	args := movementFilterArgs(filter)
+	// One predicate feeds both counts: total keeps paging on ledger rows while
+	// op_total collapses each batch (and each legacy unbatched row) into one
+	// operation.
+	var total, operationTotal int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT COALESCE(sm.batch_id, sm.id))`+movementSource, args...).Scan(&total, &operationTotal); err != nil {
+		return MovementPage{}, err
+	}
+	query := movementSelection + movementSource + order + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	rows, err := s.db.QueryContext(ctx, query, append(args, page.PageSize, page.Offset())...)
 	if err != nil {
-		return pagination.Result[MovementOperation]{}, err
+		return MovementPage{}, err
 	}
 	list, err := scanMovementRows(rows)
 	if err != nil {
-		return pagination.Result[MovementOperation]{}, err
+		return MovementPage{}, err
 	}
-	return pagination.Result[MovementOperation]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, nil
+	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
 }
 
 func (s *Store) GetRecentMovements(ctx context.Context, limit int) ([]MovementOperation, error) {

@@ -3,6 +3,7 @@
 import { Button } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { use } from "react";
+import { InlineLoadError } from "../../../../components/InlineLoadError";
 import { TransactionPage } from "../../../../components/TransactionPage";
 import { useCurrentUser } from "../../../../lib/auth";
 import { useLedgerPage } from "../../../../lib/data/ledger";
@@ -28,6 +29,20 @@ export default function TransactionRoute({
     Boolean(activeUser),
   );
   if (!activeUser || ledger.isLoading) return null;
+
+  if (ledger.isError) {
+    return (
+      <div className="page space-y-3">
+        <InlineLoadError
+          message={t("historyLoadFailed")}
+          onRetry={ledger.retry}
+        />
+        <Button variant="secondary" onClick={() => router.replace("/activity")}>
+          {t("back")}
+        </Button>
+      </div>
+    );
+  }
 
   const transaction = ledger.transactions.find((entry) => entry.id === id);
   // Staff only see their own movements in History; the API enforces this too.

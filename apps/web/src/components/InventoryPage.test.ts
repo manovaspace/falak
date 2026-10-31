@@ -85,6 +85,22 @@ describe("InventoryPage adaptive search and discrete pagination", () => {
     );
   });
 
+  it("drops the dangling aria-controls Radix adds to tab triggers", () => {
+    const controls = content.match(/aria-controls=\{undefined\}/g) ?? [];
+    assert.equal(
+      controls.length,
+      2,
+      "Items and locations triggers must not point at panels that are never rendered",
+    );
+  });
+
+  it("uses AA muted foreground for inactive tab labels", () => {
+    assert.ok(
+      content.includes('className="text-xs text-muted-foreground"'),
+      "Tab triggers must use text-muted-foreground instead of the DS foreground/60",
+    );
+  });
+
   it("calculates items pagination correctly with pageSize: 15", () => {
     const store = createTestStore();
     const pageSize = 15;
