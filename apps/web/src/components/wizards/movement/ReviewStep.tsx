@@ -1,16 +1,12 @@
 "use client";
 
+import { formatNumber } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import type { FlowState } from "../../../lib/movements/flow";
 import { type MovementKind, movementRules } from "../../../lib/movements/rules";
 import type { Store } from "../../../lib/store";
 import { StepSection } from "../StepContent";
-import {
-  formatNumber,
-  ItemAvatar,
-  localized,
-  ReviewContext,
-} from "../WizardComponents";
+import { ItemAvatar, localized, ReviewContext } from "../WizardComponents";
 
 export function ReviewStep({
   store,

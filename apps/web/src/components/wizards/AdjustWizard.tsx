@@ -2,6 +2,7 @@
 
 import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
 import { useMemo, useRef, useState } from "react";
+import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
@@ -18,7 +19,6 @@ import { ItemPicker } from "./ItemPicker";
 import { StepSection, SuccessContent } from "./StepContent";
 import {
   categoryOptions,
-  formatNumber,
   ItemSelectCard,
   LocationSelector,
   localized,

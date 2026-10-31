@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { ITEM_LOGOS, itemLogoSrc } from "./item-logos";
+import {
+  filterItemLogos,
+  ITEM_LOGOS,
+  type ItemLogo,
+  itemLogoSrc,
+} from "./item-logos";
 
 const demoCatalogPath = path.resolve(
   __dirname,
@@ -39,5 +44,54 @@ describe("item logo set", () => {
     assert.equal(itemLogoSrc(""), undefined);
     assert.equal(itemLogoSrc(null), undefined);
     assert.equal(itemLogoSrc(undefined), undefined);
+  });
+});
+
+describe("filterItemLogos", () => {
+  const logos: readonly ItemLogo[] = [
+    { slug: "chicken", nameFa: "مرغ", nameEn: "Chicken" },
+    {
+      slug: "spoon",
+      nameFa: "قاشق",
+      nameEn: "Spoon",
+      keywords: ["cutlery"],
+    },
+    { slug: "coffee", nameFa: "قهوه" },
+  ];
+  const slugs = (query: string, locale: "fa" | "en") =>
+    filterItemLogos(query, locale, logos).map((logo) => logo.slug);
+
+  it("returns every logo for an empty query", () => {
+    assert.deepEqual(slugs("", "fa"), ["chicken", "spoon", "coffee"]);
+    assert.deepEqual(slugs("   ", "en"), ["chicken", "spoon", "coffee"]);
+  });
+
+  it("matches Persian and English names regardless of locale", () => {
+    assert.deepEqual(slugs("قهوه", "en"), ["coffee"]);
+    assert.deepEqual(slugs("espresso", "fa"), []);
+    assert.deepEqual(slugs("CHICKEN", "fa"), ["chicken"]);
+    assert.deepEqual(slugs("قاشق", "en"), ["spoon"]);
+  });
+
+  it("matches slugs, slug words and keywords", () => {
+    assert.deepEqual(slugs("spoon", "fa"), ["spoon"]);
+    assert.deepEqual(slugs("cutlery", "fa"), ["spoon"]);
+    assert.deepEqual(slugs("chick", "fa"), ["chicken"]);
+  });
+
+  it("uses the shared Persian normalisation on the query", () => {
+    assert.deepEqual(slugs("مرغ", "fa"), ["chicken"]);
+    assert.ok(
+      filterItemLogos("سیب\u200Cزمینی", "fa").some(
+        (logo) => logo.slug === "potato",
+      ),
+    );
+    assert.ok(
+      filterItemLogos("سيبزميني", "fa").some((logo) => logo.slug === "potato"),
+    );
+  });
+
+  it("returns nothing when no name matches", () => {
+    assert.deepEqual(slugs("zzz", "fa"), []);
   });
 });

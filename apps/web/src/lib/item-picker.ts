@@ -1,13 +1,7 @@
 import type { Locale } from "./i18n";
+import { normalizeSearchText } from "./search-text";
 
-export function normalizeSearchText(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replaceAll("ي", "ی")
-    .replaceAll("ك", "ک")
-    .replace(/\s+/g, " ");
-}
+export { normalizeSearchText } from "./search-text";
 
 export function matchesItemQuery(
   item: { name: Record<Locale, string> },

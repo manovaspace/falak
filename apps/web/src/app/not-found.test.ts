@@ -15,15 +15,8 @@ describe("Branded 404 page", () => {
     );
   });
 
-  it("shows the 404 copy in both languages", () => {
-    for (const copy of [
-      "۴۰۴",
-      "این بلگه پیدا نبیّه",
-      "این صفحه پیدا نشد",
-      "Page not found",
-      "بازگشت به خانه",
-      "رفتن به تاریخچه",
-    ]) {
+  it("shows the 404 numeral and the two actions", () => {
+    for (const copy of ["۴۰۴", "بازگشت به خانه", "رفتن به تاریخچه"]) {
       assert.ok(
         fileContent.includes(copy),
         `not-found.tsx must contain "${copy}"`,
@@ -31,7 +24,12 @@ describe("Branded 404 page", () => {
     }
   });
 
-  it("leads with the Mazandarani heading tagged as mzn", () => {
+  it("renders a single Mazandarani heading tagged as mzn", () => {
+    assert.equal(
+      fileContent.match(/<h1\b/g)?.length ?? 0,
+      1,
+      "not-found.tsx must contain exactly one <h1>",
+    );
     assert.match(
       fileContent,
       /<h1\s+lang="mzn"/,
@@ -42,28 +40,33 @@ describe("Branded 404 page", () => {
       /<h1\b[^>]*>\s*این بلگه پیدا نبیّه\s*<\/h1>/,
       "not-found.tsx must render the Mazandarani phrase as the <h1>",
     );
-    assert.ok(
-      !fileContent.includes('<h1 className="text-xl'),
-      "not-found.tsx must not keep the Persian copy as the <h1>",
-    );
   });
 
-  it("keeps a Persian supporting line tagged as fa", () => {
-    assert.match(
-      fileContent,
-      /<p lang="fa"[^>]*>\s*این صفحه پیدا نشد\s*<\/p>/,
-      'not-found.tsx must keep the Persian line in a lang="fa" paragraph',
-    );
+  it("drops the duplicate Persian, English and hint lines", () => {
+    for (const removed of [
+      "این صفحه پیدا نشد",
+      "Page not found",
+      "Check the address and try again",
+      "نشانی را بررسی کنید",
+      'lang="en"',
+    ]) {
+      assert.ok(
+        !fileContent.includes(removed),
+        `not-found.tsx must not keep "${removed}"`,
+      );
+    }
   });
 
   it("links home and to the activity history", () => {
-    assert.ok(
-      fileContent.includes('href="/"'),
-      'not-found.tsx must link back to "/"',
+    assert.match(
+      fileContent,
+      /<Link href="\/">\s*بازگشت به خانه\s*<\/Link>/,
+      'not-found.tsx must link "بازگشت به خانه" back to "/"',
     );
-    assert.ok(
-      fileContent.includes('href="/activity"'),
-      'not-found.tsx must link to "/activity"',
+    assert.match(
+      fileContent,
+      /<Link href="\/activity">\s*رفتن به تاریخچه\s*<\/Link>/,
+      'not-found.tsx must link "رفتن به تاریخچه" to "/activity"',
     );
   });
 
