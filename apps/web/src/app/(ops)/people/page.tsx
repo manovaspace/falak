@@ -117,7 +117,7 @@ export default function PeoplePage() {
           }
           toolbar={
             <EntityFilterBar
-              className="touch-target-field"
+              className="touch-target-field touch-target-group"
               chips={activeChips}
               clearAllLabel={t("commonAll")}
               removeChipLabel={t("commonAll")}
@@ -226,7 +226,7 @@ export default function PeoplePage() {
                 <TableRow key={employee.id}>
                   <TableCell>
                     <Link
-                      className="font-medium text-primary hover:underline"
+                      className="touch-target-text font-medium text-primary hover:underline"
                       href={`/people/${employee.id}`}
                     >
                       {locale === "fa"
@@ -313,6 +313,7 @@ export default function PeoplePage() {
                 </div>
                 <Button
                   type="submit"
+                  className="touch-target"
                   disabled={!ready || !state || !name.trim()}
                 >
                   {t("peopleAddEmployee")}

@@ -5,12 +5,14 @@ import { useLedgerPage } from "../lib/data/ledger";
 import { useTodayCounts } from "../lib/data/reports";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
+import { queryViewState } from "../lib/query-state";
 import type { ActionType, Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { useLoadingLabel } from "./loading/LoadingSpinner";
 import { ActivityRowSkeleton } from "./loading/Skeletons";
+import { EmptyState } from "./ui";
 
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
@@ -43,7 +45,12 @@ export default function HomePage({
 }: HomePageProps) {
   const { t, locale } = useI18n();
   const loadingLabel = useLoadingLabel();
-  const { counts: todayCounts } = useTodayCounts();
+  const {
+    counts: todayCounts,
+    isLoading: countsLoading,
+    isError: countsError,
+    retry: retryCounts,
+  } = useTodayCounts();
   // Newest rows only; a batch spans several rows, so read more rows than the
   // three transactions shown.
   const {
@@ -52,6 +59,23 @@ export default function HomePage({
     isError: recentError,
     retry: retryRecent,
   } = useLedgerPage({}, RECENT_ROWS_LIMIT);
+  // A failed fetch is not a quiet day: counters and the list each keep their
+  // loading, error and genuine-empty states apart.
+  const countsState = queryViewState({
+    isError: countsError,
+    isPending: pending || countsLoading,
+    isEmpty: false,
+  });
+  const recentState = queryViewState({
+    isError: recentError,
+    isPending: pending || recentLoading,
+    isEmpty: recentTransactions.length === 0,
+  });
+  // One retry covers the whole dashboard; either request may have failed.
+  const retryHome = () => {
+    retryCounts();
+    retryRecent();
+  };
   const operations: Exclude<ActionType, "adjust">[] = [
     "receive",
     "transfer",
@@ -65,6 +89,9 @@ export default function HomePage({
         <span className="sr-only" role="status">
           {loadingLabel}
         </span>
+      )}
+      {countsState === "error" && (
+        <InlineLoadError message={t("homeLoadFailed")} onRetry={retryHome} />
       )}
       <section className="action-grid" aria-label={t("operations")}>
         {operations.map((action) => {
@@ -85,10 +112,12 @@ export default function HomePage({
                 <small>{t(`${action}Hint` as "receiveHint")}</small>
                 <span className="action-card__count">
                   <span className="action-card__count-value">
-                    {pending ? (
-                      <Skeleton className="fryto-skeleton h-6 w-10 rounded" />
-                    ) : (
+                    {countsState === "ready" ? (
                       formatNumber(todayCounts[action], locale)
+                    ) : countsState === "error" ? (
+                      <span aria-hidden="true">—</span>
+                    ) : (
+                      <Skeleton className="fryto-skeleton h-6 w-10 rounded" />
                     )}
                   </span>
                   <span className="action-card__count-label">
@@ -131,15 +160,17 @@ export default function HomePage({
           </button>
         </div>
         <div className="activity-list">
-          {recentError ? (
+          {recentState === "error" ? (
             <InlineLoadError
               message={t("historyLoadFailed")}
-              onRetry={retryRecent}
+              onRetry={retryHome}
             />
-          ) : pending || recentLoading ? (
+          ) : recentState === "loading" ? (
             Array.from({ length: 3 }, (_, index) => (
               <ActivityRowSkeleton key={index} />
             ))
+          ) : recentState === "empty" ? (
+            <EmptyState title={t("noActivityToday")} />
           ) : (
             recentTransactions
               .slice(0, 3)

@@ -45,10 +45,22 @@ describe("touch targets below the lg breakpoint", () => {
     );
   });
 
-  it("raises the People link, filter trigger, toggle and fields", () => {
+  it("raises the People link, filter trigger, toggle, add action and fields", () => {
     const source = read("app/(ops)/people/page.tsx");
-    assert.ok(source.includes('className="touch-target"'));
-    assert.ok(source.includes('className="touch-target-field"'));
+    // EntityFilterBar renders the «فیلترها» sheet trigger itself, so the
+    // shared button-group rule on its container is the only hook available.
+    assert.ok(
+      source.includes('className="touch-target-field touch-target-group"'),
+      "The People filter trigger needs the shared 44px button rule",
+    );
+    assert.ok(
+      (source.match(/className="touch-target"/g) ?? []).length >= 3,
+      "Config, show-inactive and add-employee actions need the touch class",
+    );
+    assert.ok(
+      source.includes("touch-target-text font-medium"),
+      "The employee name link needs the text target rule",
+    );
     assert.ok(source.includes("touch-target-field grid"));
   });
 

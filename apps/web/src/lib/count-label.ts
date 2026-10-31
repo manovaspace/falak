@@ -1,0 +1,40 @@
+import type { MessageKey } from "./i18n";
+
+/** Nouns that appear next to a number in list headers and counters. */
+export type CountKind =
+  | "item"
+  | "location"
+  | "category"
+  | "reason"
+  | "receipt"
+  | "operation"
+  | "row";
+
+type CountKeys = {
+  one: MessageKey;
+  many: MessageKey;
+};
+
+// Persian uses the singular noun for every count; English switches at one.
+const COUNT_KEYS: Record<CountKind, CountKeys> = {
+  item: { one: "countItemOne", many: "countItemMany" },
+  location: { one: "countLocationOne", many: "countLocationMany" },
+  category: { one: "countCategoryOne", many: "countCategoryMany" },
+  reason: { one: "countReasonOne", many: "countReasonMany" },
+  receipt: { one: "countReceiptOne", many: "countReceiptMany" },
+  operation: { one: "countOperationOne", many: "countOperationMany" },
+  row: { one: "countRowOne", many: "countRowMany" },
+};
+
+/**
+ * The noun for a count, without the number. Callers keep formatting the number
+ * with their locale-aware formatter so Persian digits stay Persian.
+ */
+export function countLabel(
+  kind: CountKind,
+  count: number,
+  t: (key: MessageKey) => string,
+): string {
+  const keys = COUNT_KEYS[kind];
+  return t(count === 1 ? keys.one : keys.many);
+}

@@ -122,6 +122,7 @@ export const messages = {
       "دستگاه آفلاین است؛ تغییرات ذخیره نشدند. اتصال اینترنت را وصل کنید و دوباره تلاش کنید.",
     loading: "در حال بارگذاری…",
     loadFailed: "انبار نیومد! یه دفه دیگه امتحان کنین.",
+    homeLoadFailed: "خلاصهٔ گردش‌های امروز نیومد! یه دفه دیگه امتحان کنین.",
     retry: "تلاش دوباره",
     storageMismatch: "این کالا در این مکان قابل نگهداری نیست",
     changeDestination: "تغییر مقصد",
@@ -289,6 +290,21 @@ export const messages = {
     pack: "بسته",
     kg: "کیلوگرم",
     liter: "لیتر",
+    // Count nouns. Persian uses the singular for every count.
+    countItemOne: "کالا",
+    countItemMany: "کالا",
+    countLocationOne: "مکان",
+    countLocationMany: "مکان",
+    countCategoryOne: "دسته‌بندی",
+    countCategoryMany: "دسته‌بندی",
+    countReasonOne: "دلیل",
+    countReasonMany: "دلیل",
+    countReceiptOne: "فاکتور",
+    countReceiptMany: "فاکتور",
+    countOperationOne: "گردش",
+    countOperationMany: "گردش",
+    countRowOne: "ردیف",
+    countRowMany: "ردیف",
     openMenu: "باز کردن منو",
     close: "بستن",
     edit: "ویرایش",
@@ -476,6 +492,7 @@ export const messages = {
     noReceiptsFound: "فاکتوری پیدا نشد.",
     noReceiptsHint:
       "با کلیک روی «ثبت فاکتور جدید» اولین فاکتور خرید شعبه را ثبت کنید.",
+    receiptsLoadFailed: "فاکتورها نیومدن! یه دفه دیگه امتحان کنین.",
     saveReceipt: "ثبت نهایی فاکتور",
     deleteReceipt: "حذف فاکتور",
     deleteReceiptConfirmTitle: "آیا از حذف این فاکتور مطمئن هستید؟",
@@ -667,6 +684,7 @@ export const messages = {
       "This device is offline, so the change was not saved. Reconnect and try again.",
     loading: "Loading…",
     loadFailed: "Inventory could not be loaded.",
+    homeLoadFailed: "Today's activity summary could not be loaded.",
     retry: "Try again",
     storageMismatch: "This item cannot be stored at this location.",
     changeDestination: "Change destination",
@@ -834,6 +852,21 @@ export const messages = {
     pack: "pack",
     kg: "kg",
     liter: "L",
+    // Count nouns. English switches to the plural above one.
+    countItemOne: "item",
+    countItemMany: "items",
+    countLocationOne: "location",
+    countLocationMany: "locations",
+    countCategoryOne: "category",
+    countCategoryMany: "categories",
+    countReasonOne: "reason",
+    countReasonMany: "reasons",
+    countReceiptOne: "receipt",
+    countReceiptMany: "receipts",
+    countOperationOne: "operation",
+    countOperationMany: "operations",
+    countRowOne: "row",
+    countRowMany: "rows",
     openMenu: "Open menu",
     close: "Close",
     edit: "Edit",
@@ -1019,6 +1052,7 @@ export const messages = {
     noReceiptsFound: "No receipts found",
     noReceiptsHint:
       'Click "New Receipt" above to log the first expense receipt.',
+    receiptsLoadFailed: "Receipts could not be loaded.",
     saveReceipt: "Save Receipt",
     deleteReceipt: "Delete Receipt",
     deleteReceiptConfirmTitle: "Delete this receipt?",
@@ -1099,7 +1133,7 @@ export const messages = {
   },
 } as const;
 
-type MessageKey = keyof typeof messages.en;
+export type MessageKey = keyof typeof messages.en;
 
 type I18nValue = {
   locale: Locale;

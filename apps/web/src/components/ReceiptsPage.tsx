@@ -13,6 +13,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
+import { countLabel } from "../lib/count-label";
 import {
   type PaymentInput,
   RECEIPT_SEARCH_DEBOUNCE_MS,
@@ -40,6 +41,7 @@ import {
   replaceListSearch,
 } from "../lib/list";
 import { formatPrice } from "../lib/price-format";
+import { queryViewState } from "../lib/query-state";
 import {
   formatReceiptDate as formatDate,
   formatReceiptDueDate,
@@ -51,6 +53,7 @@ import {
   type ReceiptPayment,
 } from "../lib/store";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar, { FilterGroup } from "./ListToolbar";
 import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
 import { PaymentSheet } from "./PaymentSheet";
@@ -283,12 +286,21 @@ export default function ReceiptsPage({
 
   const listStatus: ListStatus = list.status;
   const loading = listStatus === "loading";
-  const initialLoading = loading && receipts.length === 0;
+  const listView = queryViewState({
+    isError: listStatus === "error",
+    isPending: loading,
+    isEmpty: list.total === 0 && receipts.length === 0,
+  });
+  const initialLoading = listView === "loading" && receipts.length === 0;
 
-  const countOnServer =
-    locale === "fa"
-      ? `${localizeDigits(String(list.total))} ${t("receipts")} در سرور`
-      : `${list.total} ${t("receipts")} on the server`;
+  const receiptCount =
+    listView === "error"
+      ? "—"
+      : `${localizeDigits(String(list.total))} ${countLabel(
+          "receipt",
+          list.total,
+          t,
+        )}`;
 
   const labels: ListLabels = {
     previous: locale === "fa" ? "قبلی" : "Previous",
@@ -299,8 +311,8 @@ export default function ReceiptsPage({
         : `Page ${page} of ${of}`,
     showing: (from, to, total) =>
       locale === "fa"
-        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${t("receipts")} در سرور`
-        : `${from}–${to} of ${total} ${t("receipts")} on the server`,
+        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${countLabel("receipt", total, t)}`
+        : `${from}–${to} of ${total} ${countLabel("receipt", total, t)}`,
     loadMore: locale === "fa" ? "بیشتر" : "Load more",
   };
 
@@ -520,10 +532,10 @@ export default function ReceiptsPage({
         <EntityBrowser
           className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
           title={t("receiptsTitle")}
-          description={countOnServer}
+          description={receiptCount}
           resultMeta={
             <span className="text-xs text-muted-foreground font-medium tabular-nums">
-              {countOnServer}
+              {receiptCount}
             </span>
           }
           primaryAction={
@@ -630,6 +642,12 @@ export default function ReceiptsPage({
             hasMore={false}
             renderItem={renderReceiptRow}
             emptyState={emptyState}
+            errorState={
+              <InlineLoadError
+                message={t("receiptsLoadFailed")}
+                onRetry={list.refetch}
+              />
+            }
             labels={labels}
           />
         </EntityBrowser>
