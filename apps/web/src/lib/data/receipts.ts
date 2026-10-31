@@ -1,6 +1,9 @@
 "use client";
 
-import type { ReceiptPage } from "@fryto/ops-core/api/generated";
+import type {
+  ListReceiptsData,
+  ReceiptPage,
+} from "@fryto/ops-core/api/generated";
 import {
   keepPreviousData,
   useMutation,
@@ -15,7 +18,6 @@ import {
   type ListQuery,
   type ListStatus,
   listSearchParams,
-  type PageSize,
   pageFromSearch,
   pageSizeFromSearch,
   type ReceiptId,
@@ -25,32 +27,45 @@ import type {
   Receipt,
   ReceiptDraft,
   ReceiptPayment,
-  ReceiptStatus,
 } from "../store";
 import { paymentToUi, receiptDraftToBody, receiptToUi } from "./mappers";
 
 /** Wait for a pause in typing before asking the server for a new page. */
 export const RECEIPT_SEARCH_DEBOUNCE_MS = 250;
 
-/** The receipt list only accepts the time order the API supports. */
-export type ReceiptSortKey = "newest" | "oldest";
-
-/** "all" is a UI value; the API only receives a concrete payment status. */
-export type ReceiptStatusFilter = ReceiptStatus | "all";
-
 /**
- * Server parameters for one receipt page. The committed OpenAPI client lags
- * the handler by `status` and `sort`, so the contract is typed here and passed
- * as a variable instead of a fresh object literal.
+ * Server parameters for one receipt page, taken from the generated client so
+ * the web cannot drift from the OpenAPI contract.
  */
-export type ReceiptListRequest = {
-  page: number;
-  page_size: PageSize;
-  q?: string;
-  status?: ReceiptStatus;
-  category_id?: string;
-  sort: ReceiptSortKey;
-};
+export type ReceiptListRequest = NonNullable<ListReceiptsData["query"]>;
+
+/** Sort values the generated contract accepts. */
+export type ReceiptSortKey = NonNullable<ReceiptListRequest["sort"]>;
+
+/** Status values the generated contract accepts; "all" is a UI-only value. */
+export type ReceiptStatusParam = NonNullable<ReceiptListRequest["status"]>;
+export type ReceiptStatusFilter = ReceiptStatusParam | "all";
+
+/** Runtime mirror of the sort union for URL values. */
+export const RECEIPT_SORT_KEYS = [
+  "newest",
+  "oldest",
+  "amount_desc",
+  "amount_asc",
+  "remaining_desc",
+  "due_asc",
+] as const satisfies readonly ReceiptSortKey[];
+
+/** Runtime mirror of the status union for URL values. */
+export const RECEIPT_STATUS_KEYS = [
+  "unpaid",
+  "partial",
+  "paid",
+  "overdue",
+] as const satisfies readonly ReceiptStatusParam[];
+
+const sortKeys: readonly string[] = RECEIPT_SORT_KEYS;
+const statusKeys: readonly string[] = RECEIPT_STATUS_KEYS;
 
 /** Read model handed to `ListResults`; filters are URL-safe strings. */
 export type ReceiptListQuery = ListQuery<ReceiptSortKey>;
@@ -67,12 +82,14 @@ function filterValue(
 }
 
 export function toReceiptSortKey(value: unknown): ReceiptSortKey {
-  return value === "oldest" ? "oldest" : "newest";
+  return typeof value === "string" && sortKeys.includes(value)
+    ? (value as ReceiptSortKey)
+    : "newest";
 }
 
 export function toReceiptStatusFilter(value: unknown): ReceiptStatusFilter {
-  return value === "unpaid" || value === "partial" || value === "paid"
-    ? value
+  return typeof value === "string" && statusKeys.includes(value)
+    ? (value as ReceiptStatusFilter)
     : "all";
 }
 

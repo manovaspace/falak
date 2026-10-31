@@ -636,6 +636,21 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/Search"
+        - name: status
+          in: query
+          description: >-
+            Filter by derived payment status. `overdue` matches a due date before the current
+            Asia/Tehran day that is not fully paid, the same rule as the overdue badge.
+          schema: { type: string, enum: [unpaid, partial, paid, overdue] }
+        - name: sort
+          in: query
+          description: >-
+            Result order; defaults to newest. Time sorts keep search relevance first. Every
+            order ends with the receipt id, so paging never repeats or skips a row.
+          schema:
+            type: string
+            enum: [newest, oldest, amount_desc, amount_asc, remaining_desc, due_asc]
+            default: newest
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"

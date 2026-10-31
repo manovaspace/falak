@@ -548,6 +548,10 @@ export default function ReceiptsPage({
                 options: [
                   { value: "newest", label: t("sortNewest") },
                   { value: "oldest", label: t("sortOldest") },
+                  { value: "amount_desc", label: t("sortAmountHigh") },
+                  { value: "amount_asc", label: t("sortAmountLow") },
+                  { value: "remaining_desc", label: t("sortRemainingHigh") },
+                  { value: "due_asc", label: t("sortDueSoon") },
                 ],
                 value: query.sort,
                 onChange: (next: ReceiptSortKey) =>
@@ -578,6 +582,7 @@ export default function ReceiptsPage({
                         { value: "unpaid", label: t("receiptStatusUnpaid") },
                         { value: "partial", label: t("receiptStatusPartial") },
                         { value: "paid", label: t("receiptStatusPaid") },
+                        { value: "overdue", label: t("receiptStatusOverdue") },
                       ]}
                       value={statusFilter}
                       onChange={setStatus}
