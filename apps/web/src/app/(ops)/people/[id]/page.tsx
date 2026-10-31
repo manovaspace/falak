@@ -13,16 +13,17 @@ import {
   DecimalInput,
   Input,
   Label,
-  toast,
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import Icon from "../../../../components/Icon";
 import {
   localeTag,
   useCanManagePeople,
   usePeople,
 } from "../../../../components/people/people-provider";
+import { useSavedNotice } from "../../../../components/people/saved-notice";
 import { useI18n } from "../../../../lib/i18n";
 
 function numberValue(value: string) {
@@ -44,10 +45,17 @@ export default function EmployeePage() {
     saveEmployee,
   } = usePeople();
   const { locale, t } = useI18n();
+  const saved = useSavedNotice();
   const employee = state?.employees.find((row) => row.id === employeeId);
   const [draft, setDraft] = useState<Employee | null>(employee ?? null);
 
   useEffect(() => setDraft(employee ?? null), [employee]);
+
+  /** Field edits hide the previous confirmation before the next save. */
+  const editDraft = (next: Employee) => {
+    saved.clear();
+    setDraft(next);
+  };
 
   if (!canManagePeople) {
     return (
@@ -128,7 +136,7 @@ export default function EmployeePage() {
                 id="employee-name"
                 value={draft.name}
                 onChange={(event) =>
-                  setDraft({ ...draft, name: event.target.value })
+                  editDraft({ ...draft, name: event.target.value })
                 }
               />
             </div>
@@ -139,7 +147,7 @@ export default function EmployeePage() {
                 value={draft.nameFa}
                 dir="rtl"
                 onChange={(event) =>
-                  setDraft({ ...draft, nameFa: event.target.value })
+                  editDraft({ ...draft, nameFa: event.target.value })
                 }
               />
             </div>
@@ -151,7 +159,7 @@ export default function EmployeePage() {
                 id="employee-position"
                 value={draft.position}
                 onChange={(event) =>
-                  setDraft({ ...draft, position: event.target.value })
+                  editDraft({ ...draft, position: event.target.value })
                 }
               />
             </div>
@@ -164,7 +172,7 @@ export default function EmployeePage() {
                 value={draft.positionFa}
                 dir="rtl"
                 onChange={(event) =>
-                  setDraft({ ...draft, positionFa: event.target.value })
+                  editDraft({ ...draft, positionFa: event.target.value })
                 }
               />
             </div>
@@ -177,7 +185,7 @@ export default function EmployeePage() {
                 value={String(draft.level)}
                 locale={localeTag(locale)}
                 onValueChange={(next) =>
-                  setDraft({
+                  editDraft({
                     ...draft,
                     level: Math.max(1, numberValue(next)),
                   })
@@ -187,7 +195,7 @@ export default function EmployeePage() {
             {moneyInput(
               t("peopleBaseWage"),
               draft.baseWageToman,
-              (value) => setDraft({ ...draft, baseWageToman: value }),
+              (value) => editDraft({ ...draft, baseWageToman: value }),
               "base-wage",
             )}
           </div>
@@ -210,7 +218,7 @@ export default function EmployeePage() {
                   t(message),
                   draft.allowances[key],
                   (value) =>
-                    setDraft({
+                    editDraft({
                       ...draft,
                       allowances: { ...draft.allowances, [key]: value },
                     }),
@@ -226,7 +234,7 @@ export default function EmployeePage() {
                 t("peopleInsurance"),
                 draft.deductions.insurance,
                 (value) =>
-                  setDraft({
+                  editDraft({
                     ...draft,
                     deductions: { ...draft.deductions, insurance: value },
                   }),
@@ -236,7 +244,7 @@ export default function EmployeePage() {
                 t("peopleOtherDeductions"),
                 draft.deductions.other,
                 (value) =>
-                  setDraft({
+                  editDraft({
                     ...draft,
                     deductions: { ...draft.deductions, other: value },
                   }),
@@ -252,26 +260,37 @@ export default function EmployeePage() {
                 const next = { ...draft, active: !draft.active };
                 setDraft(next);
                 saveEmployee(next);
-                toast({
-                  title: next.active
-                    ? t("peopleSaved")
-                    : t("peopleDeactivated"),
-                  variant: "success",
-                });
+                saved.show(
+                  next.active ? t("peopleSaved") : t("peopleDeactivated"),
+                );
               }}
             >
               {draft.active ? t("commonDeactivate") : t("peopleReactivate")}
             </Button>
-            <Button
-              type="button"
-              disabled={!draft.name.trim()}
-              onClick={() => {
-                saveEmployee(draft);
-                toast({ title: t("peopleSaved"), variant: "success" });
-              }}
-            >
-              {t("commonSave")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-medium text-success-ink"
+              >
+                {saved.notice ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="check" className="size-4" />
+                    {saved.notice.message}
+                  </span>
+                ) : null}
+              </p>
+              <Button
+                type="button"
+                disabled={!draft.name.trim()}
+                onClick={() => {
+                  saveEmployee(draft);
+                  saved.show(t("peopleSaved"));
+                }}
+              >
+                {t("commonSave")}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
