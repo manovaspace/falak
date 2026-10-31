@@ -103,7 +103,7 @@ func seedDemoReceipts(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name)
 		VALUES($1,$2) ON CONFLICT (subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`,
 		demoSeedSubject, demoSeedSubjectName); err != nil {

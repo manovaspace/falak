@@ -11,11 +11,16 @@ import (
 )
 
 func TestGetCurrentIdentityDefaults(t *testing.T) {
-	os.Unsetenv("API_VERSION")
-	os.Unsetenv("BUILD_ID")
-	os.Unsetenv("BUILD_TIME")
-	os.Unsetenv("NODE_ENV")
-	os.Unsetenv("DEPLOY_ENV")
+	t.Setenv("API_VERSION", "")
+	_ = os.Unsetenv("API_VERSION")
+	t.Setenv("BUILD_ID", "")
+	_ = os.Unsetenv("BUILD_ID")
+	t.Setenv("BUILD_TIME", "")
+	_ = os.Unsetenv("BUILD_TIME")
+	t.Setenv("NODE_ENV", "")
+	_ = os.Unsetenv("NODE_ENV")
+	t.Setenv("DEPLOY_ENV", "")
+	_ = os.Unsetenv("DEPLOY_ENV")
 
 	id := GetCurrentIdentity()
 	if id.Service != "api" {
@@ -36,16 +41,10 @@ func TestGetCurrentIdentityDefaults(t *testing.T) {
 }
 
 func TestGetCurrentIdentityWithEnv(t *testing.T) {
-	os.Setenv("API_VERSION", "2.1.0")
-	os.Setenv("BUILD_ID", "sha-abc123")
-	os.Setenv("BUILD_TIME", "2026-09-17T00:00:00Z")
-	os.Setenv("DEPLOY_ENV", "production")
-	defer func() {
-		os.Unsetenv("API_VERSION")
-		os.Unsetenv("BUILD_ID")
-		os.Unsetenv("BUILD_TIME")
-		os.Unsetenv("DEPLOY_ENV")
-	}()
+	t.Setenv("API_VERSION", "2.1.0")
+	t.Setenv("BUILD_ID", "sha-abc123")
+	t.Setenv("BUILD_TIME", "2026-09-17T00:00:00Z")
+	t.Setenv("DEPLOY_ENV", "production")
 
 	id := GetCurrentIdentity()
 	if id.Version != "2.1.0" {

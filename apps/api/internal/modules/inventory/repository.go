@@ -217,7 +217,7 @@ func (s *Store) GetCategories(ctx context.Context, page pagination.Params, filte
 	if err != nil {
 		return pagination.Result[models.Category]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.Category, 0)
 	for rows.Next() {
 		var item models.Category
@@ -274,7 +274,7 @@ func (s *Store) GetLocations(ctx context.Context, page pagination.Params, filter
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.Location, 0)
 	for rows.Next() {
 		var item models.Location
@@ -366,7 +366,7 @@ func (s *Store) GetItems(ctx context.Context, page pagination.Params, filter Ite
 	if err != nil {
 		return ItemPage{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.Item, 0)
 	for rows.Next() {
 		var item models.Item
@@ -402,7 +402,7 @@ func (s *Store) GetLocationSettings(ctx context.Context, page pagination.Params,
 	if err != nil {
 		return pagination.Result[models.ItemLocationSettings]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.ItemLocationSettings, 0)
 	for rows.Next() {
 		var item models.ItemLocationSettings
@@ -437,7 +437,7 @@ func (s *Store) GetInventoryBalances(ctx context.Context, page pagination.Params
 	if err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.InventoryBalance, 0)
 	for rows.Next() {
 		var item models.InventoryBalance
@@ -518,7 +518,7 @@ func (s *Store) getInventoryBalancesPage(ctx context.Context, page pagination.Pa
 	if err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]models.InventoryBalance, 0)
 	for rows.Next() {
 		var item models.InventoryBalance
@@ -609,7 +609,7 @@ func nilIfEmpty(values []string, requested bool) any {
 }
 
 func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]MovementOperation, 0)
 	for rows.Next() {
 		var item MovementOperation
@@ -680,7 +680,7 @@ func (s *Store) recordMovementBatch(ctx context.Context, request models.Movement
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	insertedID := uuid.Nil
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at)
@@ -737,7 +737,7 @@ func (s *Store) existingBatch(ctx context.Context, requestID uuid.UUID, requestH
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result.Movements = make([]models.StockMovement, 0)
 	for rows.Next() {
 		var movement models.StockMovement
@@ -876,7 +876,7 @@ func (s *Store) GetMovementOperators(ctx context.Context, page pagination.Params
 	if err != nil {
 		return pagination.Result[MovementOperator]{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := make([]MovementOperator, 0)
 	for rows.Next() {
 		var item MovementOperator
@@ -915,7 +915,7 @@ func (s *Store) GetMovementSummary(ctx context.Context, filter MovementSummaryFi
 	if err != nil {
 		return MovementSummary{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	summary := MovementSummary{Interval: filter.Interval, Timezone: filter.Timezone, Buckets: []MovementSummaryBucket{}}
 	for rows.Next() {
 		var start time.Time

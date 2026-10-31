@@ -135,7 +135,7 @@ func demoSeedColumn(ctx context.Context, t *testing.T, db *sql.DB, query string,
 	if err != nil {
 		t.Fatalf("query %q: %v", query, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	values := []string{}
 	for rows.Next() {
 		var value string

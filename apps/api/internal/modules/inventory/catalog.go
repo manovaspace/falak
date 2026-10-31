@@ -38,7 +38,7 @@ func (s *Store) SaveCategory(ctx context.Context, id uuid.UUID, input models.Cat
 	if err != nil {
 		return models.Category{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	parentPath, parentDepth, err := getCategoryParent(ctx, tx, input.ParentID)
 	if err != nil {
 		return models.Category{}, err
@@ -176,7 +176,7 @@ func (s *Store) SaveLocation(ctx context.Context, id uuid.UUID, input models.Loc
 	if err != nil {
 		return models.Location{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	parentPath, _, err := getLocationParent(ctx, tx, input.ParentID)
 	if err != nil {
 		return models.Location{}, err

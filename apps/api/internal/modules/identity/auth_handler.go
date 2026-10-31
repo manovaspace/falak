@@ -170,7 +170,7 @@ func (h AuthHandler) proxy(c *fiber.Ctx, path string) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	c.Set(fiber.HeaderContentType, response.Header.Get(fiber.HeaderContentType))
 	return c.Status(response.StatusCode).Send(body)
@@ -185,7 +185,7 @@ func (h AuthHandler) forwardTokens(c *fiber.Ctx, path string, body []byte) error
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	var tokens tokenResponse
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		responseBody, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
@@ -289,7 +289,7 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(500, "unable to list assignments")
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]RoleAssignment, 0)
 	for rows.Next() {
 		var subject, displayName string
@@ -351,7 +351,7 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(500, "unable to update role assignment")
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
 		return fiber.NewError(500, "unable to update role assignment")
 	}

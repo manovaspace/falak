@@ -26,7 +26,7 @@ func (r Repository) Roles(ctx context.Context, subject string) ([]authorization.
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	roles := make([]authorization.Role, 0, 2)
 	for rows.Next() {
 		var role string

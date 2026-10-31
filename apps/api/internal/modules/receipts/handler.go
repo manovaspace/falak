@@ -87,7 +87,7 @@ func (h Handler) categories(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipt categories")
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	type category struct {
 		ID        string `json:"id"`
 		Slug      string `json:"slug"`
@@ -128,7 +128,7 @@ func (h Handler) readReceiptFile(c *fiber.Ctx) (filename, mediaType string, cont
 	if err != nil {
 		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	contents, err = io.ReadAll(io.LimitReader(file, maxUpload+1))
 	if err != nil {
 		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
@@ -277,7 +277,7 @@ func (h Handler) list(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipts")
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]Receipt, 0)
 	today := todayTehran(time.Now())
 	for rows.Next() {
