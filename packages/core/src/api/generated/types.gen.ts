@@ -87,6 +87,10 @@ export type DashboardSummary = {
     approaching_stock: number;
     movement_total: number;
     recent_movements: Array<StockMovement>;
+    /**
+     * Whether the caller may read stock severity. When false, `critical_stock` and `approaching_stock` are zero placeholders and are not meaningful.
+     */
+    severity_visible: boolean;
 };
 
 export type RoleAssignmentPage = PageBase & {

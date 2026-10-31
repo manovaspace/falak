@@ -123,12 +123,14 @@ Result: no Persian leaks at 390/768 outside catalog data, operator names and the
 - Consumes: the permission middleware already used for `balanceRead`/`movementsRead`.
 - Produces: `GetDashboardSummary(ctx context.Context, limit int, scope DashboardScope) (DashboardSummary, error)` with `type DashboardScope struct { OperatorID string; IncludeSeverity bool }`; an empty `OperatorID` means all operators, `OperatorID` is set when the caller lacks `movements.read.all`, and `IncludeSeverity` is the caller's `inventory.balance.read`; handler builds it from the caller's permissions.
 
-- [ ] **Step 1: Write the failing test** — as staff (no `inventory.balance.read`, only `movements.read.own`), `GET /dashboard-summary` returns only the caller's own recent movements and omits severity counts (fields absent or zero with an explicit `severity_visible: false`).
-- [ ] **Step 2: Run it** — `cd apps/api && go test ./internal/modules/inventory -run Dashboard -v` → FAIL (staff sees all rows).
-- [ ] **Step 3: Implement the scope** — staff: filter recent movements by `operator_id = caller` through the existing `MovementFilters` operator filter; severity counts only when `inventory.balance.read`. Admin/supervisor unchanged. `movement_total` is scoped the same way as the recent rows, because it also counts other operators' work. The decision uses permissions, not roles. Do not reuse `movementOperatorScope`, since supervisors must keep all movements here.
-- [ ] **Step 4: Run tests** — same command → PASS; then `go test ./... -count=1`.
-- [ ] **Step 5: Contract check** — `apps/web` does not call this endpoint today; only `packages/core/src/api/client.ts` maps it, so the web needs no UI change. Regenerate with `make openapi` and run `bun --filter @fryto/ops-web typecheck`; while there, correct the schema's `recent_movements` item type: the handler emits `MovementOperation`, the spec says `StockMovement`.
-- [ ] **Step 6: Commit** — `fix(api): dashboard summary is scoped to the caller's permissions`.
+- [x] **Step 1: Write the failing test** — as staff (no `inventory.balance.read`, only `movements.read.own`), `GET /dashboard-summary` returns only the caller's own recent movements and omits severity counts (fields absent or zero with an explicit `severity_visible: false`).
+- [x] **Step 2: Run it** — `cd apps/api && go test ./internal/modules/inventory -run Dashboard -v` → FAIL (staff sees all rows).
+- [x] **Step 3: Implement the scope** — staff: filter recent movements by `operator_id = caller` through the existing `MovementFilters` operator filter; severity counts only when `inventory.balance.read`. Admin/supervisor unchanged. `movement_total` is scoped the same way as the recent rows, because it also counts other operators' work. The decision uses permissions, not roles. Do not reuse `movementOperatorScope`, since supervisors must keep all movements here.
+- [x] **Step 4: Run tests** — same command → PASS; then `go test ./... -count=1`.
+- [x] **Step 5: Contract check** — `apps/web` does not call this endpoint today; only `packages/core/src/api/client.ts` maps it, so the web needs no UI change. Regenerate with `make openapi` and run `bun --filter @fryto/ops-web typecheck`.
+- [x] **Step 6: Commit** — `fix(api): dashboard summary is scoped to the caller's permissions`.
+
+Result: `severity_visible` added; `recent_movements` stays `StockMovement` because that schema already has `to_location_id`, so no type correction was needed. A subject-less caller without `movements.read.all` gets 403.
 
 ## Task 3: The dev JWKS fallback fails fast
 
@@ -142,12 +144,14 @@ Result: no Persian leaks at 390/768 outside catalog data, operator names and the
 
 **Decision: no dev flag.** A throwaway key whose private half is discarded cannot verify any token, so the fallback only turns a clear boot failure into silent 401s. Nothing in the repo sets `ORBIT_AUTH_DEV_JWKS`.
 
-- [ ] **Step 1: Write the failing test** — `TestLoad_JWKSFallbackInDevelopment` asserts the old behaviour. Rename it `TestLoad_JWKSFailsInDevelopment` and invert it; add an unset-`DEPLOYMENT_ENVIRONMENT` case. The tests use `ORBIT_JWKS_URL=http://127.0.0.1:0/unreachable-jwks`.
-- [ ] **Step 2: Run it** — `go test ./internal/platform/config -run JWKS -v` → FAIL.
-- [ ] **Step 3: Implement** — delete the fallback; wrap the fetch error with `%w`, with the URL query redacted.
-- [ ] **Step 4: Run** — `go test ./internal/platform/config -count=1` → PASS.
-- [ ] **Step 5: Verify the demo still boots** — rebuild the binary from `apps/api/cmd/server`, restart `fryto-ops-api`, `curl -s -o /dev/null -w '%{http_code}' http://localhost:16000/healthz` = `200`; if it fails, the deployed env is missing `ORBIT_JWKS_URL` — fix the env file (secret-bearing, Claude edits) before merging. Checked 2026-10-31: the deployed env has `DEPLOYMENT_ENVIRONMENT=development` and its `ORBIT_JWKS_URL` answers 200, so the demo should keep booting.
-- [ ] **Step 6: Commit** — `fix(api): fail fast when Orbit JWKS is unreachable`.
+- [x] **Step 1: Write the failing test** — `TestLoad_JWKSFallbackInDevelopment` asserts the old behaviour. Rename it `TestLoad_JWKSFailsInDevelopment` and invert it; add an unset-`DEPLOYMENT_ENVIRONMENT` case. The tests use `ORBIT_JWKS_URL=http://127.0.0.1:0/unreachable-jwks`.
+- [x] **Step 2: Run it** — `go test ./internal/platform/config -run JWKS -v` → FAIL.
+- [x] **Step 3: Implement** — delete the fallback; wrap the fetch error with `%w`.
+- [x] **Step 4: Run** — `go test ./internal/platform/config -count=1` → PASS.
+- [x] **Step 5: Verify the demo still boots** — rebuild the binary from `apps/api/cmd/server`, restart `fryto-ops-api`, `curl -s -o /dev/null -w '%{http_code}' http://localhost:16000/healthz` = `200`; if it fails, the deployed env is missing `ORBIT_JWKS_URL` — fix the env file (secret-bearing, Claude edits) before merging. Checked 2026-10-31: the deployed env has `DEPLOYMENT_ENVIRONMENT=development` and its `ORBIT_JWKS_URL` answers 200, so the demo should keep booting.
+- [x] **Step 6: Commit** — `fix(api): fail fast when Orbit JWKS is unreachable`.
+
+Result: the boot error includes the JWKS URL via the library cause; the query is not redacted, and the configured URLs have no query.
 
 ## Task 4: CI actually runs the suites
 
@@ -163,7 +167,7 @@ Result: no Persian leaks at 390/768 outside catalog data, operator names and the
 
 Measured 2026-10-31 by running `manovaspace/ci/ci/go.sh` on a clean export of `apps/api` with Go 1.26.10 (CI resolves `GO_VERSION=1.26` to the newest 1.26.x): gitleaks, gofmt, vet, `go test -race` and govulncheck pass; **golangci-lint fails with 100 issues** once its repeat caps are lifted (`--max-same-issues=0 --max-issues-per-linter=0`): 54 `errcheck` and 46 `ST1018`. The default output shows only 29. `orbit-auth` and `orbit-observability` are public, so no `GH_READ_TOKEN` is needed.
 
-- [ ] **Step 1: Enable web tests** — add a root `package.json` script `"test": "bun test apps/web/src"`; remove `skip-tests` and its comment from `.github/workflows/ci.yml`; add `extra: selfcheck` so the core asserts run too.
+- [ ] **Step 1: Enable web tests** — add a root `package.json` script `"test": "bun test apps/web/src"`; remove `skip-tests` and its comment from `.github/workflows/ci.yml`; add `extra: selfcheck` so the core asserts run too. Also add the root `api:codegen` script that `apps/api/Makefile` calls: `make openapi` currently fails with Script not found, and Task 2 ran `openapi-ts` directly.
 - [ ] **Step 2: Fix the Go lint** — add `apps/api/.golangci.yml` that disables only `ST1018` (ZWNJ in Persian seed strings is correct text), and fix the 54 `errcheck` hits (11 are in `repository.go`, which Task 2 also edits, so this runs after Task 2 merges). `defer func() { _ = x.Close() }()` where the error is unusable; `t.Setenv` in `versioning_test.go`.
 - [ ] **Step 3: Add the Go job** — `stack: go`, `working-directory: apps/api`. Confirm locally: `GOWORK=off GOTOOLCHAIN=go1.26.10 bash ~/Dev/Manova/manovaspace/ci/ci/go.sh .` from a clean export, because a working tree's ignored `.env` trips gitleaks.
 - [ ] **Step 4: Prove it fails** — one deliberately broken web assertion and one broken Go assertion on the branch, each observed red, then reverted. Never leave a broken commit on `main`.
@@ -239,7 +243,7 @@ Commit: `fix(web): empty states have padding, wizard step label fits`.
 
 ## Handoff notes for Claude
 
-- State: `main` = `a677037`; no open PRs; no extra worktrees or branches, local or remote. This plan file is not committed yet; it lands with the first PR of this series.
+- State: Tasks 1–3 merged; no open PRs; no extra worktrees or branches, local or remote.
 - You own git and deploy. Rebuild `fryto-ops-web` only after stopping it; `next start` serves the demo on `:16001`. API service `fryto-ops-api`, binary `/var/lib/orbit/tier2/bin/fryto-api`, which must be rebuilt from `apps/api/cmd/server` before a restart picks up Go changes; migrations are manual (`go run ./cmd/migrate`, currently version 15).
 - Every code or doc change goes through opencode: `opencode run --agent manova-implementer --auto -f <brief> "<task>"`, then line-by-line diff review, then `bun test apps/web/src`, `bun --filter @fryto/ops-web typecheck`, `bunx biome check apps/web/src`, and for Go `go test ./... -count=1`.
 - Do not invent CI inputs for `manovaspace/ci@v1`; read the action before changing `ci.yml`.

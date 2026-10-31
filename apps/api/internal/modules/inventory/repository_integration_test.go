@@ -213,12 +213,12 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			t.Fatalf("date-filtered movements = %+v, err %v", dateRange, err)
 		}
 
-		summary, err := store.GetDashboardSummary(ctx, 3)
+		summary, err := store.GetDashboardSummary(ctx, 3, DashboardScope{IncludeSeverity: true})
 		if err != nil {
 			t.Fatalf("get dashboard summary: %v", err)
 		}
-		if summary.ActiveItems != 2 || summary.ActiveLocations != 2 || summary.MovementTotal != 5 || summary.CriticalStock != 2 || summary.ApproachingStock != 2 || len(summary.RecentMovements) != 3 {
-			t.Fatalf("dashboard summary = %+v, want 2 active items/locations, 5 operations, 2 critical, 2 approaching and 3 recent", summary)
+		if summary.ActiveItems != 2 || summary.ActiveLocations != 2 || summary.MovementTotal != 5 || summary.CriticalStock != 2 || summary.ApproachingStock != 2 || !summary.SeverityVisible || len(summary.RecentMovements) != 3 {
+			t.Fatalf("dashboard summary = %+v, want 2 active items/locations, 5 operations, 2 critical, 2 approaching, visible severity and 3 recent", summary)
 		}
 	})
 	t.Run("movement summary counts whole operations per bucket in the requested timezone", func(t *testing.T) {
@@ -286,6 +286,43 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			if err != nil || result.Total != tc.want || len(result.Items) != tc.want {
 				t.Errorf("%s: total %d rows %d, want %d; err %v", name, result.Total, len(result.Items), tc.want, err)
 			}
+		}
+	})
+	t.Run("dashboard scope narrows movements and hides severity", func(t *testing.T) {
+		// Every fixture movement belongs to staff-1. Add one row for another
+		// operator so the scoped summary has something to exclude.
+		if _, err := db.ExecContext(ctx, `
+			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,created_at)
+			VALUES ($1,$2,$3,'INBOUND',1,'',NULL,$4,'Other Operator',$5)`,
+			"e0000000-0000-0000-0000-000000000007", dryItemID, locBID, "other-operator", base.Add(120*time.Hour)); err != nil {
+			t.Fatalf("insert other-operator movement: %v", err)
+		}
+
+		mine, err := store.GetDashboardSummary(ctx, 10, DashboardScope{OperatorID: "staff-1", IncludeSeverity: false})
+		if err != nil {
+			t.Fatalf("get scoped dashboard summary: %v", err)
+		}
+		if mine.MovementTotal != 5 || len(mine.RecentMovements) != 5 {
+			t.Fatalf("scoped dashboard movements = %+v, want 5 staff-1 rows", mine)
+		}
+		for _, row := range mine.RecentMovements {
+			if row.OperatorID != "staff-1" {
+				t.Fatalf("scoped dashboard row operator = %q, want staff-1", row.OperatorID)
+			}
+		}
+		if mine.SeverityVisible || mine.CriticalStock != 0 || mine.ApproachingStock != 0 {
+			t.Fatalf("scoped dashboard severity = %+v, want hidden and zero", mine)
+		}
+
+		all, err := store.GetDashboardSummary(ctx, 10, DashboardScope{IncludeSeverity: false})
+		if err != nil {
+			t.Fatalf("get all-operator dashboard summary: %v", err)
+		}
+		if all.MovementTotal != 6 || len(all.RecentMovements) != 6 {
+			t.Fatalf("all-operator dashboard movements = %+v, want 6 rows", all)
+		}
+		if all.SeverityVisible || all.CriticalStock != 0 || all.ApproachingStock != 0 {
+			t.Fatalf("all-operator dashboard severity = %+v, want hidden and zero", all)
 		}
 	})
 }
