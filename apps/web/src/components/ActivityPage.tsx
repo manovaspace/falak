@@ -23,6 +23,7 @@ import {
 } from "../lib/date-presets";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
+import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type ActionType,
   type ActivityFilter,
@@ -513,8 +514,18 @@ export default function ActivityPage({
             return (
               <TableRow
                 key={tx.id}
-                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                tabIndex={0}
+                role="button"
+                aria-label={`${t(tx.type)}, ${formatDate(tx.createdAt, locale)}${
+                  operator ? `, ${localized(operator, locale)}` : ""
+                }`}
+                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenTransaction(tx.id)}
+                onKeyDown={(event) => {
+                  if (!rowKeyActivates(event)) return;
+                  event.preventDefault();
+                  onOpenTransaction(tx.id);
+                }}
               >
                 <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                   {formatDate(tx.createdAt, locale)}
