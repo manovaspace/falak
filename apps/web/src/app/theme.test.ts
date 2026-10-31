@@ -7,7 +7,7 @@ import {
   mergeTokenOverrides,
   type OrbitTokenOverride,
 } from "@manovaspace/tokens";
-import { contrastRatio } from "../lib/contrast";
+import { contrastRatio, parseColor, type Rgb } from "../lib/contrast";
 
 /**
  * The app loads exactly one webfont: the Vazirmatn face that `next/font`
@@ -113,4 +113,74 @@ describe("Muted foreground meets WCAG AA", () => {
       });
     }
   }
+});
+
+/** Composite a translucent token over an opaque surface, as CSS color-mix does. */
+function mix(foreground: string, background: string, alpha: number): Rgb {
+  const fg = parseColor(foreground);
+  const bg = parseColor(background);
+  return {
+    r: fg.r * alpha + bg.r * (1 - alpha),
+    g: fg.g * alpha + bg.g * (1 - alpha),
+    b: fg.b * alpha + bg.b * (1 - alpha),
+  };
+}
+
+/**
+ * The warning tone is used both as the status text and as a 10–15% tint behind
+ * that text (offline banner, flagged badges, receipt statuses). It has to clear
+ * WCAG AA for small text in both schemes; the light value is authored in
+ * theme.json and the dark value is derived from it.
+ */
+describe("Warning tone meets WCAG AA", () => {
+  const themePath = path.resolve(__dirname, "../../public/theme.json");
+  const theme = JSON.parse(fs.readFileSync(themePath, "utf-8")) as {
+    tokens: OrbitTokenOverride;
+  };
+  const tokens = mergeTokenOverrides(defaultTokensRaw, theme.tokens);
+  const surfaces = ["background", "card", "muted", "secondary"] as const;
+  const tints = [0.1, 0.15] as const;
+  const schemes = ["light", "dark"] as const;
+
+  for (const scheme of schemes) {
+    const semantic = tokens.semantic[scheme];
+    for (const surface of surfaces) {
+      for (const tint of tints) {
+        it(`--status-warning on ${tint * 100}% of --${surface} in ${scheme}`, () => {
+          const foreground = semantic["status-warning"];
+          const surfaceColor = semantic[surface];
+          assert.ok(
+            foreground && surfaceColor,
+            `missing --status-warning or --${surface} in ${scheme}`,
+          );
+          const ratio = contrastRatio(
+            foreground,
+            mix(foreground, surfaceColor, tint),
+          );
+          assert.ok(
+            ratio >= 4.5,
+            `--status-warning on ${tint * 100}% of --${surface} in ${scheme} is ${ratio.toFixed(
+              2,
+            )}:1, below 4.5:1`,
+          );
+        });
+      }
+    }
+  }
+
+  it("keeps .badge--warning text readable on its gold tint", () => {
+    const globalsPath = path.resolve(__dirname, "globals.css");
+    const globals = fs.readFileSync(globalsPath, "utf-8");
+    const badge = /\.badge--warning\s*\{([^}]*)\}/s.exec(globals)?.[1] ?? "";
+    const foreground = /color:\s*(#[0-9a-f]{3,6})/i.exec(badge)?.[1];
+    const background = /--gold-soft:\s*(#[0-9a-f]{3,6})/i.exec(globals)?.[1];
+
+    assert.ok(foreground, ".badge--warning must declare a hex colour");
+    assert.ok(background, "globals.css must declare --gold-soft");
+    const ratio = contrastRatio(foreground, background);
+    assert.ok(
+      ratio >= 4.5,
+      `.badge--warning on --gold-soft is ${ratio.toFixed(2)}:1, below 4.5:1`,
+    );
+  });
 });

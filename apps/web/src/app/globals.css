@@ -2225,7 +2225,9 @@ body.dialog-open {
   backdrop-filter: blur(4px);
   animation: fade-in 140ms ease;
   overscroll-behavior: contain;
-  touch-action: none;
+  /* Keep the backdrop from becoming its own scroll surface without disabling
+     the browser's pinch-zoom gesture (WCAG 1.4.4). */
+  touch-action: manipulation;
 }
 
 .dialog {
@@ -2793,7 +2795,8 @@ body.dialog-open {
   padding: 1.25rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  /* Vertical panning for the sheet, but never at the cost of pinch-zoom. */
+  touch-action: pan-y pinch-zoom;
 }
 
 .sheet__footer {
