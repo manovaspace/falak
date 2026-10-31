@@ -3,6 +3,7 @@
 import { Button } from "@manovaspace/ui";
 import { useCallback, useState } from "react";
 import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
+import { formatNumber } from "../../lib/format";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { getOnlineSnapshot } from "../../lib/use-online";
@@ -36,12 +37,6 @@ export function categoryOptions(store: Store, locale: Locale) {
     value: category.id,
     label: localized(category, locale),
   }));
-}
-
-export function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
 }
 
 export function LocationSelector({

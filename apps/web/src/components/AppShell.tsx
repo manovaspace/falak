@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { type NavItem, type NavItemKey, navItemsFor } from "../lib/access";
 import { usePermissions } from "../lib/auth";
+import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { operationsForRole } from "../lib/operations";
 import {
@@ -53,12 +54,6 @@ export type AppShellProps = {
   onLogout?: () => void;
   children: ReactNode;
 };
-
-function formatNumber(value: number, locale: string) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
-}
 
 function getPageFromPath(pathname: string | null): Page | null {
   if (!pathname) return null;

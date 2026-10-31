@@ -1,5 +1,6 @@
 "use client";
 
+import { formatNumber } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import type { Store, Transaction } from "../lib/store";
@@ -9,12 +10,6 @@ import { ItemAvatar } from "./wizards";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
-}
-
-function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
 }
 
 function formatDate(date: string, locale: Locale) {

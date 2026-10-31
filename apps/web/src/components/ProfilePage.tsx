@@ -2,6 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { type FormEvent, useState } from "react";
+import { formatPhone } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import { Badge, TextField } from "./ui";
@@ -26,7 +27,7 @@ export default function ProfilePage({
   onBack: _onBack,
   onLogout,
 }: ProfilePageProps) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -126,7 +127,7 @@ export default function ProfilePage({
           <div>
             <dt>{t("phone")}</dt>
             <dd dir="ltr" className="font-data tabular-nums">
-              {localizeDigits(user.phone)}
+              {formatPhone(user.phone, locale)}
             </dd>
           </div>
           <div>

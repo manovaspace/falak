@@ -3,7 +3,8 @@
 import { Skeleton } from "@manovaspace/ui";
 import { useLedgerPage } from "../lib/data/ledger";
 import { useTodayCounts } from "../lib/data/reports";
-import { type Locale, useI18n } from "../lib/i18n";
+import { formatNumber } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
 import { queryViewState } from "../lib/query-state";
 import type { ActionType, Store, User } from "../lib/store";
@@ -13,12 +14,6 @@ import { InlineLoadError } from "./InlineLoadError";
 import { useLoadingLabel } from "./loading/LoadingSpinner";
 import { ActivityRowSkeleton } from "./loading/Skeletons";
 import { EmptyState } from "./ui";
-
-function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
-}
 
 const RECENT_ROWS_LIMIT = 20;
 
