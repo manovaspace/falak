@@ -9,6 +9,7 @@ import ClocheMascot from "../../components/ClocheMascot";
 import { DialogProvider } from "../../components/Dialog";
 import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
+import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import PendingAccess from "../../components/PendingAccess";
 import {
@@ -48,7 +49,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   } = useStore();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { status: authStatus } = useAuthState();
+  const auth = useAuthState();
+  const authStatus = auth.status;
   const user = useCurrentUser();
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
@@ -117,6 +119,9 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     );
   }, [pathname, searchParams, router]);
 
+  if (auth.status === "unavailable") {
+    return <ServerUnavailable reason={auth.reason} />;
+  }
   if (authStatus === "authenticated" && !user) {
     return <PendingAccess onLogout={handleLogout} />;
   }
@@ -209,11 +214,34 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Server-rendered, JS-free fallback for the suspense boundary. If the client
+ * bundle never loads, this stays on screen with a plain retry link.
+ */
+function StaticBootFallback() {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+      <p className="text-[15px] font-bold tracking-tight text-primary">
+        Fryto · فرایـتو
+      </p>
+      <p className="text-sm text-muted-foreground">
+        Loading… · در حال بارگذاری…
+      </p>
+      <a
+        href="/"
+        className="text-sm font-medium text-primary underline underline-offset-4"
+      >
+        Try again · تلاش دوباره
+      </a>
+    </main>
+  );
+}
+
 export default function OpsLayout({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
       <DialogProvider>
-        <Suspense fallback={null}>
+        <Suspense fallback={<StaticBootFallback />}>
           <OpsLayoutContent>{children}</OpsLayoutContent>
         </Suspense>
       </DialogProvider>

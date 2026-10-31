@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import LoginPage, { type LoginResult } from "../../../components/LoginPage";
 import { BootScreen } from "../../../components/loading/BootScreen";
+import { ServerUnavailable } from "../../../components/loading/ServerUnavailable";
 import { useAuthState } from "../../../lib/auth";
 import { AuthError, signIn } from "../../../lib/auth-client";
 import { I18nProvider } from "../../../lib/i18n";
@@ -27,13 +28,16 @@ async function handleLogin(
 
 function LoginRouteContent() {
   const router = useRouter();
-  const { status } = useAuthState();
+  const auth = useAuthState();
 
   useEffect(() => {
-    if (status === "authenticated") router.replace("/");
-  }, [status, router]);
+    if (auth.status === "authenticated") router.replace("/");
+  }, [auth.status, router]);
 
-  if (status !== "anonymous") return <BootScreen />;
+  if (auth.status === "unavailable") {
+    return <ServerUnavailable reason={auth.reason} />;
+  }
+  if (auth.status !== "anonymous") return <BootScreen />;
   return <LoginPage onLogin={handleLogin} />;
 }
 

@@ -10,10 +10,19 @@ export type Session = {
   permissions: string[];
 };
 
+/** Why the boot refresh could not finish. `timeout` gets the boot-time-out copy. */
+export type UnavailableReason = "timeout" | "unreachable";
+
 export type AuthState =
   | { status: "loading"; session: null }
   | { status: "anonymous"; session: null }
+  | { status: "unavailable"; session: null; reason: UnavailableReason }
   | { status: "authenticated"; session: Session };
+
+/** Budget for one API call once signed in. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+/** Boot refreshes fail faster so the shell can offer a retry instead of spinning. */
+export const BOOT_TIMEOUT_MS = 8_000;
 
 export class AuthError extends Error {
   constructor(
@@ -39,6 +48,8 @@ let accessToken: string | null = null;
 let state: AuthState = { status: "loading", session: null };
 let started = false;
 let refreshInFlight: Promise<boolean> | null = null;
+// Bumped by `retry` so a stale boot refresh cannot overwrite the new attempt.
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function setState(next: AuthState) {
@@ -46,9 +57,64 @@ function setState(next: AuthState) {
   for (const listener of listeners) listener();
 }
 
-function clearSession() {
+function isCurrent(attempt: number) {
+  return attempt === generation;
+}
+
+function clearSession(attempt?: number) {
+  if (attempt !== undefined && !isCurrent(attempt)) return;
   accessToken = null;
   setState({ status: "anonymous", session: null });
+}
+
+function markUnavailable(attempt: number, reason: UnavailableReason) {
+  if (!isCurrent(attempt)) return;
+  // Keep the memory token and the HttpOnly refresh cookie: the next retry can
+  // recover, and a failed boot is not proof that the session ended.
+  setState({ status: "unavailable", session: null, reason });
+}
+
+function isTimeout(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const name = (error as { name?: unknown }).name;
+  return name === "TimeoutError" || name === "AbortError";
+}
+
+/**
+ * `fetch` with a hard budget. The budget always rejects, even when the
+ * transport ignores the abort signal, so a submit cannot stay busy forever.
+ * A caller signal (TanStack Query, a wizard unmount) still cancels the request.
+ */
+function timedFetch(
+  input: Parameters<typeof fetch>[0],
+  init: RequestInit | undefined,
+  budgetMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const caller = init?.signal;
+  const relayAbort = () => controller.abort(caller?.reason);
+  if (caller) {
+    if (caller.aborted) relayAbort();
+    else caller.addEventListener("abort", relayAbort, { once: true });
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error("request timed out");
+      error.name = "TimeoutError";
+      controller.abort(error);
+      reject(error);
+    }, budgetMs);
+  });
+
+  return Promise.race([
+    fetch(input, { ...init, signal: controller.signal }),
+    timeout,
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+    caller?.removeEventListener("abort", relayAbort);
+  });
 }
 
 export function subscribe(listener: () => void) {
@@ -63,18 +129,31 @@ export function getState(): AuthState {
 }
 
 async function readSession(token: string): Promise<Session> {
-  const response = await fetch(`${API_BASE}/auth/session`, {
-    headers: { Authorization: `Bearer ${token}` },
-    credentials: "include",
-  });
-  if (!response.ok) throw new Error("session unavailable");
+  const response = await timedFetch(
+    `${API_BASE}/auth/session`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+    },
+    BOOT_TIMEOUT_MS,
+  );
+  if (response.status === 401 || response.status === 403) {
+    throw new AuthError("invalid", "session rejected");
+  }
+  if (!response.ok) {
+    throw new AuthError(
+      "unavailable",
+      `session unavailable (${response.status})`,
+    );
+  }
   const body = (await response.json()) as {
     subject?: string;
     display_name?: string;
     roles?: string[];
     permissions?: string[];
   };
-  if (!body.subject) throw new Error("session has no subject");
+  if (!body.subject)
+    throw new AuthError("unavailable", "session has no subject");
   return {
     subject: body.subject,
     displayName: body.display_name ?? "",
@@ -99,44 +178,81 @@ async function tokenFrom(response: Response): Promise<string> {
 
 /** Exchanges the refresh cookie for a new access token. Concurrent calls share one request. */
 export function refresh(): Promise<boolean> {
-  refreshInFlight ??= (async () => {
+  if (refreshInFlight) return refreshInFlight;
+  const attempt = generation;
+  const run = (async () => {
     try {
-      const response = await fetch(`${API_BASE}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!response.ok) {
-        clearSession();
+      const response = await timedFetch(
+        `${API_BASE}/auth/refresh`,
+        { method: "POST", credentials: "include" },
+        BOOT_TIMEOUT_MS,
+      );
+      // Only an explicit rejection ends the session. Server faults and
+      // transport failures keep the cookie and retry later.
+      if (response.status === 401 || response.status === 403) {
+        clearSession(attempt);
         return false;
       }
-      await acceptToken(await tokenFrom(response));
+      if (!response.ok) {
+        markUnavailable(attempt, "unreachable");
+        return false;
+      }
+      const token = await tokenFrom(response);
+      const session = await readSession(token);
+      if (!isCurrent(attempt)) return false;
+      accessToken = token;
+      setState({ status: "authenticated", session });
       return true;
-    } catch {
-      clearSession();
+    } catch (error) {
+      if (error instanceof AuthError && error.kind === "invalid") {
+        clearSession(attempt);
+      } else {
+        markUnavailable(attempt, isTimeout(error) ? "timeout" : "unreachable");
+      }
       return false;
-    } finally {
-      refreshInFlight = null;
     }
   })();
-  return refreshInFlight;
+  refreshInFlight = run;
+  void run.finally(() => {
+    if (refreshInFlight === run) refreshInFlight = null;
+  });
+  return run;
 }
 
 /** Restores a session from the refresh cookie once per page load. */
-export function start() {
-  if (started) return;
+export function start(): Promise<boolean> {
+  if (started) {
+    return refreshInFlight ?? Promise.resolve(state.status === "authenticated");
+  }
   started = true;
-  void refresh();
+  return refresh();
+}
+
+/**
+ * Re-runs boot after an `unavailable` result. Unlike a page reload this keeps
+ * the app mounted, resets the once-per-load guards, and discards stale results.
+ */
+export function retry(): Promise<boolean> {
+  generation += 1;
+  started = false;
+  refreshInFlight = null;
+  setState({ status: "loading", session: null });
+  return start();
 }
 
 export async function signIn(identifier: string, password: string) {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ identifier, password }),
-    });
+    response = await timedFetch(
+      `${API_BASE}/auth/login`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ identifier, password }),
+      },
+      REQUEST_TIMEOUT_MS,
+    );
   } catch {
     throw new AuthError("unavailable", "sign-in service unreachable");
   }
@@ -157,10 +273,11 @@ export async function signIn(identifier: string, password: string) {
 export async function signOut() {
   clearSession();
   try {
-    await fetch(`${API_BASE}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
+    await timedFetch(
+      `${API_BASE}/auth/logout`,
+      { method: "POST", credentials: "include" },
+      REQUEST_TIMEOUT_MS,
+    );
   } catch {}
 }
 
@@ -176,7 +293,11 @@ export const authenticatedRequest: AuthenticatedRequest = async (
     if (!headers.has("Content-Type") && init?.body) {
       headers.set("Content-Type", "application/json");
     }
-    return fetch(url, { ...init, headers, credentials: "include" });
+    return timedFetch(
+      url,
+      { ...init, headers, credentials: "include" },
+      REQUEST_TIMEOUT_MS,
+    );
   };
   let response = await send(accessToken);
   if (response.status === 401 && (await refresh())) {
@@ -208,6 +329,7 @@ export async function updateDisplayName(name: string): Promise<void> {
 
 /** Test-only: resets module state between cases. */
 export function resetForTests() {
+  generation += 1;
   accessToken = null;
   state = { status: "loading", session: null };
   started = false;
