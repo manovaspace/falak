@@ -21,6 +21,16 @@ export type LocationPage = PageBase & {
 
 export type ItemPage = PageBase & {
     items: Array<Item>;
+    status_counts: ItemStatusCounts;
+};
+
+/**
+ * Chip totals for the current search and category filters. They ignore the status filter and the page bounds, so a selected chip does not change the other numbers.
+ */
+export type ItemStatusCounts = {
+    all: number;
+    low: number;
+    out: number;
 };
 
 export type ItemLocationSettingsPage = PageBase & {
@@ -454,6 +464,21 @@ export type PageSize = number;
  * Case-insensitive literal substring search, up to 200 characters.
  */
 export type Search = string;
+
+/**
+ * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.
+ */
+export type ItemSort = 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
+
+/**
+ * Item-level stock filter: out when the total across active locations is at or below zero, low when it is positive and at or below the item's own min_threshold. Per-location item_location_settings overrides apply only to the balances endpoint. "all" and an absent value return every item.
+ */
+export type ItemStatus = 'all' | 'low' | 'out';
+
+/**
+ * Location order: name_asc or name_desc by normalised name, items_desc or items_asc by the number of distinct items with non-zero stock there. Every order falls back to the location id.
+ */
+export type LocationSort = 'name_asc' | 'name_desc' | 'items_desc' | 'items_asc';
 
 /**
  * Filter by active state.
@@ -1000,6 +1025,14 @@ export type ListLocationsData = {
          * Filter by active state.
          */
         is_active?: boolean;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Location order: name_asc or name_desc by normalised name, items_desc or items_asc by the number of distinct items with non-zero stock there. Every order falls back to the location id.
+         */
+        sort?: 'name_asc' | 'name_desc' | 'items_desc' | 'items_asc';
     };
     url: '/api/v1/locations';
 };
@@ -1153,6 +1186,14 @@ export type ListItemsData = {
          * Filter by active state.
          */
         is_active?: boolean;
+        /**
+         * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.
+         */
+        sort?: 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
+        /**
+         * Item-level stock filter: out when the total across active locations is at or below zero, low when it is positive and at or below the item's own min_threshold. Per-location item_location_settings overrides apply only to the balances endpoint. "all" and an absent value return every item.
+         */
+        status?: 'all' | 'low' | 'out';
     };
     url: '/api/v1/items';
 };
@@ -1845,6 +1886,14 @@ export type ListReceiptsData = {
          * Case-insensitive literal substring search, up to 200 characters.
          */
         q?: string;
+        /**
+         * Filter by derived payment status. `overdue` matches a due date before the current Asia/Tehran day that is not fully paid, the same rule as the overdue badge.
+         */
+        status?: 'unpaid' | 'partial' | 'paid' | 'overdue';
+        /**
+         * Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the receipt id, so paging never repeats or skips a row.
+         */
+        sort?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc' | 'due_asc';
         /**
          * Filter by category UUID.
          */

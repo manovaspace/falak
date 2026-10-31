@@ -1,0 +1,331 @@
+"use client";
+
+import {
+  AlertTriangleIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  Button,
+  DataValue,
+} from "@manovaspace/ui";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
+import { useOptionalI18n } from "../i18n";
+import {
+  clampPage,
+  hasActiveListQuery,
+  listEmptyVariant,
+  pageSlice,
+  readStoredPageSize,
+  writePageSize,
+} from "./list-state";
+import {
+  type ListError,
+  type ListQuery,
+  type ListStatus,
+  PAGE_SIZES,
+  type PageMode,
+  type PageSize,
+} from "./types";
+
+export interface ListLabels {
+  previous: string;
+  next: string;
+  page: (n: number, of: number) => string;
+  showing: (from: number, to: number, total: number) => string;
+  loadMore: string;
+}
+
+export interface ListEmptyState {
+  none: ReactNode;
+  noMatch: ReactNode;
+  pageEmpty: ReactNode;
+}
+
+interface ListResultsBaseProps<T, TSort extends string> {
+  mode: PageMode;
+  /** e.g. "inventory.items" — also the page-size storage namespace. */
+  storageKey: string;
+  /** Initial size; a stored preference wins over this. */
+  pageSize?: PageSize;
+  /** Server params: page, size, q, filters and the list's own sort union. */
+  query: ListQuery<TSort>;
+  total: number;
+  status: ListStatus;
+  items: readonly T[];
+  onPageChange(page: number): void;
+  onSizeChange(size: PageSize): void;
+  onLoadMore(): void;
+  hasMore: boolean;
+  /**
+   * Rows loaded so far for load-more mode, when the rendered items are groups
+   * rather than rows (one card per operation). Defaults to `items.length`.
+   */
+  loadedCount?: number;
+  emptyState: ListEmptyState;
+  labels: ListLabels;
+  /** Optional structured failure; the default copy is localized. */
+  error?: ListError;
+  /** Optional full replacement for the shared error state. */
+  errorState?: ReactNode;
+}
+
+/**
+ * A list either renders its own rows through `renderItem`, or hands the whole
+ * page to `renderItems` when the rows have a shared container (for example a
+ * table with one header). The union keeps callers from passing both.
+ */
+export type ListResultsProps<T, TSort extends string> = ListResultsBaseProps<
+  T,
+  TSort
+> &
+  (
+    | {
+        renderItem(item: T, index: number): ReactNode;
+        renderItems?: never;
+      }
+    | {
+        renderItems(items: readonly T[]): ReactNode;
+        renderItem?: never;
+      }
+  );
+
+function errorCopy(error: ListError | undefined, isPersian: boolean) {
+  if (!error) {
+    return isPersian
+      ? "بارگذاری فهرست ناموفق بود."
+      : "The list could not be loaded.";
+  }
+  switch (error.kind) {
+    case "offline":
+      return isPersian
+        ? "اتصال اینترنت قطع است. پس از وصل شدن دوباره تلاش کنید."
+        : "You are offline. Try again once the connection is back.";
+    case "timeout":
+      return isPersian
+        ? "سرور به‌موقع پاسخ نداد. دوباره تلاش کنید."
+        : "The server did not respond in time. Try again.";
+    case "permission":
+      return isPersian
+        ? "اجازه‌ی دیدن این فهرست را ندارید."
+        : "You do not have permission to view this list.";
+    case "other":
+      return (
+        error.message ??
+        (isPersian
+          ? "بارگذاری فهرست ناموفق بود."
+          : "The list could not be loaded.")
+      );
+  }
+}
+
+function ErrorPanel({
+  error,
+  isPersian,
+}: {
+  error: ListError | undefined;
+  isPersian: boolean;
+}) {
+  const message = errorCopy(error, isPersian);
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm text-foreground"
+    >
+      <AlertTriangleIcon
+        className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <p>{message}</p>
+    </div>
+  );
+}
+
+export function ListResults<T, TSort extends string>({
+  mode,
+  storageKey,
+  pageSize,
+  query,
+  total,
+  status,
+  items,
+  onPageChange,
+  onSizeChange,
+  onLoadMore,
+  hasMore,
+  loadedCount,
+  renderItem,
+  renderItems,
+  emptyState,
+  labels,
+  error,
+  errorState,
+}: ListResultsProps<T, TSort>) {
+  const i18n = useOptionalI18n();
+  const isPersian = i18n?.locale === "fa";
+  const intlLocale = isPersian ? "fa-IR" : "en-US";
+  const loading = status === "loading";
+  const failed = status === "error";
+  const loaded = loadedCount ?? items.length;
+
+  // Storage is the operator's last explicit choice and beats the caller's
+  // initial size. Run once per storage namespace, not on every query change.
+  // Load-more lists have no size controls, so they never restore one.
+  const restoredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (mode !== "pages") return;
+    if (restoredFor.current === storageKey) return;
+    restoredFor.current = storageKey;
+    const next = readStoredPageSize(storageKey) ?? pageSize ?? query.size;
+    if (next !== query.size) onSizeChange(next);
+  }, [mode, storageKey, pageSize, query.size, onSizeChange]);
+
+  const safePage = clampPage(query.page, total, query.size);
+  const slice = pageSlice(query.page, query.size, total);
+  const variant = listEmptyVariant({
+    total,
+    itemCount: items.length,
+    hasQuery: hasActiveListQuery(query),
+  });
+  const showEmpty =
+    variant !== null && items.length === 0 && !loading && !failed;
+
+  function handleSizeChange(next: PageSize) {
+    if (next === query.size) return;
+    writePageSize(storageKey, next);
+    onSizeChange(next);
+  }
+
+  function handlePageChange(next: number) {
+    const target = clampPage(next, total, query.size);
+    if (target !== safePage) onPageChange(target);
+  }
+
+  return (
+    <section className="space-y-4" aria-busy={loading}>
+      {failed &&
+        (errorState ?? <ErrorPanel error={error} isPersian={isPersian} />)}
+
+      {showEmpty ? emptyState[variant] : null}
+
+      {items.length > 0 ? (
+        renderItems ? (
+          renderItems(items)
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {items.map((item, index) => (
+              <Fragment key={index}>{renderItem?.(item, index)}</Fragment>
+            ))}
+          </div>
+        )
+      ) : null}
+
+      <p
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {status === "ready" && total > 0
+          ? mode === "pages"
+            ? `${labels.page(safePage, slice.lastPage)} ${labels.showing(slice.from, slice.to, total)}`
+            : loaded > 0
+              ? labels.showing(1, Math.min(loaded, total), total)
+              : ""
+          : ""}
+      </p>
+
+      {total > 0 ? (
+        <footer className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+          {mode === "pages" ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {labels.showing(slice.from, slice.to, total)}
+                </p>
+                <fieldset className="flex items-center gap-1 border-0 p-0">
+                  <legend className="sr-only">
+                    {isPersian ? "تعداد در صفحه" : "Rows per page"}
+                  </legend>
+                  {PAGE_SIZES.map((size) => (
+                    <Button
+                      key={size}
+                      type="button"
+                      variant={size === query.size ? "default" : "outline"}
+                      size="sm"
+                      className="min-h-11 min-w-11"
+                      aria-pressed={size === query.size}
+                      disabled={loading}
+                      onClick={() => handleSizeChange(size)}
+                    >
+                      <DataValue value={size} locale={intlLocale} />
+                    </Button>
+                  ))}
+                </fieldset>
+              </div>
+
+              <nav
+                aria-label={isPersian ? "صفحه‌بندی" : "Pagination"}
+                className="flex items-center justify-between gap-2 sm:justify-end"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-11"
+                  aria-label={labels.previous}
+                  title={labels.previous}
+                  disabled={loading || safePage <= 1}
+                  onClick={() => handlePageChange(safePage - 1)}
+                >
+                  <ArrowLeftIcon
+                    className="size-4 rtl:-scale-x-100"
+                    aria-hidden="true"
+                  />
+                </Button>
+                <span
+                  aria-current="page"
+                  className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground tabular-nums"
+                >
+                  {labels.page(safePage, slice.lastPage)}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-11"
+                  aria-label={labels.next}
+                  title={labels.next}
+                  disabled={loading || safePage >= slice.lastPage}
+                  onClick={() => handlePageChange(safePage + 1)}
+                >
+                  <ArrowRightIcon
+                    className="size-4 rtl:-scale-x-100"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </nav>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <span className="text-sm text-muted-foreground tabular-nums">
+                <DataValue value={loaded} locale={intlLocale} />
+                {isPersian ? " از " : " of "}
+                <DataValue value={total} locale={intlLocale} />
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={loading || !hasMore}
+                onClick={onLoadMore}
+              >
+                {labels.loadMore}
+              </Button>
+            </div>
+          )}
+        </footer>
+      ) : null}
+    </section>
+  );
+}
+
+export default ListResults;

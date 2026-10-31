@@ -13,7 +13,11 @@ import {
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
-import { type ActivitySort, useActivityMovements } from "../lib/data/activity";
+import {
+  type ActivitySort,
+  activityListQuery,
+  useActivityMovements,
+} from "../lib/data/activity";
 import type { DateRange } from "../lib/date-filter";
 import {
   activePreset,
@@ -22,6 +26,7 @@ import {
   presetRange,
 } from "../lib/date-presets";
 import { type Locale, useI18n } from "../lib/i18n";
+import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
 import { actionMeta } from "../lib/operations";
 import { rowKeyActivates } from "../lib/row-key-activates";
 import {
@@ -35,9 +40,10 @@ import {
 } from "../lib/store";
 import ActivityFilters from "./ActivityFilters";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar from "./ListToolbar";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
-import { MobileRowsSkeleton, TableRowsSkeleton } from "./loading/Skeletons";
+import { MobileRowsSkeleton } from "./loading/Skeletons";
 import { Badge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -233,6 +239,14 @@ export default function ActivityPage({
     userId: effectiveUserId,
   };
 
+  const listQuery = activityListQuery({
+    filter: effectiveFilter,
+    dateRange,
+    sort,
+    today,
+    query: debouncedSearch,
+  });
+
   const {
     transactions,
     total,
@@ -244,13 +258,11 @@ export default function ActivityPage({
     loadMore,
     retry,
     loadedRows,
-  } = useActivityMovements(
-    { filter: effectiveFilter, dateRange, sort, today, query: debouncedSearch },
-    true,
-  );
+  } = useActivityMovements(listQuery, true);
   const loading = status === "loading";
-  // Filter and sort changes keep the previous rows on screen; the spinner only
-  // appears when a refresh runs long enough to be worth showing.
+  // A same-query refresh keeps the rows on screen; the spinner only appears
+  // when it runs long enough to be worth showing. Filter changes are a new
+  // query, so they start from an empty accumulator instead.
   const refreshing = useDelayedLoading(
     isFetching && !loading && !isFetchingMore,
     300,
@@ -361,15 +373,18 @@ export default function ActivityPage({
     ? null
     : store.users.map((u) => ({ id: u.id, name: localized(u, locale) }));
 
-  // Loading rows are rendered by the table itself so they match its columns.
-  const queryState: EntityListQueryState = {
+  // The shared list owns empty, error and load-more states; the table only
+  // renders the grouped operations it is given.
+  const tableState: EntityListQueryState = {
     isLoading: false,
-    isError: status === "error",
-    isEmpty: !loading && transactions.length === 0,
-    hasActiveFilters: filterChips.length > 0 || search.trim() !== "",
+    isError: false,
+    isEmpty: false,
     loadErrorMessage: t("historyLoadFailed"),
     emptyMessage: t("noActivity"),
-    emptyContent: (
+  };
+
+  const emptyState: ListEmptyState = {
+    none: (
       <span className="flex flex-col items-center gap-3 py-2">
         <span>{t("noActivityToday")}</span>
         <Button variant="outline" size="sm" onClick={showAllTime}>
@@ -377,9 +392,34 @@ export default function ActivityPage({
         </Button>
       </span>
     ),
-    emptyFilteredMessage: t("noOperationsFound"),
-    clearFiltersLabel: t("clearAllFilters"),
-    onClearFilters: handleResetAll,
+    noMatch: (
+      <span className="flex flex-col items-center gap-3 py-2">
+        <span>{t("noOperationsFound")}</span>
+        <span className="flex flex-wrap items-center justify-center gap-2">
+          <Button variant="outline" size="sm" onClick={showAllTime}>
+            {t("showAllTime")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleResetAll}>
+            {t("clearAllFilters")}
+          </Button>
+        </span>
+      </span>
+    ),
+    pageEmpty: <span>{t("noActivity")}</span>,
+  };
+
+  const labels: ListLabels = {
+    previous: locale === "fa" ? "قبلی" : "Previous",
+    next: locale === "fa" ? "بعدی" : "Next",
+    page: (page, of) =>
+      locale === "fa"
+        ? `صفحه ${localizeDigits(String(page))} از ${localizeDigits(String(of))}`
+        : `Page ${page} of ${of}`,
+    showing: (_from, to, total) =>
+      locale === "fa"
+        ? `${localizeDigits(String(to))} از ${localizeDigits(String(total))} ردیف`
+        : `${to} of ${total} rows`,
+    loadMore: locale === "fa" ? "بیشتر" : "Load more",
   };
 
   const tableHeader = (
@@ -406,46 +446,6 @@ export default function ActivityPage({
       </TableRow>
     </TableHeader>
   );
-
-  const mobileList = (
-    <div className="divide-y divide-border">
-      {transactions.map((tx) => (
-        <ActivityRow
-          key={tx.id}
-          transaction={tx}
-          store={store}
-          detailed
-          onOpen={() => onOpenTransaction(tx.id)}
-        />
-      ))}
-    </div>
-  );
-
-  const footer =
-    status === "error" ? (
-      <div className="pt-2">
-        <Button variant="outline" onClick={retry}>
-          {t("retry")}
-        </Button>
-      </div>
-    ) : hasMore ? (
-      <div className="flex flex-col items-center gap-2 pt-2">
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {t("movementsShownRows")
-            .replace("{shown}", formatNumber(loadedRows, locale))
-            .replace("{total}", formatNumber(total, locale))}
-        </span>
-        <Button
-          variant="outline"
-          disabled={isFetchingMore}
-          aria-busy={isFetchingMore || undefined}
-          onClick={loadMore}
-        >
-          {isFetchingMore && <LoadingSpinner size="sm" className="me-2" />}
-          {t("showMore")}
-        </Button>
-      </div>
-    ) : null;
 
   return (
     // Pulls the toolbar up into the shell's top padding; the header already shows the title.
@@ -496,59 +496,102 @@ export default function ActivityPage({
             }}
           />
         }
-        footer={footer}
       >
-        <EntityDataTable
-          colSpan={6}
-          state={queryState}
-          header={tableHeader}
-          mobile={loading ? <MobileRowsSkeleton /> : mobileList}
-        >
-          {loading ? (
-            <TableRowsSkeleton
-              widths={["w-28", "w-20", "w-3/5", "w-2/5", "w-24", "w-12"]}
-            />
-          ) : null}
-          {transactions.map((tx) => {
-            const operator = store.users.find((u) => u.id === tx.userId);
-            return (
-              <TableRow
-                key={tx.id}
-                tabIndex={0}
-                role="button"
-                aria-label={`${t(tx.type)}, ${formatDate(tx.createdAt, locale)}${
-                  operator ? `, ${localized(operator, locale)}` : ""
-                }`}
-                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
-                onClick={() => onOpenTransaction(tx.id)}
-                onKeyDown={(event) => {
-                  if (!rowKeyActivates(event)) return;
-                  event.preventDefault();
-                  onOpenTransaction(tx.id);
-                }}
-              >
-                <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                  {formatDate(tx.createdAt, locale)}
-                </TableCell>
-                <TableCell className="py-3 px-4">
-                  <Badge tone={actionToneMap[tx.type]}>{t(tx.type)}</Badge>
-                </TableCell>
-                <TableCell className="py-3 px-4 text-xs font-medium">
-                  <ActivityItemSummary transaction={tx} store={store} />
-                </TableCell>
-                <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                  <TransactionMovementSummary transaction={tx} store={store} />
-                </TableCell>
-                <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                  {operator ? localized(operator, locale) : "—"}
-                </TableCell>
-                <TableCell className="py-3 px-4 text-end whitespace-nowrap">
-                  {tx.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </EntityDataTable>
+        {loading && transactions.length === 0 ? (
+          <EntityDataTable
+            colSpan={6}
+            state={{ ...tableState, isLoading: true }}
+            header={tableHeader}
+            mobile={<MobileRowsSkeleton />}
+          >
+            {null}
+          </EntityDataTable>
+        ) : null}
+
+        <ListResults<Transaction, ActivitySort>
+          mode="load-more"
+          storageKey="activity.ledger"
+          pageSize={listQuery.size}
+          query={listQuery}
+          total={total}
+          status={status}
+          items={transactions}
+          loadedCount={loadedRows}
+          onPageChange={() => undefined}
+          onSizeChange={() => undefined}
+          onLoadMore={loadMore}
+          hasMore={hasMore}
+          emptyState={emptyState}
+          labels={labels}
+          errorState={
+            <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
+          }
+          renderItems={(items) => (
+            <EntityDataTable
+              colSpan={6}
+              state={tableState}
+              header={tableHeader}
+              mobile={
+                <div className="divide-y divide-border">
+                  {items.map((tx) => (
+                    <ActivityRow
+                      key={tx.id}
+                      transaction={tx}
+                      store={store}
+                      detailed
+                      onOpen={() => onOpenTransaction(tx.id)}
+                    />
+                  ))}
+                </div>
+              }
+            >
+              {items.map((tx) => {
+                const operator = store.users.find((u) => u.id === tx.userId);
+                return (
+                  <TableRow
+                    key={tx.id}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${t(tx.type)}, ${formatDate(tx.createdAt, locale)}${
+                      operator ? `, ${localized(operator, locale)}` : ""
+                    }`}
+                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                    onClick={() => onOpenTransaction(tx.id)}
+                    onKeyDown={(event) => {
+                      if (!rowKeyActivates(event)) return;
+                      event.preventDefault();
+                      onOpenTransaction(tx.id);
+                    }}
+                  >
+                    <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                      {formatDate(tx.createdAt, locale)}
+                    </TableCell>
+                    <TableCell className="py-3 px-4">
+                      <Badge tone={actionToneMap[tx.type]}>{t(tx.type)}</Badge>
+                    </TableCell>
+                    <TableCell className="py-3 px-4 text-xs font-medium">
+                      <ActivityItemSummary transaction={tx} store={store} />
+                    </TableCell>
+                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                      <TransactionMovementSummary
+                        transaction={tx}
+                        store={store}
+                      />
+                    </TableCell>
+                    <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                      {operator ? localized(operator, locale) : "—"}
+                    </TableCell>
+                    <TableCell className="py-3 px-4 text-end whitespace-nowrap">
+                      {tx.flagged && (
+                        <Badge tone="warning">{t("flagged")}</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </EntityDataTable>
+          )}
+        />
       </EntityBrowser>
     </div>
   );

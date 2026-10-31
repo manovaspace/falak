@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { pageSlice } from "../lib/list";
 
 const createTestStore = () => ({
   categories: [
@@ -28,48 +29,126 @@ const createTestStore = () => ({
   })),
 });
 
-describe("InventoryPage adaptive search and discrete pagination", () => {
+describe("InventoryPage server list", () => {
   const componentPath = path.resolve(__dirname, "./InventoryPage.tsx");
   const content = fs.readFileSync(componentPath, "utf-8");
 
-  it("imports and renders EntityPagination in EntityBrowser footer", () => {
+  it("renders the shared ListResults contract in pages mode", () => {
     assert.ok(
-      content.includes("EntityPagination"),
-      "InventoryPage must import EntityPagination",
+      content.includes("<ListResults"),
+      "InventoryPage must use ListResults for both tabs",
     );
     assert.ok(
-      content.includes("totalPages > 1"),
-      "InventoryPage footer must render when totalPages > 1",
+      content.includes('mode="pages"'),
+      "InventoryPage must use discrete pages, not load-more",
     );
     assert.ok(
-      content.includes('tab === "items" && totalPages > 1') ||
-        content.includes("totalPages > 1 ?"),
-      "InventoryPage must condition EntityPagination on totalPages > 1",
+      content.includes('storageKey="inventory.items"') &&
+        content.includes('storageKey="inventory.locations"'),
+      "Each tab must keep its own persisted page size",
     );
     assert.ok(
-      content.includes('locale === "fa" ? "قبلی" : "Previous"'),
-      "InventoryPage must provide bilingual prevLabel",
-    );
-    assert.ok(
-      content.includes('locale === "fa" ? "بعدی" : "Next"'),
-      "InventoryPage must provide bilingual nextLabel",
-    );
-    assert.ok(
-      content.includes("pageOf="),
-      "InventoryPage must provide pageOf formatter callback",
+      !content.includes("EntityPagination") &&
+        !content.includes("paginatedItems") &&
+        !content.includes("pageSize = 15"),
+      "The old 15-row client-side paging must be gone",
     );
   });
 
-  it("paginates items list with pageSize: 15 and uses paginatedItems", () => {
+  it("asks the server for q, page and page_size", () => {
     assert.ok(
-      content.includes("pageSize = 15") ||
-        content.includes("pageSize: 15") ||
-        content.includes("/ 15"),
-      "InventoryPage must paginate with pageSize 15",
+      content.includes("useInventoryItemsPage") &&
+        content.includes("useInventoryLocationsPage"),
+      "Both tabs must read a server page",
     );
     assert.ok(
-      content.includes("paginatedItems"),
-      "InventoryPage must use paginatedItems for rendering items",
+      !content.includes("matchingQueryItems") &&
+        !content.includes("safePage = Math.min"),
+      "Filtering and slicing must not happen over a fetched dump",
+    );
+  });
+
+  it("takes the header count from the server total, never the loaded rows", () => {
+    assert.ok(
+      content.includes("total={itemsPage.total}") &&
+        content.includes("total={locationsPage.total}"),
+      "ListResults must receive the API total",
+    );
+    assert.ok(
+      content.includes("formatNumber(itemsPage.total, locale)") &&
+        content.includes("formatNumber(locationsPage.total, locale)"),
+      "The count line and result meta must use the API total",
+    );
+    assert.ok(
+      !content.includes("formatNumber(items.length, locale)"),
+      "The header must not count the rendered page",
+    );
+  });
+
+  it("keeps the empty, page-empty and error states on ListResults", () => {
+    assert.ok(
+      content.includes("pageEmpty:") &&
+        content.includes('t("noItemsOnPage")') &&
+        content.includes('t("noLocationsOnPage")'),
+      "A page emptied by a shrinking total needs its own state",
+    );
+    assert.ok(
+      content.includes("<InlineLoadError") && content.includes("onRetry"),
+      "A failed page load must keep the retry action",
+    );
+  });
+
+  it("clamps the URL page when the server total shrinks", () => {
+    assert.ok(
+      content.includes("clampPage(list.page, activeTotal, list.size)"),
+      "The page must move back inside the new last page",
+    );
+  });
+
+  it("wires location search and sort to the server instead of a note", () => {
+    assert.ok(
+      !content.includes('disabled: tab === "locations"') &&
+        !content.includes('t("locationsSearchUnavailable")'),
+      "The locations endpoint accepts q and sort, so the field must stay enabled",
+    );
+    assert.ok(
+      content.includes('placeholder: t("searchLocations")') &&
+        content.includes('value: "items_desc"') &&
+        content.includes('value: "items_asc"'),
+      "Locations must offer the API sort keys",
+    );
+  });
+
+  it("sends the item status and sort instead of filtering loaded rows", () => {
+    assert.ok(
+      !content.includes("matchesInventoryFilter") &&
+        !content.includes("sortInventoryItems") &&
+        !content.includes("visibleItems"),
+      "Status filtering and sorting must happen on the server",
+    );
+    assert.ok(
+      content.includes('value: "stock_desc"') &&
+        content.includes('value: "stock_asc"'),
+      "Item sort chips must use the generated stock sort keys",
+    );
+    assert.ok(
+      content.includes("const filterCounts = itemsPage.statusCounts"),
+      "Chip counts must come from status_counts, not the loaded page",
+    );
+  });
+
+  it("keeps the row view, focus return, stock columns and add dialog", () => {
+    assert.ok(
+      content.includes("returnFocusId") && content.includes("data-row-id"),
+      "Back from a row must restore focus to it",
+    );
+    assert.ok(
+      content.includes("stockVisible &&"),
+      "Stock and status columns must hide without balance permission",
+    );
+    assert.ok(
+      content.includes("CatalogEntryDialog"),
+      "The add-item dialog stays on the items tab",
     );
   });
 
@@ -101,22 +180,15 @@ describe("InventoryPage adaptive search and discrete pagination", () => {
     );
   });
 
-  it("calculates items pagination correctly with pageSize: 15", () => {
+  it("pages 20 rows at a time over a 23-item store", () => {
     const store = createTestStore();
-    const pageSize = 15;
-    const totalItems = store.items.length; // 23
-    assert.ok(
-      totalItems > 15,
-      "Store items must exceed 15 for multi-page test",
-    );
+    const total = store.items.length;
+    const size = 20;
 
-    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    assert.equal(totalPages, 2, "23 items with pageSize 15 must yield 2 pages");
+    const first = pageSlice(1, size, total);
+    assert.deepEqual(first, { from: 1, to: 20, lastPage: 2 });
 
-    const page1 = store.items.slice(0, pageSize);
-    assert.equal(page1.length, 15, "Page 1 must contain 15 items");
-
-    const page2 = store.items.slice(pageSize, pageSize * 2);
-    assert.equal(page2.length, 8, "Page 2 must contain remaining 8 items");
+    const second = pageSlice(2, size, total);
+    assert.deepEqual(second, { from: 21, to: 23, lastPage: 2 });
   });
 });

@@ -254,6 +254,8 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/LocationSort"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -317,6 +319,8 @@ paths:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/ItemSort"
+        - $ref: "#/components/parameters/ItemStatus"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -636,6 +640,21 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/Search"
+        - name: status
+          in: query
+          description: >-
+            Filter by derived payment status. `overdue` matches a due date before the current
+            Asia/Tehran day that is not fully paid, the same rule as the overdue badge.
+          schema: { type: string, enum: [unpaid, partial, paid, overdue] }
+        - name: sort
+          in: query
+          description: >-
+            Result order; defaults to newest. Time sorts keep search relevance first. Every
+            order ends with the receipt id, so paging never repeats or skips a row.
+          schema:
+            type: string
+            enum: [newest, oldest, amount_desc, amount_asc, remaining_desc, due_asc]
+            default: newest
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -894,6 +913,31 @@ components:
       in: query
       description: Case-insensitive literal substring search, up to 200 characters.
       schema: { type: string, maxLength: 200 }
+    ItemSort:
+      name: sort
+      in: query
+      description: >-
+        Catalog order: name_asc or name_desc by normalised name, stock_desc or
+        stock_asc by the item's total across active locations. Every order falls
+        back to the item id so paging is deterministic.
+      schema: { type: string, enum: [name_asc, name_desc, stock_desc, stock_asc] }
+    ItemStatus:
+      name: status
+      in: query
+      description: >-
+        Item-level stock filter: out when the total across active locations is at or
+        below zero, low when it is positive and at or below the item's own
+        min_threshold. Per-location item_location_settings overrides apply only to
+        the balances endpoint. "all" and an absent value return every item.
+      schema: { type: string, enum: [all, low, out] }
+    LocationSort:
+      name: sort
+      in: query
+      description: >-
+        Location order: name_asc or name_desc by normalised name, items_desc or
+        items_asc by the number of distinct items with non-zero stock there. Every
+        order falls back to the location id.
+      schema: { type: string, enum: [name_asc, name_desc, items_desc, items_asc] }
     IsActive:
       name: is_active
       in: query
@@ -1006,9 +1050,21 @@ components:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }
         - type: object
-          required: [items]
+          required: [items, status_counts]
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+            status_counts: { $ref: "#/components/schemas/ItemStatusCounts" }
+    ItemStatusCounts:
+      type: object
+      required: [all, low, out]
+      description: >-
+        Chip totals for the current search and category filters. They ignore the
+        status filter and the page bounds, so a selected chip does not change the
+        other numbers.
+      properties:
+        all: { type: integer, minimum: 0 }
+        low: { type: integer, minimum: 0 }
+        out: { type: integer, minimum: 0 }
     ItemLocationSettingsPage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }

@@ -20,15 +20,16 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  toast,
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import Icon from "../../../components/Icon";
 import {
   localeTag,
   useCanManagePeople,
   usePeople,
 } from "../../../components/people/people-provider";
+import { useSavedNotice } from "../../../components/people/saved-notice";
 import { useI18n } from "../../../lib/i18n";
 
 export default function PeoplePage() {
@@ -36,6 +37,7 @@ export default function PeoplePage() {
   const { state, ready, period, setPeriod, evaluationFor, addEmployee } =
     usePeople();
   const { locale, t } = useI18n();
+  const saved = useSavedNotice();
   const [name, setName] = useState("");
   const [position, setPosition] = useState("");
   const [level, setLevel] = useState("1");
@@ -88,7 +90,7 @@ export default function PeoplePage() {
     event.preventDefault();
     if (!name.trim() || !ready || !state) return;
     addEmployee({ name: name.trim(), position, level: Number(level) || 1 });
-    toast({ title: t("peopleSaved"), variant: "success" });
+    saved.show(t("peopleSaved"));
     setName("");
     setPosition("");
     setLevel("1");
@@ -273,7 +275,10 @@ export default function PeoplePage() {
                   <Input
                     id="employee-name"
                     value={name}
-                    onChange={(event) => setName(event.target.value)}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      saved.clear();
+                    }}
                     required
                   />
                 </div>
@@ -284,7 +289,10 @@ export default function PeoplePage() {
                   <Input
                     id="employee-position"
                     value={position}
-                    onChange={(event) => setPosition(event.target.value)}
+                    onChange={(event) => {
+                      setPosition(event.target.value);
+                      saved.clear();
+                    }}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -295,7 +303,10 @@ export default function PeoplePage() {
                     min="1"
                     value={level}
                     locale={localeTag(locale)}
-                    onValueChange={setLevel}
+                    onValueChange={(next) => {
+                      setLevel(next);
+                      saved.clear();
+                    }}
                   />
                 </div>
                 <Button
@@ -305,6 +316,18 @@ export default function PeoplePage() {
                   {t("peopleAddEmployee")}
                 </Button>
               </form>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-3 min-h-5 text-xs font-medium text-success-ink"
+              >
+                {saved.notice ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="check" className="size-4" />
+                    {saved.notice.message}
+                  </span>
+                ) : null}
+              </p>
             </CardContent>
           </Card>
         </EntityBrowser>

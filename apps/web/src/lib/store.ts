@@ -2,7 +2,7 @@ import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrentUser, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
-import { useReceiptActions, useReceiptsData } from "./data/receipts";
+import { useReceiptActions } from "./data/receipts";
 import { createLocalSeed, LOCAL_SEED_VERSION } from "./local-seed";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
@@ -165,7 +165,6 @@ export type Store = {
   locations: NamedEntity[];
   reasons: NamedEntity[];
   balances: Record<string, number>;
-  receipts: Receipt[];
 };
 
 export type CatalogEntry =
@@ -216,9 +215,6 @@ export function useStore() {
   const permissions = usePermissions();
   const inventory = useInventoryData(Boolean(account), permissions);
   const actions = useInventoryActions(inventory.apiItems);
-  const receiptsData = useReceiptsData(
-    Boolean(account) && permissions.has("receipts.read"),
-  );
   const receiptActions = useReceiptActions();
   const { data } = inventory;
 
@@ -229,7 +225,6 @@ export function useStore() {
   const store = useMemo<Store>(
     () => ({
       users: [...local.users, ...data.operators(local.users)],
-      receipts: receiptsData.receipts,
       balancesVisible: inventory.canReadBalances,
       canManageCatalog: permissions.has("inventory.catalog.manage"),
       items: data.items,
@@ -238,13 +233,7 @@ export function useStore() {
       reasons: data.reasons,
       balances: data.balances,
     }),
-    [
-      local,
-      data,
-      receiptsData.receipts,
-      inventory.canReadBalances,
-      permissions,
-    ],
+    [local, data, inventory.canReadBalances, permissions],
   );
 
   const update = useCallback((updater: (current: LocalStore) => LocalStore) => {
@@ -270,7 +259,6 @@ export function useStore() {
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,
     setCatalogEntryActive: actions.setActive,
-    receiptsStatus: receiptsData.status,
     createReceipt: receiptActions.createReceipt,
     recordPayment: receiptActions.recordPayment,
     voidPayment: receiptActions.voidPayment,

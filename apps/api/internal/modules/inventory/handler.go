@@ -88,7 +88,15 @@ func (h *Handler) GetLocations(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocations(c.UserContext(), page, LocationFilters{IsActive: active})
+	q, err := querySearch(c)
+	if err != nil {
+		return err
+	}
+	sort, err := queryLocationSort(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetLocations(c.UserContext(), page, LocationFilters{IsActive: active, Q: q, Sort: sort})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -111,7 +119,15 @@ func (h *Handler) GetItems(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetItems(c.UserContext(), page, ItemFilters{Q: q, CategoryID: categoryID, IsActive: active})
+	status, err := queryItemStatus(c)
+	if err != nil {
+		return err
+	}
+	sort, err := queryItemSort(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetItems(c.UserContext(), page, ItemFilters{Q: q, CategoryID: categoryID, IsActive: active, Status: status, Sort: sort})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -468,6 +484,38 @@ func querySearch(c *fiber.Ctx) (string, error) {
 		return "", fiber.NewError(400, "q must be at most 200 characters")
 	}
 	return value, nil
+}
+
+// queryItemSort reads the catalog order. Unknown values are rejected rather
+// than silently falling back, so a client typo never shows a different order
+// than it asked for.
+func queryItemSort(c *fiber.Ctx) (string, error) {
+	switch value := strings.TrimSpace(c.Query("sort")); value {
+	case "", "name_asc", "name_desc", "stock_desc", "stock_asc":
+		return value, nil
+	default:
+		return "", fiber.NewError(400, "sort must be name_asc, name_desc, stock_desc, or stock_asc")
+	}
+}
+
+// queryItemStatus reads the item-level stock filter. "all" and an absent value
+// both keep every item.
+func queryItemStatus(c *fiber.Ctx) (string, error) {
+	switch value := strings.TrimSpace(c.Query("status")); value {
+	case "", "all", "low", "out":
+		return value, nil
+	default:
+		return "", fiber.NewError(400, "status must be all, low, or out")
+	}
+}
+
+func queryLocationSort(c *fiber.Ctx) (string, error) {
+	switch value := strings.TrimSpace(c.Query("sort")); value {
+	case "", "name_asc", "name_desc", "items_desc", "items_asc":
+		return value, nil
+	default:
+		return "", fiber.NewError(400, "sort must be name_asc, name_desc, items_desc, or items_asc")
+	}
 }
 
 func queryTime(c *fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {

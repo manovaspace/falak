@@ -24,13 +24,28 @@ An empty page returns `items: []` with the full filtered total.
 
 Filters reflect the catalog active-state controls, item/category browser,
 per-location threshold editor, balance search, and audit type/item/actor/date
-controls. Categories and locations accept `is_active`; items accept `q`,
-`category_id`, and `is_active`; item-location settings accept `item_id` and
-`location_id`; balances accept `q`, `item_id`, and `location_id`; movements
-accept `q`, `item_id`, `movement_type`, `from`, and `to`. UUIDs, booleans, movement
-types, and dates are validated before list SQL. Search is a case-insensitive
-literal substring (maximum 200 bytes), including both stored languages. Movement
-search also matches the recorded operator name/subject.
+controls. Categories accept `is_active`; locations accept `is_active`, `q`, and
+`sort`; items accept `q`, `category_id`, `is_active`, `status`, and `sort`;
+item-location settings accept `item_id` and `location_id`; balances accept `q`,
+`item_id`, and `location_id`; movements accept `q`, `item_id`, `movement_type`,
+`from`, and `to`. UUIDs, booleans, sort values, status values, movement types,
+and dates are validated before list SQL; an unknown `sort` or `status` is a 400.
+Search is a case-insensitive `fryto_norm` substring (maximum 200 bytes),
+including both stored languages and their Arabic/Persian letter and digit
+forms. Movement search also matches the recorded operator name/subject.
+
+`GET /items` sorts by `name_asc`, `name_desc`, `stock_desc`, or `stock_asc`,
+where stock is the item's total across active locations, and filters by
+item-level `status`: `out` when the total is at or below zero, `low` when it is
+positive and at or below the item's own `min_threshold`, matching the previous
+inventory screen. Per-location `item_location_settings` overrides apply only to
+the balances endpoint and never inflate the item-level threshold. The response
+adds `status_counts` (`all`, `low`, `out`) for the
+current search and category filters; it ignores the status filter and page
+bounds so the filter chips keep stable numbers. `GET /locations` sorts by
+`name_asc`, `name_desc`, `items_desc`, or `items_asc`, where items counts the
+distinct items with a non-zero stock balance at the location. Every new sort
+ends with the row id so paging is deterministic.
 
 Movement `from` is inclusive and `to` is exclusive for RFC3339 instants.
 `YYYY-MM-DD` bounds use Asia/Tehran; a `to` date includes the entire business

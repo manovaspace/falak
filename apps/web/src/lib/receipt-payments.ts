@@ -1,5 +1,4 @@
 import type { Locale } from "./i18n";
-import type { Receipt, ReceiptStatus } from "./store";
 
 /**
  * Paid share of the receipt amount as a whole percent (0–100).
@@ -8,25 +7,6 @@ import type { Receipt, ReceiptStatus } from "./store";
 export function progressPercent(paid: number, total: number): number {
   if (total <= 0) return 0;
   return Math.min(100, Math.max(0, Math.round((paid / total) * 100)));
-}
-
-/** List filter value for the receipt status chips, including the overdue bucket. */
-export type ReceiptFilterStatus = ReceiptStatus | "overdue" | "all";
-
-/**
- * A receipt belongs to one bucket: overdue takes precedence over the payment
- * status, so an overdue partial receipt is found under overdue only.
- */
-export function receiptStatusBucket(receipt: Receipt): ReceiptFilterStatus {
-  return receipt.isOverdue ? "overdue" : receipt.status;
-}
-
-/** True when the receipt belongs to the status chip; `all` always matches. */
-export function matchesStatus(
-  receipt: Receipt,
-  filter: ReceiptFilterStatus,
-): boolean {
-  return filter === "all" || receiptStatusBucket(receipt) === filter;
 }
 
 const dateFormatOptions = {

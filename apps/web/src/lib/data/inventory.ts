@@ -3,6 +3,7 @@
 import type {
   Item as ApiItem,
   InventoryBalance,
+  ItemStatusCounts,
   MovementBatchInput,
   MovementOperator,
 } from "@fryto/ops-core/api/generated";
@@ -14,6 +15,12 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { opsApi } from "../api";
+import {
+  type InventoryListState,
+  inventoryItemsQuery,
+  inventoryLocationsQuery,
+  inventoryStatusCounts,
+} from "../inventory-list";
 import { transactionToBatch } from "../movements/batch";
 import type {
   CatalogEntry,
@@ -181,7 +188,6 @@ export function useInventoryData(
 
 /** Whether the balances a screen needs are known, absent, or still loading. */
 export type SourceBalancesStatus = "ready" | "loading" | "unavailable";
-
 /**
  * Balances for one location. Roles without inventory.balance.read may read the
  * location a movement leaves from, which is the only stock their flow needs;
@@ -218,6 +224,88 @@ export function useSourceBalances(locationId: string, enabled: boolean) {
   );
 
   return { balances, status };
+}
+
+export type InventoryPageStatus = "loading" | "ready" | "error";
+
+export interface InventoryPageResult<T> {
+  items: T[];
+  /** Matching rows on the server across every page, not the loaded slice. */
+  total: number;
+  status: InventoryPageStatus;
+  isFetching: boolean;
+  retry(): void;
+}
+
+export interface InventoryItemsPageResult extends InventoryPageResult<Item> {
+  /**
+   * Server chip totals for the current search and category filters. They
+   * ignore the status filter and page bounds, so they never collapse to the
+   * loaded rows.
+   */
+  statusCounts: ItemStatusCounts;
+}
+
+function pageStatus(isError: boolean, hasData: boolean): InventoryPageStatus {
+  if (isError) return "error";
+  return hasData ? "ready" : "loading";
+}
+
+/**
+ * One server page of the item catalog. Search, status, sort and paging happen
+ * in SQL so the count stays true past the first page; balances are joined by
+ * the screen for these rows only, never fetched as a dump here.
+ */
+export function useInventoryItemsPage(
+  state: InventoryListState,
+  enabled: boolean,
+): InventoryItemsPageResult {
+  const params = inventoryItemsQuery(state);
+  const result = useQuery({
+    queryKey: [...inventoryKeys.items, "page", params],
+    queryFn: () => opsApi.listItems(params),
+    enabled,
+    placeholderData: (previous) => previous,
+  });
+  const items = useMemo(
+    () => ((result.data?.items ?? []) as ApiItem[]).map(itemToUi),
+    [result.data],
+  );
+
+  return {
+    items,
+    total: result.data?.total ?? 0,
+    statusCounts: inventoryStatusCounts(result.data),
+    status: pageStatus(result.isError, Boolean(result.data)),
+    isFetching: result.isFetching,
+    retry: () => void result.refetch(),
+  };
+}
+
+/** One server page of locations, searched and ordered by the API. */
+export function useInventoryLocationsPage(
+  state: InventoryListState,
+  enabled: boolean,
+): InventoryPageResult<NamedEntity> {
+  const params = inventoryLocationsQuery(state);
+  const result = useQuery({
+    queryKey: [...inventoryKeys.locations, "page", params],
+    queryFn: () => opsApi.listLocations(params),
+    enabled,
+    placeholderData: (previous) => previous,
+  });
+  const items = useMemo(
+    () => (result.data?.items ?? []).map(locationToUi),
+    [result.data],
+  );
+
+  return {
+    items,
+    total: result.data?.total ?? 0,
+    status: pageStatus(result.isError, Boolean(result.data)),
+    isFetching: result.isFetching,
+    retry: () => void result.refetch(),
+  };
 }
 
 /** Writes that change inventory; each refreshes the read model on success. */

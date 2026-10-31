@@ -54,10 +54,15 @@ func OpenPostgres(t testing.TB) *sql.DB {
 		_ = baseDB.Close()
 		t.Fatalf("lock shared extension setup: %v", err)
 	}
-	if _, err := extensionTx.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS ltree WITH SCHEMA public`); err != nil {
-		_ = extensionTx.Rollback()
-		_ = baseDB.Close()
-		t.Fatalf("install ltree in public schema for isolated test schemas: %v", err)
+	// Extensions are database-wide, so install them once in public before the
+	// isolated schema exists. Searches keep public in search_path for the
+	// functions and operator classes even though the tables live in the schema.
+	for _, extension := range []string{"ltree", "pg_trgm"} {
+		if _, err := extensionTx.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS `+extension+` WITH SCHEMA public`); err != nil {
+			_ = extensionTx.Rollback()
+			_ = baseDB.Close()
+			t.Fatalf("install %s in public schema for isolated test schemas: %v", extension, err)
+		}
 	}
 	if err := extensionTx.Commit(); err != nil {
 		_ = baseDB.Close()

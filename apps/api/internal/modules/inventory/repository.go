@@ -19,11 +19,40 @@ func NewStoreFromDB(db *sql.DB) *Store { return &Store{db: db} }
 
 // Each collection has its own supported filter fields.
 type CategoryFilters struct{ IsActive *bool }
-type LocationFilters struct{ IsActive *bool }
+type LocationFilters struct {
+	IsActive *bool
+	Q        string
+	// Sort is name_asc, name_desc, items_desc, or items_asc. Empty keeps the
+	// tree order.
+	Sort string
+}
 type ItemFilters struct {
 	Q          string
 	CategoryID *uuid.UUID
 	IsActive   *bool
+	// Status filters on the item-level stock classification: out is a total at
+	// or below zero, low is a positive total at or below the item's own
+	// minimum. Empty or "all" keeps every item.
+	Status string
+	// Sort is name_asc, name_desc, stock_desc, or stock_asc. Empty keeps the
+	// catalog order the endpoint has always used.
+	Sort string
+}
+
+// ItemStatusCounts are the chip totals for the current search and category.
+// They never depend on the status filter itself, so the chips stay stable
+// while one chip is selected.
+type ItemStatusCounts struct {
+	All int `json:"all"`
+	Low int `json:"low"`
+	Out int `json:"out"`
+}
+
+// ItemPage is the item list response. StatusCounts counts the whole filtered
+// catalog, not just the returned page.
+type ItemPage struct {
+	pagination.Result[models.Item]
+	StatusCounts ItemStatusCounts `json:"status_counts"`
 }
 type LocationSettingsFilters struct {
 	ItemID     *uuid.UUID
@@ -133,6 +162,19 @@ const inventoryBalancesCTE = `WITH balances AS (
 const criticalStockPredicate = `current_stock <= min_threshold`
 const approachingStockPredicate = `current_stock > min_threshold AND warn_threshold IS NOT NULL AND current_stock <= warn_threshold`
 
+// itemSearchRank orders the item browser: a prefix hit beats a substring hit,
+// which beats a fuzzy trigram hit. Non-item (category) matches fall to the last
+// rank. The search predicate keeps the same term in $1.
+const itemSearchRank = `CASE
+  WHEN fryto_norm(i.name_fa) LIKE fryto_norm($1) || '%'
+    OR fryto_norm(i.name_en) LIKE fryto_norm($1) || '%'
+    OR fryto_norm(i.sku) LIKE fryto_norm($1) || '%' THEN 0
+  WHEN fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%'
+    OR fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%'
+    OR fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' THEN 1
+  ELSE 2
+END`
+
 // pageRows shares the fixed FROM/WHERE clause between count and row queries.
 // SQL fragments come only from module constants; request values are bound args.
 func (s *Store) pageRows(ctx context.Context, page pagination.Params, selection, source, order string, args ...any) (*sql.Rows, int, error) {
@@ -146,11 +188,15 @@ func (s *Store) pageRows(ctx context.Context, page pagination.Params, selection,
 	return rows, total, err
 }
 
+func escapeSearch(q string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q)
+}
+
 func searchPattern(q string) string {
 	if q == "" {
 		return ""
 	}
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
+	return "%" + escapeSearch(q) + "%"
 }
 
 func (s *Store) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
@@ -173,12 +219,48 @@ func (s *Store) GetCategories(ctx context.Context, page pagination.Params, filte
 	return pagination.Result[models.Category]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
 }
 
+// locationStockedItems counts the distinct items whose ledger balance in the
+// location is non-zero, so an item that nets to zero no longer counts as stock.
+const locationStockedItems = ` LEFT JOIN (
+	SELECT location_id, COUNT(*) AS item_count
+	FROM (
+		SELECT sm.location_id, sm.item_id FROM stock_movements sm
+		GROUP BY sm.location_id, sm.item_id HAVING SUM(sm.quantity) <> 0
+	) stocked
+	GROUP BY location_id
+) li ON li.location_id=l.id`
+
+const locationListSource = ` FROM locations l` + locationStockedItems + `
+	WHERE ($1::boolean IS NULL OR l.is_active=$1)
+	  AND ($2::text = '' OR
+	    fryto_norm(l.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
+	    fryto_norm(l.name_en) LIKE '%' || fryto_norm($2) || '%' OR
+	    fryto_norm(l.code) LIKE '%' || fryto_norm($2) || '%')`
+
+const locationListSelection = `
+	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
+	       l.is_active, l.is_facility, l.zone_slug, l.class_slug,
+	       l.storage_capability, nlevel(l.path)-1, l.created_at, l.updated_at`
+
+// locationOrder maps the accepted sort values; anything else keeps the tree
+// order. Every branch ends with l.id so a page never repeats or skips a row.
+func locationOrder(filter LocationFilters) string {
+	switch filter.Sort {
+	case "name_asc":
+		return ` ORDER BY fryto_norm(l.name_fa), l.id`
+	case "name_desc":
+		return ` ORDER BY fryto_norm(l.name_fa) DESC, l.id DESC`
+	case "items_desc":
+		return ` ORDER BY COALESCE(li.item_count, 0) DESC, l.id DESC`
+	case "items_asc":
+		return ` ORDER BY COALESCE(li.item_count, 0) ASC, l.id ASC`
+	default:
+		return ` ORDER BY l.path, l.id`
+	}
+}
+
 func (s *Store) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
-	const source = ` FROM locations WHERE ($1::boolean IS NULL OR is_active=$1)`
-	rows, total, err := s.pageRows(ctx, page, `
-		SELECT id, parent_id, code, name_fa, name_en, type, path::text, is_active,
-		       is_facility, zone_slug, class_slug, storage_capability, nlevel(path)-1,
-		       created_at, updated_at`, source, ` ORDER BY path, id`, filter.IsActive)
+	rows, total, err := s.pageRows(ctx, page, locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q))
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
@@ -194,27 +276,112 @@ func (s *Store) GetLocations(ctx context.Context, page pagination.Params, filter
 	return pagination.Result[models.Location]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
 }
 
-func (s *Store) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (pagination.Result[models.Item], error) {
-	const source = ` FROM items i JOIN categories c ON c.id=i.category_id
-		WHERE ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR c.name_fa ILIKE $1 OR c.name_en ILIKE $1)
-		AND ($2::uuid IS NULL OR i.category_id=$2) AND ($3::boolean IS NULL OR i.is_active=$3)`
-	rows, total, err := s.pageRows(ctx, page, `
-		SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
-		       i.min_threshold, i.warn_threshold, i.target_stock, i.storage_requirement,
-		       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`, source, ` ORDER BY i.sku, i.id`, searchPattern(filter.Q), filter.CategoryID, filter.IsActive)
+// itemStockJoin totals an item's ledger quantity across active locations, the
+// same sum the balances endpoint reports for each location.
+const itemStockJoin = ` LEFT JOIN (
+	SELECT sm.item_id, SUM(sm.quantity)::float8 AS total_stock
+	FROM stock_movements sm JOIN locations l ON l.id=sm.location_id AND l.is_active
+	GROUP BY sm.item_id
+) s ON s.item_id=i.id`
+
+// Item-level status compares the catalog total with the item's own minimum,
+// which is the rule the inventory screen used before lists moved to the API.
+// item_location_settings overrides stay in the per-location balances endpoint
+// and never inflate the item-level bar.
+const itemTotalStock = `COALESCE(s.total_stock, 0)`
+const itemMinThreshold = `i.min_threshold`
+const itemLowPredicate = itemTotalStock + ` > 0 AND ` + itemTotalStock + ` <= ` + itemMinThreshold
+const itemOutPredicate = itemTotalStock + ` <= 0`
+
+// itemStatusPredicate binds the status filter as $4. Item-level status is
+// derived from the whole catalog row, so a filtered page is not a filtered
+// page-local list.
+const itemStatusPredicate = ` AND ($4::text = '' OR $4 = 'all'
+	OR ($4 = 'out' AND ` + itemOutPredicate + `)
+	OR ($4 = 'low' AND ` + itemLowPredicate + `))`
+
+// itemListSource is shared by the page and its status counts so the chip
+// numbers count exactly the rows the list can show.
+const itemListSource = ` FROM items i JOIN categories c ON c.id=i.category_id` + itemStockJoin + `
+	WHERE ($1::text = '' OR
+	  fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' OR
+	  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
+	  fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%' OR
+	  fryto_norm(c.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
+	  fryto_norm(c.name_en) LIKE '%' || fryto_norm($1) || '%' OR
+	  (fryto_norm(i.sku) % fryto_norm($1) AND similarity(fryto_norm(i.sku), fryto_norm($1)) > 0.3) OR
+	  (fryto_norm(i.name_fa) % fryto_norm($1) AND similarity(fryto_norm(i.name_fa), fryto_norm($1)) > 0.3) OR
+	  (fryto_norm(i.name_en) % fryto_norm($1) AND similarity(fryto_norm(i.name_en), fryto_norm($1)) > 0.3))
+	AND ($2::uuid IS NULL OR i.category_id=$2) AND ($3::boolean IS NULL OR i.is_active=$3)`
+
+const itemListSelection = `
+	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
+	       i.min_threshold, i.warn_threshold, i.target_stock, i.storage_requirement,
+	       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`
+
+// itemOrder maps the accepted sort values. An explicit sort replaces the
+// search rank the catalog uses by default, because the caller asked for that
+// key. Every branch ends with i.id so a page never repeats or skips a row.
+func itemOrder(filter ItemFilters) string {
+	switch filter.Sort {
+	case "name_asc":
+		return ` ORDER BY fryto_norm(i.name_fa), i.id`
+	case "name_desc":
+		return ` ORDER BY fryto_norm(i.name_fa) DESC, i.id DESC`
+	case "stock_desc":
+		return ` ORDER BY ` + itemTotalStock + ` DESC, i.id DESC`
+	case "stock_asc":
+		return ` ORDER BY ` + itemTotalStock + ` ASC, i.id ASC`
+	}
+	if filter.Q != "" {
+		return ` ORDER BY ` + itemSearchRank + `, i.sku, i.id`
+	}
+	return ` ORDER BY i.sku, i.id`
+}
+
+// itemStatusCounts applies the list filters except status, so the chips keep
+// their totals while a status filter is selected.
+func (s *Store) itemStatusCounts(ctx context.Context, filter ItemFilters) (ItemStatusCounts, error) {
+	var counts ItemStatusCounts
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
+		COUNT(*) FILTER (WHERE `+itemOutPredicate+`),
+		COUNT(*) FILTER (WHERE `+itemLowPredicate+`)
+		`+itemListSource, escapeSearch(filter.Q), filter.CategoryID, filter.IsActive).Scan(&counts.All, &counts.Out, &counts.Low)
+	return counts, err
+}
+
+func (s *Store) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
+	args := []any{escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status}
+	rows, total, err := s.pageRows(ctx, page, itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), args...)
 	if err != nil {
-		return pagination.Result[models.Item]{}, err
+		return ItemPage{}, err
 	}
 	defer rows.Close()
 	list := make([]models.Item, 0)
 	for rows.Next() {
 		var item models.Item
 		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt); err != nil {
-			return pagination.Result[models.Item]{}, err
+			return ItemPage{}, err
 		}
 		list = append(list, item)
 	}
-	return pagination.Result[models.Item]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+	if err := rows.Err(); err != nil {
+		return ItemPage{}, err
+	}
+	// The status counts use the same single connection in tests and connection
+	// pools that allow one open connection, so release the page before the
+	// aggregate query.
+	if err := rows.Close(); err != nil {
+		return ItemPage{}, err
+	}
+	counts, err := s.itemStatusCounts(ctx, filter)
+	if err != nil {
+		return ItemPage{}, err
+	}
+	return ItemPage{
+		Result:       pagination.Result[models.Item]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total},
+		StatusCounts: counts,
+	}, nil
 }
 
 func (s *Store) GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error) {
