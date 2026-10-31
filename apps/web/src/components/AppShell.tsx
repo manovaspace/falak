@@ -194,9 +194,10 @@ export default function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
-      {/* Desktop NavRail (hidden on mobile, visible on md:flex) */}
+    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+      {/* Desktop NavRail (hidden through tablet, visible from lg:flex) */}
       <NavRail
+        className="md:hidden lg:flex"
         brand={
           <div className="flex items-center gap-3 px-1 py-1">
             <BrandMark className="size-9" />
@@ -239,7 +240,7 @@ export default function AppShell({
             <button
               type="button"
               onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-              className="flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+              className="flex min-h-11 items-center gap-2 w-full px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
             >
               <Icon name="language" />
               <span>{locale === "fa" ? "English" : "فارسی"}</span>
@@ -248,7 +249,7 @@ export default function AppShell({
               <button
                 type="button"
                 onClick={onLogout}
-                className="flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-md transition-colors text-start"
+                className="flex min-h-11 items-center gap-2 w-full px-2.5 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-md transition-colors text-start"
               >
                 <Icon name="logout" />
                 <span>{t("logout")}</span>
@@ -260,6 +261,7 @@ export default function AppShell({
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               persianDigits={locale === "fa"}
               packageVersion="0.1.0"
+              className="[&_button]:min-h-11"
             />
           </div>
         }
@@ -362,13 +364,13 @@ export default function AppShell({
           variant="default"
           title={pageTitle}
           label={t("appName")}
-          brandMark={<BrandMark className="size-8 md:hidden" />}
+          brandMark={<BrandMark className="size-8 lg:hidden" />}
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
               {store.balancesVisible && (
                 <button
                   type="button"
-                  className="relative p-2 rounded-lg text-foreground hover:bg-muted transition-colors"
+                  className="relative inline-flex size-11 items-center justify-center rounded-lg text-foreground hover:bg-muted transition-colors"
                   aria-label={t("alerts")}
                   title={t("alerts")}
                   aria-haspopup="dialog"
@@ -388,7 +390,8 @@ export default function AppShell({
           openMenuLabel={t("menu")}
           menuOpen={menuOpen}
           onMenuOpenChange={setMenuOpen}
-          className="sticky top-0 z-20 backdrop-blur-md"
+          className="app-shell-header sticky top-0 z-20 backdrop-blur-md"
+          menuSheetId="app-menu"
         />
 
         {/* Connectivity status. The row is always reserved so going offline
@@ -406,12 +409,12 @@ export default function AppShell({
           )}
         </div>
 
-        <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-24 md:pb-8">
+        <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-24 lg:pb-8">
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation (only on < md screens) */}
-        <div className="md:hidden">
+        {/* Mobile Bottom Navigation (only below the lg rail) */}
+        <div className="lg:hidden">
           <MainNav
             activeTab={mainTab}
             operationsOpen={operationsOpen}

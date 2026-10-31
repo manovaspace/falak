@@ -3,7 +3,6 @@
 import {
   Button,
   EntityBrowser,
-  EntityDataTable,
   type EntityFilterChip,
   type EntityListQueryState,
   TableCell,
@@ -39,6 +38,7 @@ import {
   type User,
 } from "../lib/store";
 import ActivityFilters from "./ActivityFilters";
+import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar from "./ListToolbar";
@@ -177,6 +177,57 @@ export function ActivityRow({
       {detailed && transaction.flagged && (
         <Badge tone="warning">{t("flagged")}</Badge>
       )}
+      <Icon name="chevron" className="activity-row__arrow" />
+    </button>
+  );
+}
+
+/**
+ * Tablet/mobile card for one operation batch: type badge, item summary,
+ * movement arrow and the operator with the localized (Jalali on `fa`) date.
+ */
+export function ActivityCard({
+  transaction,
+  store,
+  onOpen,
+}: {
+  transaction: Transaction;
+  store: Store;
+  onOpen: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const meta = actionMeta[transaction.type];
+  const user = store.users.find((entry) => entry.id === transaction.userId);
+  const label = `${t(transaction.type)}, ${formatDate(transaction.createdAt, locale)}${
+    user ? `, ${localized(user, locale)}` : ""
+  }`;
+
+  return (
+    <button
+      type="button"
+      className="activity-row"
+      aria-label={label}
+      onClick={onOpen}
+    >
+      <span className={`activity-row__icon action-card--${meta.tone}`}>
+        <Icon name={meta.icon} />
+      </span>
+      <span className="activity-row__copy min-w-0">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={actionToneMap[transaction.type]}>
+            {t(transaction.type)}
+          </Badge>
+          {transaction.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
+        </span>
+        <ActivityItemSummary transaction={transaction} store={store} />
+        <small>
+          <TransactionMovementSummary transaction={transaction} store={store} />
+        </small>
+        <small>
+          {user ? localized(user, locale) : "—"} ·{" "}
+          {formatDate(transaction.createdAt, locale)}
+        </small>
+      </span>
       <Icon name="chevron" className="activity-row__arrow" />
     </button>
   );
@@ -498,14 +549,14 @@ export default function ActivityPage({
         }
       >
         {loading && transactions.length === 0 ? (
-          <EntityDataTable
+          <AdaptiveEntityTable
             colSpan={6}
             state={{ ...tableState, isLoading: true }}
             header={tableHeader}
             mobile={<MobileRowsSkeleton />}
           >
             {null}
-          </EntityDataTable>
+          </AdaptiveEntityTable>
         ) : null}
 
         <ListResults<Transaction, ActivitySort>
@@ -527,18 +578,17 @@ export default function ActivityPage({
             <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
           }
           renderItems={(items) => (
-            <EntityDataTable
+            <AdaptiveEntityTable
               colSpan={6}
               state={tableState}
               header={tableHeader}
               mobile={
-                <div className="divide-y divide-border">
+                <div className="activity-list">
                   {items.map((tx) => (
-                    <ActivityRow
+                    <ActivityCard
                       key={tx.id}
                       transaction={tx}
                       store={store}
-                      detailed
                       onOpen={() => onOpenTransaction(tx.id)}
                     />
                   ))}
@@ -589,7 +639,7 @@ export default function ActivityPage({
                   </TableRow>
                 );
               })}
-            </EntityDataTable>
+            </AdaptiveEntityTable>
           )}
         />
       </EntityBrowser>

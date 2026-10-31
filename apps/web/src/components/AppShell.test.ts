@@ -136,6 +136,58 @@ describe("AppShell Component Contract", () => {
     );
   });
 
+  it("switches the rail and bottom bar at lg, not md", () => {
+    assert.ok(
+      fileContent.includes("flex flex-col lg:flex-row"),
+      "The shell row must only split beside the rail at lg",
+    );
+    assert.ok(
+      fileContent.includes('className="md:hidden lg:flex"'),
+      "The rail must stay hidden through tablet widths and appear at lg",
+    );
+    assert.ok(
+      fileContent.includes('className="size-8 lg:hidden"'),
+      "The header brand mark must stay visible until the rail appears",
+    );
+    assert.ok(
+      fileContent.includes("pb-24 lg:pb-8"),
+      "Content must keep bottom-bar padding until lg",
+    );
+    assert.ok(
+      fileContent.includes('<div className="lg:hidden">'),
+      "The bottom navigation must stay visible until lg",
+    );
+    assert.equal(
+      fileContent.includes("md:flex-row"),
+      false,
+      "The rail breakpoint must not remain at md",
+    );
+    assert.equal(
+      fileContent.includes("md:pb-8"),
+      false,
+      "The content breakpoint must not remain at md",
+    );
+  });
+
+  it("keeps header icon targets at least 44px at every width", () => {
+    assert.ok(
+      fileContent.includes("relative inline-flex size-11"),
+      "The alerts icon button must be 44x44",
+    );
+    assert.ok(
+      fileContent.includes("[&_button]:min-h-11"),
+      "The version trigger must reach the 44px target",
+    );
+    assert.ok(
+      (fileContent.match(/min-h-11/g) ?? []).length >= 2,
+      "Language and logout rows must reach the 44px target",
+    );
+    assert.ok(
+      fileContent.includes('menuSheetId="app-menu"'),
+      "The shell menu trigger needs the hook the 44px/tablet CSS targets",
+    );
+  });
+
   it("contains zero raw inline style attributes or hardcoded hex colors", () => {
     assert.equal(
       /style\s*=\s*\{\{/.test(fileContent),

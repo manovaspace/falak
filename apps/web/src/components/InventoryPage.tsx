@@ -5,7 +5,6 @@ import {
   Button,
   cn,
   EntityBrowser,
-  EntityDataTable,
   TableCell,
   TableHead,
   TableHeader,
@@ -54,6 +53,7 @@ import {
   type Store,
   stockStatus,
 } from "../lib/store";
+import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import CatalogEntryDialog from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
@@ -762,7 +762,7 @@ export default function InventoryPage({
               />
             }
             renderItems={(items) => (
-              <EntityDataTable
+              <AdaptiveEntityTable
                 colSpan={stockVisible ? 5 : 3}
                 state={{
                   isLoading: false,
@@ -893,7 +893,7 @@ export default function InventoryPage({
                     </TableRow>
                   );
                 })}
-              </EntityDataTable>
+              </AdaptiveEntityTable>
             )}
           />
         ) : (
@@ -924,7 +924,7 @@ export default function InventoryPage({
               />
             }
             renderItems={(locations) => (
-              <EntityDataTable
+              <AdaptiveEntityTable
                 colSpan={3}
                 state={{
                   isLoading: false,
@@ -1033,7 +1033,7 @@ export default function InventoryPage({
                     </TableRow>
                   );
                 })}
-              </EntityDataTable>
+              </AdaptiveEntityTable>
             )}
           />
         )}

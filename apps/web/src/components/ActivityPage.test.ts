@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+describe("ActivityPage responsive ledger", () => {
+  const pagePath = path.resolve(__dirname, "./ActivityPage.tsx");
+  const pageContent = fs.readFileSync(pagePath, "utf-8");
+  const tablePath = path.resolve(__dirname, "./AdaptiveEntityTable.tsx");
+  const tableContent = fs.readFileSync(tablePath, "utf-8");
+
+  it("renders one card per operation below lg and the table above", () => {
+    assert.ok(
+      pageContent.includes("ActivityCard"),
+      "ActivityPage must render the operation card below lg",
+    );
+    assert.ok(
+      pageContent.includes('<div className="activity-list">'),
+      "Cards must reuse the existing activity list container",
+    );
+    assert.ok(
+      pageContent.includes("AdaptiveEntityTable"),
+      "The ledger must switch through the lg-aware table wrapper",
+    );
+    assert.ok(
+      tableContent.includes('<div className="lg:hidden">') &&
+        tableContent.includes('<div className="hidden lg:block">'),
+      "Cards must show below lg and the table from lg up",
+    );
+    assert.equal(
+      pageContent.includes("md:hidden"),
+      false,
+      "Activity must not fall back to the shared md breakpoint",
+    );
+  });
+
+  it("keeps grouping, row activation and the load-more footer", () => {
+    assert.ok(
+      pageContent.includes("items.map((tx) =>") &&
+        pageContent.includes("onOpen={() => onOpenTransaction(tx.id)}"),
+      "Each batch must stay one activatable card",
+    );
+    assert.ok(
+      pageContent.includes('mode="load-more"') &&
+        pageContent.includes("onLoadMore={loadMore}"),
+      "The load-more footer must stay outside the breakpoint switch",
+    );
+    assert.ok(
+      pageContent.includes("rowKeyActivates(event)"),
+      "Table rows keep keyboard activation",
+    );
+  });
+});

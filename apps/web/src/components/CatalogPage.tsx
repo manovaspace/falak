@@ -3,7 +3,6 @@
 import {
   Badge,
   Button,
-  EntityDataTable,
   type EntityListQueryState,
   EntityPagination,
   TableCell,
@@ -24,6 +23,7 @@ import type {
   Store,
 } from "../lib/store";
 import { useAdaptiveList } from "../lib/useAdaptiveList";
+import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
@@ -380,7 +380,7 @@ export default function CatalogPage({
         />
 
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <EntityDataTable
+          <AdaptiveEntityTable
             colSpan={catalog === "items" ? 5 : 4}
             state={queryState}
             header={tableHeader}
@@ -459,7 +459,7 @@ export default function CatalogPage({
                     </TableCell>
                   </TableRow>
                 ))}
-          </EntityDataTable>
+          </AdaptiveEntityTable>
         </div>
 
         {totalPages > 1 ? (
