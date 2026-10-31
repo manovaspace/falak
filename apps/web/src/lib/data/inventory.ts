@@ -6,7 +6,12 @@ import type {
   MovementBatchInput,
   MovementOperator,
 } from "@fryto/ops-core/api/generated";
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { opsApi } from "../api";
 import { transactionToBatch } from "../movements/batch";
@@ -58,6 +63,8 @@ export const inventoryKeys = {
   locations: ["inventory", "locations"] as const,
   items: ["inventory", "items"] as const,
   balances: ["inventory", "balances"] as const,
+  sourceBalances: (locationId: string) =>
+    ["inventory", "balances", "source", locationId] as const,
   operators: ["inventory", "operators"] as const,
   movements: ["inventory", "movements"] as const,
 };
@@ -170,6 +177,47 @@ export function useInventoryData(
     canReadBalances,
     apiItems: items?.data as ApiItem[] | undefined,
   };
+}
+
+/** Whether the balances a screen needs are known, absent, or still loading. */
+export type SourceBalancesStatus = "ready" | "loading" | "unavailable";
+
+/**
+ * Balances for one location. Roles without inventory.balance.read may read the
+ * location a movement leaves from, which is the only stock their flow needs;
+ * the store's own balance map stays empty for them.
+ */
+export function useSourceBalances(locationId: string, enabled: boolean) {
+  const result = useQuery({
+    queryKey: inventoryKeys.sourceBalances(locationId),
+    queryFn: () =>
+      fetchAll(
+        (page) =>
+          opsApi.listBalances({
+            ...query(page),
+            location_id: locationId,
+            has_movements: true,
+          }),
+        MAX_PAGES.balances,
+      ),
+    enabled: enabled && Boolean(locationId),
+  });
+
+  const status: SourceBalancesStatus =
+    !enabled || !locationId
+      ? "ready"
+      : result.isError
+        ? "unavailable"
+        : result.isSuccess
+          ? "ready"
+          : "loading";
+
+  const balances = useMemo(
+    () => balancesToUi((result.data ?? []) as InventoryBalance[]),
+    [result.data],
+  );
+
+  return { balances, status };
 }
 
 /** Writes that change inventory; each refreshes the read model on success. */

@@ -190,53 +190,60 @@ export function ItemDetailPage({
       />
       <section className="detail-summary">
         <ItemAvatar item={item} />
-        <dl className="detail-summary__facts">
-          <div>
-            <dt>{t("totalStock")}</dt>
-            <dd>
-              {formatNumber(itemBalance(store, item.id), locale)} {t(item.unit)}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("minimumStock")}</dt>
-            <dd>
-              {item.minStock === undefined
-                ? t("notSet")
-                : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("status")}</dt>
-            <dd>
-              <StockStatusBadge status={stockStatus(store, item)} />
-            </dd>
-          </div>
-        </dl>
+        {store.balancesVisible ? (
+          <dl className="detail-summary__facts">
+            <div>
+              <dt>{t("totalStock")}</dt>
+              <dd>
+                {formatNumber(itemBalance(store, item.id), locale)}{" "}
+                {t(item.unit)}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("minimumStock")}</dt>
+              <dd>
+                {item.minStock === undefined
+                  ? t("notSet")
+                  : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("status")}</dt>
+              <dd>
+                <StockStatusBadge status={stockStatus(store, item)} />
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("stockHidden")}</p>
+        )}
       </section>
-      <section className="section-block">
-        <div className="section-heading">
-          <h2>{t("stockByLocation")}</h2>
-        </div>
-        <div className="management-list">
-          {store.locations.map((location) => (
-            <article className="management-row" key={location.id}>
-              <span className="list-dot" />
-              <span>
-                <strong>{localized(location, locale)}</strong>
-              </span>
-              <span className="balance-value">
-                <strong>
-                  {formatNumber(
-                    itemBalance(store, item.id, location.id),
-                    locale,
-                  )}
-                </strong>
-                <small>{t(item.unit)}</small>
-              </span>
-            </article>
-          ))}
-        </div>
-      </section>
+      {store.balancesVisible && (
+        <section className="section-block">
+          <div className="section-heading">
+            <h2>{t("stockByLocation")}</h2>
+          </div>
+          <div className="management-list">
+            {store.locations.map((location) => (
+              <article className="management-row" key={location.id}>
+                <span className="list-dot" />
+                <span>
+                  <strong>{localized(location, locale)}</strong>
+                </span>
+                <span className="balance-value">
+                  <strong>
+                    {formatNumber(
+                      itemBalance(store, item.id, location.id),
+                      locale,
+                    )}
+                  </strong>
+                  <small>{t(item.unit)}</small>
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="section-block">
         <div className="section-heading">
           <h2>{t("recentActivity")}</h2>
@@ -283,6 +290,30 @@ export function LocationDetailPage({
   useEffect(() => {
     panelRef.current?.focus();
   }, []);
+
+  // A location page is a balance page; without the permission it would show an
+  // empty shelf for every location.
+  if (!store.balancesVisible) {
+    return (
+      <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
+        <PageTitle
+          title={localized(location, locale)}
+          leading={
+            <IconButton
+              className="page-back"
+              icon="back"
+              label={t("back")}
+              onClick={onBack}
+            />
+          }
+        />
+        <EmptyState
+          title={t("stockHidden")}
+          description={t("stockHiddenHint")}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -356,6 +387,9 @@ export default function InventoryPage({
   const [addingItem, setAddingItem] = useState(false);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<InventorySort>("nameAsc");
+  // Roles without inventory.balance.read browse the catalog, not the stock:
+  // no quantities, status badges, stock filters or alert counts.
+  const stockVisible = store.balancesVisible;
 
   // Back from a detail view must land keyboard focus on the row that opened it.
   useEffect(() => {
@@ -441,7 +475,9 @@ export default function InventoryPage({
   const sortDirection = sort === "nameDesc" || sort === "stockHigh" ? -1 : 1;
 
   const items = matchingQueryItems
-    .filter((item) => matchesInventoryFilter(store, item, filter))
+    .filter(
+      (item) => !stockVisible || matchesInventoryFilter(store, item, filter),
+    )
     .sort((a, b) =>
       sort === "stockLow" || sort === "stockHigh"
         ? (itemBalance(store, a.id) - itemBalance(store, b.id)) * sortDirection
@@ -489,7 +525,9 @@ export default function InventoryPage({
         title={t("inventory")}
         description={
           tab === "items"
-            ? `${formatNumber(items.length, locale)} ${t("items")} · ${t("allStock")}`
+            ? stockVisible
+              ? `${formatNumber(items.length, locale)} ${t("items")} · ${t("allStock")}`
+              : `${formatNumber(items.length, locale)} ${t("items")}`
             : `${formatNumber(locations.length, locale)} ${t("locations")}`
         }
         resultMeta={
@@ -500,7 +538,7 @@ export default function InventoryPage({
           </span>
         }
         primaryAction={
-          tab === "items" ? (
+          tab === "items" && store.canManageCatalog ? (
             <Button
               size="sm"
               className="gap-1.5 cursor-pointer text-xs font-semibold"
@@ -513,30 +551,32 @@ export default function InventoryPage({
         }
         toolbar={
           <div className="space-y-3">
-            <Tabs
-              value={tab}
-              onValueChange={handleTabChange}
-              className="w-full sm:w-auto"
-            >
-              <TabsList className="grid w-full grid-cols-2 sm:w-auto">
-                {/* The lists render inside EntityBrowser, not TabsContent, so
-                    Radix must not point aria-controls at a missing panel. */}
-                <TabsTrigger
-                  value="items"
-                  aria-controls={undefined}
-                  className="text-xs text-muted-foreground"
-                >
-                  {t("items")}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="locations"
-                  aria-controls={undefined}
-                  className="text-xs text-muted-foreground"
-                >
-                  {t("locations")}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            {stockVisible && (
+              <Tabs
+                value={tab}
+                onValueChange={handleTabChange}
+                className="w-full sm:w-auto"
+              >
+                <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+                  {/* The lists render inside EntityBrowser, not TabsContent, so
+                      Radix must not point aria-controls at a missing panel. */}
+                  <TabsTrigger
+                    value="items"
+                    aria-controls={undefined}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("items")}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="locations"
+                    aria-controls={undefined}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("locations")}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
 
             <ListToolbar
               id="inventory"
@@ -551,7 +591,7 @@ export default function InventoryPage({
                 options: [
                   { value: "nameAsc", label: t("sortNameAsc") },
                   { value: "nameDesc", label: t("sortNameDesc") },
-                  ...(tab === "items"
+                  ...(tab === "items" && stockVisible
                     ? [
                         { value: "stockLow", label: t("sortStockLow") },
                         { value: "stockHigh", label: t("sortStockHigh") },
@@ -562,7 +602,7 @@ export default function InventoryPage({
                 onChange: setSort,
               }}
               filter={
-                tab === "items"
+                tab === "items" && stockVisible
                   ? {
                       activeCount: filter !== "all" ? 1 : 0,
                       onReset: () => handleFilterChange("all"),
@@ -605,7 +645,7 @@ export default function InventoryPage({
       >
         {tab === "items" ? (
           <EntityDataTable
-            colSpan={5}
+            colSpan={stockVisible ? 5 : 3}
             state={{
               isLoading: false,
               isError: false,
@@ -626,12 +666,16 @@ export default function InventoryPage({
                   <TableHead className="py-2.5 px-4 text-xs font-semibold">
                     {t("category")}
                   </TableHead>
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("totalStock")}
-                  </TableHead>
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("status")}
-                  </TableHead>
+                  {stockVisible && (
+                    <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                      {t("totalStock")}
+                    </TableHead>
+                  )}
+                  {stockVisible && (
+                    <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                      {t("status")}
+                    </TableHead>
+                  )}
                   <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
                     <span className="sr-only">›</span>
                   </TableHead>
@@ -661,13 +705,20 @@ export default function InventoryPage({
                           <small>{localized(category, locale)}</small>
                         )}
                       </span>
-                      <span className="balance-value">
-                        <strong>
-                          {formatNumber(itemBalance(store, item.id), locale)}
-                        </strong>
-                        <small>{t(item.unit)}</small>
-                      </span>
-                      <StockStatusBadge status={stockStatus(store, item)} />
+                      {stockVisible && (
+                        <>
+                          <span className="balance-value">
+                            <strong>
+                              {formatNumber(
+                                itemBalance(store, item.id),
+                                locale,
+                              )}
+                            </strong>
+                            <small>{t(item.unit)}</small>
+                          </span>
+                          <StockStatusBadge status={stockStatus(store, item)} />
+                        </>
+                      )}
                       <Icon name="chevron" />
                     </button>
                   );
@@ -707,15 +758,19 @@ export default function InventoryPage({
                   <TableCell className="py-3 px-4 text-xs text-muted-foreground">
                     {category ? localized(category, locale) : "—"}
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-xs font-semibold tabular-nums text-foreground">
-                    {formatNumber(itemBalance(store, item.id), locale)}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      {t(item.unit)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="py-3 px-4">
-                    <StockStatusBadge status={stockStatus(store, item)} />
-                  </TableCell>
+                  {stockVisible && (
+                    <TableCell className="py-3 px-4 text-xs font-semibold tabular-nums text-foreground">
+                      {formatNumber(itemBalance(store, item.id), locale)}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        {t(item.unit)}
+                      </span>
+                    </TableCell>
+                  )}
+                  {stockVisible && (
+                    <TableCell className="py-3 px-4">
+                      <StockStatusBadge status={stockStatus(store, item)} />
+                    </TableCell>
+                  )}
                   <TableCell className="py-3 px-4 text-end text-muted-foreground">
                     <Icon name="chevron" />
                   </TableCell>

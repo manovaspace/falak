@@ -13,6 +13,8 @@ COPY packages ./packages
 
 # packages/versioning and packages/core are self-contained in repo
 ENV NEXT_TELEMETRY_DISABLED=1
+# Self-contained server for this image; host builds use plain `next start`.
+ENV NEXT_STANDALONE=1
 RUN bun install --frozen-lockfile && bun run build
 
 FROM node:24-alpine AS runner
@@ -22,12 +24,12 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
 RUN addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 nextjs \
-  && mkdir -p apps/web/public
+  && adduser --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
-# ponytail: no assets in public/ yet — mkdir above is enough for Next standalone
+# Standalone does not copy public/; the brand icon, favicon and theme.json live there.
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
 
 USER nextjs
 EXPOSE 3000

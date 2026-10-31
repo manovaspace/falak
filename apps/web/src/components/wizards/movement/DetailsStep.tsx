@@ -34,11 +34,14 @@ export function DetailsStep({
   store,
   type,
   flow,
+  balancesKnown,
   dispatch,
 }: {
   store: Store;
   type: MovementKind;
   flow: FlowState;
+  /** False when the source location's stock is unknown to this role. */
+  balancesKnown: boolean;
   dispatch: Dispatch<FlowAction>;
 }) {
   const { locale, t, localizeDigits } = useI18n();
@@ -62,6 +65,7 @@ export function DetailsStep({
   ) => dispatch({ type: "updateRow", itemId, index, patch });
 
   const exceedsStock = (itemId: string) =>
+    balancesKnown &&
     exceedsBalance(
       type,
       drafts[itemId] ?? [],
@@ -88,7 +92,7 @@ export function DetailsStep({
                   <strong className="draft-card__title">
                     {localized(item, locale)}
                   </strong>
-                  {source && (
+                  {source && balancesKnown && (
                     <span className="draft-card__balance">
                       <small>{t("balance")}</small>
                       <strong>

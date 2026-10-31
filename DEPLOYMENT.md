@@ -34,6 +34,47 @@ routes and Compose services.
   rule for the Docker bridge (`172.16.0.0/12`).
 - Live Caddy is managed through `/opt/orbit-infra`; the product repo does not
   own or reload the shared Caddy process.
+
+### Hosted demo runtime
+
+The live demo does not run through Compose today. Two systemd units on the shared
+VPS own the two host ports:
+
+| Unit | Command | Port |
+| --- | --- | --- |
+| `fryto-ops-api.service` | Go API, host binary | `16000` |
+| `fryto-ops-web.service` | `next start --hostname 0.0.0.0 --port 16001` | `16001` |
+
+- The web unit serves a **production build**. Rebuild before restarting:
+  `API_INTERNAL_URL=http://127.0.0.1:16000 bun run build`, then
+  `sudo systemctl restart fryto-ops-web.service`. The build must run on Node 24
+  (`engines: node >=24`); the unit pins that binary too.
+- Host builds use plain `next start`, so `NEXT_STANDALONE` stays unset. Only the
+  container image sets `NEXT_STANDALONE=1`, because Next rejects `next start`
+  when standalone output is enabled.
+- Never run `bun run dev` from this checkout while the unit is active. Both bind
+  `16001`, and the losing process logs `EADDRINUSE` in a restart loop. A dev
+  server also leaves visitors on the boot spinner while Turbopack compiles: the
+  same `/` load measured 13 s on `next dev` and 0.6 s on `next start`.
+- The unit sets `API_INTERNAL_URL=http://127.0.0.1:16000`, so `/api/v1/*`
+  rewrites reach the host API.
+- `NODE_ENV=production` turns the dev-only quick login off. The demo opts back in
+  with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1` in `apps/web/.env.local`, because
+  reviewers need to switch between the Developer, Admin, Supervisor and Staff
+  personas. The flag is **inlined at build time**, so set it before
+  `bun run build`; setting it only in the unit leaves the client bundle without
+  the buttons. Only the literal `1` enables them.
+  - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
+    password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
+    subject holds its Fryto role (`DEMO_MODE=true`,
+    `DEPLOYMENT_ENVIRONMENT=dev`). See
+    [`apps/api/docs/dev-data.md`](apps/api/docs/dev-data.md).
+  - Anyone who can reach the host can sign in as Developer with one click. The
+    demo host has no edge auth, so never set this flag on an environment that
+    holds real data.
+- Memory is capped by the `memory.conf` drop-in (`MemoryHigh=1200M`,
+  `MemoryMax=1536M`). A production server idles near 75 MB; the dev server held
+  about 420 MB.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
