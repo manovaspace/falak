@@ -13,6 +13,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { countLabel } from "../lib/count-label";
 import {
@@ -41,7 +42,7 @@ import {
   type PageSize,
   pageForSizeChange,
 } from "../lib/list";
-import { actionMeta } from "../lib/operations";
+import { actionMeta, transactionHref } from "../lib/operations";
 import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type CatalogActions,
@@ -148,9 +149,10 @@ export function ItemMovementRow({
   ]
     .filter(Boolean)
     .join(" · ");
-
-  return (
-    <article className="activity-row">
+  const href = transaction.id ? transactionHref(transaction.id) : null;
+  const label = `${t(transaction.type)}, ${formatDate(transaction.createdAt, locale)}`;
+  const content = (
+    <>
       <span className={`activity-row__icon action-card--${meta.tone}`}>
         <Icon name={meta.icon} />
       </span>
@@ -168,7 +170,23 @@ export function ItemMovementRow({
         </strong>
         <small>{t(item.unit)}</small>
       </span>
-    </article>
+      {href && <Icon name="chevron" className="activity-row__arrow" />}
+    </>
+  );
+
+  // A row without an id has nowhere to go; keep it as the static card it was.
+  if (!href) {
+    return <article className="activity-row">{content}</article>;
+  }
+
+  return (
+    <Link
+      href={href}
+      className="activity-row cursor-pointer focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+      aria-label={label}
+    >
+      {content}
+    </Link>
   );
 }
 

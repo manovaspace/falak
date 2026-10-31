@@ -152,6 +152,29 @@ describe("InventoryPage server list", () => {
     );
   });
 
+  it("links each recent movement row to its operation", () => {
+    const movementRow = content.slice(
+      content.indexOf("export function ItemMovementRow"),
+      content.indexOf("export function ItemDetailPage"),
+    );
+
+    assert.ok(
+      movementRow.includes("transactionHref(transaction.id)") &&
+        movementRow.includes("href={href}") &&
+        movementRow.includes("<Link"),
+      "Recent movements must navigate through transactionHref",
+    );
+    assert.ok(
+      movementRow.includes('className="activity-row__arrow"'),
+      "The linked row keeps the shared chevron affordance",
+    );
+    assert.ok(
+      movementRow.includes("if (!href)") &&
+        movementRow.includes('<article className="activity-row">'),
+      "A row without an id must stay static instead of linking to /activity/",
+    );
+  });
+
   it("always renders search through ListToolbar, for items and locations alike", () => {
     assert.ok(
       !content.includes("shouldShowSearch") &&
