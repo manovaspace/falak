@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
  */
 const allowedMainFiles = new Set([
   "app/(ops)/layout.tsx", // StaticBootFallback, shown only while the shell loads
+  "app/not-found.tsx", // root 404, replaces the shell for unmatched routes
   "components/AppShell.tsx", // the shell's own content landmark
   "components/LoginPage.tsx", // replaces the shell
   "components/PendingAccess.tsx", // replaces the shell
