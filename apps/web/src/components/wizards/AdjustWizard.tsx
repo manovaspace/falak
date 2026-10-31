@@ -22,7 +22,6 @@ import {
   ItemSelectCard,
   LocationSelector,
   localized,
-  SubmitError,
   useSubmitState,
 } from "./WizardComponents";
 
@@ -174,9 +173,14 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
       progress="segments"
       onBack={() => setStep(step - 1)}
       primaryAction={primaryAction}
+      error={submitState.error}
+      errorAction={{
+        label: t("retry"),
+        onClick: submit,
+        pending: submitState.pending,
+      }}
       labels={labels}
     >
-      <SubmitError message={submitState.error} onRetry={submit} />
       {step === 0 && (
         <StepSection title={t("chooseLocation")}>
           <LocationSelector

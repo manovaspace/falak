@@ -2,7 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useCallback, useState } from "react";
-import { describeSubmitError } from "../../lib/errors";
+import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { getOnlineSnapshot } from "../../lib/use-online";
@@ -186,21 +186,27 @@ export function useSubmitState() {
   const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // A storage mismatch only clears with another destination, so the wizard
+  // also offers the way back to the details step while it is showing.
+  const [storageMismatch, setStorageMismatch] = useState(false);
   const run = useCallback(
     async (action: () => Promise<void>) => {
       if (pending) return false;
       setPending(true);
       setError("");
+      setStorageMismatch(false);
       try {
         await action();
         return true;
       } catch (failure) {
+        setStorageMismatch(isStorageMismatch(failure));
         setError(
           describeSubmitError(failure, {
             online: getOnlineSnapshot(),
             networkError: t("networkError"),
             offlineError: t("offlineError"),
             actionFailedFallback: t("actionFailedFallback"),
+            storageError: t("storageMismatch"),
           }),
         );
         return false;
@@ -210,39 +216,9 @@ export function useSubmitState() {
     },
     [pending, t],
   );
-  return { pending, error, run };
-}
-
-/**
- * A failed submit with an explicit retry. The retry is opt-in: the wizard
- * passes its own submit function, so nothing is re-sent automatically.
- */
-export function SubmitError({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry?: () => void;
-}) {
-  const { t } = useI18n();
-  if (!message) return null;
-  return (
-    <div
-      role="alert"
-      className="mb-2 flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p className="font-medium text-destructive">{message}</p>
-      {onRetry ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start shrink-0 sm:self-auto"
-          onClick={onRetry}
-        >
-          {t("retry")}
-        </Button>
-      ) : null}
-    </div>
-  );
+  const reset = useCallback(() => {
+    setError("");
+    setStorageMismatch(false);
+  }, []);
+  return { pending, error, storageMismatch, run, reset };
 }
