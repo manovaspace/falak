@@ -6,7 +6,6 @@ import {
   cn,
   EntityBrowser,
   EntityDataTable,
-  EntityPagination,
   TableCell,
   TableHead,
   TableHeader,
@@ -15,10 +14,28 @@ import {
   TabsList,
   TabsTrigger,
 } from "@manovaspace/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useInventoryItemsPage,
+  useInventoryLocationsPage,
+} from "../lib/data/inventory";
 import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
+import {
+  DEFAULT_INVENTORY_FILTER,
+  DEFAULT_INVENTORY_SORT,
+  type InventoryListState,
+  type InventorySort,
+} from "../lib/inventory-list";
+import {
+  clampPage,
+  type ListEmptyState,
+  type ListLabels,
+  ListResults,
+  type PageSize,
+  pageForSizeChange,
+} from "../lib/list";
 import { actionMeta } from "../lib/operations";
 import { rowKeyActivates } from "../lib/row-key-activates";
 import {
@@ -68,6 +85,33 @@ function formatDate(date: string, locale: Locale) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(date));
+}
+
+/** The server cannot sort yet, so the page keeps the same ordering controls. */
+function sortInventoryItems(
+  items: readonly Item[],
+  sort: InventorySort,
+  store: Store,
+  locale: Locale,
+): Item[] {
+  const direction = sort === "nameDesc" || sort === "stockHigh" ? -1 : 1;
+  const compareNames = (a: Item, b: Item) =>
+    localized(a, locale).localeCompare(localized(b, locale), locale);
+  return [...items].sort((a, b) =>
+    sort === "stockLow" || sort === "stockHigh"
+      ? (itemBalance(store, a.id) - itemBalance(store, b.id)) * direction
+      : compareNames(a, b) * direction,
+  );
+}
+
+/** Wait for a pause in typing before sending the query to the server. */
+function useDebouncedValue<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
 }
 
 export function StockStatusBadge({ status }: { status: StockStatus }) {
@@ -364,18 +408,16 @@ export function LocationDetailPage({
   );
 }
 
-type InventorySort = "nameAsc" | "nameDesc" | "stockLow" | "stockHigh";
-
 export default function InventoryPage({
   store,
   catalog,
-  filter,
-  onFilterChange,
+  list,
+  onListChange,
 }: {
   store: Store;
   catalog: CatalogActions;
-  filter: InventoryFilter;
-  onFilterChange: (filter: InventoryFilter) => void;
+  list: InventoryListState;
+  onListChange: (next: InventoryListState) => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const { confirm } = useDialog();
@@ -383,13 +425,42 @@ export default function InventoryPage({
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
   const lastOpenedRowId = useRef<string | null>(null);
-  const [query, setQuery] = useState("");
   const [addingItem, setAddingItem] = useState(false);
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<InventorySort>("nameAsc");
   // Roles without inventory.balance.read browse the catalog, not the stock:
   // no quantities, status badges, stock filters or alert counts.
   const stockVisible = store.balancesVisible;
+  const listVisible = view.kind === "list";
+
+  // Search and paging are server-side: one page of `/items` or `/locations`,
+  // never the whole catalog filtered in memory.
+  const itemsPage = useInventoryItemsPage(list, listVisible && tab === "items");
+  const locationsPage = useInventoryLocationsPage(
+    list,
+    listVisible && tab === "locations",
+  );
+  const activeTotal = tab === "items" ? itemsPage.total : locationsPage.total;
+  const activeStatus =
+    tab === "items" ? itemsPage.status : locationsPage.status;
+
+  const [searchInput, setSearchInput] = useState(list.q);
+  // Back/forward or the alerts sheet can change the URL under the field.
+  useEffect(() => {
+    setSearchInput(list.q);
+  }, [list.q]);
+  const debouncedSearch = useDebouncedValue(searchInput, 300);
+  useEffect(() => {
+    const nextQuery = debouncedSearch.trim();
+    if (nextQuery === list.q) return;
+    onListChange({ ...list, q: nextQuery, page: 1 });
+  }, [debouncedSearch, list, onListChange]);
+
+  // Archiving the last row on a page shrinks the total; move back inside it
+  // instead of leaving the URL on a page the server no longer has.
+  const safePage = clampPage(list.page, activeTotal, list.size);
+  useEffect(() => {
+    if (!listVisible || activeStatus !== "ready") return;
+    if (list.page !== safePage) onListChange({ ...list, page: safePage });
+  }, [activeStatus, list, listVisible, onListChange, safePage]);
 
   // Back from a detail view must land keyboard focus on the row that opened it.
   useEffect(() => {
@@ -403,17 +474,44 @@ export default function InventoryPage({
     setReturnFocusId(null);
   }, [view.kind, returnFocusId]);
 
+  const filterCounts = useMemo<Record<InventoryFilter, number>>(
+    () => ({
+      all: store.items.length,
+      low: store.items.filter((item) =>
+        matchesInventoryFilter(store, item, "low"),
+      ).length,
+      out: store.items.filter((item) =>
+        matchesInventoryFilter(store, item, "out"),
+      ).length,
+    }),
+    [store],
+  );
+
+  // The stock filter is applied to the returned page because `/items` has no
+  // status filter yet; counts above stay global and come from the read model.
+  const visibleItems = useMemo(() => {
+    const rows =
+      stockVisible && list.filter !== "all"
+        ? itemsPage.items.filter((item) =>
+            matchesInventoryFilter(store, item, list.filter),
+          )
+        : itemsPage.items;
+    return sortInventoryItems(rows, list.sort, store, locale);
+  }, [itemsPage.items, list.filter, list.sort, locale, stockVisible, store]);
+
   const openRow = (nextView: InventoryView, rowId: string) => {
     lastOpenedRowId.current = rowId;
     setReturnFocusId(null);
     setView(nextView);
   };
 
-  const backToList = () => {
+  function backToList() {
     setView({ kind: "list" });
     setReturnFocusId(lastOpenedRowId.current);
-  };
+  }
 
+  // Row detail views use the full catalog the store already holds; the list
+  // itself only reads the server page.
   if (view.kind === "item") {
     const item = store.items.find((entry) => entry.id === view.itemId);
     if (!item) {
@@ -446,77 +544,90 @@ export default function InventoryPage({
     );
   }
 
-  const normalizedQuery = query.toLowerCase().trim();
-
   const filters: { id: InventoryFilter; label: string }[] = [
     { id: "all", label: t("all") },
     { id: "low", label: t("lowStock") },
     { id: "out", label: t("outOfStock") },
   ];
 
-  const matchingQueryItems = store.items.filter((item) =>
-    localized(item, locale).toLowerCase().includes(normalizedQuery),
-  );
-
-  const filterCounts: Record<InventoryFilter, number> = {
-    all: matchingQueryItems.length,
-    low: matchingQueryItems.filter((item) =>
-      matchesInventoryFilter(store, item, "low"),
-    ).length,
-    out: matchingQueryItems.filter((item) =>
-      matchesInventoryFilter(store, item, "out"),
-    ).length,
+  const labels: ListLabels = {
+    previous: locale === "fa" ? "قبلی" : "Previous",
+    next: locale === "fa" ? "بعدی" : "Next",
+    page: (page, of) =>
+      locale === "fa"
+        ? `صفحه ${localizeDigits(String(page))} از ${localizeDigits(String(of))}`
+        : `Page ${page} of ${of}`,
+    showing: (from, to, total) =>
+      locale === "fa"
+        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))}`
+        : `${from}–${to} of ${total}`,
+    loadMore: t("showMore"),
   };
 
-  const compareNames = (
-    a: { name: Record<Locale, string> },
-    b: { name: Record<Locale, string> },
-  ) => localized(a, locale).localeCompare(localized(b, locale), locale);
-  const sortDirection = sort === "nameDesc" || sort === "stockHigh" ? -1 : 1;
+  const itemsEmptyState: ListEmptyState = {
+    none: (
+      <EmptyState title={t("noItemsYet")} description={t("noItemsYetHint")} />
+    ),
+    noMatch: (
+      <EmptyState
+        title={t("noItemsFound")}
+        description={t("noItemsFoundHint")}
+      />
+    ),
+    pageEmpty: (
+      <EmptyState
+        title={t("noItemsOnPage")}
+        description={t("noItemsOnPageHint")}
+      />
+    ),
+  };
+  const locationsEmptyState: ListEmptyState = {
+    none: <EmptyState title={t("noLocationsYet")} />,
+    noMatch: <EmptyState title={t("noLocationsFound")} />,
+    pageEmpty: <EmptyState title={t("noLocationsOnPage")} />,
+  };
 
-  const items = matchingQueryItems
-    .filter(
-      (item) => !stockVisible || matchesInventoryFilter(store, item, filter),
-    )
-    .sort((a, b) =>
-      sort === "stockLow" || sort === "stockHigh"
-        ? (itemBalance(store, a.id) - itemBalance(store, b.id)) * sortDirection
-        : compareNames(a, b) * sortDirection,
-    );
-
-  const locations = store.locations
-    .filter((location) =>
-      localized(location, locale).toLowerCase().includes(normalizedQuery),
-    )
-    .sort((a, b) => compareNames(a, b) * (sort === "nameDesc" ? -1 : 1));
-
-  const pageSize = 15;
-  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-  const safePage = Math.min(Math.max(1, page), totalPages);
-  const start = (safePage - 1) * pageSize;
-  const paginatedItems = items.slice(start, start + pageSize);
-
-  const handleQueryChange = (val: string) => {
-    setQuery(val);
-    setPage(1);
+  const handleQueryChange = (value: string) => {
+    setSearchInput(value);
   };
 
   const handleFilterChange = (newFilter: InventoryFilter) => {
-    onFilterChange(newFilter);
-    setPage(1);
+    onListChange({ ...list, filter: newFilter, page: 1 });
   };
 
-  const handleTabChange = (val: string) => {
-    setTab(val as InventoryTab);
-    setQuery("");
-    setPage(1);
+  const handleSortChange = (sort: InventorySort) => {
+    onListChange({ ...list, sort, page: 1 });
   };
 
-  const handleClearAll = () => {
-    setQuery("");
-    onFilterChange("all");
-    setPage(1);
+  const handleTabChange = (value: string) => {
+    setTab(value as InventoryTab);
+    setSearchInput("");
+    onListChange({
+      ...list,
+      q: "",
+      page: 1,
+      sort: DEFAULT_INVENTORY_SORT,
+      filter: DEFAULT_INVENTORY_FILTER,
+    });
   };
+
+  const handlePageChange = (page: number) => {
+    onListChange({ ...list, page });
+  };
+
+  const handleSizeChange = (size: PageSize) => {
+    if (size === list.size) return;
+    onListChange({
+      ...list,
+      size,
+      page: pageForSizeChange(list.page, list.size, size),
+    });
+  };
+
+  const totalLabel =
+    tab === "items"
+      ? `${formatNumber(itemsPage.total, locale)} ${t("items")}`
+      : `${formatNumber(locationsPage.total, locale)} ${t("locations")}`;
 
   return (
     <div className="page !pt-1 !pb-4">
@@ -524,17 +635,13 @@ export default function InventoryPage({
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
         title={t("inventory")}
         description={
-          tab === "items"
-            ? stockVisible
-              ? `${formatNumber(items.length, locale)} ${t("items")} · ${t("allStock")}`
-              : `${formatNumber(items.length, locale)} ${t("items")}`
-            : `${formatNumber(locations.length, locale)} ${t("locations")}`
+          tab === "items" && stockVisible
+            ? `${totalLabel} · ${t("allStock")}`
+            : totalLabel
         }
         resultMeta={
           <span className="text-xs text-muted-foreground font-medium tabular-nums">
-            {tab === "items"
-              ? `${formatNumber(items.length, locale)} ${t("items")}`
-              : `${formatNumber(locations.length, locale)} ${t("locations")}`}
+            {totalLabel}
           </span>
         }
         primaryAction={
@@ -581,31 +688,47 @@ export default function InventoryPage({
             <ListToolbar
               id="inventory"
               search={{
-                value: query,
+                value: tab === "items" ? searchInput : "",
                 onChange: handleQueryChange,
                 placeholder: t(
                   tab === "items" ? "searchItems" : "searchLocations",
                 ),
+                disabled: tab === "locations",
+                note:
+                  tab === "locations"
+                    ? t("locationsSearchUnavailable")
+                    : undefined,
               }}
-              sort={{
-                options: [
-                  { value: "nameAsc", label: t("sortNameAsc") },
-                  { value: "nameDesc", label: t("sortNameDesc") },
-                  ...(tab === "items" && stockVisible
-                    ? [
-                        { value: "stockLow", label: t("sortStockLow") },
-                        { value: "stockHigh", label: t("sortStockHigh") },
-                      ]
-                    : []),
-                ] as SortOption<InventorySort>[],
-                value: sort,
-                onChange: setSort,
-              }}
+              sort={
+                tab === "items"
+                  ? {
+                      options: [
+                        { value: "nameAsc", label: t("sortNameAsc") },
+                        { value: "nameDesc", label: t("sortNameDesc") },
+                        ...(stockVisible
+                          ? [
+                              {
+                                value: "stockLow",
+                                label: t("sortStockLow"),
+                              },
+                              {
+                                value: "stockHigh",
+                                label: t("sortStockHigh"),
+                              },
+                            ]
+                          : []),
+                      ] as SortOption<InventorySort>[],
+                      value: list.sort,
+                      onChange: handleSortChange,
+                    }
+                  : undefined
+              }
               filter={
                 tab === "items" && stockVisible
                   ? {
-                      activeCount: filter !== "all" ? 1 : 0,
-                      onReset: () => handleFilterChange("all"),
+                      activeCount: list.filter !== "all" ? 1 : 0,
+                      onReset: () =>
+                        handleFilterChange(DEFAULT_INVENTORY_FILTER),
                       children: (
                         <FilterGroup
                           label={t("status")}
@@ -613,7 +736,7 @@ export default function InventoryPage({
                             value: entry.id,
                             label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
                           }))}
-                          value={filter}
+                          value={list.filter}
                           onChange={handleFilterChange}
                         />
                       ),
@@ -623,272 +746,309 @@ export default function InventoryPage({
             />
           </div>
         }
-        footer={
-          tab === "items" && totalPages > 1 ? (
-            <div className="pt-2">
-              <EntityPagination
-                page={safePage}
-                totalPages={totalPages}
-                prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-                nextLabel={locale === "fa" ? "بعدی" : "Next"}
-                pageOf={({ page: p, total: tot }) =>
-                  locale === "fa"
-                    ? `صفحه ${p} از ${tot}`
-                    : `Page ${p} of ${tot}`
-                }
-                onPageChange={setPage}
-                locale={locale === "fa" ? "fa-IR" : "en-US"}
-              />
-            </div>
-          ) : undefined
-        }
       >
         {tab === "items" ? (
-          <EntityDataTable
-            colSpan={stockVisible ? 5 : 3}
-            state={{
-              isLoading: false,
-              isError: false,
-              isEmpty: items.length === 0,
-              hasActiveFilters: Boolean(query || filter !== "all"),
-              loadErrorMessage: t("noResults"),
-              emptyMessage: t("noItemsYet"),
-              emptyFilteredMessage: t("noItemsFound"),
-              clearFiltersLabel: t("clearAllFilters"),
-              onClearFilters: handleClearAll,
+          <ListResults<Item, InventorySort>
+            mode="pages"
+            storageKey="inventory.items"
+            pageSize={list.size}
+            query={{
+              page: list.page,
+              size: list.size,
+              q: list.q,
+              filters: { filter: list.filter },
+              sort: list.sort,
             }}
-            header={
-              <TableHeader>
-                <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("item")}
-                  </TableHead>
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("category")}
-                  </TableHead>
-                  {stockVisible && (
-                    <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                      {t("totalStock")}
-                    </TableHead>
-                  )}
-                  {stockVisible && (
-                    <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                      {t("status")}
-                    </TableHead>
-                  )}
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
-                    <span className="sr-only">›</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
+            total={itemsPage.total}
+            status={itemsPage.status}
+            items={visibleItems}
+            onPageChange={handlePageChange}
+            onSizeChange={handleSizeChange}
+            onLoadMore={() => undefined}
+            hasMore={false}
+            emptyState={itemsEmptyState}
+            labels={labels}
+            errorState={
+              <InlineLoadError
+                message={t("loadFailed")}
+                onRetry={itemsPage.retry}
+              />
             }
-            mobile={
-              <div className="entity-list inventory-list">
-                {paginatedItems.map((item) => {
+            renderItems={(items) => (
+              <EntityDataTable
+                colSpan={stockVisible ? 5 : 3}
+                state={{
+                  isLoading: false,
+                  isError: false,
+                  isEmpty: false,
+                  loadErrorMessage: t("noResults"),
+                  emptyMessage: t("noItemsYet"),
+                }}
+                header={
+                  <TableHeader>
+                    <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                        {t("item")}
+                      </TableHead>
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                        {t("category")}
+                      </TableHead>
+                      {stockVisible && (
+                        <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                          {t("totalStock")}
+                        </TableHead>
+                      )}
+                      {stockVisible && (
+                        <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                          {t("status")}
+                        </TableHead>
+                      )}
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
+                        <span className="sr-only">›</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                }
+                mobile={
+                  <div className="entity-list inventory-list">
+                    {items.map((item) => {
+                      const category = store.categories.find(
+                        (c) => c.id === item.categoryId,
+                      );
+                      return (
+                        <button
+                          type="button"
+                          key={item.id}
+                          data-row-id={item.id}
+                          className="entity-card"
+                          onClick={() =>
+                            openRow({ kind: "item", itemId: item.id }, item.id)
+                          }
+                        >
+                          <ItemAvatar item={item} />
+                          <span className="entity-card__copy">
+                            <strong>{localized(item, locale)}</strong>
+                            {category && (
+                              <small>{localized(category, locale)}</small>
+                            )}
+                          </span>
+                          {stockVisible && (
+                            <>
+                              <span className="balance-value">
+                                <strong>
+                                  {formatNumber(
+                                    itemBalance(store, item.id),
+                                    locale,
+                                  )}
+                                </strong>
+                                <small>{t(item.unit)}</small>
+                              </span>
+                              <StockStatusBadge
+                                status={stockStatus(store, item)}
+                              />
+                            </>
+                          )}
+                          <Icon name="chevron" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                }
+              >
+                {items.map((item) => {
                   const category = store.categories.find(
                     (c) => c.id === item.categoryId,
                   );
                   return (
-                    <button
-                      type="button"
+                    <TableRow
                       key={item.id}
                       data-row-id={item.id}
-                      className="entity-card"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${localized(item, locale)}, ${formatNumber(itemBalance(store, item.id), locale)} ${t(item.unit)}`}
+                      className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                       onClick={() =>
                         openRow({ kind: "item", itemId: item.id }, item.id)
                       }
+                      onKeyDown={(event) => {
+                        if (!rowKeyActivates(event)) return;
+                        event.preventDefault();
+                        openRow({ kind: "item", itemId: item.id }, item.id);
+                      }}
                     >
-                      <ItemAvatar item={item} />
-                      <span className="entity-card__copy">
-                        <strong>{localized(item, locale)}</strong>
-                        {category && (
-                          <small>{localized(category, locale)}</small>
-                        )}
-                      </span>
-                      {stockVisible && (
-                        <>
-                          <span className="balance-value">
-                            <strong>
-                              {formatNumber(
-                                itemBalance(store, item.id),
-                                locale,
-                              )}
-                            </strong>
-                            <small>{t(item.unit)}</small>
+                      <TableCell className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <ItemAvatar item={item} />
+                          <span className="font-semibold text-sm text-foreground">
+                            {localized(item, locale)}
                           </span>
-                          <StockStatusBadge status={stockStatus(store, item)} />
-                        </>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                        {category ? localized(category, locale) : "—"}
+                      </TableCell>
+                      {stockVisible && (
+                        <TableCell className="py-3 px-4 text-xs font-semibold tabular-nums text-foreground">
+                          {formatNumber(itemBalance(store, item.id), locale)}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            {t(item.unit)}
+                          </span>
+                        </TableCell>
                       )}
-                      <Icon name="chevron" />
-                    </button>
+                      {stockVisible && (
+                        <TableCell className="py-3 px-4">
+                          <StockStatusBadge status={stockStatus(store, item)} />
+                        </TableCell>
+                      )}
+                      <TableCell className="py-3 px-4 text-end text-muted-foreground">
+                        <Icon name="chevron" />
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </div>
-            }
-          >
-            {paginatedItems.map((item) => {
-              const category = store.categories.find(
-                (c) => c.id === item.categoryId,
-              );
-              return (
-                <TableRow
-                  key={item.id}
-                  data-row-id={item.id}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${localized(item, locale)}, ${formatNumber(itemBalance(store, item.id), locale)} ${t(item.unit)}`}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
-                  onClick={() =>
-                    openRow({ kind: "item", itemId: item.id }, item.id)
-                  }
-                  onKeyDown={(event) => {
-                    if (!rowKeyActivates(event)) return;
-                    event.preventDefault();
-                    openRow({ kind: "item", itemId: item.id }, item.id);
-                  }}
-                >
-                  <TableCell className="py-3 px-4">
-                    <div className="flex items-center gap-3">
-                      <ItemAvatar item={item} />
-                      <span className="font-semibold text-sm text-foreground">
-                        {localized(item, locale)}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    {category ? localized(category, locale) : "—"}
-                  </TableCell>
-                  {stockVisible && (
-                    <TableCell className="py-3 px-4 text-xs font-semibold tabular-nums text-foreground">
-                      {formatNumber(itemBalance(store, item.id), locale)}{" "}
-                      <span className="font-normal text-muted-foreground">
-                        {t(item.unit)}
-                      </span>
-                    </TableCell>
-                  )}
-                  {stockVisible && (
-                    <TableCell className="py-3 px-4">
-                      <StockStatusBadge status={stockStatus(store, item)} />
-                    </TableCell>
-                  )}
-                  <TableCell className="py-3 px-4 text-end text-muted-foreground">
-                    <Icon name="chevron" />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </EntityDataTable>
+              </EntityDataTable>
+            )}
+          />
         ) : (
-          <EntityDataTable
-            colSpan={3}
-            state={{
-              isLoading: false,
-              isError: false,
-              isEmpty: locations.length === 0,
-              hasActiveFilters: Boolean(query),
-              loadErrorMessage: t("noResults"),
-              emptyMessage: t("noLocationsYet"),
-              emptyFilteredMessage: t("noLocationsFound"),
-              clearFiltersLabel: t("clearAllFilters"),
-              onClearFilters: () => setQuery(""),
+          <ListResults<NamedEntity, InventorySort>
+            mode="pages"
+            storageKey="inventory.locations"
+            pageSize={list.size}
+            query={{
+              page: list.page,
+              size: list.size,
+              q: "",
+              filters: {},
+              sort: list.sort,
             }}
-            header={
-              <TableHeader>
-                <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("location")}
-                  </TableHead>
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                    {t("items")}
-                  </TableHead>
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
-                    <span className="sr-only">›</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
+            total={locationsPage.total}
+            status={locationsPage.status}
+            items={locationsPage.items}
+            onPageChange={handlePageChange}
+            onSizeChange={handleSizeChange}
+            onLoadMore={() => undefined}
+            hasMore={false}
+            emptyState={locationsEmptyState}
+            labels={labels}
+            errorState={
+              <InlineLoadError
+                message={t("loadFailed")}
+                onRetry={locationsPage.retry}
+              />
             }
-            mobile={
-              <div className="entity-list location-list">
+            renderItems={(locations) => (
+              <EntityDataTable
+                colSpan={3}
+                state={{
+                  isLoading: false,
+                  isError: false,
+                  isEmpty: false,
+                  loadErrorMessage: t("noResults"),
+                  emptyMessage: t("noLocationsYet"),
+                }}
+                header={
+                  <TableHeader>
+                    <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                        {t("location")}
+                      </TableHead>
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                        {t("items")}
+                      </TableHead>
+                      <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
+                        <span className="sr-only">›</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                }
+                mobile={
+                  <div className="entity-list location-list">
+                    {locations.map((location) => {
+                      const itemCount = store.items.filter(
+                        (item) =>
+                          itemBalance(store, item.id, location.id) !== 0,
+                      ).length;
+                      return (
+                        <button
+                          type="button"
+                          key={location.id}
+                          data-row-id={location.id}
+                          className="entity-card"
+                          onClick={() =>
+                            openRow(
+                              {
+                                kind: "location",
+                                locationId: location.id,
+                              },
+                              location.id,
+                            )
+                          }
+                        >
+                          <span className="location-row__icon">
+                            <Icon name="location" />
+                          </span>
+                          <span className="entity-card__copy">
+                            <strong>{localized(location, locale)}</strong>
+                            <small>
+                              {formatNumber(itemCount, locale)} {t("items")}
+                            </small>
+                          </span>
+                          <Icon name="chevron" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                }
+              >
                 {locations.map((location) => {
                   const itemCount = store.items.filter(
                     (item) => itemBalance(store, item.id, location.id) !== 0,
                   ).length;
                   return (
-                    <button
-                      type="button"
+                    <TableRow
                       key={location.id}
                       data-row-id={location.id}
-                      className="entity-card"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${localized(location, locale)}, ${formatNumber(itemCount, locale)} ${t("items")}`}
+                      className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                       onClick={() =>
                         openRow(
                           { kind: "location", locationId: location.id },
                           location.id,
                         )
                       }
+                      onKeyDown={(event) => {
+                        if (!rowKeyActivates(event)) return;
+                        event.preventDefault();
+                        openRow(
+                          { kind: "location", locationId: location.id },
+                          location.id,
+                        );
+                      }}
                     >
-                      <span className="location-row__icon">
-                        <Icon name="location" />
-                      </span>
-                      <span className="entity-card__copy">
-                        <strong>{localized(location, locale)}</strong>
-                        <small>
-                          {formatNumber(itemCount, locale)} {t("items")}
-                        </small>
-                      </span>
-                      <Icon name="chevron" />
-                    </button>
+                      <TableCell className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <span className="location-row__icon text-muted-foreground">
+                            <Icon name="location" />
+                          </span>
+                          <span className="font-semibold text-sm text-foreground">
+                            {localized(location, locale)}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
+                        {formatNumber(itemCount, locale)} {t("items")}
+                      </TableCell>
+                      <TableCell className="py-3 px-4 text-end text-muted-foreground">
+                        <Icon name="chevron" />
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </div>
-            }
-          >
-            {locations.map((location) => {
-              const itemCount = store.items.filter(
-                (item) => itemBalance(store, item.id, location.id) !== 0,
-              ).length;
-              return (
-                <TableRow
-                  key={location.id}
-                  data-row-id={location.id}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${localized(location, locale)}, ${formatNumber(itemCount, locale)} ${t("items")}`}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
-                  onClick={() =>
-                    openRow(
-                      { kind: "location", locationId: location.id },
-                      location.id,
-                    )
-                  }
-                  onKeyDown={(event) => {
-                    if (!rowKeyActivates(event)) return;
-                    event.preventDefault();
-                    openRow(
-                      { kind: "location", locationId: location.id },
-                      location.id,
-                    );
-                  }}
-                >
-                  <TableCell className="py-3 px-4">
-                    <div className="flex items-center gap-3">
-                      <span className="location-row__icon text-muted-foreground">
-                        <Icon name="location" />
-                      </span>
-                      <span className="font-semibold text-sm text-foreground">
-                        {localized(location, locale)}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
-                    {formatNumber(itemCount, locale)} {t("items")}
-                  </TableCell>
-                  <TableCell className="py-3 px-4 text-end text-muted-foreground">
-                    <Icon name="chevron" />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </EntityDataTable>
+              </EntityDataTable>
+            )}
+          />
         )}
       </EntityBrowser>
 

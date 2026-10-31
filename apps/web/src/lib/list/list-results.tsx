@@ -40,7 +40,7 @@ export interface ListEmptyState {
   pageEmpty: ReactNode;
 }
 
-export interface ListResultsProps<T, TSort extends string> {
+interface ListResultsBaseProps<T, TSort extends string> {
   mode: PageMode;
   /** e.g. "inventory.items" — also the page-size storage namespace. */
   storageKey: string;
@@ -55,7 +55,6 @@ export interface ListResultsProps<T, TSort extends string> {
   onSizeChange(size: PageSize): void;
   onLoadMore(): void;
   hasMore: boolean;
-  renderItem(item: T, index: number): ReactNode;
   emptyState: ListEmptyState;
   labels: ListLabels;
   /** Optional structured failure; the default copy is localized. */
@@ -63,6 +62,26 @@ export interface ListResultsProps<T, TSort extends string> {
   /** Optional full replacement for the shared error state. */
   errorState?: ReactNode;
 }
+
+/**
+ * A list either renders its own rows through `renderItem`, or hands the whole
+ * page to `renderItems` when the rows have a shared container (for example a
+ * table with one header). The union keeps callers from passing both.
+ */
+export type ListResultsProps<T, TSort extends string> = ListResultsBaseProps<
+  T,
+  TSort
+> &
+  (
+    | {
+        renderItem(item: T, index: number): ReactNode;
+        renderItems?: never;
+      }
+    | {
+        renderItems(items: readonly T[]): ReactNode;
+        renderItem?: never;
+      }
+  );
 
 function errorCopy(error: ListError | undefined, isPersian: boolean) {
   if (!error) {
@@ -128,6 +147,7 @@ export function ListResults<T, TSort extends string>({
   onLoadMore,
   hasMore,
   renderItem,
+  renderItems,
   emptyState,
   labels,
   error,
@@ -178,11 +198,15 @@ export function ListResults<T, TSort extends string>({
       {showEmpty ? emptyState[variant] : null}
 
       {items.length > 0 ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          {items.map((item, index) => (
-            <Fragment key={index}>{renderItem(item, index)}</Fragment>
-          ))}
-        </div>
+        renderItems ? (
+          renderItems(items)
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {items.map((item, index) => (
+              <Fragment key={index}>{renderItem?.(item, index)}</Fragment>
+            ))}
+          </div>
+        )
       ) : null}
 
       <p

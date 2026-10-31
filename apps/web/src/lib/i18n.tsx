@@ -332,6 +332,11 @@ export const messages = {
     noItemsYetHint: "از بخش کاتالوگ، اولین کالا را اضافه کنید.",
     noLocationsYet: "هنوز مکانی تعریف نشده",
     noLocationsFound: "مکانی با این اسم پیدا نشد.",
+    noItemsOnPage: "این صفحه خالی است.",
+    noItemsOnPageHint: "به صفحه‌ی قبل برگردید یا فهرست را دوباره بارگذاری کنید.",
+    noLocationsOnPage: "این صفحه خالی است.",
+    locationsSearchUnavailable:
+      "جستجوی مکان هنوز در سرور پشتیبانی نمی‌شود؛ صفحه‌به‌صفحه مرور کنید.",
     noEntriesYet: "هنوز موردی ثبت نشده",
     noStockForOperation: "در این مکان کالایی برای این عملیات نیست.",
     chooseAnotherLocation: "انتخاب مکان دیگر",
@@ -866,6 +871,11 @@ export const messages = {
     noItemsYetHint: "Add your first item from the catalog.",
     noLocationsYet: "No locations have been set up yet.",
     noLocationsFound: "No locations match that search.",
+    noItemsOnPage: "This page is empty.",
+    noItemsOnPageHint: "Go back a page, or reload the list.",
+    noLocationsOnPage: "This page is empty.",
+    locationsSearchUnavailable:
+      "Location search is not on the server yet; browse page by page.",
     noEntriesYet: "Nothing has been added yet.",
     noStockForOperation: "Nothing here can be used for this operation.",
     chooseAnotherLocation: "Choose another location",

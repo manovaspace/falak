@@ -17,6 +17,9 @@ type ListToolbarProps<T extends string> = {
     value: string;
     onChange: (value: string) => void;
     placeholder: string;
+    /** Keep the field visible but explain why it cannot be used. */
+    disabled?: boolean;
+    note?: string;
   };
   /** Omit to hide the sort button. */
   sort?: {
@@ -69,15 +72,23 @@ export default function ListToolbar<T extends string>({
       )}
 
       <div className="min-w-0 flex-1">
-        <EntitySearchField
-          id={`${id}-search`}
-          label={search.placeholder}
-          placeholder={search.placeholder}
-          value={search.value}
-          onValueChange={search.onChange}
-          onClear={() => search.onChange("")}
-          clearLabel={t("clearFilter")}
-        />
+        <fieldset
+          disabled={search.disabled}
+          className="m-0 min-w-0 border-0 p-0"
+        >
+          <EntitySearchField
+            id={`${id}-search`}
+            label={search.placeholder}
+            placeholder={search.placeholder}
+            value={search.value}
+            onValueChange={search.onChange}
+            onClear={() => search.onChange("")}
+            clearLabel={t("clearFilter")}
+          />
+        </fieldset>
+        {search.note ? (
+          <p className="mt-1 text-xs text-muted-foreground">{search.note}</p>
+        ) : null}
       </div>
 
       {filter && (
