@@ -8,7 +8,8 @@ export type CountKind =
   | "reason"
   | "receipt"
   | "operation"
-  | "row";
+  | "row"
+  | "icon";
 
 type CountKeys = {
   one: MessageKey;
@@ -24,6 +25,7 @@ const COUNT_KEYS: Record<CountKind, CountKeys> = {
   receipt: { one: "countReceiptOne", many: "countReceiptMany" },
   operation: { one: "countOperationOne", many: "countOperationMany" },
   row: { one: "countRowOne", many: "countRowMany" },
+  icon: { one: "countIconOne", many: "countIconMany" },
 };
 
 /**

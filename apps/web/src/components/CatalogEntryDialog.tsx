@@ -10,9 +10,15 @@ import {
   SelectValue,
   Spinner,
 } from "@manovaspace/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  useEffect,
+  useState,
+} from "react";
+import { countLabel } from "../lib/count-label";
 import { useI18n } from "../lib/i18n";
-import { ITEM_LOGOS, itemLogoSrc } from "../lib/item-logos";
+import { filterItemLogos, itemLogoSrc } from "../lib/item-logos";
 import type {
   CatalogEntry,
   CatalogKind,
@@ -20,7 +26,7 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { IconButton, TextField } from "./ui";
+import { IconButton, SearchField, TextField } from "./ui";
 
 export const catalogTitleKeys = {
   items: "addItem",
@@ -62,7 +68,7 @@ export default function CatalogEntryDialog({
   onSave: (entry: CatalogEntry) => void | Promise<void>;
   onClose: () => void;
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
 
   const targetEntity = (initialValue || item) as Item | NamedEntity | undefined;
   const isEditing = targetEntity !== undefined;
@@ -99,6 +105,8 @@ export default function CatalogEntryDialog({
   const [requiresDescription, setRequiresDescription] = useState(
     Boolean(targetNamedEntity?.isOther),
   );
+  const [logoQuery, setLogoQuery] = useState("");
+  const filteredLogos = filterItemLogos(logoQuery, locale);
 
   useEffect(() => {
     document.body.classList.add("dialog-open");
@@ -185,6 +193,20 @@ export default function CatalogEntryDialog({
     }
 
     commit({ kind, value: { id, name, active } });
+  };
+
+  // Enter in a form field would submit the dialog; Escape clears the icon
+  // search instead of closing the whole form while there is a query.
+  const onLogoSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape" && logoQuery) {
+      event.preventDefault();
+      event.stopPropagation();
+      setLogoQuery("");
+    }
   };
 
   return (
@@ -363,7 +385,26 @@ export default function CatalogEntryDialog({
                 <p className="field-hint">{t("minStockHint")}</p>
               </div>
               <div className="field">
-                <span className="field__label">{t("itemLogo")}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="field__label">{t("itemLogo")}</span>
+                  <span
+                    className="text-xs text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {localizeDigits(String(filteredLogos.length))}{" "}
+                    {countLabel("icon", filteredLogos.length, t)}
+                  </span>
+                </div>
+                <SearchField
+                  type="search"
+                  aria-label={t("searchIcons")}
+                  placeholder={t("searchIcons")}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={logoQuery}
+                  onChange={(event) => setLogoQuery(event.target.value)}
+                  onKeyDown={onLogoSearchKeyDown}
+                />
                 <button
                   type="button"
                   aria-pressed={imageSlug === null}
@@ -372,24 +413,39 @@ export default function CatalogEntryDialog({
                 >
                   {t("noLogo")}
                 </button>
-                <div className="grid grid-cols-6 gap-2 pt-1">
-                  {ITEM_LOGOS.map((logo) => (
-                    <button
+                {filteredLogos.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 py-3 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      {t("noIconsFound")}
+                    </p>
+                    <Button
                       type="button"
-                      key={logo.slug}
-                      aria-label={logo.nameFa}
-                      aria-pressed={imageSlug === logo.slug}
-                      className="flex aspect-square items-center justify-center rounded-xl border border-border bg-card p-1.5 aria-pressed:border-primary aria-pressed:bg-primary/10"
-                      onClick={() => setImageSlug(logo.slug)}
+                      variant="secondary"
+                      onClick={() => setLogoQuery("")}
                     >
-                      <img
-                        src={itemLogoSrc(logo.slug)}
-                        alt=""
-                        className="size-full object-contain"
-                      />
-                    </button>
-                  ))}
-                </div>
+                      {t("clearIconSearch")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-6 gap-2 pt-1">
+                    {filteredLogos.map((logo) => (
+                      <button
+                        type="button"
+                        key={logo.slug}
+                        aria-label={logo.nameFa}
+                        aria-pressed={imageSlug === logo.slug}
+                        className="flex aspect-square items-center justify-center rounded-xl border border-border bg-card p-1.5 aria-pressed:border-primary aria-pressed:bg-primary/10"
+                        onClick={() => setImageSlug(logo.slug)}
+                      >
+                        <img
+                          src={itemLogoSrc(logo.slug)}
+                          alt=""
+                          className="size-full object-contain"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="field">
                 <span className="field__label">{t("color")}</span>
