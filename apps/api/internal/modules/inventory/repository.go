@@ -133,6 +133,19 @@ const inventoryBalancesCTE = `WITH balances AS (
 const criticalStockPredicate = `current_stock <= min_threshold`
 const approachingStockPredicate = `current_stock > min_threshold AND warn_threshold IS NOT NULL AND current_stock <= warn_threshold`
 
+// itemSearchRank orders the item browser: a prefix hit beats a substring hit,
+// which beats a fuzzy trigram hit. Non-item (category) matches fall to the last
+// rank. The search predicate keeps the same term in $1.
+const itemSearchRank = `CASE
+  WHEN fryto_norm(i.name_fa) LIKE fryto_norm($1) || '%'
+    OR fryto_norm(i.name_en) LIKE fryto_norm($1) || '%'
+    OR fryto_norm(i.sku) LIKE fryto_norm($1) || '%' THEN 0
+  WHEN fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%'
+    OR fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%'
+    OR fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' THEN 1
+  ELSE 2
+END`
+
 // pageRows shares the fixed FROM/WHERE clause between count and row queries.
 // SQL fragments come only from module constants; request values are bound args.
 func (s *Store) pageRows(ctx context.Context, page pagination.Params, selection, source, order string, args ...any) (*sql.Rows, int, error) {
@@ -146,11 +159,15 @@ func (s *Store) pageRows(ctx context.Context, page pagination.Params, selection,
 	return rows, total, err
 }
 
+func escapeSearch(q string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q)
+}
+
 func searchPattern(q string) string {
 	if q == "" {
 		return ""
 	}
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
+	return "%" + escapeSearch(q) + "%"
 }
 
 func (s *Store) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
@@ -195,13 +212,28 @@ func (s *Store) GetLocations(ctx context.Context, page pagination.Params, filter
 }
 
 func (s *Store) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (pagination.Result[models.Item], error) {
+	// Search is server-side: both sides pass through fryto_norm so Arabic letter
+	// forms, ZWNJ and Persian/Arabic digits match. The same expression backs the
+	// trigram indexes. Category names stay searchable for existing clients.
 	const source = ` FROM items i JOIN categories c ON c.id=i.category_id
-		WHERE ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR c.name_fa ILIKE $1 OR c.name_en ILIKE $1)
+		WHERE ($1::text = '' OR
+		  fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' OR
+		  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
+		  fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%' OR
+		  fryto_norm(c.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
+		  fryto_norm(c.name_en) LIKE '%' || fryto_norm($1) || '%' OR
+		  (fryto_norm(i.sku) % fryto_norm($1) AND similarity(fryto_norm(i.sku), fryto_norm($1)) > 0.3) OR
+		  (fryto_norm(i.name_fa) % fryto_norm($1) AND similarity(fryto_norm(i.name_fa), fryto_norm($1)) > 0.3) OR
+		  (fryto_norm(i.name_en) % fryto_norm($1) AND similarity(fryto_norm(i.name_en), fryto_norm($1)) > 0.3))
 		AND ($2::uuid IS NULL OR i.category_id=$2) AND ($3::boolean IS NULL OR i.is_active=$3)`
+	order := ` ORDER BY i.sku, i.id`
+	if filter.Q != "" {
+		order = ` ORDER BY ` + itemSearchRank + `, i.sku, i.id`
+	}
 	rows, total, err := s.pageRows(ctx, page, `
 		SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
 		       i.min_threshold, i.warn_threshold, i.target_stock, i.storage_requirement,
-		       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`, source, ` ORDER BY i.sku, i.id`, searchPattern(filter.Q), filter.CategoryID, filter.IsActive)
+		       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`, source, order, escapeSearch(filter.Q), filter.CategoryID, filter.IsActive)
 	if err != nil {
 		return pagination.Result[models.Item]{}, err
 	}
