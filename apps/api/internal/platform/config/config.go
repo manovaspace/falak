@@ -1,12 +1,7 @@
 package config
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
-	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
@@ -73,25 +68,7 @@ func Load() (Config, error) {
 	}
 	cfg.JWTVerifier, err = orbittoken.NewRemoteVerifier(jwksURL, 5*time.Minute)
 	if err != nil {
-		deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")))
-		if deployment == "development" || deployment == "dev" || deployment == "" {
-			devKey, keyErr := rsa.GenerateKey(rand.Reader, 2048)
-			if keyErr != nil {
-				return Config{}, fmt.Errorf("fetch Orbit JWKS failed: %w (and failed to generate dev key: %v)", err, keyErr)
-			}
-			keySet := orbittoken.KeySet{"orbit-dev-1": &devKey.PublicKey}
-			devJWKSServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(keySet.Document())
-			}))
-			cfg.JWTVerifier, err = orbittoken.NewRemoteVerifier(devJWKSServer.URL, 5*time.Minute)
-			if err != nil {
-				devJWKSServer.Close()
-				return Config{}, fmt.Errorf("fetch Orbit JWKS failed: %w", err)
-			}
-		} else {
-			return Config{}, err
-		}
+		return Config{}, fmt.Errorf("create Orbit JWT verifier: %w", err)
 	}
 	cfg.ReceiptMaxBytes = 10 << 20
 	if value := strings.TrimSpace(os.Getenv("RECEIPT_MAX_BYTES")); value != "" {
