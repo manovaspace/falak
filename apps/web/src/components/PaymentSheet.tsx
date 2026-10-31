@@ -90,6 +90,16 @@ export function PaymentSheet({
   const empty = value <= 0;
   const canSubmit =
     !pending && !empty && !exceeds && Boolean(paidAt) && receipt.remaining > 0;
+  // The messages below the amount describe the field while they are shown.
+  const amountErrorId = "payment-amount-error";
+  const amountRequiredId = "payment-amount-required";
+  const amountDescribedBy =
+    [
+      exceeds ? amountErrorId : null,
+      touched && empty && !exceeds ? amountRequiredId : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   function applyAmount(next: number) {
     const bounded = Math.min(receipt.remaining, Math.max(0, Math.round(next)));
@@ -177,6 +187,7 @@ export function PaymentSheet({
             locale={locale}
             placeholder={localizeDigits("0")}
             aria-invalid={exceeds || undefined}
+            aria-describedby={amountDescribedBy}
             className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
           />
           <div className="flex flex-wrap items-center gap-1.5">
@@ -210,12 +221,12 @@ export function PaymentSheet({
             </span>
           </p>
           {exceeds && (
-            <FieldMessage variant="error">
+            <FieldMessage variant="error" id={amountErrorId}>
               {t("paymentExceedsRemaining")}
             </FieldMessage>
           )}
           {touched && empty && !exceeds && (
-            <FieldMessage variant="warning">
+            <FieldMessage variant="warning" id={amountRequiredId}>
               {t("paymentAmountRequired")}
             </FieldMessage>
           )}

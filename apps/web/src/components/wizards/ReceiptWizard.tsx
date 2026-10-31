@@ -560,6 +560,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                     <button
                       id="wizard-receipt-category"
                       type="button"
+                      aria-required="true"
                       onClick={() => {
                         setCategoryQuery("");
                         setIsCategoryPageOpen(true);
@@ -604,6 +605,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
                       unitLabel={t("toman")}
                       locale={locale}
                       placeholder={localizeDigits("0")}
+                      aria-required="true"
                       className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                     />
                   </div>
