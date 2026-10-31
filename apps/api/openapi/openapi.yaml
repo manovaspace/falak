@@ -1134,7 +1134,7 @@ components:
             items: { type: array, items: { $ref: "#/components/schemas/Reason" } }
     DashboardSummary:
       type: object
-      required: [active_items, active_locations, critical_stock, approaching_stock, movement_total, recent_movements]
+      required: [active_items, active_locations, critical_stock, approaching_stock, movement_total, recent_movements, severity_visible]
       properties:
         active_items: { type: integer, minimum: 0 }
         active_locations: { type: integer, minimum: 0 }
@@ -1145,6 +1145,9 @@ components:
           type: array
           maxItems: 10
           items: { $ref: "#/components/schemas/StockMovement" }
+        severity_visible:
+          type: boolean
+          description: Whether the caller may read stock severity. When false, `critical_stock` and `approaching_stock` are zero placeholders and are not meaningful.
     RoleAssignmentPage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }

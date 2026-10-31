@@ -371,7 +371,11 @@ func (h *Handler) GetDashboardSummary(c *fiber.Ctx) error {
 		}
 		limit = parsed
 	}
-	summary, err := h.store.GetDashboardSummary(c.UserContext(), limit)
+	scope, err := dashboardScope(c)
+	if err != nil {
+		return err
+	}
+	summary, err := h.store.GetDashboardSummary(c.UserContext(), limit, scope)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -411,6 +415,24 @@ func queryActive(c *fiber.Ctx) (*bool, error) {
 	default:
 		return nil, fiber.NewError(400, "is_active must be true or false")
 	}
+}
+
+// dashboardScope applies the dashboard visibility rules from permissions:
+// movements are global only with movements.read.all, and stock severity counts
+// only with inventory.balance.read. A caller without movements.read.all sees
+// only their own movements, so an empty subject fails closed instead of falling
+// through to every operator.
+func dashboardScope(c *fiber.Ctx) (DashboardScope, error) {
+	scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
+	if identity.HasPermission(c, identity.PermMovementsReadAll) {
+		return scope, nil
+	}
+	subject := strings.TrimSpace(identity.Subject(c))
+	if subject == "" {
+		return DashboardScope{}, fiber.NewError(fiber.StatusForbidden, "movements.read.all or an identified subject is required to read the dashboard")
+	}
+	scope.OperatorID = subject
+	return scope, nil
 }
 
 // balancesReadAllowed reports whether the caller may read the requested slice

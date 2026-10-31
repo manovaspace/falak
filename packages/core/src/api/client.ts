@@ -85,8 +85,10 @@ export interface InventorySnapshot {
 export interface DashboardSnapshot {
   activeItems: number;
   activeLocations: number;
-  criticalStock: number;
-  approachingStock: number;
+  /** Null when the caller cannot read stock severity; unknown never reads as zero. */
+  criticalStock: number | null;
+  /** Null when the caller cannot read stock severity; unknown never reads as zero. */
+  approachingStock: number | null;
   movementTotal: number;
   recentMovements: Movement[];
 }
@@ -180,8 +182,10 @@ export class OpsApiClient {
     return {
       activeItems: summary.active_items,
       activeLocations: summary.active_locations,
-      criticalStock: summary.critical_stock,
-      approachingStock: summary.approaching_stock,
+      criticalStock: summary.severity_visible ? summary.critical_stock : null,
+      approachingStock: summary.severity_visible
+        ? summary.approaching_stock
+        : null,
       movementTotal: summary.movement_total,
       recentMovements: summary.recent_movements.flatMap((row) => {
         const type = movementTypes[row.movement_type];

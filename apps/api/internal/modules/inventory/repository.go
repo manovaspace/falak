@@ -122,6 +122,15 @@ type MovementPage struct {
 	OperationTotal int                 `json:"op_total"`
 }
 
+// DashboardScope narrows the dashboard to what the caller may see. An empty
+// OperatorID means all operators; IncludeSeverity decides whether the stock
+// severity counts are read at all, because a caller without balance permission
+// must not receive them.
+type DashboardScope struct {
+	OperatorID      string
+	IncludeSeverity bool
+}
+
 type DashboardSummary struct {
 	ActiveItems      int                 `json:"active_items"`
 	ActiveLocations  int                 `json:"active_locations"`
@@ -129,6 +138,7 @@ type DashboardSummary struct {
 	ApproachingStock int                 `json:"approaching_stock"`
 	MovementTotal    int                 `json:"movement_total"`
 	RecentMovements  []MovementOperation `json:"recent_movements"`
+	SeverityVisible  bool                `json:"severity_visible"`
 }
 
 // inventoryBalancesCTE and stock severity predicates are shared by paged
@@ -443,24 +453,28 @@ func (s *Store) GetInventoryBalances(ctx context.Context, page pagination.Params
 	return pagination.Result[models.InventoryBalance]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
 }
 
-func (s *Store) GetDashboardSummary(ctx context.Context, recentLimit int) (DashboardSummary, error) {
+func (s *Store) GetDashboardSummary(ctx context.Context, recentLimit int, scope DashboardScope) (DashboardSummary, error) {
 	var summary DashboardSummary
 	if err := s.db.QueryRowContext(ctx, `
 		SELECT
 		  (SELECT COUNT(*) FROM items WHERE is_active),
 		  (SELECT COUNT(*) FROM locations WHERE is_active),
-		  (SELECT COUNT(*) FROM stock_movements WHERE movement_type <> 'TRANSFER_IN')`).Scan(
+		  (SELECT COUNT(*) FROM stock_movements WHERE movement_type <> 'TRANSFER_IN'
+		     AND ($1::text = '' OR operator_id = $1))`, scope.OperatorID).Scan(
 		&summary.ActiveItems, &summary.ActiveLocations, &summary.MovementTotal,
 	); err != nil {
 		return DashboardSummary{}, err
 	}
-	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
-		COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
-		COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
-		FROM balances`, "", nil, nil, false).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
-		return DashboardSummary{}, err
+	if scope.IncludeSeverity {
+		if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
+			COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
+			COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
+			FROM balances`, "", nil, nil, false).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
+			return DashboardSummary{}, err
+		}
+		summary.SeverityVisible = true
 	}
-	recent, err := s.GetRecentMovements(ctx, recentLimit)
+	recent, err := s.GetRecentMovements(ctx, recentLimit, scope.OperatorID)
 	if err != nil {
 		return DashboardSummary{}, err
 	}
@@ -632,9 +646,9 @@ func (s *Store) GetMovements(ctx context.Context, page pagination.Params, filter
 	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
 }
 
-func (s *Store) GetRecentMovements(ctx context.Context, limit int) ([]MovementOperation, error) {
+func (s *Store) GetRecentMovements(ctx context.Context, limit int, operatorID string) ([]MovementOperation, error) {
 	page := pagination.Params{Page: 1, PageSize: limit}
-	args := movementFilterArgs(MovementFilters{})
+	args := movementFilterArgs(MovementFilters{OperatorID: operatorID})
 	query := movementSelection + movementSource + movementOrder + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
