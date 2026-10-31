@@ -29,9 +29,15 @@ export default function NotFound() {
           >
             ۴۰۴
           </p>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            این صفحه پیدا نشد
+          <h1
+            lang="mzn"
+            className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+          >
+            این بلگه پیدا نبیّه
           </h1>
+          <p lang="fa" className="text-base font-medium text-foreground">
+            این صفحه پیدا نشد
+          </p>
           <p
             dir="ltr"
             lang="en"
@@ -39,7 +45,7 @@ export default function NotFound() {
           >
             Page not found. Check the address and try again.
           </p>
-          <p className="max-w-md text-sm text-muted-foreground">
+          <p lang="fa" className="max-w-md text-sm text-muted-foreground">
             نشانی را بررسی کنید، یا از یکی از مسیرهای زیر ادامه دهید.
           </p>
         </div>

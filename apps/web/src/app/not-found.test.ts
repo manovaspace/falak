@@ -18,6 +18,7 @@ describe("Branded 404 page", () => {
   it("shows the 404 copy in both languages", () => {
     for (const copy of [
       "۴۰۴",
+      "این بلگه پیدا نبیّه",
       "این صفحه پیدا نشد",
       "Page not found",
       "بازگشت به خانه",
@@ -28,6 +29,31 @@ describe("Branded 404 page", () => {
         `not-found.tsx must contain "${copy}"`,
       );
     }
+  });
+
+  it("leads with the Mazandarani heading tagged as mzn", () => {
+    assert.match(
+      fileContent,
+      /<h1\s+lang="mzn"/,
+      'not-found.tsx must tag the Mazandarani <h1> with lang="mzn"',
+    );
+    assert.match(
+      fileContent,
+      /<h1\b[^>]*>\s*این بلگه پیدا نبیّه\s*<\/h1>/,
+      "not-found.tsx must render the Mazandarani phrase as the <h1>",
+    );
+    assert.ok(
+      !fileContent.includes('<h1 className="text-xl'),
+      "not-found.tsx must not keep the Persian copy as the <h1>",
+    );
+  });
+
+  it("keeps a Persian supporting line tagged as fa", () => {
+    assert.match(
+      fileContent,
+      /<p lang="fa"[^>]*>\s*این صفحه پیدا نشد\s*<\/p>/,
+      'not-found.tsx must keep the Persian line in a lang="fa" paragraph',
+    );
   });
 
   it("links home and to the activity history", () => {
