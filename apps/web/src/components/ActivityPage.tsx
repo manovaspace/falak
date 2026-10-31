@@ -235,6 +235,7 @@ export default function ActivityPage({
   const {
     transactions,
     total,
+    operationTotal,
     status,
     hasMore,
     isFetching,
@@ -429,7 +430,7 @@ export default function ActivityPage({
     ) : hasMore ? (
       <div className="flex flex-col items-center gap-2 pt-2">
         <span className="text-xs text-muted-foreground tabular-nums">
-          {t("movementsShown")
+          {t("movementsShownRows")
             .replace("{shown}", formatNumber(loadedRows, locale))
             .replace("{total}", formatNumber(total, locale))}
         </span>
@@ -451,10 +452,10 @@ export default function ActivityPage({
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
-        description={`${formatNumber(total, locale)} ${t("transactions")}`}
+        description={`${formatNumber(operationTotal, locale)} ${t("transactions")}`}
         resultMeta={
           <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">
-            {formatNumber(total, locale)} {t("transactions")}
+            {formatNumber(operationTotal, locale)} {t("transactions")}
             {refreshing && <LoadingSpinner size="sm" />}
           </span>
         }
@@ -477,7 +478,7 @@ export default function ActivityPage({
             filter={{
               activeCount: filterChips.length,
               onReset: handleResetAll,
-              resultCount: status === "ready" ? total : undefined,
+              resultCount: status === "ready" ? operationTotal : undefined,
               children: (
                 <ActivityFilters
                   store={store}
