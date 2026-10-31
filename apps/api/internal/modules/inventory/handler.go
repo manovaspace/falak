@@ -28,7 +28,10 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	read := auth.Middleware(identity.PermInventoryCatalogRead)
 	catalog := auth.Middleware(identity.PermInventoryCatalogManage)
 	write := auth.Middleware(identity.PermInventoryWrite)
-	balanceRead := auth.Middleware(identity.PermInventoryBalanceRead)
+	// A role that records movements may read the balance of the single location
+	// it moves stock from; GetBalances rejects reads across locations without
+	// the full inventory.balance.read.
+	balanceRead := auth.MiddlewareAny(identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
 	movementsRead := auth.MiddlewareAny(identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
 
 	api.Get("/categories", read, h.GetCategories)
@@ -149,6 +152,12 @@ func (h *Handler) GetBalances(c *fiber.Ctx) error {
 	locationID, err := queryID(c, "location_id")
 	if err != nil {
 		return err
+	}
+	// Recording a movement needs the balance at its source location, so a role
+	// with inventory.write may read one location at a time. Everything else,
+	// including the alert counts, needs the whole table.
+	if !balancesReadAllowed(c, locationID) {
+		return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
 	}
 	status := strings.TrimSpace(c.Query("status"))
 	switch status {
@@ -386,6 +395,17 @@ func queryActive(c *fiber.Ctx) (*bool, error) {
 	default:
 		return nil, fiber.NewError(400, "is_active must be true or false")
 	}
+}
+
+// balancesReadAllowed reports whether the caller may read the requested slice
+// of the balance table: the whole table with inventory.balance.read, or the
+// balances of one location with inventory.write.
+func balancesReadAllowed(c *fiber.Ctx, locationID *uuid.UUID) bool {
+	if locationID != nil {
+		return identity.HasPermission(c, identity.PermInventoryBalanceRead) ||
+			identity.HasPermission(c, identity.PermInventoryWrite)
+	}
+	return identity.HasPermission(c, identity.PermInventoryBalanceRead)
 }
 
 func queryID(c *fiber.Ctx, name string) (*uuid.UUID, error) {

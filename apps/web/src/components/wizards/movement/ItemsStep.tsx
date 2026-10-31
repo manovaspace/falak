@@ -2,6 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useMemo } from "react";
+import type { SourceBalancesStatus } from "../../../lib/data/inventory";
 import { useI18n } from "../../../lib/i18n";
 import type { ItemPickerState, PickerRow } from "../../../lib/item-picker";
 import type { MovementKind } from "../../../lib/movements/rules";
@@ -24,6 +25,7 @@ export function ItemsStep({
   picker,
   onPickerChange,
   selected,
+  balanceStatus,
   onToggle,
   onClear,
   onAnotherLocation,
@@ -34,20 +36,26 @@ export function ItemsStep({
   picker: ItemPickerState;
   onPickerChange: (next: ItemPickerState) => void;
   selected: string[];
+  /** Whether the source location's balances are known yet. */
+  balanceStatus: SourceBalancesStatus;
   onToggle: (itemId: string) => void;
   onClear: () => void;
   onAnotherLocation: () => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const needsSource = type !== "receive";
+  const balancesReady = balanceStatus === "ready";
+  // Without balances the flow must not hide items it cannot measure; the
+  // server still rejects a draw larger than the stock it holds.
+  const filtersByStock = needsSource && balancesReady;
   const candidateItems = useMemo(
     () =>
       store.items.filter(
         (item) =>
           item.active !== false &&
-          (!needsSource || itemBalance(store, item.id, source) > 0),
+          (!filtersByStock || itemBalance(store, item.id, source) > 0),
       ),
-    [store, needsSource, source],
+    [store, filtersByStock, source],
   );
   const rows = useMemo<MovementRow[]>(
     () =>
@@ -97,13 +105,14 @@ export function ItemsStep({
         rows={rows}
         state={picker}
         onChange={onPickerChange}
-        sorts={needsSource ? ["nameAsc", "stockHigh"] : ["nameAsc"]}
+        sorts={filtersByStock ? ["nameAsc", "stockHigh"] : ["nameAsc"]}
         categories={categories}
         renderItem={(row) => (
           <ItemSelectCard
             item={row.item}
             store={store}
             source={source}
+            balanceVisible={balancesReady}
             selected={selected.includes(row.id)}
             onClick={() => onToggle(row.id)}
           />
@@ -114,7 +123,9 @@ export function ItemsStep({
               title={t("noItemsFound")}
               description={t("noItemsFoundHint")}
             />
-          ) : needsSource ? (
+          ) : needsSource && balanceStatus === "loading" ? (
+            <EmptyState title={t("readingStock")} />
+          ) : needsSource && balancesReady ? (
             <EmptyState
               title={t("noStockInLocation")}
               description={t("noStockForOperation")}

@@ -47,7 +47,7 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 | :--- | :--- |
 | `components/HomePage.tsx` | Dashboard action grid (`receive`, `transfer`, `consume`, `waste`, `adjust`) and recent activity preview. |
 | `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, pagination, a full-screen filters sheet, and a link to the item picker page. |
-| `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. |
+| `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. Roles without `inventory.balance.read` get the item catalog only — no quantities, status badges, stock filters, locations tab or alert count — and read a location's balances inside the movement wizard instead. |
 | `components/CatalogPage.tsx` | Item master registry with SKU, units, storage conditions (`freezer`, `fridge`, `ambient`), and categories. |
 | `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |
 | `components/TeamPage.tsx` | Staff directory with role management (`admin`, `supervisor`, `staff`) and user detail panel. |
@@ -88,6 +88,8 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 - **Optimistic State & API Synchronization:**
   Mutations in [`src/lib/store.ts`](../src/lib/store.ts) (`addTransaction`, `setActualBalance`) apply instant optimistic updates to the UI, while asynchronously posting typed `MovementBatchInput` payloads to the Go API (`/api/v1/movements`).
   Offline and local prototype states gracefully fall back to local storage when the Go API server is unreachable.
+
+- **Balances are a permission, not a default:** `useInventoryData` loads the whole balance table only for roles with `inventory.balance.read`. `useSourceBalances` loads one location for roles that may record movements, and the movement wizard merges it into a flow-local store (`MovementWizard`). A missing balance is *unknown*, never zero: screens hide the figure and the wizard skips client-side stock limits, leaving the server's stock check authoritative.
 
 ---
 
