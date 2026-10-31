@@ -30,7 +30,9 @@ import type {
   ReceiptPage,
   ReceiptPayment,
   RecordReceiptPaymentInput,
+  RoleAssignment,
   RoleAssignmentPage,
+  RoleAssignmentResult,
   StockMovement,
   ThresholdInput,
   VoidReceiptPaymentInput,
@@ -54,6 +56,7 @@ import {
   listReceipts,
   listRoleAssignments,
   recordReceiptPayment,
+  replaceRoleAssignment,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
@@ -352,6 +355,23 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { subject },
         body: { display_name: displayName },
+      }),
+    );
+  }
+
+  /**
+   * Replaces an account's roles. Admin only; granting Admin or Developer needs
+   * `users.admins.manage` (403) and the last assigned admin cannot be removed (409).
+   */
+  updateAccountRoles(
+    subject: string,
+    roles: RoleAssignment["roles"],
+  ): Promise<RoleAssignmentResult> {
+    return this.read(
+      replaceRoleAssignment({
+        client: this.sdkClient,
+        path: { subject },
+        body: { roles },
       }),
     );
   }
