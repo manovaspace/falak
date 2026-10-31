@@ -3,6 +3,7 @@
 import { Button } from "@manovaspace/ui";
 import { useState } from "react";
 import { useLedgerPage } from "../lib/data/ledger";
+import { formatPhone } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
@@ -32,7 +33,7 @@ export function UserDetailPanel({
   onOpenTransaction,
   onOpenSettings,
 }: UserDetailPanelProps) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
 
   const {
     transactions: recentTransactions,
@@ -52,7 +53,7 @@ export function UserDetailPanel({
         <span>
           <strong>{localized(target, locale)}</strong>
           <small>
-            {t(target.role)} · {localizeDigits(target.phone)}
+            {t(target.role)} · {formatPhone(target.phone, locale)}
           </small>
         </span>
       </div>
@@ -68,7 +69,7 @@ export function UserDetailPanel({
             {t("phone")}
           </span>
           <span dir="ltr" className="text-sm text-foreground">
-            {target.phone ? localizeDigits(target.phone) : "—"}
+            {target.phone ? formatPhone(target.phone, locale) : "—"}
           </span>
         </div>
         <div className="flex flex-col gap-1 w-full min-w-0">
@@ -127,7 +128,7 @@ export default function TeamPage({
   onOpenTransaction,
   onOpenSettings,
 }: TeamPageProps) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const selectedUser = store.users.find((entry) => entry.id === selectedUserId);
 
@@ -159,7 +160,7 @@ export default function TeamPage({
                 <span>
                   <strong>{localized(entry, locale)}</strong>
                   <small dir="ltr">
-                    {t(entry.role)} · {localizeDigits(entry.phone)}
+                    {t(entry.role)} · {formatPhone(entry.phone, locale)}
                   </small>
                 </span>
                 <Badge tone={entry.active ? "success" : "neutral"}>

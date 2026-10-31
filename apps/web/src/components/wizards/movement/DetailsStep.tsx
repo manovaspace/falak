@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import type { Dispatch } from "react";
+import { formatNumber } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import {
   detailsItemId,
@@ -28,7 +29,7 @@ import Icon from "../../Icon";
 import { SearchableSelect } from "../../SearchableSelect";
 import { IconButton, TextField } from "../../ui";
 import { StepSection } from "../StepContent";
-import { formatNumber, ItemAvatar, localized } from "../WizardComponents";
+import { ItemAvatar, localized } from "../WizardComponents";
 
 export function DetailsStep({
   store,

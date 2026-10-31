@@ -22,6 +22,7 @@ import {
 } from "../lib/data/inventory";
 import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
+import { formatNumber } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
   DEFAULT_INVENTORY_STATUS,
@@ -75,12 +76,6 @@ const RECENT_MOVEMENT_LIMIT = 10;
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
-}
-
-function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
 }
 
 function formatDate(date: string, locale: Locale) {
