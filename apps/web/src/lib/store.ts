@@ -275,19 +275,6 @@ export function itemBalance(store: Store, itemId: string, locationId?: string) {
     .reduce((sum, [, value]) => sum + value, 0);
 }
 
-export function updateUser(
-  store: LocalStore,
-  userId: string,
-  patch: Partial<Pick<User, "role" | "phone" | "active">>,
-): LocalStore {
-  return {
-    ...store,
-    users: store.users.map((user) =>
-      user.id === userId ? { ...user, ...patch } : user,
-    ),
-  };
-}
-
 export function isLowStock(store: Store, item: Item) {
   return (
     item.minStock !== undefined && itemBalance(store, item.id) <= item.minStock
