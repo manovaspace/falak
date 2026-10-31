@@ -45,6 +45,7 @@ export function TextField({
   error,
   className = "",
   id,
+  "aria-describedby": describedBy,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
@@ -53,6 +54,10 @@ export function TextField({
 }) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const errorId = `${inputId}-error`;
+  const describedByIds =
+    [describedBy, error ? errorId : undefined].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div className={cn("grid gap-1.5", className)}>
       {label && <Label htmlFor={inputId}>{label}</Label>}
@@ -66,11 +71,12 @@ export function TextField({
         <Input
           id={inputId}
           aria-invalid={error ? true : undefined}
+          aria-describedby={describedByIds}
           className={icon ? "ps-9" : undefined}
           {...props}
         />
       </div>
-      {error && <FieldMessage>{error}</FieldMessage>}
+      {error && <FieldMessage id={errorId}>{error}</FieldMessage>}
     </div>
   );
 }
@@ -86,6 +92,7 @@ export function PhoneField({
   disabled,
   onKeyDown,
   onCopy,
+  "aria-describedby": describedBy,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
   label?: string;
@@ -95,6 +102,11 @@ export function PhoneField({
   locale?: "fa" | "en";
 }) {
   const i18n = useOptionalI18n();
+  const generatedId = useId();
+  const errorId = `${generatedId}-error`;
+  const describedByIds =
+    [describedBy, error ? errorId : undefined].filter(Boolean).join(" ") ||
+    undefined;
   const activeLocale = locale ?? i18n?.locale ?? "fa";
   const isPersian = activeLocale === "fa";
 
@@ -198,13 +210,19 @@ export function PhoneField({
           value={displayValue}
           placeholder={resolvedPlaceholder}
           disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedByIds}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onCopy={handleCopy}
           {...props}
         />
       </span>
-      {error && <span className="field__error">{error}</span>}
+      {error && (
+        <span className="field__error" id={errorId}>
+          {error}
+        </span>
+      )}
     </label>
   );
 }

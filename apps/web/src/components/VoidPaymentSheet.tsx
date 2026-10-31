@@ -89,9 +89,14 @@ export function VoidPaymentSheet({
             }}
             placeholder={t("voidReasonPlaceholder")}
             aria-invalid={!valid && reason !== "" ? true : undefined}
+            aria-required="true"
+            aria-describedby="void-payment-reason-hint"
             className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-none"
           />
-          <p className="m-0 text-[11px] text-muted-foreground">
+          <p
+            id="void-payment-reason-hint"
+            className="m-0 text-[11px] text-muted-foreground"
+          >
             {t("voidReasonTooShort")}
           </p>
         </div>
