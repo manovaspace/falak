@@ -22,7 +22,7 @@ import { canAccess } from "../../lib/access";
 import { useAuthState, useCurrentUser, usePermissions } from "../../lib/auth";
 import { signOut } from "../../lib/auth-client";
 import { queryClient } from "../../lib/data/query-client";
-import { I18nProvider, useI18n } from "../../lib/i18n";
+import { I18nProvider, messages, useI18n } from "../../lib/i18n";
 import {
   OPERATION_PARAM,
   operationFromParam,
@@ -230,16 +230,16 @@ function StaticBootFallback() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
       <p className="text-[15px] font-bold tracking-tight text-primary">
-        Fryto · فرایـتو
+        Fryto · {messages.fa.appName}
       </p>
       <p className="text-sm text-muted-foreground">
-        Loading… · در حال بارگذاری…
+        {messages.en.loading} · {messages.fa.loading}
       </p>
       <a
         href="/"
         className="text-sm font-medium text-primary underline underline-offset-4"
       >
-        Try again · تلاش دوباره
+        {messages.en.retry} · {messages.fa.retry}
       </a>
     </main>
   );

@@ -70,7 +70,7 @@ export default function DatePicker({
   className = "",
   size = "default",
 }: DatePickerProps) {
-  const { locale: appLocale } = useI18n();
+  const { locale: appLocale, t } = useI18n();
   const locale = localeProp ?? appLocale;
   const [open, setOpen] = useState(false);
   const controlId = useId();
@@ -138,16 +138,14 @@ export default function DatePicker({
             } justify-start text-start font-normal border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring ${
               !value ? "text-muted-foreground" : ""
             }`}
-            aria-label={label || placeholder || "Date"}
+            aria-label={label || placeholder || t("date")}
           >
             <CalendarIcon
               className={`${size === "sm" ? "size-3.5" : "size-4"} shrink-0 text-muted-foreground`}
               aria-hidden="true"
             />
             <span className="truncate">
-              {displayText ||
-                placeholder ||
-                (locale === "fa" ? "انتخاب تاریخ" : "Select date")}
+              {displayText || placeholder || t("selectDate")}
             </span>
           </Button>
         </PopoverTrigger>
@@ -178,8 +176,8 @@ export default function DatePicker({
           className={`inline-flex ${
             size === "sm" ? "size-5" : "size-6"
           } items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-sunken transition-colors`}
-          title={locale === "fa" ? "پاک کردن تاریخ" : "Clear date"}
-          aria-label={locale === "fa" ? "پاک کردن تاریخ" : "Clear date"}
+          title={t("clearDate")}
+          aria-label={t("clearDate")}
         >
           <Icon name="close" />
         </button>

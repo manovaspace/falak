@@ -95,7 +95,7 @@ export function DetailsStep({
                   </strong>
                   {source && balancesKnown && (
                     <span className="draft-card__balance">
-                      <small>{t("balance")}</small>
+                      <small>{t("stockBalance")}</small>
                       <strong>
                         {formatNumber(
                           itemBalance(store, item.id, source),

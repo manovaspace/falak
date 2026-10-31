@@ -2,6 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useMemo } from "react";
+import { countLabel } from "../../../lib/count-label";
 import type { SourceBalancesStatus } from "../../../lib/data/inventory";
 import { useI18n } from "../../../lib/i18n";
 import type { ItemPickerState, PickerRow } from "../../../lib/item-picker";
@@ -86,7 +87,8 @@ export function ItemsStep({
         <span className="min-w-0 truncate">
           {selected.length > 0 ? (
             <span className="font-semibold text-foreground">
-              {localizeDigits(String(selected.length))} {t("selected")}
+              {localizeDigits(String(selected.length))}{" "}
+              {countLabel("item", selected.length, t)}
             </span>
           ) : (
             <span className="text-muted-foreground">

@@ -176,7 +176,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
         >
           <Icon name="language" />
-          {locale === "fa" ? "English" : "فارسی"}
+          {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
         </button>
       </div>
 
@@ -195,11 +195,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </div>
         </div>
         <h2>{t("appTagline")}</h2>
-        <p>
-          {locale === "fa"
-            ? "ورود، انتقال و مصرف کالاها؛ همه در یک جریان روشن."
-            : "Receive, move, and use stock in one clear flow."}
-        </p>
+        <p>{t("loginStory")}</p>
       </aside>
     </main>
   );
