@@ -111,12 +111,13 @@ export default function PeoplePage() {
               : "Manage employees, KPI evaluations, and period pay."
           }
           primaryAction={
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="touch-target">
               <Link href="/people/config">{t("peopleConfig")}</Link>
             </Button>
           }
           toolbar={
             <EntityFilterBar
+              className="touch-target-field"
               chips={activeChips}
               clearAllLabel={t("commonAll")}
               removeChipLabel={t("commonAll")}
@@ -147,6 +148,7 @@ export default function PeoplePage() {
                 <Button
                   type="button"
                   variant={includeInactive ? "default" : "outline"}
+                  className="touch-target"
                   aria-pressed={includeInactive}
                   onClick={() => setIncludeInactive((value) => !value)}
                 >
@@ -268,7 +270,7 @@ export default function PeoplePage() {
             <CardContent className="px-0">
               <form
                 onSubmit={submit}
-                className="grid gap-3 sm:grid-cols-4 sm:items-end"
+                className="touch-target-field grid gap-3 sm:grid-cols-4 sm:items-end"
               >
                 <div className="space-y-1.5">
                   <Label htmlFor="employee-name">{t("peopleName")}</Label>

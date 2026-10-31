@@ -769,6 +769,49 @@ html[dir="rtl"] .management-row--action > svg {
   }
 }
 
+/* Touch targets. Below the rail breakpoint (lg = 64rem) every action reaches
+   44x44; from lg up the desktop density stays exactly as designed. */
+@media (max-width: 63.999rem) {
+  .touch-target {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* Text actions grow their hit area without gaining a button skin. */
+  .touch-target-text {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.65rem;
+  }
+
+  .touch-target-field,
+  .touch-target-field input:not([type="checkbox"]):not([type="radio"]),
+  .touch-target-field select {
+    min-height: 2.75rem;
+  }
+
+  /* Composite UI controls that take no per-control class: filter triggers. */
+  [data-slot="button"][aria-haspopup="dialog"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* Composite UI controls that take no per-control class: pagination. */
+  .touch-target-group [data-slot="button"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .touch-target-tabs,
+  .touch-target-tabs [data-slot="tabs-trigger"] {
+    min-height: 2.75rem;
+  }
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(100%);

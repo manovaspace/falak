@@ -642,7 +642,7 @@ export default function InventoryPage({
           tab === "items" && store.canManageCatalog ? (
             <Button
               size="sm"
-              className="gap-1.5 cursor-pointer text-xs font-semibold"
+              className="touch-target gap-1.5 cursor-pointer text-xs font-semibold"
               onClick={() => setAddingItem(true)}
             >
               <Icon name="plus" />
@@ -658,7 +658,7 @@ export default function InventoryPage({
                 onValueChange={handleTabChange}
                 className="w-full sm:w-auto"
               >
-                <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+                <TabsList className="touch-target-tabs grid w-full grid-cols-2 sm:w-auto">
                   {/* The lists render inside EntityBrowser, not TabsContent, so
                       Radix must not point aria-controls at a missing panel. */}
                   <TabsTrigger

@@ -335,7 +335,7 @@ export default function CatalogPage({
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
               size="sm"
-              className="h-10 shrink-0 gap-1.5 rounded-xl px-4 text-sm"
+              className="h-10 touch-target shrink-0 gap-1.5 rounded-xl px-4 text-sm"
               onClick={() => setAddingEntry(true)}
             >
               <Icon name="plus" />
@@ -463,17 +463,19 @@ export default function CatalogPage({
         </div>
 
         {totalPages > 1 ? (
-          <EntityPagination
-            page={page}
-            totalPages={totalPages}
-            prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-            nextLabel={locale === "fa" ? "بعدی" : "Next"}
-            pageOf={({ page: p, total: tot }) =>
-              locale === "fa" ? `صفحه ${p} از ${tot}` : `Page ${p} of ${tot}`
-            }
-            onPageChange={setPage}
-            locale={locale === "fa" ? "fa-IR" : "en-US"}
-          />
+          <div className="touch-target-group">
+            <EntityPagination
+              page={page}
+              totalPages={totalPages}
+              prevLabel={locale === "fa" ? "قبلی" : "Previous"}
+              nextLabel={locale === "fa" ? "بعدی" : "Next"}
+              pageOf={({ page: p, total: tot }) =>
+                locale === "fa" ? `صفحه ${p} از ${tot}` : `Page ${p} of ${tot}`
+              }
+              onPageChange={setPage}
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+            />
+          </div>
         ) : null}
       </div>
 

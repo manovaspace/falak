@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+const srcRoot = path.resolve(__dirname, "..");
+
+function read(relativePath: string) {
+  return fs.readFileSync(path.resolve(srcRoot, relativePath), "utf-8");
+}
+
+function block(source: string, opener: string, length = 240) {
+  const start = source.indexOf(opener);
+  assert.notEqual(start, -1, `Expected to find ${opener}`);
+  return source.slice(start, start + length);
+}
+
+describe("touch targets below the lg breakpoint", () => {
+  const css = read("app/globals.css");
+
+  it("defines the shared 44px utilities in globals.css", () => {
+    assert.ok(
+      css.includes("@media (max-width: 63.999rem)"),
+      "touch utilities must apply only below the rail breakpoint",
+    );
+
+    const target = block(css, ".touch-target {");
+    assert.ok(target.includes("min-height: 2.75rem"));
+    assert.ok(target.includes("min-width: 2.75rem"));
+
+    const field = block(css, ".touch-target-field,");
+    assert.ok(field.includes("min-height: 2.75rem"));
+
+    const text = block(css, ".touch-target-text {");
+    assert.ok(text.includes("min-height: 2.75rem"));
+    assert.ok(text.includes("padding-block"));
+  });
+
+  it("raises the Settings account row actions (ویرایش / تغییر نقش‌ها)", () => {
+    const source = read("components/AccountsSection.tsx");
+    assert.equal(
+      (source.match(/touch-target/g) ?? []).length,
+      2,
+      "Both account row actions need the shared touch class",
+    );
+  });
+
+  it("raises the People link, filter trigger, toggle and fields", () => {
+    const source = read("app/(ops)/people/page.tsx");
+    assert.ok(source.includes('className="touch-target"'));
+    assert.ok(source.includes('className="touch-target-field"'));
+    assert.ok(source.includes("touch-target-field grid"));
+  });
+
+  it("raises the Inventory add action and tabs", () => {
+    const source = read("components/InventoryPage.tsx");
+    assert.ok(source.includes("touch-target gap-1.5"));
+    assert.ok(source.includes("touch-target-tabs"));
+  });
+
+  it("raises the Catalog add action and pagination", () => {
+    const source = read("components/CatalogPage.tsx");
+    assert.ok(source.includes("touch-target shrink-0"));
+    assert.ok(source.includes('className="touch-target-group"'));
+  });
+
+  it("keeps the shared search field on the touch target class", () => {
+    const toolbar = read("components/ListToolbar.tsx");
+    assert.ok(toolbar.includes("touch-target-field"));
+  });
+
+  it("raises the Reports period picker", () => {
+    const source = read("components/ReportsPage.tsx");
+    assert.equal((source.match(/touch-target/g) ?? []).length, 2);
+  });
+
+  it("raises the Home view-all text action", () => {
+    const source = read("components/HomePage.tsx");
+    assert.ok(source.includes('className="touch-target-text"'));
+  });
+
+  it("keeps Activity search on the shared ListToolbar", () => {
+    const source = read("components/ActivityPage.tsx");
+    assert.ok(source.includes("<ListToolbar"));
+  });
+
+  it("keeps the shared page-size and pagination controls at 44px", () => {
+    const source = read("lib/list/list-results.tsx");
+    assert.ok(source.includes('className="min-h-11 min-w-11"'));
+    assert.ok(source.includes('className="size-11"'));
+  });
+});
