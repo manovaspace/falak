@@ -516,10 +516,20 @@ export default function InventoryPage({
               className="w-full sm:w-auto"
             >
               <TabsList className="grid w-full grid-cols-2 sm:w-auto">
-                <TabsTrigger value="items" className="text-xs">
+                {/* The lists render inside EntityBrowser, not TabsContent, so
+                    Radix must not point aria-controls at a missing panel. */}
+                <TabsTrigger
+                  value="items"
+                  aria-controls={undefined}
+                  className="text-xs text-muted-foreground"
+                >
                   {t("items")}
                 </TabsTrigger>
-                <TabsTrigger value="locations" className="text-xs">
+                <TabsTrigger
+                  value="locations"
+                  aria-controls={undefined}
+                  className="text-xs text-muted-foreground"
+                >
                   {t("locations")}
                 </TabsTrigger>
               </TabsList>

@@ -25,3 +25,44 @@ describe("Dialog confirmation tone styling", () => {
     );
   });
 });
+
+describe("Dialog modal semantics and focus lifecycle", () => {
+  const dialogPath = path.resolve(__dirname, "./Dialog.tsx");
+  const content = fs.readFileSync(dialogPath, "utf-8");
+
+  it("marks the confirm dialog as modal", () => {
+    assert.ok(
+      content.includes('aria-modal="true"'),
+      "Confirm dialog content must set aria-modal",
+    );
+  });
+
+  it("remembers focus on open and restores it when the top layer closes", () => {
+    assert.ok(
+      content.includes("onOpenAutoFocus"),
+      "Confirm dialog must capture the previously focused element on open",
+    );
+    assert.ok(
+      content.includes("onCloseAutoFocus"),
+      "Confirm dialog must restore focus when it closes",
+    );
+    assert.ok(
+      content.includes("restoreFocusRef") &&
+        content.includes("restoreFocusRef.current = active"),
+      "Confirm dialog must keep the previously focused element in a ref",
+    );
+    assert.ok(
+      content.includes("target.focus()") &&
+        content.includes("event.preventDefault()"),
+      "Confirm dialog must prevent Radix falling back to body and refocus the saved element",
+    );
+  });
+
+  it("gives the heading a programmatic focus target for keyboard users", () => {
+    assert.ok(
+      content.includes("tabIndex={-1}") &&
+        content.includes("titleRef.current?.focus()"),
+      "Confirm dialog heading must be focusable as a fallback",
+    );
+  });
+});

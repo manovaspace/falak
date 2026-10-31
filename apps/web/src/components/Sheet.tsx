@@ -13,9 +13,12 @@ import {
   Sheet as SheetRoot,
   SheetTitle,
 } from "@manovaspace/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { useI18n } from "../lib/i18n";
 import { IconButton } from "./ui";
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type SheetProps = {
   title: string;
@@ -49,6 +52,33 @@ export default function Sheet({
   open = true,
 }: SheetProps) {
   const { t } = useI18n();
+  // Callers open and close this component through `open`, with no Radix trigger
+  // for Radix to restore focus to, so remember the element that had focus.
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+
+  const onOpenAutoFocus = (event: Event) => {
+    const content = event.currentTarget as HTMLElement | null;
+    const active = document.activeElement;
+    // A StrictMode remount finds focus already inside; keep the original target.
+    if (active instanceof HTMLElement && !content?.contains(active)) {
+      restoreFocusRef.current = active;
+    }
+    // Read-only panels have nothing to tab to; the heading then takes focus.
+    if (content && !content.querySelector(FOCUSABLE_SELECTOR)) {
+      event.preventDefault();
+      headingRef.current?.focus();
+    }
+  };
+
+  const onCloseAutoFocus = (event: Event) => {
+    const target = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (!target?.isConnected) return;
+    event.preventDefault();
+    target.focus();
+  };
+
   const onOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) onClose();
   };
@@ -60,10 +90,18 @@ export default function Sheet({
   if (variant === "drawer") {
     return (
       <SheetRoot open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" showCloseButton={false}>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          aria-modal="true"
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           <div className="flex items-start justify-between gap-4">
             <SheetHeader className="flex-1">
-              <SheetTitle>{title}</SheetTitle>
+              <SheetTitle ref={headingRef} tabIndex={-1}>
+                {title}
+              </SheetTitle>
               {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
             </SheetHeader>
             {closeButton}
@@ -81,6 +119,9 @@ export default function Sheet({
         <SheetContent
           side="bottom"
           showCloseButton={false}
+          aria-modal="true"
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={
             full
               ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-sm:h-dvh"
@@ -89,7 +130,9 @@ export default function Sheet({
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
             <SheetHeader className="flex-1 gap-1 p-0">
-              <SheetTitle>{title}</SheetTitle>
+              <SheetTitle ref={headingRef} tabIndex={-1}>
+                {title}
+              </SheetTitle>
               {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
             </SheetHeader>
             {closeButton}
@@ -115,10 +158,17 @@ export default function Sheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent
+        showCloseButton={false}
+        aria-modal="true"
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <div className="flex items-start justify-between gap-4">
           <DialogHeader className="flex-1">
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle ref={headingRef} tabIndex={-1}>
+              {title}
+            </DialogTitle>
             {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
           </DialogHeader>
           {closeButton}

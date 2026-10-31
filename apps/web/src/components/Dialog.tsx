@@ -15,10 +15,14 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useRef,
   useState,
 } from "react";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type DialogOptions = {
   title: string;
@@ -69,6 +73,31 @@ function ConfirmDialog({
   onClose: (result: boolean) => void;
 }) {
   const { t } = useI18n();
+  // The dialog is rendered from a promise rather than a Radix trigger, so
+  // remember the element that opened it and put focus back there on close.
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+
+  const onOpenAutoFocus = (event: Event) => {
+    const content = event.currentTarget as HTMLElement | null;
+    const active = document.activeElement;
+    // A StrictMode remount finds focus already inside; keep the original target.
+    if (active instanceof HTMLElement && !content?.contains(active)) {
+      restoreFocusRef.current = active;
+    }
+    if (content && !content.querySelector(FOCUSABLE_SELECTOR)) {
+      event.preventDefault();
+      titleRef.current?.focus();
+    }
+  };
+
+  const onCloseAutoFocus = (event: Event) => {
+    const target = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (!target?.isConnected) return;
+    event.preventDefault();
+    target.focus();
+  };
 
   return (
     <AlertDialog
@@ -77,7 +106,12 @@ function ConfirmDialog({
         if (!open) onClose(false);
       }}
     >
-      <AlertDialogContent className="rounded-2xl border border-border bg-card p-6 shadow-xl max-w-md">
+      <AlertDialogContent
+        aria-modal="true"
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="rounded-2xl border border-border bg-card p-6 shadow-xl max-w-md"
+      >
         <AlertDialogHeader className="space-y-3">
           <div
             className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${
@@ -98,7 +132,11 @@ function ConfirmDialog({
               }
             />
           </div>
-          <AlertDialogTitle className="text-center text-lg font-bold text-foreground">
+          <AlertDialogTitle
+            ref={titleRef}
+            tabIndex={-1}
+            className="text-center text-lg font-bold text-foreground"
+          >
             {options.title}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-center text-sm text-muted-foreground">
