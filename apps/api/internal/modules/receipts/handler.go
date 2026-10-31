@@ -232,7 +232,13 @@ func (h Handler) create(c *fiber.Ctx) error {
 	return c.Status(201).JSON(created)
 }
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+// receiptPaidLateral derives the paid Rial total once per receipt so listing,
+// counting, and status filtering share one definition.
+const receiptPaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+
+const receiptCountFrom = ` FROM receipts r JOIN receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
+
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject` + receiptPaidLateral
 
 func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {
 	var item Receipt
@@ -247,16 +253,35 @@ func (h Handler) list(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	where, args, err := receiptFilters(c)
+	where, args, rank, err := receiptFilters(c)
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
+	// sort flips the time order only; a search still ranks prefix, contains, and
+	// fuzzy hits ahead of the purchase date.
+	oldest := false
+	switch strings.TrimSpace(c.Query("sort")) {
+	case "", "newest":
+	case "oldest":
+		oldest = true
+	default:
+		return fiber.NewError(400, "sort must be newest or oldest")
+	}
+	direction := "DESC"
+	if oldest {
+		direction = "ASC"
+	}
+	order := " ORDER BY "
+	if rank != "" {
+		order += rank + ","
+	}
+	order += "r.purchase_at " + direction + ",r.created_at " + direction + ",r.id " + direction
 	var total int
-	if err := h.DB.QueryRowContext(c.UserContext(), `SELECT count(*) FROM receipts r JOIN receipt_categories c ON c.id=r.category_id`+where, args...).Scan(&total); err != nil {
+	if err := h.DB.QueryRowContext(c.UserContext(), `SELECT count(*)`+receiptCountFrom+where, args...).Scan(&total); err != nil {
 		return fiber.NewError(500, "unable to count receipts")
 	}
 	queryArgs := append(append([]any{}, args...), page.PageSize, page.Offset())
-	rows, err := h.DB.QueryContext(c.UserContext(), receiptSelect+where+fmt.Sprintf(` ORDER BY r.purchase_at DESC,r.created_at DESC,r.id DESC LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	rows, err := h.DB.QueryContext(c.UserContext(), receiptSelect+where+order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipts")
 	}
@@ -277,47 +302,78 @@ func (h Handler) list(c *fiber.Ctx) error {
 	return c.JSON(pagination.Result[Receipt]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
-func receiptFilters(c *fiber.Ctx) (string, []any, error) {
-	conditions := make([]string, 0, 4)
-	args := make([]any, 0, 4)
+func likeEscaped(value string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
+}
+
+func receiptFilters(c *fiber.Ctx) (string, []any, string, error) {
+	conditions := make([]string, 0, 6)
+	args := make([]any, 0, 6)
+	rank := ""
 	add := func(condition string, value any) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		if len(value) > 200 {
-			return "", nil, fmt.Errorf("q must be at most 200 characters")
+			return "", nil, "", fmt.Errorf("q must be at most 200 characters")
 		}
-		pattern := "%" + value + "%"
-		first := len(args) + 1
-		args = append(args, pattern, pattern, pattern)
-		conditions = append(conditions, fmt.Sprintf(`(COALESCE(r.title,'') ILIKE $%d OR COALESCE(r.notes,'') ILIKE $%d OR r.original_filename ILIKE $%d)`, first, first+1, first+2))
+		// Escape LIKE metacharacters before the database normalises the term, so
+		// a literal % or _ in the search stays literal.
+		args = append(args, likeEscaped(value))
+		normalized := fmt.Sprintf("fryto_norm($%d)", len(args))
+		starts := func(column string) string {
+			return "fryto_norm(" + column + ") LIKE " + normalized + " || '%'"
+		}
+		contains := func(column string) string {
+			return "fryto_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+		}
+		fuzzy := func(column string) string {
+			return "(fryto_norm(" + column + ") % " + normalized + " AND similarity(fryto_norm(" + column + "), " + normalized + ") > 0.3)"
+		}
+		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
+			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+
+			" OR "+fuzzy("r.title")+" OR "+fuzzy("r.notes")+" OR "+fuzzy("r.original_filename")+")")
+		// Prefix beats contains, which beats a fuzzy hit; ties fall through to
+		// the purchase date in the list query.
+		rank = "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + starts("r.original_filename") +
+			" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + contains("r.original_filename") +
+			" THEN 1 ELSE 2 END"
+	}
+	if value := strings.TrimSpace(c.Query("status")); value != "" {
+		switch value {
+		case "unpaid", "partial", "paid":
+		default:
+			return "", nil, "", fmt.Errorf("status must be unpaid, partial, or paid")
+		}
+		// Status is derived from the ledger with the same rules as deriveReceipt.
+		add(`(CASE WHEN pay.paid = 0 THEN 'unpaid' WHEN pay.paid >= r.amount_minor_units THEN 'paid' ELSE 'partial' END) = $%d`, value)
 	}
 	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
 		categoryID, err := uuid.Parse(value)
 		if err != nil {
-			return "", nil, fmt.Errorf("category_id must be a UUID")
+			return "", nil, "", fmt.Errorf("category_id must be a UUID")
 		}
 		add(`r.category_id=$%d`, categoryID)
 	}
 	if value := strings.TrimSpace(c.Query("from")); value != "" {
 		from, err := parseFilterTime(value, false)
 		if err != nil {
-			return "", nil, fmt.Errorf("from must be YYYY-MM-DD or an ISO-8601 instant")
+			return "", nil, "", fmt.Errorf("from must be YYYY-MM-DD or an ISO-8601 instant")
 		}
 		add(`r.purchase_at >= $%d`, from)
 	}
 	if value := strings.TrimSpace(c.Query("to")); value != "" {
 		to, err := parseFilterTime(value, true)
 		if err != nil {
-			return "", nil, fmt.Errorf("to must be YYYY-MM-DD or an ISO-8601 instant")
+			return "", nil, "", fmt.Errorf("to must be YYYY-MM-DD or an ISO-8601 instant")
 		}
 		add(`r.purchase_at < $%d`, to)
 	}
 	if len(conditions) == 0 {
-		return "", args, nil
+		return "", args, rank, nil
 	}
-	return " WHERE " + strings.Join(conditions, " AND "), args, nil
+	return " WHERE " + strings.Join(conditions, " AND "), args, rank, nil
 }
 
 func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
@@ -596,7 +652,7 @@ func (h Handler) update(c *fiber.Ctx) error {
 }
 
 func (h Handler) exportCSV(c *fiber.Ctx) error {
-	where, args, err := receiptFilters(c)
+	where, args, _, err := receiptFilters(c)
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
