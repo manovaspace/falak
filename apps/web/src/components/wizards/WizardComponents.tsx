@@ -2,7 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useCallback, useState } from "react";
-import { describeError } from "../../lib/errors";
+import { describeSubmitError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
@@ -191,7 +191,12 @@ export function useSubmitState() {
         await action();
         return true;
       } catch (failure) {
-        setError(describeError(failure, t("actionFailedFallback")));
+        setError(
+          describeSubmitError(failure, {
+            networkError: t("networkError"),
+            actionFailedFallback: t("actionFailedFallback"),
+          }),
+        );
         return false;
       } finally {
         setPending(false);

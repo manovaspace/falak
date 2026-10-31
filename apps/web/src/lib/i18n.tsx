@@ -98,6 +98,8 @@ export const messages = {
     transactionNotFound: "این گردش پیدا ونشد.",
     actionFailedTitle: "کارش جور ونشد",
     actionFailedFallback: "کارش جور ونشد. یه دفه دیگه امتحان کنین.",
+    networkError:
+      "به سرور وصل نشدیم؛ اتصال اینترنت رو بررسی کنین و یه دفه دیگه امتحان کنین.",
     loading: "در حال بارگذاری…",
     loadFailed: "انبار نیومد! یه دفه دیگه امتحان کنین.",
     retry: "تلاش دوباره",
@@ -606,6 +608,8 @@ export const messages = {
     transactionNotFound: "This movement was not found.",
     actionFailedTitle: "That did not work",
     actionFailedFallback: "The action failed. Try again.",
+    networkError:
+      "Could not reach the server. Check your connection and try again.",
     loading: "Loading…",
     loadFailed: "Inventory could not be loaded.",
     retry: "Try again",

@@ -8,6 +8,46 @@ export function describeError(error: unknown, fallback: string): string {
 }
 
 /**
+ * True when the request never reached the server (offline, aborted, blocked).
+ * The API client also wraps a failed fetch as `OpsApiError` with status 0, so
+ * that marker is checked first, and patched `fetch` may reject with a plain
+ * `Error("Failed to fetch")`, so the message text is checked as well.
+ */
+function isTransportError(error: unknown): boolean {
+  // Status 0 is the client's marker for a request that never got a response;
+  // any other API status carries server copy worth showing.
+  if (error instanceof OpsApiError) return error.status === 0;
+  if (error instanceof TypeError) return true;
+  if (
+    typeof DOMException !== "undefined" &&
+    error instanceof DOMException &&
+    error.name === "AbortError"
+  ) {
+    return true;
+  }
+  if (error instanceof Error) {
+    return (
+      error.name === "NetworkError" ||
+      /failed to fetch|networkerror|load failed/i.test(error.message)
+    );
+  }
+  return false;
+}
+
+/**
+ * Copy for a failed submit. Fetch failures only carry a raw browser message
+ * ("Failed to fetch"), so they use localized copy; API errors keep their
+ * operator-readable server message.
+ */
+export function describeSubmitError(
+  error: unknown,
+  copy: { networkError: string; actionFailedFallback: string },
+): string {
+  if (isTransportError(error)) return copy.networkError;
+  return describeError(error, copy.actionFailedFallback);
+}
+
+/**
  * What kind of copy a failed write deserves. The raw server message is
  * English, so screens pick a localized string from this instead of echoing it.
  */

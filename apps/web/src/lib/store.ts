@@ -247,8 +247,8 @@ export function useStore() {
   }, []);
 
   const setActualBalance = useCallback(
-    (itemId: string, locationId: string, actual: number) =>
-      actions.adjustBalance(crypto.randomUUID(), itemId, locationId, actual),
+    (requestId: string, itemId: string, locationId: string, actual: number) =>
+      actions.adjustBalance(requestId, itemId, locationId, actual),
     [actions],
   );
 

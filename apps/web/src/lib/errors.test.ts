@@ -1,7 +1,84 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiError } from "@fryto/ops-core";
-import { apiErrorKind } from "./errors";
+import { apiErrorKind, describeSubmitError } from "./errors";
+
+describe("describeSubmitError", () => {
+  const copy = { networkError: "network", actionFailedFallback: "fallback" };
+
+  it("uses localized network copy for fetch failures", () => {
+    assert.equal(
+      describeSubmitError(new TypeError("Failed to fetch"), copy),
+      "network",
+    );
+  });
+
+  it("treats a plain Error from a patched fetch as a transport failure", () => {
+    assert.equal(
+      describeSubmitError(new Error("Failed to fetch"), copy),
+      "network",
+    );
+  });
+
+  it("recognizes other browser network messages and names", () => {
+    assert.equal(
+      describeSubmitError(new Error("Load failed"), copy),
+      "network",
+    );
+    const named = new Error("connection reset");
+    named.name = "NetworkError";
+    assert.equal(describeSubmitError(named, copy), "network");
+  });
+
+  it("treats an API error with no response as a transport failure", () => {
+    assert.equal(
+      describeSubmitError(new OpsApiError("Failed to fetch", 0), copy),
+      "network",
+    );
+  });
+
+  it("uses localized network copy for aborted requests", () => {
+    const aborted = new DOMException(
+      "The operation was aborted.",
+      "AbortError",
+    );
+    assert.equal(describeSubmitError(aborted, copy), "network");
+  });
+
+  it("keeps API error messages for server failures", () => {
+    assert.equal(
+      describeSubmitError(new OpsApiError("Not enough stock.", 409), copy),
+      "Not enough stock.",
+    );
+  });
+
+  it("keeps the generic server message for a 500", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("Inventory request failed (500)", 500),
+        copy,
+      ),
+      "Inventory request failed (500)",
+    );
+  });
+
+  it("leaves other described errors alone", () => {
+    assert.equal(describeSubmitError(new Error("boom"), copy), "boom");
+    const timeout = new DOMException(
+      "The operation timed out.",
+      "TimeoutError",
+    );
+    assert.equal(
+      describeSubmitError(timeout, copy),
+      "The operation timed out.",
+    );
+  });
+
+  it("falls back when there is no message", () => {
+    assert.equal(describeSubmitError("boom", copy), "fallback");
+    assert.equal(describeSubmitError(undefined, copy), "fallback");
+  });
+});
 
 describe("apiErrorKind", () => {
   it("maps 409 to conflict so screens can localize the copy", () => {

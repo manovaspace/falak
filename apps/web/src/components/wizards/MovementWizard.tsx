@@ -1,12 +1,13 @@
 "use client";
 
 import { ProgressiveDialog } from "@manovaspace/ui";
-import { useReducer, useState } from "react";
+import { useReducer, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
   initialItemPickerState,
 } from "../../lib/item-picker";
+import { transactionToBatch } from "../../lib/movements/batch";
 import {
   allDetailsValid,
   canContinue,
@@ -21,6 +22,11 @@ import {
   stepIndex,
   stepsFor,
 } from "../../lib/movements/flow";
+import {
+  type MovementRequestKey,
+  requestKeyFor,
+  stableSignature,
+} from "../../lib/movements/request-key";
 import { movementRules } from "../../lib/movements/rules";
 import { actionMeta } from "../../lib/operations";
 import {
@@ -57,6 +63,9 @@ export function MovementWizard({
   const dialog = useDialog();
   const submitState = useSubmitState();
   const [complete, setComplete] = useState(false);
+  // One idempotency key per draft, reused when the operator retries the same
+  // submission.
+  const requestKey = useRef<MovementRequestKey | null>(null);
   // Selection and search live here, so they survive back navigation.
   const [picker, setPicker] = useState<ItemPickerState>(initialItemPickerState);
 
@@ -123,14 +132,22 @@ export function MovementWizard({
   };
 
   const submit = async () => {
+    const draft: Transaction = {
+      id: "",
+      type,
+      userId: user.id,
+      createdAt: new Date().toISOString(),
+      lines: movementLines(flow, type),
+    };
+    // The signature covers the batch body; request_id keeps its fixed empty
+    // placeholder, so only a change to the draft changes the signature.
+    const key = requestKeyFor(
+      requestKey.current,
+      stableSignature(transactionToBatch(draft)),
+    );
+    requestKey.current = key;
     const done = await submitState.run(() =>
-      onSubmit({
-        id: crypto.randomUUID(),
-        type,
-        userId: user.id,
-        createdAt: new Date().toISOString(),
-        lines: movementLines(flow, type),
-      }),
+      onSubmit({ ...draft, id: key.id }),
     );
     if (done) setComplete(true);
   };
