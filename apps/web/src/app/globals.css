@@ -2879,4 +2879,29 @@ body.dialog-open {
   .sheet.sheet--full {
     animation: none;
   }
+
+  /* Every remaining animation and transition in this file now resolves to its
+     end state: the dialog and backdrop fades, card hover lifts, chip press
+     scale, the receipts' `animate-[fade-in…]` utilities, and the transition
+     shorthand on cards, rows and fields. */
+  .dialog-backdrop,
+  .dialog,
+  [class*="animate-[fade-in"] {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Keep the colour change on hover/press, drop the movement. */
+  .action-card:hover,
+  .entity-card:hover,
+  .filter-pill:active {
+    transform: none;
+  }
 }
