@@ -14,6 +14,7 @@ import {
   TabsTrigger,
 } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
+import { countLabel } from "../lib/count-label";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
@@ -353,7 +354,7 @@ export function LocationDetailPage({
     >
       <PageTitle
         title={localized(location, locale)}
-        subtitle={`${formatNumber(rows.length, locale)} ${t("items")}`}
+        subtitle={`${formatNumber(rows.length, locale)} ${countLabel("item", rows.length, t)}`}
         leading={
           <IconButton
             className="page-back"
@@ -601,8 +602,8 @@ export default function InventoryPage({
 
   const totalLabel =
     tab === "items"
-      ? `${formatNumber(itemsPage.total, locale)} ${t("items")}`
-      : `${formatNumber(locationsPage.total, locale)} ${t("locations")}`;
+      ? `${formatNumber(itemsPage.total, locale)} ${countLabel("item", itemsPage.total, t)}`
+      : `${formatNumber(locationsPage.total, locale)} ${countLabel("location", locationsPage.total, t)}`;
 
   // Sort keys are the generated API values, so the control sends exactly what
   // the server expects without a translation table.
@@ -977,7 +978,8 @@ export default function InventoryPage({
                           <span className="entity-card__copy">
                             <strong>{localized(location, locale)}</strong>
                             <small>
-                              {formatNumber(itemCount, locale)} {t("items")}
+                              {formatNumber(itemCount, locale)}{" "}
+                              {countLabel("item", itemCount, t)}
                             </small>
                           </span>
                           <Icon name="chevron" />
@@ -997,7 +999,7 @@ export default function InventoryPage({
                       data-row-id={location.id}
                       tabIndex={0}
                       role="button"
-                      aria-label={`${localized(location, locale)}, ${formatNumber(itemCount, locale)} ${t("items")}`}
+                      aria-label={`${localized(location, locale)}, ${formatNumber(itemCount, locale)} ${countLabel("item", itemCount, t)}`}
                       className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                       onClick={() =>
                         openRow(
@@ -1025,7 +1027,8 @@ export default function InventoryPage({
                         </div>
                       </TableCell>
                       <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
-                        {formatNumber(itemCount, locale)} {t("items")}
+                        {formatNumber(itemCount, locale)}{" "}
+                        {countLabel("item", itemCount, t)}
                       </TableCell>
                       <TableCell className="py-3 px-4 text-end text-muted-foreground">
                         <Icon name="chevron" />

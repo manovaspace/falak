@@ -12,6 +12,7 @@ import {
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
+import { countLabel } from "../lib/count-label";
 import {
   type ActivitySort,
   activityListQuery,
@@ -468,8 +469,8 @@ export default function ActivityPage({
         : `Page ${page} of ${of}`,
     showing: (_from, to, total) =>
       locale === "fa"
-        ? `${localizeDigits(String(to))} از ${localizeDigits(String(total))} ردیف`
-        : `${to} of ${total} rows`,
+        ? `${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${countLabel("row", total, t)}`
+        : `${to} of ${total} ${countLabel("row", total, t)}`,
     loadMore: locale === "fa" ? "بیشتر" : "Load more",
   };
 
@@ -504,10 +505,11 @@ export default function ActivityPage({
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
         title={t("history")}
-        description={`${formatNumber(operationTotal, locale)} ${t("transactions")}`}
+        description={`${formatNumber(operationTotal, locale)} ${countLabel("operation", operationTotal, t)}`}
         resultMeta={
           <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">
-            {formatNumber(operationTotal, locale)} {t("transactions")}
+            {formatNumber(operationTotal, locale)}{" "}
+            {countLabel("operation", operationTotal, t)}
             {refreshing && <LoadingSpinner size="sm" />}
           </span>
         }

@@ -2,6 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useState } from "react";
+import { countLabel } from "../lib/count-label";
 import { countsByColumn, useMovementSummary } from "../lib/data/reports";
 import { useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
@@ -72,7 +73,8 @@ export default function ReportsPage({
     <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
       <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
         <span>
-          {localizeDigits(String(grandTotal))} {t("transactions")}
+          {localizeDigits(String(grandTotal))}{" "}
+          {countLabel("operation", grandTotal, t)}
         </span>
       </div>
 

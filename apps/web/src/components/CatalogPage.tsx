@@ -12,6 +12,7 @@ import {
 } from "@manovaspace/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { countLabel } from "../lib/count-label";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import type {
@@ -36,6 +37,12 @@ function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
 }
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
+const COUNT_KINDS = {
+  items: "item",
+  locations: "location",
+  categories: "category",
+  reasons: "reason",
+} as const;
 type StatusFilter = "all" | "active" | "inactive";
 const STATUSES: StatusFilter[] = ["active", "inactive", "all"];
 type NameSort = "nameAsc" | "nameDesc";
@@ -330,7 +337,8 @@ export default function CatalogPage({
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium tabular-nums text-muted-foreground">
-            {localizeDigits(String(totalMatching))} {t(catalog)}
+            {localizeDigits(String(totalMatching))}{" "}
+            {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
           </p>
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button

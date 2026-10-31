@@ -13,6 +13,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
+import { countLabel } from "../lib/count-label";
 import {
   type PaymentInput,
   RECEIPT_SEARCH_DEBOUNCE_MS,
@@ -285,10 +286,11 @@ export default function ReceiptsPage({
   const loading = listStatus === "loading";
   const initialLoading = loading && receipts.length === 0;
 
-  const countOnServer =
-    locale === "fa"
-      ? `${localizeDigits(String(list.total))} ${t("receipts")} در سرور`
-      : `${list.total} ${t("receipts")} on the server`;
+  const receiptCount = `${localizeDigits(String(list.total))} ${countLabel(
+    "receipt",
+    list.total,
+    t,
+  )}`;
 
   const labels: ListLabels = {
     previous: locale === "fa" ? "قبلی" : "Previous",
@@ -299,8 +301,8 @@ export default function ReceiptsPage({
         : `Page ${page} of ${of}`,
     showing: (from, to, total) =>
       locale === "fa"
-        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${t("receipts")} در سرور`
-        : `${from}–${to} of ${total} ${t("receipts")} on the server`,
+        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${countLabel("receipt", total, t)}`
+        : `${from}–${to} of ${total} ${countLabel("receipt", total, t)}`,
     loadMore: locale === "fa" ? "بیشتر" : "Load more",
   };
 
@@ -520,10 +522,10 @@ export default function ReceiptsPage({
         <EntityBrowser
           className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
           title={t("receiptsTitle")}
-          description={countOnServer}
+          description={receiptCount}
           resultMeta={
             <span className="text-xs text-muted-foreground font-medium tabular-nums">
-              {countOnServer}
+              {receiptCount}
             </span>
           }
           primaryAction={

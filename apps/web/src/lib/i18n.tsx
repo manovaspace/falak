@@ -289,6 +289,21 @@ export const messages = {
     pack: "بسته",
     kg: "کیلوگرم",
     liter: "لیتر",
+    // Count nouns. Persian uses the singular for every count.
+    countItemOne: "کالا",
+    countItemMany: "کالا",
+    countLocationOne: "مکان",
+    countLocationMany: "مکان",
+    countCategoryOne: "دسته‌بندی",
+    countCategoryMany: "دسته‌بندی",
+    countReasonOne: "دلیل",
+    countReasonMany: "دلیل",
+    countReceiptOne: "فاکتور",
+    countReceiptMany: "فاکتور",
+    countOperationOne: "گردش",
+    countOperationMany: "گردش",
+    countRowOne: "ردیف",
+    countRowMany: "ردیف",
     openMenu: "باز کردن منو",
     close: "بستن",
     edit: "ویرایش",
@@ -834,6 +849,21 @@ export const messages = {
     pack: "pack",
     kg: "kg",
     liter: "L",
+    // Count nouns. English switches to the plural above one.
+    countItemOne: "item",
+    countItemMany: "items",
+    countLocationOne: "location",
+    countLocationMany: "locations",
+    countCategoryOne: "category",
+    countCategoryMany: "categories",
+    countReasonOne: "reason",
+    countReasonMany: "reasons",
+    countReceiptOne: "receipt",
+    countReceiptMany: "receipts",
+    countOperationOne: "operation",
+    countOperationMany: "operations",
+    countRowOne: "row",
+    countRowMany: "rows",
     openMenu: "Open menu",
     close: "Close",
     edit: "Edit",
@@ -1099,7 +1129,7 @@ export const messages = {
   },
 } as const;
 
-type MessageKey = keyof typeof messages.en;
+export type MessageKey = keyof typeof messages.en;
 
 type I18nValue = {
   locale: Locale;
