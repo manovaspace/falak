@@ -11,13 +11,15 @@ import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
+import NotAllowed from "../../components/NotAllowed";
 import PendingAccess from "../../components/PendingAccess";
 import {
   AdjustWizard,
   MovementWizard,
   ReceiptWizard,
 } from "../../components/wizards";
-import { useAuthState, useCurrentUser } from "../../lib/auth";
+import { canAccess } from "../../lib/access";
+import { useAuthState, useCurrentUser, usePermissions } from "../../lib/auth";
 import { signOut } from "../../lib/auth-client";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, useI18n } from "../../lib/i18n";
@@ -52,6 +54,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const auth = useAuthState();
   const authStatus = auth.status;
   const user = useCurrentUser();
+  const permissions = usePermissions();
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
     user?.role,
@@ -60,17 +63,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (authStatus === "anonymous") router.replace("/login");
   }, [authStatus, router]);
-
-  // Staff never see these screens in the navigation; keep them off the URL too.
-  // The API enforces the same limits, so this only avoids dead-end screens.
-  useEffect(() => {
-    if (
-      user?.role === "staff" &&
-      (pathname.startsWith("/catalog") || pathname.startsWith("/team"))
-    ) {
-      router.replace("/");
-    }
-  }, [user?.role, pathname, router]);
 
   // Interim: screens still read people from the local demo store. Keep the
   // signed-in account in it until those screens load users from the API.
@@ -127,6 +119,21 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }
   if (!user) {
     return <BootScreen />;
+  }
+  // One manifest decides every route; the API enforces the same permissions.
+  // Denials render in place so the shell and navigation stay usable.
+  if (!canAccess(pathname, permissions)) {
+    return (
+      <AppShell
+        user={user}
+        store={store}
+        onOpenInventory={handleOpenInventory}
+        onAction={handleAction}
+        onLogout={handleLogout}
+      >
+        <NotAllowed />
+      </AppShell>
+    );
   }
   if (status === "loading") {
     // Keep the shell in place and fill the content area, so nothing jumps

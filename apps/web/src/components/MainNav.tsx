@@ -2,146 +2,110 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  NAV_ITEMS,
+  type NavItem,
+  type NavItemKey,
+  navItemsFor,
+} from "../lib/access";
 import { useI18n } from "../lib/i18n";
-import type { Role, User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
 
+export type { NavItemKey };
+export { NAV_ITEMS };
+
 export type MainTab = "home" | "inventory" | "activity" | "receipts";
-
-export type NavItemKey =
-  | "home"
-  | "balance"
-  | "operations"
-  | "receipts"
-  | "history";
-
-export type NavItemConfig = {
-  key: NavItemKey;
-  icon: IconName;
-  labelKey: "home" | "balance" | "operations" | "receipts" | "history";
-};
-
-// NAV_ITEMS defines the testable schema for navigation order and icon pairings.
-// Inline JSX in MainNav preserves explicit, type-safe bindings for distinct handlers and ARIA attributes.
-export const NAV_ITEMS: readonly NavItemConfig[] = [
-  { key: "home", icon: "home", labelKey: "home" },
-  { key: "balance", icon: "box", labelKey: "balance" },
-  { key: "operations", icon: "plus", labelKey: "operations" },
-  { key: "receipts", icon: "receipt", labelKey: "receipts" },
-  { key: "history", icon: "history", labelKey: "history" },
-] as const;
-
-export function getNavItemsForRole(role?: Role): readonly NavItemConfig[] {
-  if (role === "staff") {
-    return NAV_ITEMS.filter(
-      (item) => item.key !== "balance" && item.key !== "receipts",
-    );
-  }
-  return NAV_ITEMS;
-}
 
 export type MainNavProps = {
   activeTab?: MainTab | null;
   operationsOpen: boolean;
+  permissions: ReadonlySet<string>;
   onNavigate?: (tab: MainTab) => void;
   onOpenOperations: () => void;
-  onOpenAdjust?: () => void;
-  user?: Pick<User, "role">;
-  userRole?: Role;
 };
+
+function tabFor(item: NavItem): MainTab | null {
+  switch (item.key) {
+    case "home":
+      return "home";
+    case "balance":
+      return "inventory";
+    case "receipts":
+      return "receipts";
+    case "history":
+      return "activity";
+    default:
+      return null;
+  }
+}
+
+function isActive(
+  item: NavItem,
+  activeTab: MainTab | null | undefined,
+  pathname: string,
+): boolean {
+  const tab = tabFor(item);
+  if (activeTab !== undefined) return activeTab !== null && activeTab === tab;
+  if (!item.path) return false;
+  if (item.path === "/") return pathname === "/";
+  return pathname === item.path || pathname.startsWith(`${item.path}/`);
+}
 
 export default function MainNav({
   activeTab,
   operationsOpen,
+  permissions,
   onNavigate,
   onOpenOperations,
-  user,
-  userRole,
 }: MainNavProps) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const effectiveRole = user?.role ?? userRole;
-  const isStaff = effectiveRole === "staff";
-
-  const resolvedActiveTab: MainTab | null =
-    activeTab !== undefined
-      ? activeTab
-      : pathname === "/"
-        ? "home"
-        : pathname?.startsWith("/inventory")
-          ? "inventory"
-          : pathname?.startsWith("/activity")
-            ? "activity"
-            : pathname?.startsWith("/receipts")
-              ? "receipts"
-              : null;
+  // Management destinations live in the menu sheet; the mobile bar keeps the
+  // primary destinations and the operations action.
+  const items = navItemsFor(permissions).filter(
+    (item) => item.section !== "management",
+  );
 
   return (
     <nav className="main-nav" aria-label={t("mainNavigation")}>
-      <NavTab
-        href="/"
-        icon="home"
-        label={t("home")}
-        active={resolvedActiveTab === "home"}
-        onClick={(e) => {
-          if (onNavigate) {
-            e?.preventDefault();
-            onNavigate("home");
-          }
-        }}
-      />
-      {!isStaff && (
-        <NavTab
-          href="/inventory"
-          icon="box"
-          label={t("balance")}
-          active={resolvedActiveTab === "inventory"}
-          onClick={(e) => {
-            if (onNavigate) {
-              e?.preventDefault();
-              onNavigate("inventory");
-            }
-          }}
-        />
-      )}
-      <button
-        type="button"
-        className={
-          operationsOpen ? "main-nav__item is-active" : "main-nav__item"
+      {items.map((item) => {
+        const active = isActive(item, activeTab, pathname);
+        const tab = tabFor(item);
+
+        if (item.section === "operations") {
+          return (
+            <button
+              key={item.key}
+              type="button"
+              className={
+                operationsOpen ? "main-nav__item is-active" : "main-nav__item"
+              }
+              aria-haspopup="dialog"
+              aria-expanded={operationsOpen}
+              onClick={onOpenOperations}
+            >
+              <Icon name={item.icon} />
+              <span>{t(item.labelKey)}</span>
+            </button>
+          );
         }
-        aria-haspopup="dialog"
-        aria-expanded={operationsOpen}
-        onClick={onOpenOperations}
-      >
-        <Icon name="plus" />
-        <span>{t("operations")}</span>
-      </button>
-      {!isStaff && (
-        <NavTab
-          href="/receipts"
-          icon="receipt"
-          label={t("receipts")}
-          active={resolvedActiveTab === "receipts"}
-          onClick={(e) => {
-            if (onNavigate) {
-              e?.preventDefault();
-              onNavigate("receipts");
-            }
-          }}
-        />
-      )}
-      <NavTab
-        href="/activity"
-        icon="history"
-        label={t("history")}
-        active={resolvedActiveTab === "activity"}
-        onClick={(e) => {
-          if (onNavigate) {
-            e?.preventDefault();
-            onNavigate("activity");
-          }
-        }}
-      />
+
+        return (
+          <NavTab
+            key={item.key}
+            href={item.path ?? "/"}
+            icon={item.icon}
+            label={t(item.labelKey)}
+            active={active}
+            onClick={(e) => {
+              if (onNavigate && tab) {
+                e?.preventDefault();
+                onNavigate(tab);
+              }
+            }}
+          />
+        );
+      })}
     </nav>
   );
 }
@@ -151,43 +115,25 @@ function NavTab({
   icon,
   label,
   active,
-  ariaHasPopup,
   onClick,
 }: {
-  href?: string;
+  href: string;
   icon: IconName;
   label: string;
   active: boolean;
-  ariaHasPopup?: "dialog";
   onClick?: (e?: React.MouseEvent) => void;
 }) {
   const className = active ? "main-nav__item is-active" : "main-nav__item";
 
-  if (href) {
-    return (
-      <Link
-        href={href}
-        className={className}
-        aria-current={active ? "page" : undefined}
-        aria-haspopup={ariaHasPopup}
-        onClick={onClick}
-      >
-        <Icon name={icon} />
-        <span>{label}</span>
-      </Link>
-    );
-  }
-
   return (
-    <button
-      type="button"
+    <Link
+      href={href}
       className={className}
       aria-current={active ? "page" : undefined}
-      aria-haspopup={ariaHasPopup}
       onClick={onClick}
     >
       <Icon name={icon} />
       <span>{label}</span>
-    </button>
+    </Link>
   );
 }

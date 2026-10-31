@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
+import { type NavItem, type NavItemKey, navItemsFor } from "../lib/access";
+import { usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { operationsForRole } from "../lib/operations";
 import {
@@ -71,6 +73,22 @@ function getPageFromPath(pathname: string | null): Page | null {
   return null;
 }
 
+const pageForNav: Partial<Record<NavItemKey, Page>> = {
+  home: "home",
+  balance: "inventory",
+  receipts: "receipts",
+  history: "activity",
+  reports: "reports",
+  catalog: "catalog",
+  team: "team",
+  people: "people",
+  settings: "settings",
+};
+
+function navPage(item: NavItem): Page | null {
+  return pageForNav[item.key] ?? null;
+}
+
 export default function AppShell({
   page,
   setPage,
@@ -84,6 +102,7 @@ export default function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const { locale, setLocale, t } = useI18n();
+  const permissions = usePermissions();
   const online = useOnline();
   const [operationsOpen, setOperationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +128,13 @@ export default function AppShell({
     CATALOG_SECTIONS.find((section) =>
       pathname?.startsWith(`/catalog/${section}`),
     ) ?? null;
+
+  const navItems = navItemsFor(permissions);
+  const primaryNav = navItems.filter((item) => item.section === "primary");
+  const managementNav = navItems.filter(
+    (item) => item.section === "management",
+  );
+  const operationsItem = navItems.find((item) => item.section === "operations");
 
   const pageTitle =
     activePage === "catalog" && catalogSection
@@ -137,10 +163,11 @@ export default function AppShell({
 
   const navButtonClass = (active: boolean) =>
     [
-      "flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors text-start",
+      "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors text-start",
+      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
       active
-        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-        : "text-sidebar-foreground hover:bg-muted text-muted-foreground hover:text-foreground",
+        ? "bg-primary/10 text-primary font-semibold"
+        : "text-sidebar-foreground hover:bg-muted hover:text-foreground",
     ].join(" ");
 
   const handleNavClick = (targetPage: Page) => (e: React.MouseEvent) => {
@@ -185,11 +212,13 @@ export default function AppShell({
               href="/profile"
               onClick={handleNavClick("profile")}
               className={[
-                "flex items-center gap-2.5 w-full p-2 rounded-lg text-start transition-colors",
+                "flex min-h-11 items-center gap-2.5 w-full p-2 rounded-lg text-start transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
                 activePage === "profile"
-                  ? "bg-primary text-primary-foreground font-medium"
+                  ? "bg-primary/10 text-primary font-medium"
                   : "hover:bg-muted text-sidebar-foreground",
               ].join(" ")}
+              aria-current={activePage === "profile" ? "page" : undefined}
             >
               <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-xs shrink-0">
                 <Icon name="user" />
@@ -231,124 +260,95 @@ export default function AppShell({
           </div>
         }
       >
-        {/* Navigation Section */}
+        {/* Primary destinations */}
         <div className="space-y-1">
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            {locale === "fa" ? "ناوبری اصلی" : "Navigation"}
+            {locale === "fa" ? "اصلی" : "Primary"}
           </div>
-          <Link
-            href="/"
-            onClick={handleNavClick("home")}
-            className={navButtonClass(activePage === "home")}
-          >
-            <Icon name="home" />
-            <span>{t("home")}</span>
-          </Link>
-          {user.role !== "staff" && (
-            <Link
-              href="/inventory"
-              onClick={handleNavClick("inventory")}
-              className={navButtonClass(activePage === "inventory")}
-            >
-              <Icon name="box" />
-              <span>{t("balance")}</span>
-            </Link>
-          )}
-          {user.role !== "staff" && (
-            <Link
-              href="/receipts"
-              onClick={handleNavClick("receipts")}
-              className={navButtonClass(activePage === "receipts")}
-            >
-              <Icon name="receipt" />
-              <span>{t("receipts")}</span>
-            </Link>
-          )}
-          <Link
-            href="/activity"
-            onClick={handleNavClick("activity")}
-            className={navButtonClass(activePage === "activity")}
-          >
-            <Icon name="history" />
-            <span>{t("history")}</span>
-          </Link>
+          {primaryNav.map((item) => {
+            const page = navPage(item);
+            const active = page !== null && activePage === page;
+            return (
+              <Link
+                key={item.key}
+                href={item.path ?? "/"}
+                onClick={page ? handleNavClick(page) : undefined}
+                className={navButtonClass(active)}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon name={item.icon} className="size-5 shrink-0" />
+                <span>{t(item.labelKey)}</span>
+              </Link>
+            );
+          })}
         </div>
 
-        {/* Quick Actions Section */}
-        <div className="mt-4 space-y-1">
-          <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            {locale === "fa" ? "عملیات سریع" : "Quick Actions"}
+        {/* Operations */}
+        {operationsItem && (
+          <div className="mt-4 space-y-1">
+            <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              {t("operations")}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOperationsOpen(true)}
+              className={navButtonClass(operationsOpen)}
+              aria-haspopup="dialog"
+              aria-expanded={operationsOpen}
+            >
+              <Icon name={operationsItem.icon} className="size-5 shrink-0" />
+              <span>{t(operationsItem.labelKey)}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setOperationsOpen(true)}
-            className={navButtonClass(operationsOpen)}
-          >
-            <Icon name="plus" />
-            <span>{t("operations")}</span>
-          </button>
-        </div>
+        )}
 
-        {/* Management Section */}
+        {/* Management */}
         <div className="mt-4 space-y-1">
           <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             {locale === "fa" ? "مدیریت" : "Management"}
           </div>
-          {(user.role === "admin" || user.role === "developer") && (
-            <Link
-              href="/reports"
-              onClick={handleNavClick("reports")}
-              className={navButtonClass(activePage === "reports")}
-            >
-              <Icon name="chart" />
-              <span>{t("reports")}</span>
-            </Link>
-          )}
-          {(user.role === "admin" || user.role === "developer") && (
-            <>
-              <div>
-                <div className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-muted-foreground">
-                  <Icon name="list" />
-                  <span>{t("catalog")}</span>
+          {managementNav.map((item) => {
+            if (item.key === "catalog") {
+              return (
+                <div key={item.key}>
+                  <div className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground">
+                    <Icon name={item.icon} className="size-5 shrink-0" />
+                    <span>{t(item.labelKey)}</span>
+                  </div>
+                  <div className="ms-6 space-y-0.5 border-s border-sidebar-border ps-2">
+                    {CATALOG_SECTIONS.map((section) => {
+                      const active = catalogSection === section;
+                      return (
+                        <Link
+                          key={section}
+                          href={`/catalog/${section}`}
+                          className={navButtonClass(active)}
+                          aria-current={active ? "page" : undefined}
+                        >
+                          <span>{t(section)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="ms-6 space-y-0.5 border-s border-sidebar-border ps-2">
-                  {CATALOG_SECTIONS.map((section) => (
-                    <Link
-                      key={section}
-                      href={`/catalog/${section}`}
-                      className={navButtonClass(catalogSection === section)}
-                    >
-                      <span>{t(section)}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+              );
+            }
+
+            const page = navPage(item);
+            const active = page !== null && activePage === page;
+            return (
               <Link
-                href="/team"
-                onClick={handleNavClick("team")}
-                className={navButtonClass(activePage === "team")}
+                key={item.key}
+                href={item.path ?? "/"}
+                onClick={page ? handleNavClick(page) : undefined}
+                className={navButtonClass(active)}
+                aria-current={active ? "page" : undefined}
               >
-                <Icon name="users" />
-                <span>{t("team")}</span>
+                <Icon name={item.icon} className="size-5 shrink-0" />
+                <span>{t(item.labelKey)}</span>
               </Link>
-              <Link
-                href="/people"
-                onClick={handleNavClick("people")}
-                className={navButtonClass(activePage === "people")}
-              >
-                <Icon name="users" />
-                <span>{t("peopleTitle")}</span>
-              </Link>
-            </>
-          )}
-          <Link
-            href="/settings"
-            onClick={handleNavClick("settings")}
-            className={navButtonClass(activePage === "settings")}
-          >
-            <Icon name="settings" />
-            <span>{t("settings")}</span>
-          </Link>
+            );
+          })}
         </div>
       </NavRail>
 
@@ -411,9 +411,9 @@ export default function AppShell({
           <MainNav
             activeTab={mainTab}
             operationsOpen={operationsOpen}
+            permissions={permissions}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
-            user={user}
           />
         </div>
       </div>
@@ -433,6 +433,7 @@ export default function AppShell({
         open={menuOpen}
         onOpenChange={setMenuOpen}
         user={user}
+        permissions={permissions}
         onSelect={handleMenuSelect}
         onSelectCatalog={handleCatalogSelect}
         activeCatalogSection={catalogSection}

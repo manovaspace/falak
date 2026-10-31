@@ -3,6 +3,7 @@
 import { Button, NavMobileSheet } from "@manovaspace/ui";
 import { SystemVersion } from "@manovaspace/versioning";
 import { useState } from "react";
+import { type NavItem, navItemsFor } from "../lib/access";
 import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
@@ -38,40 +39,40 @@ export type MenuItemEntry = {
   sections?: readonly CatalogSection[];
 };
 
-export function getMenuEntries(role: User["role"]): MenuItemEntry[] {
-  const isPrivileged = role === "admin" || role === "developer";
+function menuEntryFor(item: NavItem): MenuItemEntry | null {
+  switch (item.key) {
+    case "reports":
+      return { target: "reports", icon: item.icon, labelKey: "reports" };
+    case "catalog":
+      return {
+        target: "catalog",
+        icon: item.icon,
+        labelKey: "catalog",
+        sections: CATALOG_SECTIONS,
+      };
+    case "team":
+      return { target: "team", icon: item.icon, labelKey: "team" };
+    case "people":
+      return { target: "people", icon: item.icon, labelKey: "peopleTitle" };
+    case "settings":
+      return { target: "settings", icon: item.icon, labelKey: "settings" };
+    default:
+      return null;
+  }
+}
+
+export function getMenuEntries(
+  permissions: ReadonlySet<string>,
+): MenuItemEntry[] {
   return [
     {
       target: "profile",
       icon: "user",
       labelKey: "profile",
     },
-    ...(isPrivileged
-      ? [
-          {
-            target: "reports" as const,
-            icon: "chart" as const,
-            labelKey: "reports" as const,
-          },
-          {
-            target: "catalog" as const,
-            icon: "list" as const,
-            labelKey: "catalog" as const,
-            sections: CATALOG_SECTIONS,
-          },
-          {
-            target: "team" as const,
-            icon: "users" as const,
-            labelKey: "team" as const,
-          },
-          {
-            target: "people" as const,
-            icon: "users" as const,
-            labelKey: "peopleTitle" as const,
-          },
-        ]
-      : []),
-    { target: "settings", icon: "settings", labelKey: "settings" },
+    ...navItemsFor(permissions)
+      .map(menuEntryFor)
+      .filter((entry): entry is MenuItemEntry => entry !== null),
   ];
 }
 
@@ -79,6 +80,7 @@ type MenuSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user: User;
+  permissions: ReadonlySet<string>;
   onSelect: (target: MenuTarget) => void;
   onSelectCatalog?: (section: CatalogSection) => void;
   activeCatalogSection?: CatalogSection | null;
@@ -89,13 +91,14 @@ export default function MenuSheet({
   open,
   onOpenChange,
   user,
+  permissions,
   onSelect,
   onSelectCatalog,
   activeCatalogSection,
   onLogout,
 }: MenuSheetProps) {
   const { locale, t } = useI18n();
-  const entries = getMenuEntries(user.role);
+  const entries = getMenuEntries(permissions);
   const [catalogOpen, setCatalogOpen] = useState(!!activeCatalogSection);
 
   const initial = user.name[locale].trim().charAt(0);
