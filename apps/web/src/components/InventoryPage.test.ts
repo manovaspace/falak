@@ -105,11 +105,35 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("disables location search instead of filtering it in the browser", () => {
+  it("wires location search and sort to the server instead of a note", () => {
     assert.ok(
-      content.includes('disabled: tab === "locations"') &&
-        content.includes('t("locationsSearchUnavailable")'),
-      "The locations endpoint has no q, so the field stays disabled with a note",
+      !content.includes('disabled: tab === "locations"') &&
+        !content.includes('t("locationsSearchUnavailable")'),
+      "The locations endpoint accepts q and sort, so the field must stay enabled",
+    );
+    assert.ok(
+      content.includes('placeholder: t("searchLocations")') &&
+        content.includes('value: "items_desc"') &&
+        content.includes('value: "items_asc"'),
+      "Locations must offer the API sort keys",
+    );
+  });
+
+  it("sends the item status and sort instead of filtering loaded rows", () => {
+    assert.ok(
+      !content.includes("matchesInventoryFilter") &&
+        !content.includes("sortInventoryItems") &&
+        !content.includes("visibleItems"),
+      "Status filtering and sorting must happen on the server",
+    );
+    assert.ok(
+      content.includes('value: "stock_desc"') &&
+        content.includes('value: "stock_asc"'),
+      "Item sort chips must use the generated stock sort keys",
+    );
+    assert.ok(
+      content.includes("const filterCounts = itemsPage.statusCounts"),
+      "Chip counts must come from status_counts, not the loaded page",
     );
   });
 

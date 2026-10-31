@@ -3,6 +3,7 @@
 import type {
   Item as ApiItem,
   InventoryBalance,
+  ItemStatusCounts,
   MovementBatchInput,
   MovementOperator,
 } from "@fryto/ops-core/api/generated";
@@ -18,6 +19,7 @@ import {
   type InventoryListState,
   inventoryItemsQuery,
   inventoryLocationsQuery,
+  inventoryStatusCounts,
 } from "../inventory-list";
 import { transactionToBatch } from "../movements/batch";
 import type {
@@ -235,20 +237,29 @@ export interface InventoryPageResult<T> {
   retry(): void;
 }
 
+export interface InventoryItemsPageResult extends InventoryPageResult<Item> {
+  /**
+   * Server chip totals for the current search and category filters. They
+   * ignore the status filter and page bounds, so they never collapse to the
+   * loaded rows.
+   */
+  statusCounts: ItemStatusCounts;
+}
+
 function pageStatus(isError: boolean, hasData: boolean): InventoryPageStatus {
   if (isError) return "error";
   return hasData ? "ready" : "loading";
 }
 
 /**
- * One server page of the item catalog. Search and paging happen in SQL so the
- * count stays true past the first page; balances are joined by the screen for
- * these rows only, never fetched as a dump here.
+ * One server page of the item catalog. Search, status, sort and paging happen
+ * in SQL so the count stays true past the first page; balances are joined by
+ * the screen for these rows only, never fetched as a dump here.
  */
 export function useInventoryItemsPage(
   state: InventoryListState,
   enabled: boolean,
-): InventoryPageResult<Item> {
+): InventoryItemsPageResult {
   const params = inventoryItemsQuery(state);
   const result = useQuery({
     queryKey: [...inventoryKeys.items, "page", params],
@@ -264,13 +275,14 @@ export function useInventoryItemsPage(
   return {
     items,
     total: result.data?.total ?? 0,
+    statusCounts: inventoryStatusCounts(result.data),
     status: pageStatus(result.isError, Boolean(result.data)),
     isFetching: result.isFetching,
     retry: () => void result.refetch(),
   };
 }
 
-/** One server page of locations. The endpoint has no search parameter. */
+/** One server page of locations, searched and ordered by the API. */
 export function useInventoryLocationsPage(
   state: InventoryListState,
   enabled: boolean,

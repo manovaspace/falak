@@ -14,7 +14,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@manovaspace/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
@@ -23,10 +23,15 @@ import { useLedgerPage } from "../lib/data/ledger";
 import { describeError } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
-  DEFAULT_INVENTORY_FILTER,
-  DEFAULT_INVENTORY_SORT,
+  DEFAULT_INVENTORY_STATUS,
+  type InventoryItemSort,
   type InventoryListState,
-  type InventorySort,
+  type InventoryLocationSort,
+  type InventoryStatus,
+  withInventoryItemSort,
+  withInventoryLocationSort,
+  withInventorySearch,
+  withInventoryStatus,
 } from "../lib/inventory-list";
 import {
   clampPage,
@@ -40,12 +45,10 @@ import { actionMeta } from "../lib/operations";
 import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type CatalogActions,
-  type InventoryFilter,
   type Item,
   type ItemMovement,
   itemBalance,
   itemMovements,
-  matchesInventoryFilter,
   type NamedEntity,
   type StockStatus,
   type Store,
@@ -85,23 +88,6 @@ function formatDate(date: string, locale: Locale) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(date));
-}
-
-/** The server cannot sort yet, so the page keeps the same ordering controls. */
-function sortInventoryItems(
-  items: readonly Item[],
-  sort: InventorySort,
-  store: Store,
-  locale: Locale,
-): Item[] {
-  const direction = sort === "nameDesc" || sort === "stockHigh" ? -1 : 1;
-  const compareNames = (a: Item, b: Item) =>
-    localized(a, locale).localeCompare(localized(b, locale), locale);
-  return [...items].sort((a, b) =>
-    sort === "stockLow" || sort === "stockHigh"
-      ? (itemBalance(store, a.id) - itemBalance(store, b.id)) * direction
-      : compareNames(a, b) * direction,
-  );
 }
 
 /** Wait for a pause in typing before sending the query to the server. */
@@ -432,8 +418,15 @@ export default function InventoryPage({
   const listVisible = view.kind === "list";
 
   // Search and paging are server-side: one page of `/items` or `/locations`,
-  // never the whole catalog filtered in memory.
-  const itemsPage = useInventoryItemsPage(list, listVisible && tab === "items");
+  // never the whole catalog filtered in memory. Roles without balance access
+  // do not get a status filter they cannot see.
+  const itemsList = stockVisible
+    ? list
+    : { ...list, status: DEFAULT_INVENTORY_STATUS };
+  const itemsPage = useInventoryItemsPage(
+    itemsList,
+    listVisible && tab === "items",
+  );
   const locationsPage = useInventoryLocationsPage(
     list,
     listVisible && tab === "locations",
@@ -451,7 +444,7 @@ export default function InventoryPage({
   useEffect(() => {
     const nextQuery = debouncedSearch.trim();
     if (nextQuery === list.q) return;
-    onListChange({ ...list, q: nextQuery, page: 1 });
+    onListChange(withInventorySearch(list, nextQuery));
   }, [debouncedSearch, list, onListChange]);
 
   // Archiving the last row on a page shrinks the total; move back inside it
@@ -474,30 +467,9 @@ export default function InventoryPage({
     setReturnFocusId(null);
   }, [view.kind, returnFocusId]);
 
-  const filterCounts = useMemo<Record<InventoryFilter, number>>(
-    () => ({
-      all: store.items.length,
-      low: store.items.filter((item) =>
-        matchesInventoryFilter(store, item, "low"),
-      ).length,
-      out: store.items.filter((item) =>
-        matchesInventoryFilter(store, item, "out"),
-      ).length,
-    }),
-    [store],
-  );
-
-  // The stock filter is applied to the returned page because `/items` has no
-  // status filter yet; counts above stay global and come from the read model.
-  const visibleItems = useMemo(() => {
-    const rows =
-      stockVisible && list.filter !== "all"
-        ? itemsPage.items.filter((item) =>
-            matchesInventoryFilter(store, item, list.filter),
-          )
-        : itemsPage.items;
-    return sortInventoryItems(rows, list.sort, store, locale);
-  }, [itemsPage.items, list.filter, list.sort, locale, stockVisible, store]);
+  // Chip totals are the server's `status_counts`; they ignore the status
+  // filter and page bounds, so they never collapse to the loaded rows.
+  const filterCounts = itemsPage.statusCounts;
 
   const openRow = (nextView: InventoryView, rowId: string) => {
     lastOpenedRowId.current = rowId;
@@ -544,7 +516,7 @@ export default function InventoryPage({
     );
   }
 
-  const filters: { id: InventoryFilter; label: string }[] = [
+  const filters: { id: InventoryStatus; label: string }[] = [
     { id: "all", label: t("all") },
     { id: "low", label: t("lowStock") },
     { id: "out", label: t("outOfStock") },
@@ -591,12 +563,16 @@ export default function InventoryPage({
     setSearchInput(value);
   };
 
-  const handleFilterChange = (newFilter: InventoryFilter) => {
-    onListChange({ ...list, filter: newFilter, page: 1 });
+  const handleFilterChange = (newFilter: InventoryStatus) => {
+    onListChange(withInventoryStatus(list, newFilter));
   };
 
-  const handleSortChange = (sort: InventorySort) => {
-    onListChange({ ...list, sort, page: 1 });
+  const handleItemSortChange = (sort: InventoryItemSort) => {
+    onListChange(withInventoryItemSort(list, sort));
+  };
+
+  const handleLocationSortChange = (sort: InventoryLocationSort) => {
+    onListChange(withInventoryLocationSort(list, sort));
   };
 
   const handleTabChange = (value: string) => {
@@ -606,8 +582,7 @@ export default function InventoryPage({
       ...list,
       q: "",
       page: 1,
-      sort: DEFAULT_INVENTORY_SORT,
-      filter: DEFAULT_INVENTORY_FILTER,
+      status: DEFAULT_INVENTORY_STATUS,
     });
   };
 
@@ -628,6 +603,25 @@ export default function InventoryPage({
     tab === "items"
       ? `${formatNumber(itemsPage.total, locale)} ${t("items")}`
       : `${formatNumber(locationsPage.total, locale)} ${t("locations")}`;
+
+  // Sort keys are the generated API values, so the control sends exactly what
+  // the server expects without a translation table.
+  const itemSortOptions: SortOption<InventoryItemSort>[] = [
+    { value: "name_asc", label: t("sortNameAsc") },
+    { value: "name_desc", label: t("sortNameDesc") },
+  ];
+  if (stockVisible) {
+    itemSortOptions.push(
+      { value: "stock_asc", label: t("sortStockLow") },
+      { value: "stock_desc", label: t("sortStockHigh") },
+    );
+  }
+  const locationSortOptions: SortOption<InventoryLocationSort>[] = [
+    { value: "name_asc", label: t("sortNameAsc") },
+    { value: "name_desc", label: t("sortNameDesc") },
+    { value: "items_asc", label: t("sortItemsLow") },
+    { value: "items_desc", label: t("sortItemsHigh") },
+  ];
 
   return (
     <div className="page !pt-1 !pb-4">
@@ -685,70 +679,60 @@ export default function InventoryPage({
               </Tabs>
             )}
 
-            <ListToolbar
-              id="inventory"
-              search={{
-                value: tab === "items" ? searchInput : "",
-                onChange: handleQueryChange,
-                placeholder: t(
-                  tab === "items" ? "searchItems" : "searchLocations",
-                ),
-                disabled: tab === "locations",
-                note:
-                  tab === "locations"
-                    ? t("locationsSearchUnavailable")
-                    : undefined,
-              }}
-              sort={
-                tab === "items"
-                  ? {
-                      options: [
-                        { value: "nameAsc", label: t("sortNameAsc") },
-                        { value: "nameDesc", label: t("sortNameDesc") },
-                        ...(stockVisible
-                          ? [
-                              {
-                                value: "stockLow",
-                                label: t("sortStockLow"),
-                              },
-                              {
-                                value: "stockHigh",
-                                label: t("sortStockHigh"),
-                              },
-                            ]
-                          : []),
-                      ] as SortOption<InventorySort>[],
-                      value: list.sort,
-                      onChange: handleSortChange,
-                    }
-                  : undefined
-              }
-              filter={
-                tab === "items" && stockVisible
-                  ? {
-                      activeCount: list.filter !== "all" ? 1 : 0,
-                      onReset: () =>
-                        handleFilterChange(DEFAULT_INVENTORY_FILTER),
-                      children: (
-                        <FilterGroup
-                          label={t("status")}
-                          options={filters.map((entry) => ({
-                            value: entry.id,
-                            label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
-                          }))}
-                          value={list.filter}
-                          onChange={handleFilterChange}
-                        />
-                      ),
-                    }
-                  : undefined
-              }
-            />
+            {tab === "items" ? (
+              <ListToolbar<InventoryItemSort>
+                id="inventory"
+                search={{
+                  value: searchInput,
+                  onChange: handleQueryChange,
+                  placeholder: t("searchItems"),
+                }}
+                sort={{
+                  options: itemSortOptions,
+                  value: list.itemSort,
+                  onChange: handleItemSortChange,
+                }}
+                filter={
+                  stockVisible
+                    ? {
+                        activeCount: list.status !== "all" ? 1 : 0,
+                        onReset: () =>
+                          handleFilterChange(DEFAULT_INVENTORY_STATUS),
+                        children: (
+                          <FilterGroup
+                            label={t("status")}
+                            options={filters.map((entry) => ({
+                              value: entry.id,
+                              label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
+                            }))}
+                            value={list.status}
+                            onChange={handleFilterChange}
+                          />
+                        ),
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <ListToolbar<InventoryLocationSort>
+                id="inventory"
+                search={{
+                  value: searchInput,
+                  onChange: handleQueryChange,
+                  placeholder: t("searchLocations"),
+                }}
+                sort={{
+                  options: locationSortOptions,
+                  value: list.locationSort,
+                  onChange: handleLocationSortChange,
+                }}
+              />
+            )}
           </div>
         }
       >
         {tab === "items" ? (
-          <ListResults<Item, InventorySort>
+          <ListResults<Item, InventoryItemSort>
             mode="pages"
             storageKey="inventory.items"
             pageSize={list.size}
@@ -756,12 +740,15 @@ export default function InventoryPage({
               page: list.page,
               size: list.size,
               q: list.q,
-              filters: { filter: list.filter },
-              sort: list.sort,
+              filters:
+                itemsList.status === DEFAULT_INVENTORY_STATUS
+                  ? {}
+                  : { status: itemsList.status },
+              sort: itemsList.itemSort,
             }}
             total={itemsPage.total}
             status={itemsPage.status}
-            items={visibleItems}
+            items={itemsPage.items}
             onPageChange={handlePageChange}
             onSizeChange={handleSizeChange}
             onLoadMore={() => undefined}
@@ -910,16 +897,16 @@ export default function InventoryPage({
             )}
           />
         ) : (
-          <ListResults<NamedEntity, InventorySort>
+          <ListResults<NamedEntity, InventoryLocationSort>
             mode="pages"
             storageKey="inventory.locations"
             pageSize={list.size}
             query={{
               page: list.page,
               size: list.size,
-              q: "",
+              q: list.q,
               filters: {},
-              sort: list.sort,
+              sort: list.locationSort,
             }}
             total={locationsPage.total}
             status={locationsPage.status}
