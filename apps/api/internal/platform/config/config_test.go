@@ -1,7 +1,15 @@
 package config
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
 func setRequiredEnvs(t *testing.T) {
@@ -24,14 +32,57 @@ func setRequiredEnvs(t *testing.T) {
 	}
 }
 
-func TestLoad_JWKSFallbackInDevelopment(t *testing.T) {
+// startJWKSServer serves a generated Orbit key set document and returns its URL.
+func startJWKSServer(t *testing.T) string {
+	t.Helper()
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate RSA key: %v", err)
+	}
+	keySet := orbittoken.KeySet{"orbit-test-1": &key.PublicKey}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	t.Cleanup(server.Close)
+
+	return server.URL
+}
+
+func TestLoad_JWKSFailsInDevelopment(t *testing.T) {
 	setRequiredEnvs(t)
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("expected Load() to fail in development when JWKS is unreachable")
+	}
+	if !strings.Contains(err.Error(), "fetch Orbit JWKS") {
+		t.Fatalf("expected error to mention fetching the Orbit JWKS, got: %v", err)
+	}
+}
+
+func TestLoad_JWKSFailsWhenDeploymentUnset(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("DEPLOYMENT_ENVIRONMENT", "")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("expected Load() to fail when DEPLOYMENT_ENVIRONMENT is unset and JWKS is unreachable")
+	}
+	if !strings.Contains(err.Error(), "fetch Orbit JWKS") {
+		t.Fatalf("expected error to mention fetching the Orbit JWKS, got: %v", err)
+	}
+}
+
+func TestLoad_JWKSSucceedsWithReachableEndpoint(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
 
 	cfg, err := Load()
 	if err != nil {
-		t.Fatalf("expected Load() to succeed with dev JWKS fallback, got: %v", err)
+		t.Fatalf("expected Load() to succeed with a reachable JWKS endpoint, got: %v", err)
 	}
-
 	if cfg.JWTVerifier == nil {
 		t.Fatal("expected JWTVerifier to be initialized")
 	}
