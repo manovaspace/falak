@@ -36,6 +36,7 @@ import {
 import CatalogEntryDialog from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar, { FilterGroup, type SortOption } from "./ListToolbar";
 import { EmptyState, IconButton, PageTitle } from "./ui";
@@ -152,7 +153,7 @@ export function ItemDetailPage({
   const category = store.categories.find(
     (entry) => entry.id === item.categoryId,
   );
-  const { transactions } = useLedgerPage(
+  const { transactions, isError, retry } = useLedgerPage(
     { item_ids: item.id },
     RECENT_MOVEMENT_LIMIT,
   );
@@ -228,7 +229,9 @@ export function ItemDetailPage({
         <div className="section-heading">
           <h2>{t("recentActivity")}</h2>
         </div>
-        {movements.length ? (
+        {isError ? (
+          <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
+        ) : movements.length ? (
           <div className="activity-list">
             {movements.map((movement, index) => (
               <ItemMovementRow

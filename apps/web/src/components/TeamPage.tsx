@@ -20,6 +20,7 @@ import {
 } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { Badge, EmptyState, IconButton, PhoneField } from "./ui";
 
 const RECENT_CHANGES_LIMIT = 5;
@@ -90,10 +91,11 @@ export function UserDetailPanel({
         ? t("ownAccountLocked")
         : null;
 
-  const { transactions: recentTransactions } = useLedgerPage(
-    { operator_id: target.id },
-    RECENT_CHANGES_LIMIT,
-  );
+  const {
+    transactions: recentTransactions,
+    isError: recentError,
+    retry: retryRecent,
+  } = useLedgerPage({ operator_id: target.id }, RECENT_CHANGES_LIMIT);
 
   const save = () => {
     if (isAdminBlocked) return;
@@ -187,7 +189,12 @@ export function UserDetailPanel({
           <h2 id="recent-changes">{t("recentChanges")}</h2>
         </div>
         <div className="activity-list">
-          {recentTransactions.length ? (
+          {recentError ? (
+            <InlineLoadError
+              message={t("historyLoadFailed")}
+              onRetry={retryRecent}
+            />
+          ) : recentTransactions.length ? (
             recentTransactions.map((transaction) => (
               <ActivityRow
                 key={transaction.id}

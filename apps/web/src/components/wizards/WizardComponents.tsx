@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { describeSubmitError } from "../../lib/errors";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type Item, itemBalance, type Store } from "../../lib/store";
+import { getOnlineSnapshot } from "../../lib/use-online";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
 import { ItemAvatar } from "../ItemAvatar";
@@ -193,7 +194,9 @@ export function useSubmitState() {
       } catch (failure) {
         setError(
           describeSubmitError(failure, {
+            online: getOnlineSnapshot(),
             networkError: t("networkError"),
+            offlineError: t("offlineError"),
             actionFailedFallback: t("actionFailedFallback"),
           }),
         );
@@ -207,11 +210,36 @@ export function useSubmitState() {
   return { pending, error, run };
 }
 
-export function SubmitError({ message }: { message: string }) {
+/**
+ * A failed submit with an explicit retry. The retry is opt-in: the wizard
+ * passes its own submit function, so nothing is re-sent automatically.
+ */
+export function SubmitError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useI18n();
   if (!message) return null;
   return (
-    <p className="mb-2 text-sm font-medium text-destructive" role="alert">
-      {message}
-    </p>
+    <div
+      role="alert"
+      className="mb-2 flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="font-medium text-destructive">{message}</p>
+      {onRetry ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start shrink-0 sm:self-auto"
+          onClick={onRetry}
+        >
+          {t("retry")}
+        </Button>
+      ) : null}
+    </div>
   );
 }

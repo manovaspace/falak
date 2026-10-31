@@ -35,15 +35,31 @@ function isTransportError(error: unknown): boolean {
 }
 
 /**
+ * Which localized transport copy fits the device. Offline is not the same as
+ * an unreachable server, so it gets its own key instead of blaming the server.
+ */
+export type NetworkErrorKey = "networkError" | "offlineError";
+
+export function networkErrorKey(online: boolean): NetworkErrorKey {
+  return online ? "networkError" : "offlineError";
+}
+
+/**
  * Copy for a failed submit. Fetch failures only carry a raw browser message
  * ("Failed to fetch"), so they use localized copy; API errors keep their
- * operator-readable server message.
+ * operator-readable server message. `online` is read when the failure happens,
+ * so a request that died after the connection dropped shows offline copy.
  */
 export function describeSubmitError(
   error: unknown,
-  copy: { networkError: string; actionFailedFallback: string },
+  copy: {
+    online: boolean;
+    networkError: string;
+    offlineError: string;
+    actionFailedFallback: string;
+  },
 ): string {
-  if (isTransportError(error)) return copy.networkError;
+  if (isTransportError(error)) return copy[networkErrorKey(copy.online)];
   return describeError(error, copy.actionFailedFallback);
 }
 
