@@ -1,8 +1,15 @@
 "use client";
 
 import { Button, EntitySearchField } from "@manovaspace/ui";
-import { type ReactNode, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useI18n } from "../lib/i18n";
+import { nextOptionIndex } from "../lib/list/next-option-index";
 import Icon from "./Icon";
 import Sheet from "./Sheet";
 
@@ -55,6 +62,65 @@ export default function ListToolbar<T extends string>({
 }: ListToolbarProps<T>) {
   const { t, localizeDigits } = useI18n();
   const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
+  const sortOpen = sheet === "sort";
+  const sortOptionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const selectedSortIndex = sort
+    ? sort.options.findIndex((option) => option.value === sort.value)
+    : -1;
+
+  // Radix focuses the sheet's first tabbable control (the close button). The
+  // sort sheet must open on the checked option, so move focus there ourselves.
+  // The ref keeps the effect keyed on open/close only, not on every value change.
+  const sortRef = useRef(sort);
+  sortRef.current = sort;
+
+  useEffect(() => {
+    if (!sortOpen) return;
+    const active = sortRef.current;
+    if (!active) return;
+    const index = active.options.findIndex(
+      (option) => option.value === active.value,
+    );
+    sortOptionRefs.current[index >= 0 ? index : 0]?.focus();
+  }, [sortOpen]);
+
+  const onSortKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!sort) return;
+    const direction =
+      event.key === "ArrowDown"
+        ? "next"
+        : event.key === "ArrowUp"
+          ? "previous"
+          : event.key === "Home"
+            ? "first"
+            : event.key === "End"
+              ? "last"
+              : null;
+
+    const focused = sortOptionRefs.current.indexOf(event.currentTarget);
+    const current =
+      focused >= 0
+        ? focused
+        : sort.options.findIndex((option) => option.value === sort.value);
+
+    if (direction) {
+      event.preventDefault();
+      const index = nextOptionIndex(current, direction, sort.options.length);
+      const option = sort.options[index];
+      if (option) {
+        sort.onChange(option.value);
+        sortOptionRefs.current[index]?.focus();
+      }
+      return;
+    }
+
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      const option = sort.options[current];
+      if (option) sort.onChange(option.value);
+      setSheet(null);
+    }
+  };
 
   return (
     <div
@@ -115,28 +181,40 @@ export default function ListToolbar<T extends string>({
         <Sheet
           variant="bottom"
           title={t("sortBy")}
-          open={sheet === "sort"}
+          open={sortOpen}
           onClose={() => setSheet(null)}
         >
-          <div className="sheet-list">
-            {sort.options.map((option) => {
+          <div
+            role="radiogroup"
+            aria-label={t("sortBy")}
+            className="sheet-list"
+          >
+            {sort.options.map((option, index) => {
               const selected = option.value === sort.value;
               return (
-                <button
+                // biome-ignore lint/a11y/useSemanticElements: the sort row is a styled sheet option; a native radio input would change the layout.
+                <div
                   key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  className="sheet-option justify-between"
+                  ref={(element) => {
+                    sortOptionRefs.current[index] = element;
+                  }}
+                  role="radio"
+                  aria-checked={selected}
+                  tabIndex={
+                    selected || (selectedSortIndex < 0 && index === 0) ? 0 : -1
+                  }
+                  className="sheet-option cursor-pointer justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   onClick={() => {
                     sort.onChange(option.value);
                     setSheet(null);
                   }}
+                  onKeyDown={onSortKeyDown}
                 >
                   <span className="font-semibold">{option.label}</span>
                   {selected && (
                     <Icon name="check" className="size-5 text-primary" />
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
