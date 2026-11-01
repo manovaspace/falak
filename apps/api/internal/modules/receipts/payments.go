@@ -2,7 +2,6 @@ package receipts
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"math/big"
@@ -63,23 +62,15 @@ type RecordPaymentInput struct {
 // derived from the ledger under the receipt lock; no cached paid column exists
 // to drift.
 type PaymentApplication struct {
-	db *sql.DB
+	store Store
 }
 
-func NewPaymentApplication(db *sql.DB) *PaymentApplication {
-	return &PaymentApplication{db: db}
+func NewPaymentApplication(store Store) *PaymentApplication {
+	return &PaymentApplication{store: store}
 }
 
-// Record adds a payment to the receipt ledger.
-//
-// The idempotency key is resolved before the balance check so a retried request
-// returns the payment that already succeeded even when the receipt is now full.
-// A key owned by another receipt is a conflict, never a replay. Otherwise the
-// receipt row is locked, the voided-excluded sum is read, and the insert commits
-// only when the sum still fits under the total; the balance check repeats the
-// key lookup inside the lock so a duplicate that waited while the first request
-// committed still returns that payment instead of an overpayment. Concurrent
-// callers therefore serialize on the receipt row and cannot overpay it.
+// Record validates one payment and hands it to the store, which resolves the
+// idempotency key and records the ledger row under the receipt lock.
 func (a *PaymentApplication) Record(ctx context.Context, in RecordPaymentInput) (Payment, error) {
 	parsedReceiptID, err := uuid.Parse(strings.TrimSpace(in.ReceiptID))
 	if err != nil {
@@ -122,79 +113,22 @@ func (a *PaymentApplication) Record(ctx context.Context, in RecordPaymentInput) 
 	}
 	paidAt = paidAt.UTC()
 
-	if idempotencyKey != "" {
-		existing, err := paymentForReceipt(ctx, a.db, idempotencyKey, receiptID)
-		if err == nil {
-			return existing, nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return Payment{}, err
-		}
-	}
-
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Payment{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	var totalMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts WHERE id=$1 FOR UPDATE`, receiptID).Scan(&totalMinor); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Payment{}, ErrReceiptNotFound
-		}
-		return Payment{}, err
-	}
-	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, receiptID).Scan(&paidMinor); err != nil {
-		return Payment{}, err
-	}
-	var overpayment *OverpaymentError
-	if err := checkPaymentFits(totalMinor, paidMinor, minor); err != nil {
-		// The pre-check can miss a concurrent duplicate that committed while this
-		// request waited for the lock. Resolve the key against the locked state
-		// before reporting an overpayment.
-		if errors.As(err, &overpayment) && idempotencyKey != "" {
-			existing, keyErr := paymentForReceipt(ctx, tx, idempotencyKey, receiptID)
-			if keyErr == nil {
-				return existing, nil
-			}
-			if !errors.Is(keyErr, sql.ErrNoRows) {
-				return Payment{}, keyErr
-			}
-		}
-		return Payment{}, err
-	}
-
-	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), receiptID, entered, minor, paidAt, method, reference, note, actor, nullableKey(idempotencyKey)).Scan(&insertedID)
-	if errors.Is(err, sql.ErrNoRows) && idempotencyKey != "" {
-		// A concurrent request with the same key won the insert. Return its row
-		// when it belongs to this receipt; a key owned by another receipt is a
-		// conflict, never a cross-receipt response.
-		existing, findErr := paymentForReceipt(ctx, tx, idempotencyKey, receiptID)
-		if findErr != nil {
-			return Payment{}, findErr
-		}
-		if err := tx.Commit(); err != nil {
-			return Payment{}, err
-		}
-		return existing, nil
-	}
-	if err != nil {
-		return Payment{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Payment{}, err
-	}
-	return a.load(ctx, insertedID)
+	return a.store.RecordPayment(ctx, PaymentRecord{
+		ReceiptID:        receiptID,
+		EnteredAmount:    entered,
+		AmountMinorUnits: minor,
+		Method:           method,
+		PaidAt:           paidAt,
+		Reference:        reference,
+		Note:             note,
+		ActorSubject:     actor,
+		IdempotencyKey:   idempotencyKey,
+	})
 }
 
-// Void marks one payment as voided. Voiding only lowers the paid total, so it
-// needs no receipt lock; the append-only trigger allows exactly one void per
-// row. A blank or short reason is rejected before the database is touched.
+// Void validates the ids and reason, then marks one payment as voided. Voiding
+// only lowers the paid total, so it needs no receipt lock; the append-only
+// trigger allows exactly one void per row.
 func (a *PaymentApplication) Void(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error) {
 	parsedReceiptID, err := uuid.Parse(strings.TrimSpace(receiptID))
 	if err != nil {
@@ -213,68 +147,7 @@ func (a *PaymentApplication) Void(ctx context.Context, receiptID, paymentID, act
 	if length := utf8.RuneCountInString(reason); length < 3 || length > 200 {
 		return Payment{}, errVoidReason
 	}
-
-	var voidedID string
-	err = a.db.QueryRowContext(ctx, `UPDATE receipt_payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE id=$1 AND receipt_id=$2 AND voided_at IS NULL RETURNING id`,
-		paymentID, receiptID, actor, reason).Scan(&voidedID)
-	if errors.Is(err, sql.ErrNoRows) {
-		var alreadyVoided *time.Time
-		err := a.db.QueryRowContext(ctx, `SELECT voided_at FROM receipt_payments WHERE id=$1 AND receipt_id=$2`, paymentID, receiptID).Scan(&alreadyVoided)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return Payment{}, ErrPaymentNotFound
-		case err != nil:
-			return Payment{}, err
-		default:
-			return Payment{}, ErrPaymentAlreadyVoided
-		}
-	}
-	if err != nil {
-		return Payment{}, err
-	}
-	return a.load(ctx, voidedID)
-}
-
-// findByKey works on both the pool and a transaction so a losing insert can
-// read the winner's committed row before committing its own empty transaction.
-func findByKey(ctx context.Context, queryer paymentQueryer, key string) (Payment, error) {
-	return scanPayment(queryer.QueryRowContext(ctx, paymentSelect+` WHERE p.idempotency_key=$1`, key))
-}
-
-// paymentForReceipt resolves an idempotency key for this receipt. A key owned by
-// another receipt is a conflict: returning that row under this receipt's path
-// would leak a payment across receipts.
-func paymentForReceipt(ctx context.Context, queryer paymentQueryer, key, receiptID string) (Payment, error) {
-	payment, err := findByKey(ctx, queryer, key)
-	if err != nil {
-		return Payment{}, err
-	}
-	if payment.ReceiptID != receiptID {
-		return Payment{}, ErrIdempotencyKeyConflict
-	}
-	return payment, nil
-}
-
-// paymentQueryer is the subset of *sql.DB and *sql.Tx the idempotency lookups
-// need, so the same read works before and inside the recording transaction.
-type paymentQueryer interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
-// load returns one payment by its primary key.
-func (a *PaymentApplication) load(ctx context.Context, id string) (Payment, error) {
-	payment, err := scanPayment(a.db.QueryRowContext(ctx, paymentSelect+` WHERE p.id=$1`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Payment{}, ErrPaymentNotFound
-	}
-	return payment, err
-}
-
-// scanPayment reads exactly the columns selected by paymentSelect.
-func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
-	var payment Payment
-	err := scanner.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason)
-	return payment, err
+	return a.store.VoidPayment(ctx, receiptID, paymentID, actor, reason)
 }
 
 // checkPaymentFits compares the new payment against total minus paid. It returns
@@ -322,13 +195,4 @@ func checkTotalCoversPaid(newTotalMinor, paidMinor string) error {
 		return &TotalBelowPaidError{PaidMinorUnits: paid.String()}
 	}
 	return nil
-}
-
-// nullableKey stores no idempotency key as NULL: NULL is the absence of a key,
-// and a unique index does not collide on NULLs.
-func nullableKey(key string) any {
-	if key == "" {
-		return nil
-	}
-	return key
 }

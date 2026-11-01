@@ -4,6 +4,7 @@ package testutil
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -15,17 +16,71 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
+// testDatabaseConfig is the disposable-database decision for one test run.
+type testDatabaseConfig struct {
+	// URL is the database to use. Empty means the test skips.
+	URL string
+	// AllowReset reports whether the suite may reset this database.
+	AllowReset bool
+	// RequireSuffix keeps the historic rule for the explicit variable: the
+	// connected database name must end in _test.
+	RequireSuffix bool
+}
+
+// resolveTestDatabase chooses the database a database test may use.
+// FRYTO_TEST_DATABASE_URL is the explicit opt-in and still requires
+// FRYTO_TEST_ALLOW_DB_RESET=true. TEST_DATABASE_URL is the fallback the CI
+// release job sets; it is trusted only when its database name starts with
+// "test", and that name is then the reset guard. Anything else skips.
+func resolveTestDatabase(primary, fallback, allowReset string) testDatabaseConfig {
+	primary = strings.TrimSpace(primary)
+	fallback = strings.TrimSpace(fallback)
+	if primary != "" {
+		return testDatabaseConfig{
+			URL:           primary,
+			AllowReset:    strings.TrimSpace(allowReset) == "true",
+			RequireSuffix: true,
+		}
+	}
+	if fallback != "" {
+		name, err := testDatabaseName(fallback)
+		if err != nil || !strings.HasPrefix(name, "test") {
+			return testDatabaseConfig{}
+		}
+		return testDatabaseConfig{URL: fallback, AllowReset: true}
+	}
+	return testDatabaseConfig{}
+}
+
+// testDatabaseName returns the database name from a PostgreSQL URL.
+func testDatabaseName(rawURL string) (string, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimPrefix(parsed.Path, "/")
+	if name == "" {
+		return "", fmt.Errorf("database URL has no database name")
+	}
+	return name, nil
+}
+
 // OpenPostgres opens an isolated schema in a disposable test database. Tests
-// skip unless a dedicated *_test database and an explicit reset guard are set.
+// skip unless a dedicated test database and an explicit reset guard are set.
 func OpenPostgres(t testing.TB) *sql.DB {
 	t.Helper()
-	databaseURL := strings.TrimSpace(os.Getenv("FRYTO_TEST_DATABASE_URL"))
-	if databaseURL == "" {
+	config := resolveTestDatabase(
+		os.Getenv("FRYTO_TEST_DATABASE_URL"),
+		os.Getenv("TEST_DATABASE_URL"),
+		os.Getenv("FRYTO_TEST_ALLOW_DB_RESET"),
+	)
+	if config.URL == "" {
 		t.Skip("set FRYTO_TEST_DATABASE_URL to an isolated disposable database")
 	}
-	if os.Getenv("FRYTO_TEST_ALLOW_DB_RESET") != "true" {
+	if !config.AllowReset {
 		t.Fatal("set FRYTO_TEST_ALLOW_DB_RESET=true only for a disposable test database")
 	}
+	databaseURL := config.URL
 
 	baseDB, err := sql.Open("pgx", databaseURL)
 	if err != nil {
@@ -40,9 +95,14 @@ func OpenPostgres(t testing.TB) *sql.DB {
 		_ = baseDB.Close()
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(databaseName, "_test") {
+	if config.RequireSuffix {
+		if !strings.HasSuffix(databaseName, "_test") {
+			_ = baseDB.Close()
+			t.Fatalf("refusing integration tests against database %q; name must end in _test", databaseName)
+		}
+	} else if !strings.HasPrefix(databaseName, "test") {
 		_ = baseDB.Close()
-		t.Fatalf("refusing integration tests against database %q; name must end in _test", databaseName)
+		t.Fatalf("refusing integration tests against database %q; name must start with test", databaseName)
 	}
 	extensionTx, err := baseDB.BeginTx(ctx, nil)
 	if err != nil {

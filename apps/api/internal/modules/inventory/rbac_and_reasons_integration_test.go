@@ -111,7 +111,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	}
 	authenticator := identity.Authenticator{
 		Verifier:   verifier,
-		Repository: identity.Repository{DB: db, Evaluator: evaluator},
+		Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
 		Evaluator:  evaluator,
 	}
 

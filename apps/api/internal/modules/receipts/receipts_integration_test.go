@@ -96,11 +96,11 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := identity.Authenticator{Verifier: verifier, Repository: identity.Repository{DB: db}, Evaluator: evaluator}
+	authenticator := identity.Authenticator{Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := fiber.New()
 	api := app.Group("/api/v1")
-	Handler{DB: db, Storage: objects, MaxUpload: 32, Auth: authenticator}.RegisterRoutes(api)
+	Handler{Store: NewPostgresStore(db), Storage: objects, MaxUpload: 32, Auth: authenticator}.RegisterRoutes(api)
 	rawToken, err := orbittoken.SignAccessToken(key, "test-key", "receipt-manager", time.Now().Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)

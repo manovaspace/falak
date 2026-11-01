@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"time"
 
@@ -15,17 +14,26 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
 )
 
+// Database is the readiness probe the health endpoint needs. The process hands
+// its *sql.DB through this interface so no driver handle is held here.
+type Database interface {
+	PingContext(context.Context) error
+}
+
 // RouteDependencies contains the adapters needed by the product's HTTP routes.
 // The route checker passes zero values because registration does not call them.
 type RouteDependencies struct {
-	DB            *sql.DB
-	ObjectStore   storage.ObjectStore
-	ReceiptMax    int64
-	AuthGateway   string
-	HTTPClient    *http.Client
-	CookieSecure  bool
-	Authenticator identity.Authenticator
-	Version       versioning.VersionIdentity
+	Database       Database
+	ReceiptStore   receipts.Store
+	AccessStore    identity.AccessStore
+	InventoryStore *inventory.Store
+	ObjectStore    storage.ObjectStore
+	ReceiptMax     int64
+	AuthGateway    string
+	HTTPClient     *http.Client
+	CookieSecure   bool
+	Authenticator  identity.Authenticator
+	Version        versioning.VersionIdentity
 }
 
 // Register composes all routes served by the API process. Keep route changes
@@ -35,7 +43,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	app.Get("/readyz", func(c *fiber.Ctx) error {
 		pingCtx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
 		defer cancel()
-		if err := dependencies.DB.PingContext(pingCtx); err != nil {
+		if err := dependencies.Database.PingContext(pingCtx); err != nil {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "database unavailable")
 		}
 		if err := dependencies.ObjectStore.Ping(pingCtx); err != nil {
@@ -51,14 +59,14 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
-	repository := identity.Repository{DB: dependencies.DB, Evaluator: dependencies.Authenticator.Evaluator}
+	repository := identity.Repository{Store: dependencies.AccessStore, Evaluator: dependencies.Authenticator.Evaluator}
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
 
-	inventory.NewHandler(inventory.NewStoreFromDB(dependencies.DB)).RegisterRoutes(app, dependencies.Authenticator)
+	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
 	receipts.Handler{
-		DB: dependencies.DB, Storage: dependencies.ObjectStore,
+		Store: dependencies.ReceiptStore, Storage: dependencies.ObjectStore,
 		MaxUpload: dependencies.ReceiptMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 	itemlogos.Handler{Store: itemlogos.Store{Objects: dependencies.ObjectStore}}.RegisterRoutes(v1)

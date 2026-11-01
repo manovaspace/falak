@@ -2,8 +2,8 @@ package identity
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -70,10 +70,10 @@ func (h AuthHandler) logout(c *fiber.Ctx) error {
 
 func (h AuthHandler) session(c *fiber.Ctx) error {
 	principal, _ := c.Locals("principal").(Principal)
-	if err := h.Authenticator.Repository.TouchSubject(c.UserContext(), principal.Subject); err != nil {
+	if err := h.Authenticator.Repository.Store.TouchSubject(c.UserContext(), principal.Subject); err != nil {
 		return fiber.NewError(500, "unable to record Fryto account")
 	}
-	displayName, err := h.Authenticator.Repository.DisplayName(c.UserContext(), principal.Subject)
+	displayName, err := h.Authenticator.Repository.Store.DisplayName(c.UserContext(), principal.Subject)
 	if err != nil {
 		return fiber.NewError(500, "unable to load Fryto account")
 	}
@@ -124,22 +124,19 @@ func (r Repository) UpdateAccountDisplayName(c *fiber.Ctx) error {
 	}
 	ctx := c.UserContext()
 	if !canManageAdmins {
-		var targetIsAdmin bool
-		if err := r.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, subject).Scan(&targetIsAdmin); err != nil {
+		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
+		if err != nil {
 			return fiber.NewError(500, "unable to save display name")
 		}
 		if targetIsAdmin {
 			return fiber.NewError(fiber.StatusForbidden, "cannot rename admin or developer accounts")
 		}
 	}
-	result, err := r.DB.ExecContext(ctx, `UPDATE fryto_access_subjects SET display_name=$2 WHERE subject_id=$1`, subject, name)
+	found, err := r.Store.UpdateDisplayName(ctx, subject, name)
 	if err != nil {
 		return fiber.NewError(500, "unable to save display name")
 	}
-	if rows, err := result.RowsAffected(); err != nil || rows == 0 {
-		if err != nil {
-			return fiber.NewError(500, "unable to save display name")
-		}
+	if !found {
 		return fiber.NewError(404, "account not found")
 	}
 	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
@@ -159,7 +156,7 @@ func (h AuthHandler) updateProfile(c *fiber.Ctx) error {
 		return err
 	}
 	principal, _ := c.Locals("principal").(Principal)
-	if err := h.Authenticator.Repository.SetDisplayName(c.UserContext(), principal.Subject, name); err != nil {
+	if err := h.Authenticator.Repository.Store.SetDisplayName(c.UserContext(), principal.Subject, name); err != nil {
 		return fiber.NewError(500, "unable to save display name")
 	}
 	return c.JSON(fiber.Map{"display_name": name})
@@ -266,46 +263,11 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	if filter.Q != "" {
 		pattern = "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(filter.Q) + "%"
 	}
-	const source = ` FROM fryto_access_subjects u WHERE ($1::text = '' OR u.subject_id ILIKE $1)
-		AND ($2::text = '' OR EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id AND f.role=$2))
-		AND ($3::text = '' OR ($3='pending' AND NOT EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id))
-		OR ($3='assigned' AND EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id)))`
-	args := []any{pattern, filter.Role, filter.AccessState}
-	var total int
-	if err := r.DB.QueryRowContext(c.UserContext(), `SELECT COUNT(*)`+source, args...).Scan(&total); err != nil {
-		return fiber.NewError(500, "unable to list assignments")
-	}
-	// Page accounts first, then join every role assigned to those accounts.
-	// A role filter selects accounts without truncating their returned role arrays.
-	query := `WITH selected_accounts AS (
-		SELECT u.subject_id,COALESCE(u.display_name,'') AS display_name,u.first_seen_at,u.last_seen_at,
-		NOT EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id) AS pending` + source + `
-		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $4 OFFSET $5)
-		SELECT u.subject_id,u.display_name,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
-		LEFT JOIN fryto_user_roles r ON r.subject_id=u.subject_id
-		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role`
-	args = append(args, page.PageSize, page.Offset())
-	rows, err := r.DB.QueryContext(c.UserContext(), query, args...)
+	items, total, err := r.Store.ListAssignments(c.UserContext(), AssignmentQuery{
+		Pattern: pattern, Role: filter.Role, AccessState: filter.AccessState,
+		PageSize: page.PageSize, Offset: page.Offset(),
+	})
 	if err != nil {
-		return fiber.NewError(500, "unable to list assignments")
-	}
-	defer func() { _ = rows.Close() }()
-	items := make([]RoleAssignment, 0)
-	for rows.Next() {
-		var subject, displayName string
-		var role sql.NullString
-		var firstSeen, lastSeen time.Time
-		if err := rows.Scan(&subject, &displayName, &role, &firstSeen, &lastSeen); err != nil {
-			return fiber.NewError(500, "unable to list assignments")
-		}
-		if len(items) == 0 || items[len(items)-1].Subject != subject {
-			items = append(items, RoleAssignment{Subject: subject, DisplayName: displayName, Roles: make([]string, 0, 1), FirstSeen: firstSeen, LastSeen: lastSeen})
-		}
-		if role.Valid {
-			items[len(items)-1].Roles = append(items[len(items)-1].Roles, role.String)
-		}
-	}
-	if err := rows.Err(); err != nil {
 		return fiber.NewError(500, "unable to list assignments")
 	}
 	return c.JSON(pagination.Result[RoleAssignment]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
@@ -347,47 +309,21 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 	}
 
 	ctx := c.UserContext()
-	tx, err := r.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return fiber.NewError(500, "unable to update role assignment")
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
-		return fiber.NewError(500, "unable to update role assignment")
-	}
-
-	if !canManageAdmins {
-		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, subject).Scan(&targetIsAdmin); err != nil {
-			return fiber.NewError(500, "unable to update role assignment")
-		}
-		if targetIsAdmin {
-			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
-		}
-	}
-
-	if _, err = tx.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO NOTHING`, subject); err != nil {
-		return fiber.NewError(500, "unable to update role assignment")
-	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM fryto_user_roles WHERE subject_id=$1`, subject); err != nil {
-		return fiber.NewError(500, "unable to update role assignment")
-	}
-	if !unique["admin"] && !unique["developer"] {
-		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM fryto_user_roles WHERE role IN ('admin', 'developer')`).Scan(&admins); err != nil {
-			return fiber.NewError(500, "unable to update role assignment")
-		}
-		if admins == 0 {
-			return fiber.NewError(409, "at least one Fryto admin must remain assigned")
-		}
-	}
+	roles := make([]string, 0, len(unique))
 	for role := range unique {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,$3)`, subject, role, Subject(c)); err != nil {
+		roles = append(roles, role)
+	}
+	if err := r.Store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
+		Subject: subject, Roles: roles, ActorSubject: Subject(c), CanManageAdmins: canManageAdmins,
+	}); err != nil {
+		switch {
+		case errors.Is(err, ErrAssignmentTargetIsAdmin):
+			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
+		case errors.Is(err, ErrLastAdmin):
+			return fiber.NewError(409, "at least one Fryto admin must remain assigned")
+		default:
 			return fiber.NewError(500, "unable to update role assignment")
 		}
-	}
-	if err = tx.Commit(); err != nil {
-		return fiber.NewError(500, "unable to update role assignment")
 	}
 	return c.JSON(fiber.Map{"subject": subject, "roles": request.Roles})
 }

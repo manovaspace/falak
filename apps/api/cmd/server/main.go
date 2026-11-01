@@ -17,6 +17,8 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
@@ -90,7 +92,8 @@ func run() error {
 	if err != nil {
 		return errors.New("authorization evaluator initialization failed")
 	}
-	identityRepo := identity.Repository{DB: db}
+	accessStore := identity.NewPostgresAccessStore(db)
+	identityRepo := identity.Repository{Store: accessStore}
 	authenticator := identity.Authenticator{Verifier: cfg.JWTVerifier, Repository: identityRepo, Evaluator: evaluator}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler, AppName: "Fryto Ops API", BodyLimit: int(cfg.ReceiptMaxBytes + 1<<20), DisableStartupMessage: true})
 
@@ -105,7 +108,8 @@ func run() error {
 		}))
 	}
 	httpapi.Register(app, httpapi.RouteDependencies{
-		DB: db, ObjectStore: objectStore, ReceiptMax: cfg.ReceiptMaxBytes,
+		Database: db, ReceiptStore: receipts.NewPostgresStore(db), AccessStore: accessStore,
+		InventoryStore: inventory.NewStoreFromDB(db), ObjectStore: objectStore, ReceiptMax: cfg.ReceiptMaxBytes,
 		AuthGateway: cfg.AuthGatewayURL, HTTPClient: &http.Client{Timeout: 8 * time.Second},
 		CookieSecure: cfg.CookieSecure, Authenticator: authenticator,
 		Version: version,
