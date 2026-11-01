@@ -49,7 +49,7 @@
 | Adjust | `?action=adjust` | Same wizard shell; server-validated. ✅ |
 | Activity list / filters / detail | `/activity`, `/activity/:id`, `/activity/items` | URL-held filters, load-more list, Persian+trigram search, date sheet, sort radiogroup grouping filters correctly. ✅ |
 | Catalog | `/catalog` | Admin-only; item/entry editing; logo picker now searchable (86 icons, fa/en/slug). ✅ |
-| Settings | `/settings` | Language switch (English beta), theme, role assignment; categories/units/locations admin surfaces. ✅ |
+| Settings | `/settings` | Language switch (English beta) and role assignment. ✅ |
 | Team | `/team` | Read-only roster merged from seed + operators; roles edited in Settings. ⏸ until People API (D2). |
 | People | `/people` | localStorage (`fryto-store-v3`) prototype. ⏸ until People API (D2). |
 | Receipts | `/receipts` | Working but paused domain (D3). ⏸ |
@@ -200,19 +200,23 @@ Result: on the proof run (41245969506) `check` failed at `bun run test` on the b
 **Interfaces:**
 - Produces: docs that describe the code as it is; no behaviour change.
 
-- [ ] **Step 1: Fix the stale facts** — `@manovaspace/ui` version (`^0.11.1`, not `^0.4.0`), the “desktop must never be constrained” bullet (it contradicts the mobile-first constraint and the shipped rail), the `bun --filter @fryto/ops-web selfcheck` DoD line (script does not exist), and the route map (catalog is `/catalog`, receipts exist, `/people` exists).
-- [ ] **Step 2: Delete the fallback sentence** in FRONTEND_ARCHITECTURE and replace it with the real rule: inventory is API-only, People is the one localStorage island.
-- [ ] **Step 3: Add the English-beta scope** so the next reader does not assume full parity.
-- [ ] **Step 4: Commit** — `docs: describe the shipped app, not the prototype`.
+- [x] **Step 1: Fix the stale facts** — `@manovaspace/ui` version (`^0.11.1`, not `^0.4.0`), the “desktop must never be constrained” bullet (it contradicts the mobile-first constraint and the shipped rail), the `bun --filter @fryto/ops-web selfcheck` DoD line (script does not exist), and the route map (catalog is `/catalog`, receipts exist, `/people` exists).
+- [x] **Step 2: Delete the fallback sentence** in FRONTEND_ARCHITECTURE and replace it with the real rule: inventory is API-only, People is the one localStorage island.
+- [x] **Step 3: Add the English-beta scope** so the next reader does not assume full parity.
+- [x] **Step 4: Commit** — `docs: describe the shipped app, not the prototype`.
+
+Result: PR #24. `AGENTS.md` and `FRONTEND_ARCHITECTURE.md` now match the code, including the route map and component table. `PRODUCT-CONSTRAINTS.md` was checked and needed no change.
 
 ## Task 6b: English beta polish
 
 Both items were found in the Task 1 smoke.
 
-- [ ] **Step 1: Pad the list empty state** — it has no inner padding: its text touches the card border in both locales (Activity's `noOperationsFound`, `apps/web/src/components/ActivityPage.tsx:444`). Fix at the narrowest shared layer; check `@manovaspace/ui` `EntityBrowser` usage first, and do not change the package.
-- [ ] **Step 2: Shorten the English wizard step label** — “Quantity & destination” truncates at 390 px in English. Shorten the `en` string only; Persian is unchanged.
+- [x] **Step 1: Pad the list empty state** — it has no inner padding: its text touches the card border in both locales (Activity's `noOperationsFound`, `apps/web/src/components/ActivityPage.tsx:444`). Fix at the narrowest shared layer; check `@manovaspace/ui` `EntityBrowser` usage first, and do not change the package.
+- [x] **Step 2: Shorten the English wizard step label** — “Quantity & destination” truncates at 390 px in English. Shorten the `en` string only; Persian is unchanged.
 
 Commit: `fix(web): empty states have padding, wizard step label fits`.
+
+Result: PR #25. Every `ListResults` empty state gets one padded wrapper; the English label is now "Details".
 
 ## Task 7: Verify the whole programme once, on the demo
 
@@ -222,12 +226,34 @@ Commit: `fix(web): empty states have padding, wizard step label fits`.
 - Consumes: every task above.
 - Produces: one pass that proves the programme is done or names what is not.
 
-- [ ] **Step 1: Permission matrix** — run the existing `/home/opmc/qa-scratch/perm-matrix.mjs` (admin/supervisor/staff × every route) and confirm staff is denied `/inventory`, `/catalog`, `/reports`; supervisor denied `/catalog`, `/reports`. `perm-matrix.mjs` checks `/catalog/items`, not `/catalog`, and only staff and supervisor: extend the run so every route in the plan is covered.
-- [ ] **Step 2: Responsive + a11y** — `responsive-audit.mjs` and `axe-full.mjs` at 390/768/1440 on Home, inventory, item detail, wizard, activity, settings; zero axe violations.
-- [ ] **Step 3: Failure paths** — stop `fryto-ops-api`, load Home and a list: alert + retry + `—`, no empty state, no queued submit. Restart the API.
-- [ ] **Step 4: Search** — inventory search with “كيك” (Arabic kaf) and “کیک” (Persian kaf) returns the same rows; a logo-picker query in English returns slug matches.
-- [ ] **Step 5: Review Focus probes** — exercise items 1, 2, 3, 6, 7, 8 and 9 of Review Focus on the demo; no task above covers them. Item 2 means a 502 during submit, not only page load. Each failure becomes an opencode slice with a regression test.
-- [ ] **Step 6: Journal** — record results and screenshots in the PR description of the final batch; anything failing becomes a new task, not a note.
+- [x] **Step 1: Permission matrix** — run the existing `/home/opmc/qa-scratch/perm-matrix.mjs` (admin/supervisor/staff × every route) and confirm staff is denied `/inventory`, `/catalog`, `/reports`; supervisor denied `/catalog`, `/reports`. `perm-matrix.mjs` checks `/catalog/items`, not `/catalog`, and only staff and supervisor: extend the run so every route in the plan is covered.
+- [x] **Step 2: Responsive + a11y** — `responsive-audit.mjs` and `axe-full.mjs` at 390/768/1440 on Home, inventory, item detail, wizard, activity, settings; zero axe violations.
+- [x] **Step 3: Failure paths** — stop `fryto-ops-api`, load Home and a list: alert + retry + `—`, no empty state, no queued submit. Restart the API.
+- [x] **Step 4: Search** — inventory search with “كيك” (Arabic kaf) and “کیک” (Persian kaf) returns the same rows; a logo-picker query in English returns slug matches.
+- [x] **Step 5: Review Focus probes** — exercise items 1, 2, 3, 6, 7, 8 and 9 of Review Focus on the demo; no task above covers them. Item 2 means a 502 during submit, not only page load. Each failure becomes an opencode slice with a regression test.
+- [x] **Step 6: Journal** — record results and screenshots in the PR description of the final batch; anything failing becomes a new task, not a note.
+
+Result, on the demo at 390, 768 and 1440 px. Screenshots: `/home/opmc/qa-scratch/t7-*.png`.
+
+| Check | Outcome |
+| --- | --- |
+| Permission matrix, all three roles | Pass: staff denied `/inventory`, `/catalog`, `/reports`, `/team`, `/people`; supervisor denied `/catalog`, `/reports`, `/team`, `/people`; `/receipts` denies both through its own page gate |
+| Axe | Pass: zero violations on Home, inventory, item detail, wizard, activity, settings at all three widths |
+| Overflow at 390 and 768 px | Pass |
+| Touch targets | Failed, fixed in PR #27 and PR #28 |
+| Failure paths, API stopped | Alert and retry passed; zero counts failed, fixed in PR #27 |
+| Search | Pass: Arabic and Persian yeh and kaf, and Persian and Latin digits, return the same rows. The demo catalog has no item matching "کیک", so the plan's literal query returns no rows in either form; "سیب" and "کره" were used instead. English logo-picker queries match |
+| Focus 1, expired session at submit | Pass: goes to `/login`, no duplicate. The draft is lost |
+| Focus 2, 502 at submit | No queue, no success screen, same `request_id` on retry. Raw English copy failed, fixed in PR #26 |
+| Focus 3, unknown balance | Pass for staff with balances failing: no `0` shown |
+| Focus 6, English with Persian names | No overflow. Chevron on the wrong side failed, fixed in PR #27 |
+| Focus 7, keyboard at 390 px | Pass, simulated by shrinking the viewport to 460 px; no real on-screen keyboard was tested |
+| Focus 8, double submit | Pass: three taps in 250 ms on a delayed request made one POST and one movement |
+| Focus 9, page-size memory | Pass: the size survives navigation, and back restores the page |
+
+Demo data: this run added three real 1 kg spaghetti transfers (2026-11-01, 11:26 to 11:27 UTC). One was the planned double-submit test; two came from a probe whose mock missed the batch URL. They were left in place under D9.
+
+Still open: catalog screens echo English API errors through `describeError`; integration tests do not run in CI because it has no database; the `ProgressiveDialog` overrides in `globals.css` belong in `@manovaspace/ui`; the `SearchableSelect` search field, portaled outside the dialog, stays 36 px.
 
 ---
 
@@ -245,7 +271,7 @@ Commit: `fix(web): empty states have padding, wizard step label fits`.
 
 ## Handoff notes for Claude
 
-- State: Tasks 1–4 merged; no open PRs; no extra worktrees or branches, local or remote.
+- State: Tasks 1–4, 6, 6b and 7 merged; Task 5 waits for the owner's three answers; no open PRs; no extra worktrees or branches, local or remote.
 - You own git and deploy. Rebuild `fryto-ops-web` only after stopping it; `next start` serves the demo on `:16001`. API service `fryto-ops-api`, binary `/var/lib/orbit/tier2/bin/fryto-api`, which must be rebuilt from `apps/api/cmd/server` before a restart picks up Go changes; migrations are manual (`go run ./cmd/migrate`, currently version 15).
 - Every code or doc change goes through opencode: `opencode run --agent manova-implementer --auto -f <brief> "<task>"`, then line-by-line diff review, then `bun test apps/web/src`, `bun --filter @fryto/ops-web typecheck`, `bunx biome check apps/web/src`, and for Go `go test ./... -count=1`; CI now runs these too, with the Go gate.
 - Do not invent CI inputs for `manovaspace/ci@v1`; read the action before changing `ci.yml`.
