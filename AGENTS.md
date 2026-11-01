@@ -21,6 +21,7 @@ bun run typecheck
 bun run lint
 bun run format
 bun run selfcheck   # @fryto/ops-core domain and mocked API asserts
+bun run test        # @fryto/ops-web tests: locale, search, navigation, data layer
 bun run clean
 ```
 
@@ -28,11 +29,11 @@ Dev server runs on **port 16001**.
 
 ## Stack
 
-- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`
+- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and receipts stay Persian.
 - `@fryto/ops-core` — inventory domain + typed API client (workspace package)
-- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, ledger) with the still-local people, messages and receipts. Inventory is never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
+- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the still-local people. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.4.0`)
+- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.11.1`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 
@@ -41,7 +42,7 @@ Dev server runs on **port 16001**.
 1. **Zero raw inline styles or hex codes** — never use `style={{ color: ... }}` or hardcoded hex. Use Tailwind semantic tokens (`bg-card`, `border-border`, `text-foreground`).
 2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps.
 3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
-4. **Adaptive Shell (Desktop + Mobile)** — desktop must never be constrained to narrow mobile viewports (`max-w-lg`). Use `NavRail` / `ShellHeader` on desktop, thumb-navigation on mobile.
+4. **Adaptive Shell (Desktop + Mobile)** — mobile and tablet first, verified at 390 px and 768 px before 1440 px. `NavRail` appears from `lg`, `ShellHeader` at every width, and thumb navigation in the bottom bar below `lg`. No phone mock-up frame on desktop.
 5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
 6. **Persistence boundaries** — Inventory, receipts, identity, and role assignments use the authenticated API and PostgreSQL. People remains localStorage-backed until its migration slice; do not add in-memory Inventory fallback or treat client state as authorization.
 
@@ -111,8 +112,8 @@ Demo host: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) 
 ```
 fryto-ops/
 ├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
+│   └── src/app|components|lib
 ├── apps/api/           # modular Go/Fiber API (port 16000; PostgreSQL + private S3-compatible storage)
-│   └── src/app|components|styles
 ├── packages/core/      # @fryto/ops-core — Inventory domain and API client
 ├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
@@ -128,7 +129,7 @@ fryto-ops/
 ## Definition of done
 
 - [ ] `bun run selfcheck` exits 0 (core domain, persona, and mocked API asserts)
-- [ ] `bun --filter @fryto/ops-web selfcheck` exits 0 (locale, normalized search, and back-navigation asserts)
+- [ ] `bun run test` exits 0 (web locale, normalized search, back-navigation and data-layer asserts)
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
 - [ ] `bun run build` exits 0
@@ -140,7 +141,7 @@ fryto-ops/
 - **UI System & Design Tokens (Abshodeh / Goldstein standard)**:
   - Always import UI from `@manovaspace/ui` and tokens from `@manovaspace/tokens`.
   - **Zero Raw Inline Styles**: Never use ad-hoc `style={{ color: "var(--fryto-*)" }}` or `style={{ borderColor: ... }}`. Always use standard Tailwind semantic tokens: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-surface-sunken`, `bg-primary`.
-  - **Adaptive Shell (Desktop + Mobile)**: Never constrain desktop to a narrow phone mock-up (`max-w-lg`). On desktop (`md:`), provide a wide fluid layout (`max-w-7xl`) with `@manovaspace/ui` `NavRail` / `ShellHeader`; on mobile/tablets, use greasy-thumb bottom navigation and the 4-Action Wizard.
+  - **Adaptive Shell (Desktop + Mobile)**: Mobile and tablet first, verified at 390 px and 768 px before 1440 px. `ShellHeader` sits at every width; from `lg` it pairs with the `@manovaspace/ui` `NavRail` and a wide fluid content area (`max-w-7xl`), and below `lg` the layout adds greasy-thumb bottom navigation and the 4-Action Wizard. Never frame desktop as a phone mock-up.
   - **Entity Browser Standard**: All directories, balance tables, movement audit logs, and catalog screens MUST follow the `EntityBrowser` pattern (`@manovaspace/ui`): search toolbar, filter chips, responsive data table, and empty states.
   - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
   - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
@@ -157,7 +158,7 @@ fryto-ops/
 ```bash
 bun install
 bun run selfcheck          # core domain, persona, and mocked API asserts
-bun --filter @fryto/ops-web selfcheck   # locale-tag + normalized search + back-navigation
+bun run test               # web: locale-tag, normalized search, back-navigation, data layer
 bun run typecheck
 bun run lint
 bun run build

@@ -10,12 +10,12 @@ The application utilizes Next.js App Router route groups to decouple public auth
 
 ```text
 apps/web/src/app/
-├── layout.tsx                     # Global RootLayout (Vazirmatn next/font self-hosting, dir="rtl")
+├── layout.tsx                     # Global RootLayout (Vazirmatn next/font self-hosting; default dir="rtl", the stored locale switches to en/ltr before paint)
 ├── (auth)/
 │   └── login/
-│       └── page.tsx               # Dedicated /login route (LoginPage + quick-login flags)
+│       └── page.tsx               # Dedicated /login route (LoginPage, Orbit sign-in)
 └── (ops)/
-    ├── layout.tsx                 # Persistent AppShell (NavRail, ShellHeader, AppVersionToast, Session Guard)
+    ├── layout.tsx                 # Persistent AppShell (NavRail, ShellHeader, AppVersionToast, session guard, wizards)
     ├── page.tsx                   # / -> Dashboard / Action Grid (Home); wizards open via ?action=
     ├── inventory/
     │   ├── page.tsx               # /inventory -> Item & location balance browser (EntityBrowser)
@@ -26,15 +26,23 @@ apps/web/src/app/
     │   ├── items/page.tsx         # /activity/items -> Multi-select item picker with search
     │   └── loading.tsx            # Skeleton list fallback
     ├── catalog/
-    │   └── page.tsx               # /catalog -> Item master definitions, units, and categories
+    │   ├── page.tsx               # /catalog -> Redirect to /catalog/items
+    │   └── [kind]/page.tsx        # /catalog/:kind -> Item, location, category and waste-reason admin (CatalogPage)
     ├── reports/
     │   └── page.tsx               # /reports -> Period analytics & ActivityChart breakdown
     ├── team/
     │   └── page.tsx               # /team -> Operator directory, roles, and status
+    ├── people/
+    │   ├── layout.tsx             # PeopleProvider for the payroll screens
+    │   ├── page.tsx               # /people -> Employee directory, pay period and net pay (localStorage-backed)
+    │   ├── [id]/page.tsx          # /people/:id -> Employee profile, pay breakdown and KPI scores
+    │   └── config/page.tsx        # /people/config -> KPI rubric and bonus configuration
+    ├── receipts/
+    │   └── page.tsx               # /receipts -> Receipt list, filters and payment ledger (admin only)
     ├── settings/
-    │   └── page.tsx               # /settings -> Bilingual switch (fa/en) and system settings
+    │   └── page.tsx               # /settings -> Language switch (fa/en beta) and staff role assignment
     └── profile/
-        └── page.tsx               # /profile -> Operator messages, active persona, and logout
+        └── page.tsx               # /profile -> Account details: display name, phone, role, status, and logout
 ```
 
 ---
@@ -48,13 +56,13 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 | `components/HomePage.tsx` | Dashboard action grid (`receive`, `transfer`, `consume`, `waste`, `adjust`) and recent activity preview. |
 | `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, pagination, a full-screen filters sheet, and a link to the item picker page. |
 | `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. Roles without `inventory.balance.read` get the item catalog only — no quantities, status badges, stock filters, locations tab or alert count — and read a location's balances inside the movement wizard instead. |
-| `components/CatalogPage.tsx` | Item master registry with SKU, units, storage conditions (`freezer`, `fridge`, `ambient`), and categories. |
+| `components/CatalogPage.tsx` | Catalog admin for items, locations, categories and the fixed waste reasons. Editing requires `inventory.catalog.manage`, which is admin-level; the waste reasons are read-only. |
 | `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |
-| `components/TeamPage.tsx` | Staff directory with role management (`admin`, `supervisor`, `staff`) and user detail panel. |
-| `components/SettingsPage.tsx` | Language toggling and theme configuration. |
-| `components/ProfilePage.tsx` | Staff inbox, notification read toggles, and session termination. |
+| `components/TeamPage.tsx` | Read-only operator roster with a profile panel (role, phone, status, recent changes). Role assignment happens in Settings, where the API is authoritative. |
+| `components/SettingsPage.tsx` | Language switch (`fa` / `en` beta) and, for roles with `users.staff.manage`, staff role assignment (`AccountsSection`). |
+| `components/ProfilePage.tsx` | Account details (display name, phone, role, status) and logout. |
 | `components/TransactionPage.tsx` | Deep-inspect view for a single transaction receipt with multi-line movement breakdown. |
-| `components/wizards/` | Guided step-by-step transaction dialogs: `MovementWizard`, `AdjustWizard`, `WizardShell`, `StepProgress`. |
+| `components/wizards/` | Guided step-by-step transaction dialogs: `MovementWizard`, `AdjustWizard`, `ReceiptWizard`, sharing `WizardComponents`, `StepContent` and `ItemPicker` (movement steps live in `wizards/movement/`). |
 
 The app is mobile- and tablet-first: every screen is designed and verified at 390 px and 768 px before 1440 px. See [`PRODUCT-CONSTRAINTS.md`](./PRODUCT-CONSTRAINTS.md) for the rules and the pre-done checklist.
 
@@ -82,14 +90,15 @@ The app is mobile- and tablet-first: every screen is designed and verified at 39
 `@fryto/ops-web` links directly to the `@fryto/ops-core` workspace package:
 
 - **Domain Model Authority:** Balance key derivations use canonical domain helpers (`balanceKey`, `parseBalanceKey`) from `@fryto/ops-core`.
-- **API Client Bridge:** [`src/lib/api.ts`](../src/lib/api.ts) instantiates `OpsApiClient`:
+- **API Client Bridge:** [`src/lib/api.ts`](../apps/web/src/lib/api.ts) instantiates `OpsApiClient` with the authenticated adapter:
   ```tsx
   import { OpsApiClient } from "@fryto/ops-core";
-  export const opsApi = new OpsApiClient(requestAdapter);
+  export const opsApi = new OpsApiClient(authenticatedRequest);
   ```
-- **Optimistic State & API Synchronization:**
-  Mutations in [`src/lib/store.ts`](../src/lib/store.ts) (`addTransaction`, `setActualBalance`) apply instant optimistic updates to the UI, while asynchronously posting typed `MovementBatchInput` payloads to the Go API (`/api/v1/movements`).
-  Offline and local prototype states gracefully fall back to local storage when the Go API server is unreachable.
+- **State, writes and failure:**
+  [`src/lib/store.ts`](../apps/web/src/lib/store.ts) builds the one read model the screens consume. `useStore()` merges API inventory (items, categories, locations, balances and operators, loaded through TanStack Query in [`src/lib/data/inventory.ts`](../apps/web/src/lib/data/inventory.ts)) with the one localStorage island, People.
+  Inventory is API-only and never persisted in the browser: every write (`recordTransaction`, `setActualBalance`, the catalog save/toggle calls, and the receipt and payment calls in [`src/lib/data/receipts.ts`](../apps/web/src/lib/data/receipts.ts)) posts to the Go API and invalidates the matching query keys on success. There is no optimistic local copy and no local fallback.
+  A failed request shows an alert (`role="alert"`) instead of a toast: lists use the `ListResults` error panel in [`src/lib/list/list-results.tsx`](../apps/web/src/lib/list/list-results.tsx), and callers pass `InlineLoadError` into its `errorState` when they want the inline Retry button; submits show the wizard's error action with Retry. A submit is never queued offline, so nothing is replayed later. People reads and writes `localStorage` through `@fryto/ops-people` until its migration slice.
 
 - **Balances are a permission, not a default:** `useInventoryData` loads the whole balance table only for roles with `inventory.balance.read`. `useSourceBalances` loads one location for roles that may record movements, and the movement wizard merges it into a flow-local store (`MovementWizard`). A missing balance is *unknown*, never zero: screens hide the figure and the wizard skips client-side stock limits, leaving the server's stock check authoritative.
 
