@@ -810,6 +810,35 @@ html[dir="rtl"] .management-row--action > svg {
   .touch-target-tabs [data-slot="tabs-trigger"] {
     min-height: 2.75rem;
   }
+
+  /* The icon back button on detail pages ships at 36px; below lg it takes the
+     same 44px target as every other app action. */
+  .page-back {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* ProgressiveDialog belongs to @manovaspace/ui and has no size prop, so its
+     36px close control and 40px footer actions are widened here for every
+     wizard until the package grows a touch-sized variant. */
+  [data-slot="dialog-content"]:has([data-slot="progressive-dialog-content"])
+    [data-slot="dialog-header"]
+    [data-slot="button"],
+  [data-slot="sheet-content"]:has([data-slot="progressive-dialog-content"])
+    [data-slot="dialog-header"]
+    [data-slot="button"],
+  [data-slot="progressive-dialog-content"] ~ div [data-slot="button"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* The same dialog's item-picker pager renders 32px-tall prev/next buttons. */
+  [data-slot="progressive-dialog-content"]
+    div:has(> [data-locale-value]):has(> [data-slot="button"])
+    > [data-slot="button"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 
 @keyframes drawer-in {
@@ -1250,6 +1279,14 @@ html[dir="rtl"] .management-row--action > svg {
 .inventory-list .entity-card,
 .location-list .entity-card {
   grid-template-columns: auto 1fr auto auto;
+}
+
+/* The item card carries a fifth child (the stock badge), so the chevron wraps
+   onto a second row. Grid line -1 is the inline end in either direction, which
+   keeps the chevron at the row's end in both RTL and LTR. */
+.entity-card > [data-icon="chevron"] {
+  grid-column: -2 / -1;
+  justify-self: end;
 }
 
 .inventory-list .entity-card > .item-avatar {
