@@ -50,4 +50,23 @@ describe("ActivityPage responsive ledger", () => {
       "Table rows keep keyboard activation",
     );
   });
+
+  it("reports a failed ledger as a dash, never a zero count", () => {
+    assert.match(
+      pageContent,
+      /status === "error"\s*\?\s*"—"/,
+      "A failed ledger must replace its count with a dash",
+    );
+    assert.ok(
+      pageContent.includes("description={totalLabel}") &&
+        pageContent.includes("{totalLabel}"),
+      "The description and result meta must share the failed-aware total",
+    );
+    assert.equal(
+      (pageContent.match(/formatNumber\(operationTotal, locale\)/g) ?? [])
+        .length,
+      1,
+      "The count must be built once, behind the error guard",
+    );
+  });
 });

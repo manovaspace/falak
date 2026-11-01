@@ -98,6 +98,41 @@ describe("InventoryPage server list", () => {
     );
   });
 
+  it("shows a dash instead of zero when the active list fails", () => {
+    const totalLabel = content.slice(
+      content.indexOf("const totalLabel ="),
+      content.indexOf("const itemSortOptions"),
+    );
+
+    assert.match(
+      totalLabel,
+      /activeStatus === "error"\s*\?\s*"—"/,
+      "A failed tab must replace its count with a dash",
+    );
+    assert.ok(
+      totalLabel.includes("formatNumber(itemsPage.total, locale)") &&
+        totalLabel.includes("formatNumber(locationsPage.total, locale)"),
+      "A ready list still prints its real total, including a true zero",
+    );
+  });
+
+  it("anchors the card chevron to the inline end", () => {
+    const css = fs.readFileSync(
+      path.resolve(__dirname, "../app/globals.css"),
+      "utf-8",
+    );
+    const chevron = css.slice(
+      css.indexOf('.entity-card > [data-icon="chevron"] {'),
+      css.indexOf('.entity-card > [data-icon="chevron"] {') + 160,
+    );
+
+    assert.ok(
+      chevron.includes("grid-column: -2 / -1") &&
+        chevron.includes("justify-self: end"),
+      "The wrapped chevron must end at the inline end in RTL and LTR, not a physical side",
+    );
+  });
+
   it("clamps the URL page when the server total shrinks", () => {
     assert.ok(
       content.includes("clampPage(list.page, activeTotal, list.size)"),

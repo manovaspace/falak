@@ -101,4 +101,29 @@ describe("touch targets below the lg breakpoint", () => {
     assert.ok(source.includes('className="min-h-11 min-w-11"'));
     assert.ok(source.includes('className="size-11"'));
   });
+
+  it("raises the detail back button and the progressive dialog's controls", () => {
+    const pageBack = block(css, ".page-back {");
+    assert.ok(pageBack.includes("min-width: 2.75rem"));
+    assert.ok(pageBack.includes("min-height: 2.75rem"));
+
+    assert.ok(
+      css.includes(
+        '[data-slot="dialog-content"]:has([data-slot="progressive-dialog-content"])',
+      ),
+      "The ProgressiveDialog close control needs a scoped override",
+    );
+    assert.ok(
+      css.includes(
+        '[data-slot="progressive-dialog-content"] ~ div [data-slot="button"]',
+      ),
+      "The ProgressiveDialog footer actions need a scoped override",
+    );
+    assert.ok(
+      css.includes(
+        'div:has(> [data-locale-value]):has(> [data-slot="button"])',
+      ),
+      "The item-picker pager needs a scoped override",
+    );
+  });
 });

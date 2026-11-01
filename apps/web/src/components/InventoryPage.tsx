@@ -614,10 +614,14 @@ export default function InventoryPage({
     });
   };
 
+  // A failed tab is not an empty list: the count line shows a dash instead of
+  // its zero until the active list succeeds. Zero rows from a ready list stays 0.
   const totalLabel =
-    tab === "items"
-      ? `${formatNumber(itemsPage.total, locale)} ${countLabel("item", itemsPage.total, t)}`
-      : `${formatNumber(locationsPage.total, locale)} ${countLabel("location", locationsPage.total, t)}`;
+    activeStatus === "error"
+      ? "—"
+      : tab === "items"
+        ? `${formatNumber(itemsPage.total, locale)} ${countLabel("item", itemsPage.total, t)}`
+        : `${formatNumber(locationsPage.total, locale)} ${countLabel("location", locationsPage.total, t)}`;
 
   // Sort keys are the generated API values, so the control sends exactly what
   // the server expects without a translation table.
