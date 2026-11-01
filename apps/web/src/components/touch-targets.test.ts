@@ -126,4 +126,49 @@ describe("touch targets below the lg breakpoint", () => {
       "The item-picker pager needs a scoped override",
     );
   });
+
+  it("raises the wizard form fields inside the ProgressiveDialog", () => {
+    const compact = css.replace(/\s+/g, " ");
+    const mediaStart = compact.indexOf("@media (max-width: 63.999rem)");
+    assert.notEqual(mediaStart, -1, "The 44px block must exist");
+
+    const rule = compact.match(
+      /\[data-slot="progressive-dialog-content"\] :is\(([^)]*)\) \{ ([^}]*)\}/,
+    );
+    assert.ok(rule, "Wizard fields need one rule scoped to the dialog content");
+    const [matched = "", selector = "", declarations = ""] = rule;
+    assert.ok(
+      compact.indexOf(matched) > mediaStart,
+      "Wizard fields keep their desktop density from lg up",
+    );
+    assert.ok(
+      selector.includes('[data-slot="input"]'),
+      "DecimalInput, PriceInput, TextField and SearchField render an input slot",
+    );
+    assert.ok(
+      selector.includes('[data-slot="select-trigger"]'),
+      "The destination select trigger needs the 44px field rule",
+    );
+    assert.ok(
+      selector.includes('[role="combobox"]'),
+      "SearchableSelect renders a bare combobox trigger",
+    );
+    assert.ok(declarations.includes("min-height: 2.75rem"));
+  });
+
+  it("keeps the wizard fields on the shared input and select slots", () => {
+    const details = read("components/wizards/movement/DetailsStep.tsx");
+    assert.ok(details.includes("<DecimalInput"));
+    assert.ok(
+      details.includes("unitLabel={t(item.unit)}"),
+      "The quantity field stays a compound DecimalInput with its unit badge",
+    );
+    assert.ok(details.includes("<SelectTrigger"));
+    assert.ok(details.includes("<SearchableSelect"));
+
+    const adjust = read("components/wizards/AdjustWizard.tsx");
+    assert.ok(adjust.includes("<DecimalInput"));
+    const receipt = read("components/wizards/ReceiptWizard.tsx");
+    assert.ok(receipt.includes("<PriceInput"));
+  });
 });
