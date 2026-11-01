@@ -204,7 +204,11 @@ export function ListResults<T, TSort extends string>({
       {failed &&
         (errorState ?? <ErrorPanel error={error} isPersian={isPersian} />)}
 
-      {showEmpty ? emptyState[variant] : null}
+      {showEmpty ? (
+        // One shared wrapper pads and centres every caller's empty state; the
+        // callers own their copy and any card they draw themselves.
+        <div className="px-4 py-6 text-center">{emptyState[variant]}</div>
+      ) : null}
 
       {items.length > 0 ? (
         renderItems ? (
