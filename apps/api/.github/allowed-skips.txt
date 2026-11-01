@@ -1,0 +1,5 @@
+# Tests allowed to skip on the release tier (one Go test name per line, an
+# optional trailing reason is ignored). The release tier runs with PostgreSQL,
+# Redis, and NATS present, and TEST_DATABASE_URL points at a database named
+# "test", so every database-backed suite runs there. This repository has no
+# Redis or NATS tests, so nothing needs to be listed.

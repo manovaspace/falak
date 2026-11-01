@@ -3,7 +3,6 @@ package receipts
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"errors"
 	"math/big"
 	"strings"
@@ -59,12 +58,12 @@ type CreateReceiptInput struct {
 // ReceiptCreationApplication coordinates private file upload, metadata insert,
 // and best-effort cleanup. Metadata-only updates and reads stay direct.
 type ReceiptCreationApplication struct {
-	db      *sql.DB
+	store   Store
 	objects storage.ObjectStore
 }
 
-func NewReceiptCreationApplication(db *sql.DB, objects storage.ObjectStore) *ReceiptCreationApplication {
-	return &ReceiptCreationApplication{db: db, objects: objects}
+func NewReceiptCreationApplication(store Store, objects storage.ObjectStore) *ReceiptCreationApplication {
+	return &ReceiptCreationApplication{store: store, objects: objects}
 }
 
 // Create uses the caller's context for upload and persistence. The photo is
@@ -99,15 +98,15 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 	}
 	// The due date and the optional payment are validated before the upload so
 	// a rejected request never leaves an object behind.
-	var dueOn any
+	var dueOn *time.Time
 	if input.DueOn != nil {
 		parsed, err := time.Parse("2006-01-02", *input.DueOn)
 		if err != nil {
 			return Receipt{}, errReceiptDueOnInvalid
 		}
-		dueOn = parsed
+		dueOn = &parsed
 	}
-	var initialPayment *CreatePaymentInput
+	var initialPayment *ReceiptPaymentInsert
 	if input.InitialPayment != nil {
 		payment := *input.InitialPayment
 		payment.EnteredAmount = strings.TrimSpace(payment.EnteredAmount)
@@ -130,7 +129,12 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		if payment.PaidAt.IsZero() {
 			payment.PaidAt = input.PurchaseAt
 		}
-		initialPayment = &payment
+		initialPayment = &ReceiptPaymentInsert{
+			EnteredAmount:    payment.EnteredAmount,
+			AmountMinorUnits: payment.AmountMinorUnits,
+			Method:           payment.Method,
+			PaidAt:           payment.PaidAt,
+		}
 	}
 	var storedKey, filename, mediaType *string
 	var fileSize *int64
@@ -143,33 +147,21 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 			return Receipt{}, errReceiptUpload
 		}
 	}
-	// The receipt and its optional first payment commit together. A create-time
-	// payment has no idempotency key: NULL is the absence of one, not a value.
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Receipt{}, errReceiptMetadata
-	}
-	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
-	VALUES($1,$2,$3,'IRR','toman',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, id, title, input.CategoryID, input.EnteredAmount, input.AmountMinorUnits, input.Quantity, input.QuantityUnit, notes, input.PurchaseAt, input.UploaderSubject, filename, mediaType, fileSize, storedKey, dueOn)
-	if err != nil {
-		return Receipt{}, errReceiptMetadata
-	}
-	if initialPayment != nil {
-		_, err = tx.ExecContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
-	VALUES($1,$2,$3,$4,$5,$6,$7,NULL)`, uuid.New(), id, initialPayment.EnteredAmount, initialPayment.AmountMinorUnits, initialPayment.PaidAt.UTC(), initialPayment.Method, input.UploaderSubject)
-		if err != nil {
-			return Receipt{}, errReceiptMetadata
-		}
-	}
-	if err := tx.Commit(); err != nil {
+	if err := a.store.InsertReceipt(ctx, ReceiptInsert{
+		ID: id.String(), Title: title, CategoryID: input.CategoryID,
+		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
+		Quantity: input.Quantity, QuantityUnit: input.QuantityUnit, Notes: notes,
+		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
+		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
+		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
+	}); err != nil {
 		return Receipt{}, errReceiptMetadata
 	}
 	persisted = true
 	// The committed row is the read model, so the response carries the derived
 	// paid, remaining, status, overdue, due date, and payment ledger. A load
 	// failure after commit is not cleaned up: the receipt already exists.
-	created, _, err := loadReceipt(ctx, a.db, id.String())
+	created, _, err := a.store.Receipt(ctx, id.String())
 	if err != nil {
 		return Receipt{}, errReceiptMetadata
 	}

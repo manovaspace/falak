@@ -1,0 +1,15 @@
+name: release-check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: { contents: read }
+
+jobs:
+  release-check:
+    if: github.head_ref == 'changeset-release/main' || startsWith(github.head_ref, 'release-please--')
+    uses: manovaspace/ci/.github/workflows/release-check.yml@v1
+    with:
+      working-directory: apps/api
+    secrets: inherit

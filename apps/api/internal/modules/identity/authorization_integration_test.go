@@ -40,7 +40,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := Authenticator{Verifier: verifier, Repository: Repository{DB: db, Evaluator: evaluator}, Evaluator: evaluator}
+	authenticator := Authenticator{Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}, Evaluator: evaluator}
 
 	app := fiber.New()
 	testRoutes := map[string]authorization.Permission{
@@ -66,8 +66,8 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	}
 	AuthHandler{Authenticator: authenticator}.Register(app.Group("/api/v1"))
 	admin := app.Group("/api/v1/admin", authenticator.Middleware(PermUsersStaffManage))
-	admin.Get("/users/roles", Repository{DB: db, Evaluator: evaluator}.ListAssignments)
-	admin.Put("/users/:subject/roles", Repository{DB: db, Evaluator: evaluator}.ReplaceAssignment)
+	admin.Get("/users/roles", Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}.ListAssignments)
+	admin.Put("/users/:subject/roles", Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}.ReplaceAssignment)
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"

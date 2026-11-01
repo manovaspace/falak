@@ -1,9 +1,6 @@
 package identity
 
 import (
-	"context"
-	"database/sql"
-	"errors"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -17,48 +14,8 @@ type Principal struct {
 }
 
 type Repository struct {
-	DB        *sql.DB
+	Store     AccessStore
 	Evaluator *authorization.Evaluator
-}
-
-func (r Repository) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT role FROM fryto_user_roles WHERE subject_id=$1 ORDER BY role`, subject)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	roles := make([]authorization.Role, 0, 2)
-	for rows.Next() {
-		var role string
-		if err := rows.Scan(&role); err != nil {
-			return nil, err
-		}
-		roles = append(roles, authorization.Role(role))
-	}
-	return roles, rows.Err()
-}
-
-// TouchSubject records a verified Orbit subject so an Admin can find and grant
-// access to users who have signed in but do not yet have a Fryto role.
-func (r Repository) TouchSubject(ctx context.Context, subject string) error {
-	_, err := r.DB.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()`, subject)
-	return err
-}
-
-// DisplayName returns the self-reported name for a subject, or "" when unset.
-func (r Repository) DisplayName(ctx context.Context, subject string) (string, error) {
-	var name string
-	err := r.DB.QueryRowContext(ctx, `SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return name, err
-}
-
-// SetDisplayName stores the subject's name. Callers pass a trimmed, non-empty value.
-func (r Repository) SetDisplayName(ctx context.Context, subject, name string) error {
-	_, err := r.DB.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, subject, name)
-	return err
 }
 
 type Authenticator struct {
@@ -82,7 +39,7 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
 		}
 		subject := claims.Subject
-		roles, err := a.Repository.Roles(c.UserContext(), subject)
+		roles, err := a.Repository.Store.Roles(c.UserContext(), subject)
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Fryto access")
 		}

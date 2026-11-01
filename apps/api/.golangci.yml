@@ -3,6 +3,7 @@ version: "2"
 linters:
   default: none
   enable:
+    - depguard
     - errcheck
     - govet
     - ineffassign
@@ -11,3 +12,48 @@ linters:
   settings:
     staticcheck:
       checks: ["all", "-ST1000", "-ST1003", "-ST1016", "-ST1020", "-ST1021", "-ST1022", "-ST1018"]
+    depguard:
+      rules:
+        # Handlers validate, authorize, and map HTTP; they never hold a driver
+        # handle. SQL lives in each module's store_postgres.go.
+        no-driver-in-handlers:
+          files:
+            - "**/internal/modules/*/handler.go"
+            - "**/internal/modules/identity/auth_handler.go"
+            - "**/internal/httpapi/**"
+            - "!$test"
+          deny:
+            - pkg: database/sql
+              desc: use the module's Store instead of database/sql in a handler
+            - pkg: github.com/jackc/pgx
+              desc: use the module's Store instead of a driver in a handler
+        # Receipts stay independent of inventory and its logo assets.
+        receipts-boundary:
+          files:
+            - "**/internal/modules/receipts/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+              desc: receipts must not depend on the inventory module
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+              desc: receipts must not depend on the itemlogos module
+        # Inventory owns stock; receipts and logos are separate domains.
+        inventory-boundary:
+          files:
+            - "**/internal/modules/inventory/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+              desc: inventory must not depend on the receipts module
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+              desc: inventory must not depend on the itemlogos module
+        # Logos are static catalog art, not stock or receipts.
+        itemlogos-boundary:
+          files:
+            - "**/internal/modules/itemlogos/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+              desc: itemlogos must not depend on the receipts module
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+              desc: itemlogos must not depend on the inventory module
