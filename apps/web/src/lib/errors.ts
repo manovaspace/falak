@@ -1,6 +1,10 @@
 import { OpsApiError } from "@fryto/ops-core";
 
-/** Message safe to show an operator; server messages are already user-readable. */
+/**
+ * Best-effort message from an error, or the fallback. Server and browser
+ * messages are English, so this is not safe for a Persian-only surface; use
+ * `describeSubmitError` where the copy must be localized.
+ */
 export function describeError(error: unknown, fallback: string): string {
   if (error instanceof OpsApiError && error.message) return error.message;
   if (error instanceof Error && error.message) return error.message;
@@ -8,22 +12,21 @@ export function describeError(error: unknown, fallback: string): string {
 }
 
 /**
- * True when the request never reached the server (offline, aborted, blocked).
- * The API client also wraps a failed fetch as `OpsApiError` with status 0, so
- * that marker is checked first, and patched `fetch` may reject with a plain
- * `Error("Failed to fetch")`, so the message text is checked as well.
+ * True when the request never reached the server (offline, aborted, timed out,
+ * blocked). The API client also wraps a failed fetch as `OpsApiError` with
+ * status 0, so that marker is checked first, and patched `fetch` may reject
+ * with a plain `Error("Failed to fetch")`, so the message text is checked as
+ * well.
  */
 function isTransportError(error: unknown): boolean {
   // Status 0 is the client's marker for a request that never got a response;
-  // any other API status carries server copy worth showing.
+  // any other status means the server answered, even if only with an error.
   if (error instanceof OpsApiError) return error.status === 0;
   if (error instanceof TypeError) return true;
-  if (
-    typeof DOMException !== "undefined" &&
-    error instanceof DOMException &&
-    error.name === "AbortError"
-  ) {
-    return true;
+  if (typeof DOMException !== "undefined" && error instanceof DOMException) {
+    if (error.name === "AbortError" || error.name === "TimeoutError") {
+      return true;
+    }
   }
   if (error instanceof Error) {
     return (
@@ -57,6 +60,19 @@ export function isStorageMismatch(error: unknown): boolean {
   );
 }
 
+/**
+ * A 409 that says the location does not hold enough stock. The API answers
+ * "insufficient stock" in English; staff usually cannot see the balance, so
+ * this check is the only stock signal they get and needs localized copy.
+ */
+function isInsufficientStock(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError &&
+    error.status === 409 &&
+    error.message.trim().toLowerCase() === "insufficient stock"
+  );
+}
+
 /** Every string a failed submit may show, localized by the caller. */
 export type SubmitErrorCopy = {
   online: boolean;
@@ -64,14 +80,18 @@ export type SubmitErrorCopy = {
   offlineError: string;
   actionFailedFallback: string;
   storageError: string;
+  insufficientStock: string;
 };
 
 /**
- * Copy for a failed submit. Fetch failures only carry a raw browser message
- * ("Failed to fetch"), so they use localized copy; a storage mismatch uses
- * localized copy too, and every other API error keeps its operator-readable
- * server message. `online` is read when the failure happens, so a request that
- * died after the connection dropped shows offline copy.
+ * Copy for a failed submit. API text is English, so it is never echoed: a
+ * transport failure (offline, aborted, timed out, blocked) picks localized
+ * network or offline copy, a storage mismatch picks the localized storage
+ * copy, an "insufficient stock" conflict picks localized stock copy, and every
+ * other API error falls back to localized "the action failed, try again" copy
+ * beside the retry button. A non-API error keeps its own message when it has
+ * one. `online` is read when the failure happens, so a request that died after
+ * the connection dropped shows offline copy.
  */
 export function describeSubmitError(
   error: unknown,
@@ -79,6 +99,8 @@ export function describeSubmitError(
 ): string {
   if (isTransportError(error)) return copy[networkErrorKey(copy.online)];
   if (isStorageMismatch(error)) return copy.storageError;
+  if (isInsufficientStock(error)) return copy.insufficientStock;
+  if (error instanceof OpsApiError) return copy.actionFailedFallback;
   return describeError(error, copy.actionFailedFallback);
 }
 

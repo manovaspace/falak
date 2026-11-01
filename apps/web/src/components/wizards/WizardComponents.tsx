@@ -202,6 +202,7 @@ export function useSubmitState() {
             offlineError: t("offlineError"),
             actionFailedFallback: t("actionFailedFallback"),
             storageError: t("storageMismatch"),
+            insufficientStock: t("insufficientStock"),
           }),
         );
         return false;

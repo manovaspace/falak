@@ -22,6 +22,7 @@ describe("describeSubmitError", () => {
     offlineError: "offline",
     actionFailedFallback: "fallback",
     storageError: "storage",
+    insufficientStock: "insufficient",
   };
 
   it("uses localized network copy for fetch failures", () => {
@@ -73,10 +74,37 @@ describe("describeSubmitError", () => {
     assert.equal(describeSubmitError(aborted, copy), "network");
   });
 
-  it("keeps API error messages for server failures", () => {
+  it("localizes the API's insufficient-stock conflict", () => {
     assert.equal(
-      describeSubmitError(new OpsApiError("Not enough stock.", 409), copy),
-      "Not enough stock.",
+      describeSubmitError(new OpsApiError("insufficient stock", 409), copy),
+      "insufficient",
+    );
+  });
+
+  it("does not echo any other 409 server message", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("request_id was already used", 409),
+        copy,
+      ),
+      "fallback",
+    );
+  });
+
+  it("does not echo a 400 or 403 server message", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("invalid movement batch body", 400),
+        copy,
+      ),
+      "fallback",
+    );
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("insufficient permission", 403),
+        copy,
+      ),
+      "fallback",
     );
   });
 
@@ -90,32 +118,56 @@ describe("describeSubmitError", () => {
   });
 
   it("does not treat any other conflict as a storage mismatch", () => {
-    const stock = new OpsApiError("Not enough stock.", 409);
+    const stock = new OpsApiError("insufficient stock", 409);
     assert.equal(isStorageMismatch(stock), false);
     assert.equal(isStorageMismatch(new OpsApiError("storage", 500)), false);
     assert.equal(isStorageMismatch(new Error("cannot be stored")), false);
   });
 
-  it("keeps the generic server message for a 500", () => {
+  it("localizes a 500 instead of echoing the client's English default", () => {
     assert.equal(
       describeSubmitError(
         new OpsApiError("Inventory request failed (500)", 500),
         copy,
       ),
-      "Inventory request failed (500)",
+      "fallback",
+    );
+  });
+
+  it("localizes a 502 from a gateway or proxy", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("Inventory request failed (502)", 502),
+        copy,
+      ),
+      "fallback",
+    );
+  });
+
+  it("localizes a 503 from an unavailable server", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError("Inventory request failed (503)", 503),
+        copy,
+      ),
+      "fallback",
+    );
+  });
+
+  it("treats a timeout as a transport failure", () => {
+    const timeout = new DOMException(
+      "The operation timed out.",
+      "TimeoutError",
+    );
+    assert.equal(describeSubmitError(timeout, copy), "network");
+    assert.equal(
+      describeSubmitError(timeout, { ...copy, online: false }),
+      "offline",
     );
   });
 
   it("leaves other described errors alone", () => {
     assert.equal(describeSubmitError(new Error("boom"), copy), "boom");
-    const timeout = new DOMException(
-      "The operation timed out.",
-      "TimeoutError",
-    );
-    assert.equal(
-      describeSubmitError(timeout, copy),
-      "The operation timed out.",
-    );
   });
 
   it("falls back when there is no message", () => {
