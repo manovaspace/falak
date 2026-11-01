@@ -51,7 +51,7 @@
 | Catalog | `/catalog` | Admin-only; item/entry editing; logo picker now searchable (86 icons, fa/en/slug). ✅ |
 | Settings | `/settings` | Language switch (English beta) and role assignment. ✅ |
 | Team | `/team` | Read-only roster merged from seed + operators; roles edited in Settings. ⏸ until People API (D2). |
-| People | `/people` | localStorage (`fryto-store-v3`) prototype. ⏸ until People API (D2). |
+| People | `/people` | localStorage (`fryto-ops.people.v1`) prototype. ⏸ until People API (D2). |
 | Receipts | `/receipts` | Working but paused domain (D3). ⏸ |
 | Reports | `/reports` | Admin/supervisor analytics; supervisor access removed (D5). ⚠ review P2 items (Adjust missing, quantity metrics) untouched. |
 | Profile | `/profile` | Inbox + logout; phone via shared `formatPhone`. ✅ |
@@ -184,11 +184,13 @@ Result: on the proof run (41245969506) `check` failed at `bun run test` on the b
 
 **Interfaces:**
 - Consumes: Ops People PRD (`handbook/docs/clients/fryto/prd/ops-people-v1.md`) and `packages/people`.
-- Produces: a spec that names tables, permissions, endpoints and the migration path off `localStorage["fryto-store-v3"]`; **no implementation in this plan.**
+- Produces: a spec that names tables, permissions, endpoints and the migration path off `localStorage["fryto-ops.people.v1"]`; **no implementation in this plan.**
 
-- [ ] **Step 1: Write the spec** covering: `employees`, `employment_terms` (salary), `kpi_rubrics`, `kpi_evaluations`; permissions (`people.read`, `people.manage`, payroll visibility); endpoints (`GET/POST/PUT /api/v1/people/employees`, evaluations); who may see salary (admin only, per PRD); how payroll math moves from `packages/people` to a server-authoritative calculator.
-- [ ] **Step 2: Resolve open questions with the owner** — is salary visible to supervisors? Are KPI evaluations monthly per employee or per shift? Does People read the same Orbit subjects as Team, or local records?
-- [ ] **Step 3: Stop at the spec** — implementation becomes its own plan (`docs/superpowers/plans/…-people-api.md`) once accepted.
+- [x] **Step 1: Write the spec** covering: `employees`, `employment_terms` (salary), `kpi_rubrics`, `kpi_evaluations`; permissions (`people.read`, `people.manage`, payroll visibility); endpoints (`GET/POST/PUT /api/v1/people/employees`, evaluations); who may see salary (admin only, per PRD); how payroll math moves from `packages/people` to a server-authoritative calculator.
+- [x] **Step 2: Resolve open questions with the owner** — is salary visible to supervisors? Are KPI evaluations monthly per employee or per shift? Does People read the same Orbit subjects as Team, or local records?
+- [x] **Step 3: Stop at the spec** — implementation becomes its own plan (`docs/superpowers/plans/…-people-api.md`) once accepted.
+
+Result: spec at `docs/superpowers/specs/2026-11-01-people-api-design.md`. Owner decided: admins only for salary, KPI evaluations monthly per employee, employees are local records with an optional Orbit subject link. No implementation started; it becomes its own plan once the spec is accepted.
 
 ## Task 6: Documentation reconciliation
 
@@ -271,7 +273,7 @@ Still open: catalog screens echo English API errors through `describeError`; int
 
 ## Handoff notes for Claude
 
-- State: Tasks 1–4, 6, 6b and 7 merged; Task 5 waits for the owner's three answers; no open PRs; no extra worktrees or branches, local or remote.
+- State: All tasks merged; the People API spec awaits the owner's acceptance; no open PRs; no extra worktrees or branches, local or remote.
 - You own git and deploy. Rebuild `fryto-ops-web` only after stopping it; `next start` serves the demo on `:16001`. API service `fryto-ops-api`, binary `/var/lib/orbit/tier2/bin/fryto-api`, which must be rebuilt from `apps/api/cmd/server` before a restart picks up Go changes; migrations are manual (`go run ./cmd/migrate`, currently version 15).
 - Every code or doc change goes through opencode: `opencode run --agent manova-implementer --auto -f <brief> "<task>"`, then line-by-line diff review, then `bun test apps/web/src`, `bun --filter @fryto/ops-web typecheck`, `bunx biome check apps/web/src`, and for Go `go test ./... -count=1`; CI now runs these too, with the Go gate.
 - Do not invent CI inputs for `manovaspace/ci@v1`; read the action before changing `ci.yml`.
