@@ -789,7 +789,7 @@ export const messages = {
       "In an upcoming release, intelligent OCR will automatically extract totals, items, and metadata directly from this receipt image.",
     receiptCategoryHint:
       "Select the category that best matches this receipt expense:",
-    setDetails: "Quantity & destination",
+    setDetails: "Details",
     setUsage: "Quantity & reason",
     review: "Review",
     quantity: "Quantity",
