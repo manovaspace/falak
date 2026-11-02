@@ -39,3 +39,4 @@ jobs:
         with:
           stack: go
           working-directory: apps/api
+          migrations-glob: internal/platform/migrations/*.sql
