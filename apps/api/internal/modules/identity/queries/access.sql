@@ -10,6 +10,9 @@ SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1;
 -- name: SetAccessDisplayName :exec
 INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name;
 
+-- name: ListAccessSubjectsMatching :many
+SELECT subject_id FROM fryto_access_subjects WHERE display_name ILIKE $1 ORDER BY subject_id;
+
 -- name: AccessSubjectIsAdmin :one
 SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'));
 

@@ -171,7 +171,7 @@ func TestDemoSeedIsIdempotent(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	store := NewPostgresStore(db)
+	store := newTestStore(db)
 	if err := store.SeedDemoData(ctx); err != nil {
 		t.Fatalf("first seed: %v", err)
 	}

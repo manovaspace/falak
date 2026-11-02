@@ -17,12 +17,13 @@ import (
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
 // and row lock the inventory module uses lives in the store_*.go files.
 type PostgresStore struct {
-	db      *sql.DB
-	queries *sqlcgen.Queries
+	db       *sql.DB
+	queries  *sqlcgen.Queries
+	identity Identity
 }
 
-func NewPostgresStore(db *sql.DB) *PostgresStore {
-	return &PostgresStore{db: db, queries: sqlcgen.New(db)}
+func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
+	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
 }
 
 // inventoryBalancesCTE and stock severity predicates are shared by paged

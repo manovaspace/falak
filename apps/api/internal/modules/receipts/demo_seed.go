@@ -90,25 +90,27 @@ var demoReceipts = []demoReceiptCase{
 
 // SeedDemoReceipts inserts four development receipts and their payments. It is
 // idempotent: every row has a stable ID, and ON CONFLICT (id) DO NOTHING leaves
-// an existing row alone. The seed never deletes or rewrites receipt data.
-func SeedDemoReceipts(ctx context.Context, db *sql.DB) error {
-	if err := seedDemoReceipts(ctx, db); err != nil {
+// an existing row alone. The seed never deletes or rewrites receipt data. The
+// demo subject's display name is written through the identity port, never by
+// this module touching an identity table.
+func SeedDemoReceipts(ctx context.Context, db *sql.DB, subjects SubjectWriter) error {
+	if err := seedDemoReceipts(ctx, db, subjects); err != nil {
 		return fmt.Errorf("seed demo receipts: %w", err)
 	}
 	return nil
 }
 
-func seedDemoReceipts(ctx context.Context, db *sql.DB) error {
+func seedDemoReceipts(ctx context.Context, db *sql.DB, subjects SubjectWriter) error {
+	if subjects != nil {
+		if err := subjects.SetDisplayName(ctx, demoSeedSubject, demoSeedSubjectName); err != nil {
+			return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
+		}
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name)
-		VALUES($1,$2) ON CONFLICT (subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`,
-		demoSeedSubject, demoSeedSubjectName); err != nil {
-		return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
-	}
 	for _, item := range demoReceipts {
 		if err := seedDemoReceipt(ctx, tx, item); err != nil {
 			return err
@@ -125,8 +127,8 @@ func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) erro
 	if err != nil {
 		return fmt.Errorf("receipt %s amount: %w", item.key, err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
-		VALUES($1,$2,(SELECT id FROM receipt_categories WHERE slug=$3),'IRR','toman',$4,$5,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
+		VALUES($1,$2,(SELECT id FROM receipts.receipt_categories WHERE slug=$3),'IRR','toman',$4,$5,
 			((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int + time '10:00') AT TIME ZONE 'Asia/Tehran',
 			$7,(now() AT TIME ZONE 'Asia/Tehran')::date + $8::int)
 		ON CONFLICT (id) DO NOTHING`,
@@ -138,7 +140,7 @@ func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) erro
 		if err != nil {
 			return fmt.Errorf("receipt %s payment %s amount: %w", item.key, payment.key, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
 			VALUES($1,$2,$3,$4,
 				((now() AT TIME ZONE 'Asia/Tehran')::date - $5::int + time '12:00') AT TIME ZONE 'Asia/Tehran',
 				$6,$7)

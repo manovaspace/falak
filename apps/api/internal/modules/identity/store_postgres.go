@@ -57,6 +57,12 @@ func (s *PostgresAccessStore) SetDisplayName(ctx context.Context, subject, name 
 	})
 }
 
+// SubjectsMatching returns the subjects whose display name matches the escaped
+// LIKE pattern. Inventory movement search uses it instead of joining this table.
+func (s *PostgresAccessStore) SubjectsMatching(ctx context.Context, pattern string) ([]string, error) {
+	return s.queries.ListAccessSubjectsMatching(ctx, sql.NullString{String: pattern, Valid: true})
+}
+
 // SubjectIsAdmin reports whether the subject holds an Admin or Developer role.
 func (s *PostgresAccessStore) SubjectIsAdmin(ctx context.Context, subject string) (bool, error) {
 	return s.queries.AccessSubjectIsAdmin(ctx, subject)

@@ -100,7 +100,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := fiber.New()
 	api := app.Group("/api/v1")
-	Handler{Store: NewPostgresStore(db), Storage: objects, MaxUpload: 32, Auth: authenticator}.RegisterRoutes(api)
+	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: authenticator}.RegisterRoutes(api)
 	rawToken, err := orbittoken.SignAccessToken(key, "test-key", "receipt-manager", time.Now().Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)

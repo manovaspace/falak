@@ -19,3 +19,5 @@ Go backend for Fryto Ops.
 - Export a single public facade; `internal/` stays module-private and semver applies to the facade only.
 - Logging uses `log/slog` (stdlib) or `go.uber.org/zap`.
 - Migrations use `github.com/pressly/goose/v3`.
+- Entrypoints are `cmd/all` (every module, the default and the only deployed shape today) and `cmd/receipts` (receipts only, own database connection). `cmd/server` is a thin alias for `cmd/all`. Module wiring lives in `internal/app` and `internal/httpapi`; `cmd/*` only chooses a mode.
+- Modules never read another module's tables. Receipts and inventory resolve display names through the identity client port (`internal/modules/identity/client.go`, in-process strategy) instead of joining `fryto_access_subjects`. Receipts SQL always qualifies `receipts.<table>`; `search_path` is not a dependency.

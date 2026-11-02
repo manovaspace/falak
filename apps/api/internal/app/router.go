@@ -1,0 +1,87 @@
+// Package app wires the selected modules into one process. Entrypoints under
+// cmd/ only choose a mode; configuration, adapters and startup live here.
+package app
+
+import (
+	"context"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+)
+
+// Mode is the set of modules one process runs.
+type Mode string
+
+const (
+	// ModeAll runs every module in one process through the in-process
+	// strategies. This is the demo and current deployment shape.
+	ModeAll Mode = "all"
+	// ModeReceipts runs only receipts with its own HTTP server and database
+	// connection.
+	ModeReceipts Mode = "receipts"
+)
+
+// Valid reports whether the mode is one this binary can run.
+func (m Mode) Valid() bool {
+	return m == ModeAll || m == ModeReceipts
+}
+
+// RouterConfig is the transport configuration shared by both modes. Context
+// carries the process cancellation signal into request tracing.
+type RouterConfig struct {
+	Context        context.Context
+	AllowedOrigins []string
+	BodyLimit      int
+}
+
+// NewRouter builds the Fiber app for one mode from already-constructed ports.
+// It is the wiring both the binaries and the two-mode integration tests use.
+func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependencies) *fiber.App {
+	ctx := cfg.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	app := fiber.New(fiber.Config{
+		ErrorHandler: middleware.ErrorHandler,
+		AppName:      "Fryto Ops API",
+		BodyLimit:    cfg.BodyLimit,
+		// Fiber v2 defaulted both connection buffers to 4096; v3 raises them to
+		// 8192. Keep the previous request/response size boundary.
+		ReadBufferSize:  4096,
+		WriteBufferSize: 4096,
+	})
+	// Fiber v3 removed DisableStartupMessage; the pre-startup hook suppresses
+	// the banner so the service logs its own structured line.
+	app.Hooks().OnPreStartupMessage(func(data *fiber.PreStartupMessageData) error {
+		data.PreventDefault = true
+		return nil
+	})
+
+	app.Use(observability.Middleware(ctx))
+	app.Use(versioning.Middleware(dependencies.Version))
+	if len(cfg.AllowedOrigins) > 0 {
+		app.Use(cors.New(cors.Config{
+			AllowOrigins:     cfg.AllowedOrigins,
+			AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Request-ID", "Traceparent", "Tracestate"},
+			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+			AllowCredentials: true,
+		}))
+	}
+
+	httpapi.RegisterHealth(app, dependencies)
+	versioning.RegisterRoutes(app, dependencies.Version)
+	switch mode {
+	case ModeReceipts:
+		httpapi.RegisterReceipts(app, dependencies)
+	default:
+		httpapi.RegisterIdentity(app, dependencies)
+		httpapi.RegisterInventory(app, dependencies)
+		httpapi.RegisterReceipts(app, dependencies)
+		httpapi.RegisterItemLogos(app, dependencies)
+	}
+	return app
+}

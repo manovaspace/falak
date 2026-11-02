@@ -15,6 +15,7 @@ type AccessStore interface {
 	TouchSubject(ctx context.Context, subject string) error
 	DisplayName(ctx context.Context, subject string) (string, error)
 	SetDisplayName(ctx context.Context, subject, name string) error
+	SubjectsMatching(ctx context.Context, pattern string) ([]string, error)
 	SubjectIsAdmin(ctx context.Context, subject string) (bool, error)
 	UpdateDisplayName(ctx context.Context, subject, name string) (bool, error)
 	ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error)

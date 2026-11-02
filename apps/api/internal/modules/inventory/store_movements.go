@@ -12,9 +12,8 @@ import (
 )
 
 const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
-		LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id
 		WHERE sm.movement_type <> 'TRANSFER_IN'
-		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR fas.display_name ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1)
+		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1 OR sm.operator_id = ANY($11::text[]))
 		AND ($2::uuid[] IS NULL OR sm.item_id = ANY($2::uuid[]))
 		AND ($3::text[] IS NULL OR sm.movement_type = ANY($3::text[]))
 		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
@@ -33,7 +32,7 @@ const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 // resolves its paired incoming row independently of filters and page bounds.
 const movementSelection = `
 		SELECT sm.id, sm.item_id, sm.location_id, sm.movement_type, sm.quantity::float8,
-		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''), sm.notes, sm.reason_code, sm.created_at,
+		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''), sm.notes, sm.reason_code, sm.created_at,
 		       CASE WHEN sm.movement_type='TRANSFER_OUT' THEN (
 		         SELECT incoming.location_id FROM stock_movements incoming
 		         WHERE incoming.movement_type='TRANSFER_IN' AND incoming.item_id=sm.item_id
@@ -47,9 +46,11 @@ const (
 	movementOrderOldest = ` ORDER BY sm.created_at ASC, sm.id ASC`
 )
 
-// movementFilterArgs binds the ten positional parameters of movementSource.
-// Empty lists bind as NULL so the SQL can skip the dimension.
-func movementFilterArgs(filter MovementFilters) []any {
+// movementFilterArgs binds the eleven positional parameters of movementSource.
+// Empty lists bind as NULL so the SQL can skip the dimension. The final list is
+// the subjects whose identity display name matches the search; the identity
+// port answers it, so no query joins the identity table.
+func (s *PostgresStore) movementFilterArgs(ctx context.Context, filter MovementFilters) ([]any, error) {
 	var itemIDs []string
 	seen := map[uuid.UUID]bool{}
 	ids := filter.ItemIDs
@@ -70,7 +71,15 @@ func movementFilterArgs(filter MovementFilters) []any {
 	for _, name := range types {
 		rowTypes = append(rowTypes, movementTypeRows[name]...)
 	}
-	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID}
+	var matchingSubjects []string
+	if pattern := searchPattern(filter.Q); pattern != "" && s.identity != nil {
+		matched, err := s.identity.SubjectsMatching(ctx, pattern)
+		if err != nil {
+			return nil, err
+		}
+		matchingSubjects = matched
+	}
+	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID, nilIfEmpty(matchingSubjects, filter.Q != "")}, nil
 }
 
 // nilIfEmpty binds a list filter: NULL when the dimension is unused, the list
@@ -98,12 +107,35 @@ func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
 	return list, rows.Err()
 }
 
+func (s *PostgresStore) applyMovementNames(ctx context.Context, list []MovementOperation) error {
+	if s.identity == nil || len(list) == 0 {
+		return nil
+	}
+	subjects := make([]string, 0, len(list))
+	for _, item := range list {
+		subjects = append(subjects, item.OperatorID)
+	}
+	names, err := s.identity.DisplayNames(ctx, subjects)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		if name := names[list[i].OperatorID]; name != "" {
+			list[i].OperatorName = name
+		}
+	}
+	return nil
+}
+
 func (s *PostgresStore) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error) {
 	order := movementOrder
 	if filter.Oldest {
 		order = movementOrderOldest
 	}
-	args := movementFilterArgs(filter)
+	args, err := s.movementFilterArgs(ctx, filter)
+	if err != nil {
+		return MovementPage{}, err
+	}
 	// One predicate feeds both counts: total keeps paging on ledger rows while
 	// op_total collapses each batch (and each legacy unbatched row) into one
 	// operation.
@@ -120,19 +152,32 @@ func (s *PostgresStore) GetMovements(ctx context.Context, page pagination.Params
 	if err != nil {
 		return MovementPage{}, err
 	}
+	if err := s.applyMovementNames(ctx, list); err != nil {
+		return MovementPage{}, err
+	}
 	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
 }
 
 func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, operatorID string) ([]MovementOperation, error) {
 	page := pagination.Params{Page: 1, PageSize: limit}
-	args := movementFilterArgs(MovementFilters{OperatorID: operatorID})
+	args, err := s.movementFilterArgs(ctx, MovementFilters{OperatorID: operatorID})
+	if err != nil {
+		return nil, err
+	}
 	query := movementSelection + movementSource + movementOrder + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	return scanMovementRows(rows)
+	list, err := scanMovementRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.applyMovementNames(ctx, list); err != nil {
+		return nil, err
+	}
+	return list, nil
 }
 
 // recordMovementBatch owns the transaction: reserve or replay the idempotency
@@ -140,6 +185,18 @@ func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, opera
 func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error) {
 	batchID := uuid.New()
 	createdAt := nowUTC()
+
+	// Resolve the name before opening the transaction: the identity port may
+	// use the same connection pool, and a one-connection test pool would
+	// deadlock if it ran while the transaction held the only connection.
+	operatorName := ""
+	if s.identity != nil {
+		name, err := s.identity.DisplayName(ctx, subject)
+		if err != nil {
+			return models.MovementBatch{}, err
+		}
+		operatorName = name
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -160,14 +217,6 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 
 	rows, err := prepare(sqlMovementBatchTx{tx: tx})
 	if err != nil {
-		return models.MovementBatch{}, err
-	}
-
-	// operator_name keeps the name as of this write. Reads join the current
-	// name from fryto_access_subjects, so later renames still apply.
-	var operatorName string
-	err = tx.QueryRowContext(ctx, `SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&operatorName)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return models.MovementBatch{}, err
 	}
 
@@ -198,7 +247,7 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 	if oldHash != requestHash || oldSubject != subject {
 		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
+	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
@@ -211,7 +260,28 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 		}
 		result.Movements = append(result.Movements, movement)
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return models.MovementBatch{}, err
+	}
+	if err := rows.Close(); err != nil {
+		return models.MovementBatch{}, err
+	}
+	if s.identity != nil && len(result.Movements) > 0 {
+		subjects := make([]string, 0, len(result.Movements))
+		for _, movement := range result.Movements {
+			subjects = append(subjects, movement.OperatorID)
+		}
+		names, err := s.identity.DisplayNames(ctx, subjects)
+		if err != nil {
+			return models.MovementBatch{}, err
+		}
+		for i := range result.Movements {
+			if name := names[result.Movements[i].OperatorID]; name != "" {
+				result.Movements[i].OperatorName = name
+			}
+		}
+	}
+	return result, nil
 }
 
 type sqlMovementBatchTx struct{ tx *sql.Tx }

@@ -22,6 +22,19 @@ func Up(db *sql.DB) error {
 	return nil
 }
 
+// Down rolls back exactly one migration. It is the named rollback for a schema
+// step, not a deployment rollback; take a pg_dump first.
+func Down(db *sql.DB) error {
+	goose.SetBaseFS(files)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("configure migration dialect: %w", err)
+	}
+	if err := goose.Down(db, "."); err != nil {
+		return fmt.Errorf("roll back one database migration: %w", err)
+	}
+	return nil
+}
+
 func EnsureCurrent(db *sql.DB) error {
 	var current int64
 	err := db.QueryRow(`SELECT COALESCE(MAX(version_id), 0) FROM ` + goose.TableName() + ` WHERE is_applied = TRUE`).Scan(&current)

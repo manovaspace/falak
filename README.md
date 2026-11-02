@@ -28,13 +28,31 @@ Start the Go API separately with values from `apps/api/.env.example`:
 
 ```bash
 go -C apps/api run ./cmd/migrate
-go -C apps/api run ./cmd/server
+go -C apps/api run ./cmd/all   # or the historical alias ./cmd/server
 ```
 
 Migrations are explicit. Provision the dedicated `fryto_ops` database first;
 the API does not create schema or fall back to memory. See
 [`apps/api/docs/README.md`](apps/api/docs/README.md) for module contracts,
 roles, upload storage, and export behavior.
+
+### Process modes
+
+`cmd/all` (and its thin alias `cmd/server`) runs every module in one process
+through the in-process identity client. This is the demo and every current
+deployment. `cmd/receipts` runs only receipts with its own HTTP server and its
+own database connection; the receipts tables live in schema `receipts`.
+
+```bash
+go -C apps/api run ./cmd/receipts
+```
+
+Both entrypoints read the same environment contract: `DATABASE_URL`, `PORT`,
+`ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_ENDPOINT`,
+`S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`,
+`RECEIPT_MAX_BYTES`, `COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. The split
+Compose service is opt-in: `docker compose --profile split up receipts`. The
+schema rollback is named in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 
 ### Authentication and roles
 

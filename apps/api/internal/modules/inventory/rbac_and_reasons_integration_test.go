@@ -28,7 +28,7 @@ func TestReasonsStoreCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	store := NewPostgresStore(db)
+	store := newTestStore(db)
 
 	slug := "expired-chicken"
 	reason, err := store.SaveReason(ctx, uuid.Nil, models.ReasonInput{
@@ -116,7 +116,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	}
 
 	app := fiber.New()
-	store := NewPostgresStore(db)
+	store := newTestStore(db)
 	handler := NewHandler(store)
 	handler.RegisterRoutes(app, authenticator)
 
