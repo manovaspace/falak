@@ -75,7 +75,9 @@ restart or re-enable them.
   publish. `migrate` and `api` also join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
-  (`postgres://fryto_ops:…@manova-postgres:5432/fryto_ops`). Orbit Auth is
+  (`postgres://fryto_ops:…@manova-postgres:5432/fryto_ops`). `api` alone also
+  joins the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
+  note below). Orbit Auth is
   reached at `host.docker.internal:10120`. Each service has a read-only root,
   only its part of `current` mounted read-only, tmpfs caches, no capabilities,
   `no-new-privileges` and a memory cap (API 256 MB, web 512 MB, migrate
@@ -129,10 +131,15 @@ restart or re-enable them.
   `fryto-api` and `migrate`).
 - Receipt files use the self-hosted Garage store on the Manova VPS (see
   `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
-  bucket-scoped key there, then set `S3_ENDPOINT` (`http://127.0.0.1:11130`),
+  bucket-scoped key there, then set `S3_ENDPOINT` (`http://garage:3900`),
   `S3_REGION` (`garage`), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and
-  `S3_SECRET_ACCESS_KEY` in the API env file. Never commit these values.
-  Keep public access disabled.
+  `S3_SECRET_ACCESS_KEY` in the API env file. Garage is the
+  `manova-prod-garage-1` container (Compose service `garage`) on the external
+  `manova-prod` network, with its S3 API on container port `3900`. Its host
+  publish is loopback-only (`127.0.0.1:11130`), so `host.docker.internal`
+  cannot reach it; the demo `api` service joins `manova-prod` and resolves
+  `garage` on that network, while `migrate` and `web` do not. Never commit
+  these values. Keep public access disabled.
 - Receipt objects use opaque `receipts/{uuid}` keys and are streamed through
   authenticated API routes. Configure object retention/versioning and include
   the bucket in the same recovery plan as PostgreSQL. Verify that a restore
