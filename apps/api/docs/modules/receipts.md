@@ -12,6 +12,19 @@ in-process strategy is `identity.NewClient` and whose HTTP strategy is
 changes; with `IDENTITY_MODE=http` it reads roles and display names from
 `cmd/identity`.
 
+## Tenancy
+
+Every category, receipt, payment, and export query filters on `org_id`. The
+Postgres store resolves the organization from the request context with
+`tenancy.MustOrg(ctx)` at the store boundary; handlers never pass it, and no
+query relies on row-level security alone. Inserts write the resolved
+organization, including the initial payment and the development seed, which
+uses the configured default organization. An id owned by another organization
+reads as missing, so cross-organization get, update, payment, and void calls
+return not found instead of touching that row. The current unique index on the
+payment `idempotency_key` is database-wide; the ADR-045 contract step makes it
+unique per organization.
+
 ## Money and purchase time
 
 - Currency is Rial (`IRR`); user entry is in Toman.

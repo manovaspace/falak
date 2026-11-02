@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
@@ -107,20 +108,23 @@ func seedDemoReceipts(ctx context.Context, db *sql.DB, subjects SubjectWriter) e
 			return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
 		}
 	}
+	// cmd/seed resolves the configured DEFAULT_ORG_ID and puts it in ctx, so the
+	// demo rows belong to the configured default organization.
+	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, item := range demoReceipts {
-		if err := seedDemoReceipt(ctx, tx, item); err != nil {
+		if err := seedDemoReceipt(ctx, tx, orgID, item); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) error {
+func seedDemoReceipt(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, item demoReceiptCase) error {
 	receiptID := demoSeedID("receipt", item.key)
 	// Use the API's conversion so a fractional Rial fails the seed instead of
 	// being rounded or mis-scaled.
@@ -128,12 +132,12 @@ func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) erro
 	if err != nil {
 		return fmt.Errorf("receipt %s amount: %w", item.key, err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
-		VALUES($1,$2,(SELECT id FROM receipts.receipt_categories WHERE slug=$3),'IRR','toman',$4,$5,
-			((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int + time '10:00') AT TIME ZONE 'Asia/Tehran',
-			$7,(now() AT TIME ZONE 'Asia/Tehran')::date + $8::int)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject,due_on)
+		VALUES($1,$2,$3,(SELECT id FROM receipts.receipt_categories WHERE slug=$4 AND org_id=$2),'IRR','toman',$5,$6,
+			((now() AT TIME ZONE 'Asia/Tehran')::date - $7::int + time '10:00') AT TIME ZONE 'Asia/Tehran',
+			$8,(now() AT TIME ZONE 'Asia/Tehran')::date + $9::int)
 		ON CONFLICT (id) DO NOTHING`,
-		receiptID, item.title, item.category, item.total, totalMinor, item.purchaseDay, demoSeedSubject, item.dueOffset); err != nil {
+		receiptID, orgID, item.title, item.category, item.total, totalMinor, item.purchaseDay, demoSeedSubject, item.dueOffset); err != nil {
 		return fmt.Errorf("receipt %s: %w", item.key, err)
 	}
 	for _, payment := range item.payments {
@@ -141,12 +145,12 @@ func seedDemoReceipt(ctx context.Context, tx *sql.Tx, item demoReceiptCase) erro
 		if err != nil {
 			return fmt.Errorf("receipt %s payment %s amount: %w", item.key, payment.key, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
-			VALUES($1,$2,$3,$4,
-				((now() AT TIME ZONE 'Asia/Tehran')::date - $5::int + time '12:00') AT TIME ZONE 'Asia/Tehran',
-				$6,$7)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject)
+			VALUES($1,$2,$3,$4,$5,
+				((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int + time '12:00') AT TIME ZONE 'Asia/Tehran',
+				$7,$8)
 			ON CONFLICT (id) DO NOTHING`,
-			demoSeedID("payment", item.key, payment.key), receiptID, payment.amount, paymentMinor,
+			demoSeedID("payment", item.key, payment.key), orgID, receiptID, payment.amount, paymentMinor,
 			payment.dayOffset, payment.method, demoSeedSubject); err != nil {
 			return fmt.Errorf("receipt %s payment %s: %w", item.key, payment.key, err)
 		}

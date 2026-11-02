@@ -14,12 +14,13 @@ import (
 )
 
 const insertInitialPayment = `-- name: InsertInitialPayment :exec
-INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,NULL)
+INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL)
 `
 
 type InsertInitialPaymentParams struct {
 	ID                uuid.UUID
+	OrgID             uuid.NullUUID
 	ReceiptID         uuid.UUID
 	EnteredAmount     string
 	AmountMinorUnits  string
@@ -31,6 +32,7 @@ type InsertInitialPaymentParams struct {
 func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPaymentParams) error {
 	_, err := q.db.ExecContext(ctx, insertInitialPayment,
 		arg.ID,
+		arg.OrgID,
 		arg.ReceiptID,
 		arg.EnteredAmount,
 		arg.AmountMinorUnits,
@@ -42,12 +44,13 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 }
 
 const insertReceipt = `-- name: InsertReceipt :exec
-INSERT INTO receipts.receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
-VALUES($1,$2,$3,'IRR','toman',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 `
 
 type InsertReceiptParams struct {
 	ID               uuid.UUID
+	OrgID            uuid.NullUUID
 	Title            sql.NullString
 	CategoryID       uuid.UUID
 	EnteredAmount    string
@@ -67,6 +70,7 @@ type InsertReceiptParams struct {
 func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) error {
 	_, err := q.db.ExecContext(ctx, insertReceipt,
 		arg.ID,
+		arg.OrgID,
 		arg.Title,
 		arg.CategoryID,
 		arg.EnteredAmount,
@@ -86,7 +90,8 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 }
 
 const listReceiptCategories = `-- name: ListReceiptCategories :many
-SELECT id,slug,name_fa,name_en,sort_order FROM receipts.receipt_categories WHERE is_active=true ORDER BY sort_order,slug
+
+SELECT id,slug,name_fa,name_en,sort_order FROM receipts.receipt_categories WHERE org_id=$1 AND is_active=true ORDER BY sort_order,slug
 `
 
 type ListReceiptCategoriesRow struct {
@@ -97,8 +102,10 @@ type ListReceiptCategoriesRow struct {
 	SortOrder int32
 }
 
-func (q *Queries) ListReceiptCategories(ctx context.Context) ([]ListReceiptCategoriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listReceiptCategories)
+// Every query is scoped by org_id. The store takes the organization from the
+// request context; handlers never pass it by hand.
+func (q *Queries) ListReceiptCategories(ctx context.Context, orgID uuid.NullUUID) ([]ListReceiptCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReceiptCategories, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -127,27 +134,37 @@ func (q *Queries) ListReceiptCategories(ctx context.Context) ([]ListReceiptCateg
 }
 
 const receiptCategoryActive = `-- name: ReceiptCategoryActive :one
-SELECT is_active FROM receipts.receipt_categories WHERE id=$1
+SELECT is_active FROM receipts.receipt_categories WHERE org_id=$1 AND id=$2
 `
 
-func (q *Queries) ReceiptCategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRowContext(ctx, receiptCategoryActive, id)
+type ReceiptCategoryActiveParams struct {
+	OrgID uuid.NullUUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) ReceiptCategoryActive(ctx context.Context, arg ReceiptCategoryActiveParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, receiptCategoryActive, arg.OrgID, arg.ID)
 	var is_active bool
 	err := row.Scan(&is_active)
 	return is_active, err
 }
 
 const receiptCategoryNames = `-- name: ReceiptCategoryNames :one
-SELECT name_fa,name_en FROM receipts.receipt_categories WHERE id=$1
+SELECT name_fa,name_en FROM receipts.receipt_categories WHERE org_id=$1 AND id=$2
 `
+
+type ReceiptCategoryNamesParams struct {
+	OrgID uuid.NullUUID
+	ID    uuid.UUID
+}
 
 type ReceiptCategoryNamesRow struct {
 	NameFa string
 	NameEn string
 }
 
-func (q *Queries) ReceiptCategoryNames(ctx context.Context, id uuid.UUID) (ReceiptCategoryNamesRow, error) {
-	row := q.db.QueryRowContext(ctx, receiptCategoryNames, id)
+func (q *Queries) ReceiptCategoryNames(ctx context.Context, arg ReceiptCategoryNamesParams) (ReceiptCategoryNamesRow, error) {
+	row := q.db.QueryRowContext(ctx, receiptCategoryNames, arg.OrgID, arg.ID)
 	var i ReceiptCategoryNamesRow
 	err := row.Scan(&i.NameFa, &i.NameEn)
 	return i, err

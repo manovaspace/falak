@@ -10,7 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
 )
 
@@ -80,11 +82,19 @@ func TestReceiptsSchemaAdoptionAndRollback(t *testing.T) {
 	assertConstraintSchema(t, db, "receipt_payments_receipt_id_fkey", "receipts")
 	assertTriggerOn(t, db, "receipt_payments", "receipt_payments_append_only")
 
+	// The store is organization-scoped, so apply the org_id expand migrations
+	// before reading through it. The fixture rows above are backfilled with the
+	// default organization by 00019.
+	if err := goose.UpTo(db, ".", 20); err != nil {
+		t.Fatalf("apply org_id migrations: %v", err)
+	}
+
 	// The store reads through the qualified names without a search_path. A
 	// static identity port keeps this receipts-schema test independent of the
 	// identity schema move; that adoption is covered by its own test.
 	store := receipts.NewPostgresStore(db, schemaActorNames{})
-	got, _, err := store.Receipt(ctx, receiptID)
+	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+	got, _, err := store.Receipt(storeCtx, receiptID)
 	if err != nil {
 		t.Fatalf("store read after Up: %v", err)
 	}
