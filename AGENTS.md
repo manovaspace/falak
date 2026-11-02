@@ -163,7 +163,7 @@ fryto-ops/
   - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
-- Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `go run ./cmd/migrate`; the server does not create schema or fall back to memory.
+- Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; People localStorage is a staged migration boundary, not authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).

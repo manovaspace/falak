@@ -123,7 +123,11 @@ restart or re-enable them.
 - Provision the dedicated `fryto_ops` development database on the shared
   PostgreSQL cluster and set `DATABASE_URL` in the demo env file. The `migrate`
   service applies the schema before the API starts; the API refuses to start on
-  an unmigrated schema. To run it by hand:
+  an unmigrated schema. The `migrate` service also receives the non-secret
+  `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f` from
+  `deploy/demo/docker-compose.yml`, the Fryto organization id that migration
+  `00019` uses to backfill existing rows; it is not stored in the host env file.
+  To run it by hand:
   `docker compose --project-directory /srv/demo/fryto-ops run --rm migrate`.
   Bootstrap the first Admin with
   `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from

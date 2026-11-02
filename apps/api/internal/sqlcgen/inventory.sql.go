@@ -218,9 +218,20 @@ const getReason = `-- name: GetReason :one
 SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at FROM inventory.reasons WHERE id=$1
 `
 
-func (q *Queries) GetReason(ctx context.Context, id uuid.UUID) (InventoryReason, error) {
+type GetReasonRow struct {
+	ID        uuid.UUID
+	Slug      sql.NullString
+	NameFa    string
+	NameEn    string
+	Type      string
+	IsOther   bool
+	IsActive  bool
+	CreatedAt time.Time
+}
+
+func (q *Queries) GetReason(ctx context.Context, id uuid.UUID) (GetReasonRow, error) {
 	row := q.db.QueryRowContext(ctx, getReason, id)
-	var i InventoryReason
+	var i GetReasonRow
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,

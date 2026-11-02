@@ -65,12 +65,42 @@ func testDatabaseName(rawURL string) (string, error) {
 	return name, nil
 }
 
+// defaultTestOrgID is the organization migration 00019 backfills in tests that
+// do not care which organization owns the fixture rows.
+const defaultTestOrgID = "461c9ad2-afef-4f6c-810c-0a828a51c23f"
+
 // OpenPostgres creates a fresh database for one test and returns its
 // connection. A receipts schema is database-wide, so schema-only isolation can
 // no longer keep tests apart; a disposable database per test keeps every test
 // isolated while leaving the release-tier variables unchanged. The database is
-// dropped on cleanup.
+// dropped on cleanup. It sets fryto.default_org_id so migration 00019 can
+// backfill; use OpenPostgresWithoutDefaultOrgID to prove the missing setting
+// fails.
 func OpenPostgres(t testing.TB) *sql.DB {
+	t.Helper()
+	return openPostgres(t, map[string]string{
+		"fryto.default_org_id": defaultTestOrgID,
+	})
+}
+
+// OpenPostgresWithoutDefaultOrgID is OpenPostgres without the migration-time
+// organization setting.
+func OpenPostgresWithoutDefaultOrgID(t testing.TB) *sql.DB {
+	t.Helper()
+	return openPostgres(t, nil)
+}
+
+// OpenPostgresWithRuntimeParams creates a fresh database with the given
+// PostgreSQL runtime parameters set on every connection. A migration-time
+// setting such as fryto.default_org_id must travel in the connection string
+// because a session-level SET is lost when goose discards a connection that
+// carried an explicit BEGIN/COMMIT from a NO TRANSACTION migration.
+func OpenPostgresWithRuntimeParams(t testing.TB, runtimeParams map[string]string) *sql.DB {
+	t.Helper()
+	return openPostgres(t, runtimeParams)
+}
+
+func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	t.Helper()
 	config := resolveTestDatabase(
 		os.Getenv("FRYTO_TEST_DATABASE_URL"),
@@ -127,6 +157,9 @@ func OpenPostgres(t testing.TB) *sql.DB {
 	// still use unqualified names for their fixtures; production code always
 	// qualifies.
 	query.Set("search_path", "public,receipts,identity,inventory")
+	for key, value := range runtimeParams {
+		query.Set(key, value)
+	}
 	parsedURL.RawQuery = query.Encode()
 	// The default table is per database now; clear any name a previous test set.
 	goose.SetTableName("goose_db_version")
