@@ -6,6 +6,7 @@ sql:
       - "internal/modules/identity/queries"
       - "internal/modules/receipts/queries"
       - "internal/modules/inventory/queries"
+      - "internal/modules/entitlements/queries"
     gen:
       go:
         package: "sqlcgen"

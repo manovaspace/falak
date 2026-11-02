@@ -2,6 +2,7 @@ package identity
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,11 +21,19 @@ import (
 
 const refreshCookie = "fryto_refresh"
 
+// ModuleLister returns the module names enabled for the active organization.
+// The entitlement module supplies it so identity never reads another module's
+// tables.
+type ModuleLister func(ctx context.Context, orgID uuid.UUID) ([]string, error)
+
 type AuthHandler struct {
 	GatewayURL    string
 	Client        *http.Client
 	CookieSecure  bool
 	Authenticator Authenticator
+	// Modules lists the enabled modules for the session response. A nil
+	// lister keeps older tests working and returns an empty list.
+	Modules ModuleLister
 }
 
 type tokenResponse struct {
@@ -87,7 +96,14 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 	for i, role := range principal.Roles {
 		roleStrings[i] = string(role)
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings})
+	modules := make([]string, 0)
+	if h.Modules != nil {
+		modules, err = h.Modules(c.Context(), principal.OrgID)
+		if err != nil {
+			return fiber.NewError(500, "unable to load modules")
+		}
+	}
+	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules})
 }
 
 // normalizeDisplayName trims the name and collapses runs of whitespace.

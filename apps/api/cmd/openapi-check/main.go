@@ -45,9 +45,9 @@ func check(path string) error {
 	app := fiber.New()
 	httpapi.Register(app, httpapi.RouteDependencies{})
 	actual := make(map[string]bool)
-	for _, route := range app.GetRoutes() {
-		// Fiber exposes group middleware as wildcard method routes; these are
-		// prefixes, not callable endpoints in the public contract.
+	for _, route := range app.GetRoutes(true) {
+		// GetRoutes(true) filters Fiber Use middleware. The path check stays
+		// for the group middleware older Fiber versions exposed here.
 		if route.Path == "/api/v1/admin" || route.Method == fiber.MethodHead || route.Method == fiber.MethodOptions {
 			continue
 		}

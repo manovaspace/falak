@@ -32,7 +32,10 @@ access control.
 - `/auth/session` records each verified subject in
   `identity.fryto_access_subjects` under the request's organization, including
   users who have not been assigned a Fryto role. Admins can find pending
-  accounts in Settings and assign their role there.
+  accounts in Settings and assign their role there. The response also includes
+  `modules`, the enabled entitlement names for the active organization
+  (`inventory`, `finance`), supplied through a `ModuleLister` so identity does
+  not import the entitlements module.
 - Every access-subject and role query is filtered by `org_id`, and every insert
   writes it. The store reads the organization with `tenancy.MustOrg(ctx)`;
   transactions open through `database.BeginTx`. A subject or role in another

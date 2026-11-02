@@ -6,6 +6,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/pressly/goose/v3"
 )
 
 // TestAuthorizationRoleAssignmentCopy proves the expand migration copies the
@@ -33,11 +34,20 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		t.Fatalf("insert unowned legacy assignment: %v", err)
 	}
 
-	// Roll back the scope index and then the authorization expand step so the
-	// Up section copies the legacy rows again.
-	for range 2 {
+	// Roll back every migration after the authorization expand step (the
+	// location-scope index and entitlements), then the expand step itself, so
+	// the Up section copies the legacy rows again. A loop keeps the test
+	// correct when a later migration is added.
+	for {
+		var current int64
+		if err := db.QueryRow(`SELECT COALESCE(MAX(version_id), 0) FROM ` + goose.TableName() + ` WHERE is_applied = TRUE`).Scan(&current); err != nil {
+			t.Fatal(err)
+		}
+		if current < 21 {
+			break
+		}
 		if err := migrations.Down(db); err != nil {
-			t.Fatalf("roll back the authorization migrations: %v", err)
+			t.Fatalf("roll back migration %d: %v", current, err)
 		}
 	}
 	if err := migrations.Up(db); err != nil {

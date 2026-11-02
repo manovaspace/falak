@@ -245,7 +245,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-scopes-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+2. Roll back twice so both `00023` (entitlements) and `00022` (the scope index) are removed: `go -C apps/api run ./cmd/migrate down` twice.
 3. Deploy the previous image. It does not read the scope index.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
@@ -253,7 +253,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-roles-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back twice so both `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` twice.
+2. Roll back three times so `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` three times.
 3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
    only, and the copy did not change that table.
 4. If the down step or the previous image fails, restore the dump:
@@ -261,6 +261,50 @@ without a transaction; Down drops it concurrently. It changes no rows.
 
 The down step drops only the three tables added by this migration. The legacy
 assignments remain in `identity.fryto_user_roles`.
+
+## 00023 entitlements
+
+`00023_entitlements.sql` implements ADR-045 D8. It creates schema `entitlements`
+and one table:
+
+| Table | Purpose |
+| --- | --- |
+| `entitlements.org_modules` | One row per `(org_id, module)` with `enabled`, an optional `valid_until` and `updated_at` |
+
+The table is tenant-owned: `org_id` is part of the primary key and every query
+filters by it. The module names are `inventory` and `finance`; receipts are the
+first finance feature. The migration enables both modules for every
+organization that already owns identity data, plus the organization in
+`fryto.default_org_id`, and leaves an operator's existing choice alone on a
+re-run.
+
+`cmd/entitlements` is the operator switch and is deliberately not an HTTP route:
+
+```bash
+cd apps/api
+go run ./cmd/entitlements enable  --org <uuid> --module inventory
+go run ./cmd/entitlements disable --org <uuid> --module finance
+go run ./cmd/entitlements list    [--org <uuid>] [--module inventory|finance]
+```
+
+`enable` is idempotent and clears `valid_until`; an unknown module name fails
+and lists the valid modules. `list` prints one row per `(org, module)`,
+including `valid_until`.
+
+`internal/modules/entitlements` checks the module on every inventory and
+receipts route before the permission check. A disabled or expired module
+answers `403 {"error":"module_not_enabled","module":"…"}`. `/auth/session`
+returns the enabled module names in `modules` so the web app can hide menus.
+
+### Named rollback: `entitlements-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file entitlements-before-00023.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not read the entitlements table.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" entitlements-before-00023.dump`.
+
+The down step drops only the table added by this migration.
 
 ## Earlier migrations
 
