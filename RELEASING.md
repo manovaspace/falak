@@ -1,0 +1,113 @@
+# Releasing fryto-ops
+
+`fryto-ops` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
+the shared workspace packages under `packages/`. It publishes no package and no image. The
+repository ships a `Dockerfile` and a `docker-compose.yml`, but **no workflow builds or publishes an
+image and no workflow deploys**, so a release ends at the git tag and its GitHub release notes.
+
+## How a release happens
+
+Write Conventional Commit messages and merge them into `main` through a pull request. On every push
+to `main`, the `release-please` workflow opens or updates one bot release pull request titled
+`chore(main): release X.Y.Z`. That pull request runs the release-tier check. When it is green and
+reviewed, a maintainer merges it, and the same workflow creates the `vX.Y.Z` tag and the GitHub
+release with the generated notes. Nobody bumps a version or pushes a tag by hand.
+
+The release pull request bumps the `version` field in the root `package.json`. The root
+`package.json` and `CHANGELOG.md` are the version authority; `.release-please-manifest.json` records
+the last released version and starts at `0.1.0`, the current `version` in `package.json`.
+
+The release branch (`release-please--branches--main`) exists only while the pull request is open.
+There is no long-lived release branch and no demo branch (ADR-044 D2).
+
+## Conventional Commit types and what bumps
+
+| Commit | Bump |
+| --- | --- |
+| `feat:` / `feature:` | MINOR |
+| `fix:`, `perf:`, `refactor:`, `revert:` | PATCH |
+| `!` after the type or scope (`feat!:`, `fix(api)!:`), or a `BREAKING CHANGE:` footer | MAJOR |
+| `chore:`, `docs:`, `ci:`, `test:`, `style:`, `build:` | none |
+| any type not listed above | none |
+
+Until the repository reaches 1.0.0, `bump-minor-pre-major` makes a breaking change bump MINOR
+instead of MAJOR, so the bot never proposes 1.0.0 on its own; `bump-patch-for-minor-pre-major` is off,
+so a `feat:` still bumps MINOR.
+
+`refactor:` bumps a patch because `release-please-config.json` lists it as a visible changelog
+section; the release-please defaults would hide it and release nothing. A release pull request
+appears only when at least one merged commit has a visible section, so a docs-only or CI-only change
+does not create one. Squash titles are the commit subject on `main`, so the pull request title must
+also be a Conventional Commit.
+
+## How to read the release pull request
+
+- **Title** — `chore(main): release X.Y.Z`.
+- **Branch** — `release-please--branches--main`.
+- **Label** — `autorelease: pending` until the release is tagged.
+- **Files** — only the `version` field in the root `package.json`, `CHANGELOG.md` (created on the
+  first release, a new version section after that) and `.release-please-manifest.json` (the new
+  version). Any other changed file means the release pull request is wrong. Workspace packages under
+  `apps/` and `packages/` keep their own versions; the bot does not bump them.
+- **Body** — the commits and the notes for the proposed version. It updates as new commits land on
+  `main`, and the proposed version grows with them.
+
+Never edit the release pull request by hand except to resolve a genuine conflict in `CHANGELOG.md`.
+Land the conflicting change on `main` and let the bot rebuild the pull request.
+
+## The heavy check on the release pull request
+
+`.github/workflows/release-check.yml` triggers when the pull request head branch starts with
+`release-please--` (the `changeset-release/main` alternative is for Changesets repositories). It
+calls `manovaspace/ci/.github/workflows/release-check.yml@v1` with `working-directory: apps/api`, the
+release tier: a GitHub-hosted runner starts PostgreSQL and Redis service containers plus NATS, and
+the Go tests run against them. A skipped test fails the job unless the skip is listed in
+`.github/allowed-skips.txt`. This is the only place the database tests run.
+
+The same pull request also runs `.github/workflows/ci.yml`: the TypeScript gate (`lint`, `typecheck`,
+`selfcheck`, `test`, `build`) and the Go gate for `apps/api`, including squawk migration linting.
+
+Do not merge while these checks are red or pending. `o pr merge` refuses in both cases (ADR-037).
+
+## What merging does
+
+The merge push runs `release-please` again. It creates the tag `vX.Y.Z` on `main` and publishes a
+GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the pull request
+`autorelease: tagged`.
+
+Merging the release pull request publishes no image and deploys nothing: there is no image or deploy
+workflow in this repository, and no workflow runs on `v*` tags. The hosted Fryto Ops environment is
+updated by hand on Manova's shared VPS, as `DEPLOYMENT.md` describes — a production build followed by
+a restart of the `fryto-ops-api.service` and `fryto-ops-web.service` systemd units, with Caddy routing
+owned by `manova-infra`. A release does not trigger that rebuild or restart.
+
+## Rollback
+
+Do not move or force-push a published tag. If a release is wrong, revert the change through a
+`fix:` or `revert:` pull request and let the bot publish the next patch.
+
+Nothing in this repository deploys, so a bad deployment is rolled back outside it by rebuilding and
+restarting the previous known-good commit on the host. Do not rewrite the tag.
+
+If a tag should never have existed and no consumer could have fetched it, the owner may delete the
+GitHub release and the tag, then revert the release commit on `main` through a pull request. Deleting
+a tag is destructive and needs the owner.
+
+## Who approves
+
+The bot never merges its own pull request. A maintainer reviews the release pull request and merges
+it with `o pr merge`, which refuses while checks fail or are pending (ADR-037). Where the public
+`main-protection` ruleset is installed it requires the CI check but no approval count, so the human
+review is a convention, not a server-side gate.
+
+## Secrets used
+
+Names only — never put a value in this file.
+
+| Secret | Used by | Purpose |
+| --- | --- | --- |
+| `RELEASE_TOKEN` | `release-please` workflow | Personal access token so the release pull request triggers its own checks |
+| `GH_READ_TOKEN` | release check (inherited secrets) | Read access to private `github.com/manovaspace` Go modules |
+
+If `RELEASE_TOKEN` is empty, the `release-please` workflow prints `RELEASE_TOKEN not set, skipping`
+and succeeds without opening a release pull request.
