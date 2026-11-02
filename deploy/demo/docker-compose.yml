@@ -65,6 +65,10 @@ services:
     image: alpine:3.24
     command: ["/app/api/migrate", "up"]
     restart: "no"
+    environment:
+      # Migration 00019 backfills existing rows with Fryto's organization id.
+      # Non-secret; the same id is documented in apps/api/docs/migrations.md.
+      DEFAULT_ORG_ID: "461c9ad2-afef-4f6c-810c-0a828a51c23f"
     mem_limit: 128m
     pids_limit: 64
     extra_hosts:

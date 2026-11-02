@@ -12,6 +12,8 @@ services:
     environment:
       PORT: "16000"
       DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
+      # Used by the one-off /usr/local/bin/fryto-migrate command while 00019 is pending.
+      DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}

@@ -27,7 +27,8 @@ The web app proxies `/api/v1` to `API_INTERNAL_URL` (default `http://localhost:1
 Start the Go API separately with values from `apps/api/.env.example`:
 
 ```bash
-go -C apps/api run ./cmd/migrate
+# DEFAULT_ORG_ID is the Fryto organization id used by the 00019 backfill.
+DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go -C apps/api run ./cmd/migrate
 go -C apps/api run ./cmd/all   # or the historical alias ./cmd/server
 ```
 

@@ -35,7 +35,9 @@ each other's tables.
    public-key directory into both Orbit Auth and the gateway; Fryto reads the gateway's
    `ORBIT_JWKS_URL`. Keep the private PEM in Orbit Auth's ignored `secrets/`
    directory; it is never copied to verifiers.
-3. From `apps/api`, apply schema with `go run ./cmd/migrate`.
+3. From `apps/api`, apply schema with
+   `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate`
+   (the Fryto organization id used by the 00019 backfill).
 4. Optionally add inventory sample records with `go run ./cmd/seed`. See
    [dev-data.md](dev-data.md) for what the seed adds and what it leaves out.
 5. Bootstrap the first Fryto administrator after the Orbit account exists: `go run ./cmd/assign-role -subject <orbit-subject> -role admin`.

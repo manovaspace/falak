@@ -6,14 +6,31 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 )
 
 func Open(ctx context.Context, url string) (*sql.DB, error) {
-	db, err := sql.Open("pgx", url)
+	return OpenWithRuntimeParams(ctx, url, nil)
+}
+
+// OpenWithRuntimeParams opens the pool with PostgreSQL runtime parameters set
+// on every connection. A migration-time setting such as
+// fryto.default_org_id must travel in the connection string, because a
+// session-level SET is lost when goose discards a connection that carried an
+// explicit BEGIN/COMMIT from a NO TRANSACTION migration.
+func OpenWithRuntimeParams(ctx context.Context, url string, runtimeParams map[string]string) (*sql.DB, error) {
+	config, err := pgx.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("open PostgreSQL: %w", err)
+		return nil, fmt.Errorf("parse PostgreSQL connection: %w", err)
 	}
+	if config.RuntimeParams == nil {
+		config.RuntimeParams = make(map[string]string, len(runtimeParams))
+	}
+	for key, value := range runtimeParams {
+		config.RuntimeParams[key] = value
+	}
+	db := stdlib.OpenDB(*config)
 	db.SetMaxOpenConns(20)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(30 * time.Minute)

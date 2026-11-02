@@ -146,8 +146,66 @@ tables in-process. `cmd/all` ignores `IDENTITY_MODE` and always uses the
 in-process strategy. The token value lives only in the environment; no value is
 committed.
 
+## Tenancy
+
+Fryto is organization number one in the ADR-045 tenancy model. The Fryto
+organization id is `461c9ad2-afef-4f6c-810c-0a828a51c23f`. Migration `00019`
+backfills existing rows with that value through the migration-time setting
+`fryto.default_org_id`; `cmd/migrate` reads it from `DEFAULT_ORG_ID`.
+
+Every table in the `receipts`, `inventory` and `identity` schemas is
+tenant-owned unless the table is global reference data that is identical for
+every customer and is never edited by one:
+
+| Schema | Table | Ownership | Reason |
+| --- | --- | --- | --- |
+| `receipts` | `receipt_categories` | tenant-owned | Categories are product data and may diverge per organization. |
+| `receipts` | `currencies` | global reference | ISO currency list; identical for every customer and not edited by one. |
+| `receipts` | `currency_denominations` | global reference | Denominations are tied to the global currency list. |
+| `receipts` | `exchange_rates` | tenant-owned | Effective-dated rate rows; default tenant-owned until a shared rate source is decided. |
+| `receipts` | `receipts` | tenant-owned | Purchase records belong to one organization. |
+| `receipts` | `receipt_payments` | tenant-owned | Payments belong to a receipt. |
+| `inventory` | `categories` | tenant-owned | Catalog rows belong to one organization. |
+| `inventory` | `locations` | tenant-owned | Physical locations belong to one organization. |
+| `inventory` | `items` | tenant-owned | Catalog rows belong to one organization. |
+| `inventory` | `item_location_settings` | tenant-owned | Thresholds belong to an item and location. |
+| `inventory` | `inventory_movement_batches` | tenant-owned | Movement requests belong to one organization. |
+| `inventory` | `stock_movements` | tenant-owned | The movement ledger belongs to one organization. |
+| `inventory` | `reasons` | tenant-owned | Waste and consume reasons are product data that an organization may customize. |
+| `identity` | `fryto_access_subjects` | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. |
+| `identity` | `fryto_user_roles` | tenant-owned | Role assignments are per organization. |
+
+### 00019 org_id expand
+
+`00019_org_id_expand.sql` adds a nullable `org_id uuid` to every tenant-owned
+table and backfills existing rows from
+`current_setting('fryto.default_org_id')::uuid`. The column stays nullable and
+no unique key changes in this release, so the previous binary keeps working
+(ADR-042 D4). `DEFAULT_ORG_ID` is required only while `00019` is pending;
+`cmd/migrate` refuses to run without it and names the variable in the error. The
+value is the Fryto organization id above for this environment.
+
+### 00020 org_id indexes
+
+`00020_org_id_indexes.sql` adds `(org_id)` indexes to `inventory.stock_movements`,
+`receipts.receipts` and `receipts.receipt_payments`. `CREATE INDEX
+CONCURRENTLY` cannot run inside a transaction, so the migration declares
+`-- +goose NO TRANSACTION`. Down drops the indexes concurrently.
+
+### Named rollback: `org-id-expand-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file org-id-before-00019.dump "$DATABASE_URL"`.
+2. Roll back `00020`: `go -C apps/api run ./cmd/migrate down`.
+3. Roll back `00019`: `go -C apps/api run ./cmd/migrate down`.
+4. Deploy the previous image. It does not read `org_id`.
+5. If either down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" org-id-before-00019.dump`.
+
+Both down steps only drop what the expand step added. Rows are unchanged, and
+the dump is the recovery point if anything else goes wrong.
+
 ## Earlier migrations
 
-Revisions 00001 to 00017 are unchanged. New schema changes add a file; they
+Revisions 00001 to 00018 are unchanged. New schema changes add a file; they
 never edit an applied migration. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.

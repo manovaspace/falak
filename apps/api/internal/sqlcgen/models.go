@@ -3,21 +3,3 @@
 //   sqlc v1.31.1
 
 package sqlcgen
-
-import (
-	"database/sql"
-	"time"
-
-	"github.com/google/uuid"
-)
-
-type InventoryReason struct {
-	ID        uuid.UUID
-	Slug      sql.NullString
-	NameFa    string
-	NameEn    string
-	Type      string
-	IsOther   bool
-	IsActive  bool
-	CreatedAt time.Time
-}
