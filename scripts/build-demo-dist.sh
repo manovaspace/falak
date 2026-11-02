@@ -6,6 +6,7 @@
 #   dist/api/migrate     static Go migration binary
 #   dist/web/server.js   Next.js standalone server
 #   dist/web/.next/...   standalone build + copied static assets
+#   dist/web/.next/cache empty tmpfs mountpoint (see deploy/demo docker-compose)
 #   dist/web/public/...  copied public assets
 #   dist/web/node_modules traced standalone dependencies
 #
@@ -84,6 +85,19 @@ mkdir -p -- "$dist/web/.next"
 cp -a -- "$web/.next/static" "$dist/web/.next/static"
 cp -a -- "$web/public" "$dist/web/public"
 
+# Compose mounts tmpfs paths under /app inside the read-only bind, and the
+# container runtime must create them in the image layer it cannot write. They
+# have to exist in the artifact already, otherwise `docker create` fails with
+# "mkdirat ...: read-only file system". This list must cover every /app/*
+# tmpfs entry in deploy/demo/docker-compose.yml, for every service (today only
+# web mounts one: /app/web/.next/cache).
+app_tmpfs=(
+  "web/.next/cache"
+)
+for mountpoint in "${app_tmpfs[@]}"; do
+  mkdir -p -- "$dist/$mountpoint"
+done
+
 # The tarball must not carry environment files or secrets into /srv/demo.
 while IFS= read -r -d '' env_file; do
   rm -f -- "$env_file"
@@ -91,6 +105,13 @@ done < <(find "$dist" \( -name ".env" -o -name ".env.*" \) -print0)
 
 # The container runs as uid 1000 and the gate extracts with --no-same-owner.
 chmod -R a+rX "$dist"
+
+# Fail here rather than at container create on the host if an /app tmpfs
+# mountpoint did not make it into the artifact.
+for mountpoint in "${app_tmpfs[@]}"; do
+  [[ -d "$dist/$mountpoint" ]] ||
+    fail "tmpfs mountpoint /app/$mountpoint is missing from dist"
+done
 
 size="$(du -sb -- "$dist" | cut -f1)"
 if ((size > limit)); then
