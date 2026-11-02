@@ -86,6 +86,14 @@ type RoleReader interface {
 	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
 }
 
+// ProvisioningChecker reports whether the active organization has been
+// provisioned by the product. The authenticator runs it after tenancy.RequireOrg
+// and before any role or permission check, so an unprovisioned organization
+// answers 403 org_not_provisioned (ADR-045 D11).
+type ProvisioningChecker interface {
+	Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error)
+}
+
 type Repository struct {
 	Store AccessStore
 	Roles RoleReader
@@ -118,6 +126,9 @@ type Authenticator struct {
 	// RequireOrgClaim disables the fallback and makes a missing org claim a
 	// 403 org_required. Set it from TENANCY_FALLBACK=off.
 	RequireOrgClaim bool
+	// Provisioning gates an organization that Orbit Auth created but Fryto has
+	// not seeded yet. nil is permissive and exists for route contract tests.
+	Provisioning ProvisioningChecker
 }
 
 func (a Authenticator) tenancyOptions() []tenancy.Option {
@@ -182,9 +193,20 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 		if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
 			return err
 		}
+		orgID := tenancy.MustOrg(c.Context())
+		if a.Provisioning != nil {
+			provisioned, err := a.Provisioning.Provisioned(c.Context(), orgID)
+			if err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError, "unable to check organization provisioning")
+			}
+			if !provisioned {
+				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+					"error": "org_not_provisioned",
+				})
+			}
+		}
 		// Role and assignment reads are cached for this request only.
 		c.SetContext(withAuthorizationCache(c.Context()))
-		orgID := tenancy.MustOrg(c.Context())
 		subject := claims.Subject
 
 		roles, err := a.Repository.roles(c.Context(), subject)

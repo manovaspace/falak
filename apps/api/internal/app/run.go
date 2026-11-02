@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
@@ -148,6 +149,10 @@ func Run(mode Mode) error {
 		checker = authorizer
 		identityModule = identity.NewAuthorizedClient(accessStore, authorizer)
 	}
+	// Provisioning is read from the shared database in every mode. cmd/all and
+	// cmd/identity start the event consumer; the split inventory and receipts
+	// processes only read the row, matching how they read entitlements.
+	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules)
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{
@@ -158,6 +163,32 @@ func Run(mode Mode) error {
 		Evaluator:       evaluator,
 		FallbackOrg:     cfg.DefaultOrgID,
 		RequireOrgClaim: !cfg.TenancyFallback,
+		Provisioning:    provisioningStore,
+	}
+	// The identity data owner consumes the Orbit Auth lifecycle events. The
+	// in-process transport cannot receive events from another service, so the
+	// consumer stays off and provisioning is completed by the migration seed
+	// plus the next process that receives the event.
+	if mode == ModeAll || mode == ModeIdentity {
+		if cfg.BusTransport == "inproc" {
+			orbit.Logger().Info("provisioning events disabled: BUS_TRANSPORT=inproc")
+		} else {
+			bus, err := provisioning.OpenBus(ctx)
+			if err != nil {
+				return errors.New("message bus initialization failed")
+			}
+			consumer := provisioning.NewConsumer(bus, provisioningStore, orbit.Logger())
+			if err := consumer.Start(ctx); err != nil {
+				_ = consumer.Close()
+				return errors.New("provisioning consumer initialization failed")
+			}
+			defer func() {
+				if err := consumer.Close(); err != nil {
+					orbit.Logger().Warn("provisioning consumer shutdown did not complete")
+				}
+			}()
+			orbit.Logger().Info("provisioning consumer subscribed", "transport", cfg.BusTransport)
+		}
 	}
 	// Build the inventory store in every process shape: the identity service
 	// also validates location-scoped role assignments through it, without

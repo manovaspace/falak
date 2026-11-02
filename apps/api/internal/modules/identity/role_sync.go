@@ -25,13 +25,9 @@ var systemRoleNames = map[string]string{
 // assignment. Every write is idempotent, so it is safe to call from
 // cmd/migrate and at process start-up.
 func SyncSystemRoles(ctx context.Context, db *sql.DB, defaultOrgID uuid.UUID) error {
-	catalog, err := NewCatalog()
+	roles, err := validatedSystemRoles()
 	if err != nil {
-		return fmt.Errorf("build authorization catalog: %w", err)
-	}
-	roles := SystemRoles()
-	if err := authorization.ValidateRoles(catalog, roles); err != nil {
-		return fmt.Errorf("validate system roles: %w", err)
+		return err
 	}
 
 	orgs, err := identityOrganizations(ctx, db)
@@ -83,6 +79,30 @@ func uniqueOrganizations(orgs []uuid.UUID) []uuid.UUID {
 	return result
 }
 
+// SyncOrganizationRolesTx writes the four system roles and their permissions for
+// one organization inside the caller's transaction. Event-driven provisioning
+// uses it so the roles, the default entitlements and the provisioning row
+// commit together. It is idempotent and safe to call twice.
+func SyncOrganizationRolesTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) error {
+	roles, err := validatedSystemRoles()
+	if err != nil {
+		return err
+	}
+	return upsertOrganizationRoles(ctx, tx, orgID, roles)
+}
+
+func validatedSystemRoles() ([]authorization.RoleDef, error) {
+	catalog, err := NewCatalog()
+	if err != nil {
+		return nil, fmt.Errorf("build authorization catalog: %w", err)
+	}
+	roles := SystemRoles()
+	if err := authorization.ValidateRoles(catalog, roles); err != nil {
+		return nil, fmt.Errorf("validate system roles: %w", err)
+	}
+	return roles, nil
+}
+
 func syncOrganizationRoles(ctx context.Context, db *sql.DB, orgID uuid.UUID, roles []authorization.RoleDef) error {
 	orgCtx := tenancy.WithOrg(ctx, orgID)
 	tx, err := database.BeginTx(orgCtx, db, nil)
@@ -90,10 +110,17 @@ func syncOrganizationRoles(ctx context.Context, db *sql.DB, orgID uuid.UUID, rol
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := upsertOrganizationRoles(orgCtx, tx, orgID, roles); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func upsertOrganizationRoles(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, roles []authorization.RoleDef) error {
 	queries := sqlcgen.New(tx)
 
 	for _, role := range roles {
-		if err := queries.UpsertAuthorizationRole(orgCtx, sqlcgen.UpsertAuthorizationRoleParams{
+		if err := queries.UpsertAuthorizationRole(ctx, sqlcgen.UpsertAuthorizationRoleParams{
 			OrgID:  orgID,
 			Key:    role.Key,
 			Name:   systemRoleName(role.Key),
@@ -101,14 +128,14 @@ func syncOrganizationRoles(ctx context.Context, db *sql.DB, orgID uuid.UUID, rol
 		}); err != nil {
 			return err
 		}
-		if err := queries.DeleteAuthorizationRolePermissions(orgCtx, sqlcgen.DeleteAuthorizationRolePermissionsParams{
+		if err := queries.DeleteAuthorizationRolePermissions(ctx, sqlcgen.DeleteAuthorizationRolePermissionsParams{
 			OrgID:   orgID,
 			RoleKey: role.Key,
 		}); err != nil {
 			return err
 		}
 		for _, permission := range role.Permissions {
-			if err := queries.InsertAuthorizationRolePermission(orgCtx, sqlcgen.InsertAuthorizationRolePermissionParams{
+			if err := queries.InsertAuthorizationRolePermission(ctx, sqlcgen.InsertAuthorizationRolePermissionParams{
 				OrgID:      orgID,
 				RoleKey:    role.Key,
 				Permission: string(permission),
@@ -117,7 +144,7 @@ func syncOrganizationRoles(ctx context.Context, db *sql.DB, orgID uuid.UUID, rol
 			}
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func systemRoleName(key string) string {

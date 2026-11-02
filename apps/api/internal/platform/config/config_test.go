@@ -185,6 +185,89 @@ func TestLoad_TenancyOverrides(t *testing.T) {
 	}
 }
 
+func TestLoad_BusDefaultsToInproc(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("BUS_TRANSPORT", "")
+	t.Setenv("BUS_NATS_URL", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BusTransport != "inproc" || cfg.BusNATSURL != "" {
+		t.Fatalf("bus config = %q %q, want inproc with no URL", cfg.BusTransport, cfg.BusNATSURL)
+	}
+}
+
+func TestLoad_NATSRequiresURL(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("BUS_TRANSPORT", "nats")
+	t.Setenv("BUS_NATS_URL", "")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "BUS_NATS_URL is required") {
+		t.Fatalf("error = %v, want a missing BUS_NATS_URL error", err)
+	}
+
+	t.Setenv("BUS_NATS_URL", "nats://localhost:10422")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BusTransport != "nats" || cfg.BusNATSURL != "nats://localhost:10422" {
+		t.Fatalf("bus config = %q %q", cfg.BusTransport, cfg.BusNATSURL)
+	}
+}
+
+func TestLoad_BusRejectsUnknownTransport(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("BUS_TRANSPORT", "carrier-pigeon")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "BUS_TRANSPORT must be inproc or nats") {
+		t.Fatalf("error = %v, want a BUS_TRANSPORT validation error", err)
+	}
+}
+
+func TestLoad_DefaultModulesDefaultsToInventoryAndFinance(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_MODULES", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.DefaultModules) != 2 || cfg.DefaultModules[0] != "inventory" || cfg.DefaultModules[1] != "finance" {
+		t.Fatalf("DefaultModules = %v, want [inventory finance]", cfg.DefaultModules)
+	}
+}
+
+func TestLoad_DefaultModulesRejectsUnknownName(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_MODULES", "inventory,reports")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "unknown module") {
+		t.Fatalf("error = %v, want an unknown module error", err)
+	}
+}
+
+func TestLoad_DefaultModulesDeduplicates(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_MODULES", " inventory , finance ,inventory ")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.DefaultModules) != 2 {
+		t.Fatalf("DefaultModules = %v, want two distinct modules", cfg.DefaultModules)
+	}
+}
+
 func TestLoad_TenancyRejectsInvalidValues(t *testing.T) {
 	setRequiredEnvs(t)
 	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))

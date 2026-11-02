@@ -16,6 +16,11 @@ services:
       # and as the tenancy fallback until Orbit Auth issues the org claim.
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
+      # Organization provisioning events. The default in-process transport
+      # disables the consumer; nats delivers auth.org.created and memberships.
+      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
+      BUS_NATS_URL: ${BUS_NATS_URL:-}
+      DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
@@ -52,6 +57,11 @@ services:
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
+      # The identity process owns identity data, so it consumes the lifecycle
+      # events when a real transport is configured.
+      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
+      BUS_NATS_URL: ${BUS_NATS_URL:-}
+      DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
   # Optional receipts-only process. It is not started by default: enable it with
   # `docker compose --profile split up`. In the split profile receipts resolves
   # roles and display names from the identity service over its internal API.

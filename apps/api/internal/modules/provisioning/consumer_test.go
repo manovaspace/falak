@@ -1,0 +1,244 @@
+package provisioning
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	messagebus "github.com/manovaspace/orbit-message-bus"
+)
+
+type fakeEventStore struct {
+	provisioned  []uuid.UUID
+	removals     []removalCall
+	provisionErr error
+	removeErr    error
+}
+
+type removalCall struct {
+	orgID   uuid.UUID
+	subject string
+}
+
+func (f *fakeEventStore) ProvisionOrg(_ context.Context, orgID uuid.UUID) error {
+	if f.provisionErr != nil {
+		return f.provisionErr
+	}
+	f.provisioned = append(f.provisioned, orgID)
+	return nil
+}
+
+func (f *fakeEventStore) RemoveSubjectAssignments(_ context.Context, orgID uuid.UUID, subject string) (Removal, error) {
+	if f.removeErr != nil {
+		return Removal{}, f.removeErr
+	}
+	f.removals = append(f.removals, removalCall{orgID: orgID, subject: subject})
+	return Removal{Scoped: 1, Legacy: 1}, nil
+}
+
+func testLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func testEnvelope(t *testing.T, subject string, payload any) messagebus.Envelope {
+	t.Helper()
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return messagebus.Envelope{
+		ID:            uuid.NewString(),
+		Type:          subject,
+		Timestamp:     time.Now().UTC(),
+		CorrelationID: uuid.NewString(),
+		Payload:       data,
+		Metadata:      map[string]string{"version": "1"},
+	}
+}
+
+func TestOrgCreatedProvisionsTheOrganization(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: orgID.String(), Name: "Cafe"})
+	if err := consumer.handleOrgCreated(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.provisioned) != 1 || store.provisioned[0] != orgID {
+		t.Fatalf("provisioned = %v, want [%s]", store.provisioned, orgID)
+	}
+}
+
+func TestMembershipAddedOnlyLogs(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+
+	env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
+		OrgID: orgID.String(), UserID: "orbit-user", Status: "active",
+	})
+	if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.removals) != 0 || len(store.provisioned) != 0 {
+		t.Fatalf("membership.added changed state: removals=%v provisioned=%v", store.removals, store.provisioned)
+	}
+}
+
+func TestMembershipRemovedAndSuspendedRemoveAssignments(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		subject string
+		handle  func(*Consumer, context.Context, messagebus.Envelope) error
+	}{
+		{"removed", SubjectMembershipRemoved, (*Consumer).handleMembershipRemoved},
+		{"suspended", SubjectMembershipSuspended, (*Consumer).handleMembershipSuspended},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := &fakeEventStore{}
+			consumer := NewConsumer(nil, store, testLogger())
+			orgID := uuid.New()
+			env := testEnvelope(t, test.subject, membershipPayload{
+				OrgID: orgID.String(), UserID: "orbit-user", Status: test.name,
+			})
+			if err := test.handle(consumer, context.Background(), env); err != nil {
+				t.Fatal(err)
+			}
+			if len(store.removals) != 1 {
+				t.Fatalf("removals = %v, want one", store.removals)
+			}
+			if store.removals[0].orgID != orgID || store.removals[0].subject != "orbit-user" {
+				t.Fatalf("removal = %+v, want the payload's org and subject", store.removals[0])
+			}
+		})
+	}
+}
+
+// TestMalformedEventsAreAcknowledged proves a payload the consumer can never
+// understand is dropped instead of being retried forever.
+func TestMalformedEventsAreAcknowledged(t *testing.T) {
+	orgID := uuid.New()
+	validMembership := membershipPayload{OrgID: orgID.String(), UserID: "orbit-user", Status: "active"}
+
+	cases := []struct {
+		name   string
+		handle func(*Consumer, context.Context, messagebus.Envelope) error
+		env    func() messagebus.Envelope
+	}{
+		{
+			name:   "org created invalid json",
+			handle: (*Consumer).handleOrgCreated,
+			env: func() messagebus.Envelope {
+				return messagebus.Envelope{ID: uuid.NewString(), Type: SubjectOrgCreated, Payload: json.RawMessage(`{`), Metadata: map[string]string{"version": "1"}}
+			},
+		},
+		{
+			name:   "org created missing org id",
+			handle: (*Consumer).handleOrgCreated,
+			env: func() messagebus.Envelope {
+				return testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{Name: "Cafe"})
+			},
+		},
+		{
+			name:   "org created invalid org id",
+			handle: (*Consumer).handleOrgCreated,
+			env: func() messagebus.Envelope {
+				return testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: "not-a-uuid"})
+			},
+		},
+		{
+			name:   "unsupported version",
+			handle: (*Consumer).handleOrgCreated,
+			env: func() messagebus.Envelope {
+				return withVersion(testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: orgID.String()}), "2")
+			},
+		},
+		{
+			name:   "membership added invalid json",
+			handle: (*Consumer).handleMembershipAdded,
+			env: func() messagebus.Envelope {
+				return messagebus.Envelope{ID: uuid.NewString(), Type: SubjectMembershipAdded, Payload: json.RawMessage(`[`), Metadata: map[string]string{"version": "1"}}
+			},
+		},
+		{
+			name:   "membership removed without user id",
+			handle: (*Consumer).handleMembershipRemoved,
+			env: func() messagebus.Envelope {
+				return testEnvelope(t, SubjectMembershipRemoved, membershipPayload{OrgID: orgID.String()})
+			},
+		},
+		{
+			name:   "membership suspended invalid org id",
+			handle: (*Consumer).handleMembershipSuspended,
+			env: func() messagebus.Envelope {
+				return testEnvelope(t, SubjectMembershipSuspended, membershipPayload{OrgID: "bad", UserID: "orbit-user"})
+			},
+		},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			store := &fakeEventStore{}
+			consumer := NewConsumer(nil, store, testLogger())
+			if err := test.handle(consumer, context.Background(), test.env()); err != nil {
+				t.Fatalf("malformed event returned an error: %v", err)
+			}
+			if len(store.provisioned) != 0 || len(store.removals) != 0 {
+				t.Fatalf("malformed event changed state: provisioned=%v removals=%v", store.provisioned, store.removals)
+			}
+		})
+	}
+
+	// Sanity check that the shared membership fixture itself is valid.
+	if err := NewConsumer(nil, &fakeEventStore{}, testLogger()).handleMembershipAdded(context.Background(), testEnvelope(t, SubjectMembershipAdded, validMembership)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTransientErrorsAreReturnedForRetry(t *testing.T) {
+	orgID := uuid.New()
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: orgID.String()})
+
+	store := &fakeEventStore{provisionErr: errors.New("database unavailable")}
+	if err := NewConsumer(nil, store, testLogger()).handleOrgCreated(context.Background(), env); err == nil {
+		t.Fatal("provisioning failure was not returned")
+	}
+
+	removeEnv := testEnvelope(t, SubjectMembershipRemoved, membershipPayload{OrgID: orgID.String(), UserID: "orbit-user"})
+	store = &fakeEventStore{removeErr: errors.New("database unavailable")}
+	if err := NewConsumer(nil, store, testLogger()).handleMembershipRemoved(context.Background(), removeEnv); err == nil {
+		t.Fatal("assignment removal failure was not returned")
+	}
+}
+
+func TestEnvelopeIDIsHandledOnce(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: uuid.NewString()})
+	handle := consumer.idempotent(consumer.handleOrgCreated)
+
+	for i := 0; i < 2; i++ {
+		if err := handle(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(store.provisioned) != 1 {
+		t.Fatalf("provisioned %d times, want one", len(store.provisioned))
+	}
+}
+
+func withVersion(env messagebus.Envelope, version string) messagebus.Envelope {
+	metadata := make(map[string]string, len(env.Metadata)+1)
+	for key, value := range env.Metadata {
+		metadata[key] = value
+	}
+	metadata["version"] = version
+	env.Metadata = metadata
+	return env
+}

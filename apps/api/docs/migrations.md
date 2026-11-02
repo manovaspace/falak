@@ -306,6 +306,41 @@ returns the enabled module names in `modules` so the web app can hide menus.
 
 The down step drops only the table added by this migration.
 
+## 00024 provisioning
+
+`00024_provisioning.sql` implements ADR-045 D11. It creates schema
+`provisioning` and one table:
+
+| Table | Purpose |
+| --- | --- |
+| `provisioning.orgs` | One row per organization that has been seeded with its system roles and default entitlements |
+
+The table is tenant-owned: `org_id` is the primary key and every query filters by
+it. `source` is `migration` for the seed and `auth.org.created` when a lifecycle
+event wrote the row. The migration seeds every organization that already owns
+identity data, plus the organization in `fryto.default_org_id`, matching the
+entitlements seed. An existing row is left alone on a re-run.
+
+Until the row exists, every protected route for that organization answers
+`403 {"error":"org_not_provisioned"}`. `cmd/all` and `cmd/identity` consume
+`auth.org.created` through `orbit-message-bus` and write the row with the
+system roles and `DEFAULT_MODULES` entitlements in one transaction. See
+[`docs/modules/provisioning.md`](modules/provisioning.md).
+
+### Named rollback: `provisioning-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file provisioning-before-00024.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not read the provisioning table and does
+   not consume the lifecycle events, so an organization created in the meantime
+   stays unprovisioned until this release is restored.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" provisioning-before-00024.dump`.
+
+The down step drops only the table and the schema added by this migration. It
+does not delete identity roles, role assignments or entitlements written after
+the row was created.
+
 ## Earlier migrations
 
 Revisions 00001 to 00018 are unchanged. New schema changes add a file; they
