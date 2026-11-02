@@ -42,13 +42,13 @@ const inventoryBalancesCTE = `WITH balances AS (
 	         ELSE 'NORMAL'
 	       END AS stock_status,
 	       MAX(sm.created_at) AS last_movement_at
-	FROM items i CROSS JOIN locations l
-	LEFT JOIN item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id
-	LEFT JOIN stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id
+	FROM inventory.items i CROSS JOIN inventory.locations l
+	LEFT JOIN inventory.item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id
+	LEFT JOIN inventory.stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id
 	WHERE i.is_active AND l.is_active
 	  AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
 	  AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)
-	  AND ($4::boolean = false OR EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id=i.id AND m.location_id=l.id))
+	  AND ($4::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.item_id=i.id AND m.location_id=l.id))
 	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
 	         i.min_threshold, i.warn_threshold, i.target_stock,
 	         ils.min_threshold, ils.warn_threshold, ils.target_stock
@@ -94,7 +94,7 @@ func searchPattern(q string) string {
 	return "%" + escapeSearch(q) + "%"
 }
 func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
-	const source = ` FROM categories WHERE ($1::boolean IS NULL OR is_active=$1)`
+	const source = ` FROM inventory.categories WHERE ($1::boolean IS NULL OR is_active=$1)`
 	rows, total, err := s.pageRows(ctx, page, `
 		SELECT id, parent_id, slug, name_fa, name_en, icon, sort_order,
 		       path::text, depth, is_active, created_at`, source, ` ORDER BY path, sort_order, id`, filter.IsActive)
@@ -118,13 +118,13 @@ func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Param
 const locationStockedItems = ` LEFT JOIN (
 	SELECT location_id, COUNT(*) AS item_count
 	FROM (
-		SELECT sm.location_id, sm.item_id FROM stock_movements sm
+		SELECT sm.location_id, sm.item_id FROM inventory.stock_movements sm
 		GROUP BY sm.location_id, sm.item_id HAVING SUM(sm.quantity) <> 0
 	) stocked
 	GROUP BY location_id
 ) li ON li.location_id=l.id`
 
-const locationListSource = ` FROM locations l` + locationStockedItems + `
+const locationListSource = ` FROM inventory.locations l` + locationStockedItems + `
 	WHERE ($1::boolean IS NULL OR l.is_active=$1)
 	  AND ($2::text = '' OR
 	    fryto_norm(l.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
@@ -174,7 +174,7 @@ func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params
 // same sum the balances endpoint reports for each location.
 const itemStockJoin = ` LEFT JOIN (
 	SELECT sm.item_id, SUM(sm.quantity)::float8 AS total_stock
-	FROM stock_movements sm JOIN locations l ON l.id=sm.location_id AND l.is_active
+	FROM inventory.stock_movements sm JOIN inventory.locations l ON l.id=sm.location_id AND l.is_active
 	GROUP BY sm.item_id
 ) s ON s.item_id=i.id`
 
@@ -196,7 +196,7 @@ const itemStatusPredicate = ` AND ($4::text = '' OR $4 = 'all'
 
 // itemListSource is shared by the page and its status counts so the chip
 // numbers count exactly the rows the list can show.
-const itemListSource = ` FROM items i JOIN categories c ON c.id=i.category_id` + itemStockJoin + `
+const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id` + itemStockJoin + `
 	WHERE ($1::text = '' OR
 	  fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' OR
 	  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
@@ -279,7 +279,7 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 }
 
 func (s *PostgresStore) GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error) {
-	const source = ` FROM item_location_settings WHERE ($1::uuid IS NULL OR item_id=$1) AND ($2::uuid IS NULL OR location_id=$2)`
+	const source = ` FROM inventory.item_location_settings WHERE ($1::uuid IS NULL OR item_id=$1) AND ($2::uuid IS NULL OR location_id=$2)`
 	rows, total, err := s.pageRows(ctx, page, `
 		SELECT id, item_id, location_id, min_threshold, warn_threshold, target_stock,
 		       created_at, updated_at`, source, ` ORDER BY item_id, location_id, id`, filter.ItemID, filter.LocationID)

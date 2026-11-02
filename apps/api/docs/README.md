@@ -40,8 +40,8 @@ each other's tables.
    [dev-data.md](dev-data.md) for what the seed adds and what it leaves out.
 5. Bootstrap the first Fryto administrator after the Orbit account exists: `go run ./cmd/assign-role -subject <orbit-subject> -role admin`.
 6. Start with `go run ./cmd/all` (or the historical alias `go run ./cmd/server`).
-   To run receipts or identity alone, use `go run ./cmd/receipts` and
-   `go run ./cmd/identity`.
+   To run receipts, identity or inventory alone, use `go run ./cmd/receipts`,
+   `go run ./cmd/identity` and `go run ./cmd/inventory`.
 
 The server never applies migrations or falls back to in-memory persistence.
 Back up PostgreSQL and the environment's private S3 bucket as one recovery
@@ -55,19 +55,21 @@ unit. Restoring only one can leave receipt metadata or file objects unavailable.
 | `cmd/server` | same as `cmd/all` | Thin historical alias; existing Dockerfile and docs keep working. |
 | `cmd/receipts` | receipts only | Own Fiber server and own database connection. Receipts tables live in schema `receipts`. |
 | `cmd/identity` | identity only | Own Fiber server and own database connection. Serves the public identity routes and `/internal/identity/v1`. Identity tables live in schema `identity`. |
+| `cmd/inventory` | inventory and item logos | Own Fiber server and own database connection. Inventory tables live in schema `inventory`; item logos come from object storage, so the S3 settings are required. |
 
 They read `DATABASE_URL`, `PORT`, `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`,
 `CORS_ALLOWED_ORIGINS`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RECEIPT_MAX_BYTES`,
 `COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. `cmd/receipts` needs the S3
-variables because it serves receipt files; `cmd/identity` does not read them.
+variables because it serves receipt files; `cmd/inventory` needs them for item
+logos; `cmd/identity` does not read them.
 `cmd/identity` requires `IDENTITY_INTERNAL_TOKEN`, the shared bearer token for
-its internal API. A split receipts process sets `IDENTITY_MODE=http`,
+its internal API. A split receipts or inventory process sets `IDENTITY_MODE=http`,
 `IDENTITY_URL` and the same token; `cmd/all` always uses the in-process
 identity strategy. The optional Compose services are under profile `split`.
 Schema adoption, the environment contract and the named
-`receipts-schema-rollback` and `identity-schema-rollback` are in
-[migrations.md](migrations.md).
+`receipts-schema-rollback`, `identity-schema-rollback` and
+`inventory-schema-rollback` are in [migrations.md](migrations.md).
 
 ## Authorization contract
 

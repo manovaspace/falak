@@ -1,9 +1,26 @@
 # Inventory module
 
 `internal/modules/inventory` owns the Fryto catalog, locations, stock
-thresholds, immutable movement ledger, and derived balances. It uses the shared
-PostgreSQL connection; the module does not own connection setup, auth, receipt
+thresholds, immutable movement ledger, and derived balances. Item logos
+(`internal/modules/itemlogos`) are catalog art served from object storage. Since
+migration `00018` the module owns schema `inventory`, and every query qualifies
+`inventory.<table>`. The module does not own connection setup, auth, receipt
 tables, or server startup migrations.
+
+## Service shape
+
+`cmd/inventory` runs inventory and item logos as their own process with its own
+database connection and object-storage configuration. Its public routes are the
+inventory and `/api/v1/item-logos/:slug` routes below; it does not serve
+identity, admin, receipt or auth routes. Identity roles and display names come
+through the identity client port: `IDENTITY_MODE=inproc` (the default) reads the
+identity tables in-process, and `IDENTITY_MODE=http` calls the identity
+service's internal API with `IDENTITY_URL` and `IDENTITY_INTERNAL_TOKEN`.
+`cmd/all` keeps every module in one process and always uses the in-process
+strategy. Because the web app talks to one API base URL, the split processes
+still need a gateway or route table at the edge; deployments keep using
+`cmd/all` until one exists. The environment contract and the
+`inventory-schema-rollback` are in [migrations.md](../migrations.md).
 
 ## HTTP contract
 
@@ -130,7 +147,9 @@ and item IDs while adding UI category slugs, and add idempotent movement batches
 and reason codes. They do not rewrite earlier migrations. The API refuses to
 serve when migrations are missing; it never creates schema or seeds data at
 startup. Migration 00008 adds indexes for ledger time/id pages, item-specific
-ledger pages, and category-specific SKU/id item pages.
+ledger pages, and category-specific SKU/id item pages. Migration 00018 moves the
+inventory tables into schema `inventory`; the store and sqlc queries use the
+qualified names, so `search_path` is not a dependency.
 
 `go run ./cmd/seed` is an explicit, idempotent development bootstrap. It is not
 a reset command and it never imports browser localStorage. The Inventory UI

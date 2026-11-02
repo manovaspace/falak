@@ -43,19 +43,23 @@ through the in-process identity client. This is the demo and every current
 deployment. `cmd/receipts` runs only receipts with its own HTTP server and its
 own database connection; the receipts tables live in schema `receipts`.
 `cmd/identity` runs only identity, its public routes and the internal service
-API; the identity tables live in schema `identity`.
+API; the identity tables live in schema `identity`. `cmd/inventory` runs only
+inventory and item logos; the inventory tables live in schema `inventory`, and
+item logos come from object storage.
 
 ```bash
 go -C apps/api run ./cmd/receipts
 go -C apps/api run ./cmd/identity
+go -C apps/api run ./cmd/inventory
 ```
 
 They read `DATABASE_URL`, `PORT`, `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`,
 `CORS_ALLOWED_ORIGINS`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RECEIPT_MAX_BYTES`,
 `COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. `cmd/identity` does not read the
-S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; a split receipts process
-sets `IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
+S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; `cmd/inventory` requires the
+S3 settings for item logos. A split receipts or inventory process sets
+`IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
 services are opt-in: `docker compose --profile split up`. The named schema
 rollbacks are in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 

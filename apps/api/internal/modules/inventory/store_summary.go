@@ -57,7 +57,7 @@ type MovementOperator struct {
 func (s *PostgresStore) GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error) {
 	const source = `SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
 		       COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '')
-		FROM stock_movements sm
+		FROM inventory.stock_movements sm
 		WHERE sm.movement_type <> 'TRANSFER_IN' AND ($1::text = '' OR sm.operator_id=$1)
 		ORDER BY sm.operator_id, sm.created_at DESC, sm.id DESC`
 	rows, err := s.db.QueryContext(ctx, source, operatorID)

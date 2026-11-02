@@ -1,20 +1,20 @@
 -- name: GetCategory :one
 SELECT id,parent_id,slug,name_fa,name_en,icon,sort_order,path::text,depth,is_active,created_at
-FROM categories WHERE id=$1;
+FROM inventory.categories WHERE id=$1;
 
 -- name: GetLocation :one
 SELECT id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
-FROM locations WHERE id=$1;
+FROM inventory.locations WHERE id=$1;
 
 -- name: GetItem :one
 SELECT i.id,i.category_id,c.slug,i.sku,i.name_fa,i.name_en,i.unit,i.min_threshold,i.warn_threshold,i.target_stock,i.storage_requirement,i.image_slug,i.glyph,i.color,i.is_active,i.created_at,i.updated_at
-FROM items i JOIN categories c ON c.id=i.category_id WHERE i.id=$1;
+FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id WHERE i.id=$1;
 
 -- name: GetReason :one
-SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at FROM reasons WHERE id=$1;
+SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at FROM inventory.reasons WHERE id=$1;
 
 -- name: SetReasonActive :execrows
-UPDATE reasons SET is_active=$2 WHERE id=$1;
+UPDATE inventory.reasons SET is_active=$2 WHERE id=$1;
 
 -- name: GetMovementSummary :many
 WITH ops AS (
@@ -28,7 +28,7 @@ WITH ops AS (
 	         WHEN 'ADJUSTMENT' THEN 'adjust'
 	       END AS kind,
 	       sm.created_at AT TIME ZONE $3::text AS local_at
-	FROM stock_movements sm
+	FROM inventory.stock_movements sm
 	WHERE sm.created_at >= $1 AND sm.created_at < $2
 	  AND ($4::text = '' OR sm.operator_id = $4)
 )
@@ -40,10 +40,10 @@ FROM ops WHERE kind IS NOT NULL
 GROUP BY 1, 2 ORDER BY 1;
 
 -- name: ReasonExists :one
-SELECT EXISTS(SELECT 1 FROM reasons WHERE id=$1);
+SELECT EXISTS(SELECT 1 FROM inventory.reasons WHERE id=$1);
 
 -- name: InsertReason :exec
-INSERT INTO reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at) VALUES($1, $2, $3, $4, $5, $6, TRUE, now());
+INSERT INTO inventory.reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at) VALUES($1, $2, $3, $4, $5, $6, TRUE, now());
 
 -- name: UpdateReason :exec
-UPDATE reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6 WHERE id=$1;
+UPDATE inventory.reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6 WHERE id=$1;
