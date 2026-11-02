@@ -169,24 +169,7 @@ const splitInternalToken = "f2b-internal-test-value"
 func newSplitModeServer(t *testing.T) *modeServer {
 	t.Helper()
 	fixture := newModeFixture(t)
-	accessStore := identity.NewPostgresAccessStore(fixture.db)
-	identityClient := identity.NewClient(accessStore)
-	identityApp := app.NewRouter(app.ModeIdentity, app.RouterConfig{
-		Context:   context.Background(),
-		BodyLimit: 2 << 20,
-	}, httpapi.RouteDependencies{
-		Database:    fixture.db,
-		AccessStore: accessStore,
-		Authenticator: identity.Authenticator{
-			Verifier:   fixture.verifier,
-			Repository: identity.Repository{Store: accessStore, Roles: identityClient},
-			Evaluator:  fixture.evaluator,
-		},
-		IdentityInternalToken: splitInternalToken,
-		Version:               versioning.GetCurrentIdentity(),
-	})
-	identityURL := startModeListener(t, identityApp)
-	httpIdentity := identity.NewHTTPClient(identityURL, splitInternalToken, &http.Client{Timeout: 5 * time.Second})
+	_, httpIdentity := newSplitIdentityProcess(t, fixture)
 	receiptsApp := app.NewRouter(app.ModeReceipts, app.RouterConfig{
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
