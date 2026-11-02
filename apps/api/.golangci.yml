@@ -27,6 +27,19 @@ linters:
               desc: use the module's Store instead of database/sql in a handler
             - pkg: github.com/jackc/pgx
               desc: use the module's Store instead of a driver in a handler
+        # Inventory SQL lives only in its store files and the development seed.
+        # Every other file depends on the inventory.Store port.
+        inventory-no-driver:
+          files:
+            - "**/internal/modules/inventory/**"
+            - "!**/internal/modules/inventory/store_*.go"
+            - "!**/internal/modules/inventory/demo_seed.go"
+            - "!$test"
+          deny:
+            - pkg: database/sql
+              desc: use the inventory Store port instead of database/sql outside the store
+            - pkg: github.com/jackc/pgx
+              desc: use the inventory Store port instead of a driver outside the store
         # Receipts stay independent of inventory and its logo assets.
         receipts-boundary:
           files:

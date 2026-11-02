@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
@@ -28,7 +28,7 @@ func TestReasonsStoreCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	store := NewStoreFromDB(db)
+	store := NewPostgresStore(db)
 
 	slug := "expired-chicken"
 	reason, err := store.SaveReason(ctx, uuid.Nil, models.ReasonInput{
@@ -116,7 +116,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	}
 
 	app := fiber.New()
-	store := NewStoreFromDB(db)
+	store := NewPostgresStore(db)
 	handler := NewHandler(store)
 	handler.RegisterRoutes(app, authenticator)
 
@@ -149,7 +149,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 		if len(body) > 0 {
 			req.Header.Set("Content-Type", fiber.MIMEApplicationJSON)
 		}
-		res, err := app.Test(req, -1)
+		res, err := app.Test(req, fiber.TestConfig{Timeout: 0})
 		if err != nil {
 			t.Fatal(err)
 		}

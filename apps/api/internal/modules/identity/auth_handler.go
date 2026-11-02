@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 	"go.opentelemetry.io/otel"
@@ -42,19 +42,19 @@ func (h AuthHandler) Register(app fiber.Router) {
 	app.Put("/auth/profile", h.Authenticator.Middleware(""), h.updateProfile)
 }
 
-func (h AuthHandler) requestOTP(c *fiber.Ctx) error {
+func (h AuthHandler) requestOTP(c fiber.Ctx) error {
 	return h.proxy(c, "/api/v1/auth/otp/request")
 }
 
-func (h AuthHandler) verifyOTP(c *fiber.Ctx) error {
+func (h AuthHandler) verifyOTP(c fiber.Ctx) error {
 	return h.proxyTokens(c, "/api/v1/auth/otp/verify")
 }
 
-func (h AuthHandler) login(c *fiber.Ctx) error {
+func (h AuthHandler) login(c fiber.Ctx) error {
 	return h.proxyTokens(c, "/api/v1/auth/login")
 }
 
-func (h AuthHandler) refresh(c *fiber.Ctx) error {
+func (h AuthHandler) refresh(c fiber.Ctx) error {
 	cookie := c.Cookies(refreshCookie)
 	if cookie == "" {
 		return fiber.NewError(fiber.StatusUnauthorized, "session expired")
@@ -63,17 +63,17 @@ func (h AuthHandler) refresh(c *fiber.Ctx) error {
 	return h.forwardTokens(c, "/api/v1/auth/token/refresh", body)
 }
 
-func (h AuthHandler) logout(c *fiber.Ctx) error {
+func (h AuthHandler) logout(c fiber.Ctx) error {
 	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: "", Path: "/api/v1", HTTPOnly: true, Secure: h.CookieSecure, SameSite: "Strict", MaxAge: -1})
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-func (h AuthHandler) session(c *fiber.Ctx) error {
+func (h AuthHandler) session(c fiber.Ctx) error {
 	principal, _ := c.Locals("principal").(Principal)
-	if err := h.Authenticator.Repository.Store.TouchSubject(c.UserContext(), principal.Subject); err != nil {
+	if err := h.Authenticator.Repository.Store.TouchSubject(c.Context(), principal.Subject); err != nil {
 		return fiber.NewError(500, "unable to record Fryto account")
 	}
-	displayName, err := h.Authenticator.Repository.Store.DisplayName(c.UserContext(), principal.Subject)
+	displayName, err := h.Authenticator.Repository.Store.DisplayName(c.Context(), principal.Subject)
 	if err != nil {
 		return fiber.NewError(500, "unable to load Fryto account")
 	}
@@ -100,11 +100,11 @@ func normalizeDisplayName(raw string) (string, error) {
 
 // UpdateAccountDisplayName lets a Fryto admin name another account. As with
 // role changes, only a developer can rename an Admin or Developer account.
-func (r Repository) UpdateAccountDisplayName(c *fiber.Ctx) error {
+func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 	var request struct {
 		DisplayName string `json:"display_name"`
 	}
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "display_name is required")
 	}
 	name, err := normalizeDisplayName(request.DisplayName)
@@ -122,7 +122,7 @@ func (r Repository) UpdateAccountDisplayName(c *fiber.Ctx) error {
 	} else {
 		canManageAdmins = HasPermission(c, PermUsersAdminsManage)
 	}
-	ctx := c.UserContext()
+	ctx := c.Context()
 	if !canManageAdmins {
 		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
 		if err != nil {
@@ -144,11 +144,11 @@ func (r Repository) UpdateAccountDisplayName(c *fiber.Ctx) error {
 
 // updateProfile lets any signed-in account, including one still waiting for a
 // Fryto role, set the name shown on its profile and in shared history.
-func (h AuthHandler) updateProfile(c *fiber.Ctx) error {
+func (h AuthHandler) updateProfile(c fiber.Ctx) error {
 	var request struct {
 		DisplayName string `json:"display_name"`
 	}
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "display_name is required")
 	}
 	name, err := normalizeDisplayName(request.DisplayName)
@@ -156,13 +156,13 @@ func (h AuthHandler) updateProfile(c *fiber.Ctx) error {
 		return err
 	}
 	principal, _ := c.Locals("principal").(Principal)
-	if err := h.Authenticator.Repository.Store.SetDisplayName(c.UserContext(), principal.Subject, name); err != nil {
+	if err := h.Authenticator.Repository.Store.SetDisplayName(c.Context(), principal.Subject, name); err != nil {
 		return fiber.NewError(500, "unable to save display name")
 	}
 	return c.JSON(fiber.Map{"display_name": name})
 }
 
-func (h AuthHandler) proxy(c *fiber.Ctx, path string) error {
+func (h AuthHandler) proxy(c fiber.Ctx, path string) error {
 	response, err := h.request(c, path, c.Body())
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
@@ -173,11 +173,11 @@ func (h AuthHandler) proxy(c *fiber.Ctx, path string) error {
 	return c.Status(response.StatusCode).Send(body)
 }
 
-func (h AuthHandler) proxyTokens(c *fiber.Ctx, path string) error {
+func (h AuthHandler) proxyTokens(c fiber.Ctx, path string) error {
 	return h.forwardTokens(c, path, c.Body())
 }
 
-func (h AuthHandler) forwardTokens(c *fiber.Ctx, path string, body []byte) error {
+func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error {
 	response, err := h.request(c, path, body)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
@@ -205,14 +205,14 @@ func (h AuthHandler) forwardTokens(c *fiber.Ctx, path string, body []byte) error
 	return c.JSON(fiber.Map{"access_token": tokens.AccessToken, "expires_at": tokens.ExpiresAt})
 }
 
-func (h AuthHandler) request(c *fiber.Ctx, path string, body []byte) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(c.UserContext(), http.MethodPost, h.GatewayURL+path, bytes.NewReader(body))
+func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c.Context(), http.MethodPost, h.GatewayURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
 	}
 	req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-	otel.GetTextMapPropagator().Inject(c.UserContext(), propagation.HeaderCarrier(req.Header))
-	if requestID := observability.RequestID(c.UserContext()); requestID != "" {
+	otel.GetTextMapPropagator().Inject(c.Context(), propagation.HeaderCarrier(req.Header))
+	if requestID := observability.RequestID(c.Context()); requestID != "" {
 		req.Header.Set("X-Request-ID", requestID)
 	}
 	return h.Client.Do(req)
@@ -232,7 +232,7 @@ type AssignmentFilters struct {
 	AccessState string
 }
 
-func assignmentFilters(c *fiber.Ctx) (AssignmentFilters, error) {
+func assignmentFilters(c fiber.Ctx) (AssignmentFilters, error) {
 	filter := AssignmentFilters{Q: strings.TrimSpace(c.Query("q")), Role: strings.TrimSpace(c.Query("role")), AccessState: strings.TrimSpace(c.Query("access_state"))}
 	if len(filter.Q) > 200 {
 		return AssignmentFilters{}, fiber.NewError(400, "q must be at most 200 characters")
@@ -250,7 +250,7 @@ func assignmentFilters(c *fiber.Ctx) (AssignmentFilters, error) {
 	return filter, nil
 }
 
-func (r Repository) ListAssignments(c *fiber.Ctx) error {
+func (r Repository) ListAssignments(c fiber.Ctx) error {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
 		return fiber.NewError(400, err.Error())
@@ -263,7 +263,7 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	if filter.Q != "" {
 		pattern = "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(filter.Q) + "%"
 	}
-	items, total, err := r.Store.ListAssignments(c.UserContext(), AssignmentQuery{
+	items, total, err := r.Store.ListAssignments(c.Context(), AssignmentQuery{
 		Pattern: pattern, Role: filter.Role, AccessState: filter.AccessState,
 		PageSize: page.PageSize, Offset: page.Offset(),
 	})
@@ -273,9 +273,9 @@ func (r Repository) ListAssignments(c *fiber.Ctx) error {
 	return c.JSON(pagination.Result[RoleAssignment]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
-func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
+func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	var request RoleAssignment
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid assignment body")
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
@@ -308,7 +308,7 @@ func (r Repository) ReplaceAssignment(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden, "cannot assign admin or developer role")
 	}
 
-	ctx := c.UserContext()
+	ctx := c.Context()
 	roles := make([]string, 0, len(unique))
 	for role := range unique {
 		roles = append(roles, role)

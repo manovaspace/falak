@@ -1,0 +1,286 @@
+package inventory
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+)
+
+const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
+		LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id
+		WHERE sm.movement_type <> 'TRANSFER_IN'
+		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR fas.display_name ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1)
+		AND ($2::uuid[] IS NULL OR sm.item_id = ANY($2::uuid[]))
+		AND ($3::text[] IS NULL OR sm.movement_type = ANY($3::text[]))
+		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
+		AND ($6::text = '' OR sm.operator_id=$6)
+		AND ($7::uuid IS NULL OR i.category_id IN (
+		       SELECT c.id FROM categories c JOIN categories root ON root.id=$7 WHERE c.path <@ root.path))
+		AND ($8::uuid IS NULL OR sm.location_id=$8 OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		       SELECT 1 FROM stock_movements incoming
+		       WHERE incoming.movement_type='TRANSFER_IN' AND incoming.location_id=$8 AND incoming.item_id=sm.item_id
+		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
+		AND ($9::text = '' OR sm.reason_code=$9)
+		AND ($10::uuid IS NULL OR COALESCE(sm.batch_id, sm.id)=$10)`
+
+// The scalar destination lookup keeps a transfer as one logical operation and
+// resolves its paired incoming row independently of filters and page bounds.
+const movementSelection = `
+		SELECT sm.id, sm.item_id, sm.location_id, sm.movement_type, sm.quantity::float8,
+		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''), sm.notes, sm.reason_code, sm.created_at,
+		       CASE WHEN sm.movement_type='TRANSFER_OUT' THEN (
+		         SELECT incoming.location_id FROM stock_movements incoming
+		         WHERE incoming.movement_type='TRANSFER_IN' AND incoming.item_id=sm.item_id
+		         AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		           OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))
+		         ORDER BY incoming.created_at,incoming.id LIMIT 1
+		       ) END AS to_location_id`
+
+const (
+	movementOrder       = ` ORDER BY sm.created_at DESC, sm.id DESC`
+	movementOrderOldest = ` ORDER BY sm.created_at ASC, sm.id ASC`
+)
+
+// movementFilterArgs binds the ten positional parameters of movementSource.
+// Empty lists bind as NULL so the SQL can skip the dimension.
+func movementFilterArgs(filter MovementFilters) []any {
+	var itemIDs []string
+	seen := map[uuid.UUID]bool{}
+	ids := filter.ItemIDs
+	if filter.ItemID != nil {
+		ids = append(append([]uuid.UUID{}, ids...), *filter.ItemID)
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			itemIDs = append(itemIDs, id.String())
+		}
+	}
+	var rowTypes []string
+	types := filter.MovementTypes
+	if filter.MovementType != "" {
+		types = append(append([]string{}, types...), filter.MovementType)
+	}
+	for _, name := range types {
+		rowTypes = append(rowTypes, movementTypeRows[name]...)
+	}
+	return []any{searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID}
+}
+
+// nilIfEmpty binds a list filter: NULL when the dimension is unused, the list
+// (possibly empty, matching nothing) when it was requested.
+func nilIfEmpty(values []string, requested bool) any {
+	if !requested {
+		return nil
+	}
+	if values == nil {
+		return []string{}
+	}
+	return values
+}
+
+func scanMovementRows(rows *sql.Rows) ([]MovementOperation, error) {
+	defer func() { _ = rows.Close() }()
+	list := make([]MovementOperation, 0)
+	for rows.Next() {
+		var item MovementOperation
+		if err := rows.Scan(&item.ID, &item.ItemID, &item.LocationID, &item.MovementType, &item.Quantity, &item.ReferenceID, &item.BatchID, &item.OperatorID, &item.OperatorName, &item.Notes, &item.ReasonCode, &item.CreatedAt, &item.ToLocationID); err != nil {
+			return nil, err
+		}
+		list = append(list, item)
+	}
+	return list, rows.Err()
+}
+
+func (s *PostgresStore) GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error) {
+	order := movementOrder
+	if filter.Oldest {
+		order = movementOrderOldest
+	}
+	args := movementFilterArgs(filter)
+	// One predicate feeds both counts: total keeps paging on ledger rows while
+	// op_total collapses each batch (and each legacy unbatched row) into one
+	// operation.
+	var total, operationTotal int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT COALESCE(sm.batch_id, sm.id))`+movementSource, args...).Scan(&total, &operationTotal); err != nil {
+		return MovementPage{}, err
+	}
+	query := movementSelection + movementSource + order + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	rows, err := s.db.QueryContext(ctx, query, append(args, page.PageSize, page.Offset())...)
+	if err != nil {
+		return MovementPage{}, err
+	}
+	list, err := scanMovementRows(rows)
+	if err != nil {
+		return MovementPage{}, err
+	}
+	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
+}
+
+func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, operatorID string) ([]MovementOperation, error) {
+	page := pagination.Params{Page: 1, PageSize: limit}
+	args := movementFilterArgs(MovementFilters{OperatorID: operatorID})
+	query := movementSelection + movementSource + movementOrder + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	args = append(args, page.PageSize, page.Offset())
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanMovementRows(rows)
+}
+
+// recordMovementBatch owns the transaction: reserve or replay the idempotency
+// key, run the application under locks, append the complete ledger, then commit.
+func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error) {
+	batchID := uuid.New()
+	createdAt := nowUTC()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	insertedID := uuid.Nil
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at)
+		VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt).Scan(&insertedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		_ = tx.Rollback()
+		return s.existingBatch(ctx, request.RequestID, requestHash, subject)
+	}
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+
+	rows, err := prepare(sqlMovementBatchTx{tx: tx})
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+
+	// operator_name keeps the name as of this write. Reads join the current
+	// name from fryto_access_subjects, so later renames still apply.
+	var operatorName string
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&operatorName)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return models.MovementBatch{}, err
+	}
+
+	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: make([]models.StockMovement, 0, len(rows))}
+	ref := batchID.String()
+	for _, row := range rows {
+		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity, ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
+		_, err := tx.ExecContext(ctx, `INSERT INTO stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, movement.Quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt)
+		if err != nil {
+			return models.MovementBatch{}, err
+		}
+		result.Movements = append(result.Movements, movement)
+	}
+	if err := tx.Commit(); err != nil {
+		return models.MovementBatch{}, err
+	}
+	return result, nil
+}
+
+func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, error) {
+	var result models.MovementBatch
+	var oldHash, oldSubject string
+	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at FROM inventory_movement_batches WHERE request_id=$1`, requestID).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	if oldHash != requestHash || oldSubject != subject {
+		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	defer func() { _ = rows.Close() }()
+	result.Movements = make([]models.StockMovement, 0)
+	for rows.Next() {
+		var movement models.StockMovement
+		if err := rows.Scan(&movement.ID, &movement.ItemID, &movement.LocationID, &movement.MovementType, &movement.Quantity, &movement.ReferenceID, &movement.BatchID, &movement.OperatorID, &movement.OperatorName, &movement.Notes, &movement.ReasonCode, &movement.CreatedAt); err != nil {
+			return models.MovementBatch{}, err
+		}
+		result.Movements = append(result.Movements, movement)
+	}
+	return result, rows.Err()
+}
+
+type sqlMovementBatchTx struct{ tx *sql.Tx }
+
+func (t sqlMovementBatchTx) lockItems(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if err := lockItems(ctx, t.tx, ids); err != nil {
+		return nil, err
+	}
+	items := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		var requirement string
+		if err := t.tx.QueryRowContext(ctx, `SELECT storage_requirement FROM items i JOIN categories c ON c.id=i.category_id WHERE i.id=$1 AND i.is_active AND c.is_active FOR UPDATE OF i`, id).Scan(&requirement); errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		} else if err != nil {
+			return nil, err
+		}
+		items[id] = requirement
+	}
+	return items, nil
+}
+
+func (t sqlMovementBatchTx) lockLocations(ctx context.Context, ids []uuid.UUID) error {
+	return lockLocations(ctx, t.tx, ids)
+}
+
+func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (float64, error) {
+	var balance float64
+	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0)::float8 FROM stock_movements WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&balance)
+	return balance, err
+}
+
+func (t sqlMovementBatchTx) location(ctx context.Context, locationID uuid.UUID) (movementLocation, error) {
+	var location movementLocation
+	var capability sql.NullString
+	err := t.tx.QueryRowContext(ctx, `SELECT is_active,storage_capability FROM locations WHERE id=$1`, locationID).Scan(&location.active, &capability)
+	if errors.Is(err, sql.ErrNoRows) {
+		return movementLocation{}, ErrNotFound
+	}
+	if err != nil {
+		return movementLocation{}, err
+	}
+	location.capability = capability.String
+	return location, nil
+}
+
+func lockLocations(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
+	for _, id := range ids {
+		var locked uuid.UUID
+		err := tx.QueryRowContext(ctx, `SELECT id FROM locations WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
+	for _, id := range ids {
+		var locked uuid.UUID
+		err := tx.QueryRowContext(ctx, `SELECT id FROM items WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}

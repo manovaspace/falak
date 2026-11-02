@@ -20,7 +20,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if err := inventory.NewStoreFromDB(db).SeedDemoData(context.Background()); err != nil {
+	if err := inventory.NewPostgresStore(db).SeedDemoData(context.Background()); err != nil {
 		log.Fatal(err)
 	}
 	if err := receipts.SeedDemoReceipts(context.Background(), db); err != nil {

@@ -1,0 +1,15 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "internal/platform/migrations"
+    queries:
+      - "internal/modules/identity/queries"
+      - "internal/modules/receipts/queries"
+      - "internal/modules/inventory/queries"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/sqlcgen"
+        sql_package: "database/sql"
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true

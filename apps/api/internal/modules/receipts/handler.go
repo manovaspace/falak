@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
@@ -78,8 +78,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
 }
 
-func (h Handler) categories(c *fiber.Ctx) error {
-	list, err := h.Store.Categories(c.UserContext())
+func (h Handler) categories(c fiber.Ctx) error {
+	list, err := h.Store.Categories(c.Context())
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipt categories")
 	}
@@ -89,7 +89,7 @@ func (h Handler) categories(c *fiber.Ctx) error {
 // readReceiptFile reads the optional photo. A missing or unreadable form file
 // means the receipt is recorded without one; malformed fields fail the checks
 // in create.
-func (h Handler) readReceiptFile(c *fiber.Ctx) (filename, mediaType string, contents []byte, err error) {
+func (h Handler) readReceiptFile(c fiber.Ctx) (filename, mediaType string, contents []byte, err error) {
 	fileHeader, formErr := c.FormFile("file")
 	if formErr != nil || fileHeader == nil {
 		return "", "", nil, nil
@@ -120,7 +120,7 @@ func (h Handler) readReceiptFile(c *fiber.Ctx) (filename, mediaType string, cont
 	return fileHeader.Filename, mediaType, contents, nil
 }
 
-func (h Handler) create(c *fiber.Ctx) error {
+func (h Handler) create(c fiber.Ctx) error {
 	filename, mediaType, contents, err := h.readReceiptFile(c)
 	if err != nil {
 		return err
@@ -130,10 +130,10 @@ func (h Handler) create(c *fiber.Ctx) error {
 		return fiber.NewError(400, "valid category_id is required")
 	}
 	var active bool
-	if active, err = h.Store.CategoryActive(c.UserContext(), categoryID); err != nil || !active {
+	if active, err = h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
 		return fiber.NewError(400, "receipt category is unavailable")
 	}
-	categoryNameFA, categoryNameEN, err := h.Store.CategoryNames(c.UserContext(), categoryID)
+	categoryNameFA, categoryNameEN, err := h.Store.CategoryNames(c.Context(), categoryID)
 	if err != nil {
 		return fiber.NewError(400, "receipt category is unavailable")
 	}
@@ -186,7 +186,7 @@ func (h Handler) create(c *fiber.Ctx) error {
 		}
 		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
 	}
-	created, err := NewReceiptCreationApplication(h.Store, h.Storage).Create(c.UserContext(), CreateReceiptInput{
+	created, err := NewReceiptCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateReceiptInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
@@ -209,7 +209,7 @@ func (h Handler) create(c *fiber.Ctx) error {
 	return c.Status(201).JSON(created)
 }
 
-func (h Handler) list(c *fiber.Ctx) error {
+func (h Handler) list(c fiber.Ctx) error {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
 		return fiber.NewError(400, err.Error())
@@ -229,11 +229,11 @@ func (h Handler) list(c *fiber.Ctx) error {
 		order += rank + ","
 	}
 	order += sort.orderBy
-	total, err := h.Store.CountReceipts(c.UserContext(), where, args)
+	total, err := h.Store.CountReceipts(c.Context(), where, args)
 	if err != nil {
 		return fiber.NewError(500, "unable to count receipts")
 	}
-	items, err := h.Store.ListReceipts(c.UserContext(), ReceiptListQuery{
+	items, err := h.Store.ListReceipts(c.Context(), ReceiptListQuery{
 		Where: where, Args: args, Order: order,
 		PageSize: page.PageSize, Offset: page.Offset(),
 	})
@@ -298,7 +298,7 @@ func likeEscaped(value string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
 }
 
-func receiptFilters(c *fiber.Ctx) (string, []any, string, error) {
+func receiptFilters(c fiber.Ctx) (string, []any, string, error) {
 	conditions := make([]string, 0, 6)
 	args := make([]any, 0, 6)
 	rank := ""
@@ -389,7 +389,7 @@ func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
 	return instant, nil
 }
 
-func (h Handler) recordPayment(c *fiber.Ctx) error {
+func (h Handler) recordPayment(c fiber.Ctx) error {
 	var request struct {
 		Amount         string     `json:"amount"`
 		Method         string     `json:"method"`
@@ -398,14 +398,14 @@ func (h Handler) recordPayment(c *fiber.Ctx) error {
 		Note           string     `json:"note"`
 		IdempotencyKey string     `json:"idempotency_key"`
 	}
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid payment body")
 	}
 	var paidAt time.Time
 	if request.PaidAt != nil {
 		paidAt = request.PaidAt.UTC()
 	}
-	payment, err := NewPaymentApplication(h.Store).Record(c.UserContext(), RecordPaymentInput{
+	payment, err := NewPaymentApplication(h.Store).Record(c.Context(), RecordPaymentInput{
 		ReceiptID:      c.Params("id"),
 		EnteredAmount:  request.Amount,
 		Method:         request.Method,
@@ -421,14 +421,14 @@ func (h Handler) recordPayment(c *fiber.Ctx) error {
 	return c.Status(201).JSON(payment)
 }
 
-func (h Handler) voidPayment(c *fiber.Ctx) error {
+func (h Handler) voidPayment(c fiber.Ctx) error {
 	var request struct {
 		Reason string `json:"reason"`
 	}
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid void body")
 	}
-	payment, err := NewPaymentApplication(h.Store).Void(c.UserContext(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
+	payment, err := NewPaymentApplication(h.Store).Void(c.Context(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
 	if err != nil {
 		return paymentError(err, "unable to void receipt payment")
 	}
@@ -459,7 +459,7 @@ func paymentError(err error, fallback string) error {
 	}
 }
 
-func (h Handler) get(c *fiber.Ctx) error {
+func (h Handler) get(c fiber.Ctx) error {
 	item, _, err := h.find(c)
 	if err != nil {
 		return err
@@ -467,8 +467,8 @@ func (h Handler) get(c *fiber.Ctx) error {
 	return c.JSON(item)
 }
 
-func (h Handler) find(c *fiber.Ctx) (Receipt, *string, error) {
-	item, key, err := h.Store.Receipt(c.UserContext(), c.Params("id"))
+func (h Handler) find(c fiber.Ctx) (Receipt, *string, error) {
+	item, key, err := h.Store.Receipt(c.Context(), c.Params("id"))
 	switch {
 	case err == nil:
 		return item, key, nil
@@ -481,7 +481,7 @@ func (h Handler) find(c *fiber.Ctx) (Receipt, *string, error) {
 	}
 }
 
-func (h Handler) download(c *fiber.Ctx) error {
+func (h Handler) download(c fiber.Ctx) error {
 	item, key, err := h.find(c)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (h Handler) download(c *fiber.Ctx) error {
 	if h.Storage == nil {
 		return fiber.NewError(503, "receipt storage is unavailable")
 	}
-	file, err := h.Storage.Get(c.UserContext(), *key)
+	file, err := h.Storage.Get(c.Context(), *key)
 	if err != nil {
 		return fiber.NewError(503, "receipt file storage is unavailable")
 	}
@@ -500,10 +500,10 @@ func (h Handler) download(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderContentType, *item.MediaType)
 	c.Set("X-Content-Type-Options", "nosniff")
 	c.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": *item.OriginalFilename}))
-	return c.SendStream(observability.Stream(c.UserContext(), file))
+	return c.SendStream(observability.Stream(c.Context(), file))
 }
 
-func (h Handler) update(c *fiber.Ctx) error {
+func (h Handler) update(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return fiber.NewError(400, "invalid receipt ID")
@@ -519,7 +519,7 @@ func (h Handler) update(c *fiber.Ctx) error {
 		// RawMessage keeps absent, null, and a string distinct.
 		DueOn json.RawMessage `json:"due_on"`
 	}
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid receipt body")
 	}
 	current, _, err := h.find(c)
@@ -540,7 +540,7 @@ func (h Handler) update(c *fiber.Ctx) error {
 			return fiber.NewError(400, "invalid category_id")
 		}
 		var active bool
-		if active, err = h.Store.CategoryActive(c.UserContext(), parsedCategory); err != nil || !active {
+		if active, err = h.Store.CategoryActive(c.Context(), parsedCategory); err != nil || !active {
 			return fiber.NewError(400, "receipt category is unavailable")
 		}
 		categoryID = parsedCategory.String()
@@ -599,7 +599,7 @@ func (h Handler) update(c *fiber.Ctx) error {
 			}
 		}
 	}
-	err = h.Store.UpdateReceipt(c.UserContext(), ReceiptUpdate{
+	err = h.Store.UpdateReceipt(c.Context(), ReceiptUpdate{
 		ID: id, Title: title, CategoryID: categoryID,
 		EnteredAmount: amount, AmountMinorUnits: minor,
 		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
@@ -625,12 +625,12 @@ func (h Handler) update(c *fiber.Ctx) error {
 	return c.JSON(updated)
 }
 
-func (h Handler) exportCSV(c *fiber.Ctx) error {
+func (h Handler) exportCSV(c fiber.Ctx) error {
 	where, args, _, err := receiptFilters(c)
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
-	stream, err := h.Store.ExportReceipts(c.UserContext(), where, args)
+	stream, err := h.Store.ExportReceipts(c.Context(), where, args)
 	if err != nil {
 		return fiber.NewError(500, "unable to export receipts")
 	}
@@ -639,7 +639,7 @@ func (h Handler) exportCSV(c *fiber.Ctx) error {
 	// Read one row at a time under socket backpressure. fasthttp closes the
 	// reader (and DB rows) on completion or client disconnect. A read error
 	// aborts chunked transmission, so a partial CSV cannot end successfully.
-	return c.SendStream(observability.Stream(c.UserContext(), stream))
+	return c.SendStream(observability.Stream(c.Context(), stream))
 }
 
 func toMinorUnits(value string) (string, error) {

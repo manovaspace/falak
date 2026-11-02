@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
@@ -38,7 +38,7 @@ func TestDashboardScope(t *testing.T) {
 	}
 
 	app := fiber.New()
-	app.Get("/dashboard", func(c *fiber.Ctx) error {
+	app.Get("/dashboard", func(c fiber.Ctx) error {
 		var roles []authorization.Role
 		if role := c.Query("role"); role != "" {
 			roles = []authorization.Role{authorization.Role(role)}

@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -35,7 +35,7 @@ func TestBalancesReadAllowed(t *testing.T) {
 	}
 
 	app := fiber.New()
-	app.Get("/balances", func(c *fiber.Ctx) error {
+	app.Get("/balances", func(c fiber.Ctx) error {
 		role := c.Query("role")
 		var roles []authorization.Role
 		if role != "" {

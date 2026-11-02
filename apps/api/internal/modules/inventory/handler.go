@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
@@ -15,11 +15,11 @@ import (
 )
 
 type Handler struct {
-	store   *Store
+	store   Store
 	batches *MovementBatchApplication
 }
 
-func NewHandler(store *Store) *Handler {
+func NewHandler(store Store) *Handler {
 	return &Handler{store: store, batches: NewMovementBatchApplication(store)}
 }
 
@@ -64,7 +64,7 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api.Patch("/reasons/:id/active", catalog, h.SetReasonActive)
 }
 
-func (h *Handler) GetCategories(c *fiber.Ctx) error {
+func (h *Handler) GetCategories(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -73,13 +73,13 @@ func (h *Handler) GetCategories(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetCategories(c.UserContext(), page, CategoryFilters{IsActive: active})
+	items, err := h.store.GetCategories(c.Context(), page, CategoryFilters{IsActive: active})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
-func (h *Handler) GetLocations(c *fiber.Ctx) error {
+func (h *Handler) GetLocations(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -96,13 +96,13 @@ func (h *Handler) GetLocations(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocations(c.UserContext(), page, LocationFilters{IsActive: active, Q: q, Sort: sort})
+	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
-func (h *Handler) GetItems(c *fiber.Ctx) error {
+func (h *Handler) GetItems(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -127,13 +127,13 @@ func (h *Handler) GetItems(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetItems(c.UserContext(), page, ItemFilters{Q: q, CategoryID: categoryID, IsActive: active, Status: status, Sort: sort})
+	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, IsActive: active, Status: status, Sort: sort})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
-func (h *Handler) GetLocationSettings(c *fiber.Ctx) error {
+func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -146,13 +146,13 @@ func (h *Handler) GetLocationSettings(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocationSettings(c.UserContext(), page, LocationSettingsFilters{ItemID: itemID, LocationID: locationID})
+	items, err := h.store.GetLocationSettings(c.Context(), page, LocationSettingsFilters{ItemID: itemID, LocationID: locationID})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
-func (h *Handler) GetBalances(c *fiber.Ctx) error {
+func (h *Handler) GetBalances(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -185,13 +185,13 @@ func (h *Handler) GetBalances(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetInventoryBalances(c.UserContext(), page, BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, Status: status, WithMovements: withMovements})
+	items, err := h.store.GetInventoryBalances(c.Context(), page, BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, Status: status, WithMovements: withMovements})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
-func (h *Handler) GetMovements(c *fiber.Ctx) error {
+func (h *Handler) GetMovements(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -251,7 +251,7 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 	}
 	operatorID := movementOperatorScope(c)
 
-	items, err := h.store.GetMovements(c.UserContext(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+	items, err := h.store.GetMovements(c.Context(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -261,7 +261,7 @@ func (h *Handler) GetMovements(c *fiber.Ctx) error {
 // movementOperatorScope applies the ledger visibility rules: admins and
 // developers may filter by any operator, supervisors default to themselves,
 // and everyone else only ever sees their own movements.
-func movementOperatorScope(c *fiber.Ctx) string {
+func movementOperatorScope(c fiber.Ctx) string {
 	subject := identity.Subject(c)
 	operatorID := strings.TrimSpace(c.Query("operator_id"))
 
@@ -295,19 +295,19 @@ const (
 	maxSummaryHourlyDay = 31
 )
 
-func (h *Handler) GetMovementOperators(c *fiber.Ctx) error {
+func (h *Handler) GetMovementOperators(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetMovementOperators(c.UserContext(), page, movementOperatorScope(c))
+	items, err := h.store.GetMovementOperators(c.Context(), page, movementOperatorScope(c))
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
 
-func (h *Handler) GetMovementSummary(c *fiber.Ctx) error {
+func (h *Handler) GetMovementSummary(c fiber.Ctx) error {
 	from, err := queryTime(c, "from", false)
 	if err != nil {
 		return err
@@ -345,7 +345,7 @@ func (h *Handler) GetMovementSummary(c *fiber.Ctx) error {
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return fiber.NewError(400, "timezone must be an IANA timezone name")
 	}
-	summary, err := h.store.GetMovementSummary(c.UserContext(), MovementSummaryFilters{
+	summary, err := h.store.GetMovementSummary(c.Context(), MovementSummaryFilters{
 		From: *from, To: *to, Interval: interval, Timezone: timezone, OperatorID: movementOperatorScope(c),
 	})
 	if err != nil {
@@ -359,7 +359,7 @@ const (
 	maxDashboardRecentLimit     = 10
 )
 
-func (h *Handler) GetDashboardSummary(c *fiber.Ctx) error {
+func (h *Handler) GetDashboardSummary(c fiber.Ctx) error {
 	limit := defaultDashboardRecentLimit
 	if raw := strings.TrimSpace(c.Query("recent_limit")); raw != "" {
 		parsed, err := strconv.Atoi(raw)
@@ -375,14 +375,14 @@ func (h *Handler) GetDashboardSummary(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	summary, err := h.store.GetDashboardSummary(c.UserContext(), limit, scope)
+	summary, err := h.store.GetDashboardSummary(c.Context(), limit, scope)
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(summary)
 }
 
-func collectionPage(c *fiber.Ctx) (pagination.Params, error) {
+func collectionPage(c fiber.Ctx) (pagination.Params, error) {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
 		return pagination.Params{}, fiber.NewError(400, err.Error())
@@ -391,7 +391,7 @@ func collectionPage(c *fiber.Ctx) (pagination.Params, error) {
 }
 
 // queryWithMovements reads has_movements; absent means false.
-func queryWithMovements(c *fiber.Ctx) (bool, error) {
+func queryWithMovements(c fiber.Ctx) (bool, error) {
 	switch strings.TrimSpace(c.Query("has_movements")) {
 	case "", "false":
 		return false, nil
@@ -402,7 +402,7 @@ func queryWithMovements(c *fiber.Ctx) (bool, error) {
 	}
 }
 
-func queryActive(c *fiber.Ctx) (*bool, error) {
+func queryActive(c fiber.Ctx) (*bool, error) {
 	switch strings.TrimSpace(c.Query("is_active")) {
 	case "":
 		return nil, nil
@@ -422,7 +422,7 @@ func queryActive(c *fiber.Ctx) (*bool, error) {
 // only with inventory.balance.read. A caller without movements.read.all sees
 // only their own movements, so an empty subject fails closed instead of falling
 // through to every operator.
-func dashboardScope(c *fiber.Ctx) (DashboardScope, error) {
+func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 	scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
 	if identity.HasPermission(c, identity.PermMovementsReadAll) {
 		return scope, nil
@@ -438,7 +438,7 @@ func dashboardScope(c *fiber.Ctx) (DashboardScope, error) {
 // balancesReadAllowed reports whether the caller may read the requested slice
 // of the balance table: the whole table with inventory.balance.read, or the
 // balances of one location with inventory.write.
-func balancesReadAllowed(c *fiber.Ctx, locationID *uuid.UUID) bool {
+func balancesReadAllowed(c fiber.Ctx, locationID *uuid.UUID) bool {
 	if locationID != nil {
 		return identity.HasPermission(c, identity.PermInventoryBalanceRead) ||
 			identity.HasPermission(c, identity.PermInventoryWrite)
@@ -446,7 +446,7 @@ func balancesReadAllowed(c *fiber.Ctx, locationID *uuid.UUID) bool {
 	return identity.HasPermission(c, identity.PermInventoryBalanceRead)
 }
 
-func queryID(c *fiber.Ctx, name string) (*uuid.UUID, error) {
+func queryID(c fiber.Ctx, name string) (*uuid.UUID, error) {
 	value := strings.TrimSpace(c.Query(name))
 	if value == "" {
 		return nil, nil
@@ -463,7 +463,7 @@ func queryID(c *fiber.Ctx, name string) (*uuid.UUID, error) {
 const maxFilterListLen = 50
 
 // queryIDList reads a comma-separated list of UUIDs; absent or blank is empty.
-func queryIDList(c *fiber.Ctx, name string) ([]uuid.UUID, error) {
+func queryIDList(c fiber.Ctx, name string) ([]uuid.UUID, error) {
 	raw := strings.TrimSpace(c.Query(name))
 	if raw == "" {
 		return nil, nil
@@ -484,7 +484,7 @@ func queryIDList(c *fiber.Ctx, name string) ([]uuid.UUID, error) {
 }
 
 // queryMovementTypes reads the comma-separated movement_type filter.
-func queryMovementTypes(c *fiber.Ctx) ([]string, error) {
+func queryMovementTypes(c fiber.Ctx) ([]string, error) {
 	raw := strings.TrimSpace(c.Query("movement_type"))
 	if raw == "" {
 		return nil, nil
@@ -500,7 +500,7 @@ func queryMovementTypes(c *fiber.Ctx) ([]string, error) {
 	return types, nil
 }
 
-func querySearch(c *fiber.Ctx) (string, error) {
+func querySearch(c fiber.Ctx) (string, error) {
 	value := strings.TrimSpace(c.Query("q"))
 	if len(value) > 200 {
 		return "", fiber.NewError(400, "q must be at most 200 characters")
@@ -511,7 +511,7 @@ func querySearch(c *fiber.Ctx) (string, error) {
 // queryItemSort reads the catalog order. Unknown values are rejected rather
 // than silently falling back, so a client typo never shows a different order
 // than it asked for.
-func queryItemSort(c *fiber.Ctx) (string, error) {
+func queryItemSort(c fiber.Ctx) (string, error) {
 	switch value := strings.TrimSpace(c.Query("sort")); value {
 	case "", "name_asc", "name_desc", "stock_desc", "stock_asc":
 		return value, nil
@@ -522,7 +522,7 @@ func queryItemSort(c *fiber.Ctx) (string, error) {
 
 // queryItemStatus reads the item-level stock filter. "all" and an absent value
 // both keep every item.
-func queryItemStatus(c *fiber.Ctx) (string, error) {
+func queryItemStatus(c fiber.Ctx) (string, error) {
 	switch value := strings.TrimSpace(c.Query("status")); value {
 	case "", "all", "low", "out":
 		return value, nil
@@ -531,7 +531,7 @@ func queryItemStatus(c *fiber.Ctx) (string, error) {
 	}
 }
 
-func queryLocationSort(c *fiber.Ctx) (string, error) {
+func queryLocationSort(c fiber.Ctx) (string, error) {
 	switch value := strings.TrimSpace(c.Query("sort")); value {
 	case "", "name_asc", "name_desc", "items_desc", "items_asc":
 		return value, nil
@@ -540,7 +540,7 @@ func queryLocationSort(c *fiber.Ctx) (string, error) {
 	}
 }
 
-func queryTime(c *fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
+func queryTime(c fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
 	value := strings.TrimSpace(c.Query(name))
 	if value == "" {
 		return nil, nil
@@ -563,16 +563,16 @@ func queryTime(c *fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
 	return &instant, nil
 }
 
-func (h *Handler) SaveCategory(c *fiber.Ctx) error {
+func (h *Handler) SaveCategory(c fiber.Ctx) error {
 	var input models.CategoryInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid category body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
 		return err
 	}
-	item, err := h.store.SaveCategory(c.UserContext(), id, input)
+	item, err := h.store.SaveCategory(c.Context(), id, input)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -582,30 +582,30 @@ func (h *Handler) SaveCategory(c *fiber.Ctx) error {
 	}
 	return c.Status(status).JSON(item)
 }
-func (h *Handler) SetCategoryActive(c *fiber.Ctx) error {
+func (h *Handler) SetCategoryActive(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
 	}
 	var input activeInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid active state")
 	}
-	if err := h.store.SetCategoryActive(c.UserContext(), id, input.Active); err != nil {
+	if err := h.store.SetCategoryActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
-func (h *Handler) SaveLocation(c *fiber.Ctx) error {
+func (h *Handler) SaveLocation(c fiber.Ctx) error {
 	var input models.LocationInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid location body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
 		return err
 	}
-	item, err := h.store.SaveLocation(c.UserContext(), id, input)
+	item, err := h.store.SaveLocation(c.Context(), id, input)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -615,30 +615,30 @@ func (h *Handler) SaveLocation(c *fiber.Ctx) error {
 	}
 	return c.Status(status).JSON(item)
 }
-func (h *Handler) SetLocationActive(c *fiber.Ctx) error {
+func (h *Handler) SetLocationActive(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
 	}
 	var input activeInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid active state")
 	}
-	if err := h.store.SetLocationActive(c.UserContext(), id, input.Active); err != nil {
+	if err := h.store.SetLocationActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
-func (h *Handler) SaveItem(c *fiber.Ctx) error {
+func (h *Handler) SaveItem(c fiber.Ctx) error {
 	var input models.ItemInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid item body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
 		return err
 	}
-	item, err := h.store.SaveItem(c.UserContext(), id, input)
+	item, err := h.store.SaveItem(c.Context(), id, input)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -648,21 +648,21 @@ func (h *Handler) SaveItem(c *fiber.Ctx) error {
 	}
 	return c.Status(status).JSON(item)
 }
-func (h *Handler) SetItemActive(c *fiber.Ctx) error {
+func (h *Handler) SetItemActive(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
 	}
 	var input activeInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid active state")
 	}
-	if err := h.store.SetItemActive(c.UserContext(), id, input.Active); err != nil {
+	if err := h.store.SetItemActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
-func (h *Handler) SaveLocationSettings(c *fiber.Ctx) error {
+func (h *Handler) SaveLocationSettings(c fiber.Ctx) error {
 	itemID, err := uuid.Parse(c.Params("itemID"))
 	if err != nil {
 		return fiber.NewError(400, "invalid item id")
@@ -672,22 +672,22 @@ func (h *Handler) SaveLocationSettings(c *fiber.Ctx) error {
 		return fiber.NewError(400, "invalid location id")
 	}
 	var input models.ItemLocationSettingsInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid threshold body")
 	}
-	item, err := h.store.SaveLocationSettings(c.UserContext(), itemID, locationID, input)
+	item, err := h.store.SaveLocationSettings(c.Context(), itemID, locationID, input)
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(item)
 }
-func (h *Handler) CreateMovementBatch(c *fiber.Ctx) error {
+func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	var request models.MovementBatchRequest
-	if err := c.BodyParser(&request); err != nil {
+	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid movement batch body")
 	}
 	canAdjust := identity.HasPermission(c, identity.PermInventoryAdjust)
-	result, err := h.batches.Create(c.UserContext(), request, identity.Subject(c), canAdjust)
+	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -697,7 +697,7 @@ func (h *Handler) CreateMovementBatch(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(result)
 }
 
-func (h *Handler) GetReasons(c *fiber.Ctx) error {
+func (h *Handler) GetReasons(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
 		return err
@@ -714,23 +714,23 @@ func (h *Handler) GetReasons(c *fiber.Ctx) error {
 	if reasonType != "" && reasonType != "waste" && reasonType != "consume" {
 		return fiber.NewError(400, "type must be waste or consume")
 	}
-	items, err := h.store.GetReasons(c.UserContext(), page, ReasonFilters{Q: q, Type: reasonType, IsActive: active})
+	items, err := h.store.GetReasons(c.Context(), page, ReasonFilters{Q: q, Type: reasonType, IsActive: active})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
 
-func (h *Handler) SaveReason(c *fiber.Ctx) error {
+func (h *Handler) SaveReason(c fiber.Ctx) error {
 	var input models.ReasonInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid reason body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
 		return err
 	}
-	reason, err := h.store.SaveReason(c.UserContext(), id, input)
+	reason, err := h.store.SaveReason(c.Context(), id, input)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -741,16 +741,16 @@ func (h *Handler) SaveReason(c *fiber.Ctx) error {
 	return c.Status(status).JSON(reason)
 }
 
-func (h *Handler) SetReasonActive(c *fiber.Ctx) error {
+func (h *Handler) SetReasonActive(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
 	}
 	var input activeInput
-	if err := c.BodyParser(&input); err != nil {
+	if err := c.Bind().Body(&input); err != nil {
 		return fiber.NewError(400, "invalid active state")
 	}
-	if err := h.store.SetReasonActive(c.UserContext(), id, input.Active); err != nil {
+	if err := h.store.SetReasonActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -760,13 +760,13 @@ type activeInput struct {
 	Active bool `json:"active"`
 }
 
-func optionalID(c *fiber.Ctx) (uuid.UUID, error) {
+func optionalID(c fiber.Ctx) (uuid.UUID, error) {
 	if c.Method() == fiber.MethodPost {
 		return uuid.Nil, nil
 	}
 	return pathID(c)
 }
-func pathID(c *fiber.Ctx) (uuid.UUID, error) {
+func pathID(c fiber.Ctx) (uuid.UUID, error) {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return uuid.Nil, fiber.NewError(400, "invalid entity id")

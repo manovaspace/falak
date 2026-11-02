@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
@@ -49,7 +49,7 @@ func TestMovementFilterArgsUnknownTypeMatchesNothing(t *testing.T) {
 
 func TestMovementQueryListParsing(t *testing.T) {
 	app := fiber.New()
-	app.Get("/", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error {
 		ids, err := queryIDList(c, "item_ids")
 		if err != nil {
 			return err

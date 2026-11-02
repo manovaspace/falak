@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
@@ -346,7 +346,7 @@ func postJSON(server receiptTestServer, method, path, body, token string) (*http
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
-	return server.app.Test(request, -1)
+	return server.app.Test(request, fiber.TestConfig{Timeout: 0})
 }
 
 func (s paymentTestServer) postJSON(t *testing.T, method, path, body, token string) *http.Response {

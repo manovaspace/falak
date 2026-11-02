@@ -1,0 +1,164 @@
+package inventory
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+)
+
+// Store is everything the inventory module does with the database: catalog
+// reads and writes, balances, the movement ledger and its batched workflows.
+// SQL, transactions and row locks live in the Postgres implementation; the
+// handlers and the movement application depend only on this interface.
+type Store interface {
+	GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error)
+	GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error)
+	GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error)
+	GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error)
+	GetInventoryBalances(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error)
+	GetDashboardSummary(ctx context.Context, recentLimit int, scope DashboardScope) (DashboardSummary, error)
+	GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error)
+	GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error)
+	GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error)
+
+	SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error)
+	SetCategoryActive(ctx context.Context, id uuid.UUID, active bool) error
+	SaveLocation(ctx context.Context, id uuid.UUID, input models.LocationInput) (models.Location, error)
+	SetLocationActive(ctx context.Context, id uuid.UUID, active bool) error
+	SaveItem(ctx context.Context, id uuid.UUID, input models.ItemInput) (models.Item, error)
+	SetItemActive(ctx context.Context, id uuid.UUID, active bool) error
+	SaveLocationSettings(ctx context.Context, itemID, locationID uuid.UUID, input models.ItemLocationSettingsInput) (models.ItemLocationSettings, error)
+
+	GetReasons(ctx context.Context, page pagination.Params, filter ReasonFilters) (pagination.Result[models.Reason], error)
+	SaveReason(ctx context.Context, id uuid.UUID, input models.ReasonInput) (models.Reason, error)
+	SetReasonActive(ctx context.Context, id uuid.UUID, active bool) error
+
+	recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error)
+}
+
+// Each collection has its own supported filter fields.
+type CategoryFilters struct{ IsActive *bool }
+type LocationFilters struct {
+	IsActive *bool
+	Q        string
+	// Sort is name_asc, name_desc, items_desc, or items_asc. Empty keeps the
+	// tree order.
+	Sort string
+}
+type ItemFilters struct {
+	Q          string
+	CategoryID *uuid.UUID
+	IsActive   *bool
+	// Status filters on the item-level stock classification: out is a total at
+	// or below zero, low is a positive total at or below the item's own
+	// minimum. Empty or "all" keeps every item.
+	Status string
+	// Sort is name_asc, name_desc, stock_desc, or stock_asc. Empty keeps the
+	// catalog order the endpoint has always used.
+	Sort string
+}
+
+// ItemStatusCounts are the chip totals for the current search and category.
+// They never depend on the status filter itself, so the chips stay stable
+// while one chip is selected.
+type ItemStatusCounts struct {
+	All int `json:"all"`
+	Low int `json:"low"`
+	Out int `json:"out"`
+}
+
+// ItemPage is the item list response. StatusCounts counts the whole filtered
+// catalog, not just the returned page.
+type ItemPage struct {
+	pagination.Result[models.Item]
+	StatusCounts ItemStatusCounts `json:"status_counts"`
+}
+type LocationSettingsFilters struct {
+	ItemID     *uuid.UUID
+	LocationID *uuid.UUID
+}
+type BalanceFilters struct {
+	Q          string
+	ItemID     *uuid.UUID
+	LocationID *uuid.UUID
+	Status     string
+	// WithMovements keeps only item-location pairs that have ledger rows.
+	// Other pairs have no stock, so clients can treat their absence as zero.
+	WithMovements bool
+}
+
+// MovementFilters narrows the audit ledger. Every dimension is optional and
+// combines with AND; list dimensions (items, types) match any listed value.
+type MovementFilters struct {
+	Q string
+	// ItemID is kept for single-item callers; it is merged into ItemIDs.
+	ItemID  *uuid.UUID
+	ItemIDs []uuid.UUID
+	// CategoryID matches the category and all of its descendants.
+	CategoryID *uuid.UUID
+	// LocationID matches movements leaving or entering the location, so a
+	// transfer appears for both its source and its destination.
+	LocationID *uuid.UUID
+	// MovementType is kept for single-type callers; it is merged into MovementTypes.
+	MovementType  string
+	MovementTypes []string
+	ReasonCode    string
+	// TransactionID matches one transaction: its batch, or the movement itself
+	// when it has no batch. This is the id clients use for a history entry.
+	TransactionID *uuid.UUID
+	From          *time.Time
+	To            *time.Time
+	OperatorID    string
+	// Oldest lists the ledger oldest first; the default is newest first.
+	Oldest bool
+}
+
+// movementTypeRows maps the audit operation vocabulary to ledger row types.
+// A transfer is audited by its outgoing row only.
+var movementTypeRows = map[string][]string{
+	"intake":   {"INBOUND"},
+	"transfer": {"TRANSFER_OUT"},
+	"usage":    {"OUTBOUND", "CONSUME"},
+	"waste":    {"WASTE"},
+	"adjust":   {"ADJUSTMENT"},
+}
+
+// MovementOperation is one displayed audit operation. Transfers retain their
+// outgoing ledger row and resolve the destination from the paired incoming row.
+type MovementOperation struct {
+	models.StockMovement
+	ToLocationID *uuid.UUID `json:"to_location_id,omitempty"`
+}
+
+// MovementPage is the ledger list response. Total counts matching ledger rows,
+// which paging depends on; OperationTotal counts whole operations, so a batch
+// with several item lines reports once.
+type MovementPage struct {
+	Items          []MovementOperation `json:"items"`
+	Page           int                 `json:"page"`
+	PageSize       int                 `json:"page_size"`
+	Total          int                 `json:"total"`
+	OperationTotal int                 `json:"op_total"`
+}
+
+// DashboardScope narrows the dashboard to what the caller may see. An empty
+// OperatorID means all operators; IncludeSeverity decides whether the stock
+// severity counts are read at all, because a caller without balance permission
+// must not receive them.
+type DashboardScope struct {
+	OperatorID      string
+	IncludeSeverity bool
+}
+
+type DashboardSummary struct {
+	ActiveItems      int                 `json:"active_items"`
+	ActiveLocations  int                 `json:"active_locations"`
+	CriticalStock    int                 `json:"critical_stock"`
+	ApproachingStock int                 `json:"approaching_stock"`
+	MovementTotal    int                 `json:"movement_total"`
+	RecentMovements  []MovementOperation `json:"recent_movements"`
+	SeverityVisible  bool                `json:"severity_visible"`
+}

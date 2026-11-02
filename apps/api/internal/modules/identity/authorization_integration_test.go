@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -60,7 +60,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		"/reports/read":           PermReportsRead,
 	}
 	for route, permission := range testRoutes {
-		app.Get(route, authenticator.Middleware(permission), func(c *fiber.Ctx) error {
+		app.Get(route, authenticator.Middleware(permission), func(c fiber.Ctx) error {
 			return c.SendStatus(fiber.StatusNoContent)
 		})
 	}
@@ -96,7 +96,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		if body != "" {
 			req.Header.Set("Content-Type", fiber.MIMEApplicationJSON)
 		}
-		response, err := app.Test(req, -1)
+		response, err := app.Test(req, fiber.TestConfig{Timeout: 0})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,7 +17,7 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	store := NewStoreFromDB(db)
+	store := NewPostgresStore(db)
 
 	const (
 		coldItemID = "b0000000-0000-0000-0000-000000000001"

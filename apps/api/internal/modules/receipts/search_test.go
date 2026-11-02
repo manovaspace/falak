@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func TestLikeEscapedKeepsWildcardsLiteral(t *testing.T) {
@@ -28,11 +28,11 @@ func TestReceiptFiltersBuildsNormalisedSearchAndStatus(t *testing.T) {
 	var where, rank string
 	var args []any
 	var buildErr error
-	app.Get("/", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error {
 		where, args, rank, buildErr = receiptFilters(c)
 		return c.SendStatus(204)
 	})
-	response, err := app.Test(httptest.NewRequest("GET", "/?q=%D8%A2%D8%A8&status=paid", nil), -1)
+	response, err := app.Test(httptest.NewRequest("GET", "/?q=%D8%A2%D8%A8&status=paid", nil), fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,11 +66,11 @@ func TestReceiptFiltersBuildsNormalisedSearchAndStatus(t *testing.T) {
 func TestReceiptFiltersRejectsUnknownStatus(t *testing.T) {
 	app := fiber.New()
 	var buildErr error
-	app.Get("/", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error {
 		_, _, _, buildErr = receiptFilters(c)
 		return c.SendStatus(204)
 	})
-	if _, err := app.Test(httptest.NewRequest("GET", "/?status=lost", nil), -1); err != nil {
+	if _, err := app.Test(httptest.NewRequest("GET", "/?status=lost", nil), fiber.TestConfig{Timeout: 0}); err != nil {
 		t.Fatal(err)
 	}
 	if buildErr == nil {

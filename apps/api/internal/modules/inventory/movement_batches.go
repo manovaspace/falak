@@ -25,9 +25,9 @@ type movementRow struct {
 
 // MovementBatchApplication coordinates the multi-step inventory workflows.
 // The store owns their transaction and persistence; catalog CRUD stays direct.
-type MovementBatchApplication struct{ store *Store }
+type MovementBatchApplication struct{ store Store }
 
-func NewMovementBatchApplication(store *Store) *MovementBatchApplication {
+func NewMovementBatchApplication(store Store) *MovementBatchApplication {
 	return &MovementBatchApplication{store: store}
 }
 

@@ -3,7 +3,7 @@ package identity
 import (
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -29,7 +29,7 @@ func (a Authenticator) Middleware(permission authorization.Permission) fiber.Han
 }
 
 func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		value := strings.TrimSpace(c.Get("Authorization"))
 		if !strings.HasPrefix(value, "Bearer ") {
 			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
@@ -39,7 +39,7 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
 		}
 		subject := claims.Subject
-		roles, err := a.Repository.Store.Roles(c.UserContext(), subject)
+		roles, err := a.Repository.Store.Roles(c.Context(), subject)
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Fryto access")
 		}
@@ -62,22 +62,22 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 	}
 }
 
-func Subject(c *fiber.Ctx) string {
+func Subject(c fiber.Ctx) string {
 	principal, _ := c.Locals("principal").(Principal)
 	return principal.Subject
 }
 
-func PrincipalFromCtx(c *fiber.Ctx) Principal {
+func PrincipalFromCtx(c fiber.Ctx) Principal {
 	principal, _ := c.Locals("principal").(Principal)
 	return principal
 }
 
-func EvaluatorFromCtx(c *fiber.Ctx) *authorization.Evaluator {
+func EvaluatorFromCtx(c fiber.Ctx) *authorization.Evaluator {
 	evaluator, _ := c.Locals("evaluator").(*authorization.Evaluator)
 	return evaluator
 }
 
-func HasPermission(c *fiber.Ctx, perm authorization.Permission) bool {
+func HasPermission(c fiber.Ctx, perm authorization.Permission) bool {
 	principal := PrincipalFromCtx(c)
 	evaluator := EvaluatorFromCtx(c)
 	if evaluator == nil {

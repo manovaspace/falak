@@ -8,12 +8,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
@@ -95,21 +94,35 @@ func run() error {
 	accessStore := identity.NewPostgresAccessStore(db)
 	identityRepo := identity.Repository{Store: accessStore}
 	authenticator := identity.Authenticator{Verifier: cfg.JWTVerifier, Repository: identityRepo, Evaluator: evaluator}
-	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler, AppName: "Fryto Ops API", BodyLimit: int(cfg.ReceiptMaxBytes + 1<<20), DisableStartupMessage: true})
+	app := fiber.New(fiber.Config{
+		ErrorHandler: middleware.ErrorHandler,
+		AppName:      "Fryto Ops API",
+		BodyLimit:    int(cfg.ReceiptMaxBytes + 1<<20),
+		// Fiber v2 defaulted both connection buffers to 4096; v3 raises them to
+		// 8192. Keep the previous request/response size boundary.
+		ReadBufferSize:  4096,
+		WriteBufferSize: 4096,
+	})
+	// Fiber v3 removed DisableStartupMessage; the pre-startup hook suppresses
+	// the banner so the service logs its own structured line.
+	app.Hooks().OnPreStartupMessage(func(data *fiber.PreStartupMessageData) error {
+		data.PreventDefault = true
+		return nil
+	})
 
 	app.Use(observability.Middleware(ctx))
 	app.Use(versioning.Middleware(version))
 	if len(cfg.AllowedOrigins) > 0 {
 		app.Use(cors.New(cors.Config{
-			AllowOrigins:     strings.Join(cfg.AllowedOrigins, ","),
-			AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Request-ID, Traceparent, Tracestate",
-			AllowMethods:     "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+			AllowOrigins:     cfg.AllowedOrigins,
+			AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Request-ID", "Traceparent", "Tracestate"},
+			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowCredentials: true,
 		}))
 	}
 	httpapi.Register(app, httpapi.RouteDependencies{
 		Database: db, ReceiptStore: receipts.NewPostgresStore(db), AccessStore: accessStore,
-		InventoryStore: inventory.NewStoreFromDB(db), ObjectStore: objectStore, ReceiptMax: cfg.ReceiptMaxBytes,
+		InventoryStore: inventory.NewPostgresStore(db), ObjectStore: objectStore, ReceiptMax: cfg.ReceiptMaxBytes,
 		AuthGateway: cfg.AuthGatewayURL, HTTPClient: &http.Client{Timeout: 8 * time.Second},
 		CookieSecure: cfg.CookieSecure, Authenticator: authenticator,
 		Version: version,
