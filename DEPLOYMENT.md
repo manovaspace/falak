@@ -9,15 +9,17 @@ routing and TLS.
 
 | Environment | Initial status | Hostname | Host port | Compose |
 | --- | --- | --- | --- | --- |
-| Dev | Initial hosted environment | To confirm whether the existing route is the dev URL | `16001` web, `16000` API | `docker-compose.yml` |
+| Dev | Initial hosted environment | `fryto-ops.demo.manova.space` (web, Vercel) and `fryto-ops-api.demo.manova.space` (API) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
 | Production | Not provisioned for Fryto Ops | To be assigned | To be allocated | To be added when needed |
 
-The current `fryto-ops.demo.manova.space` route points to host port `16001` on
-the shared server. Its hostname does not imply a separate VPS. Whether it stays
-the dev URL or becomes a demo alias should be decided before changing Caddy or
-DNS. Other production workloads may share that server while keeping their own
-routes and Compose services.
+The current `fryto-ops.demo.manova.space` hostname is a DNS-only CNAME to Vercel,
+so the web app is served by Vercel, deployed by
+[`.github/workflows/vercel.yml`](.github/workflows/vercel.yml), and no longer by
+a container on the shared server. The Go API stays on the shared VPS behind
+`fryto-ops-api.demo.manova.space`, routed by shared Caddy to host port `16000`.
+The demo hostname does not imply a separate VPS. Other production workloads may
+share that server while keeping their own routes and Compose services.
 
 ## Dev routing
 
@@ -29,9 +31,9 @@ routes and Compose services.
   and `16001` for the web app, following ADR-006 purpose ranges.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/fryto-ops.caddy`; shared Caddy routes the
-  hostname to host port `16001` with no edge auth; sign-in is Orbit Auth in the
-  app. Shared Caddy is a container: it reaches the host as
-  `host.docker.internal` (`172.18.0.1`, the gateway of the
+  API hostname `fryto-ops-api.demo.manova.space` to host port `16000` with no
+  edge auth; sign-in is Orbit Auth in the app. Shared Caddy is a container: it
+  reaches the host as `host.docker.internal` (`172.18.0.1`, the gateway of the
   `orbit-infra_default` bridge). Publish product ports on `172.18.0.1`, not on
   `0.0.0.0`: Docker inserts its DNAT rules ahead of the host firewall, so a
   `0.0.0.0` publish is reachable from the internet regardless of the firewall
@@ -41,9 +43,9 @@ routes and Compose services.
 
 ### Hosted demo runtime
 
-The demo follows the ADR-044 demo runtime. GitHub builds the app, the host only
-unpacks the build into `/srv/demo/fryto-ops/releases/<sha>` and restarts
-containers that mount `current` read-only. The old systemd units
+The demo follows the ADR-044 demo runtime. GitHub builds the API binaries, the
+host only unpacks the build into `/srv/demo/fryto-ops/releases/<sha>` and
+restarts containers that mount `current` read-only. The old systemd units
 (`fryto-ops-api.service`, `fryto-ops-web.service`) are retired: do not start,
 restart or re-enable them.
 
@@ -51,14 +53,13 @@ restart or re-enable them.
   branch. Merge or push to `main`, then merge `main` into `demo`.
 - **Build and deploy.** A push to `demo` (or a manual run of the `demo`
   workflow) executes [`.github/workflows/demo.yml`](.github/workflows/demo.yml).
-  It builds `apps/api` (`cmd/server` → `fryto-api`, `cmd/migrate` → `migrate`)
-  and the web **standalone** build with `NEXT_STANDALONE=1`,
-  `API_INTERNAL_URL=http://api:16000` and `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`,
-  assembles `dist/` with
+  It builds `apps/api` (`cmd/server` → `fryto-api`, `cmd/migrate` → `migrate`),
+  assembles the API-only `dist/` with
   [`scripts/build-demo-dist.sh`](scripts/build-demo-dist.sh), refuses a tree over
   200 MiB, and streams it over SSH as `fryto-ops demo <sha>`. The deploy key is
   a forced-command key; the host holds no GitHub token and never compiles a
-  demo.
+  demo. The web app is not part of this tarball: it is deployed to Vercel by
+  [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml).
 - **Host layout.** `/srv/demo/fryto-ops/releases/<sha>` holds each release and
   `current` is the symlink to the active one, the only path the containers
   mount. The gate keeps three releases.
@@ -69,9 +70,8 @@ restart or re-enable them.
     `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
     `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
 - **Containers.** `migrate` applies the schema and exits; `api` starts after it
-  and publishes `172.18.0.1:16000`; `web` starts once the API is healthy and
-  publishes `172.18.0.1:16001`. Both binds target the shared bridge gateway so
-  Caddy can reach them and the host firewall cannot be bypassed by a `0.0.0.0`
+  and publishes `172.18.0.1:16000`. The bind targets the shared bridge gateway so
+  Caddy can reach it and the host firewall cannot be bypassed by a `0.0.0.0`
   publish. `migrate` and `api` also join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
@@ -80,37 +80,31 @@ restart or re-enable them.
   note below). Orbit Auth is
   reached at `host.docker.internal:10120`. Each service has a read-only root,
   only its part of `current` mounted read-only, tmpfs caches, no capabilities,
-  `no-new-privileges` and a memory cap (API 256 MB, web 512 MB, migrate
-  128 MB). `API_INTERNAL_URL=http://api:16000` is inlined in the standalone
-  build, so `/api/v1/*` rewrites resolve on the demo network without a
-  `next start` process.
+  `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB).
 - **Rollback.** `ssh deploy@<host> "fryto-ops rollback demo"` moves `current`
   to the previous release and recreates the containers. Run
   `templates/demo/verify-demo.sh fryto-ops` in `orbit-infra` to prove the
   read-only mount, memory cap and rollback contract.
 - **Gate registration.** `/etc/deploy-gate/services.conf` holds
-  `fryto-ops demo fryto-ops max_bytes=209715200 health_url=http://172.18.0.1:16001/`.
+  `fryto-ops demo fryto-ops max_bytes=209715200 health_url=http://172.18.0.1:16000/healthz`.
   The gate polls that URL with `curl` from the host and restores the previous
-  release on a non-2xx answer. Loopback does not answer because `web` binds
+  release on a non-2xx answer. Loopback does not answer because `api` binds
   `172.18.0.1` only; polling the public hostname would also test DNS and Caddy
   and turn a Caddy problem into a failed deploy.
-- Do not run `bun run dev` or a local `next start` on the demo host: they bind
-  `0.0.0.0:16001`, which collides with the web container's `172.18.0.1:16001`
-  bind (`EADDRINUSE`).
-- `NODE_ENV=production` turns the dev-only quick login off. The demo opts back in
-  with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`, because reviewers need to switch between
-  the Developer, Admin, Supervisor and Staff personas. The flag is **inlined at
-  build time**, so the workflow sets it before `bun run build`; setting it only
-  on a running container leaves the client bundle without the buttons. Only the
-  literal `1` enables them.
+- `NODE_ENV=production` turns the dev-only quick login off. The hosted web app
+  on Vercel opts back in with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`, because reviewers
+  need to switch between the Developer, Admin, Supervisor and Staff personas.
+  The flag is **inlined at build time**, so the Vercel project sets it before
+  its build; setting it only on a running page leaves the client bundle without
+  the buttons. Only the literal `1` enables them.
   - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
     password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
     subject holds its Fryto role (`DEMO_MODE=true`,
     `DEPLOYMENT_ENVIRONMENT=dev`). See
     [`apps/api/docs/dev-data.md`](apps/api/docs/dev-data.md).
-  - Anyone who can reach the host can sign in as Developer with one click. The
-    demo host has no edge auth, so never set this flag on an environment that
-    holds real data.
+  - Anyone who can reach the demo can sign in as Developer with one click. The
+    demo has no edge auth, so never set this flag on an environment that holds
+    real data.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
@@ -142,7 +136,7 @@ restart or re-enable them.
   `manova-prod` network, with its S3 API on container port `3900`. Its host
   publish is loopback-only (`127.0.0.1:11130`), so `host.docker.internal`
   cannot reach it; the demo `api` service joins `manova-prod` and resolves
-  `garage` on that network, while `migrate` and `web` do not. Never commit
+  `garage` on that network, while `migrate` does not. Never commit
   these values. Keep public access disabled.
 - Receipt objects use opaque `receipts/{uuid}` keys and are streamed through
   authenticated API routes. Configure object retention/versioning and include
