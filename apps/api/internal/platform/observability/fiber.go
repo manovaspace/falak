@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	orbit "github.com/manovaspace/orbit-observability"
 	"go.opentelemetry.io/otel"
@@ -27,9 +27,9 @@ func RequestID(ctx context.Context) string {
 }
 
 // Middleware bridges W3C trace context and logs only an allowlist of metadata.
-// Handlers must use c.UserContext() when calling database/storage/HTTP adapters.
+// Handlers must use c.Context() when calling database/storage/HTTP adapters.
 func Middleware(lifecycle ...context.Context) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		started := time.Now()
 		requestID := uuid.NewString()
 		c.Locals("requestId", requestID)
@@ -42,8 +42,10 @@ func Middleware(lifecycle ...context.Context) fiber.Handler {
 			"tracestate":  c.Get("tracestate"),
 		}
 		// Snapshot fasthttp's cancellation channel: its RequestCtx is pooled.
-		parent, cancel := context.WithCancel(c.UserContext())
-		stopRequest := context.AfterFunc(cancellationContext{done: c.Context().Done()}, cancel)
+		// Fiber v3's c.Context() is the user context, so the transport's
+		// cancellation signal still comes from RequestCtx().
+		parent, cancel := context.WithCancel(c.Context())
+		stopRequest := context.AfterFunc(cancellationContext{done: c.RequestCtx().Done()}, cancel)
 		stopLifecycle := func() bool { return false }
 		if len(lifecycle) > 0 {
 			stopLifecycle = context.AfterFunc(lifecycle[0], cancel)
@@ -61,7 +63,7 @@ func Middleware(lifecycle ...context.Context) fiber.Handler {
 		ctx = context.WithValue(ctx, streamCleanupKey{}, cleanup)
 		ctx, span := orbit.Tracer().Start(ctx, "HTTP request", trace.WithSpanKind(trace.SpanKindServer))
 		defer span.End()
-		c.SetUserContext(ctx)
+		c.SetContext(ctx)
 
 		err := c.Next()
 		var handlerErr error

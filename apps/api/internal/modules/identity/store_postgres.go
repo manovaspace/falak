@@ -6,47 +6,42 @@ import (
 	"errors"
 	"time"
 
+	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 // PostgresAccessStore is the AccessStore implementation. Every SQL statement,
 // transaction, and row lock the identity module uses lives in this file.
 type PostgresAccessStore struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *sqlcgen.Queries
 }
 
 func NewPostgresAccessStore(db *sql.DB) *PostgresAccessStore {
-	return &PostgresAccessStore{db: db}
+	return &PostgresAccessStore{db: db, queries: sqlcgen.New(db)}
 }
 
 func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT role FROM fryto_user_roles WHERE subject_id=$1 ORDER BY role`, subject)
+	rows, err := s.queries.ListRoles(ctx, subject)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	roles := make([]authorization.Role, 0, 2)
-	for rows.Next() {
-		var role string
-		if err := rows.Scan(&role); err != nil {
-			return nil, err
-		}
+	roles := make([]authorization.Role, 0, len(rows))
+	for _, role := range rows {
 		roles = append(roles, authorization.Role(role))
 	}
-	return roles, rows.Err()
+	return roles, nil
 }
 
 // TouchSubject records a verified Orbit subject so an Admin can find and grant
 // access to users who have signed in but do not yet have a Fryto role.
 func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()`, subject)
-	return err
+	return s.queries.TouchAccessSubject(ctx, subject)
 }
 
 // DisplayName returns the self-reported name for a subject, or "" when unset.
 func (s *PostgresAccessStore) DisplayName(ctx context.Context, subject string) (string, error) {
-	var name string
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(display_name,'') FROM fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&name)
+	name, err := s.queries.AccessDisplayName(ctx, subject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -56,27 +51,24 @@ func (s *PostgresAccessStore) DisplayName(ctx context.Context, subject string) (
 // SetDisplayName stores the subject's name. Callers pass a trimmed, non-empty
 // value.
 func (s *PostgresAccessStore) SetDisplayName(ctx context.Context, subject, name string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, subject, name)
-	return err
+	return s.queries.SetAccessDisplayName(ctx, sqlcgen.SetAccessDisplayNameParams{
+		SubjectID:   subject,
+		DisplayName: sql.NullString{String: name, Valid: true},
+	})
 }
 
 // SubjectIsAdmin reports whether the subject holds an Admin or Developer role.
 func (s *PostgresAccessStore) SubjectIsAdmin(ctx context.Context, subject string) (bool, error) {
-	var isAdmin bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, subject).Scan(&isAdmin); err != nil {
-		return false, err
-	}
-	return isAdmin, nil
+	return s.queries.AccessSubjectIsAdmin(ctx, subject)
 }
 
 // UpdateDisplayName renames an existing access subject and reports whether one
 // was found.
 func (s *PostgresAccessStore) UpdateDisplayName(ctx context.Context, subject, name string) (bool, error) {
-	result, err := s.db.ExecContext(ctx, `UPDATE fryto_access_subjects SET display_name=$2 WHERE subject_id=$1`, subject, name)
-	if err != nil {
-		return false, err
-	}
-	rows, err := result.RowsAffected()
+	rows, err := s.queries.UpdateAccessDisplayName(ctx, sqlcgen.UpdateAccessDisplayNameParams{
+		SubjectID:   subject,
+		DisplayName: sql.NullString{String: name, Valid: true},
+	})
 	if err != nil {
 		return false, err
 	}

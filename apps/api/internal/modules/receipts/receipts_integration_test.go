@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
@@ -115,7 +115,7 @@ func (s receiptTestServer) request(t *testing.T, method, path, body, contentType
 		request.Header.Set("Content-Type", contentType)
 	}
 	request.Header.Set("Authorization", "Bearer "+s.token)
-	response, err := s.app.Test(request, -1)
+	response, err := s.app.Test(request, fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}

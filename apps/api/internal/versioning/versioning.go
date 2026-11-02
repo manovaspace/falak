@@ -4,7 +4,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type VersionIdentity struct {
@@ -48,7 +48,7 @@ func GetCurrentIdentity() VersionIdentity {
 }
 
 func Middleware(identity VersionIdentity) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		c.Set("X-API-Version", identity.Version)
 		c.Set("X-Build-Id", identity.BuildID)
 		return c.Next()
@@ -56,7 +56,7 @@ func Middleware(identity VersionIdentity) fiber.Handler {
 }
 
 func RegisterRoutes(app *fiber.App, identity VersionIdentity) {
-	handler := func(c *fiber.Ctx) error {
+	handler := func(c fiber.Ctx) error {
 		return c.JSON(identity)
 	}
 	app.Get("/meta/version", handler)

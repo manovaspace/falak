@@ -4,7 +4,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 )
 
@@ -19,12 +19,12 @@ func (h Handler) RegisterRoutes(v1 fiber.Router) {
 	v1.Get("/item-logos/:slug", h.get)
 }
 
-func (h Handler) get(c *fiber.Ctx) error {
+func (h Handler) get(c fiber.Ctx) error {
 	slug := c.Params("slug")
 	if !ValidSlug(slug) {
 		return fiber.NewError(fiber.StatusNotFound, "item logo not found")
 	}
-	body, err := h.Store.Open(c.UserContext(), slug)
+	body, err := h.Store.Open(c.Context(), slug)
 	if errors.Is(err, storage.ErrNotFound) {
 		return fiber.NewError(fiber.StatusNotFound, "item logo not found")
 	}

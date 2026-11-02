@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // fakeReceiptStore implements only the methods a test exercises. The embedded
@@ -46,7 +46,7 @@ func TestCategoriesReturnsStoreCategories(t *testing.T) {
 	app := fiber.New()
 	app.Get("/receipt-categories", handler.categories)
 
-	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), -1)
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestCategoriesStoreFailureIs500(t *testing.T) {
 	app := fiber.New()
 	app.Get("/receipt-categories", handler.categories)
 
-	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), -1)
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestListStoreFailuresMapTo500(t *testing.T) {
 			app := fiber.New()
 			app.Get("/receipts", handler.list)
 
-			response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipts", nil), -1)
+			response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipts", nil), fiber.TestConfig{Timeout: 0})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -118,7 +118,7 @@ func TestCreateRejectsInvalidCategoryBeforeTheStore(t *testing.T) {
 
 	request := httptest.NewRequest(http.MethodPost, "/receipts", strings.NewReader("category_id=not-a-uuid&amount=1"))
 	request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationForm)
-	response, err := app.Test(request, -1)
+	response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}

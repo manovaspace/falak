@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // TestReceiptStatusFiltersAcceptEveryValue covers the full status contract
@@ -46,11 +46,11 @@ func TestReceiptStatusFiltersAcceptEveryValue(t *testing.T) {
 			var where string
 			var args []any
 			var buildErr error
-			app.Get("/", func(c *fiber.Ctx) error {
+			app.Get("/", func(c fiber.Ctx) error {
 				where, args, _, buildErr = receiptFilters(c)
 				return c.SendStatus(204)
 			})
-			if _, err := app.Test(httptest.NewRequest("GET", "/?status="+tc.status, nil), -1); err != nil {
+			if _, err := app.Test(httptest.NewRequest("GET", "/?status="+tc.status, nil), fiber.TestConfig{Timeout: 0}); err != nil {
 				t.Fatal(err)
 			}
 			if buildErr != nil {

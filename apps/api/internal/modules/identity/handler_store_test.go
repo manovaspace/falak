@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 )
 
@@ -37,7 +37,7 @@ func TestListAssignmentsReturnsStoreRows(t *testing.T) {
 	app := fiber.New()
 	app.Get("/users/roles", repository.ListAssignments)
 
-	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), -1)
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestListAssignmentsStoreFailureIs500(t *testing.T) {
 	app := fiber.New()
 	app.Get("/users/roles", repository.ListAssignments)
 
-	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), -1)
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
 	}

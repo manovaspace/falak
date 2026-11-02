@@ -12,17 +12,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	orbit "github.com/manovaspace/orbit-observability"
 )
 
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
 // and row lock the receipts module uses lives in this file.
 type PostgresStore struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *sqlcgen.Queries
 }
 
 func NewPostgresStore(db *sql.DB) *PostgresStore {
-	return &PostgresStore{db: db}
+	return &PostgresStore{db: db, queries: sqlcgen.New(db)}
 }
 
 // receiptPaidLateral derives the paid Rial total once per receipt so listing,
@@ -36,39 +38,29 @@ const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.c
 const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,COALESCE(rb.display_name,''),p.voided_at,p.voided_by_subject,p.void_reason FROM receipt_payments p LEFT JOIN fryto_access_subjects rb ON rb.subject_id=p.recorded_by_subject`
 
 func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,slug,name_fa,name_en,sort_order FROM receipt_categories WHERE is_active=true ORDER BY sort_order,slug`)
+	rows, err := s.queries.ListReceiptCategories(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	list := make([]ReceiptCategory, 0)
-	for rows.Next() {
-		var item ReceiptCategory
-		if err := rows.Scan(&item.ID, &item.Slug, &item.NameFA, &item.NameEN, &item.SortOrder); err != nil {
-			return nil, err
-		}
-		list = append(list, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	list := make([]ReceiptCategory, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, ReceiptCategory{
+			ID: row.ID.String(), Slug: row.Slug, NameFA: row.NameFa, NameEN: row.NameEn, SortOrder: int(row.SortOrder),
+		})
 	}
 	return list, nil
 }
 
 func (s *PostgresStore) CategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
-	var active bool
-	if err := s.db.QueryRowContext(ctx, `SELECT is_active FROM receipt_categories WHERE id=$1`, id).Scan(&active); err != nil {
-		return false, err
-	}
-	return active, nil
+	return s.queries.ReceiptCategoryActive(ctx, id)
 }
 
 func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string, string, error) {
-	var nameFA, nameEN string
-	if err := s.db.QueryRowContext(ctx, `SELECT name_fa,name_en FROM receipt_categories WHERE id=$1`, id).Scan(&nameFA, &nameEN); err != nil {
+	row, err := s.queries.ReceiptCategoryNames(ctx, id)
+	if err != nil {
 		return "", "", err
 	}
-	return nameFA, nameEN, nil
+	return row.NameFa, row.NameEn, nil
 }
 
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {
@@ -113,10 +105,6 @@ func (s *PostgresStore) Receipt(ctx context.Context, id string) (Receipt, *strin
 }
 
 func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) error {
-	var dueOn any
-	if input.DueOn != nil {
-		dueOn = *input.DueOn
-	}
 	// The receipt and its optional first payment commit together. A create-time
 	// payment has no idempotency key: NULL is the absence of one, not a value.
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -124,15 +112,32 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
-	VALUES($1,$2,$3,'IRR','toman',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, input.ID, input.Title, input.CategoryID, input.EnteredAmount, input.AmountMinorUnits, input.Quantity, input.QuantityUnit, input.Notes, input.PurchaseAt, input.UploaderSubject, input.OriginalFilename, input.MediaType, input.FileSize, input.ObjectKey, dueOn)
+	receiptID, err := uuid.Parse(input.ID)
 	if err != nil {
 		return err
 	}
+	categoryID, err := uuid.Parse(input.CategoryID)
+	if err != nil {
+		return err
+	}
+	queries := s.queries.WithTx(tx)
+	if err := queries.InsertReceipt(ctx, sqlcgen.InsertReceiptParams{
+		ID: receiptID, Title: nullString(input.Title), CategoryID: categoryID,
+		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
+		Quantity: nullString(input.Quantity), QuantityUnit: nullString(input.QuantityUnit), Notes: nullString(input.Notes),
+		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
+		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
+		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
+	}); err != nil {
+		return err
+	}
 	if input.InitialPayment != nil {
-		_, err = tx.ExecContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
-	VALUES($1,$2,$3,$4,$5,$6,$7,NULL)`, uuid.New(), input.ID, input.InitialPayment.EnteredAmount, input.InitialPayment.AmountMinorUnits, input.InitialPayment.PaidAt.UTC(), input.InitialPayment.Method, input.UploaderSubject)
-		if err != nil {
+		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
+			ID: uuid.New(), ReceiptID: receiptID,
+			EnteredAmount: input.InitialPayment.EnteredAmount, AmountMinorUnits: input.InitialPayment.AmountMinorUnits,
+			PaidAt: input.InitialPayment.PaidAt.UTC(), Method: input.InitialPayment.Method,
+			RecordedBySubject: input.UploaderSubject,
+		}); err != nil {
 			return err
 		}
 	}
@@ -399,6 +404,27 @@ func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 
 // nullableKey stores no idempotency key as NULL: NULL is the absence of a key,
 // and a unique index does not collide on NULLs.
+func nullString(value *string) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *value, Valid: true}
+}
+
+func nullInt64(value *int64) sql.NullInt64 {
+	if value == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *value, Valid: true}
+}
+
+func nullTime(value *time.Time) sql.NullTime {
+	if value == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *value, Valid: true}
+}
+
 func nullableKey(key string) any {
 	if key == "" {
 		return nil

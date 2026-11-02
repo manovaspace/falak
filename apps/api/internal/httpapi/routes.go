@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
@@ -26,7 +26,7 @@ type RouteDependencies struct {
 	Database       Database
 	ReceiptStore   receipts.Store
 	AccessStore    identity.AccessStore
-	InventoryStore *inventory.Store
+	InventoryStore inventory.Store
 	ObjectStore    storage.ObjectStore
 	ReceiptMax     int64
 	AuthGateway    string
@@ -39,9 +39,9 @@ type RouteDependencies struct {
 // Register composes all routes served by the API process. Keep route changes
 // here so openapi-check inspects the same Fiber route table as the server.
 func Register(app *fiber.App, dependencies RouteDependencies) {
-	app.Get("/healthz", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
-	app.Get("/readyz", func(c *fiber.Ctx) error {
-		pingCtx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
+	app.Get("/healthz", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Get("/readyz", func(c fiber.Ctx) error {
+		pingCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
 		defer cancel()
 		if err := dependencies.Database.PingContext(pingCtx); err != nil {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "database unavailable")

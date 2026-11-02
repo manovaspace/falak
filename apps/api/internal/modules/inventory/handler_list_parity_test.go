@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 )
@@ -14,7 +14,7 @@ import (
 // TestItemListParameterValidation pins the accepted sort and status values.
 func TestItemListParameterValidation(t *testing.T) {
 	app := fiber.New()
-	app.Get("/items", func(c *fiber.Ctx) error {
+	app.Get("/items", func(c fiber.Ctx) error {
 		if _, err := queryItemSort(c); err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func TestItemListParameterValidation(t *testing.T) {
 // TestLocationListParameterValidation pins the accepted location sorts.
 func TestLocationListParameterValidation(t *testing.T) {
 	app := fiber.New()
-	app.Get("/locations", func(c *fiber.Ctx) error {
+	app.Get("/locations", func(c fiber.Ctx) error {
 		if _, err := queryLocationSort(c); err != nil {
 			return err
 		}
