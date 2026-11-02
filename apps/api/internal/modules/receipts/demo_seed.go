@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 )
 
 // demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
@@ -106,7 +107,7 @@ func seedDemoReceipts(ctx context.Context, db *sql.DB, subjects SubjectWriter) e
 			return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
 		}
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
 		return err
 	}

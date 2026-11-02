@@ -93,6 +93,9 @@ services:
     pids_limit: 128
     environment:
       PORT: "16000"
+      # Tokens without an org claim keep working until Orbit Auth issues the
+      # claim in production. Non-secret; see TENANCY_FALLBACK in the env schema.
+      TENANCY_FALLBACK: "on"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

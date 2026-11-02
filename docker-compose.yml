@@ -12,8 +12,10 @@ services:
     environment:
       PORT: "16000"
       DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
-      # Used by the one-off /usr/local/bin/fryto-migrate command while 00019 is pending.
+      # Used by the one-off /usr/local/bin/fryto-migrate command while 00019 is pending,
+      # and as the tenancy fallback until Orbit Auth issues the org claim.
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
+      TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
@@ -48,6 +50,8 @@ services:
       IDENTITY_INTERNAL_TOKEN: ${IDENTITY_INTERNAL_TOKEN:?set IDENTITY_INTERNAL_TOKEN for the split services}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
+      DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
+      TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
   # Optional receipts-only process. It is not started by default: enable it with
   # `docker compose --profile split up`. In the split profile receipts resolves
   # roles and display names from the identity service over its internal API.
@@ -79,6 +83,8 @@ services:
       IDENTITY_MODE: http
       IDENTITY_URL: http://identity:16000
       IDENTITY_INTERNAL_TOKEN: ${IDENTITY_INTERNAL_TOKEN:?set IDENTITY_INTERNAL_TOKEN for the split services}
+      DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
+      TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
   # Optional inventory-only process. It is not started by default: enable it
   # with `docker compose --profile split up`. It serves inventory and item logos,
   # and needs the object-storage settings because logos live in the bucket. In
@@ -111,6 +117,8 @@ services:
       IDENTITY_MODE: http
       IDENTITY_URL: http://identity:16000
       IDENTITY_INTERNAL_TOKEN: ${IDENTITY_INTERNAL_TOKEN:?set IDENTITY_INTERNAL_TOKEN for the split services}
+      DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
+      TENANCY_FALLBACK: ${TENANCY_FALLBACK:-on}
   web:
     build:
       context: .

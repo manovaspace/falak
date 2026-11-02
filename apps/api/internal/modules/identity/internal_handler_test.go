@@ -9,32 +9,48 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
+
+const internalTestOrgID = "6f1c2f60-34d7-4a4e-9b3d-5c4a3f2b1d10"
+
+var internalTestOrg = uuid.MustParse(internalTestOrgID)
 
 type fakeInternalAccess struct {
 	roles    map[string][]authorization.Role
 	names    map[string]string
 	subjects []string
 	err      error
+	org      uuid.UUID
 }
 
-func (f *fakeInternalAccess) Roles(_ context.Context, subject string) ([]authorization.Role, error) {
+func (f *fakeInternalAccess) noteOrg(ctx context.Context) {
+	if org, ok := tenancy.OrgFrom(ctx); ok {
+		f.org = org
+	}
+}
+
+func (f *fakeInternalAccess) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
+	f.noteOrg(ctx)
 	if f.err != nil {
 		return nil, f.err
 	}
 	return f.roles[subject], nil
 }
 
-func (f *fakeInternalAccess) DisplayName(_ context.Context, subject string) (string, error) {
+func (f *fakeInternalAccess) DisplayName(ctx context.Context, subject string) (string, error) {
+	f.noteOrg(ctx)
 	if f.err != nil {
 		return "", f.err
 	}
 	return f.names[subject], nil
 }
 
-func (f *fakeInternalAccess) SetDisplayName(_ context.Context, subject, name string) error {
+func (f *fakeInternalAccess) SetDisplayName(ctx context.Context, subject, name string) error {
+	f.noteOrg(ctx)
 	if f.err != nil {
 		return f.err
 	}
@@ -42,7 +58,8 @@ func (f *fakeInternalAccess) SetDisplayName(_ context.Context, subject, name str
 	return nil
 }
 
-func (f *fakeInternalAccess) SubjectsMatching(context.Context, string) ([]string, error) {
+func (f *fakeInternalAccess) SubjectsMatching(ctx context.Context, _ string) ([]string, error) {
+	f.noteOrg(ctx)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -59,9 +76,17 @@ func newInternalTestApp(store InternalAccess, token string) *fiber.App {
 
 func internalRequest(t *testing.T, app *fiber.App, method, path, token, body string) *http.Response {
 	t.Helper()
+	return internalRequestWithOrg(t, app, method, path, token, internalTestOrgID, body)
+}
+
+func internalRequestWithOrg(t *testing.T, app *fiber.App, method, path, token, org, body string) *http.Response {
+	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	if org != "" {
+		request.Header.Set(OrgIDHeader, org)
 	}
 	if body != "" {
 		request.Header.Set("Content-Type", fiber.MIMEApplicationJSON)
@@ -112,6 +137,25 @@ func TestInternalIdentityRequiresBearerToken(t *testing.T) {
 	}
 }
 
+func TestInternalIdentityRequiresOrgHeader(t *testing.T) {
+	store := &fakeInternalAccess{names: map[string]string{"orbit-1": "Sara"}}
+	app := newInternalTestApp(store, internalTestToken)
+
+	missing := internalRequestWithOrg(t, app, http.MethodGet, "/internal/identity/v1/roles?subject=orbit-1", internalTestToken, "", "")
+	if missing.StatusCode != fiber.StatusBadRequest {
+		t.Fatalf("missing X-Org-ID status = %d, want 400", missing.StatusCode)
+	}
+	if envelope := internalErrorEnvelope(t, missing); envelope.Message != OrgIDHeader+" is required" {
+		t.Fatalf("message = %q", envelope.Message)
+	}
+
+	malformed := internalRequestWithOrg(t, app, http.MethodGet, "/internal/identity/v1/roles?subject=orbit-1", internalTestToken, "not-a-uuid", "")
+	if malformed.StatusCode != fiber.StatusBadRequest {
+		t.Fatalf("malformed X-Org-ID status = %d, want 400", malformed.StatusCode)
+	}
+	_ = malformed.Body.Close()
+}
+
 func TestInternalIdentityReadsAndWrites(t *testing.T) {
 	store := &fakeInternalAccess{
 		roles:    map[string][]authorization.Role{"orbit-1": {RoleAdmin, RoleStaff}},
@@ -123,6 +167,9 @@ func TestInternalIdentityReadsAndWrites(t *testing.T) {
 	roles := internalRequest(t, app, http.MethodGet, "/internal/identity/v1/roles?subject=orbit-1", internalTestToken, "")
 	if roles.StatusCode != fiber.StatusOK {
 		t.Fatalf("roles status = %d", roles.StatusCode)
+	}
+	if store.org != internalTestOrg {
+		t.Fatalf("store saw org %s, want %s", store.org, internalTestOrg)
 	}
 	var rolesBody struct {
 		Subject string   `json:"subject"`

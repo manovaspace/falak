@@ -7,8 +7,13 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
+
+// OrgIDHeader carries the caller's organization on the internal identity API.
+const OrgIDHeader = "X-Org-ID"
 
 // InternalAccess is the narrow identity store the internal API needs. The
 // Postgres access store satisfies it. The internal surface exposes only the
@@ -30,7 +35,7 @@ type InternalHandler struct {
 
 // Register mounts the internal API under /internal/identity/v1.
 func (h InternalHandler) Register(app fiber.Router, token string) {
-	group := app.Group("/internal/identity/v1", internalTokenMiddleware(token))
+	group := app.Group("/internal/identity/v1", internalTokenMiddleware(token), internalOrgMiddleware())
 	group.Get("/roles", h.roles)
 	group.Get("/display-name", h.displayName)
 	group.Put("/display-name", h.setDisplayName)
@@ -155,6 +160,23 @@ func internalTokenMiddleware(token string) fiber.Handler {
 		if subtle.ConstantTimeCompare(provided[:], expected[:]) != 1 {
 			return fiber.NewError(fiber.StatusUnauthorized, "internal authentication required")
 		}
+		return c.Next()
+	}
+}
+
+// internalOrgMiddleware requires the caller's organization and carries it in
+// the request context for the store calls behind the internal API.
+func internalOrgMiddleware() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		raw := strings.TrimSpace(c.Get(OrgIDHeader))
+		if raw == "" {
+			return fiber.NewError(fiber.StatusBadRequest, OrgIDHeader+" is required")
+		}
+		orgID, err := uuid.Parse(raw)
+		if err != nil || orgID == uuid.Nil {
+			return fiber.NewError(fiber.StatusBadRequest, OrgIDHeader+" must be a UUID")
+		}
+		c.SetContext(tenancy.WithOrg(c.Context(), orgID))
 		return c.Next()
 	}
 }

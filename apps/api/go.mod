@@ -10,7 +10,7 @@ require (
 	github.com/gofiber/fiber/v3 v3.6.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.12.0
-	github.com/manovaspace/orbit-auth v0.1.1
+	github.com/manovaspace/orbit-auth v0.3.0
 	github.com/manovaspace/orbit-observability v0.0.0-20261102004024-0e9a4c8ed2e5
 	github.com/pressly/goose/v3 v3.29.0
 	go.opentelemetry.io/otel v1.47.0

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 )
 
 func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error) {
@@ -25,7 +26,7 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 		id = newID()
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return models.Category{}, err
 	}
@@ -167,7 +168,7 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 	if id == uuid.Nil {
 		id = newID()
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return models.Location{}, err
 	}

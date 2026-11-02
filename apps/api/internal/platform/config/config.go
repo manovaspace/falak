@@ -7,8 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
+
+// DefaultOrganizationID is Fryto's organization id. It is the tenancy fallback
+// while production Orbit Auth does not issue the org claim yet.
+var DefaultOrganizationID = uuid.MustParse("461c9ad2-afef-4f6c-810c-0a828a51c23f")
 
 type Config struct {
 	DatabaseURL           string
@@ -26,6 +31,11 @@ type Config struct {
 	IdentityMode          string
 	IdentityURL           string
 	IdentityInternalToken string
+	// DefaultOrgID is Fryto's organization id from DEFAULT_ORG_ID.
+	DefaultOrgID uuid.UUID
+	// TenancyFallback keeps tokens without an org claim working during the
+	// single-tenant transition. It defaults to on.
+	TenancyFallback bool
 }
 
 // Load reads the configuration every deployed process needs.
@@ -108,7 +118,42 @@ func load(requireObjectStorage bool) (Config, error) {
 	}
 	cookieSecure := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE")))
 	cfg.CookieSecure = cookieSecure == "true" || (cookieSecure == "" && (strings.EqualFold(os.Getenv("DEPLOYMENT_ENVIRONMENT"), "production") || strings.EqualFold(os.Getenv("DEPLOYMENT_ENVIRONMENT"), "prod")))
+	cfg.DefaultOrgID, err = OrganizationIDFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.TenancyFallback, err = TenancyFallbackFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// OrganizationIDFromEnv reads DEFAULT_ORG_ID and falls back to Fryto's
+// organization id when it is unset. The value must be a UUID.
+func OrganizationIDFromEnv() (uuid.UUID, error) {
+	raw := strings.TrimSpace(os.Getenv("DEFAULT_ORG_ID"))
+	if raw == "" {
+		return DefaultOrganizationID, nil
+	}
+	orgID, err := uuid.Parse(raw)
+	if err != nil || orgID == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("DEFAULT_ORG_ID must be a UUID")
+	}
+	return orgID, nil
+}
+
+// TenancyFallbackFromEnv reads TENANCY_FALLBACK. This release defaults it to
+// on; set it to off once every access token carries an org claim.
+func TenancyFallbackFromEnv() (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TENANCY_FALLBACK"))) {
+	case "", "on", "true", "1":
+		return true, nil
+	case "off", "false", "0":
+		return false, nil
+	default:
+		return false, fmt.Errorf("TENANCY_FALLBACK must be on or off")
+	}
 }
 
 func DatabaseURLFromEnv() (string, error) {

@@ -76,7 +76,7 @@ type modeFixture struct {
 	db        *sql.DB
 	key       *rsa.PrivateKey
 	verifier  *orbittoken.RemoteVerifier
-	evaluator *authorization.Evaluator
+	evaluator *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
 	tokens    map[string]string
 }
 

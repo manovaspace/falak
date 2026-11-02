@@ -5,7 +5,11 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -24,7 +28,7 @@ type RoleReader interface {
 type Repository struct {
 	Store     AccessStore
 	Roles     RoleReader
-	Evaluator *authorization.Evaluator
+	Evaluator *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
 }
 
 func (r Repository) roles(ctx context.Context, subject string) ([]authorization.Role, error) {
@@ -37,7 +41,24 @@ func (r Repository) roles(ctx context.Context, subject string) ([]authorization.
 type Authenticator struct {
 	Verifier   *orbittoken.RemoteVerifier
 	Repository Repository
-	Evaluator  *authorization.Evaluator
+	Evaluator  *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
+	// FallbackOrg keeps tokens without an org claim working while production
+	// Orbit Auth does not issue one. The zero value is Fryto's organization.
+	FallbackOrg uuid.UUID
+	// RequireOrgClaim disables the fallback and makes a missing org claim a
+	// 403 org_required. Set it from TENANCY_FALLBACK=off.
+	RequireOrgClaim bool
+}
+
+func (a Authenticator) tenancyOptions() []tenancy.Option {
+	if a.RequireOrgClaim {
+		return nil
+	}
+	fallback := a.FallbackOrg
+	if fallback == uuid.Nil {
+		fallback = config.DefaultOrganizationID
+	}
+	return []tenancy.Option{tenancy.WithFallbackOrg(fallback)}
 }
 
 func (a Authenticator) Middleware(permission authorization.Permission) fiber.Handler {
@@ -54,6 +75,9 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 		if err != nil {
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
 		}
+		if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
+			return err
+		}
 		subject := claims.Subject
 		roles, err := a.Repository.roles(c.Context(), subject)
 		if err != nil {
@@ -64,7 +88,7 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 		}
 		allowed := len(permissions) == 0 || permissions[0] == ""
 		for _, p := range permissions {
-			if p != "" && a.Evaluator.Allows(roles, p) {
+			if p != "" && a.Evaluator.Allows(roles, p) { //nolint:staticcheck // scoped Authorizer migration is a later task.
 				allowed = true
 				break
 			}
@@ -88,6 +112,7 @@ func PrincipalFromCtx(c fiber.Ctx) Principal {
 	return principal
 }
 
+//nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
 func EvaluatorFromCtx(c fiber.Ctx) *authorization.Evaluator {
 	evaluator, _ := c.Locals("evaluator").(*authorization.Evaluator)
 	return evaluator
@@ -103,5 +128,5 @@ func HasPermission(c fiber.Ctx, perm authorization.Permission) bool {
 			return false
 		}
 	}
-	return evaluator.Allows(principal.Roles, perm)
+	return evaluator.Allows(principal.Roles, perm) //nolint:staticcheck // scoped Authorizer migration is a later task.
 }

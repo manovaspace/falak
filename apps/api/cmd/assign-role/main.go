@@ -9,6 +9,7 @@ import (
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func main() {
@@ -32,15 +33,21 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	tx, err := db.BeginTx(context.Background(), nil)
+	orgID, err := config.OrganizationIDFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The bootstrap has no request to inherit an organization from.
+	ctx := tenancy.WithOrg(context.Background(), orgID)
+	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(context.Background(), `INSERT INTO identity.fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO NOTHING`, *subject); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO NOTHING`, *subject); err != nil {
 		log.Fatal(err)
 	}
-	if _, err = tx.ExecContext(context.Background(), `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'bootstrap') ON CONFLICT(subject_id,role) DO NOTHING`, *subject, *role); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'bootstrap') ON CONFLICT(subject_id,role) DO NOTHING`, *subject, *role); err != nil {
 		log.Fatal(err)
 	}
 	if err = tx.Commit(); err != nil {

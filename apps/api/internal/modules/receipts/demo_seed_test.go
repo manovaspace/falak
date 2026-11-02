@@ -9,13 +9,15 @@ import (
 	"testing"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func TestSeedDemoReceiptsIsIdempotent(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
@@ -59,7 +61,7 @@ func TestSeedDemoReceiptsIsIdempotent(t *testing.T) {
 
 func TestSeedDemoReceiptsCoversPaymentStates(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
