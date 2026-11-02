@@ -103,8 +103,10 @@ tables that the inventory and item-logo modules alone own:
 | `stock_movements` | same |
 | `reasons` | created by the inventory migration; only inventory reads it |
 
-Item logos are files in object storage (`item-logos/<slug>.svg`), so they own no
-table. The item row's `image_slug` stays with `inventory.items`. `cmd/seed`,
+Item logos are files in object storage (`<org_id>/item-logos/<slug>.svg` for new
+uploads, with the legacy `item-logos/<slug>.svg` key still readable), so they
+own no table. The item row's `image_slug` stays with `inventory.items`, and the
+legacy lookup checks that the owning row belongs to the requesting organization. `cmd/seed`,
 `cmd/item-logos` and the demo seed keep working: the seed writes through the
 qualified store, and the logo sync command never touches the database.
 

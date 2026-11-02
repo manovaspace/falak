@@ -8,8 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
 )
 
@@ -89,30 +91,38 @@ func TestInventorySchemaAdoptionAndRollback(t *testing.T) {
 		assertRelation(t, db, "inventory", table, true)
 	}
 
+	// The store is organization-scoped, so apply through the org_id expand step
+	// before reading. The rows inserted above are backfilled to the default
+	// organization by 00019.
+	if err := goose.UpTo(db, ".", 20); err != nil {
+		t.Fatalf("apply organization columns: %v", err)
+	}
+	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+
 	// The rows are intact and reachable through the store with qualified names.
 	store := inventory.NewPostgresStore(db, schemaInventoryIdentity{})
-	items, err := store.GetItems(ctx, pagination.Params{Page: 1, PageSize: 10}, inventory.ItemFilters{})
+	items, err := store.GetItems(storeCtx, pagination.Params{Page: 1, PageSize: 10}, inventory.ItemFilters{})
 	if err != nil {
 		t.Fatalf("store items after Up: %v", err)
 	}
 	if items.Total != 1 || items.Items[0].ID != itemID || items.Items[0].CategorySlug != "schema-category" {
 		t.Fatalf("store items after Up = %+v", items)
 	}
-	balances, err := store.GetInventoryBalances(ctx, pagination.Params{Page: 1, PageSize: 10}, inventory.BalanceFilters{ItemID: &itemID, LocationID: &locationID})
+	balances, err := store.GetInventoryBalances(storeCtx, pagination.Params{Page: 1, PageSize: 10}, inventory.BalanceFilters{ItemID: &itemID, LocationID: &locationID})
 	if err != nil {
 		t.Fatalf("store balances after Up: %v", err)
 	}
 	if balances.Total != 1 || balances.Items[0].CurrentStock != 7 {
 		t.Fatalf("store balances after Up = %+v", balances)
 	}
-	movements, err := store.GetMovements(ctx, pagination.Params{Page: 1, PageSize: 10}, inventory.MovementFilters{ItemID: &itemID})
+	movements, err := store.GetMovements(storeCtx, pagination.Params{Page: 1, PageSize: 10}, inventory.MovementFilters{ItemID: &itemID})
 	if err != nil {
 		t.Fatalf("store movements after Up: %v", err)
 	}
 	if movements.Total != 2 {
 		t.Fatalf("store movements after Up = %+v", movements)
 	}
-	settings, err := store.GetLocationSettings(ctx, pagination.Params{Page: 1, PageSize: 10}, inventory.LocationSettingsFilters{ItemID: &itemID})
+	settings, err := store.GetLocationSettings(storeCtx, pagination.Params{Page: 1, PageSize: 10}, inventory.LocationSettingsFilters{ItemID: &itemID})
 	if err != nil {
 		t.Fatalf("store location settings after Up: %v", err)
 	}

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -71,11 +73,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, subject, role); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, config.DefaultOrganizationID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id) SELECT subject_id FROM fryto_user_roles`); err != nil {
+	if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM fryto_user_roles`, config.DefaultOrganizationID); err != nil {
 		t.Fatal(err)
 	}
 	tokens := make(map[string]string)
@@ -117,6 +119,10 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	var seen int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&seen); err != nil || seen != 1 {
 		t.Fatalf("pending account was not recorded (count=%d, error=%v)", seen, err)
+	}
+	var pendingOrg uuid.UUID
+	if err := db.QueryRow(`SELECT org_id FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&pendingOrg); err != nil || pendingOrg != config.DefaultOrganizationID {
+		t.Fatalf("pending account organization = %s, error=%v, want %s", pendingOrg, err, config.DefaultOrganizationID)
 	}
 
 	permissions := map[authorization.Role]map[string]authorization.Permission{

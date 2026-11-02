@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
 )
 
@@ -64,20 +66,28 @@ func TestIdentitySchemaAdoptionAndRollback(t *testing.T) {
 	assertConstraintSchema(t, db, "fryto_access_subjects_display_name_check", "identity")
 	assertConstraintSchema(t, db, "fryto_user_roles_role_check", "identity")
 
+	// The store is organization-scoped, so apply through the org_id expand step
+	// before reading. The rows inserted above are backfilled to the default
+	// organization by 00019.
+	if err := goose.UpTo(db, ".", 20); err != nil {
+		t.Fatalf("apply organization columns: %v", err)
+	}
+	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+
 	// The store reads through the qualified names without a search_path.
 	store := identity.NewPostgresAccessStore(db)
-	roles, err := store.Roles(ctx, "schema-admin")
+	roles, err := store.Roles(storeCtx, "schema-admin")
 	if err != nil {
 		t.Fatalf("store roles after Up: %v", err)
 	}
 	if len(roles) != 1 || string(roles[0]) != "admin" {
 		t.Fatalf("store roles after Up = %v", roles)
 	}
-	displayName, err := store.DisplayName(ctx, "schema-admin")
+	displayName, err := store.DisplayName(storeCtx, "schema-admin")
 	if err != nil || displayName != "Schema Admin" {
 		t.Fatalf("store display name after Up = %q, err = %v", displayName, err)
 	}
-	matches, err := store.SubjectsMatching(ctx, "%Schema%")
+	matches, err := store.SubjectsMatching(storeCtx, "%Schema%")
 	if err != nil || len(matches) != 1 || matches[0] != "schema-admin" {
 		t.Fatalf("store subjects after Up = %v, err = %v", matches, err)
 	}

@@ -58,9 +58,9 @@ func (s *PostgresStore) GetMovementOperators(ctx context.Context, page paginatio
 	const source = `SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
 		       COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '')
 		FROM inventory.stock_movements sm
-		WHERE sm.movement_type <> 'TRANSFER_IN' AND ($1::text = '' OR sm.operator_id=$1)
+		WHERE sm.org_id=$1 AND sm.movement_type <> 'TRANSFER_IN' AND ($2::text = '' OR sm.operator_id=$2)
 		ORDER BY sm.operator_id, sm.created_at DESC, sm.id DESC`
-	rows, err := s.db.QueryContext(ctx, source, operatorID)
+	rows, err := s.db.QueryContext(ctx, source, orgID(ctx), operatorID)
 	if err != nil {
 		return pagination.Result[MovementOperator]{}, err
 	}
@@ -113,7 +113,7 @@ func (s *PostgresStore) GetMovementOperators(ctx context.Context, page paginatio
 func (s *PostgresStore) GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error) {
 	rows, err := s.queries.GetMovementSummary(ctx, sqlcgen.GetMovementSummaryParams{
 		CreatedAt: filter.From, CreatedAt_2: filter.To, Column3: filter.Timezone,
-		Column4: filter.OperatorID, Column5: filter.Interval,
+		Column4: filter.OperatorID, Column5: filter.Interval, OrgID: orgArg(ctx),
 	})
 	if err != nil {
 		return MovementSummary{}, err

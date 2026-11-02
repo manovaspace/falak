@@ -24,6 +24,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
@@ -90,10 +91,10 @@ func newModeFixture(t *testing.T) *modeFixture {
 		{"mode-admin", "admin", "Mode Admin"},
 		{"mode-supervisor", "supervisor", "Mode Supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, grant.subject, grant.role); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, grant.name); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, config.DefaultOrganizationID, grant.name); err != nil {
 			t.Fatal(err)
 		}
 	}

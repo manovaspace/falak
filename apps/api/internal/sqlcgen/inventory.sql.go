@@ -15,8 +15,13 @@ import (
 
 const getCategory = `-- name: GetCategory :one
 SELECT id,parent_id,slug,name_fa,name_en,icon,sort_order,path::text,depth,is_active,created_at
-FROM inventory.categories WHERE id=$1
+FROM inventory.categories WHERE id=$1 AND org_id=$2
 `
+
+type GetCategoryParams struct {
+	ID    uuid.UUID
+	OrgID uuid.NullUUID
+}
 
 type GetCategoryRow struct {
 	ID        uuid.UUID
@@ -32,8 +37,8 @@ type GetCategoryRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error) {
-	row := q.db.QueryRowContext(ctx, getCategory, id)
+func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (GetCategoryRow, error) {
+	row := q.db.QueryRowContext(ctx, getCategory, arg.ID, arg.OrgID)
 	var i GetCategoryRow
 	err := row.Scan(
 		&i.ID,
@@ -53,8 +58,14 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 
 const getItem = `-- name: GetItem :one
 SELECT i.id,i.category_id,c.slug,i.sku,i.name_fa,i.name_en,i.unit,i.min_threshold,i.warn_threshold,i.target_stock,i.storage_requirement,i.image_slug,i.glyph,i.color,i.is_active,i.created_at,i.updated_at
-FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id WHERE i.id=$1
+FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id
+WHERE i.id=$1 AND i.org_id=$2 AND c.org_id=$2
 `
+
+type GetItemParams struct {
+	ID    uuid.UUID
+	OrgID uuid.NullUUID
+}
 
 type GetItemRow struct {
 	ID                 uuid.UUID
@@ -76,8 +87,8 @@ type GetItemRow struct {
 	UpdatedAt          time.Time
 }
 
-func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error) {
-	row := q.db.QueryRowContext(ctx, getItem, id)
+func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (GetItemRow, error) {
+	row := q.db.QueryRowContext(ctx, getItem, arg.ID, arg.OrgID)
 	var i GetItemRow
 	err := row.Scan(
 		&i.ID,
@@ -103,8 +114,13 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 
 const getLocation = `-- name: GetLocation :one
 SELECT id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
-FROM inventory.locations WHERE id=$1
+FROM inventory.locations WHERE id=$1 AND org_id=$2
 `
+
+type GetLocationParams struct {
+	ID    uuid.UUID
+	OrgID uuid.NullUUID
+}
 
 type GetLocationRow struct {
 	ID                uuid.UUID
@@ -124,8 +140,8 @@ type GetLocationRow struct {
 	UpdatedAt         time.Time
 }
 
-func (q *Queries) GetLocation(ctx context.Context, id uuid.UUID) (GetLocationRow, error) {
-	row := q.db.QueryRowContext(ctx, getLocation, id)
+func (q *Queries) GetLocation(ctx context.Context, arg GetLocationParams) (GetLocationRow, error) {
+	row := q.db.QueryRowContext(ctx, getLocation, arg.ID, arg.OrgID)
 	var i GetLocationRow
 	err := row.Scan(
 		&i.ID,
@@ -160,7 +176,7 @@ WITH ops AS (
 	       END AS kind,
 	       sm.created_at AT TIME ZONE $3::text AS local_at
 	FROM inventory.stock_movements sm
-	WHERE sm.created_at >= $1 AND sm.created_at < $2
+	WHERE sm.org_id = $6 AND sm.created_at >= $1 AND sm.created_at < $2
 	  AND ($4::text = '' OR sm.operator_id = $4)
 )
 SELECT ((CASE WHEN $5::text = 'day' THEN date_trunc('day', local_at)
@@ -177,6 +193,7 @@ type GetMovementSummaryParams struct {
 	Column3     string
 	Column4     string
 	Column5     string
+	OrgID       uuid.NullUUID
 }
 
 type GetMovementSummaryRow struct {
@@ -192,6 +209,7 @@ func (q *Queries) GetMovementSummary(ctx context.Context, arg GetMovementSummary
 		arg.Column3,
 		arg.Column4,
 		arg.Column5,
+		arg.OrgID,
 	)
 	if err != nil {
 		return nil, err
@@ -215,8 +233,14 @@ func (q *Queries) GetMovementSummary(ctx context.Context, arg GetMovementSummary
 }
 
 const getReason = `-- name: GetReason :one
-SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at FROM inventory.reasons WHERE id=$1
+SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at
+FROM inventory.reasons WHERE id=$1 AND org_id=$2
 `
+
+type GetReasonParams struct {
+	ID    uuid.UUID
+	OrgID uuid.NullUUID
+}
 
 type GetReasonRow struct {
 	ID        uuid.UUID
@@ -229,8 +253,8 @@ type GetReasonRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) GetReason(ctx context.Context, id uuid.UUID) (GetReasonRow, error) {
-	row := q.db.QueryRowContext(ctx, getReason, id)
+func (q *Queries) GetReason(ctx context.Context, arg GetReasonParams) (GetReasonRow, error) {
+	row := q.db.QueryRowContext(ctx, getReason, arg.ID, arg.OrgID)
 	var i GetReasonRow
 	err := row.Scan(
 		&i.ID,
@@ -246,7 +270,8 @@ func (q *Queries) GetReason(ctx context.Context, id uuid.UUID) (GetReasonRow, er
 }
 
 const insertReason = `-- name: InsertReason :exec
-INSERT INTO inventory.reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at) VALUES($1, $2, $3, $4, $5, $6, TRUE, now())
+INSERT INTO inventory.reasons(id, slug, name_fa, name_en, type, is_other, is_active, created_at, org_id)
+VALUES($1, $2, $3, $4, $5, $6, TRUE, now(), $7)
 `
 
 type InsertReasonParams struct {
@@ -256,6 +281,7 @@ type InsertReasonParams struct {
 	NameEn  string
 	Type    string
 	IsOther bool
+	OrgID   uuid.NullUUID
 }
 
 func (q *Queries) InsertReason(ctx context.Context, arg InsertReasonParams) error {
@@ -266,32 +292,39 @@ func (q *Queries) InsertReason(ctx context.Context, arg InsertReasonParams) erro
 		arg.NameEn,
 		arg.Type,
 		arg.IsOther,
+		arg.OrgID,
 	)
 	return err
 }
 
 const reasonExists = `-- name: ReasonExists :one
-SELECT EXISTS(SELECT 1 FROM inventory.reasons WHERE id=$1)
+SELECT EXISTS(SELECT 1 FROM inventory.reasons WHERE id=$1 AND org_id=$2)
 `
 
-func (q *Queries) ReasonExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRowContext(ctx, reasonExists, id)
+type ReasonExistsParams struct {
+	ID    uuid.UUID
+	OrgID uuid.NullUUID
+}
+
+func (q *Queries) ReasonExists(ctx context.Context, arg ReasonExistsParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, reasonExists, arg.ID, arg.OrgID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
 const setReasonActive = `-- name: SetReasonActive :execrows
-UPDATE inventory.reasons SET is_active=$2 WHERE id=$1
+UPDATE inventory.reasons SET is_active=$2 WHERE id=$1 AND org_id=$3
 `
 
 type SetReasonActiveParams struct {
 	ID       uuid.UUID
 	IsActive bool
+	OrgID    uuid.NullUUID
 }
 
 func (q *Queries) SetReasonActive(ctx context.Context, arg SetReasonActiveParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setReasonActive, arg.ID, arg.IsActive)
+	result, err := q.db.ExecContext(ctx, setReasonActive, arg.ID, arg.IsActive, arg.OrgID)
 	if err != nil {
 		return 0, err
 	}
@@ -299,7 +332,8 @@ func (q *Queries) SetReasonActive(ctx context.Context, arg SetReasonActiveParams
 }
 
 const updateReason = `-- name: UpdateReason :exec
-UPDATE inventory.reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6 WHERE id=$1
+UPDATE inventory.reasons SET slug=$2, name_fa=$3, name_en=$4, type=$5, is_other=$6
+WHERE id=$1 AND org_id=$7
 `
 
 type UpdateReasonParams struct {
@@ -309,6 +343,7 @@ type UpdateReasonParams struct {
 	NameEn  string
 	Type    string
 	IsOther bool
+	OrgID   uuid.NullUUID
 }
 
 func (q *Queries) UpdateReason(ctx context.Context, arg UpdateReasonParams) error {
@@ -319,6 +354,7 @@ func (q *Queries) UpdateReason(ctx context.Context, arg UpdateReasonParams) erro
 		arg.NameEn,
 		arg.Type,
 		arg.IsOther,
+		arg.OrgID,
 	)
 	return err
 }

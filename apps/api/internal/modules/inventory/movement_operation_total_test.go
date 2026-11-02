@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -17,7 +16,7 @@ import (
 // batch counts as its own operation.
 func TestMovementOperationTotalCountsBatchesOnce(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := testContext()
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
@@ -31,21 +30,21 @@ func TestMovementOperationTotalCountsBatchesOnce(t *testing.T) {
 	)
 
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,is_active)
+		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,is_active,org_id)
 		VALUES
-			($1,'11111111-1111-1111-1111-111111111111','TEST-OP-A','کالای الف','Operation Item A','kg',TRUE),
-			($2,'11111111-1111-1111-1111-111111111111','TEST-OP-B','کالای ب','Operation Item B','kg',TRUE)`, itemAID, itemBID); err != nil {
+			($1,'11111111-1111-1111-1111-111111111111','TEST-OP-A','کالای الف','Operation Item A','kg',TRUE,$3),
+			($2,'11111111-1111-1111-1111-111111111111','TEST-OP-B','کالای ب','Operation Item B','kg',TRUE,$3)`, itemAID, itemBID, testOrg); err != nil {
 		t.Fatalf("insert item fixtures: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id) VALUES ($1,$2,repeat('a',64),'receive','fixture')`, batchID, "f2000000-0000-0000-0000-000000000002"); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id,org_id) VALUES ($1,$2,repeat('a',64),'receive','fixture',$3)`, batchID, "f2000000-0000-0000-0000-000000000002", testOrg); err != nil {
 		t.Fatalf("insert movement batch fixture: %v", err)
 	}
 	base := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	insertMovement := func(id, itemID, kind string, quantity float64, at time.Time, batch string) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, `
-			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,batch_id,operator_id,operator_name,created_at)
-			VALUES ($1,$2,$3,$4,$5,$6,'staff-1','Fixture Operator',$7)`, id, itemID, locID, kind, quantity, nullableUUID(batch), at); err != nil {
+			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,batch_id,operator_id,operator_name,created_at,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,'staff-1','Fixture Operator',$7,$8)`, id, itemID, locID, kind, quantity, nullableUUID(batch), at, testOrg); err != nil {
 			t.Fatalf("insert %s movement: %v", kind, err)
 		}
 	}

@@ -75,7 +75,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES('receipt-manager','admin','test')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES('receipt-manager','admin','test',$1)`, config.DefaultOrganizationID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -316,7 +316,7 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 	if _, err := server.db.Exec(`UPDATE receipts SET due_on='2020-01-01' WHERE id=$1`, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES('payer','Pardis Payer')`); err != nil {
+	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id,display_name) VALUES('payer',$1,'Pardis Payer')`, config.DefaultOrganizationID); err != nil {
 		t.Fatal(err)
 	}
 	const insert = `INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','payer',$7,$8,$9,$10)`

@@ -97,34 +97,35 @@ type demoPar struct {
 // stock history of about two weeks. It runs in one transaction. Every row has a
 // stable ID, so running it again adds nothing.
 func seedDemoCatalog(ctx context.Context, db *sql.DB, today time.Time) error {
+	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	locations, err := seedDemoLocations(ctx, tx)
+	locations, err := seedDemoLocations(ctx, tx, org)
 	if err != nil {
 		return err
 	}
-	items, err := seedDemoItems(ctx, tx)
+	items, err := seedDemoItems(ctx, tx, org)
 	if err != nil {
 		return err
 	}
-	if err := seedDemoReasons(ctx, tx); err != nil {
+	if err := seedDemoReasons(ctx, tx, org); err != nil {
 		return err
 	}
-	if err := seedDemoPars(ctx, tx, items, locations); err != nil {
+	if err := seedDemoPars(ctx, tx, org, items, locations); err != nil {
 		return err
 	}
-	if err := seedDemoMovements(ctx, tx, items, locations, buildDemoPlan(today)); err != nil {
+	if err := seedDemoMovements(ctx, tx, org, items, locations, buildDemoPlan(today)); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocationRef, error) {
+func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]demoLocationRef, error) {
 	refs := map[string]demoLocationRef{}
-	rows, err := tx.QueryContext(ctx, `SELECT code, id, path::text FROM inventory.locations`)
+	rows, err := tx.QueryContext(ctx, `SELECT code, id, path::text FROM inventory.locations WHERE org_id=$1`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -155,9 +156,9 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocation
 			parentID = &parent.id
 			ref.path = parent.path + "." + ref.path
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability)
-			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9) ON CONFLICT (code) DO NOTHING`,
-			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10) ON CONFLICT (code) DO NOTHING`,
+			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability), org); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
 		}
 		refs[loc.code] = ref
@@ -170,8 +171,8 @@ type demoLocationRef struct {
 	path string
 }
 
-func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error) {
-	categories, err := demoUUIDs(ctx, tx, `SELECT slug, id FROM inventory.categories`)
+func seedDemoItems(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]uuid.UUID, error) {
+	categories, err := demoUUIDs(ctx, tx, `SELECT slug, id FROM inventory.categories WHERE org_id=$1`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -183,39 +184,39 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error
 		if !ok {
 			return nil, fmt.Errorf("item %s: unknown category %s", item.sku, item.category)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,color,image_slug)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,color,image_slug,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 			ON CONFLICT (sku) DO UPDATE SET category_id = EXCLUDED.category_id
-			WHERE inventory.items.category_id = ANY($13::uuid[])`,
+			WHERE inventory.items.org_id = EXCLUDED.org_id AND inventory.items.category_id = ANY($14::uuid[])`,
 			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.nameFA, item.unit,
-			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), legacy); err != nil {
+			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), org, legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)
 		}
 		// Rows from an earlier seed run have no logo yet; fill only those.
-		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET image_slug = $2 WHERE sku = $1 AND image_slug IS NULL`, item.sku, item.logo); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET image_slug = $2 WHERE sku = $1 AND org_id = $3 AND image_slug IS NULL`, item.sku, item.logo, org); err != nil {
 			return nil, fmt.Errorf("item %s logo: %w", item.sku, err)
 		}
 	}
-	return demoUUIDs(ctx, tx, `SELECT sku, id FROM inventory.items`)
+	return demoUUIDs(ctx, tx, `SELECT sku, id FROM inventory.items WHERE org_id=$1`, org)
 }
 
-func seedDemoReasons(ctx context.Context, tx *sql.Tx) error {
+func seedDemoReasons(ctx context.Context, tx *sql.Tx, org uuid.UUID) error {
 	for _, reason := range demoReasons {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at)
-			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now()) ON CONFLICT (slug) DO NOTHING`,
-			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameFA, reason.typ, reason.isOther); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now(),$7) ON CONFLICT (slug) DO NOTHING`,
+			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameFA, reason.typ, reason.isOther, org); err != nil {
 			return fmt.Errorf("reason %s: %w", reason.slug, err)
 		}
 	}
 	return nil
 }
 
-func seedDemoPars(ctx context.Context, tx *sql.Tx, items map[string]uuid.UUID, locations map[string]demoLocationRef) error {
+func seedDemoPars(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[string]uuid.UUID, locations map[string]demoLocationRef) error {
 	for _, item := range demoCatalog {
 		for _, par := range demoPlanPars(item) {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock)
-				VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (item_id,location_id) DO NOTHING`,
-				demoID("par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock,org_id)
+				VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (item_id,location_id) DO NOTHING`,
+				demoID("par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target, org); err != nil {
 				return fmt.Errorf("par %s at %s: %w", par.sku, par.location, err)
 			}
 		}
@@ -223,13 +224,13 @@ func seedDemoPars(ctx context.Context, tx *sql.Tx, items map[string]uuid.UUID, l
 	return nil
 }
 
-func seedDemoMovements(ctx context.Context, tx *sql.Tx, items map[string]uuid.UUID, locations map[string]demoLocationRef, batches []demoBatch) error {
+func seedDemoMovements(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[string]uuid.UUID, locations map[string]demoLocationRef, batches []demoBatch) error {
 	for _, batch := range batches {
 		batchID := demoID("batch", batch.key)
 		digest := sha256.Sum256([]byte(batch.key))
-		res, err := tx.ExecContext(ctx, `INSERT INTO inventory.inventory_movement_batches (id,request_id,request_hash,action,operator_id,created_at)
-			VALUES ($1,$1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
-			batchID, hex.EncodeToString(digest[:]), batch.action, batch.operator.id, batch.at)
+		res, err := tx.ExecContext(ctx, `INSERT INTO inventory.inventory_movement_batches (id,request_id,request_hash,action,operator_id,created_at,org_id)
+			VALUES ($1,$1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`,
+			batchID, hex.EncodeToString(digest[:]), batch.action, batch.operator.id, batch.at, org)
 		if err != nil {
 			return fmt.Errorf("batch %s: %w", batch.key, err)
 		}
@@ -249,10 +250,10 @@ func seedDemoMovements(ctx context.Context, tx *sql.Tx, items map[string]uuid.UU
 			if !ok {
 				return fmt.Errorf("movement %d: unknown location %s", i, m.location)
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at,org_id)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
 				demoID("movement", batch.key, strconv.Itoa(i)), itemID, location.id, m.kind, m.quantity, batchID.String(), batchID,
-				batch.operator.id, batch.operator.name, nullString(m.notes), nullString(m.reason), batch.at); err != nil {
+				batch.operator.id, batch.operator.name, nullString(m.notes), nullString(m.reason), batch.at, org); err != nil {
 				return fmt.Errorf("movement %s: %w", batch.key, err)
 			}
 		}
@@ -261,8 +262,8 @@ func seedDemoMovements(ctx context.Context, tx *sql.Tx, items map[string]uuid.UU
 }
 
 // demoUUIDs reads a two-column query into a map from its text key to its UUID.
-func demoUUIDs(ctx context.Context, tx *sql.Tx, query string) (map[string]uuid.UUID, error) {
-	rows, err := tx.QueryContext(ctx, query)
+func demoUUIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) (map[string]uuid.UUID, error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

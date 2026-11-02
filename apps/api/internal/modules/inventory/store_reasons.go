@@ -15,10 +15,11 @@ import (
 
 func (s *PostgresStore) GetReasons(ctx context.Context, page pagination.Params, filter ReasonFilters) (pagination.Result[models.Reason], error) {
 	const source = ` FROM inventory.reasons
-		WHERE ($1::text = '' OR name_fa ILIKE $1 OR name_en ILIKE $1 OR slug ILIKE $1)
-		AND ($2::text = '' OR type=$2)
-		AND ($3::boolean IS NULL OR is_active=$3)`
-	rows, total, err := s.pageRows(ctx, page, `
+		WHERE org_id=$1
+		AND ($2::text = '' OR name_fa ILIKE $2 OR name_en ILIKE $2 OR slug ILIKE $2)
+		AND ($3::text = '' OR type=$3)
+		AND ($4::boolean IS NULL OR is_active=$4)`
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), `
 		SELECT id, slug, name_fa, name_en, type, is_other, is_active, created_at`,
 		source, ` ORDER BY type, name_en, id`, searchPattern(filter.Q), filter.Type, filter.IsActive)
 	if err != nil {
@@ -54,18 +55,27 @@ func (s *PostgresStore) SaveReason(ctx context.Context, id uuid.UUID, input mode
 	if id == uuid.Nil {
 		id = newID()
 	}
-	exists, err := s.queries.ReasonExists(ctx, id)
+	exists, err := s.queries.ReasonExists(ctx, sqlcgen.ReasonExistsParams{ID: id, OrgID: orgArg(ctx)})
 	if err != nil {
 		return models.Reason{}, err
+	}
+	if !exists {
+		var inAnotherOrg bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.reasons WHERE id=$1 AND org_id<>$2)`, id, orgID(ctx)).Scan(&inAnotherOrg); err != nil {
+			return models.Reason{}, err
+		}
+		if inAnotherOrg {
+			return models.Reason{}, ErrNotFound
+		}
 	}
 	slug := nullableString(input.Slug)
 	if exists {
 		err = s.queries.UpdateReason(ctx, sqlcgen.UpdateReasonParams{
-			ID: id, Slug: slug, NameFa: nameFa, NameEn: nameFa, Type: reasonType, IsOther: input.IsOther,
+			ID: id, Slug: slug, NameFa: nameFa, NameEn: nameFa, Type: reasonType, IsOther: input.IsOther, OrgID: orgArg(ctx),
 		})
 	} else {
 		err = s.queries.InsertReason(ctx, sqlcgen.InsertReasonParams{
-			ID: id, Slug: slug, NameFa: nameFa, NameEn: nameFa, Type: reasonType, IsOther: input.IsOther,
+			ID: id, Slug: slug, NameFa: nameFa, NameEn: nameFa, Type: reasonType, IsOther: input.IsOther, OrgID: orgArg(ctx),
 		})
 	}
 	if err != nil {
@@ -82,7 +92,7 @@ func nullableString(value *string) sql.NullString {
 }
 
 func (s *PostgresStore) getReason(ctx context.Context, id uuid.UUID) (models.Reason, error) {
-	row, err := s.queries.GetReason(ctx, id)
+	row, err := s.queries.GetReason(ctx, sqlcgen.GetReasonParams{ID: id, OrgID: orgArg(ctx)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.Reason{}, ErrNotFound
 	}
@@ -96,7 +106,7 @@ func (s *PostgresStore) getReason(ctx context.Context, id uuid.UUID) (models.Rea
 }
 
 func (s *PostgresStore) SetReasonActive(ctx context.Context, id uuid.UUID, active bool) error {
-	n, err := s.queries.SetReasonActive(ctx, sqlcgen.SetReasonActiveParams{ID: id, IsActive: active})
+	n, err := s.queries.SetReasonActive(ctx, sqlcgen.SetReasonActiveParams{ID: id, IsActive: active, OrgID: orgArg(ctx)})
 	if err != nil {
 		return err
 	}

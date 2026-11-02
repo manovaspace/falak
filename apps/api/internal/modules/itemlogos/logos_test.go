@@ -10,10 +10,18 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 const validLogo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path fill="#DD2E44" d="M4 4h28v28H4z"/></svg>`
+
+var logoTestOrg = uuid.MustParse("6f1c2f60-34d7-4a4e-9b3d-5c4a3f2b1d10")
+
+func logoTestContext(org uuid.UUID) context.Context {
+	return tenancy.WithOrg(context.Background(), org)
+}
 
 func TestValidateSVGAcceptsFlatLogo(t *testing.T) {
 	if err := ValidateSVG([]byte(validLogo)); err != nil {
@@ -58,6 +66,15 @@ func TestValidSlugAndKey(t *testing.T) {
 	if got := Key("fry-box"); got != "item-logos/fry-box.svg" {
 		t.Fatalf("Key() = %q", got)
 	}
+	if got := OrgKey(logoTestOrg, "fry-box"); got != logoTestOrg.String()+"/item-logos/fry-box.svg" {
+		t.Fatalf("OrgKey() = %q", got)
+	}
+}
+
+type fixedLogoOwners struct{ org uuid.UUID }
+
+func (o fixedLogoOwners) ItemLogoOrg(context.Context, string) (uuid.UUID, bool, error) {
+	return o.org, true, nil
 }
 
 type memoryObjects struct {
@@ -93,10 +110,10 @@ func (m *memoryObjects) Ping(context.Context) error { return nil }
 func TestStorePutRejectsInvalidLogos(t *testing.T) {
 	objects := &memoryObjects{objects: map[string][]byte{}, types: map[string]string{}}
 	store := Store{Objects: objects}
-	if err := store.Put(context.Background(), "Bad Slug", []byte(validLogo)); err == nil {
+	if err := store.Put(logoTestContext(logoTestOrg), "Bad Slug", []byte(validLogo)); err == nil {
 		t.Fatal("Put() accepted an invalid slug")
 	}
-	if err := store.Put(context.Background(), "text", []byte("<svg/>")); err == nil {
+	if err := store.Put(logoTestContext(logoTestOrg), "text", []byte("<svg/>")); err == nil {
 		t.Fatal("Put() accepted an invalid logo")
 	}
 	if len(objects.objects) != 0 {
@@ -106,8 +123,8 @@ func TestStorePutRejectsInvalidLogos(t *testing.T) {
 
 func TestRouteServesStoredLogoWithSafeHeaders(t *testing.T) {
 	objects := &memoryObjects{objects: map[string][]byte{}, types: map[string]string{}}
-	store := Store{Objects: objects}
-	if err := store.Put(context.Background(), "chicken", []byte(validLogo)); err != nil {
+	store := Store{Objects: objects, Owners: fixedLogoOwners{org: logoTestOrg}}
+	if err := store.Put(logoTestContext(logoTestOrg), "chicken", []byte(validLogo)); err != nil {
 		t.Fatal(err)
 	}
 	app := fiber.New()

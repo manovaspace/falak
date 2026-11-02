@@ -23,6 +23,9 @@ type Store interface {
 	GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error)
 	GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error)
 	GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error)
+	// ItemLogoOrg resolves the organization that owns an item logo slug so the
+	// item-logos module can keep legacy shared objects readable per organization.
+	ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID, bool, error)
 
 	SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error)
 	SetCategoryActive(ctx context.Context, id uuid.UUID, active bool) error

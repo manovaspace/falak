@@ -37,16 +37,16 @@ func (f *fakeIdentity) SubjectsMatching(_ context.Context, pattern string) ([]st
 func TestMovementSearchUsesTheIdentityPort(t *testing.T) {
 	fake := &fakeIdentity{matching: []string{"subject-a", "subject-b"}}
 	store := &PostgresStore{identity: fake}
-	args, err := store.movementFilterArgs(context.Background(), MovementFilters{Q: "ali"})
+	args, err := store.movementFilterArgs(testContext(), MovementFilters{Q: "ali"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fake.pattern != "%ali%" {
 		t.Fatalf("identity search pattern = %q, want %%ali%%", fake.pattern)
 	}
-	subjects, ok := args[10].([]string)
+	subjects, ok := args[11].([]string)
 	if !ok || len(subjects) != 2 || subjects[0] != "subject-a" || subjects[1] != "subject-b" {
-		t.Fatalf("bound subjects = %#v", args[10])
+		t.Fatalf("bound subjects = %#v", args[11])
 	}
 }
 
@@ -57,7 +57,7 @@ func TestMovementNamesPreferTheIdentityPort(t *testing.T) {
 		{StockMovement: models.StockMovement{OperatorID: "ledger-subject", OperatorName: "Stored Name"}},
 		{StockMovement: models.StockMovement{OperatorID: "other-subject", OperatorName: "Stored Other"}},
 	}
-	if err := store.applyMovementNames(context.Background(), list); err != nil {
+	if err := store.applyMovementNames(testContext(), list); err != nil {
 		t.Fatal(err)
 	}
 	if list[0].OperatorName != "Renamed Operator" || list[1].OperatorName != "Stored Other" {

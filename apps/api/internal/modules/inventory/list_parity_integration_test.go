@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -18,7 +17,7 @@ import (
 // (FRYTO_TEST_DATABASE_URL and FRYTO_TEST_ALLOW_DB_RESET).
 func TestItemListStatusSortAndLocationSearch(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := testContext()
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
@@ -39,44 +38,44 @@ func TestItemListStatusSortAndLocationSearch(t *testing.T) {
 	}
 	var categoryID uuid.UUID
 	if err := db.QueryRowContext(ctx, `
-		INSERT INTO categories (id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active)
-		VALUES ($1,'p20_list','دسته پ۲۰','P20 list','package',0,text2ltree('p20_list'),0,TRUE)
-		RETURNING id`, uuid.New()).Scan(&categoryID); err != nil {
+		INSERT INTO categories (id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active,org_id)
+		VALUES ($1,'p20_list','دسته پ۲۰','P20 list','package',0,text2ltree('p20_list'),0,TRUE,$2)
+		RETURNING id`, uuid.New(), testOrg).Scan(&categoryID); err != nil {
 		t.Fatalf("insert category fixture: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug)
+		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
 		VALUES
-			($1,'LOC-ALPHA','یخچال سرد','Cold Fridge','STORE',text2ltree('loc_alpha'),TRUE,FALSE,'inventory_storage','perishable'),
-			($2,'LOC-BETA','مخزن ۲','Dry Store','STORE',text2ltree('loc_beta'),TRUE,FALSE,'inventory_storage','perishable')`,
-		locAID, locBID); err != nil {
+			($1,'LOC-ALPHA','یخچال سرد','Cold Fridge','STORE',text2ltree('loc_alpha'),TRUE,FALSE,'inventory_storage','perishable',$3),
+			($2,'LOC-BETA','مخزن ۲','Dry Store','STORE',text2ltree('loc_beta'),TRUE,FALSE,'inventory_storage','perishable',$3)`,
+		locAID, locBID, testOrg); err != nil {
 		t.Fatalf("insert location fixtures: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,is_active)
+		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,is_active,org_id)
 		VALUES
-			($1,$5,'P20-LOW','کالای کم','P20 Low','kg',3,3,8,'ambient',TRUE),
-			($2,$5,'P20-OUT','کالای تمام‌شده','P20 Out','kg',1,3,8,'ambient',TRUE),
-			($3,$5,'P20-HIGH','کالای پر','P20 High','kg',1,3,20,'ambient',TRUE),
-			($4,$5,'P20-MID','کالای میانه','P20 Mid','kg',1,3,8,'ambient',TRUE)`,
-		lowItemID, outItemID, highItemID, midItemID, categoryID); err != nil {
+			($1,$5,'P20-LOW','کالای کم','P20 Low','kg',3,3,8,'ambient',TRUE,$6),
+			($2,$5,'P20-OUT','کالای تمام‌شده','P20 Out','kg',1,3,8,'ambient',TRUE,$6),
+			($3,$5,'P20-HIGH','کالای پر','P20 High','kg',1,3,20,'ambient',TRUE,$6),
+			($4,$5,'P20-MID','کالای میانه','P20 Mid','kg',1,3,8,'ambient',TRUE,$6)`,
+		lowItemID, outItemID, highItemID, midItemID, categoryID, testOrg); err != nil {
 		t.Fatalf("insert item fixtures: %v", err)
 	}
 	// P20-LOW is low against its own item minimum of 3 even though both active
 	// location overrides are 0: item-level status ignores per-location
 	// thresholds, which belong to the balances endpoint.
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock)
-		VALUES ($1,$3,$4,0,3,10), ($2,$3,$5,0,3,10)`,
-		uuid.New(), uuid.New(), lowItemID, locAID, locBID); err != nil {
+		INSERT INTO item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock,org_id)
+		VALUES ($1,$3,$4,0,3,10,$6), ($2,$3,$5,0,3,10,$6)`,
+		uuid.New(), uuid.New(), lowItemID, locAID, locBID, testOrg); err != nil {
 		t.Fatalf("insert threshold override fixtures: %v", err)
 	}
 	insertQuantity := func(itemID, locationID string, quantity float64) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, `
-			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,operator_id,operator_name)
-			VALUES ($1,$2,$3,'INBOUND',$4,'fixture','Fixture Operator')`,
-			uuid.New(), itemID, locationID, quantity); err != nil {
+			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,operator_id,operator_name,org_id)
+			VALUES ($1,$2,$3,'INBOUND',$4,'fixture','Fixture Operator',$5)`,
+			uuid.New(), itemID, locationID, quantity, testOrg); err != nil {
 			t.Fatalf("insert movement fixture: %v", err)
 		}
 	}

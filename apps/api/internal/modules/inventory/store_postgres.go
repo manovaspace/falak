@@ -12,6 +12,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
@@ -24,6 +25,15 @@ type PostgresStore struct {
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
+}
+
+// orgID is the request's organization. Every inventory read and write is
+// scoped to it; callers reach the store through an authenticated request or a
+// seed command that put the organization in context.
+func orgID(ctx context.Context) uuid.UUID { return tenancy.MustOrg(ctx) }
+
+func orgArg(ctx context.Context) uuid.NullUUID {
+	return uuid.NullUUID{UUID: tenancy.MustOrg(ctx), Valid: true}
 }
 
 // inventoryBalancesCTE and stock severity predicates are shared by paged
@@ -43,12 +53,12 @@ const inventoryBalancesCTE = `WITH balances AS (
 	       END AS stock_status,
 	       MAX(sm.created_at) AS last_movement_at
 	FROM inventory.items i CROSS JOIN inventory.locations l
-	LEFT JOIN inventory.item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id
-	LEFT JOIN inventory.stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id
-	WHERE i.is_active AND l.is_active
-	  AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR l.code ILIKE $1 OR l.name_fa ILIKE $1 OR l.name_en ILIKE $1)
-	  AND ($2::uuid IS NULL OR i.id=$2) AND ($3::uuid IS NULL OR l.id=$3)
-	  AND ($4::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.item_id=i.id AND m.location_id=l.id))
+	LEFT JOIN inventory.item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id AND ils.org_id=$1
+	LEFT JOIN inventory.stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id AND sm.org_id=$1
+	WHERE i.org_id=$1 AND l.org_id=$1 AND i.is_active AND l.is_active
+	  AND ($2::text = '' OR i.sku ILIKE $2 OR i.name_fa ILIKE $2 OR i.name_en ILIKE $2 OR l.code ILIKE $2 OR l.name_fa ILIKE $2 OR l.name_en ILIKE $2)
+	  AND ($3::uuid IS NULL OR i.id=$3) AND ($4::uuid IS NULL OR l.id=$4)
+	  AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))
 	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
 	         i.min_threshold, i.warn_threshold, i.target_stock,
 	         ils.min_threshold, ils.warn_threshold, ils.target_stock
@@ -59,20 +69,23 @@ const approachingStockPredicate = `current_stock > min_threshold AND warn_thresh
 
 // itemSearchRank orders the item browser: a prefix hit beats a substring hit,
 // which beats a fuzzy trigram hit. Non-item (category) matches fall to the last
-// rank. The search predicate keeps the same term in $1.
+// rank. The search predicate keeps the same term in $2.
 const itemSearchRank = `CASE
-  WHEN fryto_norm(i.name_fa) LIKE fryto_norm($1) || '%'
-    OR fryto_norm(i.name_en) LIKE fryto_norm($1) || '%'
-    OR fryto_norm(i.sku) LIKE fryto_norm($1) || '%' THEN 0
-  WHEN fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%'
-    OR fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%'
-    OR fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' THEN 1
+  WHEN fryto_norm(i.name_fa) LIKE fryto_norm($2) || '%'
+    OR fryto_norm(i.name_en) LIKE fryto_norm($2) || '%'
+    OR fryto_norm(i.sku) LIKE fryto_norm($2) || '%' THEN 0
+  WHEN fryto_norm(i.name_fa) LIKE '%' || fryto_norm($2) || '%'
+    OR fryto_norm(i.name_en) LIKE '%' || fryto_norm($2) || '%'
+    OR fryto_norm(i.sku) LIKE '%' || fryto_norm($2) || '%' THEN 1
   ELSE 2
 END`
 
 // pageRows shares the fixed FROM/WHERE clause between count and row queries.
 // SQL fragments come only from module constants; request values are bound args.
-func (s *PostgresStore) pageRows(ctx context.Context, page pagination.Params, selection, source, order string, args ...any) (*sql.Rows, int, error) {
+// The organization is always the first bound argument ($1) so each source can
+// filter on it without duplicating the positional numbering.
+func (s *PostgresStore) pageRows(ctx context.Context, page pagination.Params, orgID uuid.UUID, selection, source, order string, args ...any) (*sql.Rows, int, error) {
+	args = append([]any{orgID}, args...)
 	var total int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+source, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -94,8 +107,8 @@ func searchPattern(q string) string {
 	return "%" + escapeSearch(q) + "%"
 }
 func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
-	const source = ` FROM inventory.categories WHERE ($1::boolean IS NULL OR is_active=$1)`
-	rows, total, err := s.pageRows(ctx, page, `
+	const source = ` FROM inventory.categories WHERE org_id=$1 AND ($2::boolean IS NULL OR is_active=$2)`
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), `
 		SELECT id, parent_id, slug, name_fa, name_en, icon, sort_order,
 		       path::text, depth, is_active, created_at`, source, ` ORDER BY path, sort_order, id`, filter.IsActive)
 	if err != nil {
@@ -119,17 +132,18 @@ const locationStockedItems = ` LEFT JOIN (
 	SELECT location_id, COUNT(*) AS item_count
 	FROM (
 		SELECT sm.location_id, sm.item_id FROM inventory.stock_movements sm
+		WHERE sm.org_id=$1
 		GROUP BY sm.location_id, sm.item_id HAVING SUM(sm.quantity) <> 0
 	) stocked
 	GROUP BY location_id
 ) li ON li.location_id=l.id`
 
 const locationListSource = ` FROM inventory.locations l` + locationStockedItems + `
-	WHERE ($1::boolean IS NULL OR l.is_active=$1)
-	  AND ($2::text = '' OR
-	    fryto_norm(l.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
-	    fryto_norm(l.name_en) LIKE '%' || fryto_norm($2) || '%' OR
-	    fryto_norm(l.code) LIKE '%' || fryto_norm($2) || '%')`
+	WHERE l.org_id=$1 AND ($2::boolean IS NULL OR l.is_active=$2)
+	  AND ($3::text = '' OR
+	    fryto_norm(l.name_fa) LIKE '%' || fryto_norm($3) || '%' OR
+	    fryto_norm(l.name_en) LIKE '%' || fryto_norm($3) || '%' OR
+	    fryto_norm(l.code) LIKE '%' || fryto_norm($3) || '%')`
 
 const locationListSelection = `
 	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
@@ -154,7 +168,7 @@ func locationOrder(filter LocationFilters) string {
 }
 
 func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
-	rows, total, err := s.pageRows(ctx, page, locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q))
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q))
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
@@ -174,7 +188,8 @@ func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params
 // same sum the balances endpoint reports for each location.
 const itemStockJoin = ` LEFT JOIN (
 	SELECT sm.item_id, SUM(sm.quantity)::float8 AS total_stock
-	FROM inventory.stock_movements sm JOIN inventory.locations l ON l.id=sm.location_id AND l.is_active
+	FROM inventory.stock_movements sm JOIN inventory.locations l ON l.id=sm.location_id AND l.is_active AND l.org_id=$1
+	WHERE sm.org_id=$1
 	GROUP BY sm.item_id
 ) s ON s.item_id=i.id`
 
@@ -187,26 +202,26 @@ const itemMinThreshold = `i.min_threshold`
 const itemLowPredicate = itemTotalStock + ` > 0 AND ` + itemTotalStock + ` <= ` + itemMinThreshold
 const itemOutPredicate = itemTotalStock + ` <= 0`
 
-// itemStatusPredicate binds the status filter as $4. Item-level status is
+// itemStatusPredicate binds the status filter as $5. Item-level status is
 // derived from the whole catalog row, so a filtered page is not a filtered
 // page-local list.
-const itemStatusPredicate = ` AND ($4::text = '' OR $4 = 'all'
-	OR ($4 = 'out' AND ` + itemOutPredicate + `)
-	OR ($4 = 'low' AND ` + itemLowPredicate + `))`
+const itemStatusPredicate = ` AND ($5::text = '' OR $5 = 'all'
+	OR ($5 = 'out' AND ` + itemOutPredicate + `)
+	OR ($5 = 'low' AND ` + itemLowPredicate + `))`
 
 // itemListSource is shared by the page and its status counts so the chip
 // numbers count exactly the rows the list can show.
 const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id` + itemStockJoin + `
-	WHERE ($1::text = '' OR
-	  fryto_norm(i.sku) LIKE '%' || fryto_norm($1) || '%' OR
-	  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
-	  fryto_norm(i.name_en) LIKE '%' || fryto_norm($1) || '%' OR
-	  fryto_norm(c.name_fa) LIKE '%' || fryto_norm($1) || '%' OR
-	  fryto_norm(c.name_en) LIKE '%' || fryto_norm($1) || '%' OR
-	  (fryto_norm(i.sku) % fryto_norm($1) AND similarity(fryto_norm(i.sku), fryto_norm($1)) > 0.3) OR
-	  (fryto_norm(i.name_fa) % fryto_norm($1) AND similarity(fryto_norm(i.name_fa), fryto_norm($1)) > 0.3) OR
-	  (fryto_norm(i.name_en) % fryto_norm($1) AND similarity(fryto_norm(i.name_en), fryto_norm($1)) > 0.3))
-	AND ($2::uuid IS NULL OR i.category_id=$2) AND ($3::boolean IS NULL OR i.is_active=$3)`
+	WHERE i.org_id=$1 AND c.org_id=$1 AND ($2::text = '' OR
+	  fryto_norm(i.sku) LIKE '%' || fryto_norm($2) || '%' OR
+	  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
+	  fryto_norm(i.name_en) LIKE '%' || fryto_norm($2) || '%' OR
+	  fryto_norm(c.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
+	  fryto_norm(c.name_en) LIKE '%' || fryto_norm($2) || '%' OR
+	  (fryto_norm(i.sku) % fryto_norm($2) AND similarity(fryto_norm(i.sku), fryto_norm($2)) > 0.3) OR
+	  (fryto_norm(i.name_fa) % fryto_norm($2) AND similarity(fryto_norm(i.name_fa), fryto_norm($2)) > 0.3) OR
+	  (fryto_norm(i.name_en) % fryto_norm($2) AND similarity(fryto_norm(i.name_en), fryto_norm($2)) > 0.3))
+	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
@@ -240,13 +255,12 @@ func (s *PostgresStore) itemStatusCounts(ctx context.Context, filter ItemFilters
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
 		COUNT(*) FILTER (WHERE `+itemOutPredicate+`),
 		COUNT(*) FILTER (WHERE `+itemLowPredicate+`)
-		`+itemListSource, escapeSearch(filter.Q), filter.CategoryID, filter.IsActive).Scan(&counts.All, &counts.Out, &counts.Low)
+		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive).Scan(&counts.All, &counts.Out, &counts.Low)
 	return counts, err
 }
 
 func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
-	args := []any{escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status}
-	rows, total, err := s.pageRows(ctx, page, itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), args...)
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status)
 	if err != nil {
 		return ItemPage{}, err
 	}
@@ -279,8 +293,8 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 }
 
 func (s *PostgresStore) GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error) {
-	const source = ` FROM inventory.item_location_settings WHERE ($1::uuid IS NULL OR item_id=$1) AND ($2::uuid IS NULL OR location_id=$2)`
-	rows, total, err := s.pageRows(ctx, page, `
+	const source = ` FROM inventory.item_location_settings WHERE org_id=$1 AND ($2::uuid IS NULL OR item_id=$2) AND ($3::uuid IS NULL OR location_id=$3)`
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), `
 		SELECT id, item_id, location_id, min_threshold, warn_threshold, target_stock,
 		       created_at, updated_at`, source, ` ORDER BY item_id, location_id, id`, filter.ItemID, filter.LocationID)
 	if err != nil {
@@ -296,6 +310,33 @@ func (s *PostgresStore) GetLocationSettings(ctx context.Context, page pagination
 		list = append(list, item)
 	}
 	return pagination.Result[models.ItemLocationSettings]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+}
+
+// ItemLogoOrg returns the organization that owns the item using slug as its
+// logo. It lets item logos keep serving legacy shared keys while the new key
+// is scoped by organization. The row lookup is the authorization check: a
+// request's organization only sees a legacy logo when that organization owns
+// an item with this slug.
+func (s *PostgresStore) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	if requested, ok := tenancy.OrgFrom(ctx); ok {
+		var found bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE org_id=$1 AND image_slug=$2)`, requested, slug).Scan(&found); err != nil {
+			return uuid.Nil, false, err
+		}
+		if found {
+			return requested, true, nil
+		}
+		return uuid.Nil, false, nil
+	}
+	var owner uuid.UUID
+	err := s.db.QueryRowContext(ctx, `SELECT org_id FROM inventory.items WHERE image_slug=$1 AND org_id IS NOT NULL ORDER BY org_id, id LIMIT 1`, slug).Scan(&owner)
+	if err == sql.ErrNoRows {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return owner, true, nil
 }
 
 // SeedDemoData inserts the optional development catalog without resetting data.
