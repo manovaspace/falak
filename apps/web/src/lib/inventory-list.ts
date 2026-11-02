@@ -50,6 +50,15 @@ export const INVENTORY_STATUSES = [
   "out",
 ] as const satisfies readonly InventoryStatus[];
 
+/** The inventory screen's two directories. */
+export type InventoryTab = "items" | "locations";
+
+/** The list, or one row's full-page detail view. */
+export type InventoryView =
+  | { kind: "list" }
+  | { kind: "item"; itemId: string }
+  | { kind: "location"; locationId: string };
+
 export interface InventoryListState {
   q: string;
   page: number;

@@ -65,7 +65,10 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the Inventory add action and tabs", () => {
-    const source = read("components/InventoryPage.tsx");
+    const source = [
+      read("components/InventoryPage.tsx"),
+      read("components/inventory/InventoryToolbar.tsx"),
+    ].join("\n");
     assert.ok(source.includes("touch-target gap-1.5"));
     assert.ok(source.includes("touch-target-tabs"));
   });

@@ -41,6 +41,18 @@ describe("SearchableSelect component contract and dual-mode behavior", () => {
     );
   });
 
+  it("declares the 36px search-field height once", () => {
+    assert.equal(
+      (content.match(/!h-9/g) ?? []).length,
+      1,
+      "Only one 36px override may exist in the component",
+    );
+    assert.ok(
+      content.includes("COMPACT_SEARCH_FIELD"),
+      "The override is a named constant in this file",
+    );
+  });
+
   it("handles empty search results with localized or fallback empty state", () => {
     assert.ok(
       content.includes("filteredOptions") &&

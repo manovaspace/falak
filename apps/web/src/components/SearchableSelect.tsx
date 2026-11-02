@@ -27,6 +27,13 @@ export interface SearchableSelectProps {
   triggerClassName?: string;
 }
 
+/**
+ * The popover's search field stays compact (36px) while the trigger keeps its
+ * own touch target. Declared once here, next to the field it styles, so a
+ * second height override cannot drift from this one.
+ */
+const COMPACT_SEARCH_FIELD = "[&_input]:!h-9 [&_input]:!text-sm";
+
 function getOptionKey(opt: SearchableSelectOption): string {
   return opt.id ?? opt.value ?? "";
 }
@@ -102,7 +109,7 @@ export function SearchableSelect({
           placeholder={searchPlaceholder ?? placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="[&_input]:!h-9 [&_input]:!text-sm"
+          className={COMPACT_SEARCH_FIELD}
           autoFocus
         />
         <div className="overflow-y-auto max-h-48 flex flex-col gap-0.5">

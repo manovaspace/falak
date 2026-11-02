@@ -67,6 +67,8 @@ export const messages = {
     peopleLabelEn: "برچسب انگلیسی",
     peopleLabelFa: "برچسب فارسی",
     peopleLevelLabel: "سطح",
+    peopleLocalOnlyWarning:
+      "این بخش فقط در همین مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر از بین می‌رود، بین دستگاه‌ها مشترک نیست و تاریخچهٔ تغییر ندارد. حقوق واقعی را در آن وارد نکنید.",
     peopleMaxBonus: "سقف پاداش",
     peopleName: "نام",
     peopleNameFa: "نام فارسی",
@@ -116,6 +118,9 @@ export const messages = {
     transactionNotFound: "این گردش پیدا ونشد.",
     actionFailedTitle: "کارش جور ونشد",
     actionFailedFallback: "کارش جور ونشد. یه دفه دیگه امتحان کنین.",
+    actionConflict:
+      "این تغییر با اطلاعات فعلی جور نیست؛ داده‌ها را تازه کنین و دوباره امتحان کنین.",
+    actionInvalid: "اطلاعات پذیرفته نشد؛ ورودی‌ها را بررسی کنین.",
     networkError:
       "به سرور وصل نشدیم؛ اتصال اینترنت رو بررسی کنین و یه دفه دیگه امتحان کنین.",
     offlineBanner: "اتصال اینترنت قطع است؛ تغییرات ذخیره نمی‌شوند",
@@ -648,6 +653,8 @@ export const messages = {
     peopleLabelEn: "EN label",
     peopleLabelFa: "FA label",
     peopleLevelLabel: "Level",
+    peopleLocalOnlyWarning:
+      "This section is stored only in this browser. Clearing browser data erases it, it is not shared between devices, and it keeps no change history. Do not enter real salaries.",
     peopleMaxBonus: "Max bonus",
     peopleName: "Name",
     peopleNameFa: "Persian name",
@@ -699,6 +706,10 @@ export const messages = {
     transactionNotFound: "This movement was not found.",
     actionFailedTitle: "That did not work",
     actionFailedFallback: "The action failed. Try again.",
+    actionConflict:
+      "That change conflicts with the current data. Refresh and try again.",
+    actionInvalid:
+      "Those details were rejected. Check the fields and try again.",
     networkError:
       "Could not reach the server. Check your connection and try again.",
     offlineBanner: "You're offline. Changes are not saved.",

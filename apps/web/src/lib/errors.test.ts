@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { OpsApiError } from "@fryto/ops-core";
 import {
   apiErrorKind,
+  apiErrorMessageKey,
   describeSubmitError,
   isStorageMismatch,
   networkErrorKey,
@@ -173,6 +174,34 @@ describe("describeSubmitError", () => {
   it("falls back when there is no message", () => {
     assert.equal(describeSubmitError("boom", copy), "fallback");
     assert.equal(describeSubmitError(undefined, copy), "fallback");
+  });
+});
+
+describe("apiErrorMessageKey", () => {
+  it("maps a conflict to the localized conflict copy", () => {
+    assert.equal(
+      apiErrorMessageKey(new OpsApiError("request_id was already used", 409)),
+      "actionConflict",
+    );
+  });
+
+  it("maps a bad request to the localized invalid copy", () => {
+    assert.equal(
+      apiErrorMessageKey(new OpsApiError("invalid item body", 400)),
+      "actionInvalid",
+    );
+  });
+
+  it("maps every other failure to the shared fallback", () => {
+    assert.equal(
+      apiErrorMessageKey(new OpsApiError("server error", 500)),
+      "actionFailedFallback",
+    );
+    assert.equal(
+      apiErrorMessageKey(new Error("Failed to fetch")),
+      "actionFailedFallback",
+    );
+    assert.equal(apiErrorMessageKey(undefined), "actionFailedFallback");
   });
 });
 

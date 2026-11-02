@@ -4,10 +4,13 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { messages } from "../lib/i18n";
 
-const receiptsPage = fs.readFileSync(
-  path.resolve(__dirname, "./ReceiptsPage.tsx"),
-  "utf-8",
-);
+const receiptsPage = [
+  fs.readFileSync(path.resolve(__dirname, "./ReceiptsPage.tsx"), "utf-8"),
+  fs.readFileSync(
+    path.resolve(__dirname, "../lib/receipt-list-copy.ts"),
+    "utf-8",
+  ),
+].join("\n");
 
 describe("receipts count copy", () => {
   it("builds the count from the shared count label", () => {

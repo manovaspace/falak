@@ -204,6 +204,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           />
         ) : activeAction === "receipt" ? (
           <ReceiptWizard
+            userId={user.id}
             onSubmit={async (draft) => {
               await createReceipt(draft);
             }}

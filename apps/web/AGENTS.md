@@ -1,3 +1,9 @@
+---
+read_with:
+  - handbook/docs/clients/fryto/overview.md
+  - handbook/docs/clients/fryto/products/ops/overview.md
+---
+
 Read the repo guide first: [../../AGENTS.md](../../AGENTS.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
