@@ -1,5 +1,6 @@
 // Command item-logos uploads the food and ingredient logo set to the
-// environment's object storage. It reads the S3_* variables from the environment.
+// environment's object storage. It reads the S3_* variables and the optional
+// DEFAULT_ORG_ID from the environment; uploads use the organization prefix.
 //
 //	go run ./cmd/item-logos sync -dir <folder with <slug>.svg files>
 //
@@ -18,7 +19,9 @@ import (
 	"strings"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func main() {
@@ -32,7 +35,12 @@ func main() {
 	if *dir == "" {
 		log.Fatal("-dir is required")
 	}
-	if err := sync(context.Background(), *dir); err != nil {
+	orgID, err := config.OrganizationIDFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx := tenancy.WithOrg(context.Background(), orgID)
+	if err := sync(ctx, *dir); err != nil {
 		log.Fatal(err)
 	}
 }

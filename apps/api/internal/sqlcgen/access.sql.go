@@ -8,36 +8,53 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+
+	"github.com/google/uuid"
 )
 
 const accessDisplayName = `-- name: AccessDisplayName :one
-SELECT COALESCE(display_name,'') FROM identity.fryto_access_subjects WHERE subject_id=$1
+SELECT COALESCE(display_name,'') FROM identity.fryto_access_subjects WHERE subject_id=$1 AND org_id=$2
 `
 
-func (q *Queries) AccessDisplayName(ctx context.Context, subjectID string) (string, error) {
-	row := q.db.QueryRowContext(ctx, accessDisplayName, subjectID)
+type AccessDisplayNameParams struct {
+	SubjectID string
+	OrgID     uuid.NullUUID
+}
+
+func (q *Queries) AccessDisplayName(ctx context.Context, arg AccessDisplayNameParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, accessDisplayName, arg.SubjectID, arg.OrgID)
 	var display_name string
 	err := row.Scan(&display_name)
 	return display_name, err
 }
 
 const accessSubjectIsAdmin = `-- name: AccessSubjectIsAdmin :one
-SELECT EXISTS(SELECT 1 FROM identity.fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))
+SELECT EXISTS(SELECT 1 FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'))
 `
 
-func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, subjectID string) (bool, error) {
-	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, subjectID)
+type AccessSubjectIsAdminParams struct {
+	SubjectID string
+	OrgID     uuid.NullUUID
+}
+
+func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, arg AccessSubjectIsAdminParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.SubjectID, arg.OrgID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
 const listAccessSubjectsMatching = `-- name: ListAccessSubjectsMatching :many
-SELECT subject_id FROM identity.fryto_access_subjects WHERE display_name ILIKE $1 ORDER BY subject_id
+SELECT subject_id FROM identity.fryto_access_subjects WHERE display_name ILIKE $1 AND org_id=$2 ORDER BY subject_id
 `
 
-func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, displayName sql.NullString) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listAccessSubjectsMatching, displayName)
+type ListAccessSubjectsMatchingParams struct {
+	DisplayName sql.NullString
+	OrgID       uuid.NullUUID
+}
+
+func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, arg ListAccessSubjectsMatchingParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAccessSubjectsMatching, arg.DisplayName, arg.OrgID)
 	if err != nil {
 		return nil, err
 	}
@@ -60,11 +77,16 @@ func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, displayName sq
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT role FROM identity.fryto_user_roles WHERE subject_id=$1 ORDER BY role
+SELECT role FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2 ORDER BY role
 `
 
-func (q *Queries) ListRoles(ctx context.Context, subjectID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listRoles, subjectID)
+type ListRolesParams struct {
+	SubjectID string
+	OrgID     uuid.NullUUID
+}
+
+func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRoles, arg.SubjectID, arg.OrgID)
 	if err != nil {
 		return nil, err
 	}
@@ -87,39 +109,50 @@ func (q *Queries) ListRoles(ctx context.Context, subjectID string) ([]string, er
 }
 
 const setAccessDisplayName = `-- name: SetAccessDisplayName :exec
-INSERT INTO identity.fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name
+INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3)
+ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name
+WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id
 `
 
 type SetAccessDisplayNameParams struct {
 	SubjectID   string
+	OrgID       uuid.NullUUID
 	DisplayName sql.NullString
 }
 
 func (q *Queries) SetAccessDisplayName(ctx context.Context, arg SetAccessDisplayNameParams) error {
-	_, err := q.db.ExecContext(ctx, setAccessDisplayName, arg.SubjectID, arg.DisplayName)
+	_, err := q.db.ExecContext(ctx, setAccessDisplayName, arg.SubjectID, arg.OrgID, arg.DisplayName)
 	return err
 }
 
 const touchAccessSubject = `-- name: TouchAccessSubject :exec
-INSERT INTO identity.fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()
+INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2)
+ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()
+WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id
 `
 
-func (q *Queries) TouchAccessSubject(ctx context.Context, subjectID string) error {
-	_, err := q.db.ExecContext(ctx, touchAccessSubject, subjectID)
+type TouchAccessSubjectParams struct {
+	SubjectID string
+	OrgID     uuid.NullUUID
+}
+
+func (q *Queries) TouchAccessSubject(ctx context.Context, arg TouchAccessSubjectParams) error {
+	_, err := q.db.ExecContext(ctx, touchAccessSubject, arg.SubjectID, arg.OrgID)
 	return err
 }
 
 const updateAccessDisplayName = `-- name: UpdateAccessDisplayName :execrows
-UPDATE identity.fryto_access_subjects SET display_name=$2 WHERE subject_id=$1
+UPDATE identity.fryto_access_subjects SET display_name=$2 WHERE subject_id=$1 AND org_id=$3
 `
 
 type UpdateAccessDisplayNameParams struct {
 	SubjectID   string
 	DisplayName sql.NullString
+	OrgID       uuid.NullUUID
 }
 
 func (q *Queries) UpdateAccessDisplayName(ctx context.Context, arg UpdateAccessDisplayNameParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateAccessDisplayName, arg.SubjectID, arg.DisplayName)
+	result, err := q.db.ExecContext(ctx, updateAccessDisplayName, arg.SubjectID, arg.DisplayName, arg.OrgID)
 	if err != nil {
 		return 0, err
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
@@ -92,10 +93,10 @@ func newContractHarness(t *testing.T) contractHarness {
 		{contractAdmin, "admin"},
 		{contractStaff, "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'contract')`, grant.subject, grant.role); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'contract',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT DO NOTHING`, grant.subject); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, config.DefaultOrganizationID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -704,6 +705,14 @@ func TestContractItemLogos(t *testing.T) {
 	h := newContractHarness(t)
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="10"/></svg>`)
 	h.objects.objects["item-logos/chicken.svg"] = svg
+	var categoryID uuid.UUID
+	if err := h.db.QueryRow(`SELECT id FROM inventory.categories WHERE org_id=$1 ORDER BY id LIMIT 1`, config.DefaultOrganizationID).Scan(&categoryID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,storage_requirement,image_slug,org_id)
+		VALUES($1,$2,'CONTRACT-LOGO','لوگو','Logo','kg','ambient','chicken',$3)`, uuid.New(), categoryID, config.DefaultOrganizationID); err != nil {
+		t.Fatal(err)
+	}
 
 	response := h.request(t, http.MethodGet, "/api/v1/item-logos/chicken", "", nil)
 	requireStatus(t, response, http.StatusOK)

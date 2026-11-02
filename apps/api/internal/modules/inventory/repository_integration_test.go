@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -13,7 +12,7 @@ import (
 
 func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := testContext()
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
@@ -36,11 +35,11 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		t.Fatalf("deactivate category fixture: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug)
+		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
 		VALUES
-			($1,'TEST-A','مخزن یک','Test Store A','STORE',text2ltree('test_a'),TRUE,FALSE,'inventory_storage','perishable'),
-			($2,'TEST-B','مخزن دو','Test Store B','STORE',text2ltree('test_b'),TRUE,FALSE,'inventory_storage','perishable'),
-			($3,'TEST-OFF','مخزن غیرفعال','Inactive Store','STORE',text2ltree('test_off'),FALSE,FALSE,'inventory_storage','perishable')`, locAID, locBID, locOffID); err != nil {
+			($1,'TEST-A','مخزن یک','Test Store A','STORE',text2ltree('test_a'),TRUE,FALSE,'inventory_storage','perishable',$4),
+			($2,'TEST-B','مخزن دو','Test Store B','STORE',text2ltree('test_b'),TRUE,FALSE,'inventory_storage','perishable',$4),
+			($3,'TEST-OFF','مخزن غیرفعال','Inactive Store','STORE',text2ltree('test_off'),FALSE,FALSE,'inventory_storage','perishable',$4)`, locAID, locBID, locOffID, testOrg); err != nil {
 		t.Fatalf("insert location fixtures: %v", err)
 	}
 	var categoryID uuid.UUID
@@ -48,27 +47,27 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		t.Fatalf("find test category: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,is_active)
+		INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,is_active,org_id)
 		VALUES
-			($1,$4,'TEST-COLD','مرغ سرد','Test Cold Chicken','kg',2,5,10,'fridge',TRUE),
-			($2,$4,'TEST-DRY','برنج خشک','Test Dry Rice','kg',1,3,8,'ambient',TRUE),
-			($3,$4,'TEST-OFF','کالای غیرفعال','Inactive Item','kg',0,NULL,0,'ambient',FALSE)`, coldItemID, dryItemID, offItemID, categoryID); err != nil {
+			($1,$4,'TEST-COLD','مرغ سرد','Test Cold Chicken','kg',2,5,10,'fridge',TRUE,$5),
+			($2,$4,'TEST-DRY','برنج خشک','Test Dry Rice','kg',1,3,8,'ambient',TRUE,$5),
+			($3,$4,'TEST-OFF','کالای غیرفعال','Inactive Item','kg',0,NULL,0,'ambient',FALSE,$5)`, coldItemID, dryItemID, offItemID, categoryID, testOrg); err != nil {
 		t.Fatalf("insert item fixtures: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock)
-		VALUES ('d0000000-0000-0000-0000-000000000001',$1,$2,2,5,10)`, coldItemID, locAID); err != nil {
+		INSERT INTO item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock,org_id)
+		VALUES ('d0000000-0000-0000-0000-000000000001',$1,$2,2,5,10,$3)`, coldItemID, locAID, testOrg); err != nil {
 		t.Fatalf("insert location setting fixture: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id) VALUES ($1,$2,repeat('a',64),'transfer','fixture')`, batchID, "c0000000-0000-0000-0000-000000000002"); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id,org_id) VALUES ($1,$2,repeat('a',64),'transfer','fixture',$3)`, batchID, "c0000000-0000-0000-0000-000000000002", testOrg); err != nil {
 		t.Fatalf("insert movement batch fixture: %v", err)
 	}
 	base := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 	insertMovement := func(id, itemID, locationID, kind string, quantity float64, at time.Time, batch string) {
 		t.Helper()
 		_, err := db.ExecContext(ctx, `
-			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,created_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, id, itemID, locationID, kind, quantity, batch, nullableUUID(batch), "staff-1", "Fixture Operator", at)
+			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,created_at,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, id, itemID, locationID, kind, quantity, batch, nullableUUID(batch), "staff-1", "Fixture Operator", at, testOrg)
 		if err != nil {
 			t.Fatalf("insert %s movement: %v", kind, err)
 		}
@@ -292,9 +291,9 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		// Every fixture movement belongs to staff-1. Add one row for another
 		// operator so the scoped summary has something to exclude.
 		if _, err := db.ExecContext(ctx, `
-			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,created_at)
-			VALUES ($1,$2,$3,'INBOUND',1,'',NULL,$4,'Other Operator',$5)`,
-			"e0000000-0000-0000-0000-000000000007", dryItemID, locBID, "other-operator", base.Add(120*time.Hour)); err != nil {
+			INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,created_at,org_id)
+			VALUES ($1,$2,$3,'INBOUND',1,'',NULL,$4,'Other Operator',$5,$6)`,
+			"e0000000-0000-0000-0000-000000000007", dryItemID, locBID, "other-operator", base.Add(120*time.Hour), testOrg); err != nil {
 			t.Fatalf("insert other-operator movement: %v", err)
 		}
 

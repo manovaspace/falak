@@ -7,6 +7,19 @@ migration `00018` the module owns schema `inventory`, and every query qualifies
 `inventory.<table>`. The module does not own connection setup, auth, receipt
 tables, or server startup migrations.
 
+Every catalog, location, threshold, reason, balance and movement query is
+filtered by the request's `org_id`, and every insert writes it. The store reads
+the organization with `tenancy.MustOrg(ctx)`: authenticated requests get it from
+the Orbit access token (or the configured fallback), while `cmd/seed` and the
+demo seed add it explicitly with `tenancy.WithOrg`. Transactions open through
+`database.BeginTx`, which sets `app.org_id` before any statement runs. A row in
+another organization is invisible and by-id access returns `ErrNotFound`.
+
+Item logos store new uploads under `<org_id>/item-logos/<slug>.svg`. A legacy
+`item-logos/<slug>.svg` object stays readable through `inventory.items`: the
+logo route asks the item row which organization owns the slug and only falls
+back to the shared key for that organization. Existing objects are never moved.
+
 ## Service shape
 
 `cmd/inventory` runs inventory and item logos as their own process with its own

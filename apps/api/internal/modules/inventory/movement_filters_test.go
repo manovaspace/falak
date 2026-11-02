@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	"context"
 	"io"
 	"net/http/httptest"
 	"strconv"
@@ -14,22 +13,22 @@ import (
 
 func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 	store := &PostgresStore{}
-	args, err := store.movementFilterArgs(context.Background(), MovementFilters{})
+	args, err := store.movementFilterArgs(testContext(), MovementFilters{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(args) != 11 {
-		t.Fatalf("expected eleven bound parameters, got %d", len(args))
+	if len(args) != 12 {
+		t.Fatalf("expected twelve bound parameters, got %d", len(args))
 	}
-	if args[1] != nil || args[2] != nil {
-		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[1], args[2])
+	if args[2] != nil || args[3] != nil {
+		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[2], args[3])
 	}
-	if transaction, ok := args[9].(*uuid.UUID); !ok || transaction != nil {
-		t.Fatalf("unused transaction filter must bind as a NULL uuid, got %v", args[9])
+	if transaction, ok := args[10].(*uuid.UUID); !ok || transaction != nil {
+		t.Fatalf("unused transaction filter must bind as a NULL uuid, got %v", args[10])
 	}
 
 	itemA, itemB := uuid.New(), uuid.New()
-	args, err = store.movementFilterArgs(context.Background(), MovementFilters{
+	args, err = store.movementFilterArgs(testContext(), MovementFilters{
 		ItemID:        &itemA,
 		ItemIDs:       []uuid.UUID{itemA, itemB},
 		MovementTypes: []string{"usage", "waste"},
@@ -37,25 +36,25 @@ func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, ok := args[1].([]string)
+	items, ok := args[2].([]string)
 	if !ok || len(items) != 2 || items[0] != itemA.String() || items[1] != itemB.String() {
-		t.Fatalf("item ids must be de-duplicated and kept in order, got %v", args[1])
+		t.Fatalf("item ids must be de-duplicated and kept in order, got %v", args[2])
 	}
-	types, ok := args[2].([]string)
+	types, ok := args[3].([]string)
 	if !ok || strings.Join(types, ",") != "OUTBOUND,CONSUME,WASTE" {
-		t.Fatalf("usage must expand to OUTBOUND and CONSUME, got %v", args[2])
+		t.Fatalf("usage must expand to OUTBOUND and CONSUME, got %v", args[3])
 	}
 }
 
 func TestMovementFilterArgsUnknownTypeMatchesNothing(t *testing.T) {
 	store := &PostgresStore{}
-	args, err := store.movementFilterArgs(context.Background(), MovementFilters{MovementType: "bogus"})
+	args, err := store.movementFilterArgs(testContext(), MovementFilters{MovementType: "bogus"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	types, ok := args[2].([]string)
+	types, ok := args[3].([]string)
 	if !ok || len(types) != 0 {
-		t.Fatalf("an unknown type must bind an empty list, not NULL, got %#v", args[2])
+		t.Fatalf("an unknown type must bind an empty list, not NULL, got %#v", args[3])
 	}
 }
 

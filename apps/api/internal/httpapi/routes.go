@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
@@ -119,5 +120,16 @@ func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
 // inventory until a separate need appears.
 func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
-	itemlogos.Handler{Store: itemlogos.Store{Objects: dependencies.ObjectStore}}.RegisterRoutes(v1)
+	itemlogos.Handler{Store: itemlogos.Store{
+		Objects: dependencies.ObjectStore,
+		Owners:  itemLogoOwners{store: dependencies.InventoryStore},
+	}}.RegisterRoutes(v1)
+}
+
+// itemLogoOwners adapts the inventory store to the item-logos owner lookup
+// without making itemlogos import inventory.
+type itemLogoOwners struct{ store inventory.Store }
+
+func (o itemLogoOwners) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	return o.store.ItemLogoOrg(ctx, slug)
 }

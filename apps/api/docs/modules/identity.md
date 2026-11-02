@@ -19,9 +19,17 @@ access control.
   `identity` and every query qualifies `identity.<table>`.
 - A database-backed repository resolves assignments on every protected request.
 - `/auth/session` records each verified subject in
-  `identity.fryto_access_subjects`, including users who have not been assigned a
-  Fryto role. Admins can find pending accounts in Settings and assign their role
-  there.
+  `identity.fryto_access_subjects` under the request's organization, including
+  users who have not been assigned a Fryto role. Admins can find pending
+  accounts in Settings and assign their role there.
+- Every access-subject and role query is filtered by `org_id`, and every insert
+  writes it. The store reads the organization with `tenancy.MustOrg(ctx)`;
+  transactions open through `database.BeginTx`. A subject or role in another
+  organization is invisible, and by-id writes return no row.
+- The expand schema keeps the existing `subject_id` primary key and
+  `(subject_id, role)` role key. Making those keys organization-scoped is the
+  later ADR-045 contract migration; until then the queries are scoped but one
+  subject id can only own one access row.
 - `permissions.go` is Fryto's role-to-permission policy. The immutable evaluator
   comes from Orbit Auth's framework-neutral `authorization` package.
 - `client.go` is the in-process identity client other modules use for display

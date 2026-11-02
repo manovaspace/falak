@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 )
 
 func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error) {
@@ -25,13 +26,14 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 	if id == uuid.Nil {
 		id = newID()
 	}
+	org := orgID(ctx)
 
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return models.Category{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	parentPath, parentDepth, err := getCategoryParent(ctx, tx, input.ParentID)
+	parentPath, parentDepth, err := getCategoryParent(ctx, tx, org, input.ParentID)
 	if err != nil {
 		return models.Category{}, err
 	}
@@ -42,13 +44,22 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 		path = parentPath + "." + label
 		depth = parentDepth + 1
 	}
-	oldPath, existed, err := currentTreePath(ctx, tx, "inventory.categories", id)
+	oldPath, existed, err := currentTreePath(ctx, tx, org, "inventory.categories", id)
 	if err != nil {
 		return models.Category{}, err
 	}
+	if !existed {
+		existsElsewhere, err := treeRowInAnotherOrg(ctx, tx, "inventory.categories", id, org)
+		if err != nil {
+			return models.Category{}, err
+		}
+		if existsElsewhere {
+			return models.Category{}, ErrNotFound
+		}
+	}
 	oldDepth := 0
 	if existed {
-		if err := tx.QueryRowContext(ctx, `SELECT depth FROM inventory.categories WHERE id=$1`, id).Scan(&oldDepth); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT depth FROM inventory.categories WHERE id=$1 AND org_id=$2`, id, org).Scan(&oldDepth); err != nil {
 			return models.Category{}, err
 		}
 	}
@@ -65,11 +76,11 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 		_, err = tx.ExecContext(ctx, `
 			UPDATE inventory.categories SET parent_id=$2, slug=$3, name_fa=$4, name_en=$5,
 			icon=$6, sort_order=$7, path=text2ltree($8), depth=$9
-			WHERE id=$1`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth)
+			WHERE id=$1 AND org_id=$10`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth, org)
 	} else {
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO inventory.categories (id,parent_id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE)`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth)
+			INSERT INTO inventory.categories (id,parent_id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE,$10)`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth, org)
 	}
 	if err != nil {
 		return models.Category{}, classifyDBError(err)
@@ -78,7 +89,7 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 		_, err = tx.ExecContext(ctx, `
 			UPDATE inventory.categories SET path=text2ltree($2) || subpath(path,nlevel(text2ltree($1))),
 			depth=depth + $3
-			WHERE path <@ text2ltree($1) AND id <> $4`, oldPath, path, depth-oldDepth, id)
+			WHERE path <@ text2ltree($1) AND id <> $4 AND org_id=$5`, oldPath, path, depth-oldDepth, id, org)
 		if err != nil {
 			return models.Category{}, err
 		}
@@ -90,7 +101,7 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 }
 
 func (s *PostgresStore) getCategory(ctx context.Context, id uuid.UUID) (models.Category, error) {
-	row, err := s.queries.GetCategory(ctx, id)
+	row, err := s.queries.GetCategory(ctx, sqlcgen.GetCategoryParams{ID: id, OrgID: orgArg(ctx)})
 	if err != nil {
 		return models.Category{}, err
 	}
@@ -102,10 +113,12 @@ func (s *PostgresStore) getCategory(ctx context.Context, id uuid.UUID) (models.C
 }
 
 func (s *PostgresStore) DeactivateCategory(ctx context.Context, id uuid.UUID) error {
+	org := orgID(ctx)
 	result, err := s.db.ExecContext(ctx, `
 		UPDATE inventory.categories SET is_active=FALSE
-		WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM inventory.categories child WHERE child.parent_id=inventory.categories.id AND child.is_active)
-		AND NOT EXISTS (SELECT 1 FROM inventory.items WHERE category_id=inventory.categories.id AND is_active)`, id)
+		WHERE id=$1 AND org_id=$2
+		AND NOT EXISTS (SELECT 1 FROM inventory.categories child WHERE child.org_id=$2 AND child.parent_id=inventory.categories.id AND child.is_active)
+		AND NOT EXISTS (SELECT 1 FROM inventory.items WHERE org_id=$2 AND category_id=inventory.categories.id AND is_active)`, id, org)
 	if err != nil {
 		return classifyDBError(err)
 	}
@@ -115,7 +128,7 @@ func (s *PostgresStore) DeactivateCategory(ctx context.Context, id uuid.UUID) er
 	}
 	if count == 0 {
 		var exists bool
-		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.categories WHERE id=$1)`, id).Scan(&exists); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.categories WHERE id=$1 AND org_id=$2)`, id, org).Scan(&exists); err != nil {
 			return err
 		}
 		if !exists {
@@ -130,7 +143,8 @@ func (s *PostgresStore) SetCategoryActive(ctx context.Context, id uuid.UUID, act
 	if !active {
 		return s.DeactivateCategory(ctx, id)
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE inventory.categories c SET is_active=TRUE WHERE c.id=$1 AND (c.parent_id IS NULL OR EXISTS(SELECT 1 FROM inventory.categories p WHERE p.id=c.parent_id AND p.is_active))`, id)
+	org := orgID(ctx)
+	result, err := s.db.ExecContext(ctx, `UPDATE inventory.categories c SET is_active=TRUE WHERE c.id=$1 AND c.org_id=$2 AND (c.parent_id IS NULL OR EXISTS(SELECT 1 FROM inventory.categories p WHERE p.org_id=$2 AND p.id=c.parent_id AND p.is_active))`, id, org)
 	if err != nil {
 		return err
 	}
@@ -168,12 +182,13 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 	if id == uuid.Nil {
 		id = newID()
 	}
+	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return models.Location{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	parentPath, _, err := getLocationParent(ctx, tx, input.ParentID)
+	parentPath, _, err := getLocationParent(ctx, tx, org, input.ParentID)
 	if err != nil {
 		return models.Location{}, err
 	}
@@ -181,13 +196,22 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 	if parentPath != "" {
 		path = parentPath + "." + treeLabel(input.Code, "l_")
 	}
-	oldPath, existed, err := currentTreePath(ctx, tx, "inventory.locations", id)
+	oldPath, existed, err := currentTreePath(ctx, tx, org, "inventory.locations", id)
 	if err != nil {
 		return models.Location{}, err
 	}
+	if !existed {
+		existsElsewhere, err := treeRowInAnotherOrg(ctx, tx, "inventory.locations", id, org)
+		if err != nil {
+			return models.Location{}, err
+		}
+		if existsElsewhere {
+			return models.Location{}, ErrNotFound
+		}
+	}
 	if existed && input.ParentID != nil {
 		var parentIsDescendant bool
-		if err := tx.QueryRowContext(ctx, `SELECT path <@ text2ltree($1) FROM inventory.locations WHERE id=$2`, oldPath, *input.ParentID).Scan(&parentIsDescendant); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT path <@ text2ltree($1) FROM inventory.locations WHERE id=$2 AND org_id=$3`, oldPath, *input.ParentID, org).Scan(&parentIsDescendant); err != nil {
 			return models.Location{}, err
 		}
 		if parentIsDescendant {
@@ -197,17 +221,17 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 	if existed {
 		_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET parent_id=$2, code=$3, name_fa=$4, name_en=$5, type=$6,
 		path=text2ltree($7), is_facility=$8, zone_slug=$9, class_slug=$10,
-		storage_capability=$11, updated_at=now() WHERE id=$1`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
+		storage_capability=$11, updated_at=now() WHERE id=$1 AND org_id=$12`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
 	} else {
-		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability)
-		VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10,$11)`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability)
+		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability,org_id)
+		VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10,$11,$12)`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
 	}
 	if err != nil {
 		return models.Location{}, classifyDBError(err)
 	}
 	if existed && oldPath != path {
 		_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET path=text2ltree($2) || subpath(path,nlevel(text2ltree($1))), updated_at=now()
-		WHERE path <@ text2ltree($1) AND id <> $3`, oldPath, path, id)
+		WHERE path <@ text2ltree($1) AND id <> $3 AND org_id=$4`, oldPath, path, id, org)
 		if err != nil {
 			return models.Location{}, err
 		}
@@ -219,7 +243,7 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 }
 
 func (s *PostgresStore) getLocation(ctx context.Context, id uuid.UUID) (models.Location, error) {
-	row, err := s.queries.GetLocation(ctx, id)
+	row, err := s.queries.GetLocation(ctx, sqlcgen.GetLocationParams{ID: id, OrgID: orgArg(ctx)})
 	if err != nil {
 		return models.Location{}, err
 	}
@@ -233,11 +257,13 @@ func (s *PostgresStore) getLocation(ctx context.Context, id uuid.UUID) (models.L
 }
 
 func (s *PostgresStore) DeactivateLocation(ctx context.Context, id uuid.UUID) error {
+	org := orgID(ctx)
 	result, err := s.db.ExecContext(ctx, `UPDATE inventory.locations SET is_active=FALSE,updated_at=now()
-	WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM inventory.locations child WHERE child.parent_id=inventory.locations.id AND child.is_active)
-	AND NOT EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.location_id=inventory.locations.id AND (
-	  SELECT COALESCE(SUM(x.quantity),0) FROM inventory.stock_movements x WHERE x.item_id=sm.item_id AND x.location_id=inventory.locations.id
-	) <> 0)`, id)
+	WHERE id=$1 AND org_id=$2
+	AND NOT EXISTS (SELECT 1 FROM inventory.locations child WHERE child.org_id=$2 AND child.parent_id=inventory.locations.id AND child.is_active)
+	AND NOT EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.org_id=$2 AND sm.location_id=inventory.locations.id AND (
+	  SELECT COALESCE(SUM(x.quantity),0) FROM inventory.stock_movements x WHERE x.org_id=$2 AND x.item_id=sm.item_id AND x.location_id=inventory.locations.id
+	) <> 0)`, id, org)
 	if err != nil {
 		return classifyDBError(err)
 	}
@@ -247,7 +273,7 @@ func (s *PostgresStore) DeactivateLocation(ctx context.Context, id uuid.UUID) er
 	}
 	if count == 0 {
 		var exists bool
-		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE id=$1)`, id).Scan(&exists); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE id=$1 AND org_id=$2)`, id, org).Scan(&exists); err != nil {
 			return err
 		}
 		if !exists {
@@ -262,7 +288,8 @@ func (s *PostgresStore) SetLocationActive(ctx context.Context, id uuid.UUID, act
 	if !active {
 		return s.DeactivateLocation(ctx, id)
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE inventory.locations l SET is_active=TRUE,updated_at=now() WHERE l.id=$1 AND (l.parent_id IS NULL OR EXISTS(SELECT 1 FROM inventory.locations p WHERE p.id=l.parent_id AND p.is_active))`, id)
+	org := orgID(ctx)
+	result, err := s.db.ExecContext(ctx, `UPDATE inventory.locations l SET is_active=TRUE,updated_at=now() WHERE l.id=$1 AND l.org_id=$2 AND (l.parent_id IS NULL OR EXISTS(SELECT 1 FROM inventory.locations p WHERE p.org_id=$2 AND p.id=l.parent_id AND p.is_active))`, id, org)
 	if err != nil {
 		return err
 	}
@@ -275,36 +302,45 @@ func (s *PostgresStore) SetLocationActive(ctx context.Context, id uuid.UUID, act
 	}
 	return nil
 }
-func getCategoryParent(ctx context.Context, tx *sql.Tx, id *uuid.UUID) (string, int, error) {
+func getCategoryParent(ctx context.Context, tx *sql.Tx, org uuid.UUID, id *uuid.UUID) (string, int, error) {
 	if id == nil {
 		return "", -1, nil
 	}
 	var path string
 	var depth int
-	err := tx.QueryRowContext(ctx, `SELECT path::text,depth FROM inventory.categories WHERE id=$1 AND is_active FOR SHARE`, *id).Scan(&path, &depth)
+	err := tx.QueryRowContext(ctx, `SELECT path::text,depth FROM inventory.categories WHERE id=$1 AND org_id=$2 AND is_active FOR SHARE`, *id, org).Scan(&path, &depth)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", 0, ErrNotFound
 	}
 	return path, depth, err
 }
-func getLocationParent(ctx context.Context, tx *sql.Tx, id *uuid.UUID) (string, int, error) {
+func getLocationParent(ctx context.Context, tx *sql.Tx, org uuid.UUID, id *uuid.UUID) (string, int, error) {
 	if id == nil {
 		return "", -1, nil
 	}
 	var path string
 	var depth int
-	err := tx.QueryRowContext(ctx, `SELECT path::text,nlevel(path)-1 FROM inventory.locations WHERE id=$1 AND is_active FOR SHARE`, *id).Scan(&path, &depth)
+	err := tx.QueryRowContext(ctx, `SELECT path::text,nlevel(path)-1 FROM inventory.locations WHERE id=$1 AND org_id=$2 AND is_active FOR SHARE`, *id, org).Scan(&path, &depth)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", 0, ErrNotFound
 	}
 	return path, depth, err
 }
-func currentTreePath(ctx context.Context, tx *sql.Tx, table string, id uuid.UUID) (string, bool, error) {
+func treeRowInAnotherOrg(ctx context.Context, tx *sql.Tx, table string, id uuid.UUID, org uuid.UUID) (bool, error) {
+	if table != "inventory.categories" && table != "inventory.locations" {
+		return false, ErrInvalid
+	}
+	var exists bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+table+` WHERE id=$1 AND org_id<>$2)`, id, org).Scan(&exists)
+	return exists, err
+}
+
+func currentTreePath(ctx context.Context, tx *sql.Tx, org uuid.UUID, table string, id uuid.UUID) (string, bool, error) {
 	if table != "inventory.categories" && table != "inventory.locations" {
 		return "", false, ErrInvalid
 	}
 	var path string
-	err := tx.QueryRowContext(ctx, `SELECT path::text FROM `+table+` WHERE id=$1 FOR UPDATE`, id).Scan(&path)
+	err := tx.QueryRowContext(ctx, `SELECT path::text FROM `+table+` WHERE id=$1 AND org_id=$2 FOR UPDATE`, id, org).Scan(&path)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}

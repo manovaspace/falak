@@ -2,7 +2,6 @@ package inventory
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -27,7 +26,7 @@ func TestReasonsStoreCRUD(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := testContext()
 	store := newTestStore(db)
 
 	slug := "expired-chicken"
@@ -89,7 +88,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := testContext()
 
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -123,10 +122,10 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	// Seed roles for staff, supervisor, admin
 	for _, role := range []string{"staff", "supervisor", "admin"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, subject, role); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testOrg); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT DO NOTHING`, subject); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, subject, testOrg); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -199,15 +198,15 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	var catID uuid.UUID
 	_ = db.QueryRowContext(ctx, `SELECT id FROM categories LIMIT 1`).Scan(&catID)
 	locID := uuid.New()
-	_, _ = db.ExecContext(ctx, `INSERT INTO locations (id,code,name_fa,name_en,type,path) VALUES ($1,'TEST-LOC','مکان','Loc','STORE',text2ltree('loc_test'))`, locID)
+	_, _ = db.ExecContext(ctx, `INSERT INTO locations (id,code,name_fa,name_en,type,path,org_id) VALUES ($1,'TEST-LOC','مکان','Loc','STORE',text2ltree('loc_test'),$2)`, locID, testOrg)
 	itemID := uuid.New()
-	_, _ = db.ExecContext(ctx, `INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,storage_requirement) VALUES ($1,$2,'TEST-SKU','کالا','Item','kg','ambient')`, itemID, catID)
+	_, _ = db.ExecContext(ctx, `INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,storage_requirement,org_id) VALUES ($1,$2,'TEST-SKU','کالا','Item','kg','ambient',$3)`, itemID, catID, testOrg)
 
-	_, _ = db.ExecContext(ctx, `INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,operator_id,operator_name)
+	_, _ = db.ExecContext(ctx, `INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,operator_id,operator_name,org_id)
 		VALUES
-		($1,$2,$3,'INBOUND',10,'staff-subject','Staff User'),
-		($4,$2,$3,'INBOUND',20,'supervisor-subject','Supervisor User')`,
-		uuid.New(), itemID, locID, uuid.New())
+		($1,$2,$3,'INBOUND',10,'staff-subject','Staff User',$5),
+		($4,$2,$3,'INBOUND',20,'supervisor-subject','Supervisor User',$5)`,
+		uuid.New(), itemID, locID, uuid.New(), testOrg)
 
 	// Staff listing movements: forced to only staff-subject movements
 	resStaffMov := request(http.MethodGet, "/api/v1/movements?operator_id=supervisor-subject", "staff-subject", nil)
