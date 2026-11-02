@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/manovaspace/fryto-ops/compare/v0.2.0...v0.2.1) (2026-11-02)
+
+
+### Code Refactoring
+
+* **web:** name product components apart from kit exports ([#51](https://github.com/manovaspace/fryto-ops/issues/51)) ([50f560c](https://github.com/manovaspace/fryto-ops/commit/50f560c0972e263fc03c70f4b59af1cc6554337d))
+
 ## [0.2.0](https://github.com/manovaspace/fryto-ops/compare/v0.1.0...v0.2.0) (2026-11-02)
 
 
