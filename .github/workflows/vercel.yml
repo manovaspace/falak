@@ -1,0 +1,19 @@
+name: Vercel
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    uses: manovaspace/ci/.github/workflows/vercel-deploy.yml@429acb17e2836c1ed3479d1d8d35eff0b04b575c # main, adds vercel-deploy (#19)
+    with:
+      staging-alias: fryto-ops.sta.manova.space
+    secrets: inherit
