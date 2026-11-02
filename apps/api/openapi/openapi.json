@@ -1692,6 +1692,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
           }
         },
         "required": [
@@ -1734,6 +1737,9 @@
             },
             "type": "array"
           },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
           "subject": {
             "type": "string"
           }
@@ -1741,6 +1747,25 @@
         "required": [
           "subject",
           "roles"
+        ],
+        "type": "object"
+      },
+      "RoleAssignmentScope": {
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "location"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
         ],
         "type": "object"
       },
@@ -2078,6 +2103,26 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "scope": {
+                    "description": "Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).",
+                    "properties": {
+                      "id": {
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "location"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [

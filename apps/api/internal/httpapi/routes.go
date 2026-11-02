@@ -84,10 +84,26 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
-	repository := identity.Repository{Store: dependencies.AccessStore, Evaluator: dependencies.Authenticator.Evaluator}
+	repository := identity.Repository{
+		Store:     dependencies.AccessStore,
+		Locations: locationValidator{store: dependencies.InventoryStore},
+		Evaluator: dependencies.Authenticator.Evaluator,
+	}
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
+}
+
+// locationValidator adapts the inventory store to the identity module's
+// location-scope port. A process without inventory still serves identity; a
+// scoped assignment then fails closed as an unknown location.
+type locationValidator struct{ store inventory.Store }
+
+func (v locationValidator) LocationExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	if v.store == nil {
+		return false, nil
+	}
+	return v.store.LocationExists(ctx, id)
 }
 
 // RegisterIdentityInternal mounts the service-to-service identity API. It is

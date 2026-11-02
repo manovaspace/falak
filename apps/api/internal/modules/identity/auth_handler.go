@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 	"go.opentelemetry.io/otel"
@@ -213,11 +214,19 @@ func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Respo
 }
 
 type RoleAssignment struct {
-	Subject     string    `json:"subject"`
-	DisplayName string    `json:"display_name,omitempty"`
-	Roles       []string  `json:"roles"`
-	FirstSeen   time.Time `json:"first_seen_at"`
-	LastSeen    time.Time `json:"last_seen_at"`
+	Subject     string           `json:"subject"`
+	DisplayName string           `json:"display_name,omitempty"`
+	Roles       []string         `json:"roles"`
+	Scope       *AssignmentScope `json:"scope,omitempty"`
+	FirstSeen   time.Time        `json:"first_seen_at"`
+	LastSeen    time.Time        `json:"last_seen_at"`
+}
+
+// AssignmentScope limits an assignment to one resource. The zero value is the
+// whole organization.
+type AssignmentScope struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
 }
 
 type AssignmentFilters struct {
@@ -290,19 +299,41 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		unique[role] = true
 	}
 
+	scopeType, scopeID, err := assignmentScope(request.Scope)
+	if err != nil {
+		return err
+	}
+	ctx := c.Context()
+	if scopeType == "location" {
+		locationID, err := uuid.Parse(scopeID)
+		if err != nil || locationID == uuid.Nil {
+			return fiber.NewError(fiber.StatusNotFound, "location not found")
+		}
+		if r.Locations == nil {
+			return fiber.NewError(fiber.StatusNotFound, "location not found")
+		}
+		exists, err := r.Locations.LocationExists(ctx, locationID)
+		if err != nil {
+			return fiber.NewError(500, "unable to validate location scope")
+		}
+		if !exists {
+			return fiber.NewError(fiber.StatusNotFound, "location not found")
+		}
+	}
+
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 
 	if !canManageAdmins && (unique["admin"] || unique["developer"]) {
 		return fiber.NewError(fiber.StatusForbidden, "cannot assign admin or developer role")
 	}
 
-	ctx := c.Context()
 	roles := make([]string, 0, len(unique))
 	for role := range unique {
 		roles = append(roles, role)
 	}
 	if err := r.Store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
-		Subject: subject, Roles: roles, ActorSubject: Subject(c), CanManageAdmins: canManageAdmins,
+		Subject: subject, Roles: roles, ScopeType: scopeType, ScopeID: scopeID,
+		ActorSubject: Subject(c), CanManageAdmins: canManageAdmins,
 	}); err != nil {
 		switch {
 		case errors.Is(err, ErrAssignmentTargetIsAdmin):
@@ -313,5 +344,29 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 			return fiber.NewError(500, "unable to update role assignment")
 		}
 	}
-	return c.JSON(fiber.Map{"subject": subject, "roles": request.Roles})
+	result := fiber.Map{"subject": subject, "roles": request.Roles}
+	if request.Scope != nil {
+		result["scope"] = request.Scope
+	}
+	return c.JSON(result)
+}
+
+// assignmentScope normalizes the optional scope on a role assignment. An absent
+// scope keeps the assignment organization-wide.
+func assignmentScope(scope *AssignmentScope) (string, string, error) {
+	if scope == nil {
+		return "", "", nil
+	}
+	scopeType := strings.TrimSpace(scope.Type)
+	scopeID := strings.TrimSpace(scope.ID)
+	if scopeType == "" && scopeID == "" {
+		return "", "", nil
+	}
+	if scopeType != "location" {
+		return "", "", fiber.NewError(400, "scope.type must be location")
+	}
+	if scopeID == "" || len(scopeID) > 128 {
+		return "", "", fiber.NewError(400, "scope.id is required and must be at most 128 characters")
+	}
+	return scopeType, scopeID, nil
 }

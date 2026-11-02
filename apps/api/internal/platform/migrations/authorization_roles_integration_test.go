@@ -33,11 +33,15 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		t.Fatalf("insert unowned legacy assignment: %v", err)
 	}
 
-	if err := migrations.Down(db); err != nil {
-		t.Fatalf("roll back the authorization migration: %v", err)
+	// Roll back the scope index and then the authorization expand step so the
+	// Up section copies the legacy rows again.
+	for range 2 {
+		if err := migrations.Down(db); err != nil {
+			t.Fatalf("roll back the authorization migrations: %v", err)
+		}
 	}
 	if err := migrations.Up(db); err != nil {
-		t.Fatalf("re-apply the authorization migration: %v", err)
+		t.Fatalf("re-apply the authorization migrations: %v", err)
 	}
 
 	rows, err := db.Query(`

@@ -28,7 +28,12 @@ const movementSource = ` FROM inventory.stock_movements sm JOIN inventory.items 
 		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
 		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
 		AND ($10::text = '' OR sm.reason_code=$10)
-		AND ($11::uuid IS NULL OR COALESCE(sm.batch_id, sm.id)=$11)`
+		AND ($11::uuid IS NULL OR COALESCE(sm.batch_id, sm.id)=$11)
+		AND ($13::uuid[] IS NULL OR sm.location_id = ANY($13::uuid[]) OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		       SELECT 1 FROM inventory.stock_movements incoming
+		       WHERE incoming.org_id=$1 AND incoming.movement_type='TRANSFER_IN' AND incoming.location_id = ANY($13::uuid[]) AND incoming.item_id=sm.item_id
+		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))`
 
 // The scalar destination lookup keeps a transfer as one logical operation and
 // resolves its paired incoming row independently of filters and page bounds.
@@ -82,7 +87,7 @@ func (s *PostgresStore) movementFilterArgs(ctx context.Context, filter MovementF
 		}
 		matchingSubjects = matched
 	}
-	return []any{orgID(ctx), searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID, nilIfEmpty(matchingSubjects, filter.Q != "")}, nil
+	return []any{orgID(ctx), searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID, nilIfEmpty(matchingSubjects, filter.Q != ""), locationFilterArg(filter.RestrictLocations, filter.AllowedLocations)}, nil
 }
 
 // nilIfEmpty binds a list filter: NULL when the dimension is unused, the list

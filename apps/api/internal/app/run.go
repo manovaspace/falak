@@ -126,7 +126,7 @@ func Run(mode Mode) error {
 	// instead. Either way the route checks go through an authorization.Checker:
 	// the in-process RBAC engine or the identity service's Check endpoint.
 	var accessStore identity.AccessStore
-	var checker identity.Checker
+	var checker authorization.Authorizer
 	var identityModule moduleIdentity
 	if usesHTTPIdentity(mode, cfg) {
 		httpClient := identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
@@ -158,11 +158,15 @@ func Run(mode Mode) error {
 		FallbackOrg:     cfg.DefaultOrgID,
 		RequireOrgClaim: !cfg.TenancyFallback,
 	}
+	// Build the inventory store in every process shape: the identity service
+	// also validates location-scoped role assignments through it, without
+	// reading inventory tables itself.
+	inventoryStore := inventory.NewPostgresStore(db, identityModule)
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
 		ReceiptStore:          receipts.NewPostgresStore(db, identityModule),
 		AccessStore:           accessStore,
-		InventoryStore:        inventory.NewPostgresStore(db, identityModule),
+		InventoryStore:        inventoryStore,
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,

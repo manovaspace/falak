@@ -233,10 +233,27 @@ that already owns an identity row plus `DEFAULT_ORG_ID`. It is idempotent and is
 called by `cmd/migrate` after `Up` and by every process that owns the identity
 store after `EnsureCurrent`.
 
-### Named rollback: `authorization-roles-rollback`
+### 00022 role assignment scopes
+
+`00022_role_assignment_scopes.sql` adds
+`identity.role_assignments (org_id, subject, scope_type, scope_id)` so the
+authorizer can list a subject's scoped grants once per request. The unique key
+already carries the same columns for writes. The index is `CREATE INDEX
+CONCURRENTLY` under `lock_timeout`/`statement_timeout`, so the migration runs
+without a transaction; Down drops it concurrently. It changes no rows.
+
+### Named rollback: `authorization-scopes-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
 2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not read the scope index.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
+
+### Named rollback: `authorization-roles-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
+2. Roll back twice so both `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` twice.
 3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
    only, and the copy did not change that table.
 4. If the down step or the previous image fails, restore the dump:

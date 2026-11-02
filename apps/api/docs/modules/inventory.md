@@ -66,6 +66,15 @@ forms. Movement search also matches the recorded operator name/subject and the
 identity display name, which is resolved through the identity client port
 rather than a join against `identity.fryto_access_subjects`.
 
+Location-scoped roles narrow reads that span locations. `balances`, `movements`
+and `item-location-settings` ask the identity port for the locations where the
+principal holds the route's read permission and add one `location_id = ANY(...)`
+predicate; they never call `Check` per row. A transfer matches when either its
+source or destination is allowed. An explicit `location_id` outside the
+principal's scope is 403. Writes check the permission on every location the
+request names, so a transfer needs it on both source and destination.
+Organization-wide grants keep the old unfiltered behavior.
+
 `GET /items` sorts by `name_asc`, `name_desc`, `stock_desc`, or `stock_asc`,
 where stock is the item's total across active locations, and filters by
 item-level `status`: `out` when the total is at or below zero, `low` when it is

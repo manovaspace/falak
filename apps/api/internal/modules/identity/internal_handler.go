@@ -31,7 +31,7 @@ type InternalAccess interface {
 // publishes this group at the public edge.
 type InternalHandler struct {
 	Store      InternalAccess
-	Authorizer Checker
+	Authorizer authorization.Authorizer
 }
 
 // Register mounts the internal API under /internal/identity/v1.
@@ -39,6 +39,7 @@ func (h InternalHandler) Register(app fiber.Router, token string) {
 	group := app.Group("/internal/identity/v1", internalTokenMiddleware(token), internalOrgMiddleware())
 	group.Get("/roles", h.roles)
 	group.Post("/check", h.check)
+	group.Post("/allowed-scopes", h.allowedScopes)
 	group.Get("/display-name", h.displayName)
 	group.Put("/display-name", h.setDisplayName)
 	group.Post("/display-names", h.displayNames)
@@ -88,6 +89,44 @@ func (h InternalHandler) check(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, "unable to check identity access")
 	}
 	return c.JSON(fiber.Map{"allowed": decision.Allowed, "reason": decision.Reason})
+}
+
+// allowedScopes lists the locations where a subject holds a permission. It is
+// the bulk companion to check for list endpoints, so a module filters one query
+// instead of checking every row.
+func (h InternalHandler) allowedScopes(c fiber.Ctx) error {
+	var request struct {
+		Subject    string `json:"subject"`
+		Permission string `json:"permission"`
+		ScopeType  string `json:"scope_type"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid allowed-scopes body")
+	}
+	subject := strings.TrimSpace(request.Subject)
+	if subject == "" || len(subject) > 128 {
+		return fiber.NewError(fiber.StatusBadRequest, "subject is required and must be at most 128 characters")
+	}
+	permission := authorization.Permission(strings.TrimSpace(request.Permission))
+	if permission == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "permission is required")
+	}
+	scopeType := strings.TrimSpace(request.ScopeType)
+	if scopeType == "" || len(scopeType) > 64 {
+		return fiber.NewError(fiber.StatusBadRequest, "scope_type is required and must be at most 64 characters")
+	}
+	if h.Authorizer == nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "authorization is not configured")
+	}
+	principal := authorization.Principal{Subject: subject, OrgID: tenancy.MustOrg(c.Context()).String()}
+	all, ids, err := h.Authorizer.AllowedScopes(c.Context(), principal, permission, scopeType)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to check identity access")
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return c.JSON(fiber.Map{"all": all, "ids": ids})
 }
 
 func (h InternalHandler) roles(c fiber.Ctx) error {
