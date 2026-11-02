@@ -30,40 +30,77 @@ routes and Compose services.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/fryto-ops.caddy`; shared Caddy routes the
   hostname to host port `16001` with no edge auth; sign-in is Orbit Auth in the
-  app. The Caddy container reaches host port `16001` through a host firewall
-  rule for the Docker bridge (`172.16.0.0/12`).
+  app. Shared Caddy is a container: it reaches the host as
+  `host.docker.internal` (`172.18.0.1`, the gateway of the
+  `orbit-infra_default` bridge). Publish product ports on `172.18.0.1`, not on
+  `0.0.0.0`: Docker inserts its DNAT rules ahead of the host firewall, so a
+  `0.0.0.0` publish is reachable from the internet regardless of the firewall
+  rules, while `172.18.0.1` is host-local to the shared bridge.
 - Live Caddy is managed through `/opt/orbit-infra`; the product repo does not
   own or reload the shared Caddy process.
 
 ### Hosted demo runtime
 
-The live demo does not run through Compose today. Two systemd units on the shared
-VPS own the two host ports:
+The demo follows the ADR-044 demo runtime. GitHub builds the app, the host only
+unpacks the build into `/srv/demo/fryto-ops/releases/<sha>` and restarts
+containers that mount `current` read-only. The old systemd units
+(`fryto-ops-api.service`, `fryto-ops-web.service`) are retired: do not start,
+restart or re-enable them.
 
-| Unit | Command | Port |
-| --- | --- | --- |
-| `fryto-ops-api.service` | Go API, host binary | `16000` |
-| `fryto-ops-web.service` | `next start --hostname 0.0.0.0 --port 16001` | `16001` |
-
-- The web unit serves a **production build**. Rebuild before restarting:
-  `API_INTERNAL_URL=http://127.0.0.1:16000 bun run build`, then
-  `sudo systemctl restart fryto-ops-web.service`. The build must run on Node 24
-  (`engines: node >=24`); the unit pins that binary too.
-- Host builds use plain `next start`, so `NEXT_STANDALONE` stays unset. Only the
-  container image sets `NEXT_STANDALONE=1`, because Next rejects `next start`
-  when standalone output is enabled.
-- Never run `bun run dev` from this checkout while the unit is active. Both bind
-  `16001`, and the losing process logs `EADDRINUSE` in a restart loop. A dev
-  server also leaves visitors on the boot spinner while Turbopack compiles: the
-  same `/` load measured 13 s on `next dev` and 0.6 s on `next start`.
-- The unit sets `API_INTERNAL_URL=http://127.0.0.1:16000`, so `/api/v1/*`
-  rewrites reach the host API.
+- **Branch.** `demo` only takes merges from `main`; it is not a development
+  branch. Merge or push to `main`, then merge `main` into `demo`.
+- **Build and deploy.** A push to `demo` (or a manual run of the `demo`
+  workflow) executes [`.github/workflows/demo.yml`](.github/workflows/demo.yml).
+  It builds `apps/api` (`cmd/server` → `fryto-api`, `cmd/migrate` → `migrate`)
+  and the web **standalone** build with `NEXT_STANDALONE=1`,
+  `API_INTERNAL_URL=http://api:16000` and `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`,
+  assembles `dist/` with
+  [`scripts/build-demo-dist.sh`](scripts/build-demo-dist.sh), refuses a tree over
+  200 MiB, and streams it over SSH as `fryto-ops demo <sha>`. The deploy key is
+  a forced-command key; the host holds no GitHub token and never compiles a
+  demo.
+- **Host layout.** `/srv/demo/fryto-ops/releases/<sha>` holds each release and
+  `current` is the symlink to the active one, the only path the containers
+  mount. The gate keeps three releases.
+  - `/srv/demo/fryto-ops/docker-compose.yml` is rendered from
+    [`deploy/demo/docker-compose.yml`](deploy/demo/docker-compose.yml).
+  - `/srv/demo/fryto-ops/env/demo.env` (mode `600`) holds the API environment
+    and sits outside the mount. It sets `DATABASE_URL`,
+    `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
+    `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
+- **Containers.** `migrate` applies the schema and exits; `api` starts after it
+  and publishes `172.18.0.1:16000`; `web` starts once the API is healthy and
+  publishes `172.18.0.1:16001`. Both binds target the shared bridge gateway so
+  Caddy can reach them and the host firewall cannot be bypassed by a `0.0.0.0`
+  publish. `migrate` and `api` also join the external `manova-db` network, where
+  `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
+  port, so `DATABASE_URL` must use the network name
+  (`postgres://fryto_ops:…@manova-postgres:5432/fryto_ops`). Orbit Auth is
+  reached at `host.docker.internal:10120`. Each service has a read-only root,
+  only its part of `current` mounted read-only, tmpfs caches, no capabilities,
+  `no-new-privileges` and a memory cap (API 256 MB, web 512 MB, migrate
+  128 MB). `API_INTERNAL_URL=http://api:16000` is inlined in the standalone
+  build, so `/api/v1/*` rewrites resolve on the demo network without a
+  `next start` process.
+- **Rollback.** `ssh deploy@<host> "fryto-ops rollback demo"` moves `current`
+  to the previous release and recreates the containers. Run
+  `templates/demo/verify-demo.sh fryto-ops` in `orbit-infra` to prove the
+  read-only mount, memory cap and rollback contract.
+- **Gate registration.** `/etc/deploy-gate/services.conf` holds
+  `fryto-ops demo fryto-ops max_bytes=209715200 health_url=http://172.18.0.1:16001/`.
+  The gate polls that URL with `curl` from the host and restores the previous
+  release on a non-2xx answer. Loopback does not answer because `web` binds
+  `172.18.0.1` only; polling the public hostname would also test DNS and Caddy
+  and turn a Caddy problem into a failed deploy.
+- Do not run `bun run dev` or a local `next start` on the demo host: they bind
+  `0.0.0.0:16001`, which collides with the web container's `172.18.0.1:16001`
+  bind (`EADDRINUSE`).
 - `NODE_ENV=production` turns the dev-only quick login off. The demo opts back in
-  with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1` in `apps/web/.env.local`, because
-  reviewers need to switch between the Developer, Admin, Supervisor and Staff
-  personas. The flag is **inlined at build time**, so set it before
-  `bun run build`; setting it only in the unit leaves the client bundle without
-  the buttons. Only the literal `1` enables them.
+  with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`, because reviewers need to switch between
+  the Developer, Admin, Supervisor and Staff personas. The flag is **inlined at
+  build time**, so the workflow sets it before `bun run build`; setting it only
+  on a running container leaves the client bundle without the buttons. Only the
+  literal `1` enables them.
   - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
     password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
     subject holds its Fryto role (`DEMO_MODE=true`,
@@ -72,9 +109,6 @@ VPS own the two host ports:
   - Anyone who can reach the host can sign in as Developer with one click. The
     demo host has no edge auth, so never set this flag on an environment that
     holds real data.
-- Memory is capped by the `memory.conf` drop-in (`MemoryHigh=1200M`,
-  `MemoryMax=1536M`). A production server idles near 75 MB; the dev server held
-  about 420 MB.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
@@ -85,10 +119,14 @@ VPS own the two host ports:
   implement SMS delivery. Existing Orbit email/password accounts can use the
   fallback sign-in form.
 - Provision the dedicated `fryto_ops` development database on the shared
-  PostgreSQL cluster and set `FRYTO_OPS_DATABASE_URL`. Apply schema with
-  `docker compose run --rm api /usr/local/bin/fryto-migrate`; the API refuses
-  to start on an unmigrated schema. Bootstrap the first Admin with
-  `docker compose run --rm api /usr/local/bin/fryto-assign-role -subject <orbit-subject> -role admin`.
+  PostgreSQL cluster and set `DATABASE_URL` in the demo env file. The `migrate`
+  service applies the schema before the API starts; the API refuses to start on
+  an unmigrated schema. To run it by hand:
+  `docker compose --project-directory /srv/demo/fryto-ops run --rm migrate`.
+  Bootstrap the first Admin with
+  `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from
+  `apps/api` against the demo database (the demo tarball ships only
+  `fryto-api` and `migrate`).
 - Receipt files use the self-hosted Garage store on the Manova VPS (see
   `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
   bucket-scoped key there, then set `S3_ENDPOINT` (`http://127.0.0.1:11130`),

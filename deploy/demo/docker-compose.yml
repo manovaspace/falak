@@ -1,0 +1,150 @@
+# Fryto Ops demo runtime (ADR-044 D3/D4).
+#
+# Rendered copy: /srv/demo/fryto-ops/docker-compose.yml on the shared VPS.
+# Derived from orbit-infra templates/demo/docker-compose.template.yml; keep
+# every hardening line when editing.
+#
+# The host never builds. GitHub builds the app, the deploy gate unpacks the
+# tarball into /srv/demo/fryto-ops/releases/<sha> and swaps the `current`
+# symlink. Only `current` is mounted, read-only.
+#
+# Host layout:
+#   /srv/demo/fryto-ops/docker-compose.yml  this file
+#   /srv/demo/fryto-ops/env/demo.env        API env, chmod 600, outside the mount
+#   /srv/demo/fryto-ops/current -> releases/<sha>
+#   /srv/demo/fryto-ops/current/api/{fryto-api,migrate}
+#   /srv/demo/fryto-ops/current/web/{server.js,.next,public,node_modules}
+#
+# Deploy: merge `main` into `demo`; .github/workflows/demo.yml streams
+# `fryto-ops demo <sha>` to the gate. Rollback: `fryto-ops rollback demo`.
+#
+# Network and ports:
+#   Shared Caddy is itself a container. It reaches the host as
+#   host.docker.internal = 172.18.0.1, the gateway of the orbit-infra_default
+#   bridge. Publish the two host ports on that address, never on 0.0.0.0:
+#   Docker inserts its own DNAT rules ahead of the host firewall, so a
+#   0.0.0.0 publish is reachable from the internet whatever ufw/nftables say.
+#   172.18.0.1 is host-local and only the shared bridge can reach it.
+#   PostgreSQL lives only on the external `manova-db` bridge
+#   (manova-postgres:5432); its host port is loopback-only, so migrate and api
+#   join that network next to the project network.
+#
+# Base images are pinned by tag. Pin the digest here when the demo is applied:
+#   docker image inspect <image> --format '{{index .RepoDigests 0}}'
+# `node:26.13.0-alpine` matches manovaspace/ci ci/versions.env and the repo
+# Dockerfiles. The Go binaries are static (CGO_ENABLED=0); they run on plain
+# alpine, whose busybox `wget` provides the health check without adding curl.
+# The demo's Postgres, Orbit Auth and S3 endpoints are internal plain-HTTP
+# addresses (manova-db, host.docker.internal or the demo network), so alpine's
+# missing CA bundle does not matter here. If the demo ever needs HTTPS, mount
+# the host bundle read-only at /etc/ssl/certs/ca-certificates.crt.
+
+name: fryto-ops-demo
+
+x-demo-common: &demo-common
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  user: "1000:1000"
+  init: true
+  restart: unless-stopped
+  env_file:
+    - ./env/demo.env
+  networks:
+    - demo
+
+services:
+  # Applies the schema once per release before the API starts. Migrations are
+  # idempotent, so a `--force-recreate` deploy re-runs this safely.
+  migrate:
+    <<: *demo-common
+    image: alpine:3.24
+    command: ["/app/api/migrate", "up"]
+    restart: "no"
+    mem_limit: 128m
+    pids_limit: 64
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /srv/demo/fryto-ops/current/api:/app/api:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    # Overrides the anchor's `networks`; Postgres is only on manova-db.
+    networks:
+      - demo
+      - manova-db
+
+  api:
+    <<: *demo-common
+    image: alpine:3.24
+    command: ["/app/api/fryto-api"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    pids_limit: 128
+    environment:
+      PORT: "16000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
+      - "172.18.0.1:16000:16000"
+    volumes:
+      - /srv/demo/fryto-ops/current/api:/app/api:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    # Overrides the anchor's `networks`; Postgres is only on manova-db.
+    networks:
+      - demo
+      - manova-db
+    healthcheck:
+      # busybox wget ships in alpine; no extra binary or package install.
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:16000/healthz
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  # Next standalone. API_INTERNAL_URL=http://api:16000 is inlined in the build,
+  # so /api/v1/* rewrites resolve on the demo network.
+  web:
+    <<: *demo-common
+    image: node:26.13.0-alpine
+    command: ["node", "/app/web/server.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 512m
+    pids_limit: 256
+    environment:
+      NODE_ENV: production
+      PORT: "16001"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
+      - "172.18.0.1:16001:16001"
+    volumes:
+      - /srv/demo/fryto-ops/current/web:/app/web:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /app/web/.next/cache:rw,nosuid,size=128m
+
+networks:
+  demo:
+    name: demo-fryto-ops
+    driver: bridge
+  # Created by orbit-infra; `manova-postgres` is attached to it and its host
+  # port is loopback-only. Compose refuses to start if the network is missing,
+  # which is the correct failure: no database, no demo.
+  manova-db:
+    external: true
+    name: manova-db
