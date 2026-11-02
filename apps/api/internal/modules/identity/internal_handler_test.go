@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -290,5 +291,54 @@ func TestInternalIdentityValidationAndUnknownRoute(t *testing.T) {
 			}
 			internalErrorEnvelope(t, response)
 		})
+	}
+}
+
+func TestInternalIdentityChecksPermission(t *testing.T) {
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	authStore := memstore.New()
+	authStore.SetRoles(internalTestOrgID, SystemRoles())
+	authStore.SetAssignments(internalTestOrgID, "orbit-1", []authorization.Assignment{
+		{OrgID: internalTestOrgID, Subject: "orbit-1", RoleKey: string(RoleStaff)},
+	})
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	InternalHandler{
+		Store:      &fakeInternalAccess{},
+		Authorizer: authorization.NewRBAC(catalog, authStore),
+	}.Register(app, internalTestToken)
+
+	allowed := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/check", internalTestToken, `{"subject":"orbit-1","permission":"inventory.write","scopes":[]}`)
+	if allowed.StatusCode != fiber.StatusOK {
+		t.Fatalf("check status = %d", allowed.StatusCode)
+	}
+	var allowedBody struct {
+		Allowed bool   `json:"allowed"`
+		Reason  string `json:"reason"`
+	}
+	if err := json.NewDecoder(allowed.Body).Decode(&allowedBody); err != nil {
+		t.Fatal(err)
+	}
+	_ = allowed.Body.Close()
+	if !allowedBody.Allowed || allowedBody.Reason != "granted" {
+		t.Fatalf("allowed body = %+v", allowedBody)
+	}
+
+	denied := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/check", internalTestToken, `{"subject":"orbit-1","permission":"receipts.read","scopes":[]}`)
+	if denied.StatusCode != fiber.StatusOK {
+		t.Fatalf("denied check status = %d", denied.StatusCode)
+	}
+	var deniedBody struct {
+		Allowed bool   `json:"allowed"`
+		Reason  string `json:"reason"`
+	}
+	if err := json.NewDecoder(denied.Body).Decode(&deniedBody); err != nil {
+		t.Fatal(err)
+	}
+	_ = denied.Body.Close()
+	if deniedBody.Allowed || deniedBody.Reason != "no_grant" {
+		t.Fatalf("denied body = %+v", deniedBody)
 	}
 }

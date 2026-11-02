@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -222,5 +223,66 @@ func TestHTTPClientHonoursContextCancellation(t *testing.T) {
 	cancel()
 	if _, err := client.Roles(ctx, "orbit-1"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want ErrUnavailable", err)
+	}
+}
+
+func TestHTTPClientCheckUsesInternalEndpointAndOrgHeader(t *testing.T) {
+	var seenMethod, seenPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenMethod, seenPath = r.Method, r.URL.Path
+		if got := r.Header.Get(OrgIDHeader); got != clientTestOrg.String() {
+			t.Errorf("%s = %q, want %q", OrgIDHeader, got, clientTestOrg)
+		}
+		var request struct {
+			Subject    string `json:"subject"`
+			Permission string `json:"permission"`
+			Scopes     []struct {
+				Type string `json:"type"`
+				ID   string `json:"id"`
+			} `json:"scopes"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode check body: %v", err)
+		}
+		if request.Subject != "orbit-1" || request.Permission != "inventory.write" {
+			t.Errorf("check body = %+v", request)
+		}
+		if len(request.Scopes) != 1 || request.Scopes[0].Type != "location" || request.Scopes[0].ID != "location-1" {
+			t.Errorf("check scopes = %+v", request.Scopes)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"allowed":true,"reason":"granted"}`))
+	}))
+	defer server.Close()
+
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	decision, err := client.Check(clientOrgContext(), authorization.Principal{Subject: "orbit-1", OrgID: clientTestOrg.String()}, PermInventoryWrite, authorization.Resource{
+		OrgID:  clientTestOrg.String(),
+		Scopes: []authorization.Scope{{Type: "location", ID: "location-1"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !decision.Allowed || decision.Reason != "granted" {
+		t.Fatalf("decision = %+v", decision)
+	}
+	if seenMethod != http.MethodPost || seenPath != "/internal/identity/v1/check" {
+		t.Fatalf("request = %s %s", seenMethod, seenPath)
+	}
+}
+
+func TestHTTPClientCheckRejectsAnotherOrganization(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("request sent for a mismatched organization")
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	decision, err := client.Check(clientOrgContext(), authorization.Principal{Subject: "orbit-1", OrgID: uuid.NewString()}, PermInventoryWrite, authorization.Resource{OrgID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Allowed || decision.Reason != "org_mismatch" {
+		t.Fatalf("decision = %+v", decision)
 	}
 }

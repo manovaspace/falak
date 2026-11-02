@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
@@ -31,6 +33,9 @@ func main() {
 			log.Fatal(err)
 		}
 		if err := migrations.Up(db); err != nil {
+			log.Fatal(err)
+		}
+		if err := identity.SyncSystemRoles(ctx, db, defaultOrgUUID(orgID)); err != nil {
 			log.Fatal(err)
 		}
 		log.Print("database migrations applied")
@@ -68,4 +73,18 @@ func openForUp(ctx context.Context, databaseURL, orgID string) *sql.DB {
 		log.Fatal(err)
 	}
 	return db
+}
+
+// defaultOrgUUID turns the optional DEFAULT_ORG_ID into a UUID. Empty means
+// SyncSystemRoles only visits organizations that already own identity rows.
+func defaultOrgUUID(raw string) uuid.UUID {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return uuid.Nil
+	}
+	orgID, err := uuid.Parse(raw)
+	if err != nil {
+		log.Fatalf("DEFAULT_ORG_ID must be a UUID: %v", err)
+	}
+	return orgID
 }

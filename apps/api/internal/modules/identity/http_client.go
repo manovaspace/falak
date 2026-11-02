@@ -79,6 +79,44 @@ func (c *HTTPClient) Roles(ctx context.Context, subject string) ([]authorization
 	return roles, nil
 }
 
+// Check answers one scoped permission question through the identity service's
+// internal API. The request carries the caller's organization in X-Org-ID.
+func (c *HTTPClient) Check(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (authorization.Decision, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return authorization.Decision{}, tenancy.ErrOrgRequired
+	}
+	if principal.OrgID != "" && principal.OrgID != orgID.String() {
+		return authorization.Decision{Allowed: false, Reason: "org_mismatch"}, nil
+	}
+	scopes := make([]struct {
+		Type string `json:"type"`
+		ID   string `json:"id"`
+	}, 0, len(resource.Scopes))
+	for _, scope := range resource.Scopes {
+		scopes = append(scopes, struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		}{Type: scope.Type, ID: scope.ID})
+	}
+	body := struct {
+		Subject    string `json:"subject"`
+		Permission string `json:"permission"`
+		Scopes     []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"scopes"`
+	}{Subject: principal.Subject, Permission: string(permission), Scopes: scopes}
+	var response struct {
+		Allowed bool   `json:"allowed"`
+		Reason  string `json:"reason"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/internal/identity/v1/check", nil, body, &response, true); err != nil {
+		return authorization.Decision{}, err
+	}
+	return authorization.Decision{Allowed: response.Allowed, Reason: response.Reason}, nil
+}
+
 // DisplayName returns the self-reported display name, or "" when unset.
 func (c *HTTPClient) DisplayName(ctx context.Context, subject string) (string, error) {
 	var response struct {

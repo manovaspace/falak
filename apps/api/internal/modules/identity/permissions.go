@@ -1,6 +1,10 @@
 package identity
 
-import authorization "github.com/manovaspace/orbit-auth/authorization"
+import (
+	"sort"
+
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
 
 const (
 	RoleDeveloper   = authorization.Role("developer")
@@ -40,10 +44,34 @@ const (
 	PermissionReceiptsPaymentsRecord = PermReceiptsPaymentsRecord
 )
 
-//nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
-func NewEvaluator() (*authorization.Evaluator, error) {
-	return authorization.NewEvaluator(authorization.Policy{ //nolint:staticcheck // scoped Authorizer migration is a later task.
-		RoleSystemAdmin: {
+// permissionSpecs is the product's permission catalog. A permission that is
+// not declared here is never granted, even if a role references it.
+var permissionSpecs = []authorization.PermissionSpec{
+	{Key: PermInventoryCatalogManage, Description: "Create and edit the inventory catalog"},
+	{Key: PermInventoryCatalogRead, Description: "Read the inventory catalog"},
+	{Key: PermInventoryWrite, Description: "Record inventory movements"},
+	{Key: PermInventoryBalanceRead, Description: "Read inventory balances"},
+	{Key: PermInventoryAdjust, Description: "Record inventory adjustments"},
+	{Key: PermMovementsReadOwn, Description: "Read the caller's movements"},
+	{Key: PermMovementsReadAll, Description: "Read all movements"},
+	{Key: PermReceiptsRead, Description: "Read receipts"},
+	{Key: PermReceiptsWrite, Description: "Create and edit receipts"},
+	{Key: PermReceiptsExport, Description: "Export receipts"},
+	{Key: PermReceiptsPaymentsRecord, Description: "Record and void receipt payments"},
+	{Key: PermUsersStaffManage, Description: "Assign staff roles"},
+	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
+	{Key: PermSystemManage, Description: "Manage system settings"},
+	{Key: PermReportsRead, Description: "Read reports"},
+}
+
+// systemRoleDefs are the four system roles seeded from code. Their grants are
+// the policy this product has always enforced; changing one here changes what
+// every organization receives at the next sync.
+var systemRoleDefs = []authorization.RoleDef{
+	{
+		Key:    string(RoleDeveloper),
+		System: true,
+		Permissions: []authorization.Permission{
 			PermInventoryCatalogManage,
 			PermInventoryCatalogRead,
 			PermInventoryBalanceRead,
@@ -60,7 +88,11 @@ func NewEvaluator() (*authorization.Evaluator, error) {
 			PermSystemManage,
 			PermReportsRead,
 		},
-		RoleAdmin: {
+	},
+	{
+		Key:    string(RoleAdmin),
+		System: true,
+		Permissions: []authorization.Permission{
 			PermInventoryCatalogManage,
 			PermInventoryCatalogRead,
 			PermInventoryBalanceRead,
@@ -74,17 +106,98 @@ func NewEvaluator() (*authorization.Evaluator, error) {
 			PermUsersStaffManage,
 			PermReportsRead,
 		},
-		RoleSupervisor: {
+	},
+	{
+		Key:    string(RoleSupervisor),
+		System: true,
+		Permissions: []authorization.Permission{
 			PermInventoryCatalogRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
 			PermMovementsReadAll,
 		},
-		RoleStaff: {
+	},
+	{
+		Key:    string(RoleStaff),
+		System: true,
+		Permissions: []authorization.Permission{
 			PermInventoryCatalogRead,
 			PermInventoryWrite,
 			PermMovementsReadOwn,
 		},
-	})
+	},
+}
+
+// NewCatalog builds the immutable permission catalog. It is the single source
+// of truth for permissions a role may reference.
+func NewCatalog() (*authorization.Catalog, error) {
+	return authorization.NewCatalog(permissionSpecs...)
+}
+
+// SystemRoles returns a copy of the four system role definitions. Role
+// definitions are seeded from code into every organization.
+func SystemRoles() []authorization.RoleDef {
+	roles := make([]authorization.RoleDef, len(systemRoleDefs))
+	for i, role := range systemRoleDefs {
+		roles[i] = authorization.RoleDef{
+			Key:         role.Key,
+			System:      role.System,
+			Permissions: append([]authorization.Permission(nil), role.Permissions...),
+		}
+	}
+	return roles
+}
+
+// NewAuthorizer builds the scoped authorizer over a product-supplied store.
+// The catalog and the system roles are validated before any request can use
+// them.
+func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) {
+	catalog, err := NewCatalog()
+	if err != nil {
+		return nil, err
+	}
+	if err := authorization.ValidateRoles(catalog, SystemRoles()); err != nil {
+		return nil, err
+	}
+	return authorization.NewRBAC(catalog, store), nil
+}
+
+// PermissionsForRoles returns the sorted, deduplicated permissions granted by
+// the four system roles. It mirrors the legacy evaluator for the session
+// response.
+func PermissionsForRoles(roles []authorization.Role) []authorization.Permission {
+	byRole := make(map[string]map[authorization.Permission]struct{}, len(systemRoleDefs))
+	for _, role := range systemRoleDefs {
+		permissions := make(map[authorization.Permission]struct{}, len(role.Permissions))
+		for _, permission := range role.Permissions {
+			permissions[permission] = struct{}{}
+		}
+		byRole[role.Key] = permissions
+	}
+	seen := make(map[authorization.Permission]struct{})
+	for _, role := range roles {
+		for permission := range byRole[string(role)] {
+			seen[permission] = struct{}{}
+		}
+	}
+	result := make([]authorization.Permission, 0, len(seen))
+	for permission := range seen {
+		result = append(result, permission)
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i] < result[j] })
+	return result
+}
+
+// NewEvaluator builds the legacy static evaluator. It remains as the reference
+// implementation for the golden authorization test and as a fallback for
+// callers that have not been wired to the scoped Authorizer yet.
+//
+//nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
+func NewEvaluator() (*authorization.Evaluator, error) {
+	policy := make(authorization.Policy, len(systemRoleDefs))
+	for _, role := range systemRoleDefs {
+		policy[authorization.Role(role.Key)] = role.Permissions
+	}
+	return authorization.NewEvaluator(policy) //nolint:staticcheck // Evaluator is the v1 reference implementation.
 }

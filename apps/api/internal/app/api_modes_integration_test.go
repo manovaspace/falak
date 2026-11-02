@@ -64,6 +64,10 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 	t.Helper()
 	accessStore := identity.NewPostgresAccessStore(fixture.db)
 	identityClient := identity.NewClient(accessStore)
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(fixture.db))
+	if err != nil {
+		t.Fatal(err)
+	}
 	identityApp := app.NewRouter(app.ModeIdentity, app.RouterConfig{
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
@@ -73,6 +77,7 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 		Authenticator: identity.Authenticator{
 			Verifier:   fixture.verifier,
 			Repository: identity.Repository{Store: accessStore, Roles: identityClient},
+			Authorizer: authorizer,
 			Evaluator:  fixture.evaluator,
 		},
 		IdentityInternalToken: splitInternalToken,
@@ -93,6 +98,7 @@ func newSplitAPIMode(t *testing.T) *apiMode {
 	authenticator := identity.Authenticator{
 		Verifier:   fixture.verifier,
 		Repository: identity.Repository{Roles: httpIdentity},
+		Authorizer: httpIdentity,
 		Evaluator:  fixture.evaluator,
 	}
 	inventoryApp := app.NewRouter(app.ModeInventory, app.RouterConfig{

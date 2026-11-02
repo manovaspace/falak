@@ -14,9 +14,20 @@ access control.
 - The API proxies auth gateway operations and moves refresh tokens into an
   HttpOnly, SameSite cookie. Access tokens stay in browser memory.
 - Fryto stores only Orbit subject IDs in its access registry and role
-  assignments in `identity.fryto_user_roles`; it does not copy Orbit credentials
-  or profile records. Since `00017` both identity tables live in schema
-  `identity` and every query qualifies `identity.<table>`.
+  assignments in `identity.fryto_user_roles` and `identity.role_assignments`;
+  it does not copy Orbit credentials or profile records. Since `00017` the
+  identity tables live in schema `identity` and every query qualifies
+  `identity.<table>`.
+- Permissions stay in code (`permissions.go`); roles are data per organization
+  in `identity.roles`, `identity.role_permissions` and
+  `identity.role_assignments` (ADR-045 D5-D6). System roles are seeded from the
+  code definitions by `SyncSystemRoles`, which `cmd/migrate` and every process
+  that owns the identity store call after the schema is current. The sync is
+  idempotent.
+- The expand migration `00021_authorization_roles.sql` copies every existing
+  `identity.fryto_user_roles` row into `identity.role_assignments` with an
+  organization-wide scope. `identity.fryto_user_roles` stays until the contract
+  migration; the role-administration API and `cmd/assign-role` write both.
 - A database-backed repository resolves assignments on every protected request.
 - `/auth/session` records each verified subject in
   `identity.fryto_access_subjects` under the request's organization, including
@@ -30,15 +41,21 @@ access control.
   `(subject_id, role)` role key. Making those keys organization-scoped is the
   later ADR-045 contract migration; until then the queries are scoped but one
   subject id can only own one access row.
-- `permissions.go` is Fryto's role-to-permission policy. The immutable evaluator
-  comes from Orbit Auth's framework-neutral `authorization` package.
+- `permissions.go` is Fryto's permission catalog plus the four system role
+  definitions. `authorization.NewRBAC` is the scoped engine; its Postgres
+  `authorization.Store` adapter lives in the identity module and caches role and
+  assignment reads only for the lifetime of one request. The legacy `Evaluator`
+  remains as the v1 reference for the golden compatibility test and as the
+  fallback for callers not yet wired to the scoped authorizer.
 - `client.go` is the in-process identity client other modules use for display
   names, role reads, display-name writes and movement-name search.
   `http_client.go` is the HTTP strategy: it calls the identity service's
   internal API with a shared bearer token, retries idempotent reads and maps
-  statuses onto shared sentinel errors. Consumers declare only the narrow
-  methods they call, so `cmd/all` and the split services use the same call
-  sites. `IDENTITY_MODE` selects the strategy; `cmd/all` stays in-process.
+  statuses onto shared sentinel errors. Both expose `Check` so a split process
+  can ask identity for a scoped decision instead of reading identity tables.
+  Consumers declare only the narrow methods they call, so `cmd/all` and the
+  split services use the same call sites. `IDENTITY_MODE` selects the
+  strategy; `cmd/all` stays in-process.
 
 ## Internal API and the identity service
 
@@ -49,10 +66,15 @@ internal routes are:
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/internal/identity/v1/roles?subject=` | Fryto roles for one subject |
+| `POST` | `/internal/identity/v1/check` | Scoped permission decision for one subject |
 | `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
 | `POST` | `/internal/identity/v1/display-names` | Names for `{"subjects":[...]}` |
 | `GET` | `/internal/identity/v1/subjects?pattern=` | Escaped ILIKE search over display names |
 | `PUT` | `/internal/identity/v1/display-name?subject=` | Upsert a display name |
+
+The check body is `{"subject": "...", "permission": "...", "scopes": [{"type": "location", "id": "..."}]}`.
+The organization comes from `X-Org-ID`; the response is
+`{"allowed": true, "reason": "granted"}`.
 
 Every route requires `Authorization: Bearer $IDENTITY_INTERNAL_TOKEN`; a missing
 or wrong token is `401`. An unknown route is the standard `404` envelope, and
@@ -62,17 +84,20 @@ by `cmd/all`, and it is not in OpenAPI. The HTTP strategy maps `401`/`403` to
 `5xx`/transport failures to `ErrUnavailable`. Only idempotent reads retry.
 
 Each process verifies Orbit access tokens itself through the shared
-`orbit-auth/token` verifier; role resolution goes through the client port, so a
-receipts or inventory process in split mode asks the identity service instead of
-reading its tables.
+`orbit-auth/token` verifier; authorization goes through the client port, so a
+receipts or inventory process in split mode asks the identity service for a
+`Check` decision instead of reading its tables.
 
 Deployment shape, the environment contract and the
 `identity-schema-rollback` are in [migrations.md](../migrations.md).
 
 ## Roles
 
-Roles are defined in `permissions.go`, which is the authority. This table is a
-summary for readers and must match that file.
+Roles are data per organization. `permissions.go` is the authority for the
+permission catalog and the four system role definitions; this table is a
+summary for readers and must match that file. `SyncSystemRoles` upserts the
+definitions into `identity.roles` and `identity.role_permissions` for every
+existing organization; system roles cannot be edited.
 
 | Role | Grants |
 | --- | --- |
@@ -81,14 +106,18 @@ summary for readers and must match that file.
 | `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
 | `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
 
-Each route names a required permission where it is registered. Missing/invalid
-tokens return 401, a verified subject without a Fryto role receives only the
-session response and pending-access UI, and protected product routes return
-403. A subject lacking a route permission also receives 403. Every `/admin` route
-requires `users.staff.manage`. Assigning or revoking `admin` or `developer` also
-requires `users.admins.manage`. The assignment API only accepts the fixed role
-IDs and preserves at least one Admin or Developer. The first Admin is assigned through the one-time CLI after the
-subject exists in Orbit Auth.
+Each route names a required permission where it is registered and checks it
+through `Authorizer.Check` with the request organization. Inventory routes that
+act on one location pass `{"location", id}` scopes now, so a later scoped
+assignment needs no handler change. Missing/invalid tokens return 401, a
+verified subject without a Fryto role receives only the session response and
+pending-access UI, and protected product routes return 403. A subject lacking a
+route permission also receives 403. Every `/admin` route requires
+`users.staff.manage`. Assigning or revoking `admin` or `developer` also requires
+`users.admins.manage`. The assignment API only accepts the fixed role IDs,
+writes both the legacy and scoped assignment tables, and preserves at least one
+Admin or Developer. The first Admin is assigned through the one-time CLI after
+the subject exists in Orbit Auth.
 
 Do not trust request headers, JSON identity fields, browser role state, or a
 display name as proof of identity. The verified token subject is movement audit

@@ -175,7 +175,10 @@ every customer and is never edited by one:
 | `inventory` | `stock_movements` | tenant-owned | The movement ledger belongs to one organization. |
 | `inventory` | `reasons` | tenant-owned | Waste and consume reasons are product data that an organization may customize. |
 | `identity` | `fryto_access_subjects` | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. |
-| `identity` | `fryto_user_roles` | tenant-owned | Role assignments are per organization. |
+| `identity` | `fryto_user_roles` | tenant-owned | Legacy role assignments, kept until the ADR-045 contract migration. |
+| `identity` | `roles` | tenant-owned | System and custom role definitions per organization. |
+| `identity` | `role_permissions` | tenant-owned | Permissions granted by each role. |
+| `identity` | `role_assignments` | tenant-owned | Scoped `(subject, role)` assignments; the scoped authorizer's source. |
 
 ### 00019 org_id expand
 
@@ -205,6 +208,42 @@ CONCURRENTLY` cannot run inside a transaction, so the migration declares
 
 Both down steps only drop what the expand step added. Rows are unchanged, and
 the dump is the recovery point if anything else goes wrong.
+
+## 00021 authorization roles (expand step)
+
+`00021_authorization_roles.sql` implements ADR-045 D5-D6: permissions stay in
+code, roles and assignments become organization-scoped data.
+
+| Table | Purpose |
+| --- | --- |
+| `identity.roles` | Role definitions per organization, with a `system` flag |
+| `identity.role_permissions` | Permissions each role grants |
+| `identity.role_assignments` | `(org, subject, role, scope)` grants; an empty scope type is organization-wide |
+
+The migration copies every `identity.fryto_user_roles` row into
+`identity.role_assignments` with an organization-wide scope (`scope_type = ''`,
+`scope_id = ''`) and keeps `fryto_user_roles` until the contract migration. The
+role-administration API and `cmd/assign-role` write both tables so the previous
+binary keeps working.
+
+System roles are not SQL literals. `identity.SyncSystemRoles` reads the four
+definitions from `permissions.go`, validates them against the catalog and
+upserts `identity.roles` and `identity.role_permissions` for every organization
+that already owns an identity row plus `DEFAULT_ORG_ID`. It is idempotent and is
+called by `cmd/migrate` after `Up` and by every process that owns the identity
+store after `EnsureCurrent`.
+
+### Named rollback: `authorization-roles-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
+   only, and the copy did not change that table.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
+
+The down step drops only the three tables added by this migration. The legacy
+assignments remain in `identity.fryto_user_roles`.
 
 ## Earlier migrations
 
