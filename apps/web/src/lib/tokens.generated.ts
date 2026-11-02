@@ -117,8 +117,14 @@ export const tokens = {
       "sidebar-accent-foreground": "#8d1523",
       "sidebar-border": "#e5e3df",
       "sidebar-ring": "{color.action.500}",
-      "destructive-foreground": "#ffffff",
-      "status-warning": "#84550d"
+      "surface-sunken": "{color.primary.50}",
+      "status-success": "#059669",
+      "status-success-foreground": "#ffffff",
+      "status-warning": "#84550d",
+      "status-warning-foreground": "#ffffff",
+      "status-danger": "#dc2626",
+      "status-danger-foreground": "#ffffff",
+      "destructive-foreground": "#ffffff"
     }
   },
   "spacing": {
@@ -137,11 +143,11 @@ export const tokens = {
   "typography": {
     "fontFamily": {
       "sans": "var(--font-vazirmatn), system-ui, sans-serif",
+      "prose": "var(--font-vazirmatn), system-ui, sans-serif",
       "latin": "var(--font-vazirmatn), system-ui, sans-serif",
       "arabic": "var(--font-vazirmatn), system-ui, sans-serif",
       "data": "var(--font-vazirmatn), system-ui, sans-serif",
       "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      "prose": "var(--font-vazirmatn), system-ui, sans-serif",
       "numeric": "var(--font-vazirmatn), system-ui, sans-serif"
     },
     "fontSize": {
@@ -161,9 +167,11 @@ export const tokens = {
     "md": "0.5rem",
     "lg": "0.75rem",
     "xl": "1rem",
+    "2xl": "1.25rem",
     "full": "9999px"
   },
   "shadow": {
+    "xs": "0 1px 2px oklch(0.22 0.02 250 / 0.04)",
     "sm": "0 1px 2px oklch(0.22 0.02 250 / 0.06)",
     "md": "0 4px 12px oklch(0.22 0.02 250 / 0.08)",
     "lg": "0 8px 24px oklch(0.22 0.02 250 / 0.1)",

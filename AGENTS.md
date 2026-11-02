@@ -48,14 +48,14 @@ Dev server runs on **port 16001**.
 - `@fryto/ops-core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the still-local people. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
-- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^0.1.3`, `@manovaspace/ui@^0.11.1`)
+- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 
 ## Non-negotiables
 
 1. **Zero raw inline styles or hex codes** — never use `style={{ color: ... }}` or hardcoded hex. Use Tailwind semantic tokens (`bg-card`, `border-border`, `text-foreground`).
-2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps.
+2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps. Before writing UI, read `apps/web/node_modules/@manovaspace/ui/dist/agents/index.md`.
 3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
 4. **Adaptive Shell (Desktop + Mobile)** — mobile and tablet first, verified at 390 px and 768 px before 1440 px. `NavRail` appears from `lg`, `ShellHeader` at every width, and thumb navigation in the bottom bar below `lg`. No phone mock-up frame on desktop.
 5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
