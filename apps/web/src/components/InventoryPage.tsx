@@ -32,7 +32,7 @@ import { ItemDetailPage } from "./inventory/ItemDetailPage";
 import { ItemList } from "./inventory/ItemList";
 import { LocationDetailPage } from "./inventory/LocationDetailPage";
 import { LocationList } from "./inventory/LocationList";
-import { EmptyState } from "./ui";
+import { ClocheEmptyState } from "./ui";
 
 export default function InventoryPage({
   store,
@@ -129,7 +129,7 @@ export default function InventoryPage({
     if (!item) {
       return (
         <div className="page p-6">
-          <EmptyState title={t("itemNotFound")} />
+          <ClocheEmptyState title={t("itemNotFound")} />
         </div>
       );
     }
@@ -143,7 +143,7 @@ export default function InventoryPage({
     if (!location) {
       return (
         <div className="page p-6">
-          <EmptyState title={t("locationNotFound")} />
+          <ClocheEmptyState title={t("locationNotFound")} />
         </div>
       );
     }

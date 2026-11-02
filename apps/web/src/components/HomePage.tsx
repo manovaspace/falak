@@ -13,7 +13,7 @@ import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { useLoadingLabel } from "./loading/LoadingSpinner";
 import { ActivityRowSkeleton } from "./loading/Skeletons";
-import { EmptyState } from "./ui";
+import { ClocheEmptyState } from "./ui";
 
 const RECENT_ROWS_LIMIT = 20;
 
@@ -165,7 +165,7 @@ export default function HomePage({
               <ActivityRowSkeleton key={index} />
             ))
           ) : recentState === "empty" ? (
-            <EmptyState title={t("noActivityToday")} />
+            <ClocheEmptyState title={t("noActivityToday")} />
           ) : (
             recentTransactions
               .slice(0, 3)

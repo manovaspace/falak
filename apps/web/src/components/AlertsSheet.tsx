@@ -3,8 +3,8 @@
 import { useI18n } from "../lib/i18n";
 import { type InventoryFilter, type Store, stockAlerts } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
-import Sheet from "./Sheet";
-import { EmptyState } from "./ui";
+import ResponsiveSheet from "./Sheet";
+import { ClocheEmptyState } from "./ui";
 
 const alertGroups: {
   filter: Exclude<InventoryFilter, "all">;
@@ -43,7 +43,11 @@ export default function AlertsSheet({
   const groups = alertGroups.filter((group) => alerts[group.filter].length);
 
   return (
-    <Sheet title={t("alerts")} subtitle={t("alertsHint")} onClose={onClose}>
+    <ResponsiveSheet
+      title={t("alerts")}
+      subtitle={t("alertsHint")}
+      onClose={onClose}
+    >
       {groups.length ? (
         <div className="sheet-list">
           {groups.map((group) => {
@@ -73,8 +77,8 @@ export default function AlertsSheet({
           })}
         </div>
       ) : (
-        <EmptyState title={t("noAlerts")} />
+        <ClocheEmptyState title={t("noAlerts")} />
       )}
-    </Sheet>
+    </ResponsiveSheet>
   );
 }

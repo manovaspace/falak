@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { formatPhone } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
-import { Badge, TextField } from "./ui";
+import { TextField, ToneBadge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -137,9 +137,9 @@ export default function ProfilePage({
           <div>
             <dt>{t("status")}</dt>
             <dd>
-              <Badge tone={user.active ? "success" : "neutral"}>
+              <ToneBadge tone={user.active ? "success" : "neutral"}>
                 {user.active ? t("active") : "—"}
-              </Badge>
+              </ToneBadge>
             </dd>
           </div>
         </dl>

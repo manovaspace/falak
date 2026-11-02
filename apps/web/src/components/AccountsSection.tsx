@@ -16,7 +16,7 @@ import {
 } from "../lib/data/accounts";
 import { displayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
-import { Badge, EmptyState, TextField } from "./ui";
+import { ClocheEmptyState, TextField, ToneBadge } from "./ui";
 
 /** Admin list of Fryto accounts, with inline editing of each account's name and roles. */
 export function AccountsSection() {
@@ -98,7 +98,7 @@ export function AccountsSection() {
       {accounts.isPending ? (
         <p className="text-sm text-muted-foreground">{t("loading")}</p>
       ) : items.length === 0 ? (
-        <EmptyState title={t("accountsEmpty")} />
+        <ClocheEmptyState title={t("accountsEmpty")} />
       ) : (
         <ul className="m-0 grid list-none gap-2 p-0">
           {items.map((account) => {
@@ -249,12 +249,12 @@ export function AccountsSection() {
                             {t("accountRoles")}:
                           </span>
                           {account.roles.length === 0 ? (
-                            <Badge tone="warning">
+                            <ToneBadge tone="warning">
                               {t("accountAwaitingRole")}
-                            </Badge>
+                            </ToneBadge>
                           ) : (
                             account.roles.map((role) => (
-                              <Badge key={role}>{t(role)}</Badge>
+                              <ToneBadge key={role}>{t(role)}</ToneBadge>
                             ))
                           )}
                         </div>

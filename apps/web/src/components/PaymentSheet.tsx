@@ -11,7 +11,7 @@ import type { PaymentMethod, Receipt } from "../lib/store";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceInput } from "./PriceInput";
 import { PriceValue } from "./PriceValue";
-import Sheet from "./Sheet";
+import ResponsiveSheet from "./Sheet";
 
 const METHODS: PaymentMethod[] = [
   "cash",
@@ -134,7 +134,7 @@ export function PaymentSheet({
   }
 
   return (
-    <Sheet
+    <ResponsiveSheet
       variant="full"
       title={t("paymentSheetTitle")}
       subtitle={t("paymentSheetSubtitle")}
@@ -287,6 +287,6 @@ export function PaymentSheet({
           />
         </div>
       </div>
-    </Sheet>
+    </ResponsiveSheet>
   );
 }

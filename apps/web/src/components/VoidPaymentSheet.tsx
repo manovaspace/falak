@@ -8,7 +8,7 @@ import { formatReceiptDate } from "../lib/receipt-payments";
 import type { ReceiptPayment } from "../lib/store";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";
-import Sheet from "./Sheet";
+import ResponsiveSheet from "./Sheet";
 
 export type VoidPaymentSheetProps = {
   payment: ReceiptPayment;
@@ -55,7 +55,7 @@ export function VoidPaymentSheet({
   }
 
   return (
-    <Sheet
+    <ResponsiveSheet
       variant="modal"
       title={t("voidPaymentTitle")}
       subtitle={t("voidPaymentSubtitle")}
@@ -119,6 +119,6 @@ export function VoidPaymentSheet({
           <span>{t("voidPayment")}</span>
         </Button>
       </div>
-    </Sheet>
+    </ResponsiveSheet>
   );
 }

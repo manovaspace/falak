@@ -2,23 +2,26 @@
 
 import type { MessageKey } from "../../lib/i18n";
 import type { ListEmptyState } from "../../lib/list";
-import { EmptyState } from "../ui";
+import { ClocheEmptyState } from "../ui";
 
 type Translate = (key: MessageKey) => string;
 
 export function inventoryItemsEmptyState(t: Translate): ListEmptyState {
   return {
     none: (
-      <EmptyState title={t("noItemsYet")} description={t("noItemsYetHint")} />
+      <ClocheEmptyState
+        title={t("noItemsYet")}
+        description={t("noItemsYetHint")}
+      />
     ),
     noMatch: (
-      <EmptyState
+      <ClocheEmptyState
         title={t("noItemsFound")}
         description={t("noItemsFoundHint")}
       />
     ),
     pageEmpty: (
-      <EmptyState
+      <ClocheEmptyState
         title={t("noItemsOnPage")}
         description={t("noItemsOnPageHint")}
       />
@@ -28,8 +31,8 @@ export function inventoryItemsEmptyState(t: Translate): ListEmptyState {
 
 export function inventoryLocationsEmptyState(t: Translate): ListEmptyState {
   return {
-    none: <EmptyState title={t("noLocationsYet")} />,
-    noMatch: <EmptyState title={t("noLocationsFound")} />,
-    pageEmpty: <EmptyState title={t("noLocationsOnPage")} />,
+    none: <ClocheEmptyState title={t("noLocationsYet")} />,
+    noMatch: <ClocheEmptyState title={t("noLocationsFound")} />,
+    pageEmpty: <ClocheEmptyState title={t("noLocationsOnPage")} />,
   };
 }

@@ -46,7 +46,7 @@ import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar from "./ListToolbar";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { MobileRowsSkeleton } from "./loading/Skeletons";
-import { Badge } from "./ui";
+import { ToneBadge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -171,7 +171,7 @@ export function ActivityRow({
         </small>
       </span>
       {detailed && transaction.flagged && (
-        <Badge tone="warning">{t("flagged")}</Badge>
+        <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
       )}
       <Icon name="chevron" className="activity-row__arrow" />
     </button>
@@ -210,10 +210,12 @@ export function ActivityCard({
       </span>
       <span className="activity-row__copy min-w-0">
         <span className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={actionToneMap[transaction.type]}>
+          <ToneBadge tone={actionToneMap[transaction.type]}>
             {t(transaction.type)}
-          </Badge>
-          {transaction.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
+          </ToneBadge>
+          {transaction.flagged && (
+            <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+          )}
         </span>
         <ActivityItemSummary transaction={transaction} store={store} />
         <small>
@@ -623,7 +625,9 @@ export default function ActivityPage({
                       {formatDate(tx.createdAt, locale)}
                     </TableCell>
                     <TableCell className="py-3 px-4">
-                      <Badge tone={actionToneMap[tx.type]}>{t(tx.type)}</Badge>
+                      <ToneBadge tone={actionToneMap[tx.type]}>
+                        {t(tx.type)}
+                      </ToneBadge>
                     </TableCell>
                     <TableCell className="py-3 px-4 text-xs font-medium">
                       <ActivityItemSummary transaction={tx} store={store} />
@@ -639,7 +643,7 @@ export default function ActivityPage({
                     </TableCell>
                     <TableCell className="py-3 px-4 text-end whitespace-nowrap">
                       {tx.flagged && (
-                        <Badge tone="warning">{t("flagged")}</Badge>
+                        <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
                       )}
                     </TableCell>
                   </TableRow>

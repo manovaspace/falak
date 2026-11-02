@@ -14,7 +14,7 @@ import {
 } from "../lib/store";
 import { useDialog } from "./Dialog";
 import { ItemAvatar } from "./ItemAvatar";
-import { Badge, IconButton } from "./ui";
+import { IconButton, ToneBadge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -86,9 +86,9 @@ export default function CatalogDetailPanel({
         <div className="catalog-detail__title-wrap">
           <h2>{localized(entity, locale)}</h2>
           <div className="catalog-detail__tags">
-            <Badge tone={isActive ? "success" : "neutral"}>
+            <ToneBadge tone={isActive ? "success" : "neutral"}>
               {isActive ? t("active") : t("inactive")}
-            </Badge>
+            </ToneBadge>
             <span className="catalog-detail__subtext">{t(kind)}</span>
           </div>
         </div>
@@ -188,9 +188,9 @@ function ItemDetailCards({
                 <span>
                   <strong>{localized(loc, locale)}</strong>
                 </span>
-                <Badge tone={bal > 0 ? "default" : "neutral"}>
+                <ToneBadge tone={bal > 0 ? "default" : "neutral"}>
                   {localizeDigits(String(bal))} {t(item.unit)}
-                </Badge>
+                </ToneBadge>
               </div>
             );
           })}
@@ -247,9 +247,9 @@ function LocationDetailCards({
                 <span>
                   <strong>{localized(item, locale)}</strong>
                 </span>
-                <Badge tone="default">
+                <ToneBadge tone="default">
                   {localizeDigits(String(bal))} {t(item.unit)}
-                </Badge>
+                </ToneBadge>
               </div>
             );
           })}
@@ -291,9 +291,9 @@ function CategoryDetailCards({
               <span>
                 <strong>{localized(item, locale)}</strong>
               </span>
-              <Badge tone={item.active !== false ? "success" : "neutral"}>
+              <ToneBadge tone={item.active !== false ? "success" : "neutral"}>
                 {item.active !== false ? t("active") : t("inactive")}
-              </Badge>
+              </ToneBadge>
             </div>
           ))}
         </div>
