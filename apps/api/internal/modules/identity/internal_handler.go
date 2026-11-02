@@ -1,0 +1,160 @@
+package identity
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
+
+// InternalAccess is the narrow identity store the internal API needs. The
+// Postgres access store satisfies it. The internal surface exposes only the
+// reads and the display-name write other services need; role administration
+// stays on the public routes.
+type InternalAccess interface {
+	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
+	DisplayName(ctx context.Context, subject string) (string, error)
+	SetDisplayName(ctx context.Context, subject, name string) error
+	SubjectsMatching(ctx context.Context, pattern string) ([]string, error)
+}
+
+// InternalHandler serves the service-to-service identity API. Every route is
+// authenticated by the shared internal bearer token; a deployment never
+// publishes this group at the public edge.
+type InternalHandler struct {
+	Store InternalAccess
+}
+
+// Register mounts the internal API under /internal/identity/v1.
+func (h InternalHandler) Register(app fiber.Router, token string) {
+	group := app.Group("/internal/identity/v1", internalTokenMiddleware(token))
+	group.Get("/roles", h.roles)
+	group.Get("/display-name", h.displayName)
+	group.Put("/display-name", h.setDisplayName)
+	group.Post("/display-names", h.displayNames)
+	group.Get("/subjects", h.subjectsMatching)
+}
+
+func (h InternalHandler) roles(c fiber.Ctx) error {
+	subject, err := internalSubject(c)
+	if err != nil {
+		return err
+	}
+	roles, err := h.Store.Roles(c.Context(), subject)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to read identity roles")
+	}
+	result := make([]string, len(roles))
+	for index, role := range roles {
+		result[index] = string(role)
+	}
+	return c.JSON(fiber.Map{"subject": subject, "roles": result})
+}
+
+func (h InternalHandler) displayName(c fiber.Ctx) error {
+	subject, err := internalSubject(c)
+	if err != nil {
+		return err
+	}
+	name, err := h.Store.DisplayName(c.Context(), subject)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to read identity display name")
+	}
+	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
+}
+
+func (h InternalHandler) setDisplayName(c fiber.Ctx) error {
+	subject, err := internalSubject(c)
+	if err != nil {
+		return err
+	}
+	var request struct {
+		DisplayName string `json:"display_name"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "display_name is required")
+	}
+	name, err := normalizeDisplayName(request.DisplayName)
+	if err != nil {
+		return err
+	}
+	if err := h.Store.SetDisplayName(c.Context(), subject, name); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to save identity display name")
+	}
+	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
+}
+
+func (h InternalHandler) displayNames(c fiber.Ctx) error {
+	var request struct {
+		Subjects []string `json:"subjects"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "subjects is required")
+	}
+	if len(request.Subjects) > 1000 {
+		return fiber.NewError(fiber.StatusBadRequest, "subjects must contain at most 1000 entries")
+	}
+	names := make(map[string]string, len(request.Subjects))
+	for _, subject := range request.Subjects {
+		if subject == "" {
+			continue
+		}
+		if len(subject) > 128 {
+			return fiber.NewError(fiber.StatusBadRequest, "subject must be at most 128 characters")
+		}
+		if _, done := names[subject]; done {
+			continue
+		}
+		name, err := h.Store.DisplayName(c.Context(), subject)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to read identity display names")
+		}
+		names[subject] = name
+	}
+	return c.JSON(fiber.Map{"names": names})
+}
+
+func (h InternalHandler) subjectsMatching(c fiber.Ctx) error {
+	pattern := c.Query("pattern")
+	if pattern == "" || len(pattern) > 500 {
+		return fiber.NewError(fiber.StatusBadRequest, "pattern is required and must be at most 500 characters")
+	}
+	subjects, err := h.Store.SubjectsMatching(c.Context(), pattern)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to search identity subjects")
+	}
+	if subjects == nil {
+		subjects = []string{}
+	}
+	return c.JSON(fiber.Map{"subjects": subjects})
+}
+
+func internalSubject(c fiber.Ctx) (string, error) {
+	subject := c.Query("subject")
+	if subject == "" || len(subject) > 128 {
+		return "", fiber.NewError(fiber.StatusBadRequest, "subject is required and must be at most 128 characters")
+	}
+	return subject, nil
+}
+
+// internalTokenMiddleware compares the presented bearer token in constant time.
+// An empty configured token refuses every request instead of leaving the
+// internal API open.
+func internalTokenMiddleware(token string) fiber.Handler {
+	expected := sha256.Sum256([]byte(token))
+	return func(c fiber.Ctx) error {
+		value := strings.TrimSpace(c.Get("Authorization"))
+		const prefix = "Bearer "
+		if token == "" || !strings.HasPrefix(value, prefix) {
+			return fiber.NewError(fiber.StatusUnauthorized, "internal authentication required")
+		}
+		provided := sha256.Sum256([]byte(strings.TrimPrefix(value, prefix)))
+		if subtle.ConstantTimeCompare(provided[:], expected[:]) != 1 {
+			return fiber.NewError(fiber.StatusUnauthorized, "internal authentication required")
+		}
+		return c.Next()
+	}
+}

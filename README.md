@@ -42,17 +42,22 @@ roles, upload storage, and export behavior.
 through the in-process identity client. This is the demo and every current
 deployment. `cmd/receipts` runs only receipts with its own HTTP server and its
 own database connection; the receipts tables live in schema `receipts`.
+`cmd/identity` runs only identity, its public routes and the internal service
+API; the identity tables live in schema `identity`.
 
 ```bash
 go -C apps/api run ./cmd/receipts
+go -C apps/api run ./cmd/identity
 ```
 
-Both entrypoints read the same environment contract: `DATABASE_URL`, `PORT`,
-`ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_ENDPOINT`,
-`S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`,
-`RECEIPT_MAX_BYTES`, `COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. The split
-Compose service is opt-in: `docker compose --profile split up receipts`. The
-schema rollback is named in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
+They read `DATABASE_URL`, `PORT`, `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`,
+`CORS_ALLOWED_ORIGINS`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RECEIPT_MAX_BYTES`,
+`COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. `cmd/identity` does not read the
+S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; a split receipts process
+sets `IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
+services are opt-in: `docker compose --profile split up`. The named schema
+rollbacks are in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 
 ### Authentication and roles
 

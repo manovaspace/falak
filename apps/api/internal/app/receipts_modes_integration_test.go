@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sort"
@@ -27,6 +28,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -61,25 +63,37 @@ func (s *modeObjectStore) Delete(_ context.Context, key string) error {
 func (s *modeObjectStore) Ping(context.Context) error { return nil }
 
 type modeServer struct {
-	app   *fiber.App
-	db    *sql.DB
-	token string
-	key   *rsa.PrivateKey
+	app         *fiber.App
+	db          *sql.DB
+	token       string
+	noRoleToken string
+	key         *rsa.PrivateKey
 }
 
-// newModeServer builds the same wiring cmd/all and cmd/receipts use. The only
-// difference between the two test runs is the app.Mode passed to NewRouter.
-func newModeServer(t *testing.T, mode app.Mode) *modeServer {
+// modeFixture is the shared database, key set and role grants every wiring
+// needs. It is the only setup the three wirings share.
+type modeFixture struct {
+	db        *sql.DB
+	key       *rsa.PrivateKey
+	verifier  *orbittoken.RemoteVerifier
+	evaluator *authorization.Evaluator
+	tokens    map[string]string
+}
+
+func newModeFixture(t *testing.T) *modeFixture {
 	t.Helper()
 	db := testutil.OpenPostgres(t)
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	for _, grant := range []struct{ subject, role string }{
-		{"mode-admin", "admin"},
-		{"mode-supervisor", "supervisor"},
+	for _, grant := range []struct{ subject, role, name string }{
+		{"mode-admin", "admin", "Mode Admin"},
+		{"mode-supervisor", "supervisor", "Mode Supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, grant.subject, grant.role); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, grant.subject, grant.role); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,display_name) VALUES($1,$2) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, grant.name); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,22 +115,38 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accessStore := identity.NewPostgresAccessStore(db)
+	tokens := make(map[string]string, 3)
+	for _, subject := range []string{"mode-admin", "mode-supervisor", "mode-none"} {
+		rawToken, err := orbittoken.SignAccessToken(key, "test-key", subject, time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[subject] = rawToken
+	}
+	return &modeFixture{db: db, key: key, verifier: verifier, evaluator: evaluator, tokens: tokens}
+}
+
+// newModeServer builds the same wiring cmd/all and cmd/receipts use. The only
+// difference between the two test runs is the app.Mode passed to NewRouter.
+func newModeServer(t *testing.T, mode app.Mode) *modeServer {
+	t.Helper()
+	fixture := newModeFixture(t)
+	accessStore := identity.NewPostgresAccessStore(fixture.db)
 	identityClient := identity.NewClient(accessStore)
 	dependencies := httpapi.RouteDependencies{
-		Database:       db,
-		ReceiptStore:   receipts.NewPostgresStore(db, identityClient),
+		Database:       fixture.db,
+		ReceiptStore:   receipts.NewPostgresStore(fixture.db, identityClient),
 		AccessStore:    accessStore,
-		InventoryStore: inventory.NewPostgresStore(db, identityClient),
+		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ReceiptMax:     1 << 20,
 		Authenticator: identity.Authenticator{
-			Verifier: verifier,
+			Verifier: fixture.verifier,
 			Repository: identity.Repository{
 				Store: accessStore,
 				Roles: identityClient,
 			},
-			Evaluator: evaluator,
+			Evaluator: fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),
 	}
@@ -124,20 +154,110 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, dependencies)
-	rawToken, err := orbittoken.SignAccessToken(key, "test-key", "mode-admin", time.Now().Add(time.Minute))
+	return &modeServer{app: router, db: fixture.db, token: fixture.tokens["mode-admin"], noRoleToken: fixture.tokens["mode-none"], key: fixture.key}
+}
+
+// splitInternalToken is a test-only shared secret. It is deliberately not
+// shaped like a real credential; no fixture in this repository is a usable
+// token.
+const splitInternalToken = "f2b-internal-test-value"
+
+// newSplitModeServer builds the third wiring: identity and receipts as two
+// Fiber apps in one test process, talking over a real loopback listener. The
+// receipts app resolves roles and display names through identity.HTTPClient,
+// exactly as the split compose profile does.
+func newSplitModeServer(t *testing.T) *modeServer {
+	t.Helper()
+	fixture := newModeFixture(t)
+	accessStore := identity.NewPostgresAccessStore(fixture.db)
+	identityClient := identity.NewClient(accessStore)
+	identityApp := app.NewRouter(app.ModeIdentity, app.RouterConfig{
+		Context:   context.Background(),
+		BodyLimit: 2 << 20,
+	}, httpapi.RouteDependencies{
+		Database:    fixture.db,
+		AccessStore: accessStore,
+		Authenticator: identity.Authenticator{
+			Verifier:   fixture.verifier,
+			Repository: identity.Repository{Store: accessStore, Roles: identityClient},
+			Evaluator:  fixture.evaluator,
+		},
+		IdentityInternalToken: splitInternalToken,
+		Version:               versioning.GetCurrentIdentity(),
+	})
+	identityURL := startModeListener(t, identityApp)
+	httpIdentity := identity.NewHTTPClient(identityURL, splitInternalToken, &http.Client{Timeout: 5 * time.Second})
+	receiptsApp := app.NewRouter(app.ModeReceipts, app.RouterConfig{
+		Context:   context.Background(),
+		BodyLimit: 2 << 20,
+	}, httpapi.RouteDependencies{
+		Database:     fixture.db,
+		ReceiptStore: receipts.NewPostgresStore(fixture.db, httpIdentity),
+		ObjectStore:  &modeObjectStore{objects: map[string][]byte{}},
+		ReceiptMax:   1 << 20,
+		Authenticator: identity.Authenticator{
+			Verifier:   fixture.verifier,
+			Repository: identity.Repository{Roles: httpIdentity},
+			Evaluator:  fixture.evaluator,
+		},
+		Version: versioning.GetCurrentIdentity(),
+	})
+	return &modeServer{app: receiptsApp, db: fixture.db, token: fixture.tokens["mode-admin"], noRoleToken: fixture.tokens["mode-none"], key: fixture.key}
+}
+
+// startModeListener serves one Fiber app on an ephemeral loopback port and
+// stops it before the test database is dropped.
+func startModeListener(t *testing.T, server *fiber.App) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &modeServer{app: router, db: db, token: rawToken, key: key}
+	done := make(chan struct{})
+	go func() {
+		_ = server.Listener(listener)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.ShutdownWithContext(ctx)
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Error("identity test listener did not stop")
+		}
+	})
+	return "http://" + listener.Addr().String()
+}
+
+// modeWiring is one process shape: all-in-one, receipts alone with the
+// in-process identity strategy, or receipts plus identity over HTTP.
+type modeWiring struct {
+	name string
+	open func(*testing.T) *modeServer
+}
+
+func modeWirings() []modeWiring {
+	return []modeWiring{
+		{name: string(app.ModeAll), open: func(t *testing.T) *modeServer { return newModeServer(t, app.ModeAll) }},
+		{name: string(app.ModeReceipts), open: func(t *testing.T) *modeServer { return newModeServer(t, app.ModeReceipts) }},
+		{name: "receipts+identity-http", open: newSplitModeServer},
+	}
 }
 
 func (s *modeServer) request(t *testing.T, method, path, body, contentType string) *http.Response {
+	t.Helper()
+	return s.requestAs(t, s.token, method, path, body, contentType)
+}
+
+func (s *modeServer) requestAs(t *testing.T, token, method, path, body, contentType string) *http.Response {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	request.Header.Set("Authorization", "Bearer "+s.token)
+	request.Header.Set("Authorization", "Bearer "+token)
 	response, err := s.app.Test(request, fiber.TestConfig{Timeout: 0})
 	if err != nil {
 		t.Fatal(err)
@@ -206,9 +326,9 @@ func paymentCount(t *testing.T, db *sql.DB, receiptID string) int {
 // TestReceiptsContractRunsInBothModes proves the receipts HTTP contract through
 // the cmd/receipts wiring and the cmd/all wiring with the same table of cases.
 func TestReceiptsContractRunsInBothModes(t *testing.T) {
-	for _, mode := range []app.Mode{app.ModeAll, app.ModeReceipts} {
-		t.Run(string(mode), func(t *testing.T) {
-			server := newModeServer(t, mode)
+	for _, wiring := range modeWirings() {
+		t.Run(wiring.name, func(t *testing.T) {
+			server := wiring.open(t)
 			created := server.upload(t, receiptFields("mode contract", "10000000"))
 			if created.StatusCode != fiber.StatusCreated {
 				body, _ := io.ReadAll(created.Body)
@@ -231,15 +351,25 @@ func TestReceiptsContractRunsInBothModes(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = list.Body.Close()
-			if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != receipt.ID {
+			if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != receipt.ID || page.Items[0].UploaderName != "Mode Admin" {
 				t.Fatalf("list page = %+v", page)
 			}
+
+			// Identity roles decide Fryto access in every wiring. An account
+			// with no role is refused instead of reading receipts.
+			denied := server.requestAs(t, server.noRoleToken, http.MethodGet, "/api/v1/receipts", "", "")
+			if denied.StatusCode != fiber.StatusForbidden {
+				contents, _ := io.ReadAll(denied.Body)
+				_ = denied.Body.Close()
+				t.Fatalf("no-role list status = %d, want 403, body = %s", denied.StatusCode, contents)
+			}
+			_ = denied.Body.Close()
 
 			get := server.request(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID, "", "")
 			if get.StatusCode != fiber.StatusOK {
 				t.Fatalf("get status = %d", get.StatusCode)
 			}
-			if got := decodeReceipt(t, get); got.ID != receipt.ID || got.UploaderName != "" {
+			if got := decodeReceipt(t, get); got.ID != receipt.ID || got.UploaderName != "Mode Admin" {
 				t.Fatalf("get receipt = %+v", got)
 			}
 
@@ -309,9 +439,9 @@ func TestReceiptsContractRunsInBothModes(t *testing.T) {
 // idempotency key create one row, and a retry after settling still returns the
 // original payment.
 func TestConcurrentAndRetriedPaymentsRunInBothModes(t *testing.T) {
-	for _, mode := range []app.Mode{app.ModeAll, app.ModeReceipts} {
-		t.Run(string(mode), func(t *testing.T) {
-			server := newModeServer(t, mode)
+	for _, wiring := range modeWirings() {
+		t.Run(wiring.name, func(t *testing.T) {
+			server := wiring.open(t)
 			server.db.SetMaxOpenConns(4)
 
 			concurrent := decodeReceipt(t, server.upload(t, receiptFields("concurrent", "10000000")))
@@ -431,5 +561,28 @@ func TestReceiptsModeDoesNotServeOtherModules(t *testing.T) {
 	_ = health.Body.Close()
 	if health.StatusCode != fiber.StatusOK {
 		t.Fatalf("health status = %d", health.StatusCode)
+	}
+}
+
+// TestIdentityModeDoesNotServeOtherModules proves the identity entrypoint
+// selects only identity routes.
+func TestIdentityModeDoesNotServeOtherModules(t *testing.T) {
+	server := newModeServer(t, app.ModeIdentity)
+	for _, path := range []string{"/api/v1/receipts", "/api/v1/items", "/api/v1/movements"} {
+		response := server.request(t, http.MethodGet, path, "", "")
+		_ = response.Body.Close()
+		if response.StatusCode != fiber.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404 in identity mode", path, response.StatusCode)
+		}
+	}
+	health := server.request(t, http.MethodGet, "/healthz", "", "")
+	_ = health.Body.Close()
+	if health.StatusCode != fiber.StatusOK {
+		t.Fatalf("health status = %d", health.StatusCode)
+	}
+	ready := server.request(t, http.MethodGet, "/readyz", "", "")
+	_ = ready.Body.Close()
+	if ready.StatusCode != fiber.StatusOK {
+		t.Fatalf("readiness status = %d", ready.StatusCode)
 	}
 }

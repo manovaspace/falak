@@ -81,10 +81,10 @@ func (s *PostgresAccessStore) UpdateDisplayName(ctx context.Context, subject, na
 	return rows > 0, nil
 }
 
-const assignmentSource = ` FROM fryto_access_subjects u WHERE ($1::text = '' OR u.subject_id ILIKE $1)
-		AND ($2::text = '' OR EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id AND f.role=$2))
-		AND ($3::text = '' OR ($3='pending' AND NOT EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id))
-		OR ($3='assigned' AND EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id)))`
+const assignmentSource = ` FROM identity.fryto_access_subjects u WHERE ($1::text = '' OR u.subject_id ILIKE $1)
+		AND ($2::text = '' OR EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.subject_id=u.subject_id AND f.role=$2))
+		AND ($3::text = '' OR ($3='pending' AND NOT EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.subject_id=u.subject_id))
+		OR ($3='assigned' AND EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.subject_id=u.subject_id)))`
 
 func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error) {
 	args := []any{query.Pattern, query.Role, query.AccessState}
@@ -96,10 +96,10 @@ func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query Assignm
 	// A role filter selects accounts without truncating their returned role arrays.
 	listQuery := `WITH selected_accounts AS (
 		SELECT u.subject_id,COALESCE(u.display_name,'') AS display_name,u.first_seen_at,u.last_seen_at,
-		NOT EXISTS (SELECT 1 FROM fryto_user_roles f WHERE f.subject_id=u.subject_id) AS pending` + assignmentSource + `
+		NOT EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.subject_id=u.subject_id) AS pending` + assignmentSource + `
 		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $4 OFFSET $5)
 		SELECT u.subject_id,u.display_name,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
-		LEFT JOIN fryto_user_roles r ON r.subject_id=u.subject_id
+		LEFT JOIN identity.fryto_user_roles r ON r.subject_id=u.subject_id
 		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role`
 	args = append(args, query.PageSize, query.Offset)
 	rows, err := s.db.QueryContext(ctx, listQuery, args...)
@@ -142,7 +142,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 
 	if !input.CanManageAdmins {
 		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, input.Subject).Scan(&targetIsAdmin); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.fryto_user_roles WHERE subject_id=$1 AND role IN ('admin', 'developer'))`, input.Subject).Scan(&targetIsAdmin); err != nil {
 			return err
 		}
 		if targetIsAdmin {
@@ -150,10 +150,10 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		}
 	}
 
-	if _, err = tx.ExecContext(ctx, `INSERT INTO fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO NOTHING`, input.Subject); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id) VALUES($1) ON CONFLICT(subject_id) DO NOTHING`, input.Subject); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM fryto_user_roles WHERE subject_id=$1`, input.Subject); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.fryto_user_roles WHERE subject_id=$1`, input.Subject); err != nil {
 		return err
 	}
 	keepsAdmin := false
@@ -165,7 +165,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	}
 	if !keepsAdmin {
 		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM fryto_user_roles WHERE role IN ('admin', 'developer')`).Scan(&admins); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM identity.fryto_user_roles WHERE role IN ('admin', 'developer')`).Scan(&admins); err != nil {
 			return err
 		}
 		if admins == 0 {
@@ -173,7 +173,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		}
 	}
 	for _, role := range input.Roles {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,$3)`, input.Subject, role, input.ActorSubject); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,$3)`, input.Subject, role, input.ActorSubject); err != nil {
 			return err
 		}
 	}

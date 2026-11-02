@@ -23,11 +23,14 @@ const (
 	// ModeReceipts runs only receipts with its own HTTP server and database
 	// connection.
 	ModeReceipts Mode = "receipts"
+	// ModeIdentity runs only identity, its public routes and the internal
+	// service-to-service API with its own HTTP server and database connection.
+	ModeIdentity Mode = "identity"
 )
 
 // Valid reports whether the mode is one this binary can run.
 func (m Mode) Valid() bool {
-	return m == ModeAll || m == ModeReceipts
+	return m == ModeAll || m == ModeReceipts || m == ModeIdentity
 }
 
 // RouterConfig is the transport configuration shared by both modes. Context
@@ -77,6 +80,9 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	switch mode {
 	case ModeReceipts:
 		httpapi.RegisterReceipts(app, dependencies)
+	case ModeIdentity:
+		httpapi.RegisterIdentity(app, dependencies)
+		httpapi.RegisterIdentityInternal(app, dependencies)
 	default:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterInventory(app, dependencies)

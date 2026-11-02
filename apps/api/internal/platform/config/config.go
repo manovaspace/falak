@@ -11,31 +11,57 @@ import (
 )
 
 type Config struct {
-	DatabaseURL       string
-	Port              string
-	AllowedOrigins    []string
-	AuthGatewayURL    string
-	JWTVerifier       *orbittoken.RemoteVerifier
-	S3Endpoint        string
-	S3Region          string
-	S3Bucket          string
-	S3AccessKeyID     string
-	S3SecretAccessKey string
-	ReceiptMaxBytes   int64
-	CookieSecure      bool
+	DatabaseURL           string
+	Port                  string
+	AllowedOrigins        []string
+	AuthGatewayURL        string
+	JWTVerifier           *orbittoken.RemoteVerifier
+	S3Endpoint            string
+	S3Region              string
+	S3Bucket              string
+	S3AccessKeyID         string
+	S3SecretAccessKey     string
+	ReceiptMaxBytes       int64
+	CookieSecure          bool
+	IdentityMode          string
+	IdentityURL           string
+	IdentityInternalToken string
 }
 
+// Load reads the configuration every deployed process needs.
 func Load() (Config, error) {
+	return load(true)
+}
+
+// LoadWithoutObjectStorage reads the same configuration but does not require
+// the S3 settings a process that serves no receipt files never uses.
+func LoadWithoutObjectStorage() (Config, error) {
+	return load(false)
+}
+
+func load(requireObjectStorage bool) (Config, error) {
 	cfg := Config{
-		DatabaseURL:       strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		Port:              strings.TrimSpace(os.Getenv("PORT")),
-		AuthGatewayURL:    strings.TrimRight(strings.TrimSpace(os.Getenv("ORBIT_AUTH_GATEWAY_URL")), "/"),
-		S3Endpoint:        strings.TrimRight(strings.TrimSpace(os.Getenv("S3_ENDPOINT")), "/"),
-		S3Region:          strings.TrimSpace(os.Getenv("S3_REGION")),
-		S3Bucket:          strings.TrimSpace(os.Getenv("S3_BUCKET")),
-		S3AccessKeyID:     strings.TrimSpace(os.Getenv("S3_ACCESS_KEY_ID")),
-		S3SecretAccessKey: strings.TrimSpace(os.Getenv("S3_SECRET_ACCESS_KEY")),
-		AllowedOrigins:    splitList(os.Getenv("CORS_ALLOWED_ORIGINS")),
+		DatabaseURL:           strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		Port:                  strings.TrimSpace(os.Getenv("PORT")),
+		AuthGatewayURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("ORBIT_AUTH_GATEWAY_URL")), "/"),
+		S3Endpoint:            strings.TrimRight(strings.TrimSpace(os.Getenv("S3_ENDPOINT")), "/"),
+		S3Region:              strings.TrimSpace(os.Getenv("S3_REGION")),
+		S3Bucket:              strings.TrimSpace(os.Getenv("S3_BUCKET")),
+		S3AccessKeyID:         strings.TrimSpace(os.Getenv("S3_ACCESS_KEY_ID")),
+		S3SecretAccessKey:     strings.TrimSpace(os.Getenv("S3_SECRET_ACCESS_KEY")),
+		AllowedOrigins:        splitList(os.Getenv("CORS_ALLOWED_ORIGINS")),
+		IdentityMode:          strings.ToLower(strings.TrimSpace(os.Getenv("IDENTITY_MODE"))),
+		IdentityURL:           strings.TrimRight(strings.TrimSpace(os.Getenv("IDENTITY_URL")), "/"),
+		IdentityInternalToken: strings.TrimSpace(os.Getenv("IDENTITY_INTERNAL_TOKEN")),
+	}
+	if cfg.IdentityMode == "" {
+		cfg.IdentityMode = "inproc"
+	}
+	if cfg.IdentityMode != "inproc" && cfg.IdentityMode != "http" {
+		return Config{}, fmt.Errorf("IDENTITY_MODE must be inproc or http")
+	}
+	if cfg.IdentityMode == "http" && (cfg.IdentityURL == "" || cfg.IdentityInternalToken == "") {
+		return Config{}, fmt.Errorf("IDENTITY_URL and IDENTITY_INTERNAL_TOKEN are required when IDENTITY_MODE=http")
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -50,11 +76,13 @@ func Load() (Config, error) {
 	if cfg.AuthGatewayURL == "" {
 		return Config{}, fmt.Errorf("ORBIT_AUTH_GATEWAY_URL is required")
 	}
-	if cfg.S3Endpoint == "" || cfg.S3Bucket == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" {
-		return Config{}, fmt.Errorf("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required")
-	}
-	if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(cfg.S3Endpoint), "https://") {
-		return Config{}, fmt.Errorf("S3_ENDPOINT must use HTTPS in production")
+	if requireObjectStorage {
+		if cfg.S3Endpoint == "" || cfg.S3Bucket == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" {
+			return Config{}, fmt.Errorf("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required")
+		}
+		if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(cfg.S3Endpoint), "https://") {
+			return Config{}, fmt.Errorf("S3_ENDPOINT must use HTTPS in production")
+		}
 	}
 	if cfg.S3Region == "" {
 		cfg.S3Region = "auto"

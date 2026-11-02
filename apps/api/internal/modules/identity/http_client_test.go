@@ -1,0 +1,202 @@
+package identity
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+const clientTestToken = "test-internal-value"
+
+func TestHTTPClientReadsAndWrites(t *testing.T) {
+	var seenMu sync.Mutex
+	var seen []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenMu.Lock()
+		seen = append(seen, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		seenMu.Unlock()
+		if got := r.Header.Get("Authorization"); got != "Bearer "+clientTestToken {
+			t.Errorf("Authorization = %q", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/internal/identity/v1/roles":
+			_, _ = w.Write([]byte(`{"subject":"orbit-1","roles":["admin","staff"]}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/internal/identity/v1/display-name":
+			_, _ = w.Write([]byte(`{"subject":"orbit-1","display_name":"Sara"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/internal/identity/v1/display-names":
+			var request struct {
+				Subjects []string `json:"subjects"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Errorf("decode display-names body: %v", err)
+			}
+			names := make(map[string]string, len(request.Subjects))
+			for _, subject := range request.Subjects {
+				names[subject] = strings.ToUpper(subject)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"names": names})
+		case r.Method == http.MethodGet && r.URL.Path == "/internal/identity/v1/subjects":
+			_, _ = w.Write([]byte(`{"subjects":["orbit-1"]}`))
+		case r.Method == http.MethodPut && r.URL.Path == "/internal/identity/v1/display-name":
+			_, _ = w.Write([]byte(`{"subject":"orbit-2","display_name":"Reza"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	ctx := context.Background()
+
+	roles, err := client.Roles(ctx, "orbit-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles) != 2 || string(roles[0]) != "admin" || string(roles[1]) != "staff" {
+		t.Fatalf("roles = %v", roles)
+	}
+
+	name, err := client.DisplayName(ctx, "orbit-1")
+	if err != nil || name != "Sara" {
+		t.Fatalf("display name = %q, err = %v", name, err)
+	}
+
+	names, err := client.DisplayNames(ctx, []string{"orbit-1", "orbit-2", "orbit-1", ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 || names["orbit-1"] != "ORBIT-1" || names["orbit-2"] != "ORBIT-2" {
+		t.Fatalf("display names = %v", names)
+	}
+
+	subjects, err := client.SubjectsMatching(ctx, "%Sa%")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(subjects) != 1 || subjects[0] != "orbit-1" {
+		t.Fatalf("subjects = %v", subjects)
+	}
+
+	if err := client.SetDisplayName(ctx, "orbit-2", "Reza"); err != nil {
+		t.Fatal(err)
+	}
+
+	seenMu.Lock()
+	defer seenMu.Unlock()
+	if len(seen) != 5 {
+		t.Fatalf("requests = %v", seen)
+	}
+	if !strings.Contains(seen[4], "subject=orbit-2") {
+		t.Fatalf("rename request = %q", seen[4])
+	}
+}
+
+func TestHTTPClientMapsStatusesToSentinels(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		want   error
+	}{
+		{name: "unauthorized", status: http.StatusUnauthorized, want: ErrUnauthorized},
+		{name: "forbidden", status: http.StatusForbidden, want: ErrUnauthorized},
+		{name: "not found", status: http.StatusNotFound, want: ErrNotFound},
+		{name: "invalid", status: http.StatusBadRequest, want: ErrRejected},
+		{name: "server", status: http.StatusInternalServerError, want: ErrUnavailable},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(test.status)
+				_, _ = w.Write([]byte(`{"statusCode":500,"error":"API_ERROR","message":"nope"}`))
+			}))
+			defer server.Close()
+			client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+			client.Retries = 0
+			_, err := client.Roles(context.Background(), "orbit-1")
+			if !errors.Is(err, test.want) {
+				t.Fatalf("error = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
+func TestHTTPClientRetriesIdempotentReads(t *testing.T) {
+	var attempts int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if atomic.AddInt32(&attempts, 1) < 2 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"subject":"orbit-1","roles":[]}`))
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	client.RetryDelay = time.Millisecond
+	roles, err := client.Roles(context.Background(), "orbit-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles) != 0 {
+		t.Fatalf("roles = %v", roles)
+	}
+	if got := atomic.LoadInt32(&attempts); got != 2 {
+		t.Fatalf("attempts = %d, want 2", got)
+	}
+}
+
+func TestHTTPClientBoundsRetries(t *testing.T) {
+	var attempts int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&attempts, 1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	client.RetryDelay = time.Millisecond
+	if _, err := client.Roles(context.Background(), "orbit-1"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("error = %v, want ErrUnavailable", err)
+	}
+	if got := atomic.LoadInt32(&attempts); got != 3 {
+		t.Fatalf("attempts = %d, want 3", got)
+	}
+}
+
+func TestHTTPClientDoesNotRetryWrites(t *testing.T) {
+	var attempts int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&attempts, 1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	client.RetryDelay = time.Millisecond
+	if err := client.SetDisplayName(context.Background(), "orbit-1", "Sara"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("error = %v, want ErrUnavailable", err)
+	}
+	if got := atomic.LoadInt32(&attempts); got != 1 {
+		t.Fatalf("attempts = %d, want 1", got)
+	}
+}
+
+func TestHTTPClientHonoursContextCancellation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"roles":[]}`))
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.Roles(ctx, "orbit-1"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("error = %v, want ErrUnavailable", err)
+	}
+}

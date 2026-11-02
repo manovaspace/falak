@@ -20,9 +20,10 @@ database receives on `go run ./cmd/migrate`:
 | `currency_denominations` | 1: Toman (`IRR`) | `00003_receipts.sql` |
 | `receipt_categories` | 6 | `00003_receipts.sql` |
 
-Migration 00007 creates `fryto_access_subjects` and backfills it from existing
-`fryto_user_roles` rows. On an empty database it stays empty until the API or
-the bootstrap CLI records a subject.
+Migration 00007 creates the access-subject table and backfills it from existing
+role rows; `00017` moves both identity tables into schema `identity`. On an
+empty database the table stays empty until the API or the bootstrap CLI records
+a subject.
 
 ## What `cmd/seed` adds
 
@@ -43,7 +44,7 @@ of rows that have none.
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
 | `receipts` | 4 | Amount-only demo receipts with no file (see below) |
 | `receipt_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
-| `fryto_access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
+| `identity.fryto_access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
 Some items are out at the restaurant but stocked at the warehouse, some are
@@ -102,7 +103,7 @@ psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM stock_movements;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipt_payments;"
-psql "$DATABASE_URL" -c "SELECT role, count(*) FROM fryto_user_roles GROUP BY role ORDER BY role;"
+psql "$DATABASE_URL" -c "SELECT role, count(*) FROM identity.fryto_user_roles GROUP BY role ORDER BY role;"
 ```
 
 A freshly seeded database that has run migrations 00001–00014 should show
@@ -120,7 +121,7 @@ not create a login.
    `AUTH_DEMO_USERS` JSON array (see the `AUTH_DEMO_USERS` example in the Orbit Auth repository's `.env.example`). Production
    never sets this. Other accounts are admin-provisioned in Orbit Auth.
 2. **First sign-in.** The account signs in to Fryto once. The API records the
-   verified subject in `fryto_access_subjects`, and the user sees the
+   verified subject in `identity.fryto_access_subjects`, and the user sees the
    pending-access screen.
 3. **Role.** An existing Fryto admin assigns the role in **Settings**. For the
    first admin, or when no admin can sign in, use the CLI from `apps/api`:
@@ -149,7 +150,7 @@ the credentials in the team password manager.
 | Developer | _to fill_ | `developer` | _to fill_ | _to fill_ |
 
 Do not add a row for an account until its role is assigned and it has signed in
-at least once. A subject ID that is not in `fryto_access_subjects` is not yet
+at least once. A subject ID that is not in `identity.fryto_access_subjects` is not yet
 usable.
 
 ## Resetting a development database

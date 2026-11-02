@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 	"github.com/pressly/goose/v3"
@@ -81,9 +80,10 @@ func TestReceiptsSchemaAdoptionAndRollback(t *testing.T) {
 	assertConstraintSchema(t, db, "receipt_payments_receipt_id_fkey", "receipts")
 	assertTriggerOn(t, db, "receipt_payments", "receipt_payments_append_only")
 
-	// The store reads through the qualified names without a search_path.
-	client := identity.NewClient(identity.NewPostgresAccessStore(db))
-	store := receipts.NewPostgresStore(db, client)
+	// The store reads through the qualified names without a search_path. A
+	// static identity port keeps this receipts-schema test independent of the
+	// identity schema move; that adoption is covered by its own test.
+	store := receipts.NewPostgresStore(db, schemaActorNames{})
 	got, _, err := store.Receipt(ctx, receiptID)
 	if err != nil {
 		t.Fatalf("store read after Up: %v", err)
@@ -194,6 +194,20 @@ func assertConstraintSchema(t *testing.T, db *sql.DB, constraint, want string) {
 	if schema != want {
 		t.Fatalf("constraint %s schema = %q, want %q", constraint, schema, want)
 	}
+}
+
+// schemaActorNames is the receipts test's display-name port. It keeps the
+// receipts-schema adoption test independent of identity's own schema.
+type schemaActorNames struct{}
+
+func (schemaActorNames) DisplayNames(_ context.Context, subjects []string) (map[string]string, error) {
+	names := make(map[string]string, len(subjects))
+	for _, subject := range subjects {
+		if subject == "schema-actor" {
+			names[subject] = "Schema Actor"
+		}
+	}
+	return names, nil
 }
 
 func assertTriggerOn(t *testing.T, db *sql.DB, table, trigger string) {

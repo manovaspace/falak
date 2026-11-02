@@ -33,7 +33,11 @@ type RouteDependencies struct {
 	HTTPClient     *http.Client
 	CookieSecure   bool
 	Authenticator  identity.Authenticator
-	Version        versioning.VersionIdentity
+	// IdentityInternalToken authenticates the service-to-service identity API.
+	// It is set only by the identity entrypoint; the all-in-one process never
+	// registers that group.
+	IdentityInternalToken string
+	Version               versioning.VersionIdentity
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -59,8 +63,12 @@ func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 		if err := dependencies.Database.PingContext(pingCtx); err != nil {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "database unavailable")
 		}
-		if err := dependencies.ObjectStore.Ping(pingCtx); err != nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "object storage unavailable")
+		// The identity service serves no receipt files and passes no object
+		// store; a process that does must prove storage is reachable.
+		if dependencies.ObjectStore != nil {
+			if err := dependencies.ObjectStore.Ping(pingCtx); err != nil {
+				return fiber.NewError(fiber.StatusServiceUnavailable, "object storage unavailable")
+			}
 		}
 		return c.SendStatus(fiber.StatusOK)
 	})
@@ -79,6 +87,16 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
+}
+
+// RegisterIdentityInternal mounts the service-to-service identity API. It is
+// registered only by the identity entrypoint and is never part of the public
+// route table, so OpenAPI does not document it.
+func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
+	if dependencies.IdentityInternalToken == "" {
+		return
+	}
+	identity.InternalHandler{Store: dependencies.AccessStore}.Register(app, dependencies.IdentityInternalToken)
 }
 
 // RegisterInventory mounts the inventory module on the app it already groups
