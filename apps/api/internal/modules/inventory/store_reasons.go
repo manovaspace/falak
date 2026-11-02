@@ -14,7 +14,7 @@ import (
 )
 
 func (s *PostgresStore) GetReasons(ctx context.Context, page pagination.Params, filter ReasonFilters) (pagination.Result[models.Reason], error) {
-	const source = ` FROM reasons
+	const source = ` FROM inventory.reasons
 		WHERE ($1::text = '' OR name_fa ILIKE $1 OR name_en ILIKE $1 OR slug ILIKE $1)
 		AND ($2::text = '' OR type=$2)
 		AND ($3::boolean IS NULL OR is_active=$3)`

@@ -123,7 +123,7 @@ func seedDemoCatalog(ctx context.Context, db *sql.DB, today time.Time) error {
 
 func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocationRef, error) {
 	refs := map[string]demoLocationRef{}
-	rows, err := tx.QueryContext(ctx, `SELECT code, id, path::text FROM locations`)
+	rows, err := tx.QueryContext(ctx, `SELECT code, id, path::text FROM inventory.locations`)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx) (map[string]demoLocation
 			parentID = &parent.id
 			ref.path = parent.path + "." + ref.path
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability)
 			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9) ON CONFLICT (code) DO NOTHING`,
 			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability)); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
@@ -170,7 +170,7 @@ type demoLocationRef struct {
 }
 
 func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error) {
-	categories, err := demoUUIDs(ctx, tx, `SELECT slug, id FROM categories`)
+	categories, err := demoUUIDs(ctx, tx, `SELECT slug, id FROM inventory.categories`)
 	if err != nil {
 		return nil, err
 	}
@@ -182,25 +182,25 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx) (map[string]uuid.UUID, error
 		if !ok {
 			return nil, fmt.Errorf("item %s: unknown category %s", item.sku, item.category)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,color,image_slug)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,color,image_slug)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 			ON CONFLICT (sku) DO UPDATE SET category_id = EXCLUDED.category_id
-			WHERE items.category_id = ANY($13::uuid[])`,
+			WHERE inventory.items.category_id = ANY($13::uuid[])`,
 			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.nameFA, item.unit,
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)
 		}
 		// Rows from an earlier seed run have no logo yet; fill only those.
-		if _, err := tx.ExecContext(ctx, `UPDATE items SET image_slug = $2 WHERE sku = $1 AND image_slug IS NULL`, item.sku, item.logo); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET image_slug = $2 WHERE sku = $1 AND image_slug IS NULL`, item.sku, item.logo); err != nil {
 			return nil, fmt.Errorf("item %s logo: %w", item.sku, err)
 		}
 	}
-	return demoUUIDs(ctx, tx, `SELECT sku, id FROM items`)
+	return demoUUIDs(ctx, tx, `SELECT sku, id FROM inventory.items`)
 }
 
 func seedDemoReasons(ctx context.Context, tx *sql.Tx) error {
 	for _, reason := range demoReasons {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at)
 			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now()) ON CONFLICT (slug) DO NOTHING`,
 			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameFA, reason.typ, reason.isOther); err != nil {
 			return fmt.Errorf("reason %s: %w", reason.slug, err)
@@ -212,7 +212,7 @@ func seedDemoReasons(ctx context.Context, tx *sql.Tx) error {
 func seedDemoPars(ctx context.Context, tx *sql.Tx, items map[string]uuid.UUID, locations map[string]demoLocationRef) error {
 	for _, item := range demoCatalog {
 		for _, par := range demoPlanPars(item) {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock)
 				VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (item_id,location_id) DO NOTHING`,
 				demoID("par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target); err != nil {
 				return fmt.Errorf("par %s at %s: %w", par.sku, par.location, err)
@@ -226,7 +226,7 @@ func seedDemoMovements(ctx context.Context, tx *sql.Tx, items map[string]uuid.UU
 	for _, batch := range batches {
 		batchID := demoID("batch", batch.key)
 		digest := sha256.Sum256([]byte(batch.key))
-		res, err := tx.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id,created_at)
+		res, err := tx.ExecContext(ctx, `INSERT INTO inventory.inventory_movement_batches (id,request_id,request_hash,action,operator_id,created_at)
 			VALUES ($1,$1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
 			batchID, hex.EncodeToString(digest[:]), batch.action, batch.operator.id, batch.at)
 		if err != nil {
@@ -248,7 +248,7 @@ func seedDemoMovements(ctx context.Context, tx *sql.Tx, items map[string]uuid.UU
 			if !ok {
 				return fmt.Errorf("movement %d: unknown location %s", i, m.location)
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
 				demoID("movement", batch.key, strconv.Itoa(i)), itemID, location.id, m.kind, m.quantity, batchID.String(), batchID,
 				batch.operator.id, batch.operator.name, nullString(m.notes), nullString(m.reason), batch.at); err != nil {

@@ -26,14 +26,17 @@ const (
 	// ModeIdentity runs only identity, its public routes and the internal
 	// service-to-service API with its own HTTP server and database connection.
 	ModeIdentity Mode = "identity"
+	// ModeInventory runs inventory and item logos with its own HTTP server and
+	// database connection. Identity is resolved through IDENTITY_MODE.
+	ModeInventory Mode = "inventory"
 )
 
 // Valid reports whether the mode is one this binary can run.
 func (m Mode) Valid() bool {
-	return m == ModeAll || m == ModeReceipts || m == ModeIdentity
+	return m == ModeAll || m == ModeReceipts || m == ModeIdentity || m == ModeInventory
 }
 
-// RouterConfig is the transport configuration shared by both modes. Context
+// RouterConfig is the transport configuration shared by every mode. Context
 // carries the process cancellation signal into request tracing.
 type RouterConfig struct {
 	Context        context.Context
@@ -42,7 +45,7 @@ type RouterConfig struct {
 }
 
 // NewRouter builds the Fiber app for one mode from already-constructed ports.
-// It is the wiring both the binaries and the two-mode integration tests use.
+// It is the wiring both the binaries and the integration tests use.
 func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependencies) *fiber.App {
 	ctx := cfg.Context
 	if ctx == nil {
@@ -83,6 +86,9 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	case ModeIdentity:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterIdentityInternal(app, dependencies)
+	case ModeInventory:
+		httpapi.RegisterInventory(app, dependencies)
+		httpapi.RegisterItemLogos(app, dependencies)
 	default:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterInventory(app, dependencies)

@@ -11,7 +11,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 )
 
-const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
+const movementSource = ` FROM inventory.stock_movements sm JOIN inventory.items i ON i.id=sm.item_id
 		WHERE sm.movement_type <> 'TRANSFER_IN'
 		AND ($1::text = '' OR i.sku ILIKE $1 OR i.name_fa ILIKE $1 OR i.name_en ILIKE $1 OR sm.operator_name ILIKE $1 OR sm.operator_id ILIKE $1 OR sm.operator_id = ANY($11::text[]))
 		AND ($2::uuid[] IS NULL OR sm.item_id = ANY($2::uuid[]))
@@ -19,9 +19,9 @@ const movementSource = ` FROM stock_movements sm JOIN items i ON i.id=sm.item_id
 		AND ($4::timestamptz IS NULL OR sm.created_at >= $4) AND ($5::timestamptz IS NULL OR sm.created_at < $5)
 		AND ($6::text = '' OR sm.operator_id=$6)
 		AND ($7::uuid IS NULL OR i.category_id IN (
-		       SELECT c.id FROM categories c JOIN categories root ON root.id=$7 WHERE c.path <@ root.path))
+		       SELECT c.id FROM inventory.categories c JOIN inventory.categories root ON root.id=$7 WHERE c.path <@ root.path))
 		AND ($8::uuid IS NULL OR sm.location_id=$8 OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
-		       SELECT 1 FROM stock_movements incoming
+		       SELECT 1 FROM inventory.stock_movements incoming
 		       WHERE incoming.movement_type='TRANSFER_IN' AND incoming.location_id=$8 AND incoming.item_id=sm.item_id
 		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
 		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
@@ -34,7 +34,7 @@ const movementSelection = `
 		SELECT sm.id, sm.item_id, sm.location_id, sm.movement_type, sm.quantity::float8,
 		       sm.reference_id, sm.batch_id, sm.operator_id, COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, ''), sm.notes, sm.reason_code, sm.created_at,
 		       CASE WHEN sm.movement_type='TRANSFER_OUT' THEN (
-		         SELECT incoming.location_id FROM stock_movements incoming
+		         SELECT incoming.location_id FROM inventory.stock_movements incoming
 		         WHERE incoming.movement_type='TRANSFER_IN' AND incoming.item_id=sm.item_id
 		         AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
 		           OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))
@@ -205,7 +205,7 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	defer func() { _ = tx.Rollback() }()
 	insertedID := uuid.Nil
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at)
+		INSERT INTO inventory.inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at)
 		VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		_ = tx.Rollback()
@@ -224,7 +224,7 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	ref := batchID.String()
 	for _, row := range rows {
 		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity, ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
-		_, err := tx.ExecContext(ctx, `INSERT INTO stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
+		_, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at)
 			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, movement.Quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt)
 		if err != nil {
 			return models.MovementBatch{}, err
@@ -240,14 +240,14 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, error) {
 	var result models.MovementBatch
 	var oldHash, oldSubject string
-	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at FROM inventory_movement_batches WHERE request_id=$1`, requestID).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt)
+	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at FROM inventory.inventory_movement_batches WHERE request_id=$1`, requestID).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
 	if oldHash != requestHash || oldSubject != subject {
 		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM stock_movements sm WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
+	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM inventory.stock_movements sm WHERE sm.batch_id=$1 ORDER BY sm.created_at,sm.id`, result.ID)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
@@ -293,7 +293,7 @@ func (t sqlMovementBatchTx) lockItems(ctx context.Context, ids []uuid.UUID) (map
 	items := make(map[uuid.UUID]string, len(ids))
 	for _, id := range ids {
 		var requirement string
-		if err := t.tx.QueryRowContext(ctx, `SELECT storage_requirement FROM items i JOIN categories c ON c.id=i.category_id WHERE i.id=$1 AND i.is_active AND c.is_active FOR UPDATE OF i`, id).Scan(&requirement); errors.Is(err, sql.ErrNoRows) {
+		if err := t.tx.QueryRowContext(ctx, `SELECT storage_requirement FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id WHERE i.id=$1 AND i.is_active AND c.is_active FOR UPDATE OF i`, id).Scan(&requirement); errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		} else if err != nil {
 			return nil, err
@@ -309,14 +309,14 @@ func (t sqlMovementBatchTx) lockLocations(ctx context.Context, ids []uuid.UUID) 
 
 func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (float64, error) {
 	var balance float64
-	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0)::float8 FROM stock_movements WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&balance)
+	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0)::float8 FROM inventory.stock_movements WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&balance)
 	return balance, err
 }
 
 func (t sqlMovementBatchTx) location(ctx context.Context, locationID uuid.UUID) (movementLocation, error) {
 	var location movementLocation
 	var capability sql.NullString
-	err := t.tx.QueryRowContext(ctx, `SELECT is_active,storage_capability FROM locations WHERE id=$1`, locationID).Scan(&location.active, &capability)
+	err := t.tx.QueryRowContext(ctx, `SELECT is_active,storage_capability FROM inventory.locations WHERE id=$1`, locationID).Scan(&location.active, &capability)
 	if errors.Is(err, sql.ErrNoRows) {
 		return movementLocation{}, ErrNotFound
 	}
@@ -330,7 +330,7 @@ func (t sqlMovementBatchTx) location(ctx context.Context, locationID uuid.UUID) 
 func lockLocations(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
 	for _, id := range ids {
 		var locked uuid.UUID
-		err := tx.QueryRowContext(ctx, `SELECT id FROM locations WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		err := tx.QueryRowContext(ctx, `SELECT id FROM inventory.locations WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -344,7 +344,7 @@ func lockLocations(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
 func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
 	for _, id := range ids {
 		var locked uuid.UUID
-		err := tx.QueryRowContext(ctx, `SELECT id FROM items WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
+		err := tx.QueryRowContext(ctx, `SELECT id FROM inventory.items WHERE id=$1 FOR UPDATE`, id).Scan(&locked)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}

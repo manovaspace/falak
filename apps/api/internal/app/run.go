@@ -36,6 +36,13 @@ type moduleIdentity interface {
 	SubjectsMatching(ctx context.Context, pattern string) ([]string, error)
 }
 
+// usesHTTPIdentity reports whether this process shape resolves identity through
+// the identity service's internal HTTP API instead of the in-process strategy.
+// cmd/all always stays in-process even if IDENTITY_MODE is set.
+func usesHTTPIdentity(mode Mode, cfg config.Config) bool {
+	return (mode == ModeReceipts || mode == ModeInventory) && cfg.IdentityMode == "http"
+}
+
 // Run starts one process shape. Every entrypoint under cmd/ calls this function
 // with its mode and contains no wiring of its own.
 func Run(mode Mode) error {
@@ -94,7 +101,9 @@ func Run(mode Mode) error {
 		return errors.New("database schema is not current; run migrations")
 	}
 	// The identity service serves no receipt files and is started without the
-	// object-storage settings every other mode requires.
+	// object-storage settings every other mode requires. Inventory serves item
+	// logos from object storage, so it uses the default configuration that
+	// requires the S3 settings.
 	var objectStore storage.ObjectStore
 	if mode != ModeIdentity {
 		objectStore, err = storage.NewS3Store(ctx, storage.S3Config{
@@ -111,14 +120,15 @@ func Run(mode Mode) error {
 		return errors.New("authorization evaluator initialization failed")
 	}
 	// A module that runs beside identity resolves roles and names through the
-	// in-process strategy. A receipts process configured for the split shape
-	// resolves them through the identity service's internal HTTP API instead.
+	// in-process strategy. A receipts or inventory process configured for the
+	// split shape resolves them through the identity service's internal HTTP API
+	// instead.
 	var accessStore identity.AccessStore
-	if mode != ModeReceipts || cfg.IdentityMode != "http" {
+	if !usesHTTPIdentity(mode, cfg) {
 		accessStore = identity.NewPostgresAccessStore(db)
 	}
 	var identityModule moduleIdentity
-	if mode == ModeReceipts && cfg.IdentityMode == "http" {
+	if usesHTTPIdentity(mode, cfg) {
 		identityModule = identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
 	} else {
 		identityModule = identity.NewClient(accessStore)

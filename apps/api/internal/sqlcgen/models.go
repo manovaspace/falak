@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type Reason struct {
+type InventoryReason struct {
 	ID        uuid.UUID
 	Slug      sql.NullString
 	NameFa    string

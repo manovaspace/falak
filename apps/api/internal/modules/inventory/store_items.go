@@ -26,7 +26,7 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		id = newID()
 	}
 	var categoryActive bool
-	if err := s.db.QueryRowContext(ctx, `SELECT is_active FROM categories WHERE id=$1 FOR SHARE`, input.CategoryID).Scan(&categoryActive); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT is_active FROM inventory.categories WHERE id=$1 FOR SHARE`, input.CategoryID).Scan(&categoryActive); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Item{}, ErrNotFound
 		}
@@ -36,7 +36,7 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		return models.Item{}, fmt.Errorf("%w: category is inactive", ErrConflict)
 	}
 	var exists bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE id=$1)`, id).Scan(&exists); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1)`, id).Scan(&exists); err != nil {
 		return models.Item{}, err
 	}
 	var err error
@@ -45,9 +45,9 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		color = "sage"
 	}
 	if exists {
-		_, err = s.db.ExecContext(ctx, `UPDATE items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,updated_at=now() WHERE id=$1`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
+		_, err = s.db.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,updated_at=now() WHERE id=$1`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
 	} else {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color)
 	}
 	if err != nil {
 		return models.Item{}, classifyDBError(err)
@@ -83,7 +83,7 @@ func (s *PostgresStore) getItem(ctx context.Context, id uuid.UUID) (models.Item,
 }
 
 func (s *PostgresStore) DeactivateItem(ctx context.Context, id uuid.UUID) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE items SET is_active=FALSE,updated_at=now() WHERE id=$1`, id)
+	result, err := s.db.ExecContext(ctx, `UPDATE inventory.items SET is_active=FALSE,updated_at=now() WHERE id=$1`, id)
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (s *PostgresStore) SetItemActive(ctx context.Context, id uuid.UUID, active 
 	if !active {
 		return s.DeactivateItem(ctx, id)
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE items i SET is_active=TRUE,updated_at=now() WHERE i.id=$1 AND EXISTS(SELECT 1 FROM categories c WHERE c.id=i.category_id AND c.is_active)`, id)
+	result, err := s.db.ExecContext(ctx, `UPDATE inventory.items i SET is_active=TRUE,updated_at=now() WHERE i.id=$1 AND EXISTS(SELECT 1 FROM inventory.categories c WHERE c.id=i.category_id AND c.is_active)`, id)
 	if err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func (s *PostgresStore) SaveLocationSettings(ctx context.Context, itemID, locati
 		return models.ItemLocationSettings{}, fmt.Errorf("%w: thresholds are invalid", ErrInvalid)
 	}
 	var itemActive, locationActive bool
-	err := s.db.QueryRowContext(ctx, `SELECT i.is_active,l.is_active FROM items i CROSS JOIN locations l WHERE i.id=$1 AND l.id=$2`, itemID, locationID).Scan(&itemActive, &locationActive)
+	err := s.db.QueryRowContext(ctx, `SELECT i.is_active,l.is_active FROM inventory.items i CROSS JOIN inventory.locations l WHERE i.id=$1 AND l.id=$2`, itemID, locationID).Scan(&itemActive, &locationActive)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.ItemLocationSettings{}, ErrNotFound
 	}
@@ -130,12 +130,12 @@ func (s *PostgresStore) SaveLocationSettings(ctx context.Context, itemID, locati
 	if !itemActive || !locationActive {
 		return models.ItemLocationSettings{}, ErrConflict
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO item_location_settings(id,item_id,location_id,min_threshold,warn_threshold) VALUES($1,$2,$3,$4,$5)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.item_location_settings(id,item_id,location_id,min_threshold,warn_threshold) VALUES($1,$2,$3,$4,$5)
 	ON CONFLICT(item_id,location_id) DO UPDATE SET min_threshold=EXCLUDED.min_threshold,warn_threshold=EXCLUDED.warn_threshold,updated_at=now()`, newID(), itemID, locationID, input.MinThreshold, input.WarnThreshold)
 	if err != nil {
 		return models.ItemLocationSettings{}, err
 	}
 	var result models.ItemLocationSettings
-	err = s.db.QueryRowContext(ctx, `SELECT id,item_id,location_id,min_threshold,warn_threshold,target_stock,created_at,updated_at FROM item_location_settings WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&result.ID, &result.ItemID, &result.LocationID, &result.MinThreshold, &result.WarnThreshold, &result.TargetStock, &result.CreatedAt, &result.UpdatedAt)
+	err = s.db.QueryRowContext(ctx, `SELECT id,item_id,location_id,min_threshold,warn_threshold,target_stock,created_at,updated_at FROM inventory.item_location_settings WHERE item_id=$1 AND location_id=$2`, itemID, locationID).Scan(&result.ID, &result.ItemID, &result.LocationID, &result.MinThreshold, &result.WarnThreshold, &result.TargetStock, &result.CreatedAt, &result.UpdatedAt)
 	return result, err
 }

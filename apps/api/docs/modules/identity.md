@@ -55,8 +55,8 @@ by `cmd/all`, and it is not in OpenAPI. The HTTP strategy maps `401`/`403` to
 
 Each process verifies Orbit access tokens itself through the shared
 `orbit-auth/token` verifier; role resolution goes through the client port, so a
-receipts process in split mode asks the identity service instead of reading its
-tables.
+receipts or inventory process in split mode asks the identity service instead of
+reading its tables.
 
 Deployment shape, the environment contract and the
 `identity-schema-rollback` are in [migrations.md](../migrations.md).
