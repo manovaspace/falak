@@ -98,9 +98,12 @@ a multi-user payroll system.
 
 ## Environments
 
-The first hosted environment is **dev** on Manova's shared VPS. The existing
-`fryto-ops.demo.manova.space` route points through shared Caddy to this app's
-Compose port `16001`; the hostname is an existing endpoint, not a separate
-server. Its eventual role as the dev URL or a demo alias must be clear before
-changing Caddy routing. Staging and Fryto production are not provisioned yet. See
-[`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and routing contract.
+The first hosted environment is **dev**. The web app is served from Vercel:
+`fryto-ops.demo.manova.space` is a DNS-only CNAME and deploys through
+[`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). The Go API runs
+on Manova's shared VPS and is published as `fryto-ops-api.demo.manova.space`
+behind shared Caddy on Compose port `16000`; the hostname is an existing
+endpoint, not a separate server. The demo deploy tarball is API only. Port
+`16001` is the local `bun run dev` port. Staging and Fryto production are not
+provisioned yet. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and
+routing contract.
