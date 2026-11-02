@@ -29,6 +29,7 @@ import (
 // strategies both implement it, so wiring chooses the strategy and not the
 // call sites.
 type moduleIdentity interface {
+	Check(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (authorization.Decision, error)
 	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
 	DisplayName(ctx context.Context, subject string) (string, error)
 	DisplayNames(ctx context.Context, subjects []string) (map[string]string, error)
@@ -122,16 +123,29 @@ func Run(mode Mode) error {
 	// A module that runs beside identity resolves roles and names through the
 	// in-process strategy. A receipts or inventory process configured for the
 	// split shape resolves them through the identity service's internal HTTP API
-	// instead.
+	// instead. Either way the route checks go through an authorization.Checker:
+	// the in-process RBAC engine or the identity service's Check endpoint.
 	var accessStore identity.AccessStore
-	if !usesHTTPIdentity(mode, cfg) {
-		accessStore = identity.NewPostgresAccessStore(db)
-	}
+	var checker identity.Checker
 	var identityModule moduleIdentity
 	if usesHTTPIdentity(mode, cfg) {
-		identityModule = identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
+		httpClient := identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
+		checker = httpClient
+		identityModule = httpClient
 	} else {
-		identityModule = identity.NewClient(accessStore)
+		accessStore = identity.NewPostgresAccessStore(db)
+		// System roles are code, but their definitions live per organization in
+		// the identity schema. The sync is idempotent and runs before the first
+		// request can check a permission.
+		if err := identity.SyncSystemRoles(ctx, db, cfg.DefaultOrgID); err != nil {
+			return errors.New("authorization role sync failed")
+		}
+		authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
+		if err != nil {
+			return errors.New("authorization initialization failed")
+		}
+		checker = authorizer
+		identityModule = identity.NewAuthorizedClient(accessStore, authorizer)
 	}
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
@@ -139,6 +153,7 @@ func Run(mode Mode) error {
 			Store: accessStore,
 			Roles: identityModule,
 		},
+		Authorizer:      checker,
 		Evaluator:       evaluator,
 		FallbackOrg:     cfg.DefaultOrgID,
 		RequireOrgClaim: !cfg.TenancyFallback,

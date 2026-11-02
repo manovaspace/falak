@@ -40,6 +40,7 @@ func newInventorySplitModeServer(t *testing.T) *modeServer {
 		Authenticator: identity.Authenticator{
 			Verifier:   fixture.verifier,
 			Repository: identity.Repository{Roles: httpIdentity},
+			Authorizer: httpIdentity,
 			Evaluator:  fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),

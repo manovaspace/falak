@@ -94,9 +94,15 @@ func newModeFixture(t *testing.T) *modeFixture {
 		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, config.DefaultOrganizationID, grant.subject, grant.role); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, config.DefaultOrganizationID, grant.name); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := identity.SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+		t.Fatal(err)
 	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -134,6 +140,10 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 	fixture := newModeFixture(t)
 	accessStore := identity.NewPostgresAccessStore(fixture.db)
 	identityClient := identity.NewClient(accessStore)
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(fixture.db))
+	if err != nil {
+		t.Fatal(err)
+	}
 	dependencies := httpapi.RouteDependencies{
 		Database:       fixture.db,
 		ReceiptStore:   receipts.NewPostgresStore(fixture.db, identityClient),
@@ -147,7 +157,8 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 				Store: accessStore,
 				Roles: identityClient,
 			},
-			Evaluator: fixture.evaluator,
+			Authorizer: authorizer,
+			Evaluator:  fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),
 	}
@@ -182,6 +193,7 @@ func newSplitModeServer(t *testing.T) *modeServer {
 		Authenticator: identity.Authenticator{
 			Verifier:   fixture.verifier,
 			Repository: identity.Repository{Roles: httpIdentity},
+			Authorizer: httpIdentity,
 			Evaluator:  fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),

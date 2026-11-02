@@ -10,12 +10,30 @@ import (
 // declare the narrow method set they need and receive this type through wiring,
 // so moving identity into its own service only replaces the adapter.
 type Client struct {
-	Store AccessStore
+	Store      AccessStore
+	Authorizer Checker
 }
 
 // NewClient returns the in-process identity client over the identity store.
+// Set Authorizer to serve scoped Check calls; the display-name methods work
+// without it.
 func NewClient(store AccessStore) *Client {
 	return &Client{Store: store}
+}
+
+// NewAuthorizedClient returns the in-process identity client with a scoped
+// checker for the routes that need authorization decisions.
+func NewAuthorizedClient(store AccessStore, authorizer Checker) *Client {
+	return &Client{Store: store, Authorizer: authorizer}
+}
+
+// Check answers one scoped permission question through the in-process
+// authorizer.
+func (c *Client) Check(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (authorization.Decision, error) {
+	if c.Authorizer == nil {
+		return authorization.Decision{Allowed: false, Reason: "no_grant"}, nil
+	}
+	return c.Authorizer.Check(ctx, principal, permission, resource)
 }
 
 // Roles returns the current Fryto roles for one verified Orbit subject.

@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 type Handler struct {
@@ -27,12 +29,14 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api := app.Group("/api/v1")
 	read := auth.Middleware(identity.PermInventoryCatalogRead)
 	catalog := auth.Middleware(identity.PermInventoryCatalogManage)
-	write := auth.Middleware(identity.PermInventoryWrite)
 	// A role that records movements may read the balance of the single location
 	// it moves stock from; GetBalances rejects reads across locations without
 	// the full inventory.balance.read.
-	balanceRead := auth.MiddlewareAny(identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
-	movementsRead := auth.MiddlewareAny(identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
+	balanceRead := auth.MiddlewareAnyScoped(identity.LocationScopes, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+	movementsRead := auth.MiddlewareAnyScoped(identity.LocationScopes, identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
+	locationRead := auth.MiddlewareScoped(identity.LocationScopes, identity.PermInventoryCatalogRead)
+	locationCatalog := auth.MiddlewareScoped(identity.LocationScopes, identity.PermInventoryCatalogManage)
+	writeBatch := auth.MiddlewareScoped(movementBatchScopes, identity.PermInventoryWrite)
 
 	api.Get("/categories", read, h.GetCategories)
 	api.Post("/categories", catalog, h.SaveCategory)
@@ -48,15 +52,15 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api.Post("/items", catalog, h.SaveItem)
 	api.Put("/items/:id", catalog, h.SaveItem)
 	api.Patch("/items/:id/active", catalog, h.SetItemActive)
-	api.Get("/item-location-settings", read, h.GetLocationSettings)
-	api.Put("/items/:itemID/locations/:locationID/thresholds", catalog, h.SaveLocationSettings)
+	api.Get("/item-location-settings", locationRead, h.GetLocationSettings)
+	api.Put("/items/:itemID/locations/:locationID/thresholds", locationCatalog, h.SaveLocationSettings)
 
 	api.Get("/balances", balanceRead, h.GetBalances)
 	api.Get("/movements", movementsRead, h.GetMovements)
 	api.Get("/movements/operators", movementsRead, h.GetMovementOperators)
 	api.Get("/movements/summary", movementsRead, h.GetMovementSummary)
 	api.Get("/dashboard-summary", read, h.GetDashboardSummary)
-	api.Post("/movements/batches", write, h.CreateMovementBatch)
+	api.Post("/movements/batches", writeBatch, h.CreateMovementBatch)
 
 	api.Get("/reasons", read, h.GetReasons)
 	api.Post("/reasons", catalog, h.SaveReason)
@@ -258,6 +262,40 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 	return c.JSON(items)
 }
 
+// movementBatchScopes reads the locations a movement batch acts on from the
+// request body. The middleware uses it so a scoped assignment can be checked
+// before the handler runs; an unreadable body falls back to an organization-wide
+// check and the handler still returns the validation error.
+func movementBatchScopes(c fiber.Ctx) []authorization.Scope {
+	var request models.MovementBatchRequest
+	if err := json.Unmarshal(c.Body(), &request); err != nil {
+		return nil
+	}
+	return movementBatchScopesForRequest(request)
+}
+
+func movementBatchScopesForRequest(request models.MovementBatchRequest) []authorization.Scope {
+	seen := make(map[string]struct{})
+	scopes := make([]authorization.Scope, 0, len(request.Entries)*2)
+	add := func(id *uuid.UUID) {
+		if id == nil || *id == uuid.Nil {
+			return
+		}
+		value := id.String()
+		if _, ok := seen[value]; ok {
+			return
+		}
+		seen[value] = struct{}{}
+		scopes = append(scopes, identity.LocationScope(value))
+	}
+	for _, entry := range request.Entries {
+		add(entry.LocationID)
+		add(entry.FromLocationID)
+		add(entry.ToLocationID)
+	}
+	return scopes
+}
+
 // movementOperatorScope applies the ledger visibility rules: admins and
 // developers may filter by any operator, supervisors default to themselves,
 // and everyone else only ever sees their own movements.
@@ -440,8 +478,9 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 // balances of one location with inventory.write.
 func balancesReadAllowed(c fiber.Ctx, locationID *uuid.UUID) bool {
 	if locationID != nil {
-		return identity.HasPermission(c, identity.PermInventoryBalanceRead) ||
-			identity.HasPermission(c, identity.PermInventoryWrite)
+		scope := identity.LocationScope(locationID.String())
+		return identity.HasPermissionOn(c, identity.PermInventoryBalanceRead, scope) ||
+			identity.HasPermissionOn(c, identity.PermInventoryWrite, scope)
 	}
 	return identity.HasPermission(c, identity.PermInventoryBalanceRead)
 }
@@ -686,7 +725,7 @@ func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid movement batch body")
 	}
-	canAdjust := identity.HasPermission(c, identity.PermInventoryAdjust)
+	canAdjust := identity.HasPermissionOn(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
 	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
 	if err != nil {
 		return inventoryError(err)

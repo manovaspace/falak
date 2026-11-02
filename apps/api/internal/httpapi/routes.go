@@ -97,7 +97,7 @@ func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.IdentityInternalToken == "" {
 		return
 	}
-	identity.InternalHandler{Store: dependencies.AccessStore}.Register(app, dependencies.IdentityInternalToken)
+	identity.InternalHandler{Store: dependencies.AccessStore, Authorizer: dependencies.Authenticator.Authorizer}.Register(app, dependencies.IdentityInternalToken)
 }
 
 // RegisterInventory mounts the inventory module on the app it already groups
