@@ -18,7 +18,11 @@
       "!apps/api/openapi/openapi.json",
       "!packages/core/src/api/generated",
       "!apps/web/src/app/tokens.css",
-      "!apps/web/src/lib/tokens.generated.ts"
+      "!apps/web/src/lib/tokens.generated.ts",
+      "!**/*.md",
+      "!**/*.mdx",
+      "!**/*.yaml",
+      "!**/*.yml"
     ]
   },
   "formatter": {

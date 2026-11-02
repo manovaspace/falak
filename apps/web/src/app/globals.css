@@ -845,7 +845,7 @@ html[dir="rtl"] .management-row--action > svg {
      touch target below lg. Compound fields keep their unit badge centred: it
      is absolutely positioned against the wrapper, which follows the input. */
   [data-slot="progressive-dialog-content"]
-  :is([data-slot="input"], [data-slot="select-trigger"], [role="combobox"]) {
+    :is([data-slot="input"], [data-slot="select-trigger"], [role="combobox"]) {
     min-height: 2.75rem;
   }
 }

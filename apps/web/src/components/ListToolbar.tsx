@@ -81,6 +81,7 @@ export default function ListToolbar<T extends string>({
     const index = active.options.findIndex(
       (option) => option.value === active.value,
     );
+    // biome-ignore lint/complexity/useMathMinMax: index is -1 when no option matches; fall back to 0.
     sortOptionRefs.current[index >= 0 ? index : 0]?.focus();
   }, [sortOpen]);
 

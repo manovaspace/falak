@@ -71,6 +71,7 @@ export function parseActivityQuery(params: URLSearchParams): ActivityQuery {
   let to: string | undefined;
   if (from) {
     const parsedTo = parseDate(params.get("to"));
+    // biome-ignore lint/complexity/useMathMinMax: ISO date strings, not numbers.
     if (parsedTo) to = parsedTo < from ? from : parsedTo;
   }
 
