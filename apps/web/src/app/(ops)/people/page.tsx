@@ -98,6 +98,13 @@ export default function PeoplePage() {
 
   return (
     <>
+      <div
+        role="alert"
+        className="mb-4 flex items-start gap-2 rounded-xl border border-status-warning/30 bg-status-warning/10 p-3 text-xs font-medium text-status-warning"
+      >
+        <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
+        <p className="m-0 leading-relaxed">{t("peopleLocalOnlyWarning")}</p>
+      </div>
       {!canManagePeople ? (
         <p className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           {t("peopleStaffDenied")}

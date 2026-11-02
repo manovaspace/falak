@@ -4,12 +4,14 @@ import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../components/loading/Skeletons";
 import ReceiptsPage from "../../../components/ReceiptsPage";
 import { useCurrentUser, usePermissions } from "../../../lib/auth";
+import { useReceiptActions } from "../../../lib/data/receipts";
 import { useI18n } from "../../../lib/i18n";
 import { useOperations } from "../../../lib/operations-context";
-import { useStore } from "../../../lib/store";
 
 function ReceiptsRouteContent() {
-  const { recordPayment, voidPayment } = useStore();
+  // Only the receipt writes are needed here; reading them directly avoids
+  // subscribing this route to the whole inventory store.
+  const { recordPayment, voidPayment } = useReceiptActions();
   const { openAction } = useOperations();
   const { t } = useI18n();
   const activeUser = useCurrentUser();

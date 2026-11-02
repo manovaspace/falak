@@ -2,7 +2,7 @@
 
 import { Button } from "@manovaspace/ui";
 import { useLedgerPage } from "../lib/data/ledger";
-import { describeError } from "../lib/errors";
+import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import {
   type CatalogActions,
@@ -65,7 +65,7 @@ export default function CatalogDetailPanel({
     } catch (error) {
       await confirm({
         title: t("actionFailedTitle"),
-        body: describeError(error, t("actionFailedFallback")),
+        body: t(apiErrorMessageKey(error)),
         confirmLabel: t("close"),
         cancelLabel: "",
         tone: "warning",

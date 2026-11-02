@@ -29,9 +29,26 @@ const createTestStore = () => ({
   })),
 });
 
+const inventoryDir = path.resolve(__dirname, "./inventory");
+const inventoryFiles = [
+  "InventoryPage.tsx",
+  ...fs
+    .readdirSync(inventoryDir)
+    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+    .sort()
+    .map((file) => `inventory/${file}`),
+];
+
+function readInventory(file: string): string {
+  return fs.readFileSync(path.resolve(__dirname, file), "utf-8");
+}
+
 describe("InventoryPage server list", () => {
-  const componentPath = path.resolve(__dirname, "./InventoryPage.tsx");
-  const content = fs.readFileSync(componentPath, "utf-8");
+  const content = inventoryFiles.map((file) => readInventory(file)).join("\n");
+  const labels = fs.readFileSync(
+    path.resolve(__dirname, "../lib/inventory-labels.ts"),
+    "utf-8",
+  );
 
   it("renders the shared ListResults contract in pages mode", () => {
     assert.ok(
@@ -75,9 +92,13 @@ describe("InventoryPage server list", () => {
       "ListResults must receive the API total",
     );
     assert.ok(
-      content.includes("formatNumber(itemsPage.total, locale)") &&
-        content.includes("formatNumber(locationsPage.total, locale)"),
+      labels.includes("formatNumber(itemsTotal, locale)") &&
+        labels.includes("formatNumber(locationsTotal, locale)"),
       "The count line and result meta must use the API total",
+    );
+    assert.ok(
+      content.includes("inventoryTotalLabel("),
+      "The page builds its count line from the API totals",
     );
     assert.ok(
       !content.includes("formatNumber(items.length, locale)"),
@@ -99,19 +120,14 @@ describe("InventoryPage server list", () => {
   });
 
   it("shows a dash instead of zero when the active list fails", () => {
-    const totalLabel = content.slice(
-      content.indexOf("const totalLabel ="),
-      content.indexOf("const itemSortOptions"),
-    );
-
     assert.match(
-      totalLabel,
-      /activeStatus === "error"\s*\?\s*"—"/,
+      labels,
+      /status === "error"\) return "—"/,
       "A failed tab must replace its count with a dash",
     );
     assert.ok(
-      totalLabel.includes("formatNumber(itemsPage.total, locale)") &&
-        totalLabel.includes("formatNumber(locationsPage.total, locale)"),
+      labels.includes("formatNumber(itemsTotal, locale)") &&
+        labels.includes("formatNumber(locationsTotal, locale)"),
       "A ready list still prints its real total, including a true zero",
     );
   });
@@ -188,10 +204,7 @@ describe("InventoryPage server list", () => {
   });
 
   it("links each recent movement row to its operation", () => {
-    const movementRow = content.slice(
-      content.indexOf("export function ItemMovementRow"),
-      content.indexOf("export function ItemDetailPage"),
-    );
+    const movementRow = readInventory("inventory/ItemMovementRow.tsx");
 
     assert.ok(
       movementRow.includes("transactionHref(transaction.id)") &&

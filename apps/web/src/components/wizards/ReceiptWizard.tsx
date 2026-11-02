@@ -11,9 +11,16 @@ import {
   ProgressiveDialog,
   SelectableOptionCard,
 } from "@manovaspace/ui";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
+import {
+  clearReceiptDraft,
+  isEmptyReceiptDraft,
+  type ReceiptWizardDraft,
+  readReceiptDraft,
+  writeReceiptDraft,
+} from "../../lib/receipt-draft";
 import {
   RECEIPT_CATEGORIES,
   type ReceiptCategory,
@@ -58,41 +65,154 @@ const categoryIcons: Record<string, IconName> = {
 export type ReceiptWizardProps = {
   onSubmit: (draft: ReceiptDraft) => Promise<void>;
   onClose: () => void;
+  /** The signed-in account; drafts are kept per account in localStorage. */
+  userId: string;
 };
 
-export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
+const DRAFT_WRITE_DELAY_MS = 400;
+
+function readInitialDraft(userId: string): ReceiptWizardDraft | null {
+  if (typeof window === "undefined") return null;
+  return readReceiptDraft(window.localStorage, userId);
+}
+
+/** Rebuild the attached file from a stored data URL; null when unreadable. */
+function fileFromDraft(draft: ReceiptWizardDraft): File | null {
+  if (!draft.imageData) return null;
+  try {
+    const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(draft.imageData);
+    if (!match) return null;
+    const [, type = "", base64, payload = ""] = match;
+    const bytes = base64
+      ? Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
+      : new TextEncoder().encode(decodeURIComponent(payload));
+    return new File([bytes], draft.imageName ?? "receipt", {
+      type: draft.imageType || type,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function ReceiptWizard({
+  onSubmit,
+  onClose,
+  userId,
+}: ReceiptWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const initialDraft = useMemo(() => readInitialDraft(userId), [userId]);
 
   // Step 0: Receipt Image, Step 1: Fields
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialDraft?.step === 1 ? 1 : 0);
   const [complete, setComplete] = useState(false);
 
   // Image data
-  const [imageData, setImageData] = useState<string>("");
-  const [_originalFilename, setOriginalFilename] = useState<string>("");
-  const [fileSize, setFileSize] = useState<number>(0);
+  const [imageData, setImageData] = useState<string>(
+    initialDraft?.imageData ?? "",
+  );
+  const [_originalFilename, setOriginalFilename] = useState<string>(
+    initialDraft?.imageName ?? "",
+  );
+  const [fileSize, setFileSize] = useState<number>(
+    initialDraft?.imageSize ?? 0,
+  );
 
   // Field data
-  const [amount, setAmount] = useState<string>("");
+  const [amount, setAmount] = useState<string>(initialDraft?.amount ?? "");
   const [categoryId, setCategoryId] = useState<string>(
-    RECEIPT_CATEGORIES[0]?.id || "",
+    initialDraft?.categoryId || RECEIPT_CATEGORIES[0]?.id || "",
   );
-  const [title, setTitle] = useState<string>("");
-  const [purchaseDate, setPurchaseDate] = useState<string>(getTodayString());
-  const [paymentChoice, setPaymentChoice] = useState<"paid" | "later">("paid");
-  const [dueOn, setDueOn] = useState<string>("");
+  const [title, setTitle] = useState<string>(initialDraft?.title ?? "");
+  const [purchaseDate, setPurchaseDate] = useState<string>(
+    initialDraft?.purchaseDate || getTodayString(),
+  );
+  const [paymentChoice, setPaymentChoice] = useState<"paid" | "later">(
+    initialDraft?.paymentChoice ?? "paid",
+  );
+  const [dueOn, setDueOn] = useState<string>(initialDraft?.dueOn ?? "");
   const [file, setFile] = useState<File | null>(null);
   const submitState = useSubmitState();
-  const [notes, setNotes] = useState<string>("");
+  const [notes, setNotes] = useState<string>(initialDraft?.notes ?? "");
 
   const [isDragging, setIsDragging] = useState(false);
   const [showFullPreview, setShowFullPreview] = useState(false);
   const [isCategoryPageOpen, setIsCategoryPageOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // One snapshot covers every field the operator can lose to an expired
+  // session. A ref keeps the unmount flush on the latest values.
+  const draftSnapshot: ReceiptWizardDraft = {
+    step: step === 1 ? 1 : 0,
+    amount,
+    categoryId,
+    title,
+    purchaseDate,
+    paymentChoice,
+    dueOn,
+    notes,
+    ...(imageData
+      ? {
+          imageData,
+          imageName: _originalFilename || undefined,
+          imageType: file?.type || undefined,
+          imageSize: fileSize || undefined,
+        }
+      : {}),
+  };
+  const draftRef = useRef(draftSnapshot);
+  draftRef.current = draftSnapshot;
+  const finishedRef = useRef(false);
+
+  function finishDraft() {
+    finishedRef.current = true;
+    if (typeof window !== "undefined") {
+      clearReceiptDraft(window.localStorage, userId);
+    }
+  }
+
+  // A restored photo arrives as a data URL; rebuild the File the submit needs.
+  useEffect(() => {
+    if (file || !initialDraft?.imageData) return;
+    const restored = fileFromDraft(initialDraft);
+    if (restored) setFile(restored);
+  }, [file, initialDraft]);
+
+  // Save after a pause in typing so a lost connection or session keeps the draft.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every field reschedules the debounced write.
+  useEffect(() => {
+    if (finishedRef.current || isEmptyReceiptDraft(draftRef.current)) return;
+    const timer = setTimeout(() => {
+      if (typeof window === "undefined") return;
+      writeReceiptDraft(window.localStorage, userId, draftRef.current);
+    }, DRAFT_WRITE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [
+    userId,
+    step,
+    amount,
+    categoryId,
+    title,
+    purchaseDate,
+    paymentChoice,
+    dueOn,
+    notes,
+    imageData,
+    fileSize,
+  ]);
+
+  // The layout unmounts the wizard when the session expires, before the
+  // debounce fires; flush the latest draft on the way out.
+  useEffect(() => {
+    return () => {
+      if (finishedRef.current || isEmptyReceiptDraft(draftRef.current)) return;
+      if (typeof window === "undefined") return;
+      writeReceiptDraft(window.localStorage, userId, draftRef.current);
+    };
+  }, [userId]);
 
   const selectedCategory =
     RECEIPT_CATEGORIES.find((cat) => cat.id === categoryId) ||
@@ -144,6 +264,7 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
 
   const attemptClose = async () => {
     if (!imageData && !amount && !title) {
+      finishDraft();
       onClose();
       return;
     }
@@ -153,7 +274,10 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
       confirmLabel: t("exit"),
       tone: "danger",
     });
-    if (accepted) onClose();
+    if (accepted) {
+      finishDraft();
+      onClose();
+    }
   };
 
   const parsedAmount = Number.parseInt(amount.replace(/\D/g, ""), 10);
@@ -179,7 +303,10 @@ export function ReceiptWizard({ onSubmit, onClose }: ReceiptWizardProps) {
         file: file ?? undefined,
       }),
     );
-    if (done) setComplete(true);
+    if (done) {
+      finishDraft();
+      setComplete(true);
+    }
   };
 
   const dialogSteps = [

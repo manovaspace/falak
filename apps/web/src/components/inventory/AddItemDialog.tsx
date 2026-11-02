@@ -1,0 +1,42 @@
+"use client";
+
+import { apiErrorMessageKey } from "../../lib/errors";
+import { useI18n } from "../../lib/i18n";
+import type { CatalogActions, Store } from "../../lib/store";
+import CatalogEntryDialog from "../CatalogEntryDialog";
+import { useDialog } from "../Dialog";
+
+export function AddItemDialog({
+  store,
+  catalog,
+  onClose,
+}: {
+  store: Store;
+  catalog: CatalogActions;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const { confirm } = useDialog();
+
+  return (
+    <CatalogEntryDialog
+      kind="items"
+      store={store}
+      onClose={onClose}
+      onSave={async (entry) => {
+        try {
+          await catalog.save(entry, true);
+          onClose();
+        } catch (error) {
+          await confirm({
+            title: t("actionFailedTitle"),
+            body: t(apiErrorMessageKey(error)),
+            confirmLabel: t("close"),
+            cancelLabel: "",
+            tone: "warning",
+          });
+        }
+      }}
+    />
+  );
+}

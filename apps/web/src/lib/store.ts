@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrentUser, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
 import { useReceiptActions } from "./data/receipts";
-import { createLocalSeed, LOCAL_SEED_VERSION } from "./local-seed";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
@@ -185,20 +184,25 @@ export interface CatalogActions {
  */
 export type LocalStore = Pick<Store, "users">;
 
-const KEY = `fryto-store-v${LOCAL_SEED_VERSION}`;
-const LEGACY_KEYS = ["fryto-store-v1", "fryto-store-v2"];
+// Accounts are not seeded: the browser list starts empty and only receives the
+// signed-in account (plus any locally added people). Bumping the version drops
+// the stored copy that older builds filled with demo users.
+const LOCAL_STORE_VERSION = 4;
+const KEY = `fryto-store-v${LOCAL_STORE_VERSION}`;
+const LEGACY_KEYS = ["fryto-store-v1", "fryto-store-v2", "fryto-store-v3"];
+
+const EMPTY_LOCAL: LocalStore = { users: [] };
 
 function loadLocal(): LocalStore {
-  const demo = createLocalSeed();
-  if (typeof window === "undefined") return demo;
+  if (typeof window === "undefined") return EMPTY_LOCAL;
   try {
     for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
     const stored = localStorage.getItem(KEY);
-    if (!stored) return demo;
+    if (!stored) return EMPTY_LOCAL;
     const parsed = JSON.parse(stored) as Partial<Store>;
-    return { users: parsed.users ?? demo.users };
+    return { users: parsed.users ?? EMPTY_LOCAL.users };
   } catch {
-    return demo;
+    return EMPTY_LOCAL;
   }
 }
 
@@ -265,20 +269,36 @@ export function useStore() {
   };
 }
 
-export function itemBalance(store: Store, itemId: string, locationId?: string) {
+/** The catalog slice a stock view reads; screens pass only this much. */
+export type StockView = Pick<
+  Store,
+  "items" | "categories" | "locations" | "balances" | "balancesVisible"
+>;
+
+export function itemBalance(
+  store: Pick<Store, "balances">,
+  itemId: string,
+  locationId?: string,
+) {
   if (locationId) return store.balances[balanceKey(itemId, locationId)] || 0;
   return Object.entries(store.balances)
     .filter(([key]) => parseBalanceKey(key).itemId === itemId)
     .reduce((sum, [, value]) => sum + value, 0);
 }
 
-export function isLowStock(store: Store, item: Item) {
+export function isLowStock(
+  store: Pick<Store, "items" | "balances">,
+  item: Item,
+) {
   return (
     item.minStock !== undefined && itemBalance(store, item.id) <= item.minStock
   );
 }
 
-export function isOutOfStock(store: Store, item: Item) {
+export function isOutOfStock(
+  store: Pick<Store, "items" | "balances">,
+  item: Item,
+) {
   return itemBalance(store, item.id) <= 0;
 }
 
@@ -286,14 +306,17 @@ export type StockStatus = "ok" | "low" | "out";
 
 // Out of stock takes precedence over low stock, since an empty item is also
 // at or below its threshold.
-export function stockStatus(store: Store, item: Item): StockStatus {
+export function stockStatus(
+  store: Pick<Store, "items" | "balances">,
+  item: Item,
+): StockStatus {
   if (isOutOfStock(store, item)) return "out";
   if (isLowStock(store, item)) return "low";
   return "ok";
 }
 
 // Items that need attention, grouped so each item appears in one group only.
-export function stockAlerts(store: Store) {
+export function stockAlerts(store: Pick<Store, "items" | "balances">) {
   return {
     out: store.items.filter((item) => stockStatus(store, item) === "out"),
     low: store.items.filter((item) => stockStatus(store, item) === "low"),

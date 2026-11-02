@@ -117,3 +117,23 @@ export function apiErrorKind(error: unknown): ApiErrorKind {
   }
   return "failed";
 }
+
+/** Localized copy for a failed catalog write, chosen by HTTP status family. */
+export type ApiErrorMessageKey =
+  | "actionConflict"
+  | "actionInvalid"
+  | "actionFailedFallback";
+
+const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
+  conflict: "actionConflict",
+  invalid: "actionInvalid",
+  failed: "actionFailedFallback",
+};
+
+/**
+ * i18n key for a failed catalog or inventory write. The API answers in English,
+ * so screens render this key through `t` instead of echoing the server text.
+ */
+export function apiErrorMessageKey(error: unknown): ApiErrorMessageKey {
+  return API_ERROR_MESSAGE_KEYS[apiErrorKind(error)];
+}

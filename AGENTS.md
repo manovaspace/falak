@@ -1,3 +1,23 @@
+---
+read_with:
+  - handbook/docs/clients/fryto/overview.md
+  - handbook/docs/clients/fryto/ports.md
+  - handbook/docs/clients/fryto/prd/ops-people-v1.md
+  - handbook/docs/clients/fryto/products/frynext/overview.md
+  - handbook/docs/clients/fryto/products/fryvoice/brief.md
+  - handbook/docs/clients/fryto/products/fryvoice/overview.md
+  - handbook/docs/clients/fryto/products/ops/overview.md
+  - handbook/docs/clients/fryto/products/ops/workflow-rework-spec.md
+  - handbook/docs/orbit/architecture/contracts.md
+  - handbook/docs/orbit/architecture/go-toolchain.md
+  - handbook/docs/orbit/architecture/library-design.md
+  - handbook/docs/orbit/decisions/002-language-selection.md
+  - handbook/docs/orbit/guides/client-ui-conventions.md
+  - handbook/docs/orbit/guides/locale-data-display.md
+  - handbook/docs/orbit/guides/orbit-design-tokens.md
+  - handbook/docs/orbit/guides/orbit-frontend-setup.md
+---
+
 # fryto-ops
 
 Fryto Ops — restaurant operations app. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
