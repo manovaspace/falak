@@ -88,6 +88,54 @@ func TestLoad_JWKSSucceedsWithReachableEndpoint(t *testing.T) {
 	}
 }
 
+func TestLoad_IdentityDefaultsToInProcess(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IdentityMode != "inproc" || cfg.IdentityURL != "" || cfg.IdentityInternalToken != "" {
+		t.Fatalf("identity config = %+v", cfg)
+	}
+}
+
+func TestLoad_HTTPIdentityRequiresURLAndToken(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("IDENTITY_MODE", "http")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "IDENTITY_URL and IDENTITY_INTERNAL_TOKEN") {
+		t.Fatalf("error = %v, want a missing identity endpoint error", err)
+	}
+
+	t.Setenv("IDENTITY_URL", "http://identity:16000/")
+	t.Setenv("IDENTITY_INTERNAL_TOKEN", "test-internal-value")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IdentityMode != "http" || cfg.IdentityURL != "http://identity:16000" || cfg.IdentityInternalToken != "test-internal-value" {
+		t.Fatalf("identity config = %+v", cfg)
+	}
+}
+
+func TestLoadWithoutObjectStorage_DoesNotRequireS3(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	for _, name := range []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"} {
+		t.Setenv(name, "")
+	}
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load must still require the object-storage settings")
+	}
+	if _, err := LoadWithoutObjectStorage(); err != nil {
+		t.Fatalf("LoadWithoutObjectStorage failed: %v", err)
+	}
+}
+
 func TestLoad_JWKSFailsInProduction(t *testing.T) {
 	setRequiredEnvs(t)
 	t.Setenv("DEPLOYMENT_ENVIRONMENT", "production")

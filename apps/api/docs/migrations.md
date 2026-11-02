@@ -46,6 +46,48 @@ rollback therefore needs the Down section. A later step adds the receipts
 service and then removes any `public` compatibility path, at which point the
 contract migration is written separately.
 
+## 00017 identity schema (expand step)
+
+`00017_identity_schema.sql` creates schema `identity` and moves only the tables
+that the identity module alone owns:
+
+| Table | Owner evidence |
+| --- | --- |
+| `fryto_access_subjects` | only `internal/modules/identity` and its queries name it |
+| `fryto_user_roles` | only `internal/modules/identity` and `cmd/assign-role` name it |
+
+Other modules' tests inserted fixture rows into these tables; that ended when
+the display-name and role ports replaced direct joins. The identity store and
+`cmd/assign-role` now write `identity.<table>`, and sqlc queries are
+schema-qualified, so `search_path` is not a dependency. The test helper adds
+`identity` to its connection `search_path` for fixtures only.
+
+`internal/platform/migrations/identity_schema_integration_test.go` builds a
+database at revision 16 with a named account and a role assignment, applies the
+move, reads both rows through the store, runs the Up section twice, runs Down
+and checks the rows are back in `public`.
+
+### Named rollback: `identity-schema-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file identity-before-00017.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. That binary resolves the tables in `public` again.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" identity-before-00017.dump`.
+
+`migrate down` only moves the two tables and drops the now-empty `identity`
+schema. The dump is the recovery point if anything else goes wrong.
+
+### Identity service environment
+
+The identity service (`cmd/identity`) reads `DATABASE_URL`, `PORT`,
+`ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`,
+`COOKIE_SECURE`, `DEPLOYMENT_ENVIRONMENT` and `IDENTITY_INTERNAL_TOKEN`. It does
+not read the S3 settings. A receipts process in split mode additionally reads
+`IDENTITY_MODE=http`, `IDENTITY_URL` and the same `IDENTITY_INTERNAL_TOKEN`.
+`cmd/all` ignores `IDENTITY_MODE` and always uses the in-process strategy. The
+token value lives only in the environment; no value is committed.
+
 ## Earlier migrations
 
 Revisions 00001 to 00015 are unchanged. New schema changes add a file; they

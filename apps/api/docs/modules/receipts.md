@@ -7,8 +7,10 @@ than relying on `search_path`. It depends on the platform database pool,
 object-store port, and identity middleware through route composition. It never
 queries or updates inventory tables and never reads identity tables: uploader
 and recorder display names come through the receipts `Identity` port, whose
-in-process strategy is `identity.NewClient` and whose HTTP strategy is the next
-delivery. It can run as `cmd/receipts` beside `cmd/all` without code changes.
+in-process strategy is `identity.NewClient` and whose HTTP strategy is
+`identity.HTTPClient`. It can run as `cmd/receipts` beside `cmd/all` without code
+changes; with `IDENTITY_MODE=http` it reads roles and display names from
+`cmd/identity`.
 
 ## Money and purchase time
 

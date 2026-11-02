@@ -122,9 +122,10 @@ func OpenPostgres(t testing.TB) *sql.DB {
 	}
 	parsedURL.Path = "/" + isolatedName
 	query := parsedURL.Query()
-	// Receipts tables live in the receipts schema. Tests may still use
-	// unqualified names for their fixtures; production code always qualifies.
-	query.Set("search_path", "public,receipts")
+	// Receipts tables live in the receipts schema and identity tables in the
+	// identity schema. Tests may still use unqualified names for their
+	// fixtures; production code always qualifies.
+	query.Set("search_path", "public,receipts,identity")
 	parsedURL.RawQuery = query.Encode()
 	// The default table is per database now; clear any name a previous test set.
 	goose.SetTableName("goose_db_version")

@@ -20,8 +20,21 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbit "github.com/manovaspace/orbit-observability"
 )
+
+// moduleIdentity is the union of the identity client methods the inventory and
+// receipts modules and the authenticator need. The in-process and HTTP
+// strategies both implement it, so wiring chooses the strategy and not the
+// call sites.
+type moduleIdentity interface {
+	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
+	DisplayName(ctx context.Context, subject string) (string, error)
+	DisplayNames(ctx context.Context, subjects []string) (map[string]string, error)
+	SetDisplayName(ctx context.Context, subject, name string) error
+	SubjectsMatching(ctx context.Context, pattern string) ([]string, error)
+}
 
 // Run starts one process shape. Every entrypoint under cmd/ calls this function
 // with its mode and contains no wiring of its own.
@@ -29,9 +42,16 @@ func Run(mode Mode) error {
 	if !mode.Valid() {
 		return fmt.Errorf("unknown process mode %q", mode)
 	}
-	cfg, err := config.Load()
+	loadConfig := config.Load
+	if mode == ModeIdentity {
+		loadConfig = config.LoadWithoutObjectStorage
+	}
+	cfg, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("invalid service configuration: %w", err)
+	}
+	if mode == ModeIdentity && cfg.IdentityInternalToken == "" {
+		return errors.New("IDENTITY_INTERNAL_TOKEN is required by the identity service")
 	}
 	version := versioning.GetCurrentIdentity()
 	telemetryConfig := orbit.ConfigFromEnv("fryto-ops-api", version.Version)
@@ -73,40 +93,57 @@ func Run(mode Mode) error {
 	if err := migrations.EnsureCurrent(db); err != nil {
 		return errors.New("database schema is not current; run migrations")
 	}
-	objectStore, err := storage.NewS3Store(ctx, storage.S3Config{
-		Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, Bucket: cfg.S3Bucket,
-		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
-	})
-	if err != nil {
-		return errors.New("object storage initialization failed")
+	// The identity service serves no receipt files and is started without the
+	// object-storage settings every other mode requires.
+	var objectStore storage.ObjectStore
+	if mode != ModeIdentity {
+		objectStore, err = storage.NewS3Store(ctx, storage.S3Config{
+			Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, Bucket: cfg.S3Bucket,
+			AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
+		})
+		if err != nil {
+			return errors.New("object storage initialization failed")
+		}
 	}
 
 	evaluator, err := identity.NewEvaluator()
 	if err != nil {
 		return errors.New("authorization evaluator initialization failed")
 	}
-	accessStore := identity.NewPostgresAccessStore(db)
-	identityClient := identity.NewClient(accessStore)
+	// A module that runs beside identity resolves roles and names through the
+	// in-process strategy. A receipts process configured for the split shape
+	// resolves them through the identity service's internal HTTP API instead.
+	var accessStore identity.AccessStore
+	if mode != ModeReceipts || cfg.IdentityMode != "http" {
+		accessStore = identity.NewPostgresAccessStore(db)
+	}
+	var identityModule moduleIdentity
+	if mode == ModeReceipts && cfg.IdentityMode == "http" {
+		identityModule = identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
+	} else {
+		identityModule = identity.NewClient(accessStore)
+	}
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{
 			Store: accessStore,
-			Roles: identityClient,
+			Roles: identityModule,
 		},
 		Evaluator: evaluator,
 	}
 	dependencies := httpapi.RouteDependencies{
-		Database:       db,
-		ReceiptStore:   receipts.NewPostgresStore(db, identityClient),
-		AccessStore:    accessStore,
-		InventoryStore: inventory.NewPostgresStore(db, identityClient),
-		ObjectStore:    objectStore,
-		ReceiptMax:     cfg.ReceiptMaxBytes,
-		AuthGateway:    cfg.AuthGatewayURL,
-		HTTPClient:     &http.Client{Timeout: 8 * time.Second},
-		CookieSecure:   cfg.CookieSecure,
-		Authenticator:  authenticator,
-		Version:        version,
+		Database:              db,
+		ReceiptStore:          receipts.NewPostgresStore(db, identityModule),
+		AccessStore:           accessStore,
+		InventoryStore:        inventory.NewPostgresStore(db, identityModule),
+		ObjectStore:           objectStore,
+		ReceiptMax:            cfg.ReceiptMaxBytes,
+		AuthGateway:           cfg.AuthGatewayURL,
+		HTTPClient:            &http.Client{Timeout: 8 * time.Second},
+		CookieSecure:          cfg.CookieSecure,
+		Authenticator:         authenticator,
+		IdentityInternalToken: cfg.IdentityInternalToken,
+		Version:               version,
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:        ctx,

@@ -40,6 +40,18 @@ linters:
               desc: use the inventory Store port instead of database/sql outside the store
             - pkg: github.com/jackc/pgx
               desc: use the inventory Store port instead of a driver outside the store
+        # Identity is the lower layer: it never depends on a product module.
+        identity-boundary:
+          files:
+            - "**/internal/modules/identity/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+              desc: identity must not depend on the inventory module
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+              desc: identity must not depend on the receipts module
+            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+              desc: identity must not depend on the itemlogos module
         # Receipts stay independent of inventory and its logo assets.
         receipts-boundary:
           files:

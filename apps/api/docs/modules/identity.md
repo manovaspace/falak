@@ -14,20 +14,52 @@ access control.
 - The API proxies auth gateway operations and moves refresh tokens into an
   HttpOnly, SameSite cookie. Access tokens stay in browser memory.
 - Fryto stores only Orbit subject IDs in its access registry and role
-  assignments in `fryto_user_roles`; it does not copy Orbit credentials or
-  profile records.
+  assignments in `identity.fryto_user_roles`; it does not copy Orbit credentials
+  or profile records. Since `00017` both identity tables live in schema
+  `identity` and every query qualifies `identity.<table>`.
 - A database-backed repository resolves assignments on every protected request.
-- `/auth/session` records each verified subject in `fryto_access_subjects`,
-  including users who have not been assigned a Fryto role. Admins can find
-  pending accounts in Settings and assign their role there.
+- `/auth/session` records each verified subject in
+  `identity.fryto_access_subjects`, including users who have not been assigned a
+  Fryto role. Admins can find pending accounts in Settings and assign their role
+  there.
 - `permissions.go` is Fryto's role-to-permission policy. The immutable evaluator
   comes from Orbit Auth's framework-neutral `authorization` package.
 - `client.go` is the in-process identity client other modules use for display
-  names, role reads and movement-name search. `http_client.go` is the HTTP
-  strategy stub: it returns `ErrNotImplemented` until the identity service
-  exposes its internal HTTP surface, which is a later delivery. Consumers
-  declare only the narrow methods they call, so splitting identity out needs no
-  consumer code change.
+  names, role reads, display-name writes and movement-name search.
+  `http_client.go` is the HTTP strategy: it calls the identity service's
+  internal API with a shared bearer token, retries idempotent reads and maps
+  statuses onto shared sentinel errors. Consumers declare only the narrow
+  methods they call, so `cmd/all` and the split services use the same call
+  sites. `IDENTITY_MODE` selects the strategy; `cmd/all` stays in-process.
+
+## Internal API and the identity service
+
+`cmd/identity` runs the module, its existing public routes and an internal API
+under `/internal/identity/v1`. The public paths and JSON are unchanged. The
+internal routes are:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/internal/identity/v1/roles?subject=` | Fryto roles for one subject |
+| `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
+| `POST` | `/internal/identity/v1/display-names` | Names for `{"subjects":[...]}` |
+| `GET` | `/internal/identity/v1/subjects?pattern=` | Escaped ILIKE search over display names |
+| `PUT` | `/internal/identity/v1/display-name?subject=` | Upsert a display name |
+
+Every route requires `Authorization: Bearer $IDENTITY_INTERNAL_TOKEN`; a missing
+or wrong token is `401`. An unknown route is the standard `404` envelope, and
+invalid input is `400`. The group is registered only by `cmd/identity`, never
+by `cmd/all`, and it is not in OpenAPI. The HTTP strategy maps `401`/`403` to
+`ErrUnauthorized`, `404` to `ErrNotFound`, other `4xx` to `ErrRejected` and
+`5xx`/transport failures to `ErrUnavailable`. Only idempotent reads retry.
+
+Each process verifies Orbit access tokens itself through the shared
+`orbit-auth/token` verifier; role resolution goes through the client port, so a
+receipts process in split mode asks the identity service instead of reading its
+tables.
+
+Deployment shape, the environment contract and the
+`identity-schema-rollback` are in [migrations.md](../migrations.md).
 
 ## Roles
 
