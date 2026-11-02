@@ -270,7 +270,8 @@ export function PageTitle({
   );
 }
 
-export function Badge({
+// The kit Badge only has solid variants; Fryto status pills use soft success/warning tones.
+export function ToneBadge({
   children,
   tone = "neutral",
 }: {
@@ -280,7 +281,8 @@ export function Badge({
   return <span className={`badge badge--${tone}`}>{children}</span>;
 }
 
-export function EmptyState({
+// The kit EmptyState has no cloche mascot; this keeps the Fryto empty state.
+export function ClocheEmptyState({
   title,
   description,
   action,

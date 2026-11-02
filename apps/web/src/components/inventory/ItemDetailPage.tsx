@@ -14,7 +14,7 @@ import {
 } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
-import { EmptyState, IconButton, PageTitle } from "../ui";
+import { ClocheEmptyState, IconButton, PageTitle } from "../ui";
 import { ItemMovementRow } from "./ItemMovementRow";
 import { StockStatusBadge } from "./StockStatusBadge";
 
@@ -141,7 +141,7 @@ export function ItemDetailPage({
             ))}
           </div>
         ) : (
-          <EmptyState title={t("noActivity")} />
+          <ClocheEmptyState title={t("noActivity")} />
         )}
       </section>
     </div>

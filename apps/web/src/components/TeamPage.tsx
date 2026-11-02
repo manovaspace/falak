@@ -9,7 +9,7 @@ import type { Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
-import { Badge, EmptyState, IconButton } from "./ui";
+import { ClocheEmptyState, IconButton, ToneBadge } from "./ui";
 
 const RECENT_CHANGES_LIMIT = 5;
 
@@ -62,7 +62,7 @@ export function UserDetailPanel({
           <span className="text-xs font-semibold text-foreground">
             {t("role")}
           </span>
-          <Badge>{t(target.role)}</Badge>
+          <ToneBadge>{t(target.role)}</ToneBadge>
         </div>
         <div className="flex flex-col gap-1 w-full min-w-0">
           <span className="text-xs font-semibold text-foreground">
@@ -76,9 +76,9 @@ export function UserDetailPanel({
           <span className="text-xs font-semibold text-foreground">
             {t("status")}
           </span>
-          <Badge tone={target.active ? "success" : "neutral"}>
+          <ToneBadge tone={target.active ? "success" : "neutral"}>
             {target.active ? t("active") : t("inactive")}
-          </Badge>
+          </ToneBadge>
         </div>
         <p className="settings-note">{t("teamAccessInSettings")}</p>
         <Button
@@ -109,7 +109,7 @@ export function UserDetailPanel({
               />
             ))
           ) : (
-            <EmptyState title={t("noUserChanges")} />
+            <ClocheEmptyState title={t("noUserChanges")} />
           )}
         </div>
       </section>
@@ -163,9 +163,9 @@ export default function TeamPage({
                     {t(entry.role)} · {formatPhone(entry.phone, locale)}
                   </small>
                 </span>
-                <Badge tone={entry.active ? "success" : "neutral"}>
+                <ToneBadge tone={entry.active ? "success" : "neutral"}>
                   {entry.active ? t("active") : "—"}
-                </Badge>
+                </ToneBadge>
                 <Icon name="chevron" />
               </button>
             ))}

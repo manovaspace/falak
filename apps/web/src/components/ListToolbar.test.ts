@@ -9,7 +9,7 @@ describe("ListToolbar sort sheet", () => {
     "utf-8",
   );
   const sortStart = content.indexOf('role="radiogroup"');
-  const sortEnd = content.indexOf("</Sheet>", sortStart);
+  const sortEnd = content.indexOf("</ResponsiveSheet>", sortStart);
   const sortList =
     sortStart >= 0 && sortEnd > sortStart
       ? content.slice(sortStart, sortEnd)

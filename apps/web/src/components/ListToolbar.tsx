@@ -11,7 +11,7 @@ import {
 import { useI18n } from "../lib/i18n";
 import { nextOptionIndex } from "../lib/list/next-option-index";
 import Icon from "./Icon";
-import Sheet from "./Sheet";
+import ResponsiveSheet from "./Sheet";
 
 export type SortOption<T extends string = string> = {
   value: T;
@@ -179,7 +179,7 @@ export default function ListToolbar<T extends string>({
       )}
 
       {sort && (
-        <Sheet
+        <ResponsiveSheet
           variant="bottom"
           title={t("sortBy")}
           open={sortOpen}
@@ -219,11 +219,11 @@ export default function ListToolbar<T extends string>({
               );
             })}
           </div>
-        </Sheet>
+        </ResponsiveSheet>
       )}
 
       {filter && (
-        <Sheet
+        <ResponsiveSheet
           variant="full"
           title={t("filters")}
           open={sheet === "filter"}
@@ -247,7 +247,7 @@ export default function ListToolbar<T extends string>({
           }
         >
           <div className="flex flex-col gap-6">{filter.children}</div>
-        </Sheet>
+        </ResponsiveSheet>
       )}
     </div>
   );

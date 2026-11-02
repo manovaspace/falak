@@ -5,7 +5,7 @@ import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import type { Store, Transaction } from "../lib/store";
 import Icon from "./Icon";
-import { Badge, IconButton, PageTitle } from "./ui";
+import { IconButton, PageTitle, ToneBadge } from "./ui";
 import { ItemAvatar } from "./wizards";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -114,7 +114,9 @@ export function TransactionPage({
             <dd>{formatNumber(transaction.lines.length, locale)}</dd>
           </div>
         </dl>
-        {transaction.flagged && <Badge tone="warning">{t("flagged")}</Badge>}
+        {transaction.flagged && (
+          <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+        )}
       </section>
       <div className="transaction-lines">
         {transaction.lines.map((line, index) => {

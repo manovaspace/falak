@@ -20,7 +20,7 @@ import { IconButton } from "./ui";
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-type SheetProps = {
+type ResponsiveSheetProps = {
   title: string;
   subtitle?: string;
   onClose: () => void;
@@ -40,9 +40,10 @@ type SheetProps = {
   open?: boolean;
 };
 
+// The kit exports the Radix Sheet root only; this composes the app panel and its variants.
 // Radix handles focus, Escape and outside clicks, and reports them through
 // onOpenChange. Callers that mount this only while open skip the exit animation.
-export default function Sheet({
+export default function ResponsiveSheet({
   title,
   subtitle,
   onClose,
@@ -50,7 +51,7 @@ export default function Sheet({
   footer,
   variant = "modal",
   open = true,
-}: SheetProps) {
+}: ResponsiveSheetProps) {
   const { t } = useI18n();
   // Callers open and close this component through `open`, with no Radix trigger
   // for Radix to restore focus to, so remember the element that had focus.

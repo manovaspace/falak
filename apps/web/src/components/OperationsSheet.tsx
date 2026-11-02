@@ -4,7 +4,7 @@ import { useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
 import type { OperationAction } from "../lib/store";
 import Icon from "./Icon";
-import Sheet from "./Sheet";
+import ResponsiveSheet from "./Sheet";
 
 type OperationsSheetProps = {
   actions: OperationAction[];
@@ -52,7 +52,7 @@ export default function OperationsSheet({
   };
 
   return (
-    <Sheet
+    <ResponsiveSheet
       title={t("quickOperations")}
       subtitle={t("chooseOperation")}
       onClose={onClose}
@@ -74,6 +74,6 @@ export default function OperationsSheet({
           </>
         )}
       </div>
-    </Sheet>
+    </ResponsiveSheet>
   );
 }
