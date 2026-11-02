@@ -3,3 +3,18 @@
 //   sqlc v1.31.1
 
 package sqlcgen
+
+import (
+	"database/sql"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type EntitlementsOrgModule struct {
+	OrgID      uuid.UUID
+	Module     string
+	Enabled    bool
+	ValidUntil sql.NullTime
+	UpdatedAt  time.Time
+}

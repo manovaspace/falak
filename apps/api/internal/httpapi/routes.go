@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
@@ -29,11 +30,15 @@ type RouteDependencies struct {
 	AccessStore    identity.AccessStore
 	InventoryStore inventory.Store
 	ObjectStore    storage.ObjectStore
-	ReceiptMax     int64
-	AuthGateway    string
-	HTTPClient     *http.Client
-	CookieSecure   bool
-	Authenticator  identity.Authenticator
+	// Entitlements answers the module check that runs before every inventory
+	// and receipts permission check. nil is permissive and exists for route
+	// contract tests that do not exercise the module switch.
+	Entitlements  entitlements.Entitlements
+	ReceiptMax    int64
+	AuthGateway   string
+	HTTPClient    *http.Client
+	CookieSecure  bool
+	Authenticator identity.Authenticator
 	// IdentityInternalToken authenticates the service-to-service identity API.
 	// It is set only by the identity entrypoint; the all-in-one process never
 	// registers that group.
@@ -82,6 +87,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
+		Modules: moduleLister(dependencies.Entitlements),
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{
@@ -117,14 +123,24 @@ func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
 }
 
 // RegisterInventory mounts the inventory module on the app it already groups
-// under /api/v1.
+// under /api/v1. The module guard is registered first so a disabled inventory
+// answers module_not_enabled before any permission check.
 func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(inventoryRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleInventory),
+	)
 	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
 }
 
 // RegisterReceipts mounts the receipts module. It is the only module the
-// receipts split entrypoint registers.
+// receipts split entrypoint registers. Finance is today's entitlement name for
+// receipts (ADR-045 D8).
 func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(receiptsRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
+	)
 	v1 := app.Group("/api/v1")
 	receipts.Handler{
 		Store: dependencies.ReceiptStore, Storage: dependencies.ObjectStore,
@@ -148,4 +164,34 @@ type itemLogoOwners struct{ store inventory.Store }
 
 func (o itemLogoOwners) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID, bool, error) {
 	return o.store.ItemLogoOrg(ctx, slug)
+}
+
+// inventoryRoutePrefixes are the paths the inventory handler registers. Fiber
+// middleware matches path prefixes, so one declaration covers the nested item
+// threshold and movement routes without coupling this file to their shapes.
+var inventoryRoutePrefixes = []string{
+	"/api/v1/categories",
+	"/api/v1/locations",
+	"/api/v1/items",
+	"/api/v1/item-location-settings",
+	"/api/v1/balances",
+	"/api/v1/movements",
+	"/api/v1/dashboard-summary",
+	"/api/v1/reasons",
+}
+
+// receiptsRoutePrefixes are the paths the receipts handler registers.
+var receiptsRoutePrefixes = []string{
+	"/api/v1/receipt-categories",
+	"/api/v1/receipts",
+}
+
+// moduleLister adapts the entitlement port to the identity session response.
+func moduleLister(ent entitlements.Entitlements) identity.ModuleLister {
+	if ent == nil {
+		return nil
+	}
+	return func(ctx context.Context, orgID uuid.UUID) ([]string, error) {
+		return entitlements.EnabledNames(ctx, ent, orgID)
+	}
 }
