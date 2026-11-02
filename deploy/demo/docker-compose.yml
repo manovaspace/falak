@@ -27,7 +27,9 @@
 #   172.18.0.1 is host-local and only the shared bridge can reach it.
 #   PostgreSQL lives only on the external `manova-db` bridge
 #   (manova-postgres:5432); its host port is loopback-only, so migrate and api
-#   join that network next to the project network.
+#   join that network next to the project network. Receipt objects live in
+#   Garage on the external `manova-prod` bridge (`garage:3900`); that host port
+#   is loopback-only too, so only api joins `manova-prod`.
 #
 # Base images are pinned by tag. Pin the digest here when the demo is applied:
 #   docker image inspect <image> --format '{{index .RepoDigests 0}}'
@@ -35,9 +37,10 @@
 # Dockerfiles. The Go binaries are static (CGO_ENABLED=0); they run on plain
 # alpine, whose busybox `wget` provides the health check without adding curl.
 # The demo's Postgres, Orbit Auth and S3 endpoints are internal plain-HTTP
-# addresses (manova-db, host.docker.internal or the demo network), so alpine's
-# missing CA bundle does not matter here. If the demo ever needs HTTPS, mount
-# the host bundle read-only at /etc/ssl/certs/ca-certificates.crt.
+# addresses (manova-db, manova-prod, host.docker.internal or the demo network),
+# so alpine's missing CA bundle does not matter here. If the demo ever needs
+# HTTPS, mount the host bundle read-only at
+# /etc/ssl/certs/ca-certificates.crt.
 
 name: fryto-ops-demo
 
@@ -95,10 +98,12 @@ services:
       - /srv/demo/fryto-ops/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
-    # Overrides the anchor's `networks`; Postgres is only on manova-db.
+    # Overrides the anchor's `networks`. Postgres is only on manova-db;
+    # `manova-prod` carries Garage (S3) for receipt objects, api only.
     networks:
       - demo
       - manova-db
+      - manova-prod
     healthcheck:
       # busybox wget ships in alpine; no extra binary or package install.
       test:
@@ -148,3 +153,11 @@ networks:
   manova-db:
     external: true
     name: manova-db
+  # Created by the manova-prod stack. Garage (manova-prod-garage-1, DNS alias
+  # `garage`) serves the S3 API on container port 3900 and publishes it on a
+  # loopback-only host port (127.0.0.1:11130), so host.docker.internal cannot
+  # reach it; api joins this network and uses http://garage:3900 instead.
+  # Attached to api only: migrate and web need no object storage.
+  manova-prod:
+    external: true
+    name: manova-prod
