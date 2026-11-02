@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27.3-alpine AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN GOWORK=off go mod download
@@ -8,7 +8,7 @@ RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server 
  && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/seed ./cmd/seed \
  && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/assign-role ./cmd/assign-role
 
-FROM alpine:3.22
+FROM alpine:3.24
 RUN apk add --no-cache ca-certificates curl tzdata \
  && addgroup -S -g 10001 fryto \
  && adduser -S -D -H -u 10001 -G fryto fryto

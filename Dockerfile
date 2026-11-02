@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # Build context: clients/fryto/ops (Bun monorepo). Host port 16001.
 
-FROM node:24-alpine AS builder
-COPY --from=oven/bun:1.4.0-alpine /usr/local/bin/bun /usr/local/bin/bun
+FROM node:26.13.0-alpine AS builder
+COPY --from=oven/bun:1.4.4-alpine /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 ARG API_INTERNAL_URL=http://api:16000
 ENV API_INTERNAL_URL=${API_INTERNAL_URL}
@@ -17,7 +17,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_STANDALONE=1
 RUN bun install --frozen-lockfile && bun run build
 
-FROM node:24-alpine AS runner
+FROM node:26.13.0-alpine AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
