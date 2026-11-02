@@ -147,3 +147,55 @@ func TestLoad_JWKSFailsInProduction(t *testing.T) {
 		t.Fatal("expected Load() to fail in production when JWKS is unreachable")
 	}
 }
+
+func TestLoad_TenancyDefaultsToFrytoFallback(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_ORG_ID", "")
+	t.Setenv("TENANCY_FALLBACK", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DefaultOrgID != DefaultOrganizationID {
+		t.Fatalf("DefaultOrgID = %s, want %s", cfg.DefaultOrgID, DefaultOrganizationID)
+	}
+	if !cfg.TenancyFallback {
+		t.Fatal("TenancyFallback = false, want the release default on")
+	}
+}
+
+func TestLoad_TenancyOverrides(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	orgID := "2c8c9e44-5d42-4e38-9c8f-4f7b6efc8a01"
+	t.Setenv("DEFAULT_ORG_ID", orgID)
+	t.Setenv("TENANCY_FALLBACK", "off")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DefaultOrgID.String() != orgID {
+		t.Fatalf("DefaultOrgID = %s, want %s", cfg.DefaultOrgID, orgID)
+	}
+	if cfg.TenancyFallback {
+		t.Fatal("TenancyFallback = true, want false")
+	}
+}
+
+func TestLoad_TenancyRejectsInvalidValues(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_ORG_ID", "not-a-uuid")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DEFAULT_ORG_ID must be a UUID") {
+		t.Fatalf("error = %v, want a DEFAULT_ORG_ID validation error", err)
+	}
+
+	t.Setenv("DEFAULT_ORG_ID", "")
+	t.Setenv("TENANCY_FALLBACK", "sometimes")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TENANCY_FALLBACK must be on or off") {
+		t.Fatalf("error = %v, want a TENANCY_FALLBACK validation error", err)
+	}
+}

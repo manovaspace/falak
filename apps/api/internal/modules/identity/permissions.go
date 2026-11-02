@@ -40,8 +40,9 @@ const (
 	PermissionReceiptsPaymentsRecord = PermReceiptsPaymentsRecord
 )
 
+//nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
 func NewEvaluator() (*authorization.Evaluator, error) {
-	return authorization.NewEvaluator(authorization.Policy{
+	return authorization.NewEvaluator(authorization.Policy{ //nolint:staticcheck // scoped Authorizer migration is a later task.
 		RoleSystemAdmin: {
 			PermInventoryCatalogManage,
 			PermInventoryCatalogRead,

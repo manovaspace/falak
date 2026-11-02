@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	orbit "github.com/manovaspace/orbit-observability"
@@ -168,7 +169,7 @@ func (s *PostgresStore) Receipt(ctx context.Context, id string) (Receipt, *strin
 func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) error {
 	// The receipt and its optional first payment commit together. A create-time
 	// payment has no idempotency key: NULL is the absence of one, not a value.
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
@@ -209,7 +210,7 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	// Lock the receipt so a payment cannot land between the paid sum and the
 	// update. The lock also confirms the row still exists after the handler's
 	// read.
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
@@ -289,7 +290,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		}
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Payment{}, err
 	}

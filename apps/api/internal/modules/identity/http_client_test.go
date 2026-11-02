@@ -11,9 +11,18 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 const clientTestToken = "test-internal-value"
+
+var clientTestOrg = uuid.MustParse("6f1c2f60-34d7-4a4e-9b3d-5c4a3f2b1d10")
+
+func clientOrgContext() context.Context {
+	return tenancy.WithOrg(context.Background(), clientTestOrg)
+}
 
 func TestHTTPClientReadsAndWrites(t *testing.T) {
 	var seenMu sync.Mutex
@@ -24,6 +33,9 @@ func TestHTTPClientReadsAndWrites(t *testing.T) {
 		seenMu.Unlock()
 		if got := r.Header.Get("Authorization"); got != "Bearer "+clientTestToken {
 			t.Errorf("Authorization = %q", got)
+		}
+		if got := r.Header.Get(OrgIDHeader); got != clientTestOrg.String() {
+			t.Errorf("%s = %q, want %q", OrgIDHeader, got, clientTestOrg)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -53,7 +65,7 @@ func TestHTTPClientReadsAndWrites(t *testing.T) {
 	}))
 	defer server.Close()
 	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
-	ctx := context.Background()
+	ctx := clientOrgContext()
 
 	roles, err := client.Roles(ctx, "orbit-1")
 	if err != nil {
@@ -120,7 +132,7 @@ func TestHTTPClientMapsStatusesToSentinels(t *testing.T) {
 			defer server.Close()
 			client := NewHTTPClient(server.URL, clientTestToken, server.Client())
 			client.Retries = 0
-			_, err := client.Roles(context.Background(), "orbit-1")
+			_, err := client.Roles(clientOrgContext(), "orbit-1")
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
@@ -141,7 +153,7 @@ func TestHTTPClientRetriesIdempotentReads(t *testing.T) {
 	defer server.Close()
 	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
 	client.RetryDelay = time.Millisecond
-	roles, err := client.Roles(context.Background(), "orbit-1")
+	roles, err := client.Roles(clientOrgContext(), "orbit-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +174,7 @@ func TestHTTPClientBoundsRetries(t *testing.T) {
 	defer server.Close()
 	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
 	client.RetryDelay = time.Millisecond
-	if _, err := client.Roles(context.Background(), "orbit-1"); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.Roles(clientOrgContext(), "orbit-1"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want ErrUnavailable", err)
 	}
 	if got := atomic.LoadInt32(&attempts); got != 3 {
@@ -179,11 +191,23 @@ func TestHTTPClientDoesNotRetryWrites(t *testing.T) {
 	defer server.Close()
 	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
 	client.RetryDelay = time.Millisecond
-	if err := client.SetDisplayName(context.Background(), "orbit-1", "Sara"); !errors.Is(err, ErrUnavailable) {
+	if err := client.SetDisplayName(clientOrgContext(), "orbit-1", "Sara"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want ErrUnavailable", err)
 	}
 	if got := atomic.LoadInt32(&attempts); got != 1 {
 		t.Fatalf("attempts = %d, want 1", got)
+	}
+}
+
+func TestHTTPClientRequiresOrganization(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("request sent without an organization")
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+	if _, err := client.Roles(context.Background(), "orbit-1"); !errors.Is(err, tenancy.ErrOrgRequired) {
+		t.Fatalf("error = %v, want ErrOrgRequired", err)
 	}
 }
 
@@ -194,7 +218,7 @@ func TestHTTPClientHonoursContextCancellation(t *testing.T) {
 	}))
 	defer server.Close()
 	client := NewHTTPClient(server.URL, clientTestToken, server.Client())
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(clientOrgContext())
 	cancel()
 	if _, err := client.Roles(ctx, "orbit-1"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want ErrUnavailable", err)

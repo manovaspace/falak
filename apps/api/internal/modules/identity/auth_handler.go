@@ -77,7 +77,7 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(500, "unable to load Fryto account")
 	}
-	permissions := h.Authenticator.Evaluator.Permissions(principal.Roles)
+	permissions := h.Authenticator.Evaluator.Permissions(principal.Roles) //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator; the scoped Authorizer migration is a later task.
 	permissionStrings := make([]string, len(permissions))
 	for i, permission := range permissions {
 		permissionStrings[i] = string(permission)
@@ -118,7 +118,7 @@ func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 	canManageAdmins := false
 	principal := PrincipalFromCtx(c)
 	if r.Evaluator != nil {
-		canManageAdmins = r.Evaluator.Allows(principal.Roles, PermUsersAdminsManage)
+		canManageAdmins = r.Evaluator.Allows(principal.Roles, PermUsersAdminsManage) //nolint:staticcheck // scoped Authorizer migration is a later task.
 	} else {
 		canManageAdmins = HasPermission(c, PermUsersAdminsManage)
 	}
@@ -299,7 +299,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	canManageAdmins := false
 	principal := PrincipalFromCtx(c)
 	if r.Evaluator != nil {
-		canManageAdmins = r.Evaluator.Allows(principal.Roles, PermUsersAdminsManage)
+		canManageAdmins = r.Evaluator.Allows(principal.Roles, PermUsersAdminsManage) //nolint:staticcheck // scoped Authorizer migration is a later task.
 	} else {
 		canManageAdmins = HasPermission(c, PermUsersAdminsManage)
 	}

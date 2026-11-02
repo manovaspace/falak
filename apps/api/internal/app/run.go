@@ -139,7 +139,9 @@ func Run(mode Mode) error {
 			Store: accessStore,
 			Roles: identityModule,
 		},
-		Evaluator: evaluator,
+		Evaluator:       evaluator,
+		FallbackOrg:     cfg.DefaultOrgID,
+		RequireOrgClaim: !cfg.TenancyFallback,
 	}
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,

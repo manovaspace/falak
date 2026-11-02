@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 )
 
@@ -198,7 +199,7 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 		operatorName = name
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
@@ -131,7 +132,7 @@ func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query Assignm
 // ReplaceAssignment replaces the role set on one subject under the module's
 // advisory lock. The last-admin guard runs inside the same transaction.
 func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input ReplaceAssignmentInput) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}

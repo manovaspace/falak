@@ -14,6 +14,7 @@ import (
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )
@@ -148,6 +149,9 @@ func (c *HTTPClient) SubjectsMatching(ctx context.Context, pattern string) ([]st
 // do sends one request and retries idempotent reads on transport failures and
 // retryable statuses. The context cancels both the request and the backoff.
 func (c *HTTPClient) do(ctx context.Context, method, path string, query url.Values, body, out any, retry bool) error {
+	if _, ok := tenancy.OrgFrom(ctx); !ok {
+		return tenancy.ErrOrgRequired
+	}
 	var payload []byte
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -192,6 +196,9 @@ func (c *HTTPClient) attempt(ctx context.Context, method, path string, query url
 	}
 	request.Header.Set("Authorization", "Bearer "+c.Token)
 	request.Header.Set("Accept", "application/json")
+	if orgID, ok := tenancy.OrgFrom(ctx); ok {
+		request.Header.Set(OrgIDHeader, orgID.String())
+	}
 	if payload != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

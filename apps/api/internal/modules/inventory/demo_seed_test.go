@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 var demoTestToday = time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC)
@@ -167,7 +169,7 @@ func TestDemoPlanIsDeterministic(t *testing.T) {
 
 func TestDemoSeedIsIdempotent(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := context.Background()
+	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
