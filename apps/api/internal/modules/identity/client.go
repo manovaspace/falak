@@ -11,7 +11,7 @@ import (
 // so moving identity into its own service only replaces the adapter.
 type Client struct {
 	Store      AccessStore
-	Authorizer Checker
+	Authorizer authorization.Authorizer
 }
 
 // NewClient returns the in-process identity client over the identity store.
@@ -23,7 +23,7 @@ func NewClient(store AccessStore) *Client {
 
 // NewAuthorizedClient returns the in-process identity client with a scoped
 // checker for the routes that need authorization decisions.
-func NewAuthorizedClient(store AccessStore, authorizer Checker) *Client {
+func NewAuthorizedClient(store AccessStore, authorizer authorization.Authorizer) *Client {
 	return &Client{Store: store, Authorizer: authorizer}
 }
 
@@ -34,6 +34,25 @@ func (c *Client) Check(ctx context.Context, principal authorization.Principal, p
 		return authorization.Decision{Allowed: false, Reason: "no_grant"}, nil
 	}
 	return c.Authorizer.Check(ctx, principal, permission, resource)
+}
+
+// AllowedScopes lists the scopes where the principal holds a permission.
+func (c *Client) AllowedScopes(ctx context.Context, principal authorization.Principal, permission authorization.Permission, scopeType string) (bool, []string, error) {
+	if c.Authorizer == nil {
+		return false, nil, nil
+	}
+	return c.Authorizer.AllowedScopes(ctx, principal, permission, scopeType)
+}
+
+// AllowedLocations is the list-filter companion to Check for the inventory
+// client port. It reads the principal the authentication middleware attached to
+// the request context.
+func (c *Client) AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	_, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return c.AllowedScopes(ctx, principal, permission, "location")
 }
 
 // Roles returns the current Fryto roles for one verified Orbit subject.

@@ -26,6 +26,9 @@ type Store interface {
 	// ItemLogoOrg resolves the organization that owns an item logo slug so the
 	// item-logos module can keep legacy shared objects readable per organization.
 	ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID, bool, error)
+	// LocationExists validates a location-scoped role assignment. The identity
+	// module calls it through a port instead of reading inventory tables.
+	LocationExists(ctx context.Context, id uuid.UUID) (bool, error)
 
 	SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error)
 	SetCategoryActive(ctx context.Context, id uuid.UUID, active bool) error
@@ -82,6 +85,10 @@ type ItemPage struct {
 type LocationSettingsFilters struct {
 	ItemID     *uuid.UUID
 	LocationID *uuid.UUID
+	// RestrictLocations limits the list to AllowedLocations. An empty list with
+	// the flag set matches no rows.
+	RestrictLocations bool
+	AllowedLocations  []uuid.UUID
 }
 type BalanceFilters struct {
 	Q          string
@@ -91,6 +98,10 @@ type BalanceFilters struct {
 	// WithMovements keeps only item-location pairs that have ledger rows.
 	// Other pairs have no stock, so clients can treat their absence as zero.
 	WithMovements bool
+	// RestrictLocations limits the list to AllowedLocations. An empty list with
+	// the flag set matches no rows.
+	RestrictLocations bool
+	AllowedLocations  []uuid.UUID
 }
 
 // MovementFilters narrows the audit ledger. Every dimension is optional and
@@ -117,6 +128,10 @@ type MovementFilters struct {
 	OperatorID    string
 	// Oldest lists the ledger oldest first; the default is newest first.
 	Oldest bool
+	// RestrictLocations limits the ledger to AllowedLocations. A transfer
+	// matches when either its source or destination is allowed.
+	RestrictLocations bool
+	AllowedLocations  []uuid.UUID
 }
 
 // movementTypeRows maps the audit operation vocabulary to ledger row types.

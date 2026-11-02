@@ -35,8 +35,12 @@ type AssignmentQuery struct {
 // ReplaceAssignmentInput replaces every role on one subject. CanManageAdmins
 // decides whether an Admin or Developer target may be changed.
 type ReplaceAssignmentInput struct {
-	Subject         string
-	Roles           []string
+	Subject string
+	Roles   []string
+	// ScopeType and ScopeID limit the replacement to one resource. Empty means
+	// organization-wide.
+	ScopeType       string
+	ScopeID         string
 	ActorSubject    string
 	CanManageAdmins bool
 }

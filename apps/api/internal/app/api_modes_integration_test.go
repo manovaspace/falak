@@ -72,8 +72,9 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, httpapi.RouteDependencies{
-		Database:    fixture.db,
-		AccessStore: accessStore,
+		Database:       fixture.db,
+		AccessStore:    accessStore,
+		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Authenticator: identity.Authenticator{
 			Verifier:   fixture.verifier,
 			Repository: identity.Repository{Store: accessStore, Roles: identityClient},

@@ -12,12 +12,12 @@ func (s *PostgresStore) GetInventoryBalances(ctx context.Context, page paginatio
 	if filter.Status == "" {
 		return s.getInventoryBalancesPage(ctx, page, filter)
 	}
-	const severity = `($6::text = '' OR
-		($6 = 'critical' AND ` + criticalStockPredicate + `) OR
-		($6 = 'approaching' AND ` + approachingStockPredicate + `) OR
-		($6 = 'ok' AND current_stock > min_threshold AND (warn_threshold IS NULL OR current_stock > warn_threshold)) OR
-		($6 = 'alert' AND (` + criticalStockPredicate + ` OR ` + approachingStockPredicate + `)))`
-	args := []any{orgID(ctx), searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements, filter.Status}
+	const severity = `($7::text = '' OR
+		($7 = 'critical' AND ` + criticalStockPredicate + `) OR
+		($7 = 'approaching' AND ` + approachingStockPredicate + `) OR
+		($7 = 'ok' AND current_stock > min_threshold AND (warn_threshold IS NULL OR current_stock > warn_threshold)) OR
+		($7 = 'alert' AND (` + criticalStockPredicate + ` OR ` + approachingStockPredicate + `)))`
+	args := []any{orgID(ctx), searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements, locationFilterArg(filter.RestrictLocations, filter.AllowedLocations), filter.Status}
 	var total int
 	if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT COUNT(*) FROM balances WHERE `+severity, args...).Scan(&total); err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
@@ -25,7 +25,7 @@ func (s *PostgresStore) GetInventoryBalances(ctx context.Context, page paginatio
 	query := inventoryBalancesCTE + ` SELECT item_id, location_id, item_name_fa, item_name_en, unit,
 		min_threshold, warn_threshold, target_stock, current_stock, stock_status, last_movement_at
 		FROM balances WHERE ` + severity + `
-		ORDER BY sku, path, item_id, location_id LIMIT $7 OFFSET $8`
+		ORDER BY sku, path, item_id, location_id LIMIT $8 OFFSET $9`
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -63,7 +63,7 @@ func (s *PostgresStore) GetDashboardSummary(ctx context.Context, recentLimit int
 		if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
 			COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
 			COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
-			FROM balances`, orgID(ctx), "", nil, nil, false).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
+			FROM balances`, orgID(ctx), "", nil, nil, false, nil).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
 			return DashboardSummary{}, err
 		}
 		summary.SeverityVisible = true
@@ -80,14 +80,15 @@ func (s *PostgresStore) getInventoryBalancesPage(ctx context.Context, page pagin
 	const pairs = ` FROM inventory.items i CROSS JOIN inventory.locations l WHERE i.org_id=$1 AND l.org_id=$1 AND i.is_active AND l.is_active
 		AND ($2::text = '' OR i.sku ILIKE $2 OR i.name_fa ILIKE $2 OR i.name_en ILIKE $2 OR l.code ILIKE $2 OR l.name_fa ILIKE $2 OR l.name_en ILIKE $2)
 		AND ($3::uuid IS NULL OR i.id=$3) AND ($4::uuid IS NULL OR l.id=$4)
-		AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))`
-	args := []any{orgID(ctx), searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements}
+		AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))
+		AND ($6::uuid[] IS NULL OR l.id = ANY($6::uuid[]))`
+	args := []any{orgID(ctx), searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements, locationFilterArg(filter.RestrictLocations, filter.AllowedLocations)}
 	var total int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+pairs, args...).Scan(&total); err != nil {
 		return pagination.Result[models.InventoryBalance]{}, err
 	}
 	query := `WITH selected_pairs AS (SELECT i.id AS item_id,l.id AS location_id` + pairs + `
-		ORDER BY i.sku,l.path,i.id,l.id LIMIT $6 OFFSET $7)
+		ORDER BY i.sku,l.path,i.id,l.id LIMIT $7 OFFSET $8)
 		SELECT i.id, l.id, i.name_fa, i.name_en, i.unit,
 		       COALESCE(ils.min_threshold, i.min_threshold),
 		       COALESCE(ils.warn_threshold, i.warn_threshold),

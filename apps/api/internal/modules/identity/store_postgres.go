@@ -194,7 +194,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,$3,$4)`, input.Subject, role, input.ActorSubject, org); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, org, input.Subject, role); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, org, input.Subject, role, input.ScopeType, input.ScopeID); err != nil {
 			return err
 		}
 	}

@@ -117,6 +117,47 @@ func (c *HTTPClient) Check(ctx context.Context, principal authorization.Principa
 	return authorization.Decision{Allowed: response.Allowed, Reason: response.Reason}, nil
 }
 
+// AllowedScopes lists the scopes where a principal holds a permission through
+// the identity service's internal API.
+func (c *HTTPClient) AllowedScopes(ctx context.Context, principal authorization.Principal, permission authorization.Permission, scopeType string) (bool, []string, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return false, nil, tenancy.ErrOrgRequired
+	}
+	if principal.OrgID != "" && principal.OrgID != orgID.String() {
+		return false, nil, nil
+	}
+	if scopeType == "" || len(scopeType) > 64 {
+		return false, nil, fmt.Errorf("%w: invalid scope type", ErrRejected)
+	}
+	body := struct {
+		Subject    string `json:"subject"`
+		Permission string `json:"permission"`
+		ScopeType  string `json:"scope_type"`
+	}{Subject: principal.Subject, Permission: string(permission), ScopeType: scopeType}
+	var response struct {
+		All bool     `json:"all"`
+		IDs []string `json:"ids"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/internal/identity/v1/allowed-scopes", nil, body, &response, true); err != nil {
+		return false, nil, err
+	}
+	if response.IDs == nil {
+		response.IDs = []string{}
+	}
+	return response.All, response.IDs, nil
+}
+
+// AllowedLocations is the list-filter companion to Check. It reads the
+// principal the authentication middleware attached to the request context.
+func (c *HTTPClient) AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	_, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return c.AllowedScopes(ctx, principal, permission, "location")
+}
+
 // DisplayName returns the self-reported display name, or "" when unset.
 func (c *HTTPClient) DisplayName(ctx context.Context, subject string) (string, error) {
 	var response struct {

@@ -35,6 +35,50 @@ type Checker interface {
 // the permission organization-wide.
 type ScopeFunc func(fiber.Ctx) []authorization.Scope
 
+// LocationValidator answers whether a location belongs to the request's
+// organization. The composition root supplies it; identity never reads another
+// module's tables. A nil validator makes scoped assignment unavailable.
+type LocationValidator interface {
+	LocationExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// authorizationContext carries the scoped authorizer and principal attached by
+// the authentication middleware. It is request-scoped.
+type authorizationContext struct {
+	authorizer authorization.Authorizer
+	principal  authorization.Principal
+}
+
+type authorizationContextKey struct{}
+
+func withAuthorization(ctx context.Context, authorizer authorization.Authorizer, principal authorization.Principal) context.Context {
+	if authorizer == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, authorizationContextKey{}, authorizationContext{authorizer: authorizer, principal: principal})
+}
+
+func authorizationFromContext(ctx context.Context) (authorization.Authorizer, authorization.Principal, bool) {
+	value, ok := ctx.Value(authorizationContextKey{}).(authorizationContext)
+	if !ok || value.authorizer == nil {
+		return nil, authorization.Principal{}, false
+	}
+	return value.authorizer, value.principal, true
+}
+
+// AllowedLocations lists the locations where the request principal holds
+// permission, or reports that it is held organization-wide. Callers use it to
+// filter one list query instead of asking Check for every row. Without a
+// scoped authorizer the decision is organization-wide, matching the legacy
+// evaluator.
+func AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	authorizer, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return authorizer.AllowedScopes(ctx, principal, permission, "location")
+}
+
 // RoleReader is the narrow identity port the authenticator needs. A module
 // running beside identity passes the store; a module running as its own service
 // passes the identity client instead.
@@ -45,6 +89,9 @@ type RoleReader interface {
 type Repository struct {
 	Store AccessStore
 	Roles RoleReader
+	// Locations validates location-scoped role assignments against the
+	// inventory module's locations without reading its tables directly.
+	Locations LocationValidator
 	// Evaluator is the legacy static evaluator. The scoped Authorizer is the
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.
@@ -63,7 +110,7 @@ type Authenticator struct {
 	Repository Repository
 	// Authorizer is the scoped v2 checker. When nil, the legacy Evaluator
 	// fallback keeps older call sites and tests working unchanged.
-	Authorizer Checker
+	Authorizer authorization.Authorizer
 	Evaluator  *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
 	// FallbackOrg keeps tokens without an org claim working while production
 	// Orbit Auth does not issue one. The zero value is Fryto's organization.
@@ -104,6 +151,25 @@ func (a Authenticator) MiddlewareAnyScoped(scopes ScopeFunc, permissions ...auth
 }
 
 func (a Authenticator) middleware(scopes ScopeFunc, permissions ...authorization.Permission) fiber.Handler {
+	return a.serve(scopes, false, false, permissions...)
+}
+
+// MiddlewareAllScoped requires the permission on every scope the request
+// names. A transfer therefore needs it on both its source and destination,
+// unlike MiddlewareScoped, where one matching scope grants the resource.
+func (a Authenticator) MiddlewareAllScoped(scopes ScopeFunc, permission authorization.Permission) fiber.Handler {
+	return a.serve(scopes, false, true, permission)
+}
+
+// MiddlewareAnyScopedAcrossLocations checks the permission organization-wide
+// first and then, when the request names no location, accepts a scoped grant at
+// any location. Handlers use AllowedLocations to narrow the rows to those
+// locations. Write routes must not use it.
+func (a Authenticator) MiddlewareAnyScopedAcrossLocations(scopes ScopeFunc, permissions ...authorization.Permission) fiber.Handler {
+	return a.serve(scopes, true, false, permissions...)
+}
+
+func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		value := strings.TrimSpace(c.Get("Authorization"))
 		if !strings.HasPrefix(value, "Bearer ") {
@@ -129,17 +195,37 @@ func (a Authenticator) middleware(scopes ScopeFunc, permissions ...authorization
 			return fiber.NewError(fiber.StatusForbidden, "Fryto access has not been assigned")
 		}
 
+		principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
 		allowed := !requiresPermission(permissions)
 		if !allowed {
 			resource := authorization.Resource{OrgID: orgID.String()}
 			if scopes != nil {
 				resource.Scopes = scopes(c)
 			}
-			principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
 			for _, permission := range permissions {
 				if permission == "" {
 					allowed = true
 					break
+				}
+				if everyScope && len(resource.Scopes) > 0 {
+					allowed = true
+					for _, scope := range resource.Scopes {
+						decision, err := a.check(c.Context(), principal, permission, authorization.Resource{
+							OrgID:  resource.OrgID,
+							Scopes: []authorization.Scope{scope},
+						})
+						if err != nil {
+							return fiber.NewError(fiber.StatusInternalServerError, "unable to check Fryto access")
+						}
+						if !decision.Allowed {
+							allowed = false
+							break
+						}
+					}
+					if allowed {
+						break
+					}
+					continue
 				}
 				decision, err := a.check(c.Context(), principal, permission, resource)
 				if err != nil {
@@ -150,6 +236,18 @@ func (a Authenticator) middleware(scopes ScopeFunc, permissions ...authorization
 					break
 				}
 			}
+			if !allowed && acrossLocations && len(resource.Scopes) == 0 && a.Authorizer != nil {
+				for _, permission := range permissions {
+					all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
+					if err != nil {
+						return fiber.NewError(fiber.StatusInternalServerError, "unable to check Fryto access")
+					}
+					if all || len(ids) > 0 {
+						allowed = true
+						break
+					}
+				}
+			}
 		}
 		if !allowed {
 			return fiber.NewError(fiber.StatusForbidden, "insufficient permission")
@@ -158,6 +256,7 @@ func (a Authenticator) middleware(scopes ScopeFunc, permissions ...authorization
 		c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})
 		if a.Authorizer != nil {
 			c.Locals("checker", a.Authorizer)
+			c.SetContext(withAuthorization(c.Context(), a.Authorizer, principal))
 		}
 		if a.Evaluator != nil {
 			c.Locals("evaluator", a.Evaluator)
@@ -238,6 +337,20 @@ func HasPermissionOn(c fiber.Ctx, perm authorization.Permission, scopes ...autho
 		}
 	}
 	return evaluator.Allows(principal.Roles, perm) //nolint:staticcheck // fallback for callers not yet on the scoped Authorizer.
+}
+
+// HasPermissionOnEvery reports whether the caller holds the permission on every
+// scope it names. An empty list checks the whole organization.
+func HasPermissionOnEvery(c fiber.Ctx, perm authorization.Permission, scopes ...authorization.Scope) bool {
+	if len(scopes) == 0 {
+		return HasPermission(c, perm)
+	}
+	for _, scope := range scopes {
+		if !HasPermissionOn(c, perm, scope) {
+			return false
+		}
+	}
+	return true
 }
 
 // LocationScope is the authorization scope of one storage location.

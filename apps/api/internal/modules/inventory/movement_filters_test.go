@@ -17,8 +17,11 @@ func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(args) != 12 {
-		t.Fatalf("expected twelve bound parameters, got %d", len(args))
+	if len(args) != 13 {
+		t.Fatalf("expected thirteen bound parameters, got %d", len(args))
+	}
+	if args[12] != nil {
+		t.Fatalf("unused location filter must bind as NULL, got %v", args[12])
 	}
 	if args[2] != nil || args[3] != nil {
 		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[2], args[3])

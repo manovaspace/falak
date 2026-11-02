@@ -67,6 +67,7 @@ internal routes are:
 | --- | --- | --- |
 | `GET` | `/internal/identity/v1/roles?subject=` | Fryto roles for one subject |
 | `POST` | `/internal/identity/v1/check` | Scoped permission decision for one subject |
+| `POST` | `/internal/identity/v1/allowed-scopes` | Bulk scopes where a subject holds one permission |
 | `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
 | `POST` | `/internal/identity/v1/display-names` | Names for `{"subjects":[...]}` |
 | `GET` | `/internal/identity/v1/subjects?pattern=` | Escaped ILIKE search over display names |
@@ -74,7 +75,11 @@ internal routes are:
 
 The check body is `{"subject": "...", "permission": "...", "scopes": [{"type": "location", "id": "..."}]}`.
 The organization comes from `X-Org-ID`; the response is
-`{"allowed": true, "reason": "granted"}`.
+`{"allowed": true, "reason": "granted"}`. The allowed-scopes body is
+`{"subject": "...", "permission": "...", "scope_type": "location"}` and the
+response is `{"all": false, "ids": ["..."]}`; `all` with an empty list means the
+permission is held organization-wide. Inventory uses this once per list request
+instead of checking every row.
 
 Every route requires `Authorization: Bearer $IDENTITY_INTERNAL_TOKEN`; a missing
 or wrong token is `401`. An unknown route is the standard `404` envelope, and
@@ -108,16 +113,23 @@ existing organization; system roles cannot be edited.
 
 Each route names a required permission where it is registered and checks it
 through `Authorizer.Check` with the request organization. Inventory routes that
-act on one location pass `{"location", id}` scopes now, so a later scoped
-assignment needs no handler change. Missing/invalid tokens return 401, a
+act on one location pass `{"location", id}` scopes; a write that touches several
+locations (a transfer) requires the permission on every one. List routes ask
+`AllowedScopes` through `identity.AllowedLocations(ctx, permission)` and filter
+one SQL query, never a `Check` per row. The authenticated request context carries
+the scoped authorizer and principal for that helper. Missing/invalid tokens return 401, a
 verified subject without a Fryto role receives only the session response and
 pending-access UI, and protected product routes return 403. A subject lacking a
 route permission also receives 403. Every `/admin` route requires
 `users.staff.manage`. Assigning or revoking `admin` or `developer` also requires
 `users.admins.manage`. The assignment API only accepts the fixed role IDs,
 writes both the legacy and scoped assignment tables, and preserves at least one
-Admin or Developer. The first Admin is assigned through the one-time CLI after
-the subject exists in Orbit Auth.
+Admin or Developer. An optional `scope` object (`{"type":"location","id":"..."}`)
+makes the replacement location-scoped; the location must exist in the caller's
+organization or the API returns 404. The identity module validates it through the
+`LocationValidator` port implemented by inventory, never by reading inventory
+tables. The first Admin is assigned through the one-time CLI after the subject
+exists in Orbit Auth.
 
 Do not trust request headers, JSON identity fields, browser role state, or a
 display name as proof of identity. The verified token subject is movement audit

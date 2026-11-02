@@ -59,6 +59,7 @@ const inventoryBalancesCTE = `WITH balances AS (
 	  AND ($2::text = '' OR i.sku ILIKE $2 OR i.name_fa ILIKE $2 OR i.name_en ILIKE $2 OR l.code ILIKE $2 OR l.name_fa ILIKE $2 OR l.name_en ILIKE $2)
 	  AND ($3::uuid IS NULL OR i.id=$3) AND ($4::uuid IS NULL OR l.id=$4)
 	  AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))
+	  AND ($6::uuid[] IS NULL OR l.id = ANY($6::uuid[]))
 	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
 	         i.min_threshold, i.warn_threshold, i.target_stock,
 	         ils.min_threshold, ils.warn_threshold, ils.target_stock
@@ -94,6 +95,18 @@ func (s *PostgresStore) pageRows(ctx context.Context, page pagination.Params, or
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	return rows, total, err
+}
+
+// locationFilterArg binds the allowed-location list. NULL means no
+// restriction; an empty list with the flag set matches no rows.
+func locationFilterArg(restrict bool, ids []uuid.UUID) any {
+	if !restrict {
+		return nil
+	}
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }
 
 func escapeSearch(q string) string {
@@ -293,10 +306,11 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 }
 
 func (s *PostgresStore) GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error) {
-	const source = ` FROM inventory.item_location_settings WHERE org_id=$1 AND ($2::uuid IS NULL OR item_id=$2) AND ($3::uuid IS NULL OR location_id=$3)`
+	const source = ` FROM inventory.item_location_settings WHERE org_id=$1 AND ($2::uuid IS NULL OR item_id=$2) AND ($3::uuid IS NULL OR location_id=$3)
+		AND ($4::uuid[] IS NULL OR location_id = ANY($4::uuid[]))`
 	rows, total, err := s.pageRows(ctx, page, orgID(ctx), `
 		SELECT id, item_id, location_id, min_threshold, warn_threshold, target_stock,
-		       created_at, updated_at`, source, ` ORDER BY item_id, location_id, id`, filter.ItemID, filter.LocationID)
+		       created_at, updated_at`, source, ` ORDER BY item_id, location_id, id`, filter.ItemID, filter.LocationID, locationFilterArg(filter.RestrictLocations, filter.AllowedLocations))
 	if err != nil {
 		return pagination.Result[models.ItemLocationSettings]{}, err
 	}
@@ -337,6 +351,15 @@ func (s *PostgresStore) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID
 		return uuid.Nil, false, err
 	}
 	return owner, true, nil
+}
+
+// LocationExists reports whether a location belongs to the request's
+// organization. The identity module uses it to validate a scoped role
+// assignment without reading inventory tables.
+func (s *PostgresStore) LocationExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE id=$1 AND org_id=$2)`, id, orgID(ctx)).Scan(&exists)
+	return exists, err
 }
 
 // SeedDemoData inserts the optional development catalog without resetting data.

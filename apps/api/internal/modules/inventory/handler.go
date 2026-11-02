@@ -32,11 +32,13 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	// A role that records movements may read the balance of the single location
 	// it moves stock from; GetBalances rejects reads across locations without
 	// the full inventory.balance.read.
-	balanceRead := auth.MiddlewareAnyScoped(identity.LocationScopes, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
-	movementsRead := auth.MiddlewareAnyScoped(identity.LocationScopes, identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
-	locationRead := auth.MiddlewareScoped(identity.LocationScopes, identity.PermInventoryCatalogRead)
+	balanceRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+	movementsRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
+	locationRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryCatalogRead)
 	locationCatalog := auth.MiddlewareScoped(identity.LocationScopes, identity.PermInventoryCatalogManage)
-	writeBatch := auth.MiddlewareScoped(movementBatchScopes, identity.PermInventoryWrite)
+	// A transfer names a source and a destination; the permission is required
+	// on both, not merely on one matching scope.
+	writeBatch := auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryWrite)
 
 	api.Get("/categories", read, h.GetCategories)
 	api.Post("/categories", catalog, h.SaveCategory)
@@ -150,7 +152,16 @@ func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocationSettings(c.Context(), page, LocationSettingsFilters{ItemID: itemID, LocationID: locationID})
+	all, allowed, err := allowedLocations(c, identity.PermInventoryCatalogRead)
+	if err != nil {
+		return errorFromLocationScope(err)
+	}
+	filter := LocationSettingsFilters{ItemID: itemID, LocationID: locationID}
+	if !all {
+		filter.RestrictLocations = true
+		filter.AllowedLocations = allowed
+	}
+	items, err := h.store.GetLocationSettings(c.Context(), page, filter)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -175,9 +186,31 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	}
 	// Recording a movement needs the balance at its source location, so a role
 	// with inventory.write may read one location at a time. Everything else,
-	// including the alert counts, needs the whole table.
-	if !balancesReadAllowed(c, locationID) {
-		return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+	// including the alert counts, needs the whole table. A scoped assignment
+	// that holds the permission at some locations lists only those.
+	filter := BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID}
+	switch {
+	case locationID != nil:
+		if !balancesReadAllowed(c, locationID) {
+			return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances at this location")
+		}
+	case identity.CheckerFromCtx(c) == nil:
+		// The legacy evaluator has no scopes; keep its organization-wide rule.
+		if !balancesReadAllowed(c, nil) {
+			return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+		}
+	default:
+		all, allowed, err := allowedLocations(c, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+		if err != nil {
+			return errorFromLocationScope(err)
+		}
+		if !all {
+			if len(allowed) == 0 {
+				return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+			}
+			filter.RestrictLocations = true
+			filter.AllowedLocations = allowed
+		}
 	}
 	status := strings.TrimSpace(c.Query("status"))
 	switch status {
@@ -189,7 +222,9 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetInventoryBalances(c.Context(), page, BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, Status: status, WithMovements: withMovements})
+	filter.Status = status
+	filter.WithMovements = withMovements
+	items, err := h.store.GetInventoryBalances(c.Context(), page, filter)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -255,7 +290,16 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 	}
 	operatorID := movementOperatorScope(c)
 
-	items, err := h.store.GetMovements(c.Context(), page, MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID})
+	filter := MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID}
+	all, allowed, err := allowedLocations(c, identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
+	if err != nil {
+		return errorFromLocationScope(err)
+	}
+	if !all {
+		filter.RestrictLocations = true
+		filter.AllowedLocations = allowed
+	}
+	items, err := h.store.GetMovements(c.Context(), page, filter)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -471,6 +515,39 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 	}
 	scope.OperatorID = subject
 	return scope, nil
+}
+
+// allowedLocations unions the locations where any of the permissions is held.
+// It asks the identity port once per permission, never once per row. A legacy
+// organization-wide decision returns all=true.
+func allowedLocations(c fiber.Ctx, permissions ...authorization.Permission) (bool, []uuid.UUID, error) {
+	seen := make(map[uuid.UUID]struct{})
+	ids := make([]uuid.UUID, 0)
+	for _, permission := range permissions {
+		all, values, err := identity.AllowedLocations(c.Context(), permission)
+		if err != nil {
+			return false, nil, err
+		}
+		if all {
+			return true, nil, nil
+		}
+		for _, value := range values {
+			id, err := uuid.Parse(value)
+			if err != nil {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	return false, ids, nil
+}
+
+func errorFromLocationScope(err error) error {
+	return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve location access")
 }
 
 // balancesReadAllowed reports whether the caller may read the requested slice
@@ -725,7 +802,7 @@ func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid movement batch body")
 	}
-	canAdjust := identity.HasPermissionOn(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
+	canAdjust := identity.HasPermissionOnEvery(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
 	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
 	if err != nil {
 		return inventoryError(err)

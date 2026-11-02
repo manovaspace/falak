@@ -883,6 +883,13 @@ paths:
               required: [roles]
               properties:
                 roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
+                scope:
+                  type: object
+                  description: Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).
+                  required: [type, id]
+                  properties:
+                    type: { type: string, enum: [location] }
+                    id: { type: string, maxLength: 128 }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -1283,17 +1290,25 @@ components:
         notes: { type: [string, "null"], maxLength: 10000 }
         purchase_at: { type: string, format: date-time }
         due_on: { type: [string, "null"], description: "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD" }
+    RoleAssignmentScope:
+      type: object
+      required: [type, id]
+      properties:
+        type: { type: string, enum: [location] }
+        id: { type: string, maxLength: 128 }
     RoleAssignmentInput:
       type: object
       required: [roles]
       properties:
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     RoleAssignmentResult:
       type: object
       required: [subject, roles]
       properties:
         subject: { type: string }
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     AccessToken:
       type: object
       required: [access_token, expires_at]
