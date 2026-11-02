@@ -22,6 +22,12 @@ access control.
   pending accounts in Settings and assign their role there.
 - `permissions.go` is Fryto's role-to-permission policy. The immutable evaluator
   comes from Orbit Auth's framework-neutral `authorization` package.
+- `client.go` is the in-process identity client other modules use for display
+  names, role reads and movement-name search. `http_client.go` is the HTTP
+  strategy stub: it returns `ErrNotImplemented` until the identity service
+  exposes its internal HTTP surface, which is a later delivery. Consumers
+  declare only the narrow methods they call, so splitting identity out needs no
+  consumer code change.
 
 ## Roles
 

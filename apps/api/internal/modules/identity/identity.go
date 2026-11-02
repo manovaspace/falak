@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -13,9 +14,24 @@ type Principal struct {
 	Roles   []authorization.Role
 }
 
+// RoleReader is the narrow identity port the authenticator needs. A module
+// running beside identity passes the store; a module running as its own service
+// passes the identity client instead.
+type RoleReader interface {
+	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
+}
+
 type Repository struct {
 	Store     AccessStore
+	Roles     RoleReader
 	Evaluator *authorization.Evaluator
+}
+
+func (r Repository) roles(ctx context.Context, subject string) ([]authorization.Role, error) {
+	if r.Roles != nil {
+		return r.Roles.Roles(ctx, subject)
+	}
+	return r.Store.Roles(ctx, subject)
 }
 
 type Authenticator struct {
@@ -39,7 +55,7 @@ func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fi
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
 		}
 		subject := claims.Subject
-		roles, err := a.Repository.Store.Roles(c.Context(), subject)
+		roles, err := a.Repository.roles(c.Context(), subject)
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Fryto access")
 		}

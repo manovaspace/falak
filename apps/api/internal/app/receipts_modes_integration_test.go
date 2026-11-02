@@ -1,0 +1,435 @@
+package app_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/app"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	orbittoken "github.com/manovaspace/orbit-auth/token"
+)
+
+type modeObjectStore struct {
+	objects map[string][]byte
+}
+
+var _ storage.ObjectStore = (*modeObjectStore)(nil)
+
+func (s *modeObjectStore) Put(_ context.Context, key string, body io.Reader, _ int64, _ string) error {
+	contents, err := io.ReadAll(body)
+	if err != nil {
+		return err
+	}
+	s.objects[key] = contents
+	return nil
+}
+
+func (s *modeObjectStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
+	contents, ok := s.objects[key]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(contents)), nil
+}
+
+func (s *modeObjectStore) Delete(_ context.Context, key string) error {
+	delete(s.objects, key)
+	return nil
+}
+
+func (s *modeObjectStore) Ping(context.Context) error { return nil }
+
+type modeServer struct {
+	app   *fiber.App
+	db    *sql.DB
+	token string
+	key   *rsa.PrivateKey
+}
+
+// newModeServer builds the same wiring cmd/all and cmd/receipts use. The only
+// difference between the two test runs is the app.Mode passed to NewRouter.
+func newModeServer(t *testing.T, mode app.Mode) *modeServer {
+	t.Helper()
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatal(err)
+	}
+	for _, grant := range []struct{ subject, role string }{
+		{"mode-admin", "admin"},
+		{"mode-supervisor", "supervisor"},
+	} {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by) VALUES($1,$2,'test')`, grant.subject, grant.role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := orbittoken.KeySet{"test-key": &key.PublicKey}
+	jwksServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keys.Document())
+	}))
+	t.Cleanup(jwksServer.Close)
+	verifier, err := orbittoken.NewRemoteVerifier(jwksServer.URL, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluator, err := identity.NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessStore := identity.NewPostgresAccessStore(db)
+	identityClient := identity.NewClient(accessStore)
+	dependencies := httpapi.RouteDependencies{
+		Database:       db,
+		ReceiptStore:   receipts.NewPostgresStore(db, identityClient),
+		AccessStore:    accessStore,
+		InventoryStore: inventory.NewPostgresStore(db, identityClient),
+		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
+		ReceiptMax:     1 << 20,
+		Authenticator: identity.Authenticator{
+			Verifier: verifier,
+			Repository: identity.Repository{
+				Store: accessStore,
+				Roles: identityClient,
+			},
+			Evaluator: evaluator,
+		},
+		Version: versioning.GetCurrentIdentity(),
+	}
+	router := app.NewRouter(mode, app.RouterConfig{
+		Context:   context.Background(),
+		BodyLimit: 2 << 20,
+	}, dependencies)
+	rawToken, err := orbittoken.SignAccessToken(key, "test-key", "mode-admin", time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &modeServer{app: router, db: db, token: rawToken, key: key}
+}
+
+func (s *modeServer) request(t *testing.T, method, path, body, contentType string) *http.Response {
+	t.Helper()
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
+	request.Header.Set("Authorization", "Bearer "+s.token)
+	response, err := s.app.Test(request, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func (s *modeServer) upload(t *testing.T, fields map[string]string) *http.Response {
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	for name, value := range fields {
+		if err := form.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file, err := form.CreateFormFile("file", "mode.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write([]byte("%PDF-1.7\nmode")); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return s.request(t, http.MethodPost, "/api/v1/receipts", body.String(), form.FormDataContentType())
+}
+
+func decodeReceipt(t *testing.T, response *http.Response) receipts.Receipt {
+	t.Helper()
+	defer func() { _ = response.Body.Close() }()
+	var receipt receipts.Receipt
+	if err := json.NewDecoder(response.Body).Decode(&receipt); err != nil {
+		t.Fatal(err)
+	}
+	return receipt
+}
+
+func decodePayment(t *testing.T, response *http.Response) receipts.Payment {
+	t.Helper()
+	defer func() { _ = response.Body.Close() }()
+	var payment receipts.Payment
+	if err := json.NewDecoder(response.Body).Decode(&payment); err != nil {
+		t.Fatal(err)
+	}
+	return payment
+}
+
+func receiptFields(title string, amount string) map[string]string {
+	return map[string]string{
+		"title": title, "category_id": "c1111111-1111-1111-1111-111111111111",
+		"amount": amount, "purchase_at": "2026-10-10T06:00:00+03:30",
+	}
+}
+
+func paymentCount(t *testing.T, db *sql.DB, receiptID string) int {
+	t.Helper()
+	var count int
+	if err := db.QueryRow(`SELECT count(*) FROM receipts.receipt_payments WHERE receipt_id=$1`, receiptID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+// TestReceiptsContractRunsInBothModes proves the receipts HTTP contract through
+// the cmd/receipts wiring and the cmd/all wiring with the same table of cases.
+func TestReceiptsContractRunsInBothModes(t *testing.T) {
+	for _, mode := range []app.Mode{app.ModeAll, app.ModeReceipts} {
+		t.Run(string(mode), func(t *testing.T) {
+			server := newModeServer(t, mode)
+			created := server.upload(t, receiptFields("mode contract", "10000000"))
+			if created.StatusCode != fiber.StatusCreated {
+				body, _ := io.ReadAll(created.Body)
+				t.Fatalf("create status = %d, body = %s", created.StatusCode, body)
+			}
+			receipt := decodeReceipt(t, created)
+			if receipt.ID == "" || receipt.AmountMinorUnits != "100000000" || receipt.Status != "unpaid" {
+				t.Fatalf("created receipt = %+v", receipt)
+			}
+
+			list := server.request(t, http.MethodGet, "/api/v1/receipts", "", "")
+			if list.StatusCode != fiber.StatusOK {
+				t.Fatalf("list status = %d", list.StatusCode)
+			}
+			var page struct {
+				Items []receipts.Receipt `json:"items"`
+				Total int                `json:"total"`
+			}
+			if err := json.NewDecoder(list.Body).Decode(&page); err != nil {
+				t.Fatal(err)
+			}
+			_ = list.Body.Close()
+			if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != receipt.ID {
+				t.Fatalf("list page = %+v", page)
+			}
+
+			get := server.request(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID, "", "")
+			if get.StatusCode != fiber.StatusOK {
+				t.Fatalf("get status = %d", get.StatusCode)
+			}
+			if got := decodeReceipt(t, get); got.ID != receipt.ID || got.UploaderName != "" {
+				t.Fatalf("get receipt = %+v", got)
+			}
+
+			path := "/api/v1/receipts/" + receipt.ID + "/payments"
+			body := `{"amount":"2000000","method":"cash","idempotency_key":"mode-key"}`
+			first := server.request(t, http.MethodPost, path, body, "application/json")
+			if first.StatusCode != fiber.StatusCreated {
+				contents, _ := io.ReadAll(first.Body)
+				t.Fatalf("record payment status = %d, body = %s", first.StatusCode, contents)
+			}
+			payment := decodePayment(t, first)
+			if payment.ID == "" || payment.AmountMinorUnits != "20000000" {
+				t.Fatalf("payment = %+v", payment)
+			}
+
+			replay := server.request(t, http.MethodPost, path, body, "application/json")
+			if replay.StatusCode != fiber.StatusCreated {
+				contents, _ := io.ReadAll(replay.Body)
+				t.Fatalf("replay status = %d, body = %s", replay.StatusCode, contents)
+			}
+			if replayed := decodePayment(t, replay); replayed.ID != payment.ID {
+				t.Fatalf("replay payment = %q, want %q", replayed.ID, payment.ID)
+			}
+			if got := paymentCount(t, server.db, receipt.ID); got != 1 {
+				t.Fatalf("payment rows = %d, want 1", got)
+			}
+
+			overpay := server.request(t, http.MethodPost, path, `{"amount":"9000000","method":"cash"}`, "application/json")
+			if overpay.StatusCode != fiber.StatusConflict {
+				contents, _ := io.ReadAll(overpay.Body)
+				_ = overpay.Body.Close()
+				t.Fatalf("overpay status = %d, want 409, body = %s", overpay.StatusCode, contents)
+			}
+			_ = overpay.Body.Close()
+
+			voidPath := path + "/" + payment.ID + "/void"
+			voided := server.request(t, http.MethodPost, voidPath, `{"reason":"mode test"}`, "application/json")
+			if voided.StatusCode != fiber.StatusOK {
+				contents, _ := io.ReadAll(voided.Body)
+				t.Fatalf("void status = %d, body = %s", voided.StatusCode, contents)
+			}
+			if got := decodePayment(t, voided); got.VoidedAt == nil {
+				t.Fatalf("void returned = %+v", got)
+			}
+			again := server.request(t, http.MethodPost, voidPath, `{"reason":"again"}`, "application/json")
+			if again.StatusCode != fiber.StatusConflict {
+				contents, _ := io.ReadAll(again.Body)
+				_ = again.Body.Close()
+				t.Fatalf("second void status = %d, want 409, body = %s", again.StatusCode, contents)
+			}
+			_ = again.Body.Close()
+
+			detail := server.request(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID, "", "")
+			if detail.StatusCode != fiber.StatusOK {
+				t.Fatalf("detail status = %d", detail.StatusCode)
+			}
+			got := decodeReceipt(t, detail)
+			if got.PaidMinorUnits != "0" || got.Status != "unpaid" || len(got.Payments) != 1 || got.Payments[0].VoidedAt == nil {
+				t.Fatalf("detail after void = %+v", got)
+			}
+		})
+	}
+}
+
+// TestConcurrentAndRetriedPaymentsRunInBothModes pins the money-path races in
+// both wirings: two payments cannot overpay one receipt, two requests with one
+// idempotency key create one row, and a retry after settling still returns the
+// original payment.
+func TestConcurrentAndRetriedPaymentsRunInBothModes(t *testing.T) {
+	for _, mode := range []app.Mode{app.ModeAll, app.ModeReceipts} {
+		t.Run(string(mode), func(t *testing.T) {
+			server := newModeServer(t, mode)
+			server.db.SetMaxOpenConns(4)
+
+			concurrent := decodeReceipt(t, server.upload(t, receiptFields("concurrent", "10000000")))
+			path := "/api/v1/receipts/" + concurrent.ID + "/payments"
+			results := make(chan int, 2)
+			var wait sync.WaitGroup
+			for _, key := range []string{"race-a", "race-b"} {
+				wait.Add(1)
+				go func(key string) {
+					defer wait.Done()
+					request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"amount":"6000000","method":"cash","idempotency_key":"`+key+`"}`))
+					request.Header.Set("Content-Type", "application/json")
+					request.Header.Set("Authorization", "Bearer "+server.token)
+					response, err := server.app.Test(request, fiber.TestConfig{Timeout: 0})
+					if err != nil {
+						results <- 0
+						return
+					}
+					_, _ = io.Copy(io.Discard, response.Body)
+					_ = response.Body.Close()
+					results <- response.StatusCode
+				}(key)
+			}
+			wait.Wait()
+			close(results)
+			statuses := make([]int, 0, 2)
+			for status := range results {
+				statuses = append(statuses, status)
+			}
+			sort.Ints(statuses)
+			if len(statuses) != 2 || statuses[0] != fiber.StatusCreated || statuses[1] != fiber.StatusConflict {
+				t.Fatalf("concurrent statuses = %v, want [201 409]", statuses)
+			}
+			if got := paymentCount(t, server.db, concurrent.ID); got != 1 {
+				t.Fatalf("concurrent payment rows = %d, want 1", got)
+			}
+
+			sameKeyReceipt := decodeReceipt(t, server.upload(t, receiptFields("same key", "10000000")))
+			samePath := "/api/v1/receipts/" + sameKeyReceipt.ID + "/payments"
+			ids := make(chan string, 2)
+			for range []int{0, 1} {
+				wait.Add(1)
+				go func() {
+					defer wait.Done()
+					request := httptest.NewRequest(http.MethodPost, samePath, strings.NewReader(`{"amount":"6000000","method":"cash","idempotency_key":"same-key"}`))
+					request.Header.Set("Content-Type", "application/json")
+					request.Header.Set("Authorization", "Bearer "+server.token)
+					response, err := server.app.Test(request, fiber.TestConfig{Timeout: 0})
+					if err != nil {
+						ids <- ""
+						return
+					}
+					defer func() { _ = response.Body.Close() }()
+					if response.StatusCode != fiber.StatusCreated {
+						ids <- ""
+						return
+					}
+					var payment receipts.Payment
+					_ = json.NewDecoder(response.Body).Decode(&payment)
+					ids <- payment.ID
+				}()
+			}
+			wait.Wait()
+			close(ids)
+			seen := map[string]bool{}
+			for id := range ids {
+				if id == "" {
+					t.Fatal("same-key request did not return 201")
+				}
+				seen[id] = true
+			}
+			if len(seen) != 1 {
+				t.Fatalf("same-key returned %d ids, want 1", len(seen))
+			}
+			if got := paymentCount(t, server.db, sameKeyReceipt.ID); got != 1 {
+				t.Fatalf("same-key payment rows = %d, want 1", got)
+			}
+
+			retryReceipt := decodeReceipt(t, server.upload(t, receiptFields("retry", "10000000")))
+			retryPath := "/api/v1/receipts/" + retryReceipt.ID + "/payments"
+			first := server.request(t, http.MethodPost, retryPath, `{"amount":"2000000","method":"cash","idempotency_key":"retry-key"}`, "application/json")
+			if first.StatusCode != fiber.StatusCreated {
+				t.Fatalf("first retry payment status = %d", first.StatusCode)
+			}
+			original := decodePayment(t, first)
+			settle := server.request(t, http.MethodPost, retryPath, `{"amount":"8000000","method":"cash"}`, "application/json")
+			if settle.StatusCode != fiber.StatusCreated {
+				t.Fatalf("settle status = %d", settle.StatusCode)
+			}
+			_ = decodePayment(t, settle)
+			again := server.request(t, http.MethodPost, retryPath, `{"amount":"2000000","method":"cash","idempotency_key":"retry-key"}`, "application/json")
+			if again.StatusCode != fiber.StatusCreated {
+				t.Fatalf("retry after settle status = %d", again.StatusCode)
+			}
+			if got := decodePayment(t, again); got.ID != original.ID {
+				t.Fatalf("retry after settle = %q, want %q", got.ID, original.ID)
+			}
+			if got := paymentCount(t, server.db, retryReceipt.ID); got != 2 {
+				t.Fatalf("retry payment rows = %d, want 2", got)
+			}
+		})
+	}
+}
+
+// TestReceiptsModeDoesNotServeOtherModules proves the split entrypoint selects
+// only receipts routes.
+func TestReceiptsModeDoesNotServeOtherModules(t *testing.T) {
+	server := newModeServer(t, app.ModeReceipts)
+	for _, path := range []string{"/api/v1/items", "/api/v1/admin/users/roles", "/api/v1/auth/session"} {
+		response := server.request(t, http.MethodGet, path, "", "")
+		_ = response.Body.Close()
+		if response.StatusCode != fiber.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404 in receipts mode", path, response.StatusCode)
+		}
+	}
+	health := server.request(t, http.MethodGet, "/healthz", "", "")
+	_ = health.Body.Close()
+	if health.StatusCode != fiber.StatusOK {
+		t.Fatalf("health status = %d", health.StatusCode)
+	}
+}

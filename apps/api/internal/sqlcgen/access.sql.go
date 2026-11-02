@@ -32,6 +32,33 @@ func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, subjectID string) (b
 	return exists, err
 }
 
+const listAccessSubjectsMatching = `-- name: ListAccessSubjectsMatching :many
+SELECT subject_id FROM fryto_access_subjects WHERE display_name ILIKE $1 ORDER BY subject_id
+`
+
+func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, displayName sql.NullString) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAccessSubjectsMatching, displayName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var subject_id string
+		if err := rows.Scan(&subject_id); err != nil {
+			return nil, err
+		}
+		items = append(items, subject_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT role FROM fryto_user_roles WHERE subject_id=$1 ORDER BY role
 `

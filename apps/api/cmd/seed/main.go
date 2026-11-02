@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
@@ -20,10 +21,11 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if err := inventory.NewPostgresStore(db).SeedDemoData(context.Background()); err != nil {
+	identityClient := identity.NewClient(identity.NewPostgresAccessStore(db))
+	if err := inventory.NewPostgresStore(db, identityClient).SeedDemoData(context.Background()); err != nil {
 		log.Fatal(err)
 	}
-	if err := receipts.SeedDemoReceipts(context.Background(), db); err != nil {
+	if err := receipts.SeedDemoReceipts(context.Background(), db, identityClient); err != nil {
 		log.Fatal(err)
 	}
 	log.Print("development inventory and receipt samples inserted; schema migration remains a separate command")

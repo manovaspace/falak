@@ -65,8 +65,11 @@ func testDatabaseName(rawURL string) (string, error) {
 	return name, nil
 }
 
-// OpenPostgres opens an isolated schema in a disposable test database. Tests
-// skip unless a dedicated test database and an explicit reset guard are set.
+// OpenPostgres creates a fresh database for one test and returns its
+// connection. A receipts schema is database-wide, so schema-only isolation can
+// no longer keep tests apart; a disposable database per test keeps every test
+// isolated while leaving the release-tier variables unchanged. The database is
+// dropped on cleanup.
 func OpenPostgres(t testing.TB) *sql.DB {
 	t.Helper()
 	config := resolveTestDatabase(
@@ -104,74 +107,56 @@ func OpenPostgres(t testing.TB) *sql.DB {
 		_ = baseDB.Close()
 		t.Fatalf("refusing integration tests against database %q; name must start with test", databaseName)
 	}
-	extensionTx, err := baseDB.BeginTx(ctx, nil)
-	if err != nil {
-		_ = baseDB.Close()
-		t.Fatalf("begin shared extension setup: %v", err)
-	}
-	if _, err := extensionTx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(756291845321)`); err != nil {
-		_ = extensionTx.Rollback()
-		_ = baseDB.Close()
-		t.Fatalf("lock shared extension setup: %v", err)
-	}
-	// Extensions are database-wide, so install them once in public before the
-	// isolated schema exists. Searches keep public in search_path for the
-	// functions and operator classes even though the tables live in the schema.
-	for _, extension := range []string{"ltree", "pg_trgm"} {
-		if _, err := extensionTx.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS `+extension+` WITH SCHEMA public`); err != nil {
-			_ = extensionTx.Rollback()
-			_ = baseDB.Close()
-			t.Fatalf("install %s in public schema for isolated test schemas: %v", extension, err)
-		}
-	}
-	if err := extensionTx.Commit(); err != nil {
-		_ = baseDB.Close()
-		t.Fatalf("commit shared extension setup: %v", err)
-	}
 
-	schema := "fryto_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, err := baseDB.ExecContext(ctx, `CREATE SCHEMA "`+schema+`"`); err != nil {
+	isolatedName := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := baseDB.ExecContext(ctx, `CREATE DATABASE "`+isolatedName+`"`); err != nil {
 		_ = baseDB.Close()
-		t.Fatalf("create isolated test schema: %v", err)
+		t.Fatalf("create isolated test database: %v", err)
 	}
 
 	parsedURL, err := url.Parse(databaseURL)
 	if err != nil {
-		_, _ = baseDB.ExecContext(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
 		_ = baseDB.Close()
 		t.Fatalf("parse test database URL: %v", err)
 	}
+	parsedURL.Path = "/" + isolatedName
 	query := parsedURL.Query()
-	query.Set("search_path", schema+",public")
+	// Receipts tables live in the receipts schema. Tests may still use
+	// unqualified names for their fixtures; production code always qualifies.
+	query.Set("search_path", "public,receipts")
 	parsedURL.RawQuery = query.Encode()
-	goose.SetTableName(schema + ".goose_db_version")
+	// The default table is per database now; clear any name a previous test set.
+	goose.SetTableName("goose_db_version")
 
 	db, err := sql.Open("pgx", parsedURL.String())
 	if err != nil {
-		_, _ = baseDB.ExecContext(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
 		_ = baseDB.Close()
-		t.Fatalf("open isolated test schema: %v", err)
+		t.Fatalf("open isolated test database: %v", err)
 	}
 	db.SetMaxOpenConns(1)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
-		_, _ = baseDB.ExecContext(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
 		_ = baseDB.Close()
-		t.Fatalf("connect to isolated test schema: %v", err)
+		t.Fatalf("connect to isolated test database: %v", err)
 	}
-	var currentSchema string
-	if err := db.QueryRowContext(ctx, "SELECT current_schema()").Scan(&currentSchema); err != nil || currentSchema != schema {
-		_ = db.Close()
-		_, _ = baseDB.ExecContext(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
-		_ = baseDB.Close()
-		t.Fatalf("test connection search_path selected %q, want isolated schema %q (error: %v)", currentSchema, schema, err)
+	// Extensions are database-wide; install them once before the migrations.
+	for _, extension := range []string{"ltree", "pg_trgm"} {
+		if _, err := db.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS `+extension+` WITH SCHEMA public`); err != nil {
+			_ = db.Close()
+			_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
+			_ = baseDB.Close()
+			t.Fatalf("install %s in public schema for isolated test database: %v", extension, err)
+		}
 	}
 	t.Cleanup(func() {
 		_ = db.Close()
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cleanupCancel()
-		if _, err := baseDB.ExecContext(cleanupCtx, `DROP SCHEMA "`+schema+`" CASCADE`); err != nil {
-			t.Errorf("drop isolated test schema: %v", err)
+		if _, err := baseDB.ExecContext(cleanupCtx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`); err != nil {
+			t.Errorf("drop isolated test database: %v", err)
 		}
 		if err := baseDB.Close(); err != nil {
 			t.Errorf("close test database: %v", err)

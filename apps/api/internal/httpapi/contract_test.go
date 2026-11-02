@@ -141,9 +141,9 @@ func newContractHarness(t *testing.T) contractHarness {
 	objects := &contractObjectStore{objects: map[string][]byte{}}
 	dependencies := httpapi.RouteDependencies{
 		Database:       db,
-		ReceiptStore:   receipts.NewPostgresStore(db),
+		ReceiptStore:   receipts.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		AccessStore:    identity.NewPostgresAccessStore(db),
-		InventoryStore: inventory.NewPostgresStore(db),
+		InventoryStore: inventory.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		ObjectStore:    objects,
 		ReceiptMax:     1 << 20,
 		AuthGateway:    gateway.URL,

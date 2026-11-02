@@ -36,9 +36,22 @@ type RouteDependencies struct {
 	Version        versioning.VersionIdentity
 }
 
-// Register composes all routes served by the API process. Keep route changes
-// here so openapi-check inspects the same Fiber route table as the server.
+// Register composes every route served by the all-in-one process. Keep route
+// changes here so openapi-check inspects the same Fiber route table as the
+// server. The split entrypoint selects module registrars instead of calling
+// this function.
 func Register(app *fiber.App, dependencies RouteDependencies) {
+	RegisterHealth(app, dependencies)
+	versioning.RegisterRoutes(app, dependencies.Version)
+	RegisterIdentity(app, dependencies)
+	RegisterInventory(app, dependencies)
+	RegisterReceipts(app, dependencies)
+	RegisterItemLogos(app, dependencies)
+}
+
+// RegisterHealth serves the liveness and readiness probes. Readiness checks the
+// database and object storage the selected modules need.
+func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	app.Get("/readyz", func(c fiber.Ctx) error {
 		pingCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
@@ -51,8 +64,11 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 		}
 		return c.SendStatus(fiber.StatusOK)
 	})
+}
 
-	versioning.RegisterRoutes(app, dependencies.Version)
+// RegisterIdentity mounts Orbit sign-in, profile and the role-administration
+// routes. The identity service owns these routes; split modes do not call it.
+func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
@@ -63,11 +79,27 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
+}
 
+// RegisterInventory mounts the inventory module on the app it already groups
+// under /api/v1.
+func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
 	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
+}
+
+// RegisterReceipts mounts the receipts module. It is the only module the
+// receipts split entrypoint registers.
+func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
 	receipts.Handler{
 		Store: dependencies.ReceiptStore, Storage: dependencies.ObjectStore,
 		MaxUpload: dependencies.ReceiptMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+// RegisterItemLogos mounts the public catalog art route. Logos stay with
+// inventory until a separate need appears.
+func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
 	itemlogos.Handler{Store: itemlogos.Store{Objects: dependencies.ObjectStore}}.RegisterRoutes(v1)
 }

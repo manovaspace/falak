@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 )
@@ -18,7 +19,7 @@ func TestSeedDemoReceiptsIsIdempotent(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	if err := SeedDemoReceipts(ctx, db); err != nil {
+	if err := SeedDemoReceipts(ctx, db, identity.NewClient(identity.NewPostgresAccessStore(db))); err != nil {
 		t.Fatalf("first seed: %v", err)
 	}
 	first := demoSeedSnapshot(ctx, t, db)
@@ -48,7 +49,7 @@ func TestSeedDemoReceiptsIsIdempotent(t *testing.T) {
 		t.Fatalf("subject display name = %q, want %q", subjectName, demoSeedSubjectName)
 	}
 
-	if err := SeedDemoReceipts(ctx, db); err != nil {
+	if err := SeedDemoReceipts(ctx, db, identity.NewClient(identity.NewPostgresAccessStore(db))); err != nil {
 		t.Fatalf("second seed: %v", err)
 	}
 	if second := demoSeedSnapshot(ctx, t, db); !reflect.DeepEqual(second, first) {
@@ -62,7 +63,7 @@ func TestSeedDemoReceiptsCoversPaymentStates(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	if err := SeedDemoReceipts(ctx, db); err != nil {
+	if err := SeedDemoReceipts(ctx, db, identity.NewClient(identity.NewPostgresAccessStore(db))); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 

@@ -66,6 +66,7 @@ Dev server runs on **port 16001**.
 - **Monorepo packages:** `@fryto/ops-core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The web app keeps the access token in memory only and restores the session from the HttpOnly refresh cookie. A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
 - **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
+- **API process modes:** `apps/api/cmd/all` runs every module in one process and is the only deployed/demo shape today; `cmd/server` is its thin alias. `cmd/receipts` runs receipts alone with its own database connection and the in-process identity client. Receipts tables live in schema `receipts`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollback.
 
 
 ## Brand tokens

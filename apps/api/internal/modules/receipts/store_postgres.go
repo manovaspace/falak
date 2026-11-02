@@ -19,23 +19,65 @@ import (
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
 // and row lock the receipts module uses lives in this file.
 type PostgresStore struct {
-	db      *sql.DB
-	queries *sqlcgen.Queries
+	db       *sql.DB
+	queries  *sqlcgen.Queries
+	identity Identity
 }
 
-func NewPostgresStore(db *sql.DB) *PostgresStore {
-	return &PostgresStore{db: db, queries: sqlcgen.New(db)}
+func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
+	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
 }
 
 // receiptPaidLateral derives the paid Rial total once per receipt so listing,
 // counting, and status filtering share one definition.
-const receiptPaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+const receiptPaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
 
-const receiptCountFrom = ` FROM receipts r JOIN receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
+const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,COALESCE(up.display_name,''),r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN fryto_access_subjects up ON up.subject_id=r.uploader_subject` + receiptPaidLateral
+// Display names are resolved through the identity port, never by joining
+// identity tables. The empty string keeps the column positions stable.
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
 
-const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,COALESCE(rb.display_name,''),p.voided_at,p.voided_by_subject,p.void_reason FROM receipt_payments p LEFT JOIN fryto_access_subjects rb ON rb.subject_id=p.recorded_by_subject`
+const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
+
+// displayNames resolves each subject once for a page of rows. A nil port keeps
+// the empty names (unit tests that only exercise amount rules).
+func (s *PostgresStore) displayNames(ctx context.Context, subjects []string) (map[string]string, error) {
+	if s.identity == nil {
+		return map[string]string{}, nil
+	}
+	return s.identity.DisplayNames(ctx, subjects)
+}
+
+func (s *PostgresStore) applyReceiptNames(ctx context.Context, items []Receipt) error {
+	subjects := make([]string, 0, len(items))
+	for _, item := range items {
+		subjects = append(subjects, item.UploaderSubject)
+	}
+	names, err := s.displayNames(ctx, subjects)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		items[i].UploaderName = names[items[i].UploaderSubject]
+	}
+	return nil
+}
+
+func (s *PostgresStore) applyPaymentNames(ctx context.Context, payments []Payment) error {
+	subjects := make([]string, 0, len(payments))
+	for _, payment := range payments {
+		subjects = append(subjects, payment.RecordedBySubject)
+	}
+	names, err := s.displayNames(ctx, subjects)
+	if err != nil {
+		return err
+	}
+	for i := range payments {
+		payments[i].RecordedByName = names[payments[i].RecordedBySubject]
+	}
+	return nil
+}
 
 func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, error) {
 	rows, err := s.queries.ListReceiptCategories(ctx)
@@ -91,6 +133,14 @@ func (s *PostgresStore) ListReceipts(ctx context.Context, query ReceiptListQuery
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Release the connection before resolving names: the identity port may use
+	// the same pool, including a one-connection test pool.
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := s.applyReceiptNames(ctx, items); err != nil {
+		return nil, err
+	}
 	return items, nil
 }
 
@@ -101,7 +151,18 @@ func (s *PostgresStore) Receipt(ctx context.Context, id string) (Receipt, *strin
 	if errors.Is(err, sql.ErrNoRows) {
 		return Receipt{}, nil, ErrReceiptNotFound
 	}
-	return item, key, err
+	if err != nil {
+		return Receipt{}, nil, err
+	}
+	items := []Receipt{item}
+	if err := s.applyReceiptNames(ctx, items); err != nil {
+		return Receipt{}, nil, err
+	}
+	item = items[0]
+	if err := s.applyPaymentNames(ctx, item.Payments); err != nil {
+		return Receipt{}, nil, err
+	}
+	return item, key, nil
 }
 
 func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) error {
@@ -157,14 +218,14 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	// The stored total is not compared here: the guard is new total versus paid.
 	// The locked read exists to serialize with payment inserts and to notice a
 	// receipt deleted after the read above.
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts WHERE id=$1 FOR UPDATE`, update.ID).Scan(&lockedTotal); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE id=$1 FOR UPDATE`, update.ID).Scan(&lockedTotal); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrReceiptNotFound
 		}
 		return err
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, update.ID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, update.ID).Scan(&paidMinor); err != nil {
 		return err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
@@ -174,7 +235,7 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	if update.SetDueOn {
 		dueOnClause = ",due_on=$10"
 	}
-	updateSQL := `UPDATE receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1`
+	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1`
 	var quantity, unit any
 	if update.Quantity != nil {
 		quantity = *update.Quantity
@@ -200,7 +261,7 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 // one row at a time under socket backpressure and aborts chunked transmission
 // on a read error, so a partial CSV cannot end successfully.
 func (s *PostgresStore) ExportReceipts(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts r JOIN receipt_categories c ON c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +282,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if in.IdempotencyKey != "" {
 		existing, err := paymentForReceipt(ctx, s.db, in.IdempotencyKey, in.ReceiptID)
 		if err == nil {
-			return existing, nil
+			return s.paymentWithName(ctx, existing)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, err
@@ -235,14 +296,14 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	defer func() { _ = tx.Rollback() }()
 
 	var totalMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts WHERE id=$1 FOR UPDATE`, in.ReceiptID).Scan(&totalMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE id=$1 FOR UPDATE`, in.ReceiptID).Scan(&totalMinor); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrReceiptNotFound
 		}
 		return Payment{}, err
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, in.ReceiptID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, in.ReceiptID).Scan(&paidMinor); err != nil {
 		return Payment{}, err
 	}
 	var overpayment *OverpaymentError
@@ -253,7 +314,10 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		if errors.As(err, &overpayment) && in.IdempotencyKey != "" {
 			existing, keyErr := paymentForReceipt(ctx, tx, in.IdempotencyKey, in.ReceiptID)
 			if keyErr == nil {
-				return existing, nil
+				if commitErr := tx.Commit(); commitErr != nil {
+					return Payment{}, commitErr
+				}
+				return s.paymentWithName(ctx, existing)
 			}
 			if !errors.Is(keyErr, sql.ErrNoRows) {
 				return Payment{}, keyErr
@@ -263,7 +327,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 
 	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
+	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
 		uuid.NewString(), in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey)).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
@@ -277,7 +341,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING 
 		if err := tx.Commit(); err != nil {
 			return Payment{}, err
 		}
-		return existing, nil
+		return s.paymentWithName(ctx, existing)
 	}
 	if err != nil {
 		return Payment{}, err
@@ -293,11 +357,11 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING 
 // per row.
 func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error) {
 	var voidedID string
-	err := s.db.QueryRowContext(ctx, `UPDATE receipt_payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE id=$1 AND receipt_id=$2 AND voided_at IS NULL RETURNING id`,
+	err := s.db.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE id=$1 AND receipt_id=$2 AND voided_at IS NULL RETURNING id`,
 		paymentID, receiptID, actor, reason).Scan(&voidedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		var alreadyVoided *time.Time
-		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipt_payments WHERE id=$1 AND receipt_id=$2`, paymentID, receiptID).Scan(&alreadyVoided)
+		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE id=$1 AND receipt_id=$2`, paymentID, receiptID).Scan(&alreadyVoided)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return Payment{}, ErrPaymentNotFound
@@ -318,7 +382,21 @@ func (s *PostgresStore) payment(ctx context.Context, id string) (Payment, error)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Payment{}, ErrPaymentNotFound
 	}
-	return payment, err
+	if err != nil {
+		return Payment{}, err
+	}
+	return s.paymentWithName(ctx, payment)
+}
+
+// paymentWithName resolves the recorder's display name through the identity
+// port. Callers must not hold a transaction: the port may use the same pool.
+func (s *PostgresStore) paymentWithName(ctx context.Context, payment Payment) (Payment, error) {
+	names, err := s.displayNames(ctx, []string{payment.RecordedBySubject})
+	if err != nil {
+		return Payment{}, err
+	}
+	payment.RecordedByName = names[payment.RecordedBySubject]
+	return payment, nil
 }
 
 func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {

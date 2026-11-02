@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"context"
 	"io"
 	"net/http/httptest"
 	"strconv"
@@ -12,9 +13,13 @@ import (
 )
 
 func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
-	args := movementFilterArgs(MovementFilters{})
-	if len(args) != 10 {
-		t.Fatalf("expected ten bound parameters, got %d", len(args))
+	store := &PostgresStore{}
+	args, err := store.movementFilterArgs(context.Background(), MovementFilters{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(args) != 11 {
+		t.Fatalf("expected eleven bound parameters, got %d", len(args))
 	}
 	if args[1] != nil || args[2] != nil {
 		t.Fatalf("unused list filters must bind as NULL, got items=%v types=%v", args[1], args[2])
@@ -24,11 +29,14 @@ func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 	}
 
 	itemA, itemB := uuid.New(), uuid.New()
-	args = movementFilterArgs(MovementFilters{
+	args, err = store.movementFilterArgs(context.Background(), MovementFilters{
 		ItemID:        &itemA,
 		ItemIDs:       []uuid.UUID{itemA, itemB},
 		MovementTypes: []string{"usage", "waste"},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	items, ok := args[1].([]string)
 	if !ok || len(items) != 2 || items[0] != itemA.String() || items[1] != itemB.String() {
 		t.Fatalf("item ids must be de-duplicated and kept in order, got %v", args[1])
@@ -40,7 +48,11 @@ func TestMovementFilterArgsBindListsAndSkipsUnusedDimensions(t *testing.T) {
 }
 
 func TestMovementFilterArgsUnknownTypeMatchesNothing(t *testing.T) {
-	args := movementFilterArgs(MovementFilters{MovementType: "bogus"})
+	store := &PostgresStore{}
+	args, err := store.movementFilterArgs(context.Background(), MovementFilters{MovementType: "bogus"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	types, ok := args[2].([]string)
 	if !ok || len(types) != 0 {
 		t.Fatalf("an unknown type must bind an empty list, not NULL, got %#v", args[2])

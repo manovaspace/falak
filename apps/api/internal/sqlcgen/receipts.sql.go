@@ -14,7 +14,7 @@ import (
 )
 
 const insertInitialPayment = `-- name: InsertInitialPayment :exec
-INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
+INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
 VALUES($1,$2,$3,$4,$5,$6,$7,NULL)
 `
 
@@ -42,7 +42,7 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 }
 
 const insertReceipt = `-- name: InsertReceipt :exec
-INSERT INTO receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
+INSERT INTO receipts.receipts(id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
 VALUES($1,$2,$3,'IRR','toman',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 `
 
@@ -86,7 +86,7 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 }
 
 const listReceiptCategories = `-- name: ListReceiptCategories :many
-SELECT id,slug,name_fa,name_en,sort_order FROM receipt_categories WHERE is_active=true ORDER BY sort_order,slug
+SELECT id,slug,name_fa,name_en,sort_order FROM receipts.receipt_categories WHERE is_active=true ORDER BY sort_order,slug
 `
 
 type ListReceiptCategoriesRow struct {
@@ -127,7 +127,7 @@ func (q *Queries) ListReceiptCategories(ctx context.Context) ([]ListReceiptCateg
 }
 
 const receiptCategoryActive = `-- name: ReceiptCategoryActive :one
-SELECT is_active FROM receipt_categories WHERE id=$1
+SELECT is_active FROM receipts.receipt_categories WHERE id=$1
 `
 
 func (q *Queries) ReceiptCategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -138,7 +138,7 @@ func (q *Queries) ReceiptCategoryActive(ctx context.Context, id uuid.UUID) (bool
 }
 
 const receiptCategoryNames = `-- name: ReceiptCategoryNames :one
-SELECT name_fa,name_en FROM receipt_categories WHERE id=$1
+SELECT name_fa,name_en FROM receipts.receipt_categories WHERE id=$1
 `
 
 type ReceiptCategoryNamesRow struct {

@@ -32,7 +32,9 @@ item-location settings accept `item_id` and `location_id`; balances accept `q`,
 and dates are validated before list SQL; an unknown `sort` or `status` is a 400.
 Search is a case-insensitive `fryto_norm` substring (maximum 200 bytes),
 including both stored languages and their Arabic/Persian letter and digit
-forms. Movement search also matches the recorded operator name/subject.
+forms. Movement search also matches the recorded operator name/subject and the
+identity display name, which is resolved through the identity client port
+rather than a join against `fryto_access_subjects`.
 
 `GET /items` sorts by `name_asc`, `name_desc`, `stock_desc`, or `stock_asc`,
 where stock is the item's total across active locations, and filters by

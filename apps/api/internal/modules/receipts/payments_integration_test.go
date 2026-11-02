@@ -319,7 +319,7 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := fiber.New()
 	api := app.Group("/api/v1")
-	Handler{Store: NewPostgresStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
+	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
 	return paymentTestServer{
 		receiptTestServer: receiptTestServer{app: app, db: db, objects: objects, token: signPaymentToken(t, key, "receipt-manager")},
 		key:               key,

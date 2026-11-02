@@ -1,9 +1,14 @@
 # Receipts module
 
 `internal/modules/receipts` owns predefined receipt categories, purchase
-metadata, object references, and CSV reporting. It depends on the platform
-database pool, object-store port, and identity middleware through route
-composition. It never queries or updates inventory tables.
+metadata, object references, and CSV reporting. Its tables live in the
+`receipts` schema (`00016`), and every query qualifies `receipts.<table>` rather
+than relying on `search_path`. It depends on the platform database pool,
+object-store port, and identity middleware through route composition. It never
+queries or updates inventory tables and never reads identity tables: uploader
+and recorder display names come through the receipts `Identity` port, whose
+in-process strategy is `identity.NewClient` and whose HTTP strategy is the next
+delivery. It can run as `cmd/receipts` beside `cmd/all` without code changes.
 
 ## Money and purchase time
 

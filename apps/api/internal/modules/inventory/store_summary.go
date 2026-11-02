@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
@@ -51,29 +52,62 @@ type MovementOperator struct {
 
 // GetMovementOperators lists distinct operators from the ledger. A non-empty
 // operatorID narrows the list to that operator and is how staff see only
-// themselves.
+// themselves. Names come from the identity port; ordering and paging happen
+// after the names are resolved because the name is part of the sort key.
 func (s *PostgresStore) GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error) {
-	const source = ` FROM (
-		SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
-		       COALESCE(fas.display_name, CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '') AS operator_name
-		FROM stock_movements sm LEFT JOIN fryto_access_subjects fas ON fas.subject_id=sm.operator_id
+	const source = `SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
+		       COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '')
+		FROM stock_movements sm
 		WHERE sm.movement_type <> 'TRANSFER_IN' AND ($1::text = '' OR sm.operator_id=$1)
-		ORDER BY sm.operator_id, sm.created_at DESC, sm.id DESC
-	) operators`
-	rows, total, err := s.pageRows(ctx, page, `SELECT operator_id, operator_name`, source, ` ORDER BY operator_name, operator_id`, operatorID)
+		ORDER BY sm.operator_id, sm.created_at DESC, sm.id DESC`
+	rows, err := s.db.QueryContext(ctx, source, operatorID)
 	if err != nil {
 		return pagination.Result[MovementOperator]{}, err
 	}
 	defer func() { _ = rows.Close() }()
 	list := make([]MovementOperator, 0)
+	subjects := make([]string, 0)
 	for rows.Next() {
 		var item MovementOperator
 		if err := rows.Scan(&item.OperatorID, &item.OperatorName); err != nil {
 			return pagination.Result[MovementOperator]{}, err
 		}
 		list = append(list, item)
+		subjects = append(subjects, item.OperatorID)
 	}
-	return pagination.Result[MovementOperator]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
+	if err := rows.Err(); err != nil {
+		return pagination.Result[MovementOperator]{}, err
+	}
+	if err := rows.Close(); err != nil {
+		return pagination.Result[MovementOperator]{}, err
+	}
+	if s.identity != nil && len(subjects) > 0 {
+		names, err := s.identity.DisplayNames(ctx, subjects)
+		if err != nil {
+			return pagination.Result[MovementOperator]{}, err
+		}
+		for i := range list {
+			if name := names[list[i].OperatorID]; name != "" {
+				list[i].OperatorName = name
+			}
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].OperatorName != list[j].OperatorName {
+			return list[i].OperatorName < list[j].OperatorName
+		}
+		return list[i].OperatorID < list[j].OperatorID
+	})
+	total := len(list)
+	start := page.Offset()
+	if start > total {
+		start = total
+	}
+	end := start + page.PageSize
+	if end > total {
+		end = total
+	}
+	return pagination.Result[MovementOperator]{Items: list[start:end], Page: page.Page, PageSize: page.PageSize, Total: total}, nil
 }
 
 func (s *PostgresStore) GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error) {
