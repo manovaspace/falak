@@ -69,6 +69,22 @@ func (q *Queries) GetModuleEntitlement(ctx context.Context, arg GetModuleEntitle
 	return i, err
 }
 
+const insertModuleIfAbsent = `-- name: InsertModuleIfAbsent :exec
+INSERT INTO entitlements.org_modules (org_id, module, enabled)
+VALUES ($1, $2, TRUE)
+ON CONFLICT (org_id, module) DO NOTHING
+`
+
+type InsertModuleIfAbsentParams struct {
+	OrgID  uuid.UUID
+	Module string
+}
+
+func (q *Queries) InsertModuleIfAbsent(ctx context.Context, arg InsertModuleIfAbsentParams) error {
+	_, err := q.db.ExecContext(ctx, insertModuleIfAbsent, arg.OrgID, arg.Module)
+	return err
+}
+
 const listModuleEntitlements = `-- name: ListModuleEntitlements :many
 SELECT org_id, module, enabled, valid_until, updated_at
 FROM entitlements.org_modules

@@ -94,6 +94,11 @@ services:
       # Tokens without an org claim keep working until Orbit Auth issues the
       # claim in production. Non-secret; see TENANCY_FALLBACK in the env schema.
       TENANCY_FALLBACK: "on"
+      # Organization provisioning events. The default in-process transport
+      # disables the consumer; nats delivers auth.org.created and memberships.
+      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
+      BUS_NATS_URL: ${BUS_NATS_URL:-}
+      DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

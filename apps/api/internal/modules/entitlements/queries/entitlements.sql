@@ -19,3 +19,8 @@ INSERT INTO entitlements.org_modules (org_id, module, enabled, updated_at)
 VALUES ($1, $2, FALSE, now())
 ON CONFLICT (org_id, module) DO UPDATE
 SET enabled = FALSE, updated_at = now();
+
+-- name: InsertModuleIfAbsent :exec
+INSERT INTO entitlements.org_modules (org_id, module, enabled)
+VALUES ($1, $2, TRUE)
+ON CONFLICT (org_id, module) DO NOTHING;

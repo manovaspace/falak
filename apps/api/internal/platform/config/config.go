@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -36,6 +37,14 @@ type Config struct {
 	// TenancyFallback keeps tokens without an org claim working during the
 	// single-tenant transition. It defaults to on.
 	TenancyFallback bool
+	// BusTransport is BUS_TRANSPORT: inproc or nats. The provisioning consumer
+	// does not start on inproc.
+	BusTransport string
+	// BusNATSURL is BUS_NATS_URL and is required when BusTransport is nats.
+	BusNATSURL string
+	// DefaultModules is the parsed DEFAULT_MODULES list an organization gets
+	// when auth.org.created provisions it.
+	DefaultModules []entitlements.Module
 }
 
 // Load reads the configuration every deployed process needs.
@@ -126,7 +135,64 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.BusTransport, cfg.BusNATSURL, err = BusFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.DefaultModules, err = DefaultModulesFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// BusFromEnv reads BUS_TRANSPORT and BUS_NATS_URL. The default is the
+// in-process transport, which does not carry events between services and
+// therefore leaves provisioning disabled; nats requires its URL.
+func BusFromEnv() (string, string, error) {
+	transport := strings.ToLower(strings.TrimSpace(os.Getenv("BUS_TRANSPORT")))
+	if transport == "" {
+		transport = "inproc"
+	}
+	switch transport {
+	case "inproc":
+	case "nats":
+		if strings.TrimSpace(os.Getenv("BUS_NATS_URL")) == "" {
+			return "", "", fmt.Errorf("BUS_NATS_URL is required when BUS_TRANSPORT=nats")
+		}
+	default:
+		return "", "", fmt.Errorf("BUS_TRANSPORT must be inproc or nats")
+	}
+	return transport, strings.TrimSpace(os.Getenv("BUS_NATS_URL")), nil
+}
+
+// DefaultModulesFromEnv reads DEFAULT_MODULES, the comma list of modules a
+// newly provisioned organization receives. It defaults to inventory,finance;
+// an unknown name is a start-up error so a typo never silently provisions an
+// organization with no modules.
+func DefaultModulesFromEnv() ([]entitlements.Module, error) {
+	raw := strings.TrimSpace(os.Getenv("DEFAULT_MODULES"))
+	if raw == "" {
+		raw = "inventory,finance"
+	}
+	parts := splitList(raw)
+	if len(parts) == 0 {
+		return nil, fmt.Errorf("DEFAULT_MODULES must name at least one module")
+	}
+	modules := make([]entitlements.Module, 0, len(parts))
+	seen := make(map[entitlements.Module]struct{}, len(parts))
+	for _, part := range parts {
+		module, err := entitlements.ParseModule(part)
+		if err != nil {
+			return nil, fmt.Errorf("DEFAULT_MODULES: %w", err)
+		}
+		if _, ok := seen[module]; ok {
+			continue
+		}
+		seen[module] = struct{}{}
+		modules = append(modules, module)
+	}
+	return modules, nil
 }
 
 // OrganizationIDFromEnv reads DEFAULT_ORG_ID and falls back to Fryto's
