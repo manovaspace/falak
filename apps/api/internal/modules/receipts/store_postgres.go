@@ -14,6 +14,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	orbit "github.com/manovaspace/orbit-observability"
 )
 
@@ -30,16 +31,31 @@ func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 }
 
 // receiptPaidLateral derives the paid Rial total once per receipt so listing,
-// counting, and status filtering share one definition.
-const receiptPaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+// counting, and status filtering share one definition. The payment rows are
+// correlated to the receipt's organization, so a ledger row cannot contribute
+// to another organization's receipt.
+const receiptPaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.org_id=r.org_id AND p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
 
-const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
+const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptPaidLateral
 
 // Display names are resolved through the identity port, never by joining
 // identity tables. The empty string keeps the column positions stable.
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id` + receiptPaidLateral
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptPaidLateral
 
 const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
+
+// scopeReceiptWhere appends the organization from the request context to a
+// filter fragment built by the HTTP layer. The caller's argument slice is not
+// reused, so its placeholder numbering stays intact. Receipt filters are
+// written against the r alias used by the count, list, and export queries.
+func scopeReceiptWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
+	args = append(append([]any{}, args...), orgID)
+	condition := fmt.Sprintf("r.org_id=$%d", len(args))
+	if where == "" {
+		return " WHERE " + condition, args
+	}
+	return where + " AND " + condition, args
+}
 
 // displayNames resolves each subject once for a page of rows. A nil port keeps
 // the empty names (unit tests that only exercise amount rules).
@@ -81,7 +97,7 @@ func (s *PostgresStore) applyPaymentNames(ctx context.Context, payments []Paymen
 }
 
 func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, error) {
-	rows, err := s.queries.ListReceiptCategories(ctx)
+	rows, err := s.queries.ListReceiptCategories(ctx, nullableOrg(tenancy.MustOrg(ctx)))
 	if err != nil {
 		return nil, err
 	}
@@ -95,11 +111,11 @@ func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, erro
 }
 
 func (s *PostgresStore) CategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
-	return s.queries.ReceiptCategoryActive(ctx, id)
+	return s.queries.ReceiptCategoryActive(ctx, sqlcgen.ReceiptCategoryActiveParams{OrgID: nullableOrg(tenancy.MustOrg(ctx)), ID: id})
 }
 
 func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string, string, error) {
-	row, err := s.queries.ReceiptCategoryNames(ctx, id)
+	row, err := s.queries.ReceiptCategoryNames(ctx, sqlcgen.ReceiptCategoryNamesParams{OrgID: nullableOrg(tenancy.MustOrg(ctx)), ID: id})
 	if err != nil {
 		return "", "", err
 	}
@@ -107,6 +123,7 @@ func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string
 }
 
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {
+	where, args = scopeReceiptWhere(where, args, tenancy.MustOrg(ctx))
 	var total int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+receiptCountFrom+where, args...).Scan(&total); err != nil {
 		return 0, err
@@ -115,8 +132,9 @@ func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []
 }
 
 func (s *PostgresStore) ListReceipts(ctx context.Context, query ReceiptListQuery) ([]Receipt, error) {
-	queryArgs := append(append([]any{}, query.Args...), query.PageSize, query.Offset)
-	rows, err := s.db.QueryContext(ctx, receiptSelect+query.Where+query.Order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(query.Args)+1, len(query.Args)+2), queryArgs...)
+	where, args := scopeReceiptWhere(query.Where, query.Args, tenancy.MustOrg(ctx))
+	queryArgs := append(append([]any{}, args...), query.PageSize, query.Offset)
+	rows, err := s.db.QueryContext(ctx, receiptSelect+where+query.Order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +187,7 @@ func (s *PostgresStore) Receipt(ctx context.Context, id string) (Receipt, *strin
 func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) error {
 	// The receipt and its optional first payment commit together. A create-time
 	// payment has no idempotency key: NULL is the absence of one, not a value.
+	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
@@ -184,7 +203,7 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	}
 	queries := s.queries.WithTx(tx)
 	if err := queries.InsertReceipt(ctx, sqlcgen.InsertReceiptParams{
-		ID: receiptID, Title: nullString(input.Title), CategoryID: categoryID,
+		ID: receiptID, OrgID: nullableOrg(orgID), Title: nullString(input.Title), CategoryID: categoryID,
 		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
 		Quantity: nullString(input.Quantity), QuantityUnit: nullString(input.QuantityUnit), Notes: nullString(input.Notes),
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
@@ -195,7 +214,7 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	}
 	if input.InitialPayment != nil {
 		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
-			ID: uuid.New(), ReceiptID: receiptID,
+			ID: uuid.New(), OrgID: nullableOrg(orgID), ReceiptID: receiptID,
 			EnteredAmount: input.InitialPayment.EnteredAmount, AmountMinorUnits: input.InitialPayment.AmountMinorUnits,
 			PaidAt: input.InitialPayment.PaidAt.UTC(), Method: input.InitialPayment.Method,
 			RecordedBySubject: input.UploaderSubject,
@@ -210,6 +229,7 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	// Lock the receipt so a payment cannot land between the paid sum and the
 	// update. The lock also confirms the row still exists after the handler's
 	// read.
+	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
@@ -218,25 +238,21 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	var lockedTotal string
 	// The stored total is not compared here: the guard is new total versus paid.
 	// The locked read exists to serialize with payment inserts and to notice a
-	// receipt deleted after the read above.
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE id=$1 FOR UPDATE`, update.ID).Scan(&lockedTotal); err != nil {
+	// receipt deleted after the read above. It is scoped to the caller's
+	// organization, so another organization's id reads as missing.
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, update.ID).Scan(&lockedTotal); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrReceiptNotFound
 		}
 		return err
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, update.ID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE org_id=$1 AND receipt_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
 		return err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
 		return err
 	}
-	dueOnClause := ""
-	if update.SetDueOn {
-		dueOnClause = ",due_on=$10"
-	}
-	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1`
 	var quantity, unit any
 	if update.Quantity != nil {
 		quantity = *update.Quantity
@@ -245,13 +261,17 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 		unit = *update.QuantityUnit
 	}
 	args := []any{update.ID, update.Title, update.CategoryID, update.EnteredAmount, update.AmountMinorUnits, quantity, unit, update.Notes, update.PurchaseAt}
+	dueOnClause := ""
 	if update.SetDueOn {
 		var dueOn any
 		if update.DueOn != nil {
 			dueOn = *update.DueOn
 		}
 		args = append(args, dueOn)
+		dueOnClause = fmt.Sprintf(",due_on=$%d", len(args))
 	}
+	args = append(args, orgID)
+	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
 	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
 		return err
 	}
@@ -262,7 +282,8 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 // one row at a time under socket backpressure and aborts chunked transmission
 // on a read error, so a partial CSV cannot end successfully.
 func (s *PostgresStore) ExportReceipts(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	where, args = scopeReceiptWhere(where, args, tenancy.MustOrg(ctx))
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM receipts.receipt_payments p WHERE p.org_id=r.org_id AND p.receipt_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -280,8 +301,9 @@ func (s *PostgresStore) ExportReceipts(ctx context.Context, where string, args [
 // committed still returns that payment instead of an overpayment. Concurrent
 // callers therefore serialize on the receipt row and cannot overpay it.
 func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Payment, error) {
+	orgID := tenancy.MustOrg(ctx)
 	if in.IdempotencyKey != "" {
-		existing, err := paymentForReceipt(ctx, s.db, in.IdempotencyKey, in.ReceiptID)
+		existing, err := paymentForReceipt(ctx, s.db, orgID, in.IdempotencyKey, in.ReceiptID)
 		if err == nil {
 			return s.paymentWithName(ctx, existing)
 		}
@@ -297,14 +319,14 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	defer func() { _ = tx.Rollback() }()
 
 	var totalMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE id=$1 FOR UPDATE`, in.ReceiptID).Scan(&totalMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, in.ReceiptID).Scan(&totalMinor); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrReceiptNotFound
 		}
 		return Payment{}, err
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE receipt_id=$1 AND voided_at IS NULL`, in.ReceiptID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE org_id=$1 AND receipt_id=$2 AND voided_at IS NULL`, orgID, in.ReceiptID).Scan(&paidMinor); err != nil {
 		return Payment{}, err
 	}
 	var overpayment *OverpaymentError
@@ -313,7 +335,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		// request waited for the lock. Resolve the key against the locked state
 		// before reporting an overpayment.
 		if errors.As(err, &overpayment) && in.IdempotencyKey != "" {
-			existing, keyErr := paymentForReceipt(ctx, tx, in.IdempotencyKey, in.ReceiptID)
+			existing, keyErr := paymentForReceipt(ctx, tx, orgID, in.IdempotencyKey, in.ReceiptID)
 			if keyErr == nil {
 				if commitErr := tx.Commit(); commitErr != nil {
 					return Payment{}, commitErr
@@ -328,14 +350,19 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 
 	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey)).Scan(&insertedID)
+	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
+		uuid.NewString(), orgID, in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey)).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
 		// when it belongs to this receipt; a key owned by another receipt is a
-		// conflict, never a cross-receipt response.
-		existing, findErr := paymentForReceipt(ctx, tx, in.IdempotencyKey, in.ReceiptID)
+		// conflict, never a cross-receipt response. The lookup is scoped to the
+		// organization, so a key held by another organization is a conflict
+		// without reading that organization's payment.
+		existing, findErr := paymentForReceipt(ctx, tx, orgID, in.IdempotencyKey, in.ReceiptID)
+		if errors.Is(findErr, sql.ErrNoRows) {
+			return Payment{}, ErrIdempotencyKeyConflict
+		}
 		if findErr != nil {
 			return Payment{}, findErr
 		}
@@ -355,14 +382,16 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (idempotency_key) DO NOTHING 
 
 // VoidPayment marks one payment as voided. Voiding only lowers the paid total,
 // so it needs no receipt lock; the append-only trigger allows exactly one void
-// per row.
+// per row. Both the update and the already-voided probe are scoped to the
+// caller's organization.
 func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error) {
+	orgID := tenancy.MustOrg(ctx)
 	var voidedID string
-	err := s.db.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE id=$1 AND receipt_id=$2 AND voided_at IS NULL RETURNING id`,
-		paymentID, receiptID, actor, reason).Scan(&voidedID)
+	err := s.db.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id`,
+		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		var alreadyVoided *time.Time
-		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE id=$1 AND receipt_id=$2`, paymentID, receiptID).Scan(&alreadyVoided)
+		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return Payment{}, ErrPaymentNotFound
@@ -379,7 +408,7 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 }
 
 func (s *PostgresStore) payment(ctx context.Context, id string) (Payment, error) {
-	payment, err := scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE p.id=$1`, id))
+	payment, err := scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.id=$2`, tenancy.MustOrg(ctx), id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Payment{}, ErrPaymentNotFound
 	}
@@ -410,12 +439,14 @@ func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, err
 
 // loadReceipt is the full read model: derived amounts plus the payment ledger,
 // oldest payment first. It returns the storage object key alongside the
-// receipt, and sql.ErrNoRows when the receipt does not exist.
+// receipt, and sql.ErrNoRows when the receipt does not exist in the caller's
+// organization.
 func loadReceipt(ctx context.Context, db *sql.DB, id string) (Receipt, *string, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return Receipt{}, nil, errInvalidReceiptID
 	}
-	item, key, err := scanReceipt(db.QueryRowContext(ctx, receiptSelect+` WHERE r.id=$1`, id))
+	orgID := tenancy.MustOrg(ctx)
+	item, key, err := scanReceipt(db.QueryRowContext(ctx, receiptSelect+` WHERE r.org_id=$1 AND r.id=$2`, orgID, id))
 	if err != nil {
 		return Receipt{}, nil, err
 	}
@@ -429,7 +460,7 @@ func loadReceipt(ctx context.Context, db *sql.DB, id string) (Receipt, *string, 
 }
 
 func loadPayments(ctx context.Context, db *sql.DB, receiptID string) ([]Payment, error) {
-	rows, err := db.QueryContext(ctx, paymentSelect+` WHERE p.receipt_id=$1 ORDER BY p.paid_at,p.recorded_at,p.id`, receiptID)
+	rows, err := db.QueryContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.receipt_id=$2 ORDER BY p.paid_at,p.recorded_at,p.id`, tenancy.MustOrg(ctx), receiptID)
 	if err != nil {
 		return nil, err
 	}
@@ -450,15 +481,16 @@ func loadPayments(ctx context.Context, db *sql.DB, receiptID string) ([]Payment,
 
 // findByKey works on both the pool and a transaction so a losing insert can
 // read the winner's committed row before committing its own empty transaction.
-func findByKey(ctx context.Context, queryer paymentQueryer, key string) (Payment, error) {
-	return scanPayment(queryer.QueryRowContext(ctx, paymentSelect+` WHERE p.idempotency_key=$1`, key))
+func findByKey(ctx context.Context, queryer paymentQueryer, orgID uuid.UUID, key string) (Payment, error) {
+	return scanPayment(queryer.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.idempotency_key=$2`, orgID, key))
 }
 
 // paymentForReceipt resolves an idempotency key for this receipt. A key owned by
 // another receipt is a conflict: returning that row under this receipt's path
-// would leak a payment across receipts.
-func paymentForReceipt(ctx context.Context, queryer paymentQueryer, key, receiptID string) (Payment, error) {
-	payment, err := findByKey(ctx, queryer, key)
+// would leak a payment across receipts. The lookup is scoped to the caller's
+// organization, so a key held by another organization is invisible here.
+func paymentForReceipt(ctx context.Context, queryer paymentQueryer, orgID uuid.UUID, key, receiptID string) (Payment, error) {
+	payment, err := findByKey(ctx, queryer, orgID, key)
 	if err != nil {
 		return Payment{}, err
 	}
@@ -479,6 +511,13 @@ func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 	var payment Payment
 	err := scanner.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason)
 	return payment, err
+}
+
+// nullableOrg adapts the resolved organization to the nullable org_id column
+// during the ADR-045 expand step. The store always sets it; the contract
+// migration that makes the column NOT NULL comes later.
+func nullableOrg(orgID uuid.UUID) uuid.NullUUID {
+	return uuid.NullUUID{UUID: orgID, Valid: true}
 }
 
 // nullableKey stores no idempotency key as NULL: NULL is the absence of a key,

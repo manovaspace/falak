@@ -21,6 +21,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
@@ -318,14 +319,14 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,display_name) VALUES('payer','Pardis Payer')`); err != nil {
 		t.Fatal(err)
 	}
-	const insert = `INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,'cash','payer',$6,$7,$8,$9)`
+	const insert = `INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','payer',$7,$8,$9,$10)`
 	paidAt := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	// A voided payment must never count towards the paid aggregate.
 	voidedAt := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -405,7 +406,7 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 	}
 
 	// A second, earlier payment proves oldest-first ordering and the recorded-by join.
-	if _, err := server.db.Exec(insert, uuid.New(), first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	getResponse := server.request(t, http.MethodGet, "/api/v1/receipts/"+first.ID, "", "")

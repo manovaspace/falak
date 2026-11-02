@@ -16,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -848,7 +849,7 @@ func TestDuplicateKeyWinsOverOverpayAfterLockWait(t *testing.T) {
 	// assertions below still hold.
 	time.Sleep(150 * time.Millisecond)
 	winnerID := uuid.NewString()
-	if _, err := tx.Exec(`INSERT INTO receipt_payments(id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,'6000000','60000000',now(),'cash','receipt-manager','held-key')`, winnerID, receipt.ID); err != nil {
+	if _, err := tx.Exec(`INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'6000000','60000000',now(),'cash','receipt-manager','held-key')`, winnerID, config.DefaultOrganizationID, receipt.ID); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}
