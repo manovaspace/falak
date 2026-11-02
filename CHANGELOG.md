@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/manovaspace/fryto-ops/compare/v0.2.1...v0.3.0) (2026-11-02)
+
+
+### Features
+
+* **api:** add org_id to tenant tables and backfill the Fryto organization ([#55](https://github.com/manovaspace/fryto-ops/issues/55)) ([d7c02d3](https://github.com/manovaspace/fryto-ops/commit/d7c02d3fd8ad2efca9757e20a957faab98dc8ff1))
+* **api:** carry the request's organization into every transaction ([#57](https://github.com/manovaspace/fryto-ops/issues/57)) ([318e3eb](https://github.com/manovaspace/fryto-ops/commit/318e3ebf5ad09bd7c4e1c75368a2c9a2cde31f1d))
+* **api:** scope inventory, item-logo and identity queries by organization ([#61](https://github.com/manovaspace/fryto-ops/issues/61)) ([2a9dd41](https://github.com/manovaspace/fryto-ops/commit/2a9dd41231dc84b14f8863c6312113c163cc8ee3))
+* **ci:** deploy the web app to Vercel through GitHub Actions ([#58](https://github.com/manovaspace/fryto-ops/issues/58)) ([2eff930](https://github.com/manovaspace/fryto-ops/commit/2eff9302828ece7ca95563ebfc016e64037fad94))
+* **receipts:** scope every receipts query by organization ([#59](https://github.com/manovaspace/fryto-ops/issues/59)) ([6bb59c4](https://github.com/manovaspace/fryto-ops/commit/6bb59c40230e2052883268e7fc070fdbe3d33417))
+
 ## [0.2.1](https://github.com/manovaspace/fryto-ops/compare/v0.2.0...v0.2.1) (2026-11-02)
 
 
