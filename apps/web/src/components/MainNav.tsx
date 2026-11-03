@@ -20,6 +20,10 @@ export type MainNavProps = {
   activeTab?: MainTab | null;
   operationsOpen: boolean;
   permissions: ReadonlySet<string>;
+  /** Enabled product modules; omitted means every module. */
+  modules?: ReadonlySet<string>;
+  /** False when the role and modules leave no operation to run. */
+  operationsAvailable?: boolean;
   onNavigate?: (tab: MainTab) => void;
   onOpenOperations: () => void;
 };
@@ -55,6 +59,8 @@ export default function MainNav({
   activeTab,
   operationsOpen,
   permissions,
+  modules,
+  operationsAvailable = true,
   onNavigate,
   onOpenOperations,
 }: MainNavProps) {
@@ -62,8 +68,10 @@ export default function MainNav({
   const pathname = usePathname();
   // Management destinations live in the menu sheet; the mobile bar keeps the
   // primary destinations and the operations action.
-  const items = navItemsFor(permissions).filter(
-    (item) => item.section !== "management",
+  const items = navItemsFor(permissions, modules).filter(
+    (item) =>
+      item.section !== "management" &&
+      (item.key !== "operations" || operationsAvailable),
   );
 
   return (

@@ -85,6 +85,21 @@ export const messages = {
     peopleShowInactive: "نمایش غیرفعال‌ها",
     peopleStaffDenied: "فقط مدیر.",
     peopleTitle: "پرسنل",
+    orgActive: "سازمان فعال",
+    orgSwitch: "تغییر سازمان",
+    orgSwitchTitle: "تغییر سازمان",
+    orgSwitchHint: "سازمانی را انتخاب کنید که می‌خواهید در آن کار کنید.",
+    orgPickerTitle: "انتخاب سازمان",
+    orgPickerHint: "برای ادامه، سازمان خود را انتخاب کنید.",
+    orgUnavailableTitle: "این بخش برای سازمان شما فعال نیست",
+    orgUnavailableHint:
+      "برای استفاده از این بخش، سازمان دیگری را انتخاب کنید یا با مدیر سیستم تماس بگیرید.",
+    orgNotProvisionedTitle: "این سازمان هنوز در فرایـتو فعال نشده است",
+    orgNotProvisionedHint:
+      "سازمان دیگری را انتخاب کنید یا از مدیر بخواهید این سازمان را فعال کند.",
+    orgModuleInventory: "انبار",
+    orgModuleFinance: "مالی",
+    orgSwitchFailed: "تغییر سازمان انجام نشد؛ دوباره تلاش کنید.",
     receiptPhotoOptional:
       "عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.",
     receiptNoPhoto: "عکسی ثبت نشده.",
@@ -671,6 +686,21 @@ export const messages = {
     peopleShowInactive: "Show inactive",
     peopleStaffDenied: "Managers only.",
     peopleTitle: "People",
+    orgActive: "Active organization",
+    orgSwitch: "Switch organization",
+    orgSwitchTitle: "Switch organization",
+    orgSwitchHint: "Choose the organization you want to work in.",
+    orgPickerTitle: "Choose an organization",
+    orgPickerHint: "Choose an organization to continue.",
+    orgUnavailableTitle: "This section is not enabled for your organization",
+    orgUnavailableHint:
+      "Switch to another organization or ask an administrator to enable it.",
+    orgNotProvisionedTitle: "This organization is not set up for Fryto yet",
+    orgNotProvisionedHint:
+      "Switch to another organization or ask an administrator to enable this one.",
+    orgModuleInventory: "Inventory",
+    orgModuleFinance: "Finance",
+    orgSwitchFailed: "Could not switch organization. Try again.",
     receiptPhotoOptional:
       "The receipt photo is optional. You can continue without one.",
     receiptNoPhoto: "No photo attached.",

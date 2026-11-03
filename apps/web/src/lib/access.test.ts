@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canAccess,
+  canUseModule,
   NAV_ITEMS,
   navItemsFor,
   ROUTE_RULES,
+  routeModuleFor,
   routeRuleFor,
 } from "./access";
 import type { SessionRole } from "./auth-client";
@@ -246,5 +248,58 @@ describe("access manifest navigation", () => {
       mobile.map((item) => item.key),
       ["home", "balance", "operations", "receipts", "history"],
     );
+  });
+});
+
+describe("module-gated navigation", () => {
+  const financeOnly = new Set(["finance"]);
+  const inventoryOnly = new Set(["inventory"]);
+  const admin = permissionsFor("admin");
+
+  it("hides inventory entries when the inventory module is off", () => {
+    const keys = navItemsFor(admin, financeOnly).map((item) => item.key);
+    assert.equal(keys.includes("balance"), false);
+    assert.equal(keys.includes("catalog"), false);
+    assert.equal(keys.includes("history"), false);
+    assert.equal(keys.includes("operations"), true);
+    assert.equal(keys.includes("receipts"), true);
+  });
+
+  it("hides finance entries when the finance module is off", () => {
+    const keys = navItemsFor(admin, inventoryOnly).map((item) => item.key);
+    assert.equal(keys.includes("receipts"), false);
+    assert.equal(keys.includes("balance"), true);
+    assert.equal(keys.includes("catalog"), true);
+    assert.equal(keys.includes("history"), true);
+  });
+
+  it("keeps module-free destinations in every organization", () => {
+    const keys = navItemsFor(admin, new Set()).map((item) => item.key);
+    assert.deepEqual(keys, ["home", "reports", "team", "people", "settings"]);
+  });
+});
+
+describe("module-gated routes", () => {
+  it("maps each product route to its module", () => {
+    assert.equal(routeModuleFor("/inventory"), "inventory");
+    assert.equal(routeModuleFor("/inventory/locations"), "inventory");
+    assert.equal(routeModuleFor("/catalog/items"), "inventory");
+    assert.equal(routeModuleFor("/activity/items"), "inventory");
+    assert.equal(routeModuleFor("/receipts"), "finance");
+    assert.equal(routeModuleFor("/receipts/abc"), "finance");
+  });
+
+  it("leaves shared routes open to every module set", () => {
+    for (const path of ["/", "/settings", "/team", "/people", "/reports"]) {
+      assert.equal(routeModuleFor(path), null);
+      assert.equal(canUseModule(path, new Set()), true, path);
+    }
+  });
+
+  it("refuses a route when its module is disabled", () => {
+    assert.equal(canUseModule("/inventory", new Set(["finance"])), false);
+    assert.equal(canUseModule("/receipts", new Set(["inventory"])), false);
+    assert.equal(canUseModule("/receipts", new Set(["finance"])), true);
+    assert.equal(canUseModule("/inventory", new Set(["inventory"])), true);
   });
 });

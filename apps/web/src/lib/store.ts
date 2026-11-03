@@ -1,6 +1,6 @@
 import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useCurrentUser, usePermissions } from "./auth";
+import { useCurrentUser, useModules, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
 import { useReceiptActions } from "./data/receipts";
 
@@ -213,11 +213,15 @@ function saveLocal(local: LocalStore) {
   } catch {}
 }
 
-export function useStore() {
+export function useStore(enabled = true) {
   const account = useCurrentUser();
   const [local, setLocalState] = useState<LocalStore>(loadLocal);
   const permissions = usePermissions();
-  const inventory = useInventoryData(Boolean(account), permissions);
+  const modules = useModules();
+  const inventory = useInventoryData(
+    enabled && Boolean(account) && modules.has("inventory"),
+    permissions,
+  );
   const actions = useInventoryActions(inventory.apiItems);
   const receiptActions = useReceiptActions();
   const { data } = inventory;
@@ -229,7 +233,7 @@ export function useStore() {
   const store = useMemo<Store>(
     () => ({
       users: [...local.users, ...data.operators(local.users)],
-      balancesVisible: inventory.canReadBalances,
+      balancesVisible: inventory.canReadBalances && modules.has("inventory"),
       canManageCatalog: permissions.has("inventory.catalog.manage"),
       items: data.items,
       categories: data.categories,
@@ -237,7 +241,7 @@ export function useStore() {
       reasons: data.reasons,
       balances: data.balances,
     }),
-    [local, data, inventory.canReadBalances, permissions],
+    [local, data, inventory.canReadBalances, permissions, modules],
   );
 
   const update = useCallback((updater: (current: LocalStore) => LocalStore) => {

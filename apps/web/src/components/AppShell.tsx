@@ -10,7 +10,9 @@ import { type NavItem, type NavItemKey, navItemsFor } from "../lib/access";
 import { usePermissions } from "../lib/auth";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { allModulesSet } from "../lib/modules";
 import { operationsForRole } from "../lib/operations";
+import type { Org } from "../lib/orgs";
 import {
   type InventoryFilter,
   type OperationAction,
@@ -29,6 +31,7 @@ import MenuSheet, {
   type MenuTarget,
 } from "./MenuSheet";
 import OperationsSheet from "./OperationsSheet";
+import OrgSwitcher from "./org-switcher";
 
 export type Page =
   | "home"
@@ -49,6 +52,14 @@ export type AppShellProps = {
   title?: string;
   user: User;
   store: Store;
+  /** Enabled product modules; omitted means every module. */
+  modules?: ReadonlySet<string>;
+  /** Active organization and the list the header may switch between. */
+  org?: Org | null;
+  orgs?: readonly Org[];
+  onSwitchOrg?: (
+    orgId: string,
+  ) => boolean | undefined | Promise<boolean | undefined>;
   onOpenInventory?: (filter: InventoryFilter) => void;
   onAction?: (action: OperationAction) => void;
   onLogout?: () => void;
@@ -92,6 +103,10 @@ export default function AppShell({
   title,
   user,
   store,
+  modules = allModulesSet(),
+  org = null,
+  orgs = [],
+  onSwitchOrg,
   onOpenInventory,
   onAction,
   onLogout,
@@ -127,12 +142,16 @@ export default function AppShell({
       pathname?.startsWith(`/catalog/${section}`),
     ) ?? null;
 
-  const navItems = navItemsFor(permissions);
+  const navItems = navItemsFor(permissions, modules);
   const primaryNav = navItems.filter((item) => item.section === "primary");
   const managementNav = navItems.filter(
     (item) => item.section === "management",
   );
-  const operationsItem = navItems.find((item) => item.section === "operations");
+  const operations = operationsForRole(user.role, modules);
+  const operationsItem =
+    operations.length > 0
+      ? navItems.find((item) => item.section === "operations")
+      : undefined;
 
   const pageTitle =
     title ??
@@ -364,6 +383,12 @@ export default function AppShell({
           brandMark={<BrandMark className="size-8 lg:hidden" />}
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
+              <OrgSwitcher
+                org={org}
+                orgs={orgs}
+                activeOrgId={org?.id ?? null}
+                onSwitch={onSwitchOrg}
+              />
               {store.balancesVisible && (
                 <button
                   type="button"
@@ -416,6 +441,8 @@ export default function AppShell({
             activeTab={mainTab}
             operationsOpen={operationsOpen}
             permissions={permissions}
+            modules={modules}
+            operationsAvailable={operations.length > 0}
             onNavigate={setPage}
             onOpenOperations={() => setOperationsOpen(true)}
           />
@@ -425,7 +452,7 @@ export default function AppShell({
       {/* Modal Sheets */}
       {operationsOpen && (
         <OperationsSheet
-          actions={operationsForRole(user.role)}
+          actions={operations}
           onSelect={(action) => {
             setOperationsOpen(false);
             onAction?.(action);
@@ -438,6 +465,7 @@ export default function AppShell({
         onOpenChange={setMenuOpen}
         user={user}
         permissions={permissions}
+        modules={modules}
         onSelect={handleMenuSelect}
         onSelectCatalog={handleCatalogSelect}
         activeCatalogSection={catalogSection}

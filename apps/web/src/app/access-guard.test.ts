@@ -13,6 +13,10 @@ describe("Ops layout access guard", () => {
       "layout.tsx must evaluate canAccess with the session permissions",
     );
     assert.ok(
+      fileContent.includes("shellGate("),
+      "layout.tsx must order its shell states through the shared gate",
+    );
+    assert.ok(
       fileContent.includes("<NotAllowed />"),
       "layout.tsx must render the shared NotAllowed screen",
     );
@@ -27,9 +31,7 @@ describe("Ops layout access guard", () => {
   });
 
   it("passes a neutral header title when access is denied", () => {
-    const deniedStart = fileContent.indexOf(
-      "if (!canAccess(pathname, permissions))",
-    );
+    const deniedStart = fileContent.indexOf('if (gate === "forbidden")');
     assert.notEqual(deniedStart, -1);
     const deniedBlock = fileContent.slice(
       deniedStart,

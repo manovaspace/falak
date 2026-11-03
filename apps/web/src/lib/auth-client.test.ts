@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { getAccessBlock } from "./access-block";
 import {
   AuthError,
   authenticatedRequest,
   BOOT_TIMEOUT_MS,
   getState,
+  loadOrgs,
   REQUEST_TIMEOUT_MS,
   refresh,
   resetForTests,
   retry,
   signIn,
   signOut,
+  switchOrg,
 } from "./auth-client";
 
 type Call = { url: string; init?: RequestInit };
@@ -246,5 +249,160 @@ describe("signOut", () => {
     });
     await signOut();
     assert.equal(getState().status, "anonymous");
+  });
+});
+
+describe("organization session", () => {
+  const ORGS = [
+    { id: "org-a", name: "Anabi" },
+    { id: "org-b", name: "Saffron" },
+  ];
+
+  function stubSession(orgs: unknown) {
+    stub(({ url }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/orgs")) return json(orgs);
+      return json({}, 404);
+    });
+  }
+
+  it("auto-selects the only organization", async () => {
+    stubSession({ orgs: [ORGS[0]], active_org_id: "org-a" });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.orgs.length, 1);
+      assert.equal(state.session.org?.id, "org-a");
+      assert.equal(state.session.orgsLoaded, true);
+    }
+  });
+
+  it("binds the token silently when a single organization has no active claim", async () => {
+    const calls: string[] = [];
+    stub(({ url }) => {
+      calls.push(url);
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/session/org"))
+        return json({ access_token: "tok-org" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/orgs")) return json({ orgs: [ORGS[0]] });
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+    }
+    assert.equal(
+      calls.some((url) => url.endsWith("/session/org")),
+      true,
+    );
+  });
+
+  it("stores the new access token after a switch", async () => {
+    let probeAuth: string | null = null;
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/session/org"))
+        return json({ access_token: "tok-org" });
+      if (url.endsWith("/probe")) {
+        probeAuth = new Headers(init?.headers).get("Authorization");
+        return json({ ok: true });
+      }
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    assert.equal(await switchOrg("org-b"), true);
+
+    await authenticatedRequest("/probe");
+    assert.equal(probeAuth, "Bearer tok-org");
+  });
+
+  it("keeps the current token when the switch is rejected", async () => {
+    let probeAuth: string | null = null;
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/session/org")) return json({ error: "nope" }, 404);
+      if (url.endsWith("/probe")) {
+        probeAuth = new Headers(init?.headers).get("Authorization");
+        return json({ ok: true });
+      }
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    assert.equal(await switchOrg("org-b"), false);
+
+    await authenticatedRequest("/probe");
+    assert.equal(probeAuth, "Bearer tok");
+  });
+
+  it("keeps the picker pending for several organizations with no active one", async () => {
+    stubSession({ orgs: ORGS });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.orgs.length, 2);
+      assert.equal(state.session.org, null);
+      assert.equal(state.session.orgsLoaded, true);
+    }
+  });
+
+  it("accepts a session with no organizations as the fallback account", async () => {
+    stubSession({ orgs: [] });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.orgs.length, 0);
+      assert.equal(state.session.org, null);
+    }
+  });
+});
+
+describe("organization rejection", () => {
+  it("maps an unprovisioned organization from the session endpoint", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json({ error: "org_not_provisioned" }, 403),
+    );
+    await signIn("+989121234567", "pw");
+
+    const state = getState();
+    assert.equal(state.status, "blocked");
+    if (state.status === "blocked") {
+      assert.deepEqual(state.block, { kind: "org" });
+    }
+  });
+
+  it("reports a disabled module from a data call without ending the session", async () => {
+    stub(({ url }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      return json({ error: "module_not_enabled", module: "inventory" }, 403);
+    });
+    await signIn("+989121234567", "pw");
+
+    const response = await authenticatedRequest("/balances");
+    assert.equal(response.status, 403);
+    assert.equal(getState().status, "authenticated");
+    assert.deepEqual(getAccessBlock(), {
+      kind: "module",
+      module: "inventory",
+    });
   });
 });

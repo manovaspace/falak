@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { type AuthState, getState, start, subscribe } from "./auth-client";
+import {
+  type AccessBlock,
+  getAccessBlock,
+  subscribeAccessBlock,
+} from "./access-block";
+import {
+  type AuthState,
+  getState,
+  loadOrgs,
+  start,
+  subscribe,
+} from "./auth-client";
+import { allModulesSet, type ModuleName } from "./modules";
+import { useOrgDirectory } from "./org-directory";
 import { sessionUser } from "./session-user";
 import type { User } from "./store";
 
@@ -25,4 +38,42 @@ export function useCurrentUser(): User | null {
 export function usePermissions(): ReadonlySet<string> {
   const { session } = useAuthState();
   return useMemo(() => new Set(session?.permissions ?? []), [session]);
+}
+
+/**
+ * Module or organization rejection reported by an API call. Null means no
+ * block; the shell decides how to recover.
+ */
+export function useAccessBlock(): AccessBlock | null {
+  return useSyncExternalStore(subscribeAccessBlock, getAccessBlock, () => null);
+}
+
+/**
+ * Modules the active organization enabled. A session that predates the
+ * entitlement field keeps every module, matching the server's fallback.
+ */
+export function useModules(): ReadonlySet<string> {
+  const { session } = useAuthState();
+  return useMemo<ReadonlySet<string>>(
+    () => (session ? new Set<ModuleName>(session.modules) : allModulesSet()),
+    [session],
+  );
+}
+
+/**
+ * Loads the organization directory once per session. The shell waits for
+ * `loaded` before it can tell whether to show the picker.
+ */
+export function useOrgs() {
+  const auth = useAuthState();
+  const directory = useOrgDirectory();
+  const needs =
+    auth.status === "blocked" ||
+    (auth.status === "authenticated" && !auth.session.orgsLoaded);
+
+  useEffect(() => {
+    if (needs) void loadOrgs();
+  }, [needs]);
+
+  return directory;
 }
