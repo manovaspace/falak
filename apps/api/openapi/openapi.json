@@ -253,6 +253,68 @@
         ],
         "type": "object"
       },
+      "Branding": {
+        "properties": {
+          "accent": {
+            "description": "Null means no accent override",
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "description": "Null means the platform default name",
+            "maxLength": 60,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon_url": {
+            "description": "Authenticated URL for the stored icon",
+            "or null for the platform default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo_url": {
+            "description": "Authenticated URL for the stored logo",
+            "or null for the platform default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primary": {
+            "description": "Null means the platform default primary color",
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primary_foreground": {
+            "description": "White or near-black",
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ],
+            "whichever contrasts more with primary": null
+          }
+        },
+        "required": [
+          "display_name",
+          "primary",
+          "accent",
+          "primary_foreground",
+          "logo_url",
+          "icon_url"
+        ],
+        "type": "object"
+      },
       "Category": {
         "allOf": [
           {
@@ -1969,8 +2031,17 @@
       },
       "Session": {
         "properties": {
+          "branding": {
+            "$ref": "#/components/schemas/Branding"
+          },
           "display_name": {
             "type": "string"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "permissions": {
             "items": {
@@ -2616,9 +2687,19 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "branding": {
+                      "$ref": "#/components/schemas/Branding"
+                    },
                     "display_name": {
                       "description": "Self-reported name; empty until the account sets one",
                       "type": "string"
+                    },
+                    "modules": {
+                      "description": "Enabled module names",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "permissions": {
                       "items": {
@@ -2713,6 +2794,277 @@
           }
         },
         "summary": "List current ledger-derived item balances by location"
+      }
+    },
+    "/api/v1/branding": {
+      "get": {
+        "operationId": "getBranding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Branding metadata. Null colors mean the platform defaults; null image URLs mean the platform default image."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Return the active organization's display name and palette"
+      },
+      "put": {
+        "operationId": "updateBranding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "accent": {
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "maxLength": 60,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "primary": {
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "primary"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Saved branding."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace the display name and palette"
+      }
+    },
+    "/api/v1/branding/icon": {
+      "delete": {
+        "operationId": "deleteBrandingIcon",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Branding after the reset."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reset the icon to the platform default"
+      },
+      "get": {
+        "operationId": "getBrandingIcon",
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Stored icon. SVG responses carry a script-blocking Content-Security-Policy."
+          },
+          "304": {
+            "description": "The caller's ETag is current."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Stream the organization's app icon with a private cache and strong ETag"
+      },
+      "put": {
+        "operationId": "uploadBrandingIcon",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Saved branding."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Store a square PNG or WebP icon, or an SVG icon (maximum 128 KiB)"
+      }
+    },
+    "/api/v1/branding/logo": {
+      "delete": {
+        "operationId": "deleteBrandingLogo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Branding after the reset."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reset the logo to the platform default"
+      },
+      "get": {
+        "operationId": "getBrandingLogo",
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Stored logo. SVG responses carry a script-blocking Content-Security-Policy."
+          },
+          "304": {
+            "description": "The caller's ETag is current."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Stream the organization's logo with a private cache and strong ETag"
+      },
+      "put": {
+        "operationId": "uploadBrandingLogo",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "Saved branding."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Store a PNG, WebP or SVG logo (maximum 512 KiB)"
       }
     },
     "/api/v1/categories": {

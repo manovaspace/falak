@@ -357,7 +357,7 @@ by this id.
 ### Named rollback: `role-assignment-ids-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file role-assignment-ids-before-00025.dump "$DATABASE_URL"`.
-2. Roll back twice so `00026` (audit) is removed first, then `00025`: `go -C apps/api run ./cmd/migrate down` twice.
+2. Roll back three times so `00027` (branding), `00026` (audit) and `00025` are removed: `go -C apps/api run ./cmd/migrate down` three times.
 3. Deploy the previous image. It does not read the assignment id column.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" role-assignment-ids-before-00025.dump`.
@@ -401,6 +401,29 @@ actor and target filters.
 
 The down step drops only the trigger, the trigger function and the table added
 by this migration.
+
+## 00027 branding
+
+`00027_branding.sql` creates schema `branding` and its single table
+`branding.org_branding`, keyed by `org_id`. The table stores only normalized
+inputs and object keys: display name, primary/accent colors, the derived
+primary foreground, and the logo/icon keys. Colors are constrained to
+`#RRGGBB`; display names are limited to 60 characters. Branding is not a
+module entitlement, so the migration seeds no rows and changes no existing
+organization. Images are objects under `<org_id>/branding/logo` and
+`<org_id>/branding/icon`; the table stores their keys only.
+
+### Named rollback: `branding-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file branding-before-00027.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not know the `branding` schema.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" branding-before-00027.dump`.
+
+The down step drops the table and then the now-empty `branding` schema. Object
+keys under the organization prefix are not deleted by the migration; restore or
+remove them under the environment's object-storage recovery plan.
 
 ## Earlier migrations
 

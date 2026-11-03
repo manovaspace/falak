@@ -11,6 +11,18 @@ import (
 	"github.com/google/uuid"
 )
 
+type BrandingOrgBranding struct {
+	OrgID             uuid.UUID
+	DisplayName       sql.NullString
+	PrimaryColor      sql.NullString
+	AccentColor       sql.NullString
+	PrimaryForeground sql.NullString
+	LogoKey           sql.NullString
+	IconKey           sql.NullString
+	UpdatedBy         string
+	UpdatedAt         time.Time
+}
+
 type EntitlementsOrgModule struct {
 	OrgID      uuid.UUID
 	Module     string

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
@@ -204,6 +205,7 @@ func Run(mode Mode) error {
 		ReceiptStore:          receipts.NewPostgresStore(db, identityModule),
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
+		Branding:              branding.NewStore(db, objectStore),
 		Entitlements:          entitlements.NewPostgresStore(db),
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,

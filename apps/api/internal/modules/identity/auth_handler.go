@@ -26,6 +26,22 @@ const refreshCookie = "fryto_refresh"
 // tables.
 type ModuleLister func(ctx context.Context, orgID uuid.UUID) ([]string, error)
 
+// BrandingInfo is the tenant branding the session response carries so the web
+// app can theme the shell on the first call. It has the same shape as
+// GET /branding.
+type BrandingInfo struct {
+	DisplayName       *string `json:"display_name"`
+	Primary           *string `json:"primary"`
+	Accent            *string `json:"accent"`
+	PrimaryForeground *string `json:"primary_foreground"`
+	LogoURL           *string `json:"logo_url"`
+	IconURL           *string `json:"icon_url"`
+}
+
+// BrandingProvider returns one organization's branding. The branding module
+// supplies it through route wiring, so identity never reads branding tables.
+type BrandingProvider func(ctx context.Context, orgID uuid.UUID) (BrandingInfo, error)
+
 type AuthHandler struct {
 	GatewayURL    string
 	Client        *http.Client
@@ -34,6 +50,9 @@ type AuthHandler struct {
 	// Modules lists the enabled modules for the session response. A nil
 	// lister keeps older tests working and returns an empty list.
 	Modules ModuleLister
+	// Branding supplies the tenant branding for the session response. A nil
+	// provider returns the platform defaults.
+	Branding BrandingProvider
 }
 
 type tokenResponse struct {
@@ -103,7 +122,14 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 			return fiber.NewError(500, "unable to load modules")
 		}
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules})
+	branding := BrandingInfo{}
+	if h.Branding != nil {
+		branding, err = h.Branding(c.Context(), principal.OrgID)
+		if err != nil {
+			return fiber.NewError(500, "unable to load branding")
+		}
+	}
+	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "branding": branding})
 }
 
 // normalizeDisplayName trims the name and collapses runs of whitespace.

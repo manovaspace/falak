@@ -15,6 +15,7 @@ each other's tables.
 | `modules/identity` | Verified Orbit subject, Fryto role assignments, permission map and checks; the in-process client port other modules call | User authentication or Orbit user records |
 | `modules/inventory` | Existing inventory query and movement behavior; operator names through the identity client port | Receipt tables or roles |
 | `modules/receipts` | Receipt metadata, categories, files, and CSV export in schema `receipts`; display names through the identity client port | Inventory records, identity tables, or authentication tokens |
+| `modules/branding` | Tenant display name, palette, logo and icon in schema `branding`; images in private object storage | Module entitlements, inventory records, or authentication tokens |
 
 ## Local lifecycle
 
@@ -53,7 +54,7 @@ unit. Restoring only one can leave receipt metadata or file objects unavailable.
 
 | Entrypoint | Modules | Notes |
 | --- | --- | --- |
-| `cmd/all` | identity, inventory, receipts, item logos | Every module in one process with the in-process identity client. Default. |
+| `cmd/all` | identity, inventory, receipts, item logos, branding | Every module in one process with the in-process identity client. Default. |
 | `cmd/server` | same as `cmd/all` | Thin historical alias; existing Dockerfile and docs keep working. |
 | `cmd/receipts` | receipts only | Own Fiber server and own database connection. Receipts tables live in schema `receipts`. |
 | `cmd/identity` | identity only | Own Fiber server and own database connection. Serves the public identity routes and `/internal/identity/v1`. Identity tables live in schema `identity`. |

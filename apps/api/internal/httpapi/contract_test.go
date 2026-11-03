@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
@@ -145,6 +146,7 @@ func newContractHarness(t *testing.T) contractHarness {
 		ReceiptStore:   receipts.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		AccessStore:    identity.NewPostgresAccessStore(db),
 		InventoryStore: inventory.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
+		Branding:       branding.NewStore(db, objects),
 		ObjectStore:    objects,
 		ReceiptMax:     1 << 20,
 		AuthGateway:    gateway.URL,
