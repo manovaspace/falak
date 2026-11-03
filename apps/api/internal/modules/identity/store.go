@@ -25,31 +25,32 @@ type AccessStore interface {
 	// Role administration used by /iam. Roles and assignments are always
 	// scoped to the organization in ctx.
 	ListRoleDefinitions(ctx context.Context) ([]RoleDefinition, error)
-	CreateRoleDefinition(ctx context.Context, role RoleDefinition) error
-	UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission) error
-	DeleteRoleDefinition(ctx context.Context, key string) error
+	CreateRoleDefinition(ctx context.Context, role RoleDefinition, actor string) error
+	UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission, actor string) error
+	DeleteRoleDefinition(ctx context.Context, key, actor string) error
 	ListRoleAssignmentEntries(ctx context.Context, subject string) ([]AssignmentEntry, error)
 	CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error)
-	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID) error
+	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error
+	ListAuditEntries(ctx context.Context, query AuditQuery) ([]IAMAuditEntry, int, error)
 }
 
 // RoleDefinition is one role as the IAM API returns it. System roles are seeded
 // from code and cannot be edited or deleted.
 type RoleDefinition struct {
-	Key         string
-	Name        string
-	System      bool
-	Permissions []authorization.Permission
+	Key         string                     `json:"key"`
+	Name        string                     `json:"name"`
+	System      bool                       `json:"system"`
+	Permissions []authorization.Permission `json:"permissions"`
 }
 
 // AssignmentEntry is one scoped role grant. An empty ScopeType means the whole
 // organization.
 type AssignmentEntry struct {
-	ID        uuid.UUID
-	Subject   string
-	Role      string
-	ScopeType string
-	ScopeID   string
+	ID        uuid.UUID `json:"id"`
+	Subject   string    `json:"subject"`
+	Role      string    `json:"role"`
+	ScopeType string    `json:"scope_type,omitempty"`
+	ScopeID   string    `json:"scope_id,omitempty"`
 }
 
 // CreateRoleAssignmentInput adds one role grant to a subject. Legacy asks the

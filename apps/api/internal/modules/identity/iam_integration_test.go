@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 
 type iamHarness struct {
 	app    *fiber.App
+	db     *sql.DB
 	store  *PostgresAccessStore
 	tokens map[string]string
 }
@@ -101,7 +103,10 @@ func newIAMHarness(t *testing.T) iamHarness {
 		Evaluator:  evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: store, Locations: iamLocations{}})
+	repository := Repository{Store: store, Locations: iamLocations{}}
+	RegisterIAM(app.Group("/api/v1"), authenticator, repository)
+	admin := app.Group("/api/v1/admin", authenticator.Middleware(PermUsersStaffManage))
+	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 
 	tokens := make(map[string]string)
 	for subject, org := range map[string]uuid.UUID{
@@ -116,7 +121,7 @@ func newIAMHarness(t *testing.T) iamHarness {
 		}
 		tokens[subject] = token
 	}
-	return iamHarness{app: app, store: store, tokens: tokens}
+	return iamHarness{app: app, db: db, store: store, tokens: tokens}
 }
 
 type iamLocations struct{}

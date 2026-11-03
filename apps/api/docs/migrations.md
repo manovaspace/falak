@@ -179,6 +179,7 @@ every customer and is never edited by one:
 | `identity` | `roles` | tenant-owned | System and custom role definitions per organization. |
 | `identity` | `role_permissions` | tenant-owned | Permissions granted by each role. |
 | `identity` | `role_assignments` | tenant-owned | Scoped `(subject, role)` assignments; the scoped authorizer's source. |
+| `identity` | `iam_audit` | tenant-owned | Append-only access-change log; every query filters by `org_id`. |
 
 ### 00019 org_id expand
 
@@ -245,7 +246,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-scopes-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back four times so `00025` (assignment ids), `00024` (provisioning), `00023` (entitlements) and `00022` (the scope index) are removed: `go -C apps/api run ./cmd/migrate down` four times.
+2. Roll back five times so `00026` (audit), `00025` (assignment ids), `00024` (provisioning), `00023` (entitlements) and `00022` (the scope index) are removed: `go -C apps/api run ./cmd/migrate down` five times.
 3. Deploy the previous image. It does not read the scope index.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
@@ -253,7 +254,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-roles-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back five times so `00025`, `00024`, `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` five times.
+2. Roll back six times so `00026`, `00025`, `00024`, `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` six times.
 3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
    only, and the copy did not change that table.
 4. If the down step or the previous image fails, restore the dump:
@@ -299,7 +300,7 @@ returns the enabled module names in `modules` so the web app can hide menus.
 ### Named rollback: `entitlements-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file entitlements-before-00023.dump "$DATABASE_URL"`.
-2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+2. Roll back four times so `00026`, `00025` and `00024` are removed first, then `00023` itself: `go -C apps/api run ./cmd/migrate down` four times.
 3. Deploy the previous image. It does not read the entitlements table.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" entitlements-before-00023.dump`.
@@ -330,7 +331,7 @@ system roles and `DEFAULT_MODULES` entitlements in one transaction. See
 ### Named rollback: `provisioning-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file provisioning-before-00024.dump "$DATABASE_URL"`.
-2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+2. Roll back three times so `00026` and `00025` are removed first, then `00024` itself: `go -C apps/api run ./cmd/migrate down` three times.
 3. Deploy the previous image. It does not read the provisioning table and does
    not consume the lifecycle events, so an organization created in the meantime
    stays unprovisioned until this release is restored.
@@ -356,15 +357,53 @@ by this id.
 ### Named rollback: `role-assignment-ids-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file role-assignment-ids-before-00025.dump "$DATABASE_URL"`.
-2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+2. Roll back twice so `00026` (audit) is removed first, then `00025`: `go -C apps/api run ./cmd/migrate down` twice.
 3. Deploy the previous image. It does not read the assignment id column.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" role-assignment-ids-before-00025.dump`.
 
 The down step drops both indexes and the `id` column.
 
+## 00026 IAM audit
+
+`00026_iam_audit.sql` implements ADR-045 D9: every access change is recorded
+with its actor, organization, before and after value in
+`identity.iam_audit`.
+
+| Column | Meaning |
+| --- | --- |
+| `id` | Audit row id; the keyset tie-breaker with `created_at` |
+| `org_id` | Organization that owns the change |
+| `actor_subject` | Verified subject, `system:auth-event`, or `operator:<unix user>` |
+| `action` | Stable action name (`role.created`, `assignment.granted`, …) |
+| `target_type`, `target_id` | Changed object, for example `role`/`cashier` |
+| `before`, `after` | JSON snapshots; null on create and delete respectively |
+| `created_at` | Append time |
+
+The table is append-only. This repository's compose and deploy shapes connect
+with one `DATABASE_URL`, which is the database owner, so a table privilege grant
+to a separate application role is not expressible here. The migration therefore
+enforces append-only with `identity.iam_audit_append_only`, a trigger that
+raises on every `UPDATE` and `DELETE` (the same shape as the receipt-payment
+ledger). A deployment that introduces a non-owner application role should grant
+that role `INSERT` and `SELECT` only; do not grant `UPDATE` or `DELETE`.
+
+Indexes cover `(org_id, created_at DESC, id DESC)` for the list and the action,
+actor and target filters.
+
+### Named rollback: `iam-audit-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file iam-audit-before-00026.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not read the audit table.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" iam-audit-before-00026.dump`.
+
+The down step drops only the trigger, the trigger function and the table added
+by this migration.
+
 ## Earlier migrations
 
-Revisions 00001 to 00018 are unchanged. New schema changes add a file; they
+Revisions 00001 to 00025 are unchanged. New schema changes add a file; they
 never edit an applied migration. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.

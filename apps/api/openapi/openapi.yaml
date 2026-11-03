@@ -1022,6 +1022,34 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
         "404": { $ref: "#/components/responses/ApiError", description: Assignment not found in this organization }
         "409": { $ref: "#/components/responses/ApiError", description: The last org-wide admin or developer cannot be removed }
+  /api/v1/iam/audit:
+    get:
+      operationId: listIamAudit
+      summary: List the organization's access-change audit log, newest first
+      parameters:
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous response's next_cursor.
+          schema: { type: string }
+        - name: action
+          in: query
+          description: Exact audit action, for example role.created or assignment.granted.
+          schema: { type: string, maxLength: 64 }
+        - name: subject
+          in: query
+          description: Actor or target subject; also matches an assignment's subject.
+          schema: { type: string, maxLength: 256 }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One page of the audit log.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamAuditPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cursor, action or subject filter }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
 components:
   securitySchemes:
     bearerAuth:
@@ -1455,6 +1483,28 @@ components:
         subject: { type: string, maxLength: 128 }
         role: { type: string, maxLength: 64 }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+    IamAuditEntry:
+      type: object
+      required: [id, actor_subject, action, target_type, target_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_subject: { type: string }
+        action:
+          type: string
+          description: "role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed."
+        target_type: { type: string }
+        target_id: { type: string }
+        before: { type: [object, "null"], description: State before the change; null when the change created the target. }
+        after: { type: [object, "null"], description: State after the change; null when the change removed the target. }
+        created_at: { type: string, format: date-time }
+    IamAuditPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/IamAuditEntry" } }
+            next_cursor: { type: string, description: Present when another page exists. }
     RoleAssignmentScope:
       type: object
       required: [type, id]

@@ -58,6 +58,30 @@ func TestCommandRoundTrip(t *testing.T) {
 	}
 }
 
+// TestCommandRecordsOperatorActor proves the command names the unix operator in
+// the audit row, because the command is not an HTTP request with a subject.
+func TestCommandRecordsOperatorActor(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatal(err)
+	}
+	store := entitlements.NewPostgresStore(db)
+	ctx := context.Background()
+	orgID := config.DefaultOrganizationID
+
+	var out bytes.Buffer
+	if err := runCommand(ctx, store, "disable", orgID.String(), "finance", &out); err != nil {
+		t.Fatal(err)
+	}
+	var actor string
+	if err := db.QueryRow(`SELECT actor_subject FROM identity.iam_audit WHERE org_id=$1 AND action='module.disabled' AND target_id='finance'`, orgID).Scan(&actor); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(actor, "operator:") || actor == "operator:" {
+		t.Fatalf("module audit actor = %q, want operator:<unix user>", actor)
+	}
+}
+
 func TestCommandUnknownModuleListsValidModules(t *testing.T) {
 	err := runCommand(context.Background(), nil, "enable", config.DefaultOrganizationID.String(), "reports", &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "valid modules: inventory, finance") {

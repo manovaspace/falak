@@ -25,11 +25,14 @@ Orbit Auth becomes usable in Fryto without an operator.
   3. the `provisioning.orgs` row with `ON CONFLICT DO NOTHING`.
 
   Every step is idempotent, so replaying the same envelope leaves the same
-  state.
+  state. The first successful insert writes one `org.provisioned` audit row;
+  a replay writes none.
 - `RemoveSubjectAssignments(ctx, orgID, subject)` deletes one subject's scoped
   `identity.role_assignments` rows and legacy `identity.fryto_user_roles` rows
   in one organization and one transaction. Another organization's rows and
-  another subject's rows are untouched.
+  another subject's rows are untouched. A non-empty removal writes one
+  `assignments.removed` audit row with actor `system:auth-event` and the
+  removed grants as its before value.
 
 ## Request gate
 

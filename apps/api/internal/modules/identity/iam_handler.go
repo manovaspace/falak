@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -24,6 +25,7 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
 	iam.Post("/assignments", authenticator.Middleware(PermIAMAssignmentsManage), repository.CreateRoleAssignment)
 	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
+	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
 }
 
 // IAMPermission is one catalog entry with its human-readable description.
@@ -118,7 +120,7 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
 		return err
 	}
-	if err := r.Store.CreateRoleDefinition(c.Context(), definition); err != nil {
+	if err := r.Store.CreateRoleDefinition(c.Context(), definition, Subject(c)); err != nil {
 		if errors.Is(err, ErrRoleExists) {
 			return fiber.NewError(fiber.StatusConflict, "role_exists")
 		}
@@ -175,7 +177,7 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
 		return err
 	}
-	if err := r.Store.UpdateRoleDefinition(c.Context(), key, name, permissions); err != nil {
+	if err := r.Store.UpdateRoleDefinition(c.Context(), key, name, permissions, Subject(c)); err != nil {
 		return roleWriteError(err)
 	}
 	return c.JSON(iamRole(definition))
@@ -187,7 +189,7 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 	if key == "" || len(key) > 64 {
 		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
 	}
-	if err := r.Store.DeleteRoleDefinition(c.Context(), key); err != nil {
+	if err := r.Store.DeleteRoleDefinition(c.Context(), key, Subject(c)); err != nil {
 		return roleWriteError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -267,7 +269,7 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	if err != nil || id == uuid.Nil {
 		return fiber.NewError(fiber.StatusNotFound, "assignment_not_found")
 	}
-	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id); err != nil {
+	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id, Subject(c)); err != nil {
 		switch {
 		case errors.Is(err, ErrAssignmentNotFound):
 			return fiber.NewError(fiber.StatusNotFound, "assignment_not_found")
@@ -278,6 +280,56 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 		}
 	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// IAMAuditPage is one newest-first page of the access audit log. next_cursor
+// is absent on the last page.
+type IAMAuditPage struct {
+	Items      []IAMAuditEntry `json:"items"`
+	Page       int             `json:"page"`
+	PageSize   int             `json:"page_size"`
+	Total      int             `json:"total"`
+	NextCursor string          `json:"next_cursor,omitempty"`
+}
+
+// ListAudit returns one page of the caller organization's access changes.
+// cursor pages from the previous response; page/page_size remain supported for
+// the shared list contract.
+func (r Repository) ListAudit(c fiber.Ctx) error {
+	cursor, err := ParseAuditCursor(c.Query("cursor"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid cursor")
+	}
+	action := strings.TrimSpace(c.Query("action"))
+	if len(action) > 64 {
+		return fiber.NewError(fiber.StatusBadRequest, "action must be at most 64 characters")
+	}
+	subject := strings.TrimSpace(c.Query("subject"))
+	if len(subject) > 256 {
+		return fiber.NewError(fiber.StatusBadRequest, "subject must be at most 256 characters")
+	}
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	query := AuditQuery{Action: action, Subject: subject, Cursor: cursor, PageSize: page.PageSize}
+	if cursor == nil {
+		query.Offset = page.Offset()
+	}
+	entries, total, err := r.Store.ListAuditEntries(c.Context(), query)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to list access audit")
+	}
+	hasMore := len(entries) > page.PageSize
+	if hasMore {
+		entries = entries[:page.PageSize]
+	}
+	result := IAMAuditPage{Items: entries, Page: page.Page, PageSize: page.PageSize, Total: total}
+	if hasMore {
+		last := entries[len(entries)-1]
+		result.NextCursor = EncodeAuditCursor(AuditCursor{CreatedAt: last.CreatedAt, ID: last.ID})
+	}
+	return c.JSON(result)
 }
 
 // validateAssignmentScope normalizes and validates the optional scope shared
