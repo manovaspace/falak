@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/manovaspace/fryto-ops/compare/v0.3.0...v0.4.0) (2026-11-03)
+
+
+### Features
+
+* **branding:** tenant logo, icon and brand color settings ([#72](https://github.com/manovaspace/fryto-ops/issues/72)) ([16b6d9e](https://github.com/manovaspace/fryto-ops/commit/16b6d9e0ef24c544693a7568d74f01694473425f))
+* **entitlements:** per-organization module entitlements ([#66](https://github.com/manovaspace/fryto-ops/issues/66)) ([0909129](https://github.com/manovaspace/fryto-ops/commit/0909129b2095765dcc7fec475f8a8a8a432db2ca))
+* **identity:** audit every access change in the same transaction ([#71](https://github.com/manovaspace/fryto-ops/issues/71)) ([0fdbc6a](https://github.com/manovaspace/fryto-ops/commit/0fdbc6a68b5b191c6d0cca06dafaaa402f96de6a))
+* **identity:** custom roles, assignment API and the escalation guard ([#68](https://github.com/manovaspace/fryto-ops/issues/68)) ([20a67fb](https://github.com/manovaspace/fryto-ops/commit/20a67fb3d87303e28c33445d9c033a09e5feb74f))
+* **identity:** list organizations and select one through the Fryto API ([#73](https://github.com/manovaspace/fryto-ops/issues/73)) ([580a83f](https://github.com/manovaspace/fryto-ops/commit/580a83fc1fd94be3771e21a461b016b060646f3d))
+* **identity:** location-scoped role assignments ([#65](https://github.com/manovaspace/fryto-ops/issues/65)) ([b212fab](https://github.com/manovaspace/fryto-ops/commit/b212fab54eac4867ee796a4830edceb85df0c0b4))
+* **identity:** move roles to organization data on authorization v2 ([#62](https://github.com/manovaspace/fryto-ops/issues/62)) ([2558b2e](https://github.com/manovaspace/fryto-ops/commit/2558b2e0ef438f21e4ad339803e0a1e619437c86))
+* **observability:** org and subject attributes on every request log line and span ([#70](https://github.com/manovaspace/fryto-ops/issues/70)) ([8dc737e](https://github.com/manovaspace/fryto-ops/commit/8dc737e34ed7f9082e531551ddac692af4b4e9a7))
+* **provisioning:** provision organizations from Orbit Auth events ([#67](https://github.com/manovaspace/fryto-ops/issues/67)) ([aa704c8](https://github.com/manovaspace/fryto-ops/commit/aa704c82f718f6c72600718e1bb27906c8b18b0f))
+
 ## [0.3.0](https://github.com/manovaspace/fryto-ops/compare/v0.2.1...v0.3.0) (2026-11-02)
 
 
