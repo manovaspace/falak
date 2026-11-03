@@ -9,7 +9,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-function hslToRgb(hue: number, saturation: number, lightness: number): Rgb {
+export function hslToRgb(
+  hue: number,
+  saturation: number,
+  lightness: number,
+): Rgb {
   const h = ((hue % 360) + 360) % 360;
   const s = clamp(saturation, 0, 100) / 100;
   const l = clamp(lightness, 0, 100) / 100;
@@ -96,4 +100,45 @@ export function contrastRatio(
   const lighter = Math.max(a, b);
   const darker = Math.min(a, b);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** HSL channels with hue in degrees and saturation/lightness in 0–100. */
+export type Hsl = { h: number; s: number; l: number };
+
+/** Convert sRGB channels to HSL without touching the DOM. */
+export function rgbToHsl(color: Rgb | string): Hsl {
+  const rgb = typeof color === "string" ? parseColor(color) : color;
+  const r = clamp(rgb.r, 0, 255) / 255;
+  const g = clamp(rgb.g, 0, 255) / 255;
+  const b = clamp(rgb.b, 0, 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const l = (max + min) / 2;
+
+  if (delta === 0) return { h: 0, s: 0, l: l * 100 };
+
+  const s = delta / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (max === r) {
+    h = ((g - b) / delta) % 6;
+  } else if (max === g) {
+    h = (b - r) / delta + 2;
+  } else {
+    h = (r - g) / delta + 4;
+  }
+  h *= 60;
+  if (h < 0) h += 360;
+  return { h, s: s * 100, l: l * 100 };
+}
+
+/** Convert HSL back to a compact lowercase `#rrggbb` string. */
+export function rgbToHex(color: Rgb | Hsl): string {
+  const rgb =
+    "h" in color ? hslToRgb(color.h, color.s, color.l) : (color as Rgb);
+  const channel = (value: number) =>
+    Math.round(clamp(value, 0, 255))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${channel(rgb.r)}${channel(rgb.g)}${channel(rgb.b)}`;
 }

@@ -14,7 +14,8 @@ export type MenuTarget =
   | "catalog"
   | "team"
   | "people"
-  | "settings";
+  | "settings"
+  | "brand";
 
 export type CatalogSection = "items" | "locations" | "categories" | "reasons";
 
@@ -34,7 +35,8 @@ export type MenuItemEntry = {
     | "catalog"
     | "team"
     | "peopleTitle"
-    | "settings";
+    | "settings"
+    | "brand";
   // A group has no page of its own: it only expands to its sections.
   sections?: readonly CatalogSection[];
 };
@@ -56,6 +58,8 @@ function menuEntryFor(item: NavItem): MenuItemEntry | null {
       return { target: "people", icon: item.icon, labelKey: "peopleTitle" };
     case "settings":
       return { target: "settings", icon: item.icon, labelKey: "settings" };
+    case "brand":
+      return { target: "brand", icon: item.icon, labelKey: "brand" };
     default:
       return null;
   }

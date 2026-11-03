@@ -21,9 +21,10 @@ describe("AppShell Component Contract", () => {
       "catalog",
       "team",
       "reports",
+      "brand",
     ];
 
-    assert.equal(samplePages.length, 9);
+    assert.equal(samplePages.length, 10);
   });
 
   it("imports SystemVersion from @manovaspace/versioning", () => {
@@ -96,11 +97,15 @@ describe("AppShell Component Contract", () => {
     );
   });
 
-  it("renders unified ShellHeader with consistent appName label across all views", () => {
+  it("renders unified ShellHeader with the tenant display name", () => {
     assert.ok(
       fileContent.includes("<ShellHeader") &&
-        fileContent.includes('label={t("appName")}'),
-      "ShellHeader must always use label={t('appName')} for unified brand hierarchy",
+        fileContent.includes("label={tenantName}"),
+      "ShellHeader must use the tenant display name for the brand hierarchy",
+    );
+    assert.ok(
+      fileContent.includes('tenantDisplayName(branding, t("appName"))'),
+      "The tenant name must fall back to the product name",
     );
     assert.equal(
       fileContent.includes('activePage === "home" ? t("appTagline")'),

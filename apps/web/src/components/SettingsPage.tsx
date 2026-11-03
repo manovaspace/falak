@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import Link from "next/link";
 import { usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
@@ -100,6 +101,18 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {permissions.has("settings.branding.manage") && (
+        <section className="settings-group" aria-labelledby="brand-heading">
+          <h2 id="brand-heading" className="settings-group__title">
+            {t("brand")}
+          </h2>
+          <p className="m-0 text-xs text-muted-foreground">{t("brandHint")}</p>
+          <Button asChild variant="secondary" className="min-h-11 w-fit">
+            <Link href="/settings/brand">{t("brandSettingsOpen")}</Link>
+          </Button>
         </section>
       )}
     </div>
