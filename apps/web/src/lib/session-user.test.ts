@@ -6,6 +6,10 @@ const base = {
   subject: "9f1c2d3e-aaaa-bbbb-cccc-1234567890ab",
   displayName: "",
   permissions: [],
+  modules: [],
+  org: null,
+  orgs: [],
+  orgsLoaded: true,
 };
 
 describe("session user", () => {

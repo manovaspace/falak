@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import LoginPage, { type LoginResult } from "../../../components/LoginPage";
 import { BootScreen } from "../../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../../components/loading/ServerUnavailable";
-import { useAuthState } from "../../../lib/auth";
+import { useAccessBlock, useAuthState } from "../../../lib/auth";
 import { AuthError, signIn } from "../../../lib/auth-client";
 import { I18nProvider } from "../../../lib/i18n";
 import { toE164IranMobile } from "../../../lib/phone";
@@ -29,15 +29,24 @@ async function handleLogin(
 function LoginRouteContent() {
   const router = useRouter();
   const auth = useAuthState();
+  const accessBlock = useAccessBlock();
 
   useEffect(() => {
-    if (auth.status === "authenticated") router.replace("/");
-  }, [auth.status, router]);
+    if (
+      auth.status === "authenticated" ||
+      auth.status === "blocked" ||
+      accessBlock !== null
+    ) {
+      router.replace("/");
+    }
+  }, [auth.status, accessBlock, router]);
 
   if (auth.status === "unavailable") {
     return <ServerUnavailable reason={auth.reason} />;
   }
-  if (auth.status !== "anonymous") return <BootScreen />;
+  if (auth.status !== "anonymous" || accessBlock !== null) {
+    return <BootScreen />;
+  }
   return <LoginPage onLogin={handleLogin} />;
 }
 

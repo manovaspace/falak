@@ -12,8 +12,10 @@ import { describe, it } from "node:test";
 const allowedMainFiles = new Set([
   "app/(ops)/layout.tsx", // StaticBootFallback, shown only while the shell loads
   "app/not-found.tsx", // root 404, replaces the shell for unmatched routes
+  "components/access-blocked.tsx", // full-page organization/module rejection
   "components/AppShell.tsx", // the shell's own content landmark
   "components/LoginPage.tsx", // replaces the shell
+  "components/org-switcher.tsx", // full-screen organization picker
   "components/PendingAccess.tsx", // replaces the shell
   "components/loading/BootScreen.tsx", // replaces the shell
   "components/loading/ServerUnavailable.tsx", // replaces the shell

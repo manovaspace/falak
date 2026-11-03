@@ -32,11 +32,18 @@ export const quickOperations: OperationAction[] = [
   "waste",
 ];
 
-export function operationsForRole(role: Role): OperationAction[] {
-  if (role === "staff") {
-    return ["receive", "transfer", "consume", "waste"];
-  }
-  return ["receive", "transfer", "consume", "waste", "adjust", "receipt"];
+export function operationsForRole(
+  role: Role,
+  modules?: ReadonlySet<string>,
+): OperationAction[] {
+  const actions: OperationAction[] =
+    role === "staff"
+      ? ["receive", "transfer", "consume", "waste"]
+      : ["receive", "transfer", "consume", "waste", "adjust", "receipt"];
+  if (!modules) return actions;
+  return actions.filter((action) =>
+    action === "receipt" ? modules.has("finance") : modules.has("inventory"),
+  );
 }
 
 export const OPERATION_PARAM = "action";
@@ -49,9 +56,10 @@ export function transactionHref(id: string): string {
 export function operationFromParam(
   value: string | null,
   role: Role | undefined,
+  modules?: ReadonlySet<string>,
 ): OperationAction | null {
   if (!value) return null;
-  const allowed = role ? operationsForRole(role) : [];
+  const allowed = role ? operationsForRole(role, modules) : [];
   return allowed.find((action) => action === value) ?? null;
 }
 

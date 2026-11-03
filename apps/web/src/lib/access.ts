@@ -1,5 +1,6 @@
 import type { IconName } from "../components/Icon";
 import type { Session } from "./auth-client";
+import type { ModuleName } from "./modules";
 
 /** A permission string as the session reports it. */
 type SessionPermission = Session["permissions"][number];
@@ -53,7 +54,7 @@ function normalizePath(pathname: string): string {
   return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
 }
 
-function matchesRule(path: string, rule: RouteRule): boolean {
+function matchesRule(path: string, rule: { path: string }): boolean {
   if (rule.path === "/") return path === "/";
   return path === rule.path || path.startsWith(`${rule.path}/`);
 }
@@ -76,6 +77,43 @@ export function canAccess(
 ): boolean {
   const { permission } = routeRuleFor(pathname);
   return permission === null || permissions.has(permission);
+}
+
+export type RouteModuleRule = {
+  /** Path prefix this module covers. Segment-aware, like the access rules. */
+  path: string;
+  module: ModuleName;
+};
+
+/**
+ * Routes owned by one product module. Home, settings, team and people stay
+ * reachable for every organization; inventory screens and receipts do not.
+ */
+export const ROUTE_MODULES: readonly RouteModuleRule[] = [
+  { path: "/inventory", module: "inventory" },
+  { path: "/catalog", module: "inventory" },
+  { path: "/activity", module: "inventory" },
+  { path: "/receipts", module: "finance" },
+];
+
+/** The module a pathname belongs to, or null when it belongs to none. */
+export function routeModuleFor(pathname: string): ModuleName | null {
+  const path = normalizePath(pathname);
+  let match: RouteModuleRule | null = null;
+  for (const rule of ROUTE_MODULES) {
+    if (!matchesRule(path, rule)) continue;
+    if (!match || rule.path.length > match.path.length) match = rule;
+  }
+  return match?.module ?? null;
+}
+
+/** Whether the active organization enabled the module this pathname needs. */
+export function canUseModule(
+  pathname: string,
+  modules: ReadonlySet<string>,
+): boolean {
+  const module = routeModuleFor(pathname);
+  return module === null || modules.has(module);
 }
 
 export type NavItemKey =
@@ -113,6 +151,8 @@ export type NavItem = {
   path?: string;
   /** Permission required to see the entry; `null` means everyone. */
   permission: Permission | null;
+  /** Modules that can show this entry; empty means every organization. */
+  modules: readonly ModuleName[];
 };
 
 function navItem(
@@ -122,6 +162,7 @@ function navItem(
   section: NavSection,
   path?: string,
   permission?: Permission,
+  modules: readonly ModuleName[] = [],
 ): NavItem {
   const routePermission = path ? routeRuleFor(path).permission : null;
   return {
@@ -131,6 +172,7 @@ function navItem(
     section,
     path,
     permission: permission ?? routePermission,
+    modules,
   };
 }
 
@@ -140,8 +182,20 @@ function navItem(
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   navItem("home", "home", "home", "primary", "/"),
-  navItem("balance", "box", "balance", "primary", "/inventory"),
-  navItem("operations", "plus", "operations", "operations"),
+  navItem("balance", "box", "balance", "primary", "/inventory", undefined, [
+    "inventory",
+  ]),
+  // Operations spans both modules: movements need inventory, receipts need
+  // finance. The shell hides the entry when neither module offers an action.
+  navItem(
+    "operations",
+    "plus",
+    "operations",
+    "operations",
+    undefined,
+    undefined,
+    ["inventory", "finance"],
+  ),
   navItem(
     "receipts",
     "receipt",
@@ -151,20 +205,34 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // The receipts page keeps its `receipts.read` gate; mirror it here so the
     // tab disappears instead of leading to a denial screen.
     "receipts.read",
+    ["finance"],
   ),
-  navItem("history", "history", "history", "primary", "/activity"),
+  navItem("history", "history", "history", "primary", "/activity", undefined, [
+    "inventory",
+  ]),
   navItem("reports", "chart", "reports", "management", "/reports"),
-  navItem("catalog", "list", "catalog", "management", "/catalog"),
+  navItem("catalog", "list", "catalog", "management", "/catalog", undefined, [
+    "inventory",
+  ]),
   navItem("team", "users", "team", "management", "/team"),
   navItem("people", "users", "peopleTitle", "management", "/people"),
   navItem("settings", "settings", "settings", "management", "/settings"),
 ] as const;
 
-/** Entries this account may open, in display order. */
+/**
+ * Entries this account may open, in display order. `modules` is optional so
+ * calls that only care about permissions keep every module visible; the shell
+ * always passes the session modules.
+ */
 export function navItemsFor(
   permissions: ReadonlySet<string>,
+  modules?: ReadonlySet<string>,
 ): readonly NavItem[] {
-  return NAV_ITEMS.filter(
-    (item) => item.permission === null || permissions.has(item.permission),
-  );
+  return NAV_ITEMS.filter((item) => {
+    if (item.permission !== null && !permissions.has(item.permission)) {
+      return false;
+    }
+    if (!modules || item.modules.length === 0) return true;
+    return item.modules.some((module) => modules.has(module));
+  });
 }

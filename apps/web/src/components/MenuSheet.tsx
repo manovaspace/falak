@@ -63,6 +63,7 @@ function menuEntryFor(item: NavItem): MenuItemEntry | null {
 
 export function getMenuEntries(
   permissions: ReadonlySet<string>,
+  modules?: ReadonlySet<string>,
 ): MenuItemEntry[] {
   return [
     {
@@ -70,7 +71,7 @@ export function getMenuEntries(
       icon: "user",
       labelKey: "profile",
     },
-    ...navItemsFor(permissions)
+    ...navItemsFor(permissions, modules)
       .map(menuEntryFor)
       .filter((entry): entry is MenuItemEntry => entry !== null),
   ];
@@ -81,6 +82,7 @@ type MenuSheetProps = {
   onOpenChange: (open: boolean) => void;
   user: User;
   permissions: ReadonlySet<string>;
+  modules?: ReadonlySet<string>;
   onSelect: (target: MenuTarget) => void;
   onSelectCatalog?: (section: CatalogSection) => void;
   activeCatalogSection?: CatalogSection | null;
@@ -92,13 +94,14 @@ export default function MenuSheet({
   onOpenChange,
   user,
   permissions,
+  modules,
   onSelect,
   onSelectCatalog,
   activeCatalogSection,
   onLogout,
 }: MenuSheetProps) {
   const { locale, t } = useI18n();
-  const entries = getMenuEntries(permissions);
+  const entries = getMenuEntries(permissions, modules);
   const [catalogOpen, setCatalogOpen] = useState(!!activeCatalogSection);
 
   const initial = user.name[locale].trim().charAt(0);

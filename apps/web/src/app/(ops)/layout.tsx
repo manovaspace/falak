@@ -3,24 +3,40 @@
 import { Button } from "@manovaspace/ui";
 import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, Suspense, useCallback, useEffect } from "react";
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import AppShell from "../../components/AppShell";
+import AccessBlocked from "../../components/access-blocked";
 import ClocheMascot from "../../components/ClocheMascot";
 import { DialogProvider } from "../../components/Dialog";
 import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
+import ModuleUnavailable from "../../components/ModuleUnavailable";
 import NotAllowed from "../../components/NotAllowed";
+import { OrgPicker } from "../../components/org-switcher";
 import PendingAccess from "../../components/PendingAccess";
 import {
   AdjustWizard,
   MovementWizard,
   ReceiptWizard,
 } from "../../components/wizards";
-import { canAccess } from "../../lib/access";
-import { useAuthState, useCurrentUser, usePermissions } from "../../lib/auth";
-import { signOut } from "../../lib/auth-client";
+import { canAccess, canUseModule, routeModuleFor } from "../../lib/access";
+import {
+  useAccessBlock,
+  useAuthState,
+  useCurrentUser,
+  useModules,
+  useOrgs,
+  usePermissions,
+} from "../../lib/auth";
+import { retry, signOut, switchOrg } from "../../lib/auth-client";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
 import {
@@ -29,6 +45,8 @@ import {
   withOperationParam,
 } from "../../lib/operations";
 import { OperationsContext } from "../../lib/operations-context";
+import { orgPickerRequired } from "../../lib/orgs";
+import { shellGate } from "../../lib/route-gate";
 import {
   type InventoryFilter,
   type OperationAction,
@@ -40,6 +58,49 @@ const noop = () => {};
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { locale, t } = useI18n();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const auth = useAuthState();
+  const authStatus = auth.status;
+  const accessBlock = useAccessBlock();
+  const directory = useOrgs();
+  const user = useCurrentUser();
+  const permissions = usePermissions();
+  const modules = useModules();
+  const [switchFailed, setSwitchFailed] = useState(false);
+
+  const session = authStatus === "authenticated" ? auth.session : null;
+  const sessionOrg = session?.org ?? null;
+  const sessionOrgs = session?.orgs ?? [];
+  const orgs = sessionOrgs.length > 0 ? sessionOrgs : directory.orgs;
+  const orgsLoaded = session ? session.orgsLoaded : directory.loaded;
+  const activeOrgId = sessionOrg?.id ?? directory.activeOrgId;
+  const needsOrgPicker = session
+    ? orgPickerRequired(session.org, session.orgs)
+    : false;
+  const block = authStatus === "blocked" ? auth.block : accessBlock;
+  const moduleAllowed = canUseModule(pathname, modules);
+  const permitted = canAccess(pathname, permissions);
+
+  const gate = shellGate({
+    accessBlock: block,
+    authStatus,
+    hasUser: Boolean(user),
+    orgsLoaded,
+    needsOrgPicker,
+    moduleAllowed,
+    permitted,
+  });
+
+  // Nothing reads inventory until the organization is settled and the route's
+  // module is enabled, so the picker and disabled routes make no data calls.
+  const dataEnabled =
+    Boolean(user) &&
+    session !== null &&
+    orgsLoaded &&
+    moduleAllowed &&
+    (sessionOrg !== null || sessionOrgs.length <= 1);
+
   const {
     store,
     status,
@@ -48,21 +109,17 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     addTransaction,
     setActualBalance,
     createReceipt,
-  } = useStore();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const auth = useAuthState();
-  const authStatus = auth.status;
-  const user = useCurrentUser();
-  const permissions = usePermissions();
+  } = useStore(dataEnabled);
+
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
     user?.role,
+    modules,
   );
 
   useEffect(() => {
-    if (authStatus === "anonymous") router.replace("/login");
-  }, [authStatus, router]);
+    if (gate === "anonymous") router.replace("/login");
+  }, [gate, router]);
 
   // Interim: screens still read people from the local demo store. Keep the
   // signed-in account in it until those screens load users from the API.
@@ -75,11 +132,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     );
   }, [user, update]);
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     void signOut();
     queryClient.clear();
     router.replace("/login");
-  };
+  }, [router]);
 
   const handleOpenInventory = (filter: InventoryFilter) => {
     router.push(`/inventory?filter=${filter}`);
@@ -87,7 +144,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleAction = useCallback(
     (action: OperationAction) => {
-      if (operationFromParam(action, user?.role) !== action) return;
+      if (operationFromParam(action, user?.role, modules) !== action) return;
       router.push(
         withOperationParam(
           pathname,
@@ -97,7 +154,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         { scroll: false },
       );
     },
-    [user?.role, pathname, searchParams, router],
+    [user?.role, modules, pathname, searchParams, router],
   );
 
   const closeAction = useCallback(() => {
@@ -111,23 +168,94 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     );
   }, [pathname, searchParams, router]);
 
-  if (auth.status === "unavailable") {
+  const handleSwitchOrg = useCallback(
+    async (orgId: string): Promise<boolean> => {
+      setSwitchFailed(false);
+      const ok = await switchOrg(orgId);
+      if (!ok) {
+        setSwitchFailed(true);
+        return false;
+      }
+      queryClient.clear();
+      router.replace("/");
+      return true;
+    },
+    [router],
+  );
+
+  if (gate === "blocked") {
+    return (
+      <AccessBlocked
+        block={block ?? { kind: "org" }}
+        orgs={orgs}
+        activeOrgId={activeOrgId}
+        onSwitch={handleSwitchOrg}
+        onRetry={() => void retry()}
+        onLogout={handleLogout}
+        error={switchFailed ? t("orgSwitchFailed") : undefined}
+      />
+    );
+  }
+  if (gate === "unavailable" && auth.status === "unavailable") {
     return <ServerUnavailable reason={auth.reason} />;
   }
-  if (authStatus === "authenticated" && !user) {
-    return <PendingAccess onLogout={handleLogout} />;
-  }
-  if (!user) {
+  if (gate === "anonymous") {
     return <BootScreen />;
   }
+  if (gate === "pending") {
+    return <PendingAccess onLogout={handleLogout} />;
+  }
+  if (gate === "loading") {
+    return <BootScreen />;
+  }
+  if (gate === "org-picker") {
+    return (
+      <OrgPicker
+        orgs={orgs}
+        activeOrgId={activeOrgId}
+        onSelect={(orgId) => handleSwitchOrg(orgId)}
+        onLogout={handleLogout}
+        error={switchFailed ? t("orgSwitchFailed") : undefined}
+      />
+    );
+  }
+
+  // Every state below needs a signed-in account and its session.
+  if (!user || !session) {
+    return <BootScreen />;
+  }
+
   // One manifest decides every route; the API enforces the same permissions.
-  // Denials render in place so the shell and navigation stay usable.
-  if (!canAccess(pathname, permissions)) {
+  // A disabled module renders its own empty state before any screen mounts.
+  if (gate === "module-disabled") {
+    return (
+      <AppShell
+        title={t("orgUnavailableTitle")}
+        user={user}
+        store={store}
+        modules={modules}
+        org={sessionOrg}
+        orgs={orgs}
+        onSwitchOrg={handleSwitchOrg}
+        onOpenInventory={handleOpenInventory}
+        onAction={handleAction}
+        onLogout={handleLogout}
+      >
+        <ModuleUnavailable module={routeModuleFor(pathname)} />
+      </AppShell>
+    );
+  }
+
+  if (gate === "forbidden") {
     return (
       <AppShell
         title={t("accessTitle")}
         user={user}
         store={store}
+        modules={modules}
+        org={sessionOrg}
+        orgs={orgs}
+        onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
         onAction={handleAction}
         onLogout={handleLogout}
@@ -136,6 +264,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       </AppShell>
     );
   }
+
   if (status === "loading") {
     // Keep the shell in place and fill the content area, so nothing jumps
     // when the inventory arrives.
@@ -143,6 +272,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       <AppShell
         user={user}
         store={store}
+        modules={modules}
+        org={sessionOrg}
+        orgs={orgs}
+        onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
         onAction={handleAction}
         onLogout={handleLogout}
@@ -188,6 +321,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       <AppShell
         user={user}
         store={store}
+        modules={modules}
+        org={sessionOrg}
+        orgs={orgs}
+        onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
         onAction={handleAction}
         onLogout={handleLogout}

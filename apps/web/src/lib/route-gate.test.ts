@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { type ShellGateInput, shellGate } from "./route-gate";
+
+const READY: ShellGateInput = {
+  accessBlock: null,
+  authStatus: "authenticated",
+  hasUser: true,
+  orgsLoaded: true,
+  needsOrgPicker: false,
+  moduleAllowed: true,
+  permitted: true,
+};
+
+describe("shell gate ordering", () => {
+  it("renders the ready shell when everything passes", () => {
+    assert.equal(shellGate(READY), "ready");
+  });
+
+  it("blocks before any route renders", () => {
+    assert.equal(
+      shellGate({
+        ...READY,
+        accessBlock: { kind: "module", module: "finance" },
+      }),
+      "blocked",
+    );
+    assert.equal(
+      shellGate({
+        ...READY,
+        authStatus: "blocked",
+        accessBlock: { kind: "org" },
+      }),
+      "blocked",
+    );
+  });
+
+  it("asks for an organization before routes or data", () => {
+    assert.equal(shellGate({ ...READY, needsOrgPicker: true }), "org-picker");
+  });
+
+  it("refuses a disabled module before the permission check", () => {
+    assert.equal(
+      shellGate({ ...READY, moduleAllowed: false, permitted: false }),
+      "module-disabled",
+    );
+  });
+
+  it("keeps permission denials after the module gate", () => {
+    assert.equal(shellGate({ ...READY, permitted: false }), "forbidden");
+  });
+
+  it("treats an account without a role as pending access", () => {
+    assert.equal(shellGate({ ...READY, hasUser: false }), "pending");
+  });
+
+  it("waits for the organization list before choosing", () => {
+    assert.equal(shellGate({ ...READY, orgsLoaded: false }), "loading");
+  });
+});

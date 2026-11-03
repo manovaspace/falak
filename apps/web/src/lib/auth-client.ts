@@ -1,4 +1,22 @@
 import type { AuthenticatedRequest } from "@fryto/ops-core";
+import {
+  type AccessBlock,
+  accessBlockFromResponse,
+  clearAccessBlock,
+  reportAccessBlock,
+} from "./access-block";
+import { type ModuleName, modulesFromSession } from "./modules";
+import {
+  getOrgDirectory,
+  loadOrgDirectory,
+  resetOrgDirectory,
+} from "./org-directory";
+import {
+  type Org,
+  readRememberedOrgId,
+  rememberOrgId,
+  resolveActiveOrg,
+} from "./orgs";
 
 export type SessionRole = "developer" | "admin" | "supervisor" | "staff";
 
@@ -8,6 +26,14 @@ export type Session = {
   displayName: string;
   roles: SessionRole[];
   permissions: string[];
+  /** Product modules the active organization enabled. */
+  modules: ModuleName[];
+  /** Active organization; null when the account must still choose one. */
+  org: Org | null;
+  /** Organizations the account may switch between. */
+  orgs: Org[];
+  /** True once the organization list has been asked for. */
+  orgsLoaded: boolean;
 };
 
 /** Why the boot refresh could not finish. `timeout` gets the boot-time-out copy. */
@@ -17,6 +43,7 @@ export type AuthState =
   | { status: "loading"; session: null }
   | { status: "anonymous"; session: null }
   | { status: "unavailable"; session: null; reason: UnavailableReason }
+  | { status: "blocked"; session: null; block: AccessBlock }
   | { status: "authenticated"; session: Session };
 
 /** Budget for one API call once signed in. */
@@ -26,8 +53,9 @@ export const BOOT_TIMEOUT_MS = 8_000;
 
 export class AuthError extends Error {
   constructor(
-    readonly kind: "invalid" | "unavailable",
+    readonly kind: "invalid" | "unavailable" | "blocked",
     message: string,
+    readonly block?: AccessBlock,
   ) {
     super(message);
     this.name = "AuthError";
@@ -64,6 +92,9 @@ function isCurrent(attempt: number) {
 function clearSession(attempt?: number) {
   if (attempt !== undefined && !isCurrent(attempt)) return;
   accessToken = null;
+  orgsInFlight = null;
+  clearAccessBlock();
+  resetOrgDirectory();
   setState({ status: "anonymous", session: null });
 }
 
@@ -137,7 +168,15 @@ async function readSession(token: string): Promise<Session> {
     },
     BOOT_TIMEOUT_MS,
   );
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 403) {
+    const block = await accessBlockFromResponse(response);
+    if (block) {
+      reportAccessBlock(block);
+      throw new AuthError("blocked", "session blocked", block);
+    }
+    throw new AuthError("invalid", "session rejected");
+  }
+  if (response.status === 401) {
     throw new AuthError("invalid", "session rejected");
   }
   if (!response.ok) {
@@ -151,6 +190,10 @@ async function readSession(token: string): Promise<Session> {
     display_name?: string;
     roles?: string[];
     permissions?: string[];
+    modules?: string[];
+    org?: unknown;
+    org_id?: string;
+    org_name?: string;
   };
   if (!body.subject)
     throw new AuthError("unavailable", "session has no subject");
@@ -161,13 +204,65 @@ async function readSession(token: string): Promise<Session> {
       (ROLES as readonly string[]).includes(role),
     ),
     permissions: body.permissions ?? [],
+    modules: modulesFromSession(body.modules),
+    org: parseSessionOrg(body),
+    orgs: [],
+    orgsLoaded: false,
   };
 }
 
-async function acceptToken(token: string) {
-  const session = await readSession(token);
-  accessToken = token;
-  setState({ status: "authenticated", session });
+function parseSessionOrg(body: {
+  org?: unknown;
+  org_id?: string;
+  org_name?: string;
+}): Org | null {
+  if (typeof body.org === "object" && body.org !== null) {
+    const source = body.org as { id?: unknown; name?: unknown };
+    if (typeof source.id === "string" && source.id) {
+      return {
+        id: source.id,
+        name:
+          typeof source.name === "string" && source.name
+            ? source.name
+            : source.id,
+      };
+    }
+  }
+  if (typeof body.org_id === "string" && body.org_id) {
+    return {
+      id: body.org_id,
+      name:
+        typeof body.org_name === "string" && body.org_name
+          ? body.org_name
+          : body.org_id,
+    };
+  }
+  return null;
+}
+
+async function adoptSession(token: string, attempt?: number): Promise<boolean> {
+  try {
+    const session = await readSession(token);
+    if (attempt !== undefined && !isCurrent(attempt)) return false;
+    accessToken = token;
+    clearAccessBlock();
+    setState({ status: "authenticated", session });
+    return true;
+  } catch (error) {
+    if (error instanceof AuthError && error.kind === "blocked") {
+      if (attempt !== undefined && !isCurrent(attempt)) return false;
+      // Keep the access token: the blocked screen still needs the org list and
+      // the organization switch, both authenticated by this token.
+      accessToken = token;
+      setState({
+        status: "blocked",
+        session: null,
+        block: error.block ?? { kind: "org" },
+      });
+      return false;
+    }
+    throw error;
+  }
 }
 
 async function tokenFrom(response: Response): Promise<string> {
@@ -198,11 +293,7 @@ export function refresh(): Promise<boolean> {
         return false;
       }
       const token = await tokenFrom(response);
-      const session = await readSession(token);
-      if (!isCurrent(attempt)) return false;
-      accessToken = token;
-      setState({ status: "authenticated", session });
-      return true;
+      return await adoptSession(token, attempt);
     } catch (error) {
       if (error instanceof AuthError && error.kind === "invalid") {
         clearSession(attempt);
@@ -236,8 +327,159 @@ export function retry(): Promise<boolean> {
   generation += 1;
   started = false;
   refreshInFlight = null;
+  orgsInFlight = null;
+  clearAccessBlock();
+  resetOrgDirectory();
   setState({ status: "loading", session: null });
   return start();
+}
+
+let orgsInFlight: Promise<void> | null = null;
+
+/**
+ * Fetches the account's organizations once and resolves the active one. A
+ * single organization is selected silently; two or more without a remembered
+ * choice leave `org` null so the shell shows the picker.
+ */
+export function loadOrgs(): Promise<void> {
+  if (orgsInFlight) return orgsInFlight;
+  const current = state;
+  if (current.status === "authenticated" && current.session.orgsLoaded) {
+    return Promise.resolve();
+  }
+  if (current.status !== "authenticated" && current.status !== "blocked") {
+    return Promise.resolve();
+  }
+
+  const attempt = generation;
+  const run = (async () => {
+    const directory = await loadOrgDirectory(authenticatedRequest);
+    if (attempt !== generation) return;
+    if (state.status !== "authenticated" || state.session.orgsLoaded) return;
+    const session = state.session;
+    const remembered = readRememberedOrgId(session.subject);
+    const currentOrgId = session.org?.id ?? null;
+    const directoryOrg = currentOrgId
+      ? directory.orgs.find((org) => org.id === currentOrgId)
+      : undefined;
+    const target =
+      directoryOrg ??
+      session.org ??
+      resolveActiveOrg(directory.orgs, directory.activeOrgId, remembered);
+
+    // The token is already scoped to the target when the session names an
+    // organization or the gateway names it as active. Otherwise an
+    // auto-selected or remembered organization must be bound to the token;
+    // that is the silent "exactly one organization" path.
+    if (
+      !target ||
+      session.org !== null ||
+      directory.activeOrgId === target.id
+    ) {
+      setState({
+        status: "authenticated",
+        session: {
+          ...session,
+          orgs: directory.orgs,
+          orgsLoaded: true,
+          org: target,
+        },
+      });
+      return;
+    }
+
+    const switched = await switchOrg(target.id);
+    if (switched || state.status !== "authenticated") return;
+
+    // A failed switch must not strand a single-organization account. Two or
+    // more organizations fall back to the picker so nobody sees another
+    // organization's data under the wrong name.
+    setState({
+      status: "authenticated",
+      session: {
+        ...state.session,
+        orgs: directory.orgs,
+        orgsLoaded: true,
+        org: directory.orgs.length <= 1 ? target : null,
+      },
+    });
+  })();
+  orgsInFlight = run;
+  void run.finally(() => {
+    if (orgsInFlight === run) orgsInFlight = null;
+  });
+  return run;
+}
+
+/** Switches the active organization through the same-origin route handler. */
+export async function switchOrg(orgId: string): Promise<boolean> {
+  const attempt = generation;
+  let response: Response;
+  try {
+    response = await timedFetch(
+      `${API_BASE}/session/org`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ org_id: orgId }),
+      },
+      REQUEST_TIMEOUT_MS,
+    );
+  } catch {
+    return false;
+  }
+  if (attempt !== generation) return false;
+  if (!response.ok) {
+    const block = await accessBlockFromResponse(response);
+    if (block) reportAccessBlock(block);
+    return false;
+  }
+
+  let token: string;
+  try {
+    token = await tokenFrom(response);
+  } catch {
+    return false;
+  }
+
+  const previous = state.status === "authenticated" ? state.session : null;
+  const directory = getOrgDirectory();
+  const chosen =
+    directory.orgs.find((org) => org.id === orgId) ??
+    previous?.orgs.find((org) => org.id === orgId);
+
+  try {
+    const session = await readSession(token);
+    if (attempt !== generation) return false;
+    accessToken = token;
+    clearAccessBlock();
+    setState({
+      status: "authenticated",
+      session: {
+        ...session,
+        org: session.org ??
+          chosen ?? {
+            id: orgId,
+            name: orgId,
+          },
+        orgs: directory.orgs.length ? directory.orgs : (previous?.orgs ?? []),
+        orgsLoaded: true,
+      },
+    });
+    rememberOrgId(session.subject, orgId);
+    return true;
+  } catch (error) {
+    if (error instanceof AuthError && error.kind === "blocked") {
+      accessToken = token;
+      setState({
+        status: "blocked",
+        session: null,
+        block: error.block ?? { kind: "org" },
+      });
+    }
+    return false;
+  }
 }
 
 export async function signIn(identifier: string, password: string) {
@@ -263,7 +505,7 @@ export async function signIn(identifier: string, password: string) {
     throw new AuthError("unavailable", `sign-in failed (${response.status})`);
   }
   try {
-    await acceptToken(await tokenFrom(response));
+    await adoptSession(await tokenFrom(response));
   } catch {
     clearSession();
     throw new AuthError("unavailable", "sign-in response was not usable");
@@ -271,6 +513,7 @@ export async function signIn(identifier: string, password: string) {
 }
 
 export async function signOut() {
+  generation += 1;
   clearSession();
   try {
     await timedFetch(
@@ -299,12 +542,25 @@ export const authenticatedRequest: AuthenticatedRequest = async (
       REQUEST_TIMEOUT_MS,
     );
   };
-  let response = await send(accessToken);
+  let response = await noteAccessBlock(await send(accessToken));
   if (response.status === 401 && (await refresh())) {
-    response = await send(accessToken);
+    response = await noteAccessBlock(await send(accessToken));
   }
   return response;
 };
+
+/**
+ * A 403 may be a module or organization gate rather than a permission denial.
+ * Record it so the shell can replace the page, without consuming the response
+ * the caller still reads.
+ */
+async function noteAccessBlock(response: Response): Promise<Response> {
+  if (response.status === 403) {
+    const block = await accessBlockFromResponse(response);
+    if (block) reportAccessBlock(block);
+  }
+  return response;
+}
 
 /** Saves the signed-in account's name and keeps the session in step with it. */
 export async function updateDisplayName(name: string): Promise<void> {
@@ -331,8 +587,11 @@ export async function updateDisplayName(name: string): Promise<void> {
 export function resetForTests() {
   generation += 1;
   accessToken = null;
+  orgsInFlight = null;
   state = { status: "loading", session: null };
   started = false;
   refreshInFlight = null;
+  clearAccessBlock();
+  resetOrgDirectory();
   listeners.clear();
 }

@@ -125,7 +125,7 @@ export default function ResponsiveSheet({
           onCloseAutoFocus={onCloseAutoFocus}
           className={
             full
-              ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-sm:h-dvh"
+              ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-md:h-dvh"
               : "max-h-[85dvh] gap-0 overflow-y-auto p-0"
           }
         >
