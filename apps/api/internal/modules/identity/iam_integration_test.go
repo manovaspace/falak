@@ -1,0 +1,330 @@
+package identity
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
+	orbittoken "github.com/manovaspace/orbit-auth/token"
+)
+
+type iamHarness struct {
+	app    *fiber.App
+	store  *PostgresAccessStore
+	tokens map[string]string
+}
+
+func newIAMHarness(t *testing.T) iamHarness {
+	t.Helper()
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	store := NewPostgresAccessStore(db)
+	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
+
+	for subject, ctx := range map[string]context.Context{
+		"iam-admin":       ctxA,
+		"iam-developer":   ctxA,
+		"iam-supervisor":  ctxA,
+		"iam-target":      ctxA,
+		"iam-b-developer": ctxB,
+	} {
+		if err := store.TouchSubject(ctx, subject); err != nil {
+			t.Fatalf("record subject %s: %v", subject, err)
+		}
+	}
+	if err := SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+		t.Fatalf("seed system roles: %v", err)
+	}
+	for _, assignment := range []struct {
+		ctx     context.Context
+		subject string
+		role    string
+	}{
+		{ctxA, "iam-admin", "admin"},
+		{ctxA, "iam-developer", "developer"},
+		{ctxA, "iam-supervisor", "supervisor"},
+		{ctxB, "iam-b-developer", "developer"},
+	} {
+		if err := store.ReplaceAssignment(assignment.ctx, ReplaceAssignmentInput{
+			Subject: assignment.subject, Roles: []string{assignment.role},
+			ActorSubject: "fixture", CanManageAdmins: true,
+		}); err != nil {
+			t.Fatalf("assign %s %s: %v", assignment.subject, assignment.role, err)
+		}
+	}
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keySet := orbittoken.KeySet{"iam-key": &key.PublicKey}
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	t.Cleanup(jwks.Close)
+	verifier, err := orbittoken.NewRemoteVerifier(jwks.URL, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluator, err := NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := NewAuthorizer(NewPostgresAuthorizationStore(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authenticator := Authenticator{
+		Verifier: verifier,
+		Repository: Repository{
+			Store: store, Locations: iamLocations{},
+		},
+		Authorizer: authorizer,
+		Evaluator:  evaluator,
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: store, Locations: iamLocations{}})
+
+	tokens := make(map[string]string)
+	for subject, org := range map[string]uuid.UUID{
+		"iam-admin":       config.DefaultOrganizationID,
+		"iam-developer":   config.DefaultOrganizationID,
+		"iam-supervisor":  config.DefaultOrganizationID,
+		"iam-b-developer": identityOtherOrg,
+	} {
+		token, err := orbittoken.SignAccessTokenWithOrg(key, "iam-key", subject, org.String(), time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[subject] = token
+	}
+	return iamHarness{app: app, store: store, tokens: tokens}
+}
+
+type iamLocations struct{}
+
+func (iamLocations) LocationExists(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
+func (h iamHarness) request(t *testing.T, method, path, subject string, body any) *http.Response {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = bytes.NewReader(encoded)
+	}
+	request := httptest.NewRequest(method, path, reader)
+	if subject != "" {
+		request.Header.Set("Authorization", "Bearer "+h.tokens[subject])
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response, err := h.app.Test(request, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func iamDecode[T any](t *testing.T, response *http.Response) T {
+	t.Helper()
+	defer func() { _ = response.Body.Close() }()
+	var value T
+	if err := json.NewDecoder(response.Body).Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func iamError(t *testing.T, response *http.Response, status int, message string) {
+	t.Helper()
+	if response.StatusCode != status {
+		body, _ := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		t.Fatalf("status = %d, want %d; body = %s", response.StatusCode, status, body)
+	}
+	envelope := iamDecode[middleware.ErrorResponse](t, response)
+	if envelope.Message != message {
+		t.Fatalf("message = %q, want %q", envelope.Message, message)
+	}
+}
+
+func iamStatus(t *testing.T, response *http.Response, status int) {
+	t.Helper()
+	if response.StatusCode != status {
+		body, _ := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		t.Fatalf("status = %d, want %d; body = %s", response.StatusCode, status, body)
+	}
+}
+
+// TestIAMRoleAndAssignmentContract covers every /iam route plus the escalation,
+// system-role, role-in-use, unknown-permission and cross-organization rules.
+func TestIAMRoleAndAssignmentContract(t *testing.T) {
+	h := newIAMHarness(t)
+
+	permissions := h.request(t, http.MethodGet, "/api/v1/iam/permissions", "iam-admin", nil)
+	iamStatus(t, permissions, http.StatusOK)
+	catalog := iamDecode[[]IAMPermission](t, permissions)
+	foundManage := false
+	for _, permission := range catalog {
+		if permission.Key == string(PermIAMRolesManage) && permission.Description != "" {
+			foundManage = true
+		}
+	}
+	if !foundManage {
+		t.Fatalf("permission catalog does not contain %s with a description", PermIAMRolesManage)
+	}
+
+	roles := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-admin", nil)
+	iamStatus(t, roles, http.StatusOK)
+	roleList := iamDecode[[]IAMRole](t, roles)
+	var developer IAMRole
+	for _, role := range roleList {
+		if role.Key == string(RoleDeveloper) {
+			developer = role
+		}
+	}
+	if !developer.System || !containsString(developer.Permissions, string(PermIAMAssignmentsManage)) {
+		t.Fatalf("developer role = %+v, want system role with %s", developer, PermIAMAssignmentsManage)
+	}
+
+	created := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
+		Key: "cashier", Name: "Cashier",
+		Permissions: []string{string(PermInventoryCatalogRead), string(PermReportsRead)},
+	})
+	iamStatus(t, created, http.StatusCreated)
+	createdRole := iamDecode[IAMRole](t, created)
+	if createdRole.Key != "cashier" || createdRole.System || len(createdRole.Permissions) != 2 {
+		t.Fatalf("created role = %+v", createdRole)
+	}
+
+	escalated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
+		Key: "owner", Name: "Owner", Permissions: []string{string(PermUsersAdminsManage)},
+	})
+	iamError(t, escalated, http.StatusForbidden, "escalation")
+
+	unknown := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
+		Key: "unknown", Name: "Unknown", Permissions: []string{"not.in.the.catalog"},
+	})
+	iamError(t, unknown, http.StatusBadRequest, "unknown_permission")
+
+	systemEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/developer", "iam-admin", rolePatch{
+		Name: stringPointer("Renamed developer"),
+	})
+	iamError(t, systemEdit, http.StatusConflict, "system_role")
+
+	updated := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
+		Name:        stringPointer("Head cashier"),
+		Permissions: stringSlicePointer([]string{string(PermInventoryCatalogRead)}),
+	})
+	iamStatus(t, updated, http.StatusOK)
+	updatedRole := iamDecode[IAMRole](t, updated)
+	if updatedRole.Name != "Head cashier" || len(updatedRole.Permissions) != 1 {
+		t.Fatalf("updated role = %+v", updatedRole)
+	}
+
+	escalatingEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
+		Permissions: stringSlicePointer([]string{string(PermUsersAdminsManage)}),
+	})
+	iamError(t, escalatingEdit, http.StatusForbidden, "escalation")
+
+	assigned := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
+		Subject: "iam-target", Role: "cashier",
+	})
+	iamStatus(t, assigned, http.StatusCreated)
+	assignment := iamDecode[IAMAssignment](t, assigned)
+	if assignment.ID == "" || assignment.Subject != "iam-target" || assignment.Role != "cashier" || assignment.Scope != nil {
+		t.Fatalf("assignment = %+v", assignment)
+	}
+
+	listed := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject=iam-target", "iam-admin", nil)
+	iamStatus(t, listed, http.StatusOK)
+	assignments := iamDecode[[]IAMAssignment](t, listed)
+	if len(assignments) != 1 || assignments[0].ID != assignment.ID {
+		t.Fatalf("assignments = %+v, want the created assignment", assignments)
+	}
+
+	inUse := h.request(t, http.MethodDelete, "/api/v1/iam/roles/cashier", "iam-admin", nil)
+	iamError(t, inUse, http.StatusConflict, "role_in_use")
+
+	deleted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+assignment.ID, "iam-admin", nil)
+	iamStatus(t, deleted, http.StatusNoContent)
+	_ = deleted.Body.Close()
+
+	removed := h.request(t, http.MethodDelete, "/api/v1/iam/roles/cashier", "iam-admin", nil)
+	iamStatus(t, removed, http.StatusNoContent)
+	_ = removed.Body.Close()
+
+	crossOrgRole := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
+		Key: "cross-org", Name: "Cross org", Permissions: []string{string(PermInventoryCatalogRead)},
+	})
+	iamStatus(t, crossOrgRole, http.StatusCreated)
+	_ = crossOrgRole.Body.Close()
+	crossOrgEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cross-org", "iam-b-developer", rolePatch{
+		Name: stringPointer("Not mine"),
+	})
+	iamError(t, crossOrgEdit, http.StatusNotFound, "role_not_found")
+
+	elevated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
+		Key: "elevated", Name: "Elevated", Permissions: []string{string(PermUsersAdminsManage)},
+	})
+	iamStatus(t, elevated, http.StatusCreated)
+	_ = elevated.Body.Close()
+	assignEscalated := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
+		Subject: "iam-target", Role: "elevated",
+	})
+	iamError(t, assignEscalated, http.StatusForbidden, "escalation")
+
+	deniedRead := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-supervisor", nil)
+	iamStatus(t, deniedRead, http.StatusForbidden)
+	_ = deniedRead.Body.Close()
+}
+
+// TestIAMLastAdminGuard keeps the final org-wide admin or developer grant.
+func TestIAMLastAdminGuard(t *testing.T) {
+	h := newIAMHarness(t)
+
+	assignments := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject=iam-b-developer", "iam-b-developer", nil)
+	iamStatus(t, assignments, http.StatusOK)
+	entries := iamDecode[[]IAMAssignment](t, assignments)
+	if len(entries) != 1 {
+		t.Fatalf("assignments = %+v, want one", entries)
+	}
+	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+entries[0].ID, "iam-b-developer", nil)
+	iamError(t, removed, http.StatusConflict, "last_admin")
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func stringPointer(value string) *string { return &value }
+
+func stringSlicePointer(value []string) *[]string { return &value }

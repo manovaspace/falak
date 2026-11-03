@@ -98,6 +98,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
+	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
 }
 
 // locationValidator adapts the inventory store to the identity module's

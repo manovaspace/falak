@@ -898,6 +898,130 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
         "409": { $ref: "#/components/responses/ApiError", description: At least one Fryto admin must remain }
+  /api/v1/iam/permissions:
+    get:
+      operationId: listIamPermissions
+      summary: List the permission catalog with descriptions
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Permission catalog sorted by key.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IamPermission" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
+  /api/v1/iam/roles:
+    get:
+      operationId: listIamRoles
+      summary: List system and custom roles in the caller's organization
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Roles sorted by key.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IamRole" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
+    post:
+      operationId: createIamRole
+      summary: Create a custom role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamRoleInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamRole" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid role key, name or unknown permission }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required, or escalation }
+        "409": { $ref: "#/components/responses/ApiError", description: A role with this key already exists }
+  /api/v1/iam/roles/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    patch:
+      operationId: updateIamRole
+      summary: Change a custom role's name or permissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamRoleUpdate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamRole" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid role name or unknown permission }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required, or escalation }
+        "404": { $ref: "#/components/responses/ApiError", description: Role not found in this organization }
+        "409": { $ref: "#/components/responses/ApiError", description: System roles cannot be edited }
+    delete:
+      operationId: deleteIamRole
+      summary: Delete an unassigned custom role
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Role deleted. }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required }
+        "404": { $ref: "#/components/responses/ApiError", description: Role not found in this organization }
+        "409": { $ref: "#/components/responses/ApiError", description: System role, or role still assigned }
+  /api/v1/iam/assignments:
+    get:
+      operationId: listIamAssignments
+      summary: List the role grants held by one subject
+      parameters:
+        - { name: subject, in: query, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Assignments for the subject.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IamAssignment" }
+        "400": { $ref: "#/components/responses/ApiError", description: subject is required }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
+    post:
+      operationId: createIamAssignment
+      summary: Grant one role to a subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamAssignmentInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created assignment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamAssignment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid subject or scope }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required, or escalation }
+        "404": { $ref: "#/components/responses/ApiError", description: Role or location not found in this organization }
+  /api/v1/iam/assignments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: deleteIamAssignment
+      summary: Revoke one role grant
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Assignment revoked. }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+        "404": { $ref: "#/components/responses/ApiError", description: Assignment not found in this organization }
+        "409": { $ref: "#/components/responses/ApiError", description: The last org-wide admin or developer cannot be removed }
 components:
   securitySchemes:
     bearerAuth:
@@ -1290,6 +1414,47 @@ components:
         notes: { type: [string, "null"], maxLength: 10000 }
         purchase_at: { type: string, format: date-time }
         due_on: { type: [string, "null"], description: "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD" }
+    IamPermission:
+      type: object
+      required: [key, description]
+      properties:
+        key: { type: string }
+        description: { type: string }
+    IamRole:
+      type: object
+      required: [key, name, system, permissions]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        system: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+    IamRoleInput:
+      type: object
+      required: [key, name, permissions]
+      properties:
+        key: { type: string, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        permissions: { type: array, items: { type: string } }
+    IamRoleUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        permissions: { type: array, items: { type: string } }
+    IamAssignment:
+      type: object
+      required: [id, subject, role]
+      properties:
+        id: { type: string, format: uuid }
+        subject: { type: string }
+        role: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+    IamAssignmentInput:
+      type: object
+      required: [subject, role]
+      properties:
+        subject: { type: string, maxLength: 128 }
+        role: { type: string, maxLength: 64 }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     RoleAssignmentScope:
       type: object
       required: [type, id]

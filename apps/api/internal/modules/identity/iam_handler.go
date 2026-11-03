@@ -1,0 +1,447 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
+
+// RegisterIAM mounts the role-administration API under the group's /iam
+// prefix. Reading the catalog, roles and assignments needs iam.roles.read;
+// changing roles and assignments needs their own manage permission.
+func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repository) {
+	iam := app.Group("/iam")
+	iam.Get("/permissions", authenticator.Middleware(PermIAMRolesRead), repository.ListPermissions)
+	iam.Get("/roles", authenticator.Middleware(PermIAMRolesRead), repository.ListRoles)
+	iam.Post("/roles", authenticator.Middleware(PermIAMRolesManage), repository.CreateRole)
+	iam.Patch("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.UpdateRole)
+	iam.Delete("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.DeleteRole)
+	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
+	iam.Post("/assignments", authenticator.Middleware(PermIAMAssignmentsManage), repository.CreateRoleAssignment)
+	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
+}
+
+// IAMPermission is one catalog entry with its human-readable description.
+type IAMPermission struct {
+	Key         string `json:"key"`
+	Description string `json:"description"`
+}
+
+// IAMRole is one role definition with its permission keys.
+type IAMRole struct {
+	Key         string   `json:"key"`
+	Name        string   `json:"name"`
+	System      bool     `json:"system"`
+	Permissions []string `json:"permissions"`
+}
+
+// IAMAssignment is one role grant. Scope is absent when the grant is
+// organization-wide.
+type IAMAssignment struct {
+	ID      string           `json:"id"`
+	Subject string           `json:"subject"`
+	Role    string           `json:"role"`
+	Scope   *AssignmentScope `json:"scope,omitempty"`
+}
+
+type roleInput struct {
+	Key         string   `json:"key"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions"`
+}
+
+type rolePatch struct {
+	Name        *string   `json:"name"`
+	Permissions *[]string `json:"permissions"`
+}
+
+type assignmentInput struct {
+	Subject string           `json:"subject"`
+	Role    string           `json:"role"`
+	Scope   *AssignmentScope `json:"scope"`
+}
+
+// ListPermissions returns the permission catalog sorted by key.
+func (r Repository) ListPermissions(c fiber.Ctx) error {
+	catalog, err := NewCatalog()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load permission catalog")
+	}
+	specs := catalog.All()
+	permissions := make([]IAMPermission, 0, len(specs))
+	for _, spec := range specs {
+		permissions = append(permissions, IAMPermission{Key: string(spec.Key), Description: spec.Description})
+	}
+	return c.JSON(permissions)
+}
+
+// ListRoles returns every role in the caller's organization.
+func (r Repository) ListRoles(c fiber.Ctx) error {
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to list roles")
+	}
+	result := make([]IAMRole, 0, len(roles))
+	for _, role := range roles {
+		result = append(result, iamRole(role))
+	}
+	return c.JSON(result)
+}
+
+// CreateRole creates a custom role from the permission catalog. The caller
+// must hold every permission they put in the role.
+func (r Repository) CreateRole(c fiber.Ctx) error {
+	var request roleInput
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid role body")
+	}
+	key, name, permissions, err := normalizeRole(request.Key, request.Name, request.Permissions)
+	if err != nil {
+		return err
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+	}
+	for _, role := range roles {
+		if role.Key == key {
+			return fiber.NewError(fiber.StatusConflict, "role_exists")
+		}
+	}
+	definition := RoleDefinition{Key: key, Name: name, Permissions: permissions}
+	roles = replaceRoleDefinition(roles, definition)
+	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
+		return err
+	}
+	if err := r.Store.CreateRoleDefinition(c.Context(), definition); err != nil {
+		if errors.Is(err, ErrRoleExists) {
+			return fiber.NewError(fiber.StatusConflict, "role_exists")
+		}
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to create role")
+	}
+	return c.Status(fiber.StatusCreated).JSON(iamRole(definition))
+}
+
+// UpdateRole changes a custom role. System roles are immutable.
+func (r Repository) UpdateRole(c fiber.Ctx) error {
+	var request rolePatch
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid role body")
+	}
+	if request.Name == nil && request.Permissions == nil {
+		return fiber.NewError(fiber.StatusBadRequest, "name or permissions is required")
+	}
+	key := strings.TrimSpace(c.Params("key"))
+	if key == "" || len(key) > 64 {
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+	}
+	index := -1
+	for i, role := range roles {
+		if role.Key == key {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	}
+	existing := roles[index]
+	if existing.System {
+		return fiber.NewError(fiber.StatusConflict, "system_role")
+	}
+	name := existing.Name
+	if request.Name != nil {
+		name = *request.Name
+	}
+	rawPermissions := permissionsToStrings(existing.Permissions)
+	if request.Permissions != nil {
+		rawPermissions = *request.Permissions
+	}
+	key, name, permissions, err := normalizeRole(key, name, rawPermissions)
+	if err != nil {
+		return err
+	}
+	definition := RoleDefinition{Key: key, Name: name, Permissions: permissions}
+	roles = replaceRoleDefinition(roles, definition)
+	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
+		return err
+	}
+	if err := r.Store.UpdateRoleDefinition(c.Context(), key, name, permissions); err != nil {
+		return roleWriteError(err)
+	}
+	return c.JSON(iamRole(definition))
+}
+
+// DeleteRole removes an unassigned custom role.
+func (r Repository) DeleteRole(c fiber.Ctx) error {
+	key := strings.TrimSpace(c.Params("key"))
+	if key == "" || len(key) > 64 {
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	}
+	if err := r.Store.DeleteRoleDefinition(c.Context(), key); err != nil {
+		return roleWriteError(err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// ListRoleAssignments returns every grant held by one subject.
+func (r Repository) ListRoleAssignments(c fiber.Ctx) error {
+	subject := strings.TrimSpace(c.Query("subject"))
+	if subject == "" || len(subject) > 128 {
+		return fiber.NewError(fiber.StatusBadRequest, "subject is required and must be at most 128 characters")
+	}
+	entries, err := r.Store.ListRoleAssignmentEntries(c.Context(), subject)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to list assignments")
+	}
+	result := make([]IAMAssignment, 0, len(entries))
+	for _, entry := range entries {
+		result = append(result, iamAssignment(entry))
+	}
+	return c.JSON(result)
+}
+
+// CreateRoleAssignment grants one role to one subject. The caller must be able
+// to grant every permission of that role on the same scope.
+func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
+	var request assignmentInput
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid assignment body")
+	}
+	subject := strings.TrimSpace(request.Subject)
+	if subject == "" || len(subject) > 128 {
+		return fiber.NewError(fiber.StatusBadRequest, "subject is required and must be at most 128 characters")
+	}
+	roleKey := strings.TrimSpace(request.Role)
+	if roleKey == "" || len(roleKey) > 64 {
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+	}
+	var role RoleDefinition
+	found := false
+	for _, candidate := range roles {
+		if candidate.Key == roleKey {
+			role = candidate
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	}
+	scopeType, scopeID, err := r.validateAssignmentScope(c.Context(), request.Scope)
+	if err != nil {
+		return err
+	}
+	if err := r.requireCanGrant(c, roles, roleKey, scopeType, scopeID); err != nil {
+		return err
+	}
+	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
+		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
+		ActorSubject: Subject(c), Legacy: role.System,
+	})
+	if err != nil {
+		if errors.Is(err, ErrRoleNotFound) {
+			return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+		}
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to create assignment")
+	}
+	return c.Status(fiber.StatusCreated).JSON(iamAssignment(entry))
+}
+
+// DeleteRoleAssignment revokes one grant by id.
+func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return fiber.NewError(fiber.StatusNotFound, "assignment_not_found")
+	}
+	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id); err != nil {
+		switch {
+		case errors.Is(err, ErrAssignmentNotFound):
+			return fiber.NewError(fiber.StatusNotFound, "assignment_not_found")
+		case errors.Is(err, ErrLastAdmin):
+			return fiber.NewError(fiber.StatusConflict, "last_admin")
+		default:
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to delete assignment")
+		}
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// validateAssignmentScope normalizes and validates the optional scope shared
+// by the legacy and IAM assignment endpoints.
+func (r Repository) validateAssignmentScope(ctx context.Context, scope *AssignmentScope) (string, string, error) {
+	scopeType, scopeID, err := assignmentScope(scope)
+	if err != nil {
+		return "", "", err
+	}
+	if scopeType != "location" {
+		return scopeType, scopeID, nil
+	}
+	locationID, err := uuid.Parse(scopeID)
+	if err != nil || locationID == uuid.Nil {
+		return "", "", fiber.NewError(fiber.StatusNotFound, "location not found")
+	}
+	if r.Locations == nil {
+		return "", "", fiber.NewError(fiber.StatusNotFound, "location not found")
+	}
+	exists, err := r.Locations.LocationExists(ctx, locationID)
+	if err != nil {
+		return "", "", fiber.NewError(fiber.StatusInternalServerError, "unable to validate location scope")
+	}
+	if !exists {
+		return "", "", fiber.NewError(fiber.StatusNotFound, "location not found")
+	}
+	return scopeType, scopeID, nil
+}
+
+// requireCanGrant enforces ADR-045 D7 for a role definition and, when
+// assigning, for one target scope.
+func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey, scopeType, scopeID string) error {
+	principal := PrincipalFromCtx(c)
+	assignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), principal.Subject)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to check role escalation")
+	}
+	granted := make([]authorization.Assignment, 0, len(assignments))
+	for _, entry := range assignments {
+		granted = append(granted, authorization.Assignment{
+			OrgID: principal.OrgID.String(), Subject: entry.Subject, RoleKey: entry.Role,
+			Scope: authorization.Scope{Type: entry.ScopeType, ID: entry.ScopeID},
+		})
+	}
+	definitions := make([]authorization.RoleDef, 0, len(roles))
+	for _, role := range roles {
+		definitions = append(definitions, authorization.RoleDef{
+			Key: role.Key, System: role.System, Permissions: grantablePermissions(role.Permissions),
+		})
+	}
+	target := authorization.Assignment{
+		OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey,
+		Scope: authorization.Scope{Type: scopeType, ID: scopeID},
+	}
+	if !authorization.CanGrant(granted, definitions, target) {
+		return fiber.NewError(fiber.StatusForbidden, "escalation")
+	}
+	return nil
+}
+
+func iamRole(role RoleDefinition) IAMRole {
+	permissions := permissionsToStrings(role.Permissions)
+	return IAMRole{Key: role.Key, Name: role.Name, System: role.System, Permissions: permissions}
+}
+
+func iamAssignment(entry AssignmentEntry) IAMAssignment {
+	result := IAMAssignment{ID: entry.ID.String(), Subject: entry.Subject, Role: entry.Role}
+	if entry.ScopeType != "" {
+		result.Scope = &AssignmentScope{Type: entry.ScopeType, ID: entry.ScopeID}
+	}
+	return result
+}
+
+// grantablePermissions makes read.all imply read.own for the escalation check.
+// The catalog keeps the permissions distinct for route checks, but a principal
+// who may read every movement already satisfies the narrower own-movements
+// grant, so an Admin can hand out the Staff role.
+func grantablePermissions(permissions []authorization.Permission) []authorization.Permission {
+	result := append([]authorization.Permission(nil), permissions...)
+	hasAll := false
+	hasOwn := false
+	for _, permission := range permissions {
+		switch permission {
+		case PermMovementsReadAll:
+			hasAll = true
+		case PermMovementsReadOwn:
+			hasOwn = true
+		}
+	}
+	if hasAll && !hasOwn {
+		result = append(result, PermMovementsReadOwn)
+	}
+	return result
+}
+
+func permissionsToStrings(permissions []authorization.Permission) []string {
+	result := make([]string, len(permissions))
+	for i, permission := range permissions {
+		result[i] = string(permission)
+	}
+	sort.Strings(result)
+	return result
+}
+
+// normalizeRole trims the key and name, deduplicates and sorts permissions and
+// rejects anything outside the catalog.
+func normalizeRole(key, name string, rawPermissions []string) (string, string, []authorization.Permission, error) {
+	key = strings.TrimSpace(key)
+	name = strings.Join(strings.Fields(name), " ")
+	if key == "" || len(key) > 64 || name == "" || len([]rune(name)) > 120 {
+		return "", "", nil, fiber.NewError(fiber.StatusBadRequest, "invalid_role")
+	}
+	catalog, err := NewCatalog()
+	if err != nil {
+		return "", "", nil, fiber.NewError(fiber.StatusInternalServerError, "unable to load permission catalog")
+	}
+	seen := make(map[authorization.Permission]struct{}, len(rawPermissions))
+	permissions := make([]authorization.Permission, 0, len(rawPermissions))
+	for _, raw := range rawPermissions {
+		permission := authorization.Permission(strings.TrimSpace(raw))
+		if !catalog.Has(permission) {
+			return "", "", nil, fiber.NewError(fiber.StatusBadRequest, "unknown_permission")
+		}
+		if _, exists := seen[permission]; exists {
+			continue
+		}
+		seen[permission] = struct{}{}
+		permissions = append(permissions, permission)
+	}
+	sort.Slice(permissions, func(i, j int) bool { return permissions[i] < permissions[j] })
+	if err := authorization.ValidateRoles(catalog, []authorization.RoleDef{{Key: key, Permissions: permissions}}); err != nil {
+		return "", "", nil, fiber.NewError(fiber.StatusBadRequest, "invalid_role")
+	}
+	return key, name, permissions, nil
+}
+
+func replaceRoleDefinition(roles []RoleDefinition, definition RoleDefinition) []RoleDefinition {
+	result := make([]RoleDefinition, 0, len(roles)+1)
+	replaced := false
+	for _, role := range roles {
+		if role.Key == definition.Key {
+			result = append(result, definition)
+			replaced = true
+			continue
+		}
+		result = append(result, role)
+	}
+	if !replaced {
+		result = append(result, definition)
+	}
+	return result
+}
+
+func roleWriteError(err error) error {
+	switch {
+	case errors.Is(err, ErrRoleNotFound):
+		return fiber.NewError(fiber.StatusNotFound, "role_not_found")
+	case errors.Is(err, ErrRoleSystem):
+		return fiber.NewError(fiber.StatusConflict, "system_role")
+	case errors.Is(err, ErrRoleInUse):
+		return fiber.NewError(fiber.StatusConflict, "role_in_use")
+	case errors.Is(err, ErrRoleExists):
+		return fiber.NewError(fiber.StatusConflict, "role_exists")
+	default:
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to update role")
+	}
+}

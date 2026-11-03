@@ -315,26 +315,10 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		unique[role] = true
 	}
 
-	scopeType, scopeID, err := assignmentScope(request.Scope)
+	ctx := c.Context()
+	scopeType, scopeID, err := r.validateAssignmentScope(ctx, request.Scope)
 	if err != nil {
 		return err
-	}
-	ctx := c.Context()
-	if scopeType == "location" {
-		locationID, err := uuid.Parse(scopeID)
-		if err != nil || locationID == uuid.Nil {
-			return fiber.NewError(fiber.StatusNotFound, "location not found")
-		}
-		if r.Locations == nil {
-			return fiber.NewError(fiber.StatusNotFound, "location not found")
-		}
-		exists, err := r.Locations.LocationExists(ctx, locationID)
-		if err != nil {
-			return fiber.NewError(500, "unable to validate location scope")
-		}
-		if !exists {
-			return fiber.NewError(fiber.StatusNotFound, "location not found")
-		}
 	}
 
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
@@ -346,6 +330,20 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	roles := make([]string, 0, len(unique))
 	for role := range unique {
 		roles = append(roles, role)
+	}
+	// The scoped authorizer is the escalation path. The legacy evaluator has
+	// no role definitions or assignments to compare, so keep its historical
+	// tier check only.
+	if CheckerFromCtx(c) != nil {
+		definitions, err := r.Store.ListRoleDefinitions(ctx)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to check role escalation")
+		}
+		for _, role := range roles {
+			if err := r.requireCanGrant(c, definitions, role, scopeType, scopeID); err != nil {
+				return err
+			}
+		}
 	}
 	if err := r.Store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
 		Subject: subject, Roles: roles, ScopeType: scopeType, ScopeID: scopeID,

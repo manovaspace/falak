@@ -109,8 +109,8 @@ existing organization; system roles cannot be edited.
 
 | Role | Grants |
 | --- | --- |
-| `developer` | Every defined permission, including `system.manage` and `users.admins.manage` (may assign `admin` and `developer`) |
-| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read |
+| `developer` | Every defined permission, including `system.manage`, `users.admins.manage`, `iam.roles.read`, `iam.roles.manage` and `iam.assignments.manage` (may assign `admin` and `developer`) |
+| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage` |
 | `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
 | `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
 
@@ -125,14 +125,48 @@ verified subject without a Fryto role receives only the session response and
 pending-access UI, and protected product routes return 403. A subject lacking a
 route permission also receives 403. Every `/admin` route requires
 `users.staff.manage`. Assigning or revoking `admin` or `developer` also requires
-`users.admins.manage`. The assignment API only accepts the fixed role IDs,
-writes both the legacy and scoped assignment tables, and preserves at least one
-Admin or Developer. An optional `scope` object (`{"type":"location","id":"..."}`)
+`users.admins.manage`. The legacy `/admin` assignment API only accepts the
+fixed role IDs, writes both the legacy and scoped assignment tables, and
+preserves at least one Admin or Developer. An optional `scope` object (`{"type":"location","id":"..."}`)
 makes the replacement location-scoped; the location must exist in the caller's
 organization or the API returns 404. The identity module validates it through the
 `LocationValidator` port implemented by inventory, never by reading inventory
 tables. The first Admin is assigned through the one-time CLI after the subject
 exists in Orbit Auth.
+
+### Role administration API
+
+`/api/v1/iam` lets an organization's admins read the permission catalog and
+create custom roles from it. Every route requires a permission; the rules are
+the same for the JSON API and the legacy `/admin` routes.
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/api/v1/iam/permissions` | `iam.roles.read` |
+| `GET` | `/api/v1/iam/roles` | `iam.roles.read` |
+| `POST` | `/api/v1/iam/roles` | `iam.roles.manage` |
+| `PATCH` | `/api/v1/iam/roles/{key}` | `iam.roles.manage` |
+| `DELETE` | `/api/v1/iam/roles/{key}` | `iam.roles.manage` |
+| `GET` | `/api/v1/iam/assignments?subject=` | `iam.roles.read` |
+| `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` |
+| `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
+
+A role key is lowercase and unique per organization. System roles are seeded
+from code: editing or deleting one returns `409 system_role`. Deleting a custom
+role that still has assignments returns `409 role_in_use`. The permission list
+must come from the catalog, otherwise the request returns `400
+unknown_permission`; a role key from another organization is `404
+role_not_found`. `POST` and `PATCH` call `authorization.CanGrant` for the final
+role permissions, and `POST /iam/assignments` calls it for the target role and
+scope. Failure is `403 escalation`, so an Admin cannot create or hand out a role
+with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
+assignment is `409 last_admin`. The API writes an assignment id (migration
+`00025`) so one scoped grant can be revoked without touching the others, and it
+keeps `identity.fryto_user_roles` in sync for system roles.
+
+The legacy `/admin` routes keep their fixed four-role replacement contract and
+their JSON. They share the scope validation and `CanGrant` helpers with `/iam`;
+a scoped authorizer therefore enforces the same escalation rule there.
 
 Do not trust request headers, JSON identity fields, browser role state, or a
 display name as proof of identity. The verified token subject is movement audit

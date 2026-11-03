@@ -275,13 +275,56 @@ export type ReceiptUpdateInput = {
     due_on?: string | null;
 };
 
+export type IamPermission = {
+    key: string;
+    description: string;
+};
+
+export type IamRole = {
+    key: string;
+    name: string;
+    system: boolean;
+    permissions: Array<string>;
+};
+
+export type IamRoleInput = {
+    key: string;
+    name: string;
+    permissions: Array<string>;
+};
+
+export type IamRoleUpdate = {
+    name?: string;
+    permissions?: Array<string>;
+};
+
+export type IamAssignment = {
+    id: string;
+    subject: string;
+    role: string;
+    scope?: RoleAssignmentScope;
+};
+
+export type IamAssignmentInput = {
+    subject: string;
+    role: string;
+    scope?: RoleAssignmentScope;
+};
+
+export type RoleAssignmentScope = {
+    type: 'location';
+    id: string;
+};
+
 export type RoleAssignmentInput = {
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
+    scope?: RoleAssignmentScope;
 };
 
 export type RoleAssignmentResult = {
     subject: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
+    scope?: RoleAssignmentScope;
 };
 
 export type AccessToken = {
@@ -2322,6 +2365,13 @@ export type UpdateAccountDisplayNameResponse = UpdateAccountDisplayNameResponses
 export type ReplaceRoleAssignmentData = {
     body: {
         roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
+        /**
+         * Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).
+         */
+        scope?: {
+            type: 'location';
+            id: string;
+        };
     };
     path: {
         subject: string;
@@ -2351,3 +2401,291 @@ export type ReplaceRoleAssignmentResponses = {
 };
 
 export type ReplaceRoleAssignmentResponse = ReplaceRoleAssignmentResponses[keyof ReplaceRoleAssignmentResponses];
+
+export type ListIamPermissionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/permissions';
+};
+
+export type ListIamPermissionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamPermissionsError = ListIamPermissionsErrors[keyof ListIamPermissionsErrors];
+
+export type ListIamPermissionsResponses = {
+    /**
+     * Permission catalog sorted by key.
+     */
+    200: Array<IamPermission>;
+};
+
+export type ListIamPermissionsResponse = ListIamPermissionsResponses[keyof ListIamPermissionsResponses];
+
+export type ListIamRolesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/roles';
+};
+
+export type ListIamRolesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamRolesError = ListIamRolesErrors[keyof ListIamRolesErrors];
+
+export type ListIamRolesResponses = {
+    /**
+     * Roles sorted by key.
+     */
+    200: Array<IamRole>;
+};
+
+export type ListIamRolesResponse = ListIamRolesResponses[keyof ListIamRolesResponses];
+
+export type CreateIamRoleData = {
+    body: IamRoleInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/roles';
+};
+
+export type CreateIamRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateIamRoleError = CreateIamRoleErrors[keyof CreateIamRoleErrors];
+
+export type CreateIamRoleResponses = {
+    /**
+     * Created role.
+     */
+    201: IamRole;
+};
+
+export type CreateIamRoleResponse = CreateIamRoleResponses[keyof CreateIamRoleResponses];
+
+export type DeleteIamRoleData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/roles/{key}';
+};
+
+export type DeleteIamRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteIamRoleError = DeleteIamRoleErrors[keyof DeleteIamRoleErrors];
+
+export type DeleteIamRoleResponses = {
+    /**
+     * Role deleted.
+     */
+    204: void;
+};
+
+export type DeleteIamRoleResponse = DeleteIamRoleResponses[keyof DeleteIamRoleResponses];
+
+export type UpdateIamRoleData = {
+    body: IamRoleUpdate;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/roles/{key}';
+};
+
+export type UpdateIamRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateIamRoleError = UpdateIamRoleErrors[keyof UpdateIamRoleErrors];
+
+export type UpdateIamRoleResponses = {
+    /**
+     * Updated role.
+     */
+    200: IamRole;
+};
+
+export type UpdateIamRoleResponse = UpdateIamRoleResponses[keyof UpdateIamRoleResponses];
+
+export type ListIamAssignmentsData = {
+    body?: never;
+    path?: never;
+    query: {
+        subject: string;
+    };
+    url: '/api/v1/iam/assignments';
+};
+
+export type ListIamAssignmentsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamAssignmentsError = ListIamAssignmentsErrors[keyof ListIamAssignmentsErrors];
+
+export type ListIamAssignmentsResponses = {
+    /**
+     * Assignments for the subject.
+     */
+    200: Array<IamAssignment>;
+};
+
+export type ListIamAssignmentsResponse = ListIamAssignmentsResponses[keyof ListIamAssignmentsResponses];
+
+export type CreateIamAssignmentData = {
+    body: IamAssignmentInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/assignments';
+};
+
+export type CreateIamAssignmentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateIamAssignmentError = CreateIamAssignmentErrors[keyof CreateIamAssignmentErrors];
+
+export type CreateIamAssignmentResponses = {
+    /**
+     * Created assignment.
+     */
+    201: IamAssignment;
+};
+
+export type CreateIamAssignmentResponse = CreateIamAssignmentResponses[keyof CreateIamAssignmentResponses];
+
+export type DeleteIamAssignmentData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/assignments/{id}';
+};
+
+export type DeleteIamAssignmentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteIamAssignmentError = DeleteIamAssignmentErrors[keyof DeleteIamAssignmentErrors];
+
+export type DeleteIamAssignmentResponses = {
+    /**
+     * Assignment revoked.
+     */
+    204: void;
+};
+
+export type DeleteIamAssignmentResponse = DeleteIamAssignmentResponses[keyof DeleteIamAssignmentResponses];
