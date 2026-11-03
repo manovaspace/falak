@@ -69,6 +69,11 @@ func (h AuthHandler) Register(app fiber.Router) {
 	app.Post("/auth/logout", h.logout)
 	app.Get("/auth/session", h.Authenticator.Middleware(""), h.session)
 	app.Put("/auth/profile", h.Authenticator.Middleware(""), h.updateProfile)
+	// Organization listing and selection sit beside the auth proxies: they
+	// need a verified token but no active organization, provisioning or
+	// entitlement.
+	app.Get("/orgs", h.Authenticator.MiddlewareVerified(), h.listOrgs)
+	app.Post("/session/org", h.Authenticator.MiddlewareVerified(), h.sessionOrg)
 }
 
 func (h AuthHandler) requestOTP(c fiber.Ctx) error {
@@ -235,6 +240,13 @@ func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error 
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&tokens); err != nil {
 		return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
 	}
+	return h.completeTokenResponse(c, tokens)
+}
+
+// completeTokenResponse validates the gateway's session tokens, rotates the
+// HttpOnly refresh cookie and returns the public token shape. The refresh token
+// never appears in the response body.
+func (h AuthHandler) completeTokenResponse(c fiber.Ctx, tokens tokenResponse) error {
 	if tokens.AccessToken == "" || tokens.RefreshToken == "" {
 		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth returned incomplete session tokens")
 	}
@@ -243,11 +255,21 @@ func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error 
 }
 
 func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(c.Context(), http.MethodPost, h.GatewayURL+path, bytes.NewReader(body))
+	return h.requestWith(c, http.MethodPost, path, body, false)
+}
+
+// requestWith sends one gateway request. Callers that proxy an authenticated
+// endpoint set forwardAuthorization so Orbit Auth sees the same raw bearer
+// token the Fryto API already verified.
+func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, forwardAuthorization bool) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c.Context(), method, h.GatewayURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
 	}
 	req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	if forwardAuthorization {
+		req.Header.Set(fiber.HeaderAuthorization, c.Get(fiber.HeaderAuthorization))
+	}
 	otel.GetTextMapPropagator().Inject(c.Context(), propagation.HeaderCarrier(req.Header))
 	if requestID := observability.RequestID(c.Context()); requestID != "" {
 		req.Header.Set("X-Request-ID", requestID)

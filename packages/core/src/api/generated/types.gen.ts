@@ -393,6 +393,13 @@ export type AccessToken = {
     expires_at: string;
 };
 
+/**
+ * Orbit Auth organization list, forwarded unchanged.
+ */
+export type OrganizationList = {
+    [key: string]: unknown;
+};
+
 export type ActiveInput = {
     active: boolean;
 };
@@ -976,6 +983,82 @@ export type UpdateProfileResponses = {
 };
 
 export type UpdateProfileResponse = UpdateProfileResponses[keyof UpdateProfileResponses];
+
+export type AuthOrgListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orgs';
+};
+
+export type AuthOrgListErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AuthOrgListError = AuthOrgListErrors[keyof AuthOrgListErrors];
+
+export type AuthOrgListResponses = {
+    /**
+     * Orbit Auth organization list, forwarded unchanged.
+     */
+    200: OrganizationList;
+};
+
+export type AuthOrgListResponse = AuthOrgListResponses[keyof AuthOrgListResponses];
+
+export type AuthSessionOrgData = {
+    body: {
+        org_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/session/org';
+};
+
+export type AuthSessionOrgErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AuthSessionOrgError = AuthSessionOrgErrors[keyof AuthSessionOrgErrors];
+
+export type AuthSessionOrgResponses = {
+    /**
+     * New access token; the rotated refresh token remains in the HttpOnly cookie.
+     */
+    200: AccessToken;
+};
+
+export type AuthSessionOrgResponse = AuthSessionOrgResponses[keyof AuthSessionOrgResponses];
 
 export type ListCategoriesData = {
     body?: never;

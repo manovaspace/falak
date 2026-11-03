@@ -1368,6 +1368,11 @@
         ],
         "type": "object"
       },
+      "OrganizationList": {
+        "additionalProperties": true,
+        "description": "Orbit Auth organization list, forwarded unchanged.",
+        "type": "object"
+      },
       "PageBase": {
         "properties": {
           "page": {
@@ -4342,6 +4347,36 @@
         "summary": "Count inventory operations per time bucket"
       }
     },
+    "/api/v1/orgs": {
+      "get": {
+        "description": "Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Fryto role, so an account can list organizations before selecting one.",
+        "operationId": "authOrgList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationList"
+                }
+              }
+            },
+            "description": "Orbit Auth organization list, forwarded unchanged."
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Access token is missing or invalid"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the organizations the signed-in Orbit account belongs to"
+      }
+    },
     "/api/v1/reasons": {
       "get": {
         "operationId": "listReasons",
@@ -4990,6 +5025,65 @@
           }
         },
         "summary": "Void one recorded receipt payment (requires receipts.payments.record)"
+      }
+    },
+    "/api/v1/session/org": {
+      "post": {
+        "description": "Reads the refresh token from the HttpOnly fryto_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.",
+        "operationId": "authSessionOrg",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "org_id": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "org_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessToken"
+                }
+              }
+            },
+            "description": "New access token; the rotated refresh token remains in the HttpOnly cookie."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid organization id"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Session or access token is missing",
+            "invalid or expired": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Organization not found or not accessible"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Switch the active organization for the current session"
       }
     },
     "/healthz": {

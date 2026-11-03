@@ -60,6 +60,30 @@ access control.
   split services use the same call sites. `IDENTITY_MODE` selects the
   strategy; `cmd/all` stays in-process.
 
+## Gateway proxy routes
+
+The auth handler also proxies the organization routes Orbit Auth owns. Both
+require a verified access token but not an active organization claim, a
+provisioned organization or a Fryto role: an account must be able to list and
+choose an organization before either gate can apply. They are registered beside
+the other auth proxies, outside the tenancy, provisioning and entitlement
+middleware.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/orgs` | Forward the caller's bearer token to Orbit Auth `GET /api/v1/orgs` and return its JSON body unchanged |
+| `POST` | `/api/v1/session/org` | Exchange `{"org_id": "..."}` and the `fryto_refresh` cookie for a new session |
+
+`POST /api/v1/session/org` reads the refresh token only from the HttpOnly
+`fryto_refresh` cookie, never from the request body. It calls Orbit Auth
+`POST /api/v1/session/org` with `{org_id, refresh_token}` and the caller's
+bearer token, writes the rotated refresh cookie with the refresh handler's
+attributes (`Path=/api/v1`, `HttpOnly`, `SameSite=Strict`, `Secure` per
+configuration, 30-day expiry), and returns only `access_token` and
+`expires_at` in the same shape as `/api/v1/auth/refresh`. A missing cookie is
+`401`. Gateway `4xx` statuses keep their status, gateway `5xx` and transport
+failures become `502`, and the gateway's error text is never forwarded.
+
 ## Internal API and the identity service
 
 `cmd/identity` runs the module, its existing public routes and an internal API
