@@ -19,6 +19,11 @@ func Open(ctx context.Context, url string) (*sql.DB, error) {
 // fryto.default_org_id must travel in the connection string, because a
 // session-level SET is lost when goose discards a connection that carried an
 // explicit BEGIN/COMMIT from a NO TRANSACTION migration.
+//
+// The returned pool carries app.org_id from the request context on every
+// statement, so row-level security (migration 00029) sees the tenant even for
+// reads that do not open a transaction. Explicit transactions still use
+// SET LOCAL through BeginTx.
 func OpenWithRuntimeParams(ctx context.Context, url string, runtimeParams map[string]string) (*sql.DB, error) {
 	config, err := pgx.ParseConfig(url)
 	if err != nil {
@@ -30,7 +35,7 @@ func OpenWithRuntimeParams(ctx context.Context, url string, runtimeParams map[st
 	for key, value := range runtimeParams {
 		config.RuntimeParams[key] = value
 	}
-	db := stdlib.OpenDB(*config)
+	db := sql.OpenDB(tenantConnector{base: stdlib.GetConnector(*config)})
 	db.SetMaxOpenConns(20)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(30 * time.Minute)

@@ -23,14 +23,6 @@ type BrandingOrgBranding struct {
 	UpdatedAt         time.Time
 }
 
-type EntitlementsOrgModule struct {
-	OrgID      uuid.UUID
-	Module     string
-	Enabled    bool
-	ValidUntil sql.NullTime
-	UpdatedAt  time.Time
-}
-
 type ProvisioningOrg struct {
 	OrgID         uuid.UUID
 	ProvisionedAt time.Time

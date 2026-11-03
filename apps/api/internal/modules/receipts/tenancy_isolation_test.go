@@ -158,6 +158,72 @@ func TestReceiptsAreScopedToOrganization(t *testing.T) {
 	}
 }
 
+// TestIdempotencyKeysAreScopedToOrganization proves the payment key is unique
+// inside an organization, not across the whole database. Two organizations can
+// use the same caller key without one replaying the other's payment.
+func TestIdempotencyKeysAreScopedToOrganization(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	store := NewPostgresStore(db, nil)
+
+	orgA := config.DefaultOrganizationID
+	orgB := uuid.MustParse("b7d4e72c-3f9a-4a94-9c0e-5ab9f63b1d24")
+	ctxA := tenancy.WithOrg(context.Background(), orgA)
+	ctxB := tenancy.WithOrg(context.Background(), orgB)
+
+	categoryB := uuid.New()
+	if _, err := db.ExecContext(ctxB,
+		`INSERT INTO receipts.receipt_categories(id,org_id,slug,name_fa,name_en,sort_order) VALUES($1,$2,$3,'دسته ب','Category B',1)`,
+		categoryB, orgB, "org-b-idempotency-category"); err != nil {
+		t.Fatalf("insert organization B category: %v", err)
+	}
+
+	receiptA := ReceiptInsert{
+		ID: uuid.NewString(), Title: receiptString("organization A receipt"), CategoryID: "c1111111-1111-1111-1111-111111111111",
+		EnteredAmount: "100", AmountMinorUnits: "1000",
+		PurchaseAt: time.Now().UTC().Add(-time.Hour), UploaderSubject: "user-a",
+	}
+	receiptB := ReceiptInsert{
+		ID: uuid.NewString(), Title: receiptString("organization B receipt"), CategoryID: categoryB.String(),
+		EnteredAmount: "200", AmountMinorUnits: "2000",
+		PurchaseAt: time.Now().UTC(), UploaderSubject: "user-b",
+	}
+	insertTenantReceipt(t, store, ctxA, receiptA)
+	insertTenantReceipt(t, store, ctxB, receiptB)
+
+	const sharedKey = "same-key-in-two-organizations"
+	paymentA, err := store.RecordPayment(ctxA, PaymentRecord{
+		ReceiptID: receiptA.ID, EnteredAmount: "1", AmountMinorUnits: "10", Method: "cash",
+		PaidAt: time.Now().UTC(), ActorSubject: "user-a", IdempotencyKey: sharedKey,
+	})
+	if err != nil {
+		t.Fatalf("record organization A payment: %v", err)
+	}
+	paymentB, err := store.RecordPayment(ctxB, PaymentRecord{
+		ReceiptID: receiptB.ID, EnteredAmount: "1", AmountMinorUnits: "10", Method: "cash",
+		PaidAt: time.Now().UTC(), ActorSubject: "user-b", IdempotencyKey: sharedKey,
+	})
+	if err != nil {
+		t.Fatalf("record organization B payment: %v", err)
+	}
+	if paymentA.ID == paymentB.ID {
+		t.Fatalf("organizations shared payment id %s", paymentA.ID)
+	}
+	if paymentA.ReceiptID != receiptA.ID || paymentB.ReceiptID != receiptB.ID {
+		t.Fatalf("payments resolved to wrong receipts: %+v %+v", paymentA, paymentB)
+	}
+
+	var rows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM receipts.receipt_payments WHERE idempotency_key=$1`, sharedKey).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 {
+		t.Fatalf("payments with shared key = %d, want one per organization", rows)
+	}
+}
+
 func insertTenantReceipt(t *testing.T, store *PostgresStore, ctx context.Context, insert ReceiptInsert) {
 	t.Helper()
 	if err := store.InsertReceipt(ctx, insert); err != nil {

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/pressly/goose/v3"
 )
 
@@ -115,7 +115,7 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	}
 	databaseURL := config.URL
 
-	baseDB, err := sql.Open("pgx", databaseURL)
+	baseDB, err := database.Open(context.Background(), databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	// The default table is per database now; clear any name a previous test set.
 	goose.SetTableName("goose_db_version")
 
-	db, err := sql.Open("pgx", parsedURL.String())
+	db, err := database.Open(ctx, parsedURL.String())
 	if err != nil {
 		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
 		_ = baseDB.Close()

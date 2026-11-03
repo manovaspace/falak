@@ -40,10 +40,12 @@ access control.
   writes it. The store reads the organization with `tenancy.MustOrg(ctx)`;
   transactions open through `database.BeginTx`. A subject or role in another
   organization is invisible, and by-id writes return no row.
-- The expand schema keeps the existing `subject_id` primary key and
-  `(subject_id, role)` role key. Making those keys organization-scoped is the
-  later ADR-045 contract migration; until then the queries are scoped but one
-  subject id can only own one access row.
+- `00028` is the ADR-045 contract step: the access-subject key is
+  `(org_id, subject_id)` and the legacy role key is
+  `(org_id, subject_id, role)`, so one Orbit subject can hold access in many
+  organizations. `00029` forces row-level security on the identity tables with
+  the `app.org_id` policy. Ordinary reads are scoped by the connection wrapper
+  as well as the explicit `org_id` predicates.
 - `permissions.go` is Fryto's permission catalog plus the four system role
   definitions. `authorization.NewRBAC` is the scoped engine; its Postgres
   `authorization.Store` adapter lives in the identity module and caches role and

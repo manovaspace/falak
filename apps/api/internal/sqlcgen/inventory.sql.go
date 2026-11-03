@@ -20,7 +20,7 @@ FROM inventory.categories WHERE id=$1 AND org_id=$2
 
 type GetCategoryParams struct {
 	ID    uuid.UUID
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 }
 
 type GetCategoryRow struct {
@@ -64,7 +64,7 @@ WHERE i.id=$1 AND i.org_id=$2 AND c.org_id=$2
 
 type GetItemParams struct {
 	ID    uuid.UUID
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 }
 
 type GetItemRow struct {
@@ -119,7 +119,7 @@ FROM inventory.locations WHERE id=$1 AND org_id=$2
 
 type GetLocationParams struct {
 	ID    uuid.UUID
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 }
 
 type GetLocationRow struct {
@@ -193,7 +193,7 @@ type GetMovementSummaryParams struct {
 	Column3     string
 	Column4     string
 	Column5     string
-	OrgID       uuid.NullUUID
+	OrgID       uuid.UUID
 }
 
 type GetMovementSummaryRow struct {
@@ -239,7 +239,7 @@ FROM inventory.reasons WHERE id=$1 AND org_id=$2
 
 type GetReasonParams struct {
 	ID    uuid.UUID
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 }
 
 type GetReasonRow struct {
@@ -281,7 +281,7 @@ type InsertReasonParams struct {
 	NameEn  string
 	Type    string
 	IsOther bool
-	OrgID   uuid.NullUUID
+	OrgID   uuid.UUID
 }
 
 func (q *Queries) InsertReason(ctx context.Context, arg InsertReasonParams) error {
@@ -303,7 +303,7 @@ SELECT EXISTS(SELECT 1 FROM inventory.reasons WHERE id=$1 AND org_id=$2)
 
 type ReasonExistsParams struct {
 	ID    uuid.UUID
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 }
 
 func (q *Queries) ReasonExists(ctx context.Context, arg ReasonExistsParams) (bool, error) {
@@ -320,7 +320,7 @@ UPDATE inventory.reasons SET is_active=$2 WHERE id=$1 AND org_id=$3
 type SetReasonActiveParams struct {
 	ID       uuid.UUID
 	IsActive bool
-	OrgID    uuid.NullUUID
+	OrgID    uuid.UUID
 }
 
 func (q *Queries) SetReasonActive(ctx context.Context, arg SetReasonActiveParams) (int64, error) {
@@ -343,7 +343,7 @@ type UpdateReasonParams struct {
 	NameEn  string
 	Type    string
 	IsOther bool
-	OrgID   uuid.NullUUID
+	OrgID   uuid.UUID
 }
 
 func (q *Queries) UpdateReason(ctx context.Context, arg UpdateReasonParams) error {

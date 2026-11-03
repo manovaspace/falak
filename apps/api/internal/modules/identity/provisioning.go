@@ -48,7 +48,7 @@ func RemoveSubjectAssignmentsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 		return AssignmentRemoval{}, fmt.Errorf("delete scoped role assignments: %w", err)
 	}
 	legacy, err := queries.DeleteLegacyRoleAssignmentsForSubject(ctx, sqlcgen.DeleteLegacyRoleAssignmentsForSubjectParams{
-		OrgID:     uuid.NullUUID{UUID: orgID, Valid: true},
+		OrgID:     orgID,
 		SubjectID: subject,
 	})
 	if err != nil {

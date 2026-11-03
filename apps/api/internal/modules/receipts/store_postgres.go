@@ -351,7 +351,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 
 	var insertedID string
 	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
 		uuid.NewString(), orgID, in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey)).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
@@ -513,11 +513,11 @@ func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 	return payment, err
 }
 
-// nullableOrg adapts the resolved organization to the nullable org_id column
-// during the ADR-045 expand step. The store always sets it; the contract
-// migration that makes the column NOT NULL comes later.
-func nullableOrg(orgID uuid.UUID) uuid.NullUUID {
-	return uuid.NullUUID{UUID: orgID, Valid: true}
+// nullableOrg adapts the resolved organization to the now NOT NULL org_id
+// column. The name is kept so the call sites read the same across the expand
+// and contract steps.
+func nullableOrg(orgID uuid.UUID) uuid.UUID {
+	return orgID
 }
 
 // nullableKey stores no idempotency key as NULL: NULL is the absence of a key,

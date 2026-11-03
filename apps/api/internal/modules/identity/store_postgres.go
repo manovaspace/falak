@@ -26,8 +26,8 @@ func NewPostgresAccessStore(db *sql.DB) *PostgresAccessStore {
 
 func orgID(ctx context.Context) uuid.UUID { return tenancy.MustOrg(ctx) }
 
-func orgArg(ctx context.Context) uuid.NullUUID {
-	return uuid.NullUUID{UUID: tenancy.MustOrg(ctx), Valid: true}
+func orgArg(ctx context.Context) uuid.UUID {
+	return tenancy.MustOrg(ctx)
 }
 
 func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
@@ -57,7 +57,7 @@ func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) 
 	result, err := tx.ExecContext(ctx, `
 		INSERT INTO identity.fryto_access_subjects (subject_id, org_id)
 		VALUES ($1, $2)
-		ON CONFLICT (subject_id) DO NOTHING`, subject, org)
+		ON CONFLICT (org_id, subject_id) DO NOTHING`, subject, org)
 	if err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	if err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(subject_id) DO NOTHING`, input.Subject, org); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, input.Subject, org); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2`, input.Subject, org); err != nil {

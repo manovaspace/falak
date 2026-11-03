@@ -21,6 +21,71 @@ func mustOrg(value string) uuid.UUID {
 	return org
 }
 
+// TestSameSubjectCanHoldAccessInTwoOrganizations proves the contract keys are
+// organization-scoped: one Orbit subject may be a pending or assigned account
+// in more than one organization, with a separate display name and role set.
+func TestSameSubjectCanHoldAccessInTwoOrganizations(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	store := NewPostgresAccessStore(db)
+	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
+	const subject = "shared-subject"
+
+	if err := store.TouchSubject(ctxA, subject); err != nil {
+		t.Fatalf("touch subject in organization A: %v", err)
+	}
+	if err := store.TouchSubject(ctxB, subject); err != nil {
+		t.Fatalf("touch subject in organization B: %v", err)
+	}
+	if err := store.SetDisplayName(ctxA, subject, "Shared A"); err != nil {
+		t.Fatalf("name subject in organization A: %v", err)
+	}
+	if err := store.SetDisplayName(ctxB, subject, "Shared B"); err != nil {
+		t.Fatalf("name subject in organization B: %v", err)
+	}
+	if err := store.ReplaceAssignment(ctxA, ReplaceAssignmentInput{Subject: subject, Roles: []string{"admin"}, ActorSubject: "actor-a", CanManageAdmins: true}); err != nil {
+		t.Fatalf("assign subject in organization A: %v", err)
+	}
+	if err := store.ReplaceAssignment(ctxB, ReplaceAssignmentInput{Subject: subject, Roles: []string{"admin"}, ActorSubject: "actor-b", CanManageAdmins: true}); err != nil {
+		t.Fatalf("assign subject in organization B: %v", err)
+	}
+
+	var rows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 {
+		t.Fatalf("access rows for shared subject = %d, want 2", rows)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.fryto_user_roles WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 {
+		t.Fatalf("role rows for shared subject = %d, want 2", rows)
+	}
+
+	for _, test := range []struct {
+		name string
+		ctx  context.Context
+		want string
+	}{
+		{name: "organization A", ctx: ctxA, want: "Shared A"},
+		{name: "organization B", ctx: ctxB, want: "Shared B"},
+	} {
+		name, err := store.DisplayName(test.ctx, subject)
+		if err != nil || name != test.want {
+			t.Fatalf("%s display name = %q, err %v", test.name, name, err)
+		}
+		roles, err := store.Roles(test.ctx, subject)
+		if err != nil || len(roles) != 1 || roles[0] != RoleAdmin {
+			t.Fatalf("%s roles = %v, err %v", test.name, roles, err)
+		}
+	}
+}
+
 // TestOrganizationIsolation keeps access subjects and role assignments apart
 // between two organizations sharing one database.
 func TestOrganizationIsolation(t *testing.T) {

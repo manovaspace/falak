@@ -156,7 +156,7 @@ func (s *modeServer) requestWithoutAuthorization(t *testing.T, method, path stri
 // makes them unique.
 func createModeLocation(t *testing.T, server *modeServer, code string) models.Location {
 	t.Helper()
-	body := fmt.Sprintf(`{"code":%q,"name_fa":"انبار تست","type":"storage","zone_slug":"inventory_storage","class_slug":"perishable","storage_capability":"ambient"}`, code)
+	body := fmt.Sprintf(`{"code":%q,"name_fa":"انبار تست %s","type":"storage","zone_slug":"inventory_storage","class_slug":"perishable","storage_capability":"ambient"}`, code, code)
 	created := server.jsonRequest(t, http.MethodPost, "/api/v1/locations", body)
 	if created.StatusCode != fiber.StatusCreated {
 		contents, _ := io.ReadAll(created.Body)

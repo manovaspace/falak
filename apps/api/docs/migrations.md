@@ -174,12 +174,15 @@ every customer and is never edited by one:
 | `inventory` | `inventory_movement_batches` | tenant-owned | Movement requests belong to one organization. |
 | `inventory` | `stock_movements` | tenant-owned | The movement ledger belongs to one organization. |
 | `inventory` | `reasons` | tenant-owned | Waste and consume reasons are product data that an organization may customize. |
-| `identity` | `fryto_access_subjects` | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. |
-| `identity` | `fryto_user_roles` | tenant-owned | Legacy role assignments, kept until the ADR-045 contract migration. |
+| `identity` | `fryto_access_subjects` | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. The key is `(org_id, subject_id)`. |
+| `identity` | `fryto_user_roles` | tenant-owned | Legacy role assignments, kept until the ADR-045 contract migration. The key is `(org_id, subject_id, role)`. |
 | `identity` | `roles` | tenant-owned | System and custom role definitions per organization. |
 | `identity` | `role_permissions` | tenant-owned | Permissions granted by each role. |
 | `identity` | `role_assignments` | tenant-owned | Scoped `(subject, role)` assignments; the scoped authorizer's source. |
 | `identity` | `iam_audit` | tenant-owned | Append-only access-change log; every query filters by `org_id`. |
+| `entitlements` | `org_modules` | tenant-owned | One row per organization and module; the key is `(org_id, module)`. |
+| `provisioning` | `orgs` | tenant-owned | One row per provisioned organization; `org_id` is the primary key. |
+| `branding` | `org_branding` | tenant-owned | One branding row per organization; `org_id` is the primary key. |
 
 ### 00019 org_id expand
 
@@ -425,8 +428,98 @@ The down step drops the table and then the now-empty `branding` schema. Object
 keys under the organization prefix are not deleted by the migration; restore or
 remove them under the environment's object-storage recovery plan.
 
+## 00028 org_id contract
+
+`00028_org_id_contract.sql` is the contract step. It turns every tenant-owned
+`org_id` from nullable to `NOT NULL`, guarded by a loop that names the first
+table that still has a NULL instead of letting `SET NOT NULL` fail with a
+generic message. No rows are backfilled here; `00019` did that.
+
+The keys that identify a row inside a tenant now include `org_id`:
+
+| Table | Key |
+| --- | --- |
+| `identity.fryto_access_subjects` | `PRIMARY KEY (org_id, subject_id)` |
+| `identity.fryto_user_roles` | `PRIMARY KEY (org_id, subject_id, role)` |
+| `inventory.categories` | `(org_id, slug)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
+| `inventory.locations` | `(org_id, code)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
+| `inventory.items` | `(org_id, sku)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
+| `inventory.item_location_settings` | `(org_id, item_id, location_id)`, `(org_id, id)` |
+| `inventory.inventory_movement_batches` | `(org_id, request_id)`, `(org_id, id)` |
+| `inventory.reasons` | `(org_id, slug)` |
+| `receipts.receipt_categories` | `(org_id, slug)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
+| `receipts.receipts` | `(org_id, object_key)`, `(org_id, id)` |
+| `receipts.receipt_payments` | `(org_id, idempotency_key)`, `(org_id, id)` |
+| `receipts.exchange_rates` | `(org_id, base_currency, quote_currency, effective_at)` |
+
+Foreign keys between tenant tables include `org_id`, so a child cannot point at
+another organization's parent: category parent, location parent, item category,
+item-location settings, stock movements (item, location, batch), receipt
+category and payment receipt. The stores' `ON CONFLICT` targets match the new
+keys, including `(org_id, subject_id)`, `(org_id, subject_id, role)`,
+`(org_id, idempotency_key)`, `(org_id, request_id)` and
+`(org_id, item_id, location_id)`.
+
+### Narrow cross-organization reads
+
+Three paths legitimately read across organizations: role synchronisation
+(`identity.list_authorization_orgs`), `cmd/entitlements list` without `--org`
+(`entitlements.list_module_entitlements`), and the public item-logo route,
+which has no session and must name the organization that owns an image slug
+(`inventory.item_logo_org`). They are `SECURITY DEFINER` functions that expose
+only those columns or the owning organization. The migration role owns them and
+must be a superuser or have `BYPASSRLS`; `SET row_security = off` makes the
+function fail loudly if it is not. The application role is never granted
+`BYPASSRLS`.
+
+Migrations run as the `DATABASE_URL` role, which is the database owner in this
+repository's compose and deploy shapes. The contract migration runs DDL only;
+the `00019` backfill ran before any policy existed. Seeds and background jobs
+(`cmd/seed`, `cmd/assign-role`, `cmd/entitlements`, `cmd/branding`, the
+provisioning consumer and the role sync) use `database.BeginTx`, which sets
+`app.org_id` with `SET LOCAL` for every statement in the transaction. Ordinary
+reads outside an explicit transaction are covered by the connection wrapper in
+`internal/platform/database`, which sets the request's organization on the
+session before the query and clears it when the context has none.
+
+`TENANCY_FALLBACK` stays `on` in this release. It becomes `off` by default only
+after the web app sends the selected organization (W01); until then a token
+without an `org` claim continues to use `DEFAULT_ORG_ID`.
+
+## 00029 row-level security
+
+`00029_org_id_rls.sql` enables and forces row-level security on every
+tenant-owned table and creates one `tenant_isolation` policy per table:
+
+```sql
+USING (org_id = current_setting('app.org_id')::uuid)
+WITH CHECK (org_id = current_setting('app.org_id')::uuid)
+```
+
+`current_setting` is called without `missing_ok`, so a statement without the
+setting fails instead of quietly returning nothing. `FORCE ROW LEVEL SECURITY`
+makes the policy apply to the table owner too. The application role does not
+get `BYPASSRLS`; the three maintenance functions above are the only cross-tenant
+read path.
+
+### Named rollback: `org-id-contract-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file org-id-contract-before-00028.dump "$DATABASE_URL"`.
+2. Roll back `00029` (policies and forced RLS): `go -C apps/api run ./cmd/migrate down`.
+3. Roll back `00028` (contract keys and `NOT NULL`): `go -C apps/api run ./cmd/migrate down`.
+4. Deploy the previous image. It reads the nullable `org_id` and the old global keys.
+5. If either down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" org-id-contract-before-00028.dump`.
+
+The down steps restore the expand-step shape: `org_id` is nullable again on the
+tables `00019` changed, the old global unique keys and primary keys return, the
+policies are dropped and the three maintenance functions are removed. Tables
+added after `00019` keep the `NOT NULL` they were created with. A rollback
+fails if two organizations now share a business key or one subject holds access
+in two organizations; merge or remove those rows first, or restore the dump.
+
 ## Earlier migrations
 
-Revisions 00001 to 00025 are unchanged. New schema changes add a file; they
+Revisions 00001 to 00027 are unchanged. New schema changes add a file; they
 never edit an applied migration. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.

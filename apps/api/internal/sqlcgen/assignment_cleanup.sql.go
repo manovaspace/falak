@@ -16,7 +16,7 @@ DELETE FROM identity.fryto_user_roles WHERE org_id = $1 AND subject_id = $2
 `
 
 type DeleteLegacyRoleAssignmentsForSubjectParams struct {
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 	SubjectID string
 }
 

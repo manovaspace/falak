@@ -104,8 +104,8 @@ func inventoryFixture(t *testing.T, server *modeServer, sku string) (uuid.UUID, 
 	if len(locationPage.Items) == 0 {
 		t.Fatal("no locations seeded")
 	}
-	body := fmt.Sprintf(`{"category_id":%q,"sku":%q,"name_fa":"کالای حالت","unit":"kg","min_threshold":0,"storage_requirement":"ambient"}`,
-		categoryPage.Items[0].ID.String(), sku)
+	body := fmt.Sprintf(`{"category_id":%q,"sku":%q,"name_fa":"کالای حالت %s","unit":"kg","min_threshold":0,"storage_requirement":"ambient"}`,
+		categoryPage.Items[0].ID.String(), sku, sku)
 	created := server.jsonRequest(t, http.MethodPost, "/api/v1/items", body)
 	if created.StatusCode != fiber.StatusCreated {
 		contents, _ := io.ReadAll(created.Body)

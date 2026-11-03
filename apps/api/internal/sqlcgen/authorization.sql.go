@@ -146,7 +146,7 @@ WHERE org_id = $1 AND subject_id = $2 AND role = $3
 `
 
 type DeleteLegacyUserRoleParams struct {
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 	SubjectID string
 	Role      string
 }
@@ -261,14 +261,14 @@ func (q *Queries) InsertAuthorizationRolePermission(ctx context.Context, arg Ins
 const insertLegacyUserRole = `-- name: InsertLegacyUserRole :exec
 INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (subject_id, role) DO NOTHING
+ON CONFLICT (org_id, subject_id, role) DO NOTHING
 `
 
 type InsertLegacyUserRoleParams struct {
 	SubjectID  string
 	Role       string
 	AssignedBy string
-	OrgID      uuid.NullUUID
+	OrgID      uuid.UUID
 }
 
 func (q *Queries) InsertLegacyUserRole(ctx context.Context, arg InsertLegacyUserRoleParams) error {
@@ -312,39 +312,6 @@ func (q *Queries) ListAuthorizationAssignments(ctx context.Context, arg ListAuth
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listAuthorizationOrgs = `-- name: ListAuthorizationOrgs :many
-SELECT DISTINCT org_id
-FROM (
-  SELECT org_id FROM identity.fryto_access_subjects WHERE org_id IS NOT NULL
-  UNION
-  SELECT org_id FROM identity.fryto_user_roles WHERE org_id IS NOT NULL
-) orgs
-ORDER BY org_id
-`
-
-func (q *Queries) ListAuthorizationOrgs(ctx context.Context) ([]uuid.NullUUID, error) {
-	rows, err := q.db.QueryContext(ctx, listAuthorizationOrgs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.NullUUID
-	for rows.Next() {
-		var org_id uuid.NullUUID
-		if err := rows.Scan(&org_id); err != nil {
-			return nil, err
-		}
-		items = append(items, org_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

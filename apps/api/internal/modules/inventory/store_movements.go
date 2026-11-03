@@ -215,7 +215,7 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	insertedID := uuid.Nil
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO inventory.inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at,org_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt, org).Scan(&insertedID)
+		VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(org_id,request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt, org).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		_ = tx.Rollback()
 		return s.existingBatch(ctx, request.RequestID, requestHash, subject)
