@@ -90,8 +90,8 @@ github.com/manovaspace/orbit-auth v0.4.0 h1:h6WA1z9/pvvbvV0psndWI5dKHAlVGDZe8AFk
 github.com/manovaspace/orbit-auth v0.4.0/go.mod h1:DqA3kOQVkqJb9fW82vz1qzGog/r8GCDS651P7k1cSY8=
 github.com/manovaspace/orbit-message-bus v0.1.0 h1:fvmzAkUqb2UYJ/FG8n42gFOYo237fgFRYgOY0g3CHAg=
 github.com/manovaspace/orbit-message-bus v0.1.0/go.mod h1:9aNLa+5qOP+UUCvv/T5CAXPuaNaAPNjD4DjZlcchgmo=
-github.com/manovaspace/orbit-observability v0.0.0-20261102004024-0e9a4c8ed2e5 h1:imgcXKknABzj3xsDSql5LKgamiC4grOmdXh1edo3E1g=
-github.com/manovaspace/orbit-observability v0.0.0-20261102004024-0e9a4c8ed2e5/go.mod h1:euYx2P84Y0qqwZvyTQVaru4njxPjdGILov+UNRYPR9A=
+github.com/manovaspace/orbit-observability v0.2.0 h1:0hjuptxvlwsyIx1ZdIoXz5BBA5dHteHgEorencedego=
+github.com/manovaspace/orbit-observability v0.2.0/go.mod h1:euYx2P84Y0qqwZvyTQVaru4njxPjdGILov+UNRYPR9A=
 github.com/mattn/go-colorable v0.1.16 h1:+2YjeAe7xP1OQbZW1jERPWWCDLlNqFNCvjiqGiAt84A=
 github.com/mattn/go-colorable v0.1.16/go.mod h1:6LmQG8QLFO4G5z1gPvYEzlUgJ2wF+stgPZH1UqBm1s8=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=

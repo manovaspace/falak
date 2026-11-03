@@ -11,6 +11,7 @@ import (
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
+	orbit "github.com/manovaspace/orbit-observability"
 )
 
 type Principal struct {
@@ -194,6 +195,12 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 			return err
 		}
 		orgID := tenancy.MustOrg(c.Context())
+		// The tenant and the authenticated subject are now known. Put the
+		// subject on the request context for RequestAttrs and re-apply the
+		// registered attributes to the span opened before authentication.
+		subject := claims.Subject
+		c.SetContext(middleware.WithSubject(c.Context(), subject))
+		orbit.AnnotateSpan(c.Context())
 		if a.Provisioning != nil {
 			provisioned, err := a.Provisioning.Provisioned(c.Context(), orgID)
 			if err != nil {
@@ -207,7 +214,6 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 		}
 		// Role and assignment reads are cached for this request only.
 		c.SetContext(withAuthorizationCache(c.Context()))
-		subject := claims.Subject
 
 		roles, err := a.Repository.roles(c.Context(), subject)
 		if err != nil {

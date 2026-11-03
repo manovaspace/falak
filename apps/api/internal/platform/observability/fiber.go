@@ -94,7 +94,7 @@ func Middleware(lifecycle ...context.Context) fiber.Handler {
 		} else if status >= 400 {
 			level = slog.LevelWarn
 		}
-		orbit.Logger().Log(ctx, level, "HTTP request completed",
+		orbit.Logger().Log(c.Context(), level, "HTTP request completed",
 			"correlation_id", requestID, "http.request.method", c.Method(),
 			"http.route", route, "http.response.status_code", status,
 			"duration_ms", float64(time.Since(started))/float64(time.Millisecond),
