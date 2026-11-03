@@ -3,7 +3,10 @@ package identity
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
@@ -35,8 +38,9 @@ func (s *PostgresAccessStore) ListRoleDefinitions(ctx context.Context) ([]RoleDe
 }
 
 // CreateRoleDefinition inserts one custom role and its permissions in one
-// transaction. A duplicate key in the organization returns ErrRoleExists.
-func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role RoleDefinition) error {
+// transaction. A duplicate key in the organization returns ErrRoleExists. The
+// role and its audit row commit together.
+func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role RoleDefinition, actor string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -64,12 +68,22 @@ func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role Rol
 			return err
 		}
 	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: actor,
+		Action:       AuditActionRoleCreated,
+		TargetType:   "role",
+		TargetID:     role.Key,
+		After:        role,
+	}); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 // UpdateRoleDefinition replaces the name and permission set of a custom role.
-// System roles and roles from another organization are not visible here.
-func (s *PostgresAccessStore) UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission) error {
+// System roles and roles from another organization are not visible here. The
+// before snapshot is read inside the transaction so the audit pair is exact.
+func (s *PostgresAccessStore) UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission, actor string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -90,6 +104,10 @@ func (s *PostgresAccessStore) UpdateRoleDefinition(ctx context.Context, key, nam
 	case role.System:
 		return ErrRoleSystem
 	}
+	before, err := roleDefinitionTx(ctx, tx, org, key)
+	if err != nil {
+		return err
+	}
 	rows, err := queries.UpdateAuthorizationRole(ctx, sqlcgen.UpdateAuthorizationRoleParams{OrgID: org, Key: key, Name: name})
 	if err != nil {
 		return err
@@ -107,12 +125,23 @@ func (s *PostgresAccessStore) UpdateRoleDefinition(ctx context.Context, key, nam
 			return err
 		}
 	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: actor,
+		Action:       AuditActionRoleUpdated,
+		TargetType:   "role",
+		TargetID:     key,
+		Before:       before,
+		After:        RoleDefinition{Key: key, Name: name, Permissions: permissions},
+	}); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 // DeleteRoleDefinition removes an unassigned custom role. A system role or a
-// role still held by an assignment is refused.
-func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key string) error {
+// role still held by an assignment is refused, and neither case writes an
+// audit row.
+func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key, actor string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -140,6 +169,10 @@ func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key stri
 	if assignments > 0 {
 		return ErrRoleInUse
 	}
+	before, err := roleDefinitionTx(ctx, tx, org, key)
+	if err != nil {
+		return err
+	}
 	if err := queries.DeleteAuthorizationRolePermissions(ctx, sqlcgen.DeleteAuthorizationRolePermissionsParams{OrgID: org, RoleKey: key}); err != nil {
 		return err
 	}
@@ -149,6 +182,15 @@ func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key stri
 	}
 	if rows == 0 {
 		return ErrRoleNotFound
+	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: actor,
+		Action:       AuditActionRoleDeleted,
+		TargetType:   "role",
+		TargetID:     key,
+		Before:       before,
+	}); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -206,18 +248,29 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 			return AssignmentEntry{}, err
 		}
 	}
+	entry := AssignmentEntry{
+		ID: id, Subject: input.Subject, Role: input.Role,
+		ScopeType: input.ScopeType, ScopeID: input.ScopeID,
+	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: input.ActorSubject,
+		Action:       AuditActionAssignmentGranted,
+		TargetType:   "assignment",
+		TargetID:     id.String(),
+		After:        entry,
+	}); err != nil {
+		return AssignmentEntry{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return AssignmentEntry{}, err
 	}
-	return AssignmentEntry{
-		ID: id, Subject: input.Subject, Role: input.Role,
-		ScopeType: input.ScopeType, ScopeID: input.ScopeID,
-	}, nil
+	return entry, nil
 }
 
 // DeleteRoleAssignmentEntry revokes one grant. Removing the last org-wide
-// admin or developer grant returns ErrLastAdmin inside the same transaction.
-func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID) error {
+// admin or developer grant returns ErrLastAdmin inside the same transaction, so
+// a refused revoke writes no audit row.
+func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -265,9 +318,140 @@ func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id 
 			return err
 		}
 	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: actor,
+		Action:       AuditActionAssignmentRevoked,
+		TargetType:   "assignment",
+		TargetID:     id.String(),
+		Before: AssignmentEntry{
+			ID: assignment.ID, Subject: assignment.Subject, Role: assignment.RoleKey,
+			ScopeType: assignment.ScopeType, ScopeID: assignment.ScopeID,
+		},
+	}); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// ListAuditEntries returns one page of the organization's audit log, newest
+// first, with the total matching the action and subject filters.
+func (s *PostgresAccessStore) ListAuditEntries(ctx context.Context, query AuditQuery) ([]IAMAuditEntry, int, error) {
+	if query.PageSize <= 0 {
+		query.PageSize = 50
+	}
+	org := orgID(ctx)
+	filters := []string{"org_id = $1"}
+	args := []any{org}
+	if query.Action != "" {
+		args = append(args, query.Action)
+		filters = append(filters, fmt.Sprintf("action = $%d", len(args)))
+	}
+	if query.Subject != "" {
+		args = append(args, query.Subject)
+		index := len(args)
+		filters = append(filters, fmt.Sprintf("(actor_subject = $%d OR target_id = $%d OR before->>'subject' = $%d OR after->>'subject' = $%d)", index, index, index, index))
+	}
+	where := strings.Join(filters, " AND ")
+
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM identity.iam_audit WHERE `+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	if query.Cursor != nil {
+		args = append(args, query.Cursor.CreatedAt, query.Cursor.ID)
+		filters = append(filters, fmt.Sprintf("(created_at, id) < ($%d, $%d)", len(args)-1, len(args)))
+		where = strings.Join(filters, " AND ")
+	}
+	// Fetch one extra row to know whether another page exists.
+	args = append(args, query.PageSize+1)
+	limitParam := len(args)
+	listQuery := `SELECT id, actor_subject, action, target_type, target_id, before, after, created_at
+		FROM identity.iam_audit WHERE ` + where + `
+		ORDER BY created_at DESC, id DESC LIMIT $` + fmt.Sprint(limitParam)
+	if query.Cursor == nil && query.Offset > 0 {
+		args = append(args, query.Offset)
+		listQuery += ` OFFSET $` + fmt.Sprint(len(args))
+	}
+
+	rows, err := s.db.QueryContext(ctx, listQuery, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = rows.Close() }()
+	entries := make([]IAMAuditEntry, 0, query.PageSize)
+	for rows.Next() {
+		var entry IAMAuditEntry
+		var before, after []byte
+		if err := rows.Scan(&entry.ID, &entry.ActorSubject, &entry.Action, &entry.TargetType, &entry.TargetID, &before, &after, &entry.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		if before != nil {
+			entry.Before = json.RawMessage(before)
+		}
+		if after != nil {
+			entry.After = json.RawMessage(after)
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return entries, total, nil
 }
 
 func isOrgWideAdminGrant(role, scopeType, scopeID string) bool {
 	return (role == string(RoleAdmin) || role == string(RoleDeveloper)) && scopeType == "" && scopeID == ""
+}
+
+// roleDefinitionTx reads a role and its permission set inside the caller's
+// transaction so an update or delete records the exact before state.
+func roleDefinitionTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, key string) (RoleDefinition, error) {
+	var role RoleDefinition
+	if err := tx.QueryRowContext(ctx, `SELECT key, name, system FROM identity.roles WHERE org_id=$1 AND key=$2`, org, key).
+		Scan(&role.Key, &role.Name, &role.System); err != nil {
+		return RoleDefinition{}, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT permission FROM identity.role_permissions WHERE org_id=$1 AND role_key=$2 ORDER BY permission`, org, key)
+	if err != nil {
+		return RoleDefinition{}, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var permission string
+		if err := rows.Scan(&permission); err != nil {
+			return RoleDefinition{}, err
+		}
+		role.Permissions = append(role.Permissions, authorization.Permission(permission))
+	}
+	if err := rows.Err(); err != nil {
+		return RoleDefinition{}, err
+	}
+	return role, nil
+}
+
+// assignmentsForSubjectTx reads one subject's scoped grants inside the
+// caller's transaction for a before/after audit snapshot.
+func assignmentsForSubjectTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject string) ([]AssignmentEntry, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, subject, role_key, scope_type, scope_id
+		FROM identity.role_assignments
+		WHERE org_id=$1 AND subject=$2
+		ORDER BY role_key, scope_type, scope_id`, org, subject)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	entries := make([]AssignmentEntry, 0)
+	for rows.Next() {
+		var entry AssignmentEntry
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }

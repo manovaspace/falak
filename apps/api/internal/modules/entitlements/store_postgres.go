@@ -7,7 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // Record is one (organization, module) entitlement row. valid_until is null
@@ -23,12 +26,13 @@ type Record struct {
 // PostgresStore is the in-process strategy. Every SQL statement the
 // entitlements module uses lives in this file.
 type PostgresStore struct {
+	db      *sql.DB
 	queries *sqlcgen.Queries
 }
 
 // NewPostgresStore builds the store over an already-open database.
 func NewPostgresStore(db *sql.DB) *PostgresStore {
-	return &PostgresStore{queries: sqlcgen.New(db)}
+	return &PostgresStore{db: db, queries: sqlcgen.New(db)}
 }
 
 // Enabled reports whether the module is on and not expired. A missing row is
@@ -54,20 +58,74 @@ func (s *PostgresStore) Enabled(ctx context.Context, orgID uuid.UUID, module Mod
 	return true, nil
 }
 
-// Enable turns a module on and clears any expiry. It is idempotent.
-func (s *PostgresStore) Enable(ctx context.Context, orgID uuid.UUID, module Module) error {
-	return s.queries.EnableModule(ctx, sqlcgen.EnableModuleParams{
-		OrgID:  orgID,
-		Module: string(module),
-	})
+// Enable turns a module on and clears any expiry. It is idempotent. The
+// entitlement and its audit row commit together.
+func (s *PostgresStore) Enable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
+	return s.setEnabled(ctx, orgID, module, true, actor)
 }
 
-// Disable turns a module off. It is idempotent.
-func (s *PostgresStore) Disable(ctx context.Context, orgID uuid.UUID, module Module) error {
-	return s.queries.DisableModule(ctx, sqlcgen.DisableModuleParams{
-		OrgID:  orgID,
-		Module: string(module),
-	})
+// Disable turns a module off. It is idempotent. The entitlement and its audit
+// row commit together.
+func (s *PostgresStore) Disable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
+	return s.setEnabled(ctx, orgID, module, false, actor)
+}
+
+func (s *PostgresStore) setEnabled(ctx context.Context, orgID uuid.UUID, module Module, enabled bool, actor string) error {
+	orgCtx := tenancy.WithOrg(ctx, orgID)
+	tx, err := database.BeginTx(orgCtx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	before, err := entitlementSnapshotTx(orgCtx, tx, orgID, module)
+	if err != nil {
+		return err
+	}
+	queries := sqlcgen.New(tx)
+	if enabled {
+		err = queries.EnableModule(orgCtx, sqlcgen.EnableModuleParams{OrgID: orgID, Module: string(module)})
+	} else {
+		err = queries.DisableModule(orgCtx, sqlcgen.DisableModuleParams{OrgID: orgID, Module: string(module)})
+	}
+	if err != nil {
+		return err
+	}
+	action := iamaudit.ActionModuleDisabled
+	if enabled {
+		action = iamaudit.ActionModuleEnabled
+	}
+	if err := iamaudit.InsertTx(orgCtx, tx, orgID, iamaudit.Entry{
+		ActorSubject: actor,
+		Action:       action,
+		TargetType:   "module",
+		TargetID:     string(module),
+		Before:       before,
+		After:        map[string]any{"enabled": enabled, "valid_until": nil},
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// entitlementSnapshotTx reads one module row before the change. A missing row
+// is recorded as null before, which matches the disabled default.
+func entitlementSnapshotTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, module Module) (any, error) {
+	var enabled bool
+	var validUntil sql.NullTime
+	err := tx.QueryRowContext(ctx, `SELECT enabled, valid_until FROM entitlements.org_modules WHERE org_id=$1 AND module=$2`, orgID, string(module)).
+		Scan(&enabled, &validUntil)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	snapshot := map[string]any{"enabled": enabled, "valid_until": nil}
+	if validUntil.Valid {
+		snapshot["valid_until"] = validUntil.Time.UTC()
+	}
+	return snapshot, nil
 }
 
 // List returns one row per (organization, module), optionally filtered by

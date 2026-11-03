@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 )
 
@@ -26,8 +28,8 @@ const usage = `usage:
 
 // moduleStore is the part of the Postgres store this command uses.
 type moduleStore interface {
-	Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module) error
-	Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module) error
+	Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
 	List(ctx context.Context, orgID *uuid.UUID, module *entitlements.Module) ([]entitlements.Record, error)
 }
 
@@ -81,9 +83,9 @@ func runCommand(ctx context.Context, store moduleStore, command, rawOrg, rawModu
 			return err
 		}
 		if command == "enable" {
-			err = store.Enable(ctx, orgID, module)
+			err = store.Enable(ctx, orgID, module, operatorActor())
 		} else {
-			err = store.Disable(ctx, orgID, module)
+			err = store.Disable(ctx, orgID, module, operatorActor())
 		}
 		if err != nil {
 			return err
@@ -124,6 +126,26 @@ func runCommand(ctx context.Context, store moduleStore, command, rawOrg, rawModu
 	default:
 		return fmt.Errorf("unknown command %q; use enable, disable, or list", command)
 	}
+}
+
+// operatorActor names the unix operator who ran the command. The audit row is
+// the only record of who toggled a module; a missing account is still a named
+// actor.
+func operatorActor() string {
+	name := ""
+	if current, err := user.Current(); err == nil {
+		name = current.Username
+	}
+	if name == "" {
+		name = os.Getenv("USER")
+	}
+	if name == "" {
+		name = os.Getenv("LOGNAME")
+	}
+	if name == "" {
+		name = "unknown"
+	}
+	return iamaudit.ActorOperatorPrefix + name
 }
 
 func parseOrg(raw string) (uuid.UUID, error) {

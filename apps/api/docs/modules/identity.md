@@ -109,8 +109,8 @@ existing organization; system roles cannot be edited.
 
 | Role | Grants |
 | --- | --- |
-| `developer` | Every defined permission, including `system.manage`, `users.admins.manage`, `iam.roles.read`, `iam.roles.manage` and `iam.assignments.manage` (may assign `admin` and `developer`) |
-| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage` |
+| `developer` | Every defined permission, including `system.manage`, `users.admins.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage` and `iam.audit.read` (may assign `admin` and `developer`) |
+| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read` |
 | `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
 | `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
 
@@ -150,6 +150,7 @@ the same for the JSON API and the legacy `/admin` routes.
 | `GET` | `/api/v1/iam/assignments?subject=` | `iam.roles.read` |
 | `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` |
 | `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
+| `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
 
 A role key is lowercase and unique per organization. System roles are seeded
 from code: editing or deleting one returns `409 system_role`. Deleting a custom
@@ -163,6 +164,27 @@ with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
 assignment is `409 last_admin`. The API writes an assignment id (migration
 `00025`) so one scoped grant can be revoked without touching the others, and it
 keeps `identity.fryto_user_roles` in sync for system roles.
+
+### Access audit
+
+Every access change writes exactly one row to `identity.iam_audit` in the same
+transaction as the change, so a failed change writes none (ADR-045 D9). The
+audited actions are `role.created`, `role.updated`, `role.deleted`,
+`assignment.granted`, `assignment.revoked`, `assignment.replaced` (the legacy
+`/admin` replacement), `subject.first_seen`, `module.enabled`,
+`module.disabled`, `org.provisioned` and `assignments.removed` (a membership
+removal or suspension). `before` and `after` hold the changed object, null when
+it did not exist on that side. The actor is the verified token subject, except
+that the operator command records `operator:<unix user>` and the provisioning
+consumer records `system:auth-event`.
+
+`GET /api/v1/iam/audit` lists one organization's rows newest first. `cursor`
+is the opaque `next_cursor` from the previous page; `page`/`page_size` remain
+supported by the shared list contract. `action` matches exactly and `subject`
+matches the actor, the target id or an assignment's `subject`. The table and
+trigger are created by `00026_iam_audit.sql`; the trigger refuses every
+`UPDATE` and `DELETE`, including for the owner role the application uses in
+this repository.
 
 The legacy `/admin` routes keep their fixed four-role replacement contract and
 their JSON. They share the scope validation and `CanGrant` helpers with `/iam`;

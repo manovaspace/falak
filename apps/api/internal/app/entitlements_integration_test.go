@@ -59,7 +59,7 @@ func TestDisabledInventoryAnswersModuleNotEnabledOnEveryRoute(t *testing.T) {
 	ctx := context.Background()
 	orgID := config.DefaultOrganizationID
 
-	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory); err != nil {
+	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
 	}
 	for _, route := range inventoryRoutes() {
@@ -102,7 +102,7 @@ func TestDisabledFinanceLeavesInventoryAvailable(t *testing.T) {
 	ctx := context.Background()
 	orgID := config.DefaultOrganizationID
 
-	if err := store.Disable(ctx, orgID, entitlements.ModuleFinance); err != nil {
+	if err := store.Disable(ctx, orgID, entitlements.ModuleFinance, "test"); err != nil {
 		t.Fatal(err)
 	}
 	receiptsList := server.requestAs(t, server.token, http.MethodGet, "/api/v1/receipts", "", "")

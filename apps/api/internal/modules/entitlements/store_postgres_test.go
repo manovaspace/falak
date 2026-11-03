@@ -33,7 +33,7 @@ func TestEnableAndDisableAreIdempotent(t *testing.T) {
 	ctx := context.Background()
 	orgID := config.DefaultOrganizationID
 
-	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory); err != nil {
+	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if enabled := mustEnabled(t, store, orgID, entitlements.ModuleInventory); enabled {
@@ -43,10 +43,10 @@ func TestEnableAndDisableAreIdempotent(t *testing.T) {
 		t.Fatal("Disable(inventory) also disabled finance")
 	}
 
-	if err := store.Enable(ctx, orgID, entitlements.ModuleInventory); err != nil {
+	if err := store.Enable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Enable(ctx, orgID, entitlements.ModuleInventory); err != nil {
+	if err := store.Enable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if enabled := mustEnabled(t, store, orgID, entitlements.ModuleInventory); !enabled {

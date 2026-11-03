@@ -311,6 +311,38 @@ export type IamAssignmentInput = {
     scope?: RoleAssignmentScope;
 };
 
+export type IamAuditEntry = {
+    id: string;
+    actor_subject: string;
+    /**
+     * role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed.
+     */
+    action: string;
+    target_type: string;
+    target_id: string;
+    /**
+     * State before the change; null when the change created the target.
+     */
+    before?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * State after the change; null when the change removed the target.
+     */
+    after?: {
+        [key: string]: unknown;
+    } | null;
+    created_at: string;
+};
+
+export type IamAuditPage = PageBase & {
+    items: Array<IamAuditEntry>;
+    /**
+     * Present when another page exists.
+     */
+    next_cursor?: string;
+};
+
 export type RoleAssignmentScope = {
     type: 'location';
     id: string;
@@ -2689,3 +2721,57 @@ export type DeleteIamAssignmentResponses = {
 };
 
 export type DeleteIamAssignmentResponse = DeleteIamAssignmentResponses[keyof DeleteIamAssignmentResponses];
+
+export type ListIamAuditData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor from a previous response's next_cursor.
+         */
+        cursor?: string;
+        /**
+         * Exact audit action, for example role.created or assignment.granted.
+         */
+        action?: string;
+        /**
+         * Actor or target subject; also matches an assignment's subject.
+         */
+        subject?: string;
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/iam/audit';
+};
+
+export type ListIamAuditErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamAuditError = ListIamAuditErrors[keyof ListIamAuditErrors];
+
+export type ListIamAuditResponses = {
+    /**
+     * One page of the audit log.
+     */
+    200: IamAuditPage;
+};
+
+export type ListIamAuditResponse = ListIamAuditResponses[keyof ListIamAuditResponses];

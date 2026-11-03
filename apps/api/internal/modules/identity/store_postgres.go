@@ -43,9 +43,45 @@ func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]auth
 }
 
 // TouchSubject records a verified Orbit subject so an Admin can find and grant
-// access to users who have signed in but do not yet have a Fryto role.
+// access to users who have signed in but do not yet have a Fryto role. The
+// first sighting writes the audit row in the same transaction; later sign-ins
+// only move last_seen_at.
 func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) error {
-	return s.queries.TouchAccessSubject(ctx, sqlcgen.TouchAccessSubjectParams{SubjectID: subject, OrgID: orgArg(ctx)})
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	result, err := tx.ExecContext(ctx, `
+		INSERT INTO identity.fryto_access_subjects (subject_id, org_id)
+		VALUES ($1, $2)
+		ON CONFLICT (subject_id) DO NOTHING`, subject, org)
+	if err != nil {
+		return err
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if inserted > 0 {
+		if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+			ActorSubject: subject,
+			Action:       AuditActionSubjectFirstSeen,
+			TargetType:   "subject",
+			TargetID:     subject,
+			After:        map[string]any{"subject": subject},
+		}); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE identity.fryto_access_subjects SET last_seen_at = now()
+		WHERE subject_id = $1 AND org_id = $2`, subject, org); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DisplayName returns the self-reported name for a subject, or "" when unset.
@@ -165,6 +201,10 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		}
 	}
 
+	before, err := assignmentsForSubjectTx(ctx, tx, org, input.Subject)
+	if err != nil {
+		return err
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(subject_id) DO NOTHING`, input.Subject, org); err != nil {
 		return err
 	}
@@ -197,6 +237,20 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, org, input.Subject, role, input.ScopeType, input.ScopeID); err != nil {
 			return err
 		}
+	}
+	after, err := assignmentsForSubjectTx(ctx, tx, org, input.Subject)
+	if err != nil {
+		return err
+	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: input.ActorSubject,
+		Action:       AuditActionAssignmentReplaced,
+		TargetType:   "subject",
+		TargetID:     input.Subject,
+		Before:       map[string]any{"assignments": before},
+		After:        map[string]any{"assignments": after},
+	}); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

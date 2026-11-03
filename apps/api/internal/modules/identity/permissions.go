@@ -36,6 +36,7 @@ const (
 	PermIAMRolesRead         = authorization.Permission("iam.roles.read")
 	PermIAMRolesManage       = authorization.Permission("iam.roles.manage")
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
+	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
 
 	// Legacy aliases
 	PermissionCatalogManage  = PermInventoryCatalogManage
@@ -70,6 +71,7 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermIAMRolesRead, Description: "Read the permission catalog, roles and assignments"},
 	{Key: PermIAMRolesManage, Description: "Create, edit and delete custom roles"},
 	{Key: PermIAMAssignmentsManage, Description: "Assign and revoke roles"},
+	{Key: PermIAMAuditRead, Description: "Read the access-change audit log"},
 }
 
 // systemRoleDefs are the four system roles seeded from code. Their grants are
@@ -98,6 +100,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
+			PermIAMAuditRead,
 		},
 	},
 	{
@@ -119,6 +122,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
+			PermIAMAuditRead,
 		},
 	},
 	{
