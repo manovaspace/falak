@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
+	platformobservability "github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -77,6 +78,10 @@ func Run(mode Mode) error {
 		}
 		orbit.Logger().Warn("optional telemetry configuration failed; console fallback enabled")
 	}
+	// RequestAttrs reads the organization and authenticated subject from the
+	// request context. The registration is process-wide and idempotent, so it
+	// runs once here for every cmd entrypoint.
+	platformobservability.RegisterContextAttrs()
 	var shutdownDeadline time.Time
 	defer func() {
 		if shutdownDeadline.IsZero() {

@@ -12,7 +12,7 @@ require (
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/manovaspace/orbit-auth v0.4.0
 	github.com/manovaspace/orbit-message-bus v0.1.0
-	github.com/manovaspace/orbit-observability v0.0.0-20261102004024-0e9a4c8ed2e5
+	github.com/manovaspace/orbit-observability v0.2.0
 	github.com/pressly/goose/v3 v3.29.0
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
