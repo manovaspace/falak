@@ -32,8 +32,8 @@ func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 // seed command that put the organization in context.
 func orgID(ctx context.Context) uuid.UUID { return tenancy.MustOrg(ctx) }
 
-func orgArg(ctx context.Context) uuid.NullUUID {
-	return uuid.NullUUID{UUID: tenancy.MustOrg(ctx), Valid: true}
+func orgArg(ctx context.Context) uuid.UUID {
+	return tenancy.MustOrg(ctx)
 }
 
 // inventoryBalancesCTE and stock severity predicates are shared by paged
@@ -342,15 +342,15 @@ func (s *PostgresStore) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID
 		}
 		return uuid.Nil, false, nil
 	}
-	var owner uuid.UUID
-	err := s.db.QueryRowContext(ctx, `SELECT org_id FROM inventory.items WHERE image_slug=$1 AND org_id IS NOT NULL ORDER BY org_id, id LIMIT 1`, slug).Scan(&owner)
-	if err == sql.ErrNoRows {
-		return uuid.Nil, false, nil
-	}
+	var owner uuid.NullUUID
+	err := s.db.QueryRowContext(ctx, `SELECT inventory.item_logo_org($1)`, slug).Scan(&owner)
 	if err != nil {
 		return uuid.Nil, false, err
 	}
-	return owner, true, nil
+	if !owner.Valid {
+		return uuid.Nil, false, nil
+	}
+	return owner.UUID, true, nil
 }
 
 // LocationExists reports whether a location belongs to the request's

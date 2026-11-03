@@ -81,7 +81,7 @@ func (s *Store) Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error) 
 	if cached {
 		return true, nil
 	}
-	provisioned, err := s.queries.GetProvisioned(ctx, orgID)
+	provisioned, err := s.queries.GetProvisioned(tenancy.WithOrg(ctx, orgID), orgID)
 	if err != nil {
 		return false, fmt.Errorf("read provisioning state: %w", err)
 	}

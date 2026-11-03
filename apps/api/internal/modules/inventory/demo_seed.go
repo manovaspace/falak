@@ -157,7 +157,7 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[stri
 			ref.path = parent.path + "." + ref.path
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability,org_id)
-			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10) ON CONFLICT (code) DO NOTHING`,
+			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10) ON CONFLICT (org_id, code) DO NOTHING`,
 			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability), org); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
 		}
@@ -186,7 +186,7 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]u
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,color,image_slug,org_id)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-			ON CONFLICT (sku) DO UPDATE SET category_id = EXCLUDED.category_id
+			ON CONFLICT (org_id, sku) DO UPDATE SET category_id = EXCLUDED.category_id
 			WHERE inventory.items.org_id = EXCLUDED.org_id AND inventory.items.category_id = ANY($14::uuid[])`,
 			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.nameFA, item.unit,
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), org, legacy); err != nil {
@@ -203,7 +203,7 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]u
 func seedDemoReasons(ctx context.Context, tx *sql.Tx, org uuid.UUID) error {
 	for _, reason := range demoReasons {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.reasons (id,slug,name_fa,name_en,type,is_other,is_active,created_at,org_id)
-			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now(),$7) ON CONFLICT (slug) DO NOTHING`,
+			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now(),$7) ON CONFLICT (org_id, slug) DO NOTHING`,
 			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameFA, reason.typ, reason.isOther, org); err != nil {
 			return fmt.Errorf("reason %s: %w", reason.slug, err)
 		}
@@ -215,7 +215,7 @@ func seedDemoPars(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[stri
 	for _, item := range demoCatalog {
 		for _, par := range demoPlanPars(item) {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock,org_id)
-				VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (item_id,location_id) DO NOTHING`,
+				VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (org_id, item_id, location_id) DO NOTHING`,
 				demoID("par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target, org); err != nil {
 				return fmt.Errorf("par %s at %s: %w", par.sku, par.location, err)
 			}

@@ -97,7 +97,7 @@ func newModeFixture(t *testing.T) *modeFixture {
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, config.DefaultOrganizationID, grant.subject, grant.role); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, config.DefaultOrganizationID, grant.name); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, config.DefaultOrganizationID, grant.name); err != nil {
 			t.Fatal(err)
 		}
 	}

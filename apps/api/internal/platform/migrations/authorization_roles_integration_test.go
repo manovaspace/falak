@@ -28,10 +28,9 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 			t.Fatalf("insert legacy assignment: %v", err)
 		}
 	}
-	// A legacy row without an organization is not visible to a tenant and must
-	// not be copied.
-	if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES('copy-unowned','staff','test')`); err != nil {
-		t.Fatalf("insert unowned legacy assignment: %v", err)
+	// The contract step no longer allows a legacy row without an organization.
+	if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES('copy-unowned','staff','test')`); err == nil {
+		t.Fatal("inserted a legacy assignment without an organization after the contract step")
 	}
 
 	// Roll back every migration after the authorization expand step (the
@@ -91,13 +90,5 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("copied assignment %d = %+v, want %+v", i, got[i], want[i])
 		}
-	}
-
-	var unowned int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.role_assignments WHERE subject = 'copy-unowned'`).Scan(&unowned); err != nil {
-		t.Fatal(err)
-	}
-	if unowned != 0 {
-		t.Fatalf("copied %d assignments without an organization, want 0", unowned)
 	}
 }

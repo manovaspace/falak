@@ -84,38 +84,3 @@ func (q *Queries) InsertModuleIfAbsent(ctx context.Context, arg InsertModuleIfAb
 	_, err := q.db.ExecContext(ctx, insertModuleIfAbsent, arg.OrgID, arg.Module)
 	return err
 }
-
-const listModuleEntitlements = `-- name: ListModuleEntitlements :many
-SELECT org_id, module, enabled, valid_until, updated_at
-FROM entitlements.org_modules
-ORDER BY org_id, module
-`
-
-func (q *Queries) ListModuleEntitlements(ctx context.Context) ([]EntitlementsOrgModule, error) {
-	rows, err := q.db.QueryContext(ctx, listModuleEntitlements)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EntitlementsOrgModule
-	for rows.Next() {
-		var i EntitlementsOrgModule
-		if err := rows.Scan(
-			&i.OrgID,
-			&i.Module,
-			&i.Enabled,
-			&i.ValidUntil,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}

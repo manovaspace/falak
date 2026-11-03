@@ -48,17 +48,25 @@ func SyncSystemRoles(ctx context.Context, db *sql.DB, defaultOrgID uuid.UUID) er
 }
 
 // identityOrganizations returns every organization that already owns an
-// access subject or a legacy role assignment.
+// access subject or a legacy role assignment. It is intentionally a
+// cross-tenant read, so it goes through the narrow SECURITY DEFINER function
+// created by 00028 instead of reading the RLS-protected tables directly.
 func identityOrganizations(ctx context.Context, db *sql.DB) ([]uuid.UUID, error) {
-	rows, err := sqlcgen.New(db).ListAuthorizationOrgs(ctx)
+	rows, err := db.QueryContext(ctx, `SELECT * FROM identity.list_authorization_orgs()`)
 	if err != nil {
 		return nil, fmt.Errorf("list organizations: %w", err)
 	}
-	orgs := make([]uuid.UUID, 0, len(rows))
-	for _, row := range rows {
-		if row.Valid {
-			orgs = append(orgs, row.UUID)
+	defer func() { _ = rows.Close() }()
+	orgs := make([]uuid.UUID, 0)
+	for rows.Next() {
+		var org uuid.UUID
+		if err := rows.Scan(&org); err != nil {
+			return nil, fmt.Errorf("scan organization: %w", err)
 		}
+		orgs = append(orgs, org)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list organizations: %w", err)
 	}
 	return orgs, nil
 }

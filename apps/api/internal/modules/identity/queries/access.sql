@@ -3,16 +3,14 @@ SELECT role FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2 ORD
 
 -- name: TouchAccessSubject :exec
 INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2)
-ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()
-WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id;
+ON CONFLICT(org_id,subject_id) DO UPDATE SET last_seen_at=now();
 
 -- name: AccessDisplayName :one
 SELECT COALESCE(display_name,'') FROM identity.fryto_access_subjects WHERE subject_id=$1 AND org_id=$2;
 
 -- name: SetAccessDisplayName :exec
 INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3)
-ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name
-WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id;
+ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name;
 
 -- name: ListAccessSubjectsMatching :many
 SELECT subject_id FROM identity.fryto_access_subjects WHERE display_name ILIKE $1 AND org_id=$2 ORDER BY subject_id;

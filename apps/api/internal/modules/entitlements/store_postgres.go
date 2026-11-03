@@ -39,7 +39,7 @@ func NewPostgresStore(db *sql.DB) *PostgresStore {
 // disabled: a new organization is provisioned with defaults by ADR-045 D11,
 // not served everything implicitly.
 func (s *PostgresStore) Enabled(ctx context.Context, orgID uuid.UUID, module Module) (bool, error) {
-	row, err := s.queries.GetModuleEntitlement(ctx, sqlcgen.GetModuleEntitlementParams{
+	row, err := s.queries.GetModuleEntitlement(tenancy.WithOrg(ctx, orgID), sqlcgen.GetModuleEntitlementParams{
 		OrgID:  orgID,
 		Module: string(module),
 	})
@@ -129,28 +129,39 @@ func entitlementSnapshotTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, mod
 }
 
 // List returns one row per (organization, module), optionally filtered by
-// organization and module. The operator command uses it and filters in Go
-// because the table is small (two rows per organization).
+// organization and module. It is an operator read, so it goes through the
+// narrow SECURITY DEFINER function created by 00028; `cmd/entitlements list`
+// without --org is the one legitimate cross-tenant path. The table is small
+// (two rows per organization), so filtering stays in Go.
 func (s *PostgresStore) List(ctx context.Context, orgID *uuid.UUID, module *Module) ([]Record, error) {
-	rows, err := s.queries.ListModuleEntitlements(ctx)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT org_id, module, enabled, valid_until, updated_at
+		FROM entitlements.list_module_entitlements()
+		ORDER BY org_id, module`)
 	if err != nil {
 		return nil, err
 	}
-	records := make([]Record, 0, len(rows))
-	for _, row := range rows {
-		if orgID != nil && row.OrgID != *orgID {
+	defer func() { _ = rows.Close() }()
+	records := make([]Record, 0)
+	for rows.Next() {
+		var (
+			record    Record
+			moduleRaw string
+		)
+		if err := rows.Scan(&record.OrgID, &moduleRaw, &record.Enabled, &record.ValidUntil, &record.UpdatedAt); err != nil {
+			return nil, err
+		}
+		record.Module = Module(moduleRaw)
+		if orgID != nil && record.OrgID != *orgID {
 			continue
 		}
-		if module != nil && row.Module != string(*module) {
+		if module != nil && record.Module != *module {
 			continue
 		}
-		records = append(records, Record{
-			OrgID:      row.OrgID,
-			Module:     Module(row.Module),
-			Enabled:    row.Enabled,
-			ValidUntil: row.ValidUntil,
-			UpdatedAt:  row.UpdatedAt,
-		})
+		records = append(records, record)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return records, nil
 }

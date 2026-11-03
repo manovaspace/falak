@@ -21,9 +21,10 @@ query relies on row-level security alone. Inserts write the resolved
 organization, including the initial payment and the development seed, which
 uses the configured default organization. An id owned by another organization
 reads as missing, so cross-organization get, update, payment, and void calls
-return not found instead of touching that row. The current unique index on the
-payment `idempotency_key` is database-wide; the ADR-045 contract step makes it
-unique per organization.
+return not found instead of touching that row. Since `00028` the payment
+`idempotency_key` is unique per organization, so two organizations can use the
+same caller key without replaying each other's payment. `00029` adds the
+`app.org_id` row-level policy as defense in depth.
 
 ## Money and purchase time
 
@@ -59,8 +60,9 @@ concurrent payments cannot overpay the same receipt. `entered_amount` and
 `amount_minor_units` must agree at ten Rials per Toman; a table check enforces
 the same rule.
 
-The optional `idempotency_key` (at most 64 characters, unique) makes retries
-safe: a repeated request returns the payment that already succeeded, even when
+The optional `idempotency_key` (at most 64 characters, unique per
+organization) makes retries safe: a repeated request returns the payment that
+already succeeded, even when
 the receipt is now fully paid. A key already used by a different receipt is
 `409`, never a cross-receipt replay.
 

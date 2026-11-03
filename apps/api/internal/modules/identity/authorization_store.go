@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // PostgresAuthorizationStore adapts the identity role tables to the shared
@@ -32,7 +33,7 @@ func (s *PostgresAuthorizationStore) Roles(ctx context.Context, orgID string) ([
 	if err != nil {
 		return nil, fmt.Errorf("authorization: parse organization %q: %w", orgID, err)
 	}
-	rows, err := s.queries.ListAuthorizationRoles(ctx, org)
+	rows, err := s.queries.ListAuthorizationRoles(tenancy.WithOrg(ctx, org), org)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *PostgresAuthorizationStore) Assignments(ctx context.Context, orgID, sub
 	if err != nil {
 		return nil, fmt.Errorf("authorization: parse organization %q: %w", orgID, err)
 	}
-	rows, err := s.queries.ListAuthorizationAssignments(ctx, sqlcgen.ListAuthorizationAssignmentsParams{
+	rows, err := s.queries.ListAuthorizationAssignments(tenancy.WithOrg(ctx, org), sqlcgen.ListAuthorizationAssignmentsParams{
 		OrgID:   org,
 		Subject: subject,
 	})

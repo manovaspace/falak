@@ -11,15 +11,6 @@ FROM identity.role_assignments
 WHERE org_id = $1 AND subject = $2
 ORDER BY role_key, scope_type, scope_id;
 
--- name: ListAuthorizationOrgs :many
-SELECT DISTINCT org_id
-FROM (
-  SELECT org_id FROM identity.fryto_access_subjects WHERE org_id IS NOT NULL
-  UNION
-  SELECT org_id FROM identity.fryto_user_roles WHERE org_id IS NOT NULL
-) orgs
-ORDER BY org_id;
-
 -- name: UpsertAuthorizationRole :exec
 INSERT INTO identity.roles (org_id, key, name, system)
 VALUES ($1, $2, $3, $4)
@@ -97,7 +88,7 @@ WHERE org_id = $1 AND subject = $2 AND role_key = $3;
 -- name: InsertLegacyUserRole :exec
 INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (subject_id, role) DO NOTHING;
+ON CONFLICT (org_id, subject_id, role) DO NOTHING;
 
 -- name: DeleteLegacyUserRole :exec
 DELETE FROM identity.fryto_user_roles

@@ -144,7 +144,7 @@ func (s *PostgresStore) SaveLocationSettings(ctx context.Context, itemID, locati
 		return models.ItemLocationSettings{}, ErrConflict
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.item_location_settings(id,item_id,location_id,min_threshold,warn_threshold,org_id) VALUES($1,$2,$3,$4,$5,$6)
-	ON CONFLICT(item_id,location_id) DO UPDATE SET min_threshold=EXCLUDED.min_threshold,warn_threshold=EXCLUDED.warn_threshold,updated_at=now()`, newID(), itemID, locationID, input.MinThreshold, input.WarnThreshold, org)
+	ON CONFLICT(org_id,item_id,location_id) DO UPDATE SET min_threshold=EXCLUDED.min_threshold,warn_threshold=EXCLUDED.warn_threshold,updated_at=now()`, newID(), itemID, locationID, input.MinThreshold, input.WarnThreshold, org)
 	if err != nil {
 		return models.ItemLocationSettings{}, err
 	}

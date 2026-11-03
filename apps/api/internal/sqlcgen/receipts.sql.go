@@ -20,7 +20,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL)
 
 type InsertInitialPaymentParams struct {
 	ID                uuid.UUID
-	OrgID             uuid.NullUUID
+	OrgID             uuid.UUID
 	ReceiptID         uuid.UUID
 	EnteredAmount     string
 	AmountMinorUnits  string
@@ -50,7 +50,7 @@ VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 
 type InsertReceiptParams struct {
 	ID               uuid.UUID
-	OrgID            uuid.NullUUID
+	OrgID            uuid.UUID
 	Title            sql.NullString
 	CategoryID       uuid.UUID
 	EnteredAmount    string
@@ -104,7 +104,7 @@ type ListReceiptCategoriesRow struct {
 
 // Every query is scoped by org_id. The store takes the organization from the
 // request context; handlers never pass it by hand.
-func (q *Queries) ListReceiptCategories(ctx context.Context, orgID uuid.NullUUID) ([]ListReceiptCategoriesRow, error) {
+func (q *Queries) ListReceiptCategories(ctx context.Context, orgID uuid.UUID) ([]ListReceiptCategoriesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listReceiptCategories, orgID)
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ SELECT is_active FROM receipts.receipt_categories WHERE org_id=$1 AND id=$2
 `
 
 type ReceiptCategoryActiveParams struct {
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 
@@ -154,7 +154,7 @@ SELECT name_fa,name_en FROM receipts.receipt_categories WHERE org_id=$1 AND id=$
 `
 
 type ReceiptCategoryNamesParams struct {
-	OrgID uuid.NullUUID
+	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 

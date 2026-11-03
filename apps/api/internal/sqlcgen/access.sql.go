@@ -18,7 +18,7 @@ SELECT COALESCE(display_name,'') FROM identity.fryto_access_subjects WHERE subje
 
 type AccessDisplayNameParams struct {
 	SubjectID string
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 }
 
 func (q *Queries) AccessDisplayName(ctx context.Context, arg AccessDisplayNameParams) (string, error) {
@@ -34,7 +34,7 @@ SELECT EXISTS(SELECT 1 FROM identity.fryto_user_roles WHERE subject_id=$1 AND or
 
 type AccessSubjectIsAdminParams struct {
 	SubjectID string
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 }
 
 func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, arg AccessSubjectIsAdminParams) (bool, error) {
@@ -50,7 +50,7 @@ SELECT subject_id FROM identity.fryto_access_subjects WHERE display_name ILIKE $
 
 type ListAccessSubjectsMatchingParams struct {
 	DisplayName sql.NullString
-	OrgID       uuid.NullUUID
+	OrgID       uuid.UUID
 }
 
 func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, arg ListAccessSubjectsMatchingParams) ([]string, error) {
@@ -82,7 +82,7 @@ SELECT role FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2 ORD
 
 type ListRolesParams struct {
 	SubjectID string
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 }
 
 func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string, error) {
@@ -110,13 +110,12 @@ func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string,
 
 const setAccessDisplayName = `-- name: SetAccessDisplayName :exec
 INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3)
-ON CONFLICT(subject_id) DO UPDATE SET display_name=EXCLUDED.display_name
-WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id
+ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name
 `
 
 type SetAccessDisplayNameParams struct {
 	SubjectID   string
-	OrgID       uuid.NullUUID
+	OrgID       uuid.UUID
 	DisplayName sql.NullString
 }
 
@@ -127,13 +126,12 @@ func (q *Queries) SetAccessDisplayName(ctx context.Context, arg SetAccessDisplay
 
 const touchAccessSubject = `-- name: TouchAccessSubject :exec
 INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2)
-ON CONFLICT(subject_id) DO UPDATE SET last_seen_at=now()
-WHERE identity.fryto_access_subjects.org_id=EXCLUDED.org_id
+ON CONFLICT(org_id,subject_id) DO UPDATE SET last_seen_at=now()
 `
 
 type TouchAccessSubjectParams struct {
 	SubjectID string
-	OrgID     uuid.NullUUID
+	OrgID     uuid.UUID
 }
 
 func (q *Queries) TouchAccessSubject(ctx context.Context, arg TouchAccessSubjectParams) error {
@@ -148,7 +146,7 @@ UPDATE identity.fryto_access_subjects SET display_name=$2 WHERE subject_id=$1 AN
 type UpdateAccessDisplayNameParams struct {
 	SubjectID   string
 	DisplayName sql.NullString
-	OrgID       uuid.NullUUID
+	OrgID       uuid.UUID
 }
 
 func (q *Queries) UpdateAccessDisplayName(ctx context.Context, arg UpdateAccessDisplayNameParams) (int64, error) {
