@@ -29,6 +29,10 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "users.admins.manage",
     "system.manage",
     "reports.read",
+    "iam.roles.read",
+    "iam.roles.manage",
+    "iam.assignments.manage",
+    "iam.audit.read",
   ],
   admin: [
     "inventory.catalog.manage",
@@ -43,6 +47,10 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "receipts.payments.record",
     "users.staff.manage",
     "reports.read",
+    "iam.roles.read",
+    "iam.roles.manage",
+    "iam.assignments.manage",
+    "iam.audit.read",
   ],
   supervisor: [
     "inventory.catalog.read",
@@ -77,6 +85,9 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/people", allowed: [true, true, false, false] },
   { path: "/reports", allowed: [true, true, false, false] },
   { path: "/settings", allowed: [true, true, true, true] },
+  { path: "/settings/roles", allowed: [true, true, false, false] },
+  { path: "/settings/users", allowed: [true, true, false, false] },
+  { path: "/settings/activity", allowed: [true, true, false, false] },
   { path: "/activity", allowed: [true, true, true, true] },
   // Route rule is null by decision: the receipts page keeps its own
   // `receipts.read` gate and copy. Navigation hides the tab instead.
@@ -105,6 +116,9 @@ describe("access manifest prefix matching", () => {
     assert.equal(routeRuleFor("/activity/items").path, "/activity");
     assert.equal(routeRuleFor("/inventory/").path, "/inventory");
     assert.equal(routeRuleFor("/settings").path, "/settings");
+    assert.equal(routeRuleFor("/settings/roles").path, "/settings/roles");
+    assert.equal(routeRuleFor("/settings/users").path, "/settings/users");
+    assert.equal(routeRuleFor("/settings/activity").path, "/settings/activity");
   });
 
   it("never matches a prefix inside another segment", () => {
@@ -144,6 +158,9 @@ describe("access manifest prefix matching", () => {
       "/people",
       "/reports",
       "/settings",
+      "/settings/roles",
+      "/settings/users",
+      "/settings/activity",
       "/",
       "/activity",
       "/receipts",

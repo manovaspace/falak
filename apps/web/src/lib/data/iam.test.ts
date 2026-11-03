@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { OpsApiClient, OpsApiError } from "@fryto/ops-core/api/client";
+import {
+  AUDIT_ACTIONS,
+  assignmentScope,
+  auditActionLabelKey,
+  groupPermissions,
+  iamErrorKey,
+  permissionModule,
+  permissionModuleLabelKey,
+  scopeValidationKey,
+} from "./iam";
+
+describe("permission grouping", () => {
+  const catalog = [
+    { key: "users.staff.manage", description: "Assign staff roles" },
+    { key: "inventory.balance.read", description: "Read inventory balances" },
+    { key: "inventory.catalog.manage", description: "Edit the catalog" },
+    { key: "system.manage", description: "Manage system settings" },
+    { key: "iam.audit.read", description: "Read the audit log" },
+  ];
+
+  it("groups by the first key segment in alphabetical order", () => {
+    const groups = groupPermissions(catalog);
+
+    assert.deepEqual(
+      groups.map((group) => group.module),
+      ["iam", "inventory", "system", "users"],
+    );
+    assert.deepEqual(
+      groups[1]?.permissions.map((permission) => permission.key),
+      ["inventory.balance.read", "inventory.catalog.manage"],
+    );
+  });
+
+  it("keeps the API description with each permission", () => {
+    const groups = groupPermissions([...catalog].reverse());
+    const balance = groups
+      .find((group) => group.module === "inventory")
+      ?.permissions.find(
+        (permission) => permission.key === "inventory.balance.read",
+      );
+
+    assert.equal(balance?.description, "Read inventory balances");
+  });
+
+  it("keeps a key without a dot in its own group", () => {
+    const groups = groupPermissions([
+      { key: "custom", description: "No module prefix" },
+    ]);
+
+    assert.deepEqual(groups, [
+      {
+        module: "custom",
+        permissions: [{ key: "custom", description: "No module prefix" }],
+      },
+    ]);
+    assert.equal(permissionModule("custom"), "custom");
+    assert.equal(permissionModule("inventory.catalog.manage"), "inventory");
+  });
+
+  it("only names modules the copy knows", () => {
+    assert.equal(permissionModuleLabelKey("inventory"), "iamModuleInventory");
+    assert.equal(permissionModuleLabelKey("iam"), "iamModuleIam");
+    assert.equal(permissionModuleLabelKey("custom"), null);
+  });
+});
+
+describe("IAM error mapping", () => {
+  it("maps the API's named refusals to copy keys", () => {
+    const cases: Array<[string, string]> = [
+      ["escalation", "iamErrorEscalation"],
+      ["system_role", "iamErrorSystemRole"],
+      ["role_in_use", "iamErrorRoleInUse"],
+      ["last_admin", "iamErrorLastAdmin"],
+      ["role_exists", "iamErrorRoleExists"],
+      ["unknown_permission", "iamErrorUnknownPermission"],
+      ["invalid_role", "iamErrorInvalidRole"],
+      ["role_not_found", "iamErrorNotFound"],
+      ["assignment_not_found", "iamErrorNotFound"],
+      ["location not found", "iamErrorLocation"],
+    ];
+
+    for (const [message, key] of cases) {
+      assert.equal(iamErrorKey(new OpsApiError(message, 409)), key, message);
+    }
+  });
+
+  it("falls back on the status when the message is not one it knows", () => {
+    assert.equal(
+      iamErrorKey(new OpsApiError("insufficient permission", 403)),
+      "iamErrorForbidden",
+    );
+    assert.equal(iamErrorKey(new OpsApiError("boom", 404)), "iamErrorNotFound");
+    assert.equal(iamErrorKey(new OpsApiError("boom", 500)), "iamErrorSave");
+    assert.equal(iamErrorKey(new Error("offline")), "iamErrorSave");
+  });
+});
+
+describe("assignment scope selector", () => {
+  it("sends no scope for a whole-organization grant", () => {
+    assert.equal(assignmentScope({ kind: "organization" }), undefined);
+    assert.equal(scopeValidationKey({ kind: "organization" }), null);
+  });
+
+  it("sends a location scope for a scoped grant", () => {
+    assert.deepEqual(
+      assignmentScope({ kind: "location", locationId: "loc-1" }),
+      { type: "location", id: "loc-1" },
+    );
+    assert.equal(
+      scopeValidationKey({ kind: "location", locationId: "loc-1" }),
+      null,
+    );
+  });
+
+  it("requires a location before a scoped grant is sent", () => {
+    assert.equal(
+      scopeValidationKey({ kind: "location", locationId: "   " }),
+      "iamScopeLocationRequired",
+    );
+  });
+});
+
+describe("audit actions", () => {
+  it("lists every audited action from the API contract", () => {
+    assert.deepEqual(
+      [...AUDIT_ACTIONS],
+      [
+        "role.created",
+        "role.updated",
+        "role.deleted",
+        "assignment.granted",
+        "assignment.revoked",
+        "assignment.replaced",
+        "subject.first_seen",
+        "module.enabled",
+        "module.disabled",
+        "org.provisioned",
+        "assignments.removed",
+      ],
+    );
+  });
+
+  it("labels known actions and leaves new ones raw", () => {
+    assert.equal(
+      auditActionLabelKey("assignment.granted"),
+      "auditActionAssignmentGranted",
+    );
+    assert.equal(auditActionLabelKey("role.updated"), "auditActionRoleUpdated");
+    assert.equal(auditActionLabelKey("future.action"), null);
+  });
+});
+
+describe("OpsApiClient IAM operations", () => {
+  function client(
+    response: unknown,
+    calls: Array<{ path: string; init?: RequestInit }>,
+  ) {
+    return new OpsApiClient(async (path, init) => {
+      calls.push({ path, init });
+      return new Response(JSON.stringify(response), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+  }
+
+  it("reads the permission catalog and roles from /iam", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client([], calls);
+
+    await api.listIamPermissions();
+    await api.listIamRoles();
+
+    assert.deepEqual(
+      calls.map((call) => call.path),
+      ["/iam/permissions", "/iam/roles"],
+    );
+    assert.equal(calls[0]?.init?.method, "GET");
+  });
+
+  it("creates a role with the key, name and permissions", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client(
+      { key: "auditor", name: "Auditor", system: false, permissions: [] },
+      calls,
+    );
+
+    await api.createIamRole({
+      key: "auditor",
+      name: "Auditor",
+      permissions: ["iam.audit.read"],
+    });
+
+    assert.equal(calls[0]?.path, "/iam/roles");
+    assert.equal(calls[0]?.init?.method, "POST");
+    const body = calls[0]?.init?.body;
+    assert.ok(body instanceof ArrayBuffer);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
+      key: "auditor",
+      name: "Auditor",
+      permissions: ["iam.audit.read"],
+    });
+  });
+
+  it("assigns a role with an optional location scope", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client(
+      { id: "assignment-1", subject: "sub-1", role: "staff" },
+      calls,
+    );
+
+    await api.createIamAssignment({
+      subject: "sub-1",
+      role: "staff",
+      scope: { type: "location", id: "loc-1" },
+    });
+
+    assert.equal(calls[0]?.path, "/iam/assignments");
+    assert.equal(calls[0]?.init?.method, "POST");
+    const body = calls[0]?.init?.body;
+    assert.ok(body instanceof ArrayBuffer);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
+      subject: "sub-1",
+      role: "staff",
+      scope: { type: "location", id: "loc-1" },
+    });
+  });
+
+  it("lists assignments for one subject", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client([], calls);
+
+    await api.listIamAssignments("sub 1");
+
+    const url = new URL(`http://api.invalid${calls[0]?.path ?? ""}`);
+    assert.equal(url.pathname, "/iam/assignments");
+    assert.equal(url.searchParams.get("subject"), "sub 1");
+  });
+
+  it("reads the audit log with cursor, action and subject filters", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client({ items: [], page: 1, page_size: 20, total: 0 }, calls);
+
+    await api.listIamAudit({
+      cursor: "cursor-1",
+      action: "role.created",
+      subject: "sub-1",
+      page_size: 20,
+    });
+
+    const url = new URL(`http://api.invalid${calls[0]?.path ?? ""}`);
+    assert.equal(url.pathname, "/iam/audit");
+    assert.equal(url.searchParams.get("cursor"), "cursor-1");
+    assert.equal(url.searchParams.get("action"), "role.created");
+    assert.equal(url.searchParams.get("subject"), "sub-1");
+    assert.equal(url.searchParams.get("page_size"), "20");
+  });
+});
