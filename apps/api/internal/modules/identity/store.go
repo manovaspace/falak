@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -20,6 +21,47 @@ type AccessStore interface {
 	UpdateDisplayName(ctx context.Context, subject, name string) (bool, error)
 	ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error)
 	ReplaceAssignment(ctx context.Context, input ReplaceAssignmentInput) error
+
+	// Role administration used by /iam. Roles and assignments are always
+	// scoped to the organization in ctx.
+	ListRoleDefinitions(ctx context.Context) ([]RoleDefinition, error)
+	CreateRoleDefinition(ctx context.Context, role RoleDefinition) error
+	UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission) error
+	DeleteRoleDefinition(ctx context.Context, key string) error
+	ListRoleAssignmentEntries(ctx context.Context, subject string) ([]AssignmentEntry, error)
+	CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error)
+	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID) error
+}
+
+// RoleDefinition is one role as the IAM API returns it. System roles are seeded
+// from code and cannot be edited or deleted.
+type RoleDefinition struct {
+	Key         string
+	Name        string
+	System      bool
+	Permissions []authorization.Permission
+}
+
+// AssignmentEntry is one scoped role grant. An empty ScopeType means the whole
+// organization.
+type AssignmentEntry struct {
+	ID        uuid.UUID
+	Subject   string
+	Role      string
+	ScopeType string
+	ScopeID   string
+}
+
+// CreateRoleAssignmentInput adds one role grant to a subject. Legacy asks the
+// store to keep identity.fryto_user_roles in sync for system roles so the
+// previous binary keeps working.
+type CreateRoleAssignmentInput struct {
+	Subject      string
+	Role         string
+	ScopeType    string
+	ScopeID      string
+	ActorSubject string
+	Legacy       bool
 }
 
 // AssignmentQuery is one page of the assignment list. Pattern is the escaped
@@ -51,4 +93,16 @@ var (
 	ErrAssignmentTargetIsAdmin = errors.New("cannot modify admin or developer role assignment")
 	// ErrLastAdmin refuses a change that would leave no admin or developer.
 	ErrLastAdmin = errors.New("at least one Fryto admin must remain assigned")
+	// ErrRoleNotFound is returned when a role key is not visible in the
+	// caller's organization.
+	ErrRoleNotFound = errors.New("role not found")
+	// ErrRoleExists refuses a custom role whose key is already used.
+	ErrRoleExists = errors.New("role already exists")
+	// ErrRoleSystem refuses editing or deleting a role seeded from code.
+	ErrRoleSystem = errors.New("system role")
+	// ErrRoleInUse refuses deleting a role that still has assignments.
+	ErrRoleInUse = errors.New("role in use")
+	// ErrAssignmentNotFound is returned when an assignment id is not visible in
+	// the caller's organization.
+	ErrAssignmentNotFound = errors.New("assignment not found")
 )

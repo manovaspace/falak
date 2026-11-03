@@ -245,7 +245,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-scopes-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back twice so both `00023` (entitlements) and `00022` (the scope index) are removed: `go -C apps/api run ./cmd/migrate down` twice.
+2. Roll back four times so `00025` (assignment ids), `00024` (provisioning), `00023` (entitlements) and `00022` (the scope index) are removed: `go -C apps/api run ./cmd/migrate down` four times.
 3. Deploy the previous image. It does not read the scope index.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
@@ -253,7 +253,7 @@ without a transaction; Down drops it concurrently. It changes no rows.
 ### Named rollback: `authorization-roles-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
-2. Roll back three times so `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` three times.
+2. Roll back five times so `00025`, `00024`, `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` five times.
 3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
    only, and the copy did not change that table.
 4. If the down step or the previous image fails, restore the dump:
@@ -340,6 +340,28 @@ system roles and `DEFAULT_MODULES` entitlements in one transaction. See
 The down step drops only the table and the schema added by this migration. It
 does not delete identity roles, role assignments or entitlements written after
 the row was created.
+
+## 00025 role assignment ids
+
+`00025_role_assignment_ids.sql` adds an `id uuid` to
+`identity.role_assignments`, backfills existing rows with `gen_random_uuid()`,
+makes it `NOT NULL` with that default, and adds the unique index
+`role_assignments_id_idx`. It also adds
+`role_assignments_role_scope_idx (org_id, role_key, scope_type)` for the
+`role_in_use` and last-holder guards. The migration runs without a transaction
+because the indexes are created `CONCURRENTLY`; it changes no assignment rows
+beyond the new id. The IAM API addresses `DELETE /api/v1/iam/assignments/{id}`
+by this id.
+
+### Named rollback: `role-assignment-ids-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file role-assignment-ids-before-00025.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not read the assignment id column.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" role-assignment-ids-before-00025.dump`.
+
+The down step drops both indexes and the `id` column.
 
 ## Earlier migrations
 

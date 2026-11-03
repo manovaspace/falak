@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
+import type { CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -530,4 +530,88 @@ export const replaceRoleAssignment = <ThrowOnError extends boolean = false>(opti
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List the permission catalog with descriptions
+ */
+export const listIamPermissions = <ThrowOnError extends boolean = false>(options?: Options<ListIamPermissionsData, ThrowOnError>): RequestResult<ListIamPermissionsResponses, ListIamPermissionsErrors, ThrowOnError> => (options?.client ?? client).get<ListIamPermissionsResponses, ListIamPermissionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/permissions',
+    ...options
+});
+
+/**
+ * List system and custom roles in the caller's organization
+ */
+export const listIamRoles = <ThrowOnError extends boolean = false>(options?: Options<ListIamRolesData, ThrowOnError>): RequestResult<ListIamRolesResponses, ListIamRolesErrors, ThrowOnError> => (options?.client ?? client).get<ListIamRolesResponses, ListIamRolesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/roles',
+    ...options
+});
+
+/**
+ * Create a custom role
+ */
+export const createIamRole = <ThrowOnError extends boolean = false>(options: Options<CreateIamRoleData, ThrowOnError>): RequestResult<CreateIamRoleResponses, CreateIamRoleErrors, ThrowOnError> => (options.client ?? client).post<CreateIamRoleResponses, CreateIamRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an unassigned custom role
+ */
+export const deleteIamRole = <ThrowOnError extends boolean = false>(options: Options<DeleteIamRoleData, ThrowOnError>): RequestResult<DeleteIamRoleResponses, DeleteIamRoleErrors, ThrowOnError> => (options.client ?? client).delete<DeleteIamRoleResponses, DeleteIamRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/roles/{key}',
+    ...options
+});
+
+/**
+ * Change a custom role's name or permissions
+ */
+export const updateIamRole = <ThrowOnError extends boolean = false>(options: Options<UpdateIamRoleData, ThrowOnError>): RequestResult<UpdateIamRoleResponses, UpdateIamRoleErrors, ThrowOnError> => (options.client ?? client).patch<UpdateIamRoleResponses, UpdateIamRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/roles/{key}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the role grants held by one subject
+ */
+export const listIamAssignments = <ThrowOnError extends boolean = false>(options: Options<ListIamAssignmentsData, ThrowOnError>): RequestResult<ListIamAssignmentsResponses, ListIamAssignmentsErrors, ThrowOnError> => (options.client ?? client).get<ListIamAssignmentsResponses, ListIamAssignmentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/assignments',
+    ...options
+});
+
+/**
+ * Grant one role to a subject
+ */
+export const createIamAssignment = <ThrowOnError extends boolean = false>(options: Options<CreateIamAssignmentData, ThrowOnError>): RequestResult<CreateIamAssignmentResponses, CreateIamAssignmentErrors, ThrowOnError> => (options.client ?? client).post<CreateIamAssignmentResponses, CreateIamAssignmentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/assignments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Revoke one role grant
+ */
+export const deleteIamAssignment = <ThrowOnError extends boolean = false>(options: Options<DeleteIamAssignmentData, ThrowOnError>): RequestResult<DeleteIamAssignmentResponses, DeleteIamAssignmentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteIamAssignmentResponses, DeleteIamAssignmentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/assignments/{id}',
+    ...options
 });

@@ -11,6 +11,121 @@ import (
 	"github.com/google/uuid"
 )
 
+const countAuthorizationRoleAssignments = `-- name: CountAuthorizationRoleAssignments :one
+SELECT COUNT(*)
+FROM identity.role_assignments
+WHERE org_id = $1 AND role_key = $2
+`
+
+type CountAuthorizationRoleAssignmentsParams struct {
+	OrgID   uuid.UUID
+	RoleKey string
+}
+
+func (q *Queries) CountAuthorizationRoleAssignments(ctx context.Context, arg CountAuthorizationRoleAssignmentsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAuthorizationRoleAssignments, arg.OrgID, arg.RoleKey)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countAuthorizationSubjectRoleAssignments = `-- name: CountAuthorizationSubjectRoleAssignments :one
+SELECT COUNT(*)
+FROM identity.role_assignments
+WHERE org_id = $1 AND subject = $2 AND role_key = $3
+`
+
+type CountAuthorizationSubjectRoleAssignmentsParams struct {
+	OrgID   uuid.UUID
+	Subject string
+	RoleKey string
+}
+
+func (q *Queries) CountAuthorizationSubjectRoleAssignments(ctx context.Context, arg CountAuthorizationSubjectRoleAssignmentsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAuthorizationSubjectRoleAssignments, arg.OrgID, arg.Subject, arg.RoleKey)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countOtherOrgWideAdmins = `-- name: CountOtherOrgWideAdmins :one
+SELECT COUNT(*)
+FROM identity.role_assignments
+WHERE org_id = $1
+  AND role_key IN ('admin', 'developer')
+  AND scope_type = ''
+  AND scope_id = ''
+  AND id <> $2
+`
+
+type CountOtherOrgWideAdminsParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) CountOtherOrgWideAdmins(ctx context.Context, arg CountOtherOrgWideAdminsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOtherOrgWideAdmins, arg.OrgID, arg.ID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createAuthorizationRole = `-- name: CreateAuthorizationRole :execrows
+INSERT INTO identity.roles (org_id, key, name, system)
+VALUES ($1, $2, $3, false)
+ON CONFLICT (org_id, key) DO NOTHING
+`
+
+type CreateAuthorizationRoleParams struct {
+	OrgID uuid.UUID
+	Key   string
+	Name  string
+}
+
+func (q *Queries) CreateAuthorizationRole(ctx context.Context, arg CreateAuthorizationRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, createAuthorizationRole, arg.OrgID, arg.Key, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteAuthorizationRole = `-- name: DeleteAuthorizationRole :execrows
+DELETE FROM identity.roles
+WHERE org_id = $1 AND key = $2 AND system = false
+`
+
+type DeleteAuthorizationRoleParams struct {
+	OrgID uuid.UUID
+	Key   string
+}
+
+func (q *Queries) DeleteAuthorizationRole(ctx context.Context, arg DeleteAuthorizationRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAuthorizationRole, arg.OrgID, arg.Key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteAuthorizationRoleAssignment = `-- name: DeleteAuthorizationRoleAssignment :execrows
+DELETE FROM identity.role_assignments
+WHERE org_id = $1 AND id = $2
+`
+
+type DeleteAuthorizationRoleAssignmentParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) DeleteAuthorizationRoleAssignment(ctx context.Context, arg DeleteAuthorizationRoleAssignmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAuthorizationRoleAssignment, arg.OrgID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteAuthorizationRolePermissions = `-- name: DeleteAuthorizationRolePermissions :exec
 DELETE FROM identity.role_permissions WHERE org_id = $1 AND role_key = $2
 `
@@ -23,6 +138,107 @@ type DeleteAuthorizationRolePermissionsParams struct {
 func (q *Queries) DeleteAuthorizationRolePermissions(ctx context.Context, arg DeleteAuthorizationRolePermissionsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteAuthorizationRolePermissions, arg.OrgID, arg.RoleKey)
 	return err
+}
+
+const deleteLegacyUserRole = `-- name: DeleteLegacyUserRole :exec
+DELETE FROM identity.fryto_user_roles
+WHERE org_id = $1 AND subject_id = $2 AND role = $3
+`
+
+type DeleteLegacyUserRoleParams struct {
+	OrgID     uuid.NullUUID
+	SubjectID string
+	Role      string
+}
+
+func (q *Queries) DeleteLegacyUserRole(ctx context.Context, arg DeleteLegacyUserRoleParams) error {
+	_, err := q.db.ExecContext(ctx, deleteLegacyUserRole, arg.OrgID, arg.SubjectID, arg.Role)
+	return err
+}
+
+const getAuthorizationRole = `-- name: GetAuthorizationRole :one
+SELECT key, name, system
+FROM identity.roles
+WHERE org_id = $1 AND key = $2
+`
+
+type GetAuthorizationRoleParams struct {
+	OrgID uuid.UUID
+	Key   string
+}
+
+type GetAuthorizationRoleRow struct {
+	Key    string
+	Name   string
+	System bool
+}
+
+func (q *Queries) GetAuthorizationRole(ctx context.Context, arg GetAuthorizationRoleParams) (GetAuthorizationRoleRow, error) {
+	row := q.db.QueryRowContext(ctx, getAuthorizationRole, arg.OrgID, arg.Key)
+	var i GetAuthorizationRoleRow
+	err := row.Scan(&i.Key, &i.Name, &i.System)
+	return i, err
+}
+
+const getAuthorizationRoleAssignment = `-- name: GetAuthorizationRoleAssignment :one
+SELECT id, subject, role_key, scope_type, scope_id
+FROM identity.role_assignments
+WHERE org_id = $1 AND id = $2
+`
+
+type GetAuthorizationRoleAssignmentParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetAuthorizationRoleAssignmentRow struct {
+	ID        uuid.UUID
+	Subject   string
+	RoleKey   string
+	ScopeType string
+	ScopeID   string
+}
+
+func (q *Queries) GetAuthorizationRoleAssignment(ctx context.Context, arg GetAuthorizationRoleAssignmentParams) (GetAuthorizationRoleAssignmentRow, error) {
+	row := q.db.QueryRowContext(ctx, getAuthorizationRoleAssignment, arg.OrgID, arg.ID)
+	var i GetAuthorizationRoleAssignmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Subject,
+		&i.RoleKey,
+		&i.ScopeType,
+		&i.ScopeID,
+	)
+	return i, err
+}
+
+const insertAuthorizationRoleAssignment = `-- name: InsertAuthorizationRoleAssignment :one
+INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (org_id, subject, role_key, scope_type, scope_id)
+DO UPDATE SET role_key = EXCLUDED.role_key
+RETURNING id
+`
+
+type InsertAuthorizationRoleAssignmentParams struct {
+	OrgID     uuid.UUID
+	Subject   string
+	RoleKey   string
+	ScopeType string
+	ScopeID   string
+}
+
+func (q *Queries) InsertAuthorizationRoleAssignment(ctx context.Context, arg InsertAuthorizationRoleAssignmentParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, insertAuthorizationRoleAssignment,
+		arg.OrgID,
+		arg.Subject,
+		arg.RoleKey,
+		arg.ScopeType,
+		arg.ScopeID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertAuthorizationRolePermission = `-- name: InsertAuthorizationRolePermission :exec
@@ -39,6 +255,29 @@ type InsertAuthorizationRolePermissionParams struct {
 
 func (q *Queries) InsertAuthorizationRolePermission(ctx context.Context, arg InsertAuthorizationRolePermissionParams) error {
 	_, err := q.db.ExecContext(ctx, insertAuthorizationRolePermission, arg.OrgID, arg.RoleKey, arg.Permission)
+	return err
+}
+
+const insertLegacyUserRole = `-- name: InsertLegacyUserRole :exec
+INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (subject_id, role) DO NOTHING
+`
+
+type InsertLegacyUserRoleParams struct {
+	SubjectID  string
+	Role       string
+	AssignedBy string
+	OrgID      uuid.NullUUID
+}
+
+func (q *Queries) InsertLegacyUserRole(ctx context.Context, arg InsertLegacyUserRoleParams) error {
+	_, err := q.db.ExecContext(ctx, insertLegacyUserRole,
+		arg.SubjectID,
+		arg.Role,
+		arg.AssignedBy,
+		arg.OrgID,
+	)
 	return err
 }
 
@@ -116,8 +355,57 @@ func (q *Queries) ListAuthorizationOrgs(ctx context.Context) ([]uuid.NullUUID, e
 	return items, nil
 }
 
+const listAuthorizationRoleAssignmentsBySubject = `-- name: ListAuthorizationRoleAssignmentsBySubject :many
+SELECT id, subject, role_key, scope_type, scope_id
+FROM identity.role_assignments
+WHERE org_id = $1 AND subject = $2
+ORDER BY role_key, scope_type, scope_id
+`
+
+type ListAuthorizationRoleAssignmentsBySubjectParams struct {
+	OrgID   uuid.UUID
+	Subject string
+}
+
+type ListAuthorizationRoleAssignmentsBySubjectRow struct {
+	ID        uuid.UUID
+	Subject   string
+	RoleKey   string
+	ScopeType string
+	ScopeID   string
+}
+
+func (q *Queries) ListAuthorizationRoleAssignmentsBySubject(ctx context.Context, arg ListAuthorizationRoleAssignmentsBySubjectParams) ([]ListAuthorizationRoleAssignmentsBySubjectRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuthorizationRoleAssignmentsBySubject, arg.OrgID, arg.Subject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAuthorizationRoleAssignmentsBySubjectRow
+	for rows.Next() {
+		var i ListAuthorizationRoleAssignmentsBySubjectRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Subject,
+			&i.RoleKey,
+			&i.ScopeType,
+			&i.ScopeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuthorizationRoles = `-- name: ListAuthorizationRoles :many
-SELECT r.key, COALESCE(p.permission, '') AS permission, r.system
+SELECT r.key, r.name, COALESCE(p.permission, '') AS permission, r.system
 FROM identity.roles r
 LEFT JOIN identity.role_permissions p ON p.org_id = r.org_id AND p.role_key = r.key
 WHERE r.org_id = $1
@@ -126,6 +414,7 @@ ORDER BY r.key, p.permission
 
 type ListAuthorizationRolesRow struct {
 	Key        string
+	Name       string
 	Permission string
 	System     bool
 }
@@ -139,7 +428,12 @@ func (q *Queries) ListAuthorizationRoles(ctx context.Context, orgID uuid.UUID) (
 	var items []ListAuthorizationRolesRow
 	for rows.Next() {
 		var i ListAuthorizationRolesRow
-		if err := rows.Scan(&i.Key, &i.Permission, &i.System); err != nil {
+		if err := rows.Scan(
+			&i.Key,
+			&i.Name,
+			&i.Permission,
+			&i.System,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -151,6 +445,26 @@ func (q *Queries) ListAuthorizationRoles(ctx context.Context, orgID uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateAuthorizationRole = `-- name: UpdateAuthorizationRole :execrows
+UPDATE identity.roles
+SET name = $3, updated_at = now()
+WHERE org_id = $1 AND key = $2 AND system = false
+`
+
+type UpdateAuthorizationRoleParams struct {
+	OrgID uuid.UUID
+	Key   string
+	Name  string
+}
+
+func (q *Queries) UpdateAuthorizationRole(ctx context.Context, arg UpdateAuthorizationRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateAuthorizationRole, arg.OrgID, arg.Key, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const upsertAuthorizationRole = `-- name: UpsertAuthorizationRole :exec

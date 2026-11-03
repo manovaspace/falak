@@ -427,6 +427,131 @@
         ],
         "type": "object"
       },
+      "IamAssignment": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "role"
+        ],
+        "type": "object"
+      },
+      "IamAssignmentInput": {
+        "properties": {
+          "role": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
+          "subject": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "role"
+        ],
+        "type": "object"
+      },
+      "IamPermission": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "description"
+        ],
+        "type": "object"
+      },
+      "IamRole": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "system",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "IamRoleInput": {
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "IamRoleUpdate": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "InventoryBalance": {
         "properties": {
           "current_stock": {
@@ -2716,6 +2841,311 @@
           }
         },
         "summary": "Get dashboard counts and recent inventory activity"
+      }
+    },
+    "/api/v1/iam/assignments": {
+      "get": {
+        "operationId": "listIamAssignments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IamAssignment"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Assignments for the subject."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "subject is required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.read is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the role grants held by one subject"
+      },
+      "post": {
+        "operationId": "createIamAssignment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamAssignmentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamAssignment"
+                }
+              }
+            },
+            "description": "Created assignment."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid subject or scope"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required",
+            "or escalation": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Role or location not found in this organization"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Grant one role to a subject"
+      }
+    },
+    "/api/v1/iam/assignments/{id}": {
+      "delete": {
+        "operationId": "deleteIamAssignment",
+        "responses": {
+          "204": {
+            "description": "Assignment revoked."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Assignment not found in this organization"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The last org-wide admin or developer cannot be removed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Revoke one role grant"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/iam/permissions": {
+      "get": {
+        "operationId": "listIamPermissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IamPermission"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Permission catalog sorted by key."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.read is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the permission catalog with descriptions"
+      }
+    },
+    "/api/v1/iam/roles": {
+      "get": {
+        "operationId": "listIamRoles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IamRole"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Roles sorted by key."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.read is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List system and custom roles in the caller's organization"
+      },
+      "post": {
+        "operationId": "createIamRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamRoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamRole"
+                }
+              }
+            },
+            "description": "Created role."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid role key",
+            "name or unknown permission": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.manage is required",
+            "or escalation": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "A role with this key already exists"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a custom role"
+      }
+    },
+    "/api/v1/iam/roles/{key}": {
+      "delete": {
+        "operationId": "deleteIamRole",
+        "responses": {
+          "204": {
+            "description": "Role deleted."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.manage is required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Role not found in this organization"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "System role",
+            "or role still assigned": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Delete an unassigned custom role"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateIamRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamRoleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamRole"
+                }
+              }
+            },
+            "description": "Updated role."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid role name or unknown permission"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.manage is required",
+            "or escalation": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Role not found in this organization"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "System roles cannot be edited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Change a custom role's name or permissions"
       }
     },
     "/api/v1/item-location-settings": {
