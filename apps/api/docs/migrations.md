@@ -472,15 +472,18 @@ must be a superuser or have `BYPASSRLS`; `SET row_security = off` makes the
 function fail loudly if it is not. The application role is never granted
 `BYPASSRLS`.
 
-Migrations run as the `DATABASE_URL` role, which is the database owner in this
-repository's compose and deploy shapes. The contract migration runs DDL only;
-the `00019` backfill ran before any policy existed. Seeds and background jobs
-(`cmd/seed`, `cmd/assign-role`, `cmd/entitlements`, `cmd/branding`, the
-provisioning consumer and the role sync) use `database.BeginTx`, which sets
-`app.org_id` with `SET LOCAL` for every statement in the transaction. Ordinary
-reads outside an explicit transaction are covered by the connection wrapper in
-`internal/platform/database`, which sets the request's organization on the
-session before the query and clears it when the context has none.
+Migrations run as the database owner; the API connects as `fryto_ops` through
+`DATABASE_URL`. The three `SECURITY DEFINER` functions above are owned by the
+migration role, so that role must be a superuser or have `BYPASSRLS` for their
+`SET row_security = off` to work. The
+contract migration runs DDL only; the `00019` backfill ran before any policy
+existed. Seeds and background jobs (`cmd/seed`, `cmd/assign-role`,
+`cmd/entitlements`, `cmd/branding`, the provisioning consumer and the role sync)
+use `database.BeginTx`, which sets `app.org_id` with `SET LOCAL` for every
+statement in the transaction. Ordinary reads outside an explicit transaction are
+covered by the connection wrapper in `internal/platform/database`, which sets the
+request's organization on the session before the query and clears it when the
+context has none.
 
 `TENANCY_FALLBACK` stays `on` in this release. It becomes `off` by default only
 after the web app sends the selected organization (W01); until then a token
@@ -505,10 +508,11 @@ read path.
 ### Named rollback: `org-id-contract-rollback`
 
 1. Take a dump first: `pg_dump --format=custom --file org-id-contract-before-00028.dump "$DATABASE_URL"`.
-2. Roll back `00029` (policies and forced RLS): `go -C apps/api run ./cmd/migrate down`.
-3. Roll back `00028` (contract keys and `NOT NULL`): `go -C apps/api run ./cmd/migrate down`.
-4. Deploy the previous image. It reads the nullable `org_id` and the old global keys.
-5. If either down step or the previous image fails, restore the dump:
+2. Roll back `00030` first (drops the application grants): `go -C apps/api run ./cmd/migrate down`.
+3. Roll back `00029` (policies and forced RLS): `go -C apps/api run ./cmd/migrate down`.
+4. Roll back `00028` (contract keys and `NOT NULL`): `go -C apps/api run ./cmd/migrate down`.
+5. Deploy the previous image. It reads the nullable `org_id` and the old global keys.
+6. If any down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" org-id-contract-before-00028.dump`.
 
 The down steps restore the expand-step shape: `org_id` is nullable again on the
@@ -517,6 +521,88 @@ policies are dropped and the three maintenance functions are removed. Tables
 added after `00019` keep the `NOT NULL` they were created with. A rollback
 fails if two organizations now share a business key or one subject holds access
 in two organizations; merge or remove those rows first, or restore the dump.
+
+Rolling back `00030` only drops the grants; it does not move table ownership.
+A rollback to the pre-A7 shape, where `fryto_ops` was the database owner and
+owned every table, therefore also needs the database recreated with the
+application role owning it, or the dump restored.
+
+## 00030 application grants
+
+`00030_grants.sql` splits the migration role from the application role
+(ADR-045 D4). The API connects as `fryto_ops` through `DATABASE_URL`.
+`fryto_ops` is a login-only role: not the owner, not a
+superuser and no `BYPASSRLS`, and after this change it owns no table. Without
+ownership it has no implicit privilege, so these grants are the only reason it
+can read or write, and the `FORCE ROW LEVEL SECURITY` policies from `00029`
+still apply to everything it runs.
+
+In each of `receipts`, `inventory`, `identity`, `entitlements`, `provisioning`
+and `branding` the migration grants `fryto_ops`:
+
+| Grant | Why |
+| --- | --- |
+| `USAGE` on the schema | Resolve the schema-qualified names the stores use |
+| `SELECT`, `INSERT`, `UPDATE`, `DELETE` on all tables | The application role is the only writer; RLS, not a privilege split, enforces tenancy |
+| `USAGE`, `SELECT` on all sequences | Identity columns need the sequence |
+| `ALTER DEFAULT PRIVILEGES` for tables and sequences | Future migrations create tables the role can already use without a follow-up grant |
+
+`public` gets no DML. It holds only `goose_db_version`, and the application role
+receives exactly two grants there: `USAGE` on schema `public` and `SELECT` on
+`public.goose_db_version`. A repeat `migrate up` can therefore read the version
+ledger, confirm the schema is current and exit without DDL, while every write on
+`public` stays with the owner. Nothing grants `BYPASSRLS`, `SUPERUSER`, schema
+`CREATE` or table ownership. `identity.iam_audit` receives the same table grants
+as every other table; its append-only trigger, not a missing privilege, still
+rejects `UPDATE` and `DELETE`.
+
+The whole block runs inside a `DO` guard that checks `pg_roles`. Integration
+tests connect as the owner and do not create `fryto_ops`, so the migration is a
+no-op there instead of failing.
+
+### Applying a migration on the shared demo host
+
+On the shared demo host the Postgres superuser is reachable only over the unix
+socket: `pg_hba.conf` rejects the `postgres` role over TCP on purpose. The
+deploy's `migrate` service therefore connects as `fryto_ops` using
+`DATABASE_URL`, not as the owner. It can read the version ledger and exits
+without DDL when the schema is already current, but it cannot apply a migration
+that changes the schema; that needs the owner role. A release that adds
+migrations is applied by an operator first:
+
+1. Take a dump:
+   `pg_dump --format=custom --file <release>-before-<migration>.dump "$DATABASE_URL"`.
+2. Copy the release's `migrate` binary into the Postgres container and run it
+   over the unix socket as `postgres`, the only role the socket admits:
+
+   ```bash
+   docker cp migrate manova-postgres:/tmp/migrate
+   docker exec -e DATABASE_URL='postgres://postgres@/fryto_ops?host=/var/run/postgresql' \
+     manova-postgres /tmp/migrate up
+   docker exec manova-postgres rm /tmp/migrate
+   ```
+
+3. Deploy normally. The compose `migrate` service runs as `fryto_ops`, finds the
+   schema current and exits.
+
+A release that adds migrations and is deployed **before** this operator step
+fails the compose `migrate` service with a permission error, and the demo gate
+rolls the release back. That is intentional and loud, not silent drift between
+the version ledger and the schema.
+
+### Named rollback: `application-grants-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file application-grants-before-00030.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. That binary expects the owner role it connects as
+   to own the tables, which this migration does not restore; recreate ownership
+   or restore the dump first.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" application-grants-before-00030.dump`.
+
+The down step revokes the default privileges, the sequence and table grants and
+the schema usage for the same six schemas, plus `SELECT` on
+`public.goose_db_version` and `USAGE` on `public`, under the same role guard.
 
 ## Earlier migrations
 
