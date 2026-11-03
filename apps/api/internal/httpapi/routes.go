@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
@@ -14,6 +15,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // Database is the readiness probe the health endpoint needs. The process hands
@@ -30,6 +32,9 @@ type RouteDependencies struct {
 	AccessStore    identity.AccessStore
 	InventoryStore inventory.Store
 	ObjectStore    storage.ObjectStore
+	// Branding is tenant display name, palette and images. nil is kept for the
+	// route-table check; its handlers answer 503 if a request reaches them.
+	Branding *branding.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and receipts permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -57,6 +62,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterInventory(app, dependencies)
 	RegisterReceipts(app, dependencies)
 	RegisterItemLogos(app, dependencies)
+	RegisterBranding(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -87,7 +93,8 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
-		Modules: moduleLister(dependencies.Entitlements),
+		Modules:  moduleLister(dependencies.Entitlements),
+		Branding: brandingProvider(dependencies.Branding),
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{
@@ -157,6 +164,37 @@ func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
 		Objects: dependencies.ObjectStore,
 		Owners:  itemLogoOwners{store: dependencies.InventoryStore},
 	}}.RegisterRoutes(v1)
+}
+
+// RegisterBranding mounts the tenant branding metadata and image routes. Every
+// route authenticates; writes check settings.branding.manage in the handler.
+// Branding is not an entitlement: a provisioned organization always has it.
+func RegisterBranding(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	branding.Handler{Store: dependencies.Branding, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// brandingProvider adapts the branding store to the identity session response
+// without making identity import branding.
+func brandingProvider(store *branding.Store) identity.BrandingProvider {
+	if store == nil {
+		return nil
+	}
+	return func(ctx context.Context, orgID uuid.UUID) (identity.BrandingInfo, error) {
+		record, err := store.Get(tenancy.WithOrg(ctx, orgID))
+		if err != nil {
+			return identity.BrandingInfo{}, err
+		}
+		response := branding.ResponseFor(record)
+		return identity.BrandingInfo{
+			DisplayName:       response.DisplayName,
+			Primary:           response.Primary,
+			Accent:            response.Accent,
+			PrimaryForeground: response.PrimaryForeground,
+			LogoURL:           response.LogoURL,
+			IconURL:           response.IconURL,
+		}, nil
+	}
 }
 
 // itemLogoOwners adapts the inventory store to the item-logos owner lookup

@@ -5,15 +5,14 @@ package itemlogos
 import (
 	"bytes"
 	"context"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"regexp"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	svgart "github.com/manovaspace/fryto-ops/apps/api/internal/platform/svg"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -27,13 +26,6 @@ const (
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-// forbiddenElements keep logos flat and self-contained: no text labels, embedded
-// images, scripts, external references or animation.
-var forbiddenElements = map[string]bool{
-	"text": true, "tspan": true, "image": true, "script": true, "foreignObject": true,
-	"style": true, "use": true, "a": true, "animate": true, "animateTransform": true, "set": true,
-}
 
 // ValidSlug reports whether slug is lowercase ASCII words joined by hyphens.
 func ValidSlug(slug string) bool {
@@ -55,64 +47,11 @@ func OrgKey(orgID uuid.UUID, slug string) string {
 // ValidateSVG enforces the logo style rules: a well-formed SVG on the 36-unit
 // grid without text, images, scripts, links, event handlers or fixed size.
 func ValidateSVG(data []byte) error {
-	if len(data) == 0 {
-		return errors.New("logo is empty")
-	}
-	if len(data) > MaxBytes {
-		return fmt.Errorf("logo is %d bytes, limit is %d", len(data), MaxBytes)
-	}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-	rootSeen := false
-	for {
-		token, err := decoder.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("not well-formed XML: %w", err)
-		}
-		start, ok := token.(xml.StartElement)
-		if !ok {
-			continue
-		}
-		if !rootSeen {
-			rootSeen = true
-			if start.Name.Local != "svg" {
-				return errors.New("root element must be svg")
-			}
-			if attrValue(start, "viewBox") != ViewBox {
-				return fmt.Errorf("viewBox must be %q", ViewBox)
-			}
-			if attrValue(start, "width") != "" || attrValue(start, "height") != "" {
-				return errors.New("width and height must not be set")
-			}
-		}
-		if forbiddenElements[start.Name.Local] {
-			return fmt.Errorf("element <%s> is not allowed", start.Name.Local)
-		}
-		for _, attr := range start.Attr {
-			name := attr.Name.Local
-			if name == "href" {
-				return errors.New("href is not allowed")
-			}
-			if strings.HasPrefix(name, "on") {
-				return fmt.Errorf("event attribute %q is not allowed", name)
-			}
-		}
-	}
-	if !rootSeen {
-		return errors.New("no svg element")
-	}
-	return nil
-}
-
-func attrValue(element xml.StartElement, local string) string {
-	for _, attr := range element.Attr {
-		if attr.Name.Local == local {
-			return attr.Value
-		}
-	}
-	return ""
+	return svgart.Validate(data, svgart.Rules{
+		MaxBytes:        MaxBytes,
+		ViewBox:         ViewBox,
+		RejectFixedSize: true,
+	})
 }
 
 // OwnerLookup resolves which organization owns the item that uses a logo slug.

@@ -161,6 +161,8 @@ paths:
                   display_name: { type: string, description: Self-reported name; empty until the account sets one }
                   roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
                   permissions: { type: array, items: { type: string } }
+                  modules: { type: array, items: { type: string }, description: Enabled module names }
+                  branding: { $ref: "#/components/schemas/Branding" }
   /api/v1/auth/profile:
     put:
       operationId: updateProfile
@@ -824,6 +826,132 @@ paths:
           content:
             image/svg+xml:
               schema: { type: string }
+  /api/v1/branding:
+    get:
+      operationId: getBranding
+      summary: Return the active organization's display name and palette
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Branding metadata. Null colors mean the platform defaults; null image URLs mean the platform default image.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+    put:
+      operationId: updateBranding
+      summary: Replace the display name and palette
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [primary]
+              properties:
+                display_name: { type: [string, "null"], maxLength: 60 }
+                primary: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+                accent: { type: [string, "null"], pattern: "^#[0-9A-Fa-f]{6}$" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved branding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+  /api/v1/branding/logo:
+    get:
+      operationId: getBrandingLogo
+      summary: Stream the organization's logo with a private cache and strong ETag
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Stored logo. SVG responses carry a script-blocking Content-Security-Policy.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/svg+xml:
+              schema: { type: string }
+        "304": { description: The caller's ETag is current. }
+    put:
+      operationId: uploadBrandingLogo
+      summary: Store a PNG, WebP or SVG logo (maximum 512 KiB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved branding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+    delete:
+      operationId: deleteBrandingLogo
+      summary: Reset the logo to the platform default
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Branding after the reset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+  /api/v1/branding/icon:
+    get:
+      operationId: getBrandingIcon
+      summary: Stream the organization's app icon with a private cache and strong ETag
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Stored icon. SVG responses carry a script-blocking Content-Security-Policy.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/svg+xml:
+              schema: { type: string }
+        "304": { description: The caller's ETag is current. }
+    put:
+      operationId: uploadBrandingIcon
+      summary: Store a square PNG or WebP icon, or an SVG icon (maximum 128 KiB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved branding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+    delete:
+      operationId: deleteBrandingIcon
+      summary: Reset the icon to the platform default
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Branding after the reset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
   /api/v1/admin/users/roles:
     get:
       operationId: listRoleAssignments
@@ -1348,6 +1476,18 @@ components:
         display_name: { type: string }
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
         permissions: { type: array, items: { type: string } }
+        modules: { type: array, items: { type: string } }
+        branding: { $ref: "#/components/schemas/Branding" }
+    Branding:
+      type: object
+      required: [display_name, primary, accent, primary_foreground, logo_url, icon_url]
+      properties:
+        display_name: { type: [string, "null"], maxLength: 60, description: Null means the platform default name }
+        primary: { type: [string, "null"], pattern: "^#[0-9A-F]{6}$", description: Null means the platform default primary color }
+        accent: { type: [string, "null"], pattern: "^#[0-9A-F]{6}$", description: Null means no accent override }
+        primary_foreground: { type: [string, "null"], pattern: "^#[0-9A-F]{6}$", description: White or near-black, whichever contrasts more with primary }
+        logo_url: { type: [string, "null"], description: Authenticated URL for the stored logo, or null for the platform default }
+        icon_url: { type: [string, "null"], description: Authenticated URL for the stored icon, or null for the platform default }
     RoleAssignment:
       type: object
       required: [subject, roles, first_seen_at, last_seen_at]

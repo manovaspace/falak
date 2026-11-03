@@ -125,6 +125,35 @@ export type Session = {
     display_name?: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
+    modules?: Array<string>;
+    branding?: Branding;
+};
+
+export type Branding = {
+    /**
+     * Null means the platform default name
+     */
+    display_name: string | null;
+    /**
+     * Null means the platform default primary color
+     */
+    primary: string | null;
+    /**
+     * Null means no accent override
+     */
+    accent: string | null;
+    /**
+     * White or near-black
+     */
+    primary_foreground: string | null;
+    /**
+     * Authenticated URL for the stored logo
+     */
+    logo_url: string | null;
+    /**
+     * Authenticated URL for the stored icon
+     */
+    icon_url: string | null;
 };
 
 export type RoleAssignment = {
@@ -909,6 +938,11 @@ export type GetSessionResponses = {
         display_name?: string;
         roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
         permissions: Array<string>;
+        /**
+         * Enabled module names
+         */
+        modules?: Array<string>;
+        branding?: Branding;
     };
 };
 
@@ -2321,6 +2355,214 @@ export type GetItemLogoResponses = {
 };
 
 export type GetItemLogoResponse = GetItemLogoResponses[keyof GetItemLogoResponses];
+
+export type GetBrandingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding';
+};
+
+export type GetBrandingErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetBrandingError = GetBrandingErrors[keyof GetBrandingErrors];
+
+export type GetBrandingResponses = {
+    /**
+     * Branding metadata. Null colors mean the platform defaults; null image URLs mean the platform default image.
+     */
+    200: Branding;
+};
+
+export type GetBrandingResponse = GetBrandingResponses[keyof GetBrandingResponses];
+
+export type UpdateBrandingData = {
+    body: {
+        display_name?: string | null;
+        primary: string;
+        accent?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding';
+};
+
+export type UpdateBrandingErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateBrandingError = UpdateBrandingErrors[keyof UpdateBrandingErrors];
+
+export type UpdateBrandingResponses = {
+    /**
+     * Saved branding.
+     */
+    200: Branding;
+};
+
+export type UpdateBrandingResponse = UpdateBrandingResponses[keyof UpdateBrandingResponses];
+
+export type DeleteBrandingLogoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/logo';
+};
+
+export type DeleteBrandingLogoErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteBrandingLogoError = DeleteBrandingLogoErrors[keyof DeleteBrandingLogoErrors];
+
+export type DeleteBrandingLogoResponses = {
+    /**
+     * Branding after the reset.
+     */
+    200: Branding;
+};
+
+export type DeleteBrandingLogoResponse = DeleteBrandingLogoResponses[keyof DeleteBrandingLogoResponses];
+
+export type GetBrandingLogoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/logo';
+};
+
+export type GetBrandingLogoErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetBrandingLogoError = GetBrandingLogoErrors[keyof GetBrandingLogoErrors];
+
+export type GetBrandingLogoResponses = {
+    /**
+     * Stored logo. SVG responses carry a script-blocking Content-Security-Policy.
+     */
+    200: Blob | File;
+};
+
+export type GetBrandingLogoResponse = GetBrandingLogoResponses[keyof GetBrandingLogoResponses];
+
+export type UploadBrandingLogoData = {
+    body: {
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/logo';
+};
+
+export type UploadBrandingLogoErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UploadBrandingLogoError = UploadBrandingLogoErrors[keyof UploadBrandingLogoErrors];
+
+export type UploadBrandingLogoResponses = {
+    /**
+     * Saved branding.
+     */
+    200: Branding;
+};
+
+export type UploadBrandingLogoResponse = UploadBrandingLogoResponses[keyof UploadBrandingLogoResponses];
+
+export type DeleteBrandingIconData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/icon';
+};
+
+export type DeleteBrandingIconErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteBrandingIconError = DeleteBrandingIconErrors[keyof DeleteBrandingIconErrors];
+
+export type DeleteBrandingIconResponses = {
+    /**
+     * Branding after the reset.
+     */
+    200: Branding;
+};
+
+export type DeleteBrandingIconResponse = DeleteBrandingIconResponses[keyof DeleteBrandingIconResponses];
+
+export type GetBrandingIconData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/icon';
+};
+
+export type GetBrandingIconErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetBrandingIconError = GetBrandingIconErrors[keyof GetBrandingIconErrors];
+
+export type GetBrandingIconResponses = {
+    /**
+     * Stored icon. SVG responses carry a script-blocking Content-Security-Policy.
+     */
+    200: Blob | File;
+};
+
+export type GetBrandingIconResponse = GetBrandingIconResponses[keyof GetBrandingIconResponses];
+
+export type UploadBrandingIconData = {
+    body: {
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/branding/icon';
+};
+
+export type UploadBrandingIconErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UploadBrandingIconError = UploadBrandingIconErrors[keyof UploadBrandingIconErrors];
+
+export type UploadBrandingIconResponses = {
+    /**
+     * Saved branding.
+     */
+    200: Branding;
+};
+
+export type UploadBrandingIconResponse = UploadBrandingIconResponses[keyof UploadBrandingIconResponses];
 
 export type ListRoleAssignmentsData = {
     body?: never;

@@ -31,6 +31,9 @@ const (
 	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
 	PermSystemManage           = authorization.Permission("system.manage")
 	PermReportsRead            = authorization.Permission("reports.read")
+	// Branding is tenant configuration: any member reads it, while changing
+	// the display name, palette or images is an administrative setting.
+	PermSettingsBrandingManage = authorization.Permission("settings.branding.manage")
 	// Role administration is its own IAM surface: reading the catalog and
 	// roles is separate from creating roles and from assigning them.
 	PermIAMRolesRead         = authorization.Permission("iam.roles.read")
@@ -68,6 +71,7 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
 	{Key: PermSystemManage, Description: "Manage system settings"},
 	{Key: PermReportsRead, Description: "Read reports"},
+	{Key: PermSettingsBrandingManage, Description: "Change the organization's branding"},
 	{Key: PermIAMRolesRead, Description: "Read the permission catalog, roles and assignments"},
 	{Key: PermIAMRolesManage, Description: "Create, edit and delete custom roles"},
 	{Key: PermIAMAssignmentsManage, Description: "Assign and revoke roles"},
@@ -97,6 +101,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermUsersAdminsManage,
 			PermSystemManage,
 			PermReportsRead,
+			PermSettingsBrandingManage,
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
@@ -119,6 +124,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermReceiptsPaymentsRecord,
 			PermUsersStaffManage,
 			PermReportsRead,
+			PermSettingsBrandingManage,
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,

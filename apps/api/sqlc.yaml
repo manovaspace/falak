@@ -8,6 +8,7 @@ sql:
       - "internal/modules/inventory/queries"
       - "internal/modules/entitlements/queries"
       - "internal/modules/provisioning/queries"
+      - "internal/modules/branding/queries"
     gen:
       go:
         package: "sqlcgen"
