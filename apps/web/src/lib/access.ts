@@ -16,6 +16,8 @@ export const ACCESS_PERMISSIONS = [
   "users.staff.manage",
   "reports.read",
   "receipts.read",
+  "iam.roles.read",
+  "iam.audit.read",
 ] as const satisfies readonly SessionPermission[];
 
 export type Permission = (typeof ACCESS_PERMISSIONS)[number];
@@ -42,6 +44,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/people", permission: "users.staff.manage" },
   { path: "/reports", permission: "reports.read" },
   { path: "/settings", permission: null },
+  { path: "/settings/roles", permission: "iam.roles.read" },
+  { path: "/settings/users", permission: "users.staff.manage" },
+  { path: "/settings/activity", permission: "iam.audit.read" },
   { path: "/", permission: null },
   { path: "/activity", permission: null },
   { path: "/receipts", permission: null },

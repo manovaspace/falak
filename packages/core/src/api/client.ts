@@ -5,12 +5,20 @@ import type {
   CategoryInput,
   CreateReceiptData,
   GetMovementSummaryData,
+  IamAssignment,
+  IamAssignmentInput,
+  IamAuditPage,
+  IamPermission,
+  IamRole,
+  IamRoleInput,
+  IamRoleUpdate,
   InventoryBalance,
   InventoryBalancePage,
   Item,
   ItemInput,
   ItemLocationSettings,
   ListCategoriesData,
+  ListIamAuditData,
   ListInventoryBalancesData,
   ListItemLocationSettingsData,
   ListItemsData,
@@ -39,14 +47,22 @@ import type {
 } from "./generated";
 import {
   createCategory,
+  createIamAssignment,
+  createIamRole,
   createItem,
   createLocation,
   createMovementBatch,
   createReceipt,
+  deleteIamAssignment,
+  deleteIamRole,
   getDashboardSummary,
   getMovementSummary,
   getReceipt,
   listCategories,
+  listIamAssignments,
+  listIamAudit,
+  listIamPermissions,
+  listIamRoles,
   listInventoryBalances,
   listItemLocationSettings,
   listItems,
@@ -63,6 +79,7 @@ import {
   setLocationActive,
   updateAccountDisplayName,
   updateCategory,
+  updateIamRole,
   updateItem,
   updateLocation,
   voidReceiptPayment,
@@ -378,6 +395,61 @@ export class OpsApiClient {
         body: { roles },
       }),
     );
+  }
+
+  /** The permission catalog an administrator can build roles from. */
+  listIamPermissions(): Promise<IamPermission[]> {
+    return this.read(listIamPermissions({ client: this.sdkClient }));
+  }
+
+  /** Every role in the caller's organization, system roles included. */
+  listIamRoles(): Promise<IamRole[]> {
+    return this.read(listIamRoles({ client: this.sdkClient }));
+  }
+
+  /** Creates a custom role. The caller must already hold every permission in it (403 escalation). */
+  createIamRole(input: IamRoleInput): Promise<IamRole> {
+    return this.read(createIamRole({ client: this.sdkClient, body: input }));
+  }
+
+  /** Renames a custom role or replaces its permissions. System roles stay read-only (409). */
+  updateIamRole(key: string, input: IamRoleUpdate): Promise<IamRole> {
+    return this.read(
+      updateIamRole({ client: this.sdkClient, path: { key }, body: input }),
+    );
+  }
+
+  /** Deletes an unassigned custom role; a role still in use returns 409. */
+  deleteIamRole(key: string): Promise<void> {
+    return this.read(deleteIamRole({ client: this.sdkClient, path: { key } }));
+  }
+
+  /** The grants held by one subject, with their optional location scope. */
+  listIamAssignments(subject: string): Promise<IamAssignment[]> {
+    return this.read(
+      listIamAssignments({ client: this.sdkClient, query: { subject } }),
+    );
+  }
+
+  /** Grants one role to one subject, organization-wide or at one location. */
+  createIamAssignment(input: IamAssignmentInput): Promise<IamAssignment> {
+    return this.read(
+      createIamAssignment({ client: this.sdkClient, body: input }),
+    );
+  }
+
+  /** Revokes one grant by id; the last organization admin cannot be revoked (409). */
+  deleteIamAssignment(id: string): Promise<void> {
+    return this.read(
+      deleteIamAssignment({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** One newest-first page of the access audit log. */
+  listIamAudit(
+    query: NonNullable<ListIamAuditData["query"]>,
+  ): Promise<IamAuditPage> {
+    return this.read(listIamAudit({ client: this.sdkClient, query }));
   }
 
   /** Uploads the receipt file and metadata as one multipart request. */

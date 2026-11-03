@@ -36,12 +36,11 @@ describe("touch targets below the lg breakpoint", () => {
     assert.ok(text.includes("padding-block"));
   });
 
-  it("raises the Settings account row actions (ویرایش / تغییر نقش‌ها)", () => {
-    const source = read("components/AccountsSection.tsx");
-    assert.equal(
-      (source.match(/touch-target/g) ?? []).length,
-      2,
-      "Both account row actions need the shared touch class",
+  it("raises the Settings user access action and sheet controls", () => {
+    const source = read("components/settings/UsersPage.tsx");
+    assert.ok(
+      (source.match(/touch-target/g) ?? []).length >= 3,
+      "The manage action, name save and grant actions need the shared touch class",
     );
   });
 
