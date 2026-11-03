@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/manovaspace/fryto-ops/compare/v0.5.0...v0.6.0) (2026-11-03)
+
+
+### Features
+
+* **api:** grant the application role DML on the tenant schemas ([#80](https://github.com/manovaspace/fryto-ops/issues/80)) ([83c2127](https://github.com/manovaspace/fryto-ops/commit/83c2127b1965281c0cfdc93b228d365796d03503))
+* **api:** make org_id mandatory and enable row-level security ([#76](https://github.com/manovaspace/fryto-ops/issues/76)) ([7beb263](https://github.com/manovaspace/fryto-ops/commit/7beb263860e93840a320a7ac70726c1522d8e26d))
+
 ## [0.5.0](https://github.com/manovaspace/fryto-ops/compare/v0.4.0...v0.5.0) (2026-11-03)
 
 
