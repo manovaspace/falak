@@ -209,14 +209,15 @@ func OrganizationIDFromEnv() (uuid.UUID, error) {
 	return orgID, nil
 }
 
-// TenancyFallbackFromEnv reads TENANCY_FALLBACK. This release defaults it to
-// on; set it to off once every access token carries an org claim.
+// TenancyFallbackFromEnv reads TENANCY_FALLBACK. It defaults to off now that
+// W01 sends the selected organization and every access token carries an org
+// claim; `on` remains available as a temporary escape hatch.
 func TenancyFallbackFromEnv() (bool, error) {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("TENANCY_FALLBACK"))) {
-	case "", "on", "true", "1":
-		return true, nil
-	case "off", "false", "0":
+	case "", "off", "false", "0":
 		return false, nil
+	case "on", "true", "1":
+		return true, nil
 	default:
 		return false, fmt.Errorf("TENANCY_FALLBACK must be on or off")
 	}

@@ -485,9 +485,12 @@ covered by the connection wrapper in `internal/platform/database`, which sets th
 request's organization on the session before the query and clears it when the
 context has none.
 
-`TENANCY_FALLBACK` stays `on` in this release. It becomes `off` by default only
-after the web app sends the selected organization (W01); until then a token
-without an `org` claim continues to use `DEFAULT_ORG_ID`.
+`TENANCY_FALLBACK` is `off` by default. W01 sends the selected organization and
+every access token carries an `org` claim, so a token without one is refused
+with `403 org_required` instead of silently reading `DEFAULT_ORG_ID`.
+
+`DEFAULT_ORG_ID` remains for `cmd/migrate`'s 00019 backfill and for the explicit
+`TENANCY_FALLBACK=on` escape hatch, which is meant to be temporary.
 
 ## 00029 row-level security
 

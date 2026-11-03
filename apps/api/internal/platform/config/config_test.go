@@ -148,7 +148,7 @@ func TestLoad_JWKSFailsInProduction(t *testing.T) {
 	}
 }
 
-func TestLoad_TenancyDefaultsToFrytoFallback(t *testing.T) {
+func TestLoad_TenancyDefaultsToNoFallback(t *testing.T) {
 	setRequiredEnvs(t)
 	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
 	t.Setenv("DEFAULT_ORG_ID", "")
@@ -161,8 +161,8 @@ func TestLoad_TenancyDefaultsToFrytoFallback(t *testing.T) {
 	if cfg.DefaultOrgID != DefaultOrganizationID {
 		t.Fatalf("DefaultOrgID = %s, want %s", cfg.DefaultOrgID, DefaultOrganizationID)
 	}
-	if !cfg.TenancyFallback {
-		t.Fatal("TenancyFallback = false, want the release default on")
+	if cfg.TenancyFallback {
+		t.Fatal("TenancyFallback = true, want the release default off")
 	}
 }
 
