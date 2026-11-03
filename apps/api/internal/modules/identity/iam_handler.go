@@ -275,6 +275,8 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusNotFound, "assignment_not_found")
 		case errors.Is(err, ErrLastAdmin):
 			return fiber.NewError(fiber.StatusConflict, "last_admin")
+		case errors.Is(err, ErrLastOwner):
+			return fiber.NewError(fiber.StatusConflict, "last_owner")
 		default:
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to delete assignment")
 		}

@@ -205,6 +205,11 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	if err != nil {
 		return err
 	}
+	if hasOrgWideOwnerEntry(before) && !replacementKeepsOrgWideOwner(input) {
+		if err := ensureLastOwnerRemainsTx(ctx, tx, org, input.Subject); err != nil {
+			return err
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, input.Subject, org); err != nil {
 		return err
 	}

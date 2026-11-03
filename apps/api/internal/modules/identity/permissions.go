@@ -9,9 +9,12 @@ import (
 const (
 	RoleDeveloper   = authorization.Role("developer")
 	RoleSystemAdmin = RoleDeveloper
-	RoleAdmin       = authorization.Role("admin")
-	RoleSupervisor  = authorization.Role("supervisor")
-	RoleStaff       = authorization.Role("staff")
+	// RoleOwner is Admin plus the ability to grant or revoke the Admin role.
+	// It has no other privilege difference from Admin.
+	RoleOwner      = authorization.Role("owner")
+	RoleAdmin      = authorization.Role("admin")
+	RoleSupervisor = authorization.Role("supervisor")
+	RoleStaff      = authorization.Role("staff")
 
 	// Granular permissions
 	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
@@ -78,7 +81,30 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermIAMAuditRead, Description: "Read the access-change audit log"},
 }
 
-// systemRoleDefs are the four system roles seeded from code. Their grants are
+// adminRolePermissions is the shared grant set behind both Admin and Owner.
+// Owner derives from this list instead of repeating it, so the two roles cannot
+// drift apart.
+var adminRolePermissions = []authorization.Permission{
+	PermInventoryCatalogManage,
+	PermInventoryCatalogRead,
+	PermInventoryBalanceRead,
+	PermInventoryAdjust,
+	PermInventoryWrite,
+	PermMovementsReadAll,
+	PermReceiptsRead,
+	PermReceiptsWrite,
+	PermReceiptsExport,
+	PermReceiptsPaymentsRecord,
+	PermUsersStaffManage,
+	PermReportsRead,
+	PermSettingsBrandingManage,
+	PermIAMRolesRead,
+	PermIAMRolesManage,
+	PermIAMAssignmentsManage,
+	PermIAMAuditRead,
+}
+
+// systemRoleDefs are the five system roles seeded from code. Their grants are
 // the policy this product has always enforced; changing one here changes what
 // every organization receives at the next sync.
 var systemRoleDefs = []authorization.RoleDef{
@@ -109,27 +135,16 @@ var systemRoleDefs = []authorization.RoleDef{
 		},
 	},
 	{
-		Key:    string(RoleAdmin),
+		Key:    string(RoleOwner),
 		System: true,
-		Permissions: []authorization.Permission{
-			PermInventoryCatalogManage,
-			PermInventoryCatalogRead,
-			PermInventoryBalanceRead,
-			PermInventoryAdjust,
-			PermInventoryWrite,
-			PermMovementsReadAll,
-			PermReceiptsRead,
-			PermReceiptsWrite,
-			PermReceiptsExport,
-			PermReceiptsPaymentsRecord,
-			PermUsersStaffManage,
-			PermReportsRead,
-			PermSettingsBrandingManage,
-			PermIAMRolesRead,
-			PermIAMRolesManage,
-			PermIAMAssignmentsManage,
-			PermIAMAuditRead,
-		},
+		// Owner is Admin plus the one permission that distinguishes it:
+		// users.admins.manage, which grants and revokes the Admin role.
+		Permissions: withPermission(adminRolePermissions, PermUsersAdminsManage),
+	},
+	{
+		Key:         string(RoleAdmin),
+		System:      true,
+		Permissions: adminRolePermissions,
 	},
 	{
 		Key:    string(RoleSupervisor),
@@ -153,13 +168,24 @@ var systemRoleDefs = []authorization.RoleDef{
 	},
 }
 
+// withPermission returns a copy of permissions with extra appended once.
+func withPermission(permissions []authorization.Permission, extra authorization.Permission) []authorization.Permission {
+	result := append([]authorization.Permission(nil), permissions...)
+	for _, permission := range result {
+		if permission == extra {
+			return result
+		}
+	}
+	return append(result, extra)
+}
+
 // NewCatalog builds the immutable permission catalog. It is the single source
 // of truth for permissions a role may reference.
 func NewCatalog() (*authorization.Catalog, error) {
 	return authorization.NewCatalog(permissionSpecs...)
 }
 
-// SystemRoles returns a copy of the four system role definitions. Role
+// SystemRoles returns a copy of the five system role definitions. Role
 // definitions are seeded from code into every organization.
 func SystemRoles() []authorization.RoleDef {
 	roles := make([]authorization.RoleDef, len(systemRoleDefs))
@@ -188,7 +214,7 @@ func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) 
 }
 
 // PermissionsForRoles returns the sorted, deduplicated permissions granted by
-// the four system roles. It mirrors the legacy evaluator for the session
+// the five system roles. It mirrors the legacy evaluator for the session
 // response.
 func PermissionsForRoles(roles []authorization.Role) []authorization.Permission {
 	byRole := make(map[string]map[authorization.Permission]struct{}, len(systemRoleDefs))

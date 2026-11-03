@@ -94,6 +94,9 @@ var (
 	ErrAssignmentTargetIsAdmin = errors.New("cannot modify admin or developer role assignment")
 	// ErrLastAdmin refuses a change that would leave no admin or developer.
 	ErrLastAdmin = errors.New("at least one Fryto admin must remain assigned")
+	// ErrLastOwner refuses removing, suspending or demoting the only
+	// organization-wide owner.
+	ErrLastOwner = errors.New("at least one Fryto owner must remain assigned")
 	// ErrRoleNotFound is returned when a role key is not visible in the
 	// caller's organization.
 	ErrRoleNotFound = errors.New("role not found")

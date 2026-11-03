@@ -46,7 +46,7 @@ access control.
   organizations. `00029` forces row-level security on the identity tables with
   the `app.org_id` policy. Ordinary reads are scoped by the connection wrapper
   as well as the explicit `org_id` predicates.
-- `permissions.go` is Fryto's permission catalog plus the four system role
+- `permissions.go` is Fryto's permission catalog plus the five system role
   definitions. `authorization.NewRBAC` is the scoped engine; its Postgres
   `authorization.Store` adapter lives in the identity module and caches role and
   assignment reads only for the lifetime of one request. The legacy `Evaluator`
@@ -128,7 +128,7 @@ Deployment shape, the environment contract and the
 ## Roles
 
 Roles are data per organization. `permissions.go` is the authority for the
-permission catalog and the four system role definitions; this table is a
+permission catalog and the five system role definitions; this table is a
 summary for readers and must match that file. `SyncSystemRoles` upserts the
 definitions into `identity.roles` and `identity.role_permissions` for every
 existing organization; system roles cannot be edited.
@@ -136,9 +136,20 @@ existing organization; system roles cannot be edited.
 | Role | Grants |
 | --- | --- |
 | `developer` | Every defined permission, including `system.manage`, `users.admins.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage` and `iam.audit.read` (may assign `admin` and `developer`) |
+| `owner` | Every permission `admin` holds, plus `users.admins.manage` (may grant and revoke `admin`). No other privilege difference from `admin` |
 | `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, receipts read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read` |
 | `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
 | `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
+
+Ownership is organization-scoped and lives in Fryto, not Orbit Auth. `owner` is
+derived from the admin permission set, so it always holds every admin
+permission; `users.admins.manage` is the one added grant. Developer also holds
+that permission as part of its full set, so `owner` is the only non-developer
+role that can manage admins. The last organization-wide owner cannot be
+removed, suspended, or demoted to another role: the store checks inside the same
+transaction and under the same advisory lock as the write and returns
+`ErrLastOwner`, which the HTTP layer maps to `409 last_owner`. A scoped owner
+grant does not count as an organization owner.
 
 Each route names a required permission where it is registered and checks it
 through `Authorizer.Check` with the request organization. Inventory routes that
@@ -187,9 +198,10 @@ role_not_found`. `POST` and `PATCH` call `authorization.CanGrant` for the final
 role permissions, and `POST /iam/assignments` calls it for the target role and
 scope. Failure is `403 escalation`, so an Admin cannot create or hand out a role
 with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
-assignment is `409 last_admin`. The API writes an assignment id (migration
-`00025`) so one scoped grant can be revoked without touching the others, and it
-keeps `identity.fryto_user_roles` in sync for system roles.
+assignment is `409 last_admin`; removing, suspending or demoting the last
+organization-wide `owner` is `409 last_owner`. The API writes an assignment id
+(migration `00025`) so one scoped grant can be revoked without touching the
+others, and it keeps `identity.fryto_user_roles` in sync for system roles.
 
 ### Access audit
 
@@ -209,7 +221,7 @@ is the opaque `next_cursor` from the previous page; `page`/`page_size` remain
 supported by the shared list contract. `action` matches exactly and `subject`
 matches the actor, the target id or an assignment's `subject`. The table and
 trigger are created by `00026_iam_audit.sql`; the trigger refuses every
-`UPDATE` and `DELETE`, including for the owner role the application uses in
+`UPDATE` and `DELETE`, including for the database owner role the application uses in
 this repository.
 
 The legacy `/admin` routes keep their fixed four-role replacement contract and

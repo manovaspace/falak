@@ -604,8 +604,50 @@ The down step revokes the default privileges, the sequence and table grants and
 the schema usage for the same six schemas, plus `SELECT` on
 `public.goose_db_version` and `USAGE` on `public`, under the same role guard.
 
+## 00031 owner role
+
+`00031_owner_role.sql` adds the `owner` value to the
+`identity.fryto_user_roles` role check and seeds one owner per existing
+organization. Role definitions and permissions stay in code: `permissions.go`
+now defines owner as admin plus `users.admins.manage`, and the normal
+`SyncSystemRoles` step after `migrate up` writes it into
+`identity.roles`/`identity.role_permissions` for every organization.
+
+The backfill is a `SECURITY DEFINER` function,
+`identity.backfill_owner_roles()`, because migrations run under forced
+row-level security and must write across organizations. It is idempotent: an
+existing owner is kept and mirrored into both tables, so re-running it never
+creates a second owner. Its deterministic rule is:
+
+1. the earliest-created user holding `admin` in the organization (the earliest
+   of the legacy assignment time and the scoped assignment time) becomes owner;
+2. otherwise the earliest access subject becomes owner. Fryto does not store the
+   Orbit organization creator, so the first sign-in is the deterministic
+   creator fallback;
+3. otherwise no owner row is created and the organization stays unmanaged.
+
+The function writes both `identity.role_assignments` and the legacy
+`identity.fryto_user_roles` row, with actor `migration`, so the previous binary
+and the legacy evaluator see the same owner. It is revoked from `PUBLIC`; only
+the migration owner can call it. The migration itself calls it once, after the
+check constraint change.
+
+### Named rollback: `owner-role-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file owner-role-before-00031.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`.
+3. Deploy the previous image. It does not know the owner role and ignores the
+   remaining owner rows.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" owner-role-before-00031.dump`.
+
+The down step drops the maintenance function and restores the old role check as
+`NOT VALID`, so a backfilled owner row does not block the rollback. It leaves
+the owner rows in place; remove them before a later rollback that must restore
+the old constraint as valid.
+
 ## Earlier migrations
 
-Revisions 00001 to 00027 are unchanged. New schema changes add a file; they
+Revisions 00001 to 00030 are unchanged. New schema changes add a file; they
 never edit an applied migration. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.

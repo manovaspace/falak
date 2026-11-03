@@ -18,7 +18,7 @@ Orbit Auth becomes usable in Fryto without an operator.
 - `ProvisionOrg(ctx, orgID)` runs in one transaction opened with
   `database.BeginTx` and `tenancy.WithOrg`:
 
-  1. the four system roles and their permissions through
+  1. the five system roles and their permissions through
      `identity.SyncOrganizationRolesTx`;
   2. the default modules from `DEFAULT_MODULES` into
      `entitlements.org_modules` with `ON CONFLICT DO NOTHING`;

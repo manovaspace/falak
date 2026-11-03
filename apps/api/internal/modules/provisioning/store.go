@@ -91,7 +91,7 @@ func (s *Store) Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error) 
 	return provisioned, nil
 }
 
-// ProvisionOrg writes the four system roles, the default entitlements and the
+// ProvisionOrg writes the five system roles, the default entitlements and the
 // provisioning row in one transaction. Every write is INSERT ... ON CONFLICT,
 // so running the same event twice leaves the same state.
 func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {

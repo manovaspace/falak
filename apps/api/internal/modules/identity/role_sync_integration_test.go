@@ -15,7 +15,7 @@ import (
 )
 
 // TestSyncSystemRolesSeedsEveryOrganization proves the Go sync creates the
-// four system roles from code for every organization that already owns an
+// five system roles from code for every organization that already owns an
 // identity row, and that running it again changes nothing.
 func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 	db := testutil.OpenPostgres(t)

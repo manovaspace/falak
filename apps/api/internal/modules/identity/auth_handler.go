@@ -402,6 +402,8 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
 		case errors.Is(err, ErrLastAdmin):
 			return fiber.NewError(409, "at least one Fryto admin must remain assigned")
+		case errors.Is(err, ErrLastOwner):
+			return fiber.NewError(fiber.StatusConflict, "last_owner")
 		default:
 			return fiber.NewError(500, "unable to update role assignment")
 		}
