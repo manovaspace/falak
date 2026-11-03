@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/manovaspace/fryto-ops/compare/v0.6.0...v0.7.0) (2026-11-03)
+
+
+### Features
+
+* **identity:** add the owner role and the last-owner guard ([#83](https://github.com/manovaspace/fryto-ops/issues/83)) ([c6474f1](https://github.com/manovaspace/fryto-ops/commit/c6474f1cd33f6ec7c9499ef33dd68f4de04f3d6c))
+
+
+### Code Refactoring
+
+* **web:** use the kit WorkspaceSwitcher for organization switching ([#81](https://github.com/manovaspace/fryto-ops/issues/81)) ([5ba6c5b](https://github.com/manovaspace/fryto-ops/commit/5ba6c5b15f901dccf14b4bc4c425eeaf0d765112))
+
 ## [0.6.0](https://github.com/manovaspace/fryto-ops/compare/v0.5.0...v0.6.0) (2026-11-03)
 
 
