@@ -20,7 +20,7 @@ import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import ModuleUnavailable from "../../components/ModuleUnavailable";
 import NotAllowed from "../../components/NotAllowed";
-import { OrgPicker } from "../../components/org-switcher";
+import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
 import {
   AdjustWizard,

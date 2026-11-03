@@ -6,7 +6,7 @@ import type { AccessBlock } from "../lib/access-block";
 import { useI18n } from "../lib/i18n";
 import type { Org } from "../lib/orgs";
 import { moduleLabelKey } from "./ModuleUnavailable";
-import { OrgSwitchList } from "./org-switcher";
+import { OrgSwitchList } from "./org-switch-list";
 
 type AccessBlockedProps = {
   block: AccessBlock;

@@ -15,7 +15,7 @@ const allowedMainFiles = new Set([
   "components/access-blocked.tsx", // full-page organization/module rejection
   "components/AppShell.tsx", // the shell's own content landmark
   "components/LoginPage.tsx", // replaces the shell
-  "components/org-switcher.tsx", // full-screen organization picker
+  "components/org-picker.tsx", // full-screen organization picker
   "components/PendingAccess.tsx", // replaces the shell
   "components/loading/BootScreen.tsx", // replaces the shell
   "components/loading/ServerUnavailable.tsx", // replaces the shell

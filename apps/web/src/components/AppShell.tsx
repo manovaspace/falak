@@ -33,8 +33,8 @@ import MenuSheet, {
   type MenuTarget,
 } from "./MenuSheet";
 import OperationsSheet from "./OperationsSheet";
-import OrgSwitcher from "./org-switcher";
 import TenantLogo from "./TenantLogo";
+import WorkspaceSwitcher from "./workspace-switcher";
 
 export type Page =
   | "home"
@@ -405,7 +405,7 @@ export default function AppShell({
           }
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <OrgSwitcher
+              <WorkspaceSwitcher
                 org={org}
                 orgs={orgs}
                 activeOrgId={org?.id ?? null}
