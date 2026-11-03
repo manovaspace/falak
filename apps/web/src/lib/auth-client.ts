@@ -411,30 +411,24 @@ export function loadOrgs(): Promise<void> {
   return run;
 }
 
-/** Switches the active organization through the same-origin route handler. */
+/**
+ * Switches the active organization through the API proxy. The Go API reads
+ * and rotates the HttpOnly refresh cookie; this only sends the organization
+ * id and adopts the returned access token.
+ */
 export async function switchOrg(orgId: string): Promise<boolean> {
   const attempt = generation;
   let response: Response;
   try {
-    response = await timedFetch(
-      `${API_BASE}/session/org`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ org_id: orgId }),
-      },
-      REQUEST_TIMEOUT_MS,
-    );
+    response = await authenticatedRequest("/session/org", {
+      method: "POST",
+      body: JSON.stringify({ org_id: orgId }),
+    });
   } catch {
     return false;
   }
   if (attempt !== generation) return false;
-  if (!response.ok) {
-    const block = await accessBlockFromResponse(response);
-    if (block) reportAccessBlock(block);
-    return false;
-  }
+  if (!response.ok) return false;
 
   let token: string;
   try {

@@ -45,6 +45,7 @@ import {
   withOperationParam,
 } from "../../lib/operations";
 import { OperationsContext } from "../../lib/operations-context";
+import { completeOrgSwitch } from "../../lib/org-switch";
 import { orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
 import {
@@ -171,14 +172,13 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const handleSwitchOrg = useCallback(
     async (orgId: string): Promise<boolean> => {
       setSwitchFailed(false);
-      const ok = await switchOrg(orgId);
-      if (!ok) {
-        setSwitchFailed(true);
-        return false;
-      }
-      queryClient.clear();
-      router.replace("/");
-      return true;
+      const ok = await completeOrgSwitch(orgId, {
+        switchOrg,
+        clearCache: () => queryClient.clear(),
+        goHome: () => router.replace("/"),
+      });
+      if (!ok) setSwitchFailed(true);
+      return ok;
     },
     [router],
   );

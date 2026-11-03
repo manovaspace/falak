@@ -13,6 +13,7 @@ import {
   retry,
   signIn,
   signOut,
+  switchOrg,
 } from "./auth-client";
 
 type Call = { url: string; init?: RequestInit };
@@ -303,6 +304,45 @@ describe("organization session", () => {
       calls.some((url) => url.endsWith("/session/org")),
       true,
     );
+  });
+
+  it("stores the new access token after a switch", async () => {
+    let probeAuth: string | null = null;
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/session/org"))
+        return json({ access_token: "tok-org" });
+      if (url.endsWith("/probe")) {
+        probeAuth = new Headers(init?.headers).get("Authorization");
+        return json({ ok: true });
+      }
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    assert.equal(await switchOrg("org-b"), true);
+
+    await authenticatedRequest("/probe");
+    assert.equal(probeAuth, "Bearer tok-org");
+  });
+
+  it("keeps the current token when the switch is rejected", async () => {
+    let probeAuth: string | null = null;
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/session/org")) return json({ error: "nope" }, 404);
+      if (url.endsWith("/probe")) {
+        probeAuth = new Headers(init?.headers).get("Authorization");
+        return json({ ok: true });
+      }
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    assert.equal(await switchOrg("org-b"), false);
+
+    await authenticatedRequest("/probe");
+    assert.equal(probeAuth, "Bearer tok");
   });
 
   it("keeps the picker pending for several organizations with no active one", async () => {
