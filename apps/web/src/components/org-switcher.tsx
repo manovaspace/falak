@@ -58,11 +58,6 @@ export function OrgSwitchList({
             >
               <span className="min-w-0">
                 <span className="block truncate font-medium">{org.name}</span>
-                {org.name !== org.id && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {org.id}
-                  </span>
-                )}
               </span>
               {pending ? (
                 <Spinner className="size-5 shrink-0" />

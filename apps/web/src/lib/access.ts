@@ -18,6 +18,7 @@ export const ACCESS_PERMISSIONS = [
   "receipts.read",
   "iam.roles.read",
   "iam.audit.read",
+  "settings.branding.manage",
 ] as const satisfies readonly SessionPermission[];
 
 export type Permission = (typeof ACCESS_PERMISSIONS)[number];
@@ -43,6 +44,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/team", permission: "users.staff.manage" },
   { path: "/people", permission: "users.staff.manage" },
   { path: "/reports", permission: "reports.read" },
+  { path: "/settings/brand", permission: "settings.branding.manage" },
   { path: "/settings", permission: null },
   { path: "/settings/roles", permission: "iam.roles.read" },
   { path: "/settings/users", permission: "users.staff.manage" },
@@ -131,7 +133,8 @@ export type NavItemKey =
   | "catalog"
   | "team"
   | "people"
-  | "settings";
+  | "settings"
+  | "brand";
 
 export type NavLabelKey =
   | "home"
@@ -143,7 +146,8 @@ export type NavLabelKey =
   | "catalog"
   | "team"
   | "peopleTitle"
-  | "settings";
+  | "settings"
+  | "brand";
 
 export type NavSection = "primary" | "operations" | "management";
 
@@ -222,6 +226,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   navItem("team", "users", "team", "management", "/team"),
   navItem("people", "users", "peopleTitle", "management", "/people"),
   navItem("settings", "settings", "settings", "management", "/settings"),
+  navItem("brand", "swatch", "brand", "management", "/settings/brand"),
 ] as const;
 
 /**

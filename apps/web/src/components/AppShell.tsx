@@ -7,7 +7,10 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { type NavItem, type NavItemKey, navItemsFor } from "../lib/access";
-import { usePermissions } from "../lib/auth";
+import { usePermissions, useSessionBranding } from "../lib/auth";
+import { tenantDisplayName } from "../lib/branding/document";
+import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
+import { useBrandingImages } from "../lib/data/branding";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";
@@ -22,7 +25,6 @@ import {
 } from "../lib/store";
 import { useOnline } from "../lib/use-online";
 import AlertsSheet from "./AlertsSheet";
-import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import MainNav, { type MainTab } from "./MainNav";
 import MenuSheet, {
@@ -32,6 +34,7 @@ import MenuSheet, {
 } from "./MenuSheet";
 import OperationsSheet from "./OperationsSheet";
 import OrgSwitcher from "./org-switcher";
+import TenantLogo from "./TenantLogo";
 
 export type Page =
   | "home"
@@ -43,7 +46,8 @@ export type Page =
   | "catalog"
   | "team"
   | "reports"
-  | "people";
+  | "people"
+  | "brand";
 
 export type AppShellProps = {
   page?: Page;
@@ -76,6 +80,7 @@ function getPageFromPath(pathname: string | null): Page | null {
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/team")) return "team";
   if (pathname.startsWith("/people")) return "people";
+  if (pathname.startsWith("/settings/brand")) return "brand";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/profile")) return "profile";
   return null;
@@ -91,6 +96,7 @@ const pageForNav: Partial<Record<NavItemKey, Page>> = {
   team: "team",
   people: "people",
   settings: "settings",
+  brand: "brand",
 };
 
 function navPage(item: NavItem): Page | null {
@@ -116,6 +122,10 @@ export default function AppShell({
   const pathname = usePathname();
   const { locale, setLocale, t } = useI18n();
   const permissions = usePermissions();
+  const branding = useSessionBranding();
+  const brandingImages = useBrandingImages(branding, org?.id ?? null);
+  const tenantName = tenantDisplayName(branding, t("appName"));
+  useTenantDocumentIdentity(tenantName, t("appTagline"), brandingImages.icon);
   const online = useOnline();
   const [operationsOpen, setOperationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -173,11 +183,13 @@ export default function AppShell({
                     ? t("team")
                     : activePage === "settings"
                       ? t("settings")
-                      : activePage === "profile"
-                        ? t("profile")
-                        : activePage === "people"
-                          ? t("peopleTitle")
-                          : t("appName"));
+                      : activePage === "brand"
+                        ? t("brand")
+                        : activePage === "profile"
+                          ? t("profile")
+                          : activePage === "people"
+                            ? t("peopleTitle")
+                            : t("appName"));
 
   const navButtonClass = (active: boolean) =>
     [
@@ -199,7 +211,7 @@ export default function AppShell({
     if (setPage) {
       setPage(target);
     } else {
-      router.push(`/${target}`);
+      router.push(target === "brand" ? "/settings/brand" : `/${target}`);
     }
   };
 
@@ -214,10 +226,14 @@ export default function AppShell({
         className="md:hidden lg:flex"
         brand={
           <div className="flex items-center gap-3 px-1 py-1">
-            <BrandMark className="size-9" />
+            <TenantLogo
+              logoUrl={brandingImages.logo}
+              displayName={branding?.display_name}
+              className="size-9 shrink-0"
+            />
             <div className="min-w-0">
               <span className="font-bold text-base tracking-tight text-sidebar-foreground block truncate">
-                {t("appName")}
+                {tenantName}
               </span>
               <span className="text-[11px] text-muted-foreground block truncate">
                 {t("appTagline")}
@@ -379,8 +395,14 @@ export default function AppShell({
         <ShellHeader
           variant="default"
           title={pageTitle}
-          label={t("appName")}
-          brandMark={<BrandMark className="size-8 lg:hidden" />}
+          label={tenantName}
+          brandMark={
+            <TenantLogo
+              logoUrl={brandingImages.logo}
+              displayName={branding?.display_name}
+              className="size-8 lg:hidden"
+            />
+          }
           headerActions={
             <div className="flex items-center gap-1.5 sm:gap-2">
               <OrgSwitcher

@@ -1,10 +1,12 @@
 import type { AuthenticatedRequest } from "@fryto/ops-core";
+import type { Branding } from "@fryto/ops-core/api/generated";
 import {
   type AccessBlock,
   accessBlockFromResponse,
   clearAccessBlock,
   reportAccessBlock,
 } from "./access-block";
+import { normalizeBrandColor } from "./branding/palette";
 import { type ModuleName, modulesFromSession } from "./modules";
 import {
   getOrgDirectory,
@@ -34,6 +36,8 @@ export type Session = {
   orgs: Org[];
   /** True once the organization list has been asked for. */
   orgsLoaded: boolean;
+  /** Active organization branding; null or missing means the platform defaults. */
+  branding?: Branding | null;
 };
 
 /** Why the boot refresh could not finish. `timeout` gets the boot-time-out copy. */
@@ -194,6 +198,7 @@ async function readSession(token: string): Promise<Session> {
     org?: unknown;
     org_id?: string;
     org_name?: string;
+    branding?: unknown;
   };
   if (!body.subject)
     throw new AuthError("unavailable", "session has no subject");
@@ -208,7 +213,57 @@ async function readSession(token: string): Promise<Session> {
     org: parseSessionOrg(body),
     orgs: [],
     orgsLoaded: false,
+    branding: parseSessionBranding(body.branding),
   };
+}
+
+function stringOrNull(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/**
+ * Read the session's branding defensively. Colours must be strict #RRGGBB so
+ * an unexpected session payload can never reach the theme stylesheet.
+ */
+export function parseSessionBranding(value: unknown): Branding | null {
+  if (typeof value !== "object" || value === null) return null;
+  const source = value as Record<string, unknown>;
+  const displayName = stringOrNull(source.display_name);
+  const primary = normalizeBrandColor(source.primary);
+  const accent = normalizeBrandColor(source.accent);
+  const primaryForeground = normalizeBrandColor(source.primary_foreground);
+  const logoUrl = stringOrNull(source.logo_url);
+  const iconUrl = stringOrNull(source.icon_url);
+
+  if (
+    displayName === null &&
+    primary === null &&
+    accent === null &&
+    logoUrl === null &&
+    iconUrl === null
+  ) {
+    return null;
+  }
+
+  return {
+    display_name: displayName,
+    primary,
+    accent,
+    primary_foreground: primaryForeground,
+    logo_url: logoUrl,
+    icon_url: iconUrl,
+  };
+}
+
+/** Keep the in-memory session in step after a branding save or asset upload. */
+export function setSessionBranding(branding: Branding | null): void {
+  if (state.status !== "authenticated") return;
+  setState({
+    status: "authenticated",
+    session: { ...state.session, branding },
+  });
 }
 
 function parseSessionOrg(body: {

@@ -75,6 +75,26 @@ describe("MenuSheet navigation items", () => {
     );
   });
 
+  it("adds the brand entry only with settings.branding.manage", () => {
+    const withoutBranding = getMenuEntries(adminPermissions).map(
+      (entry) => entry.target,
+    );
+    assert.equal(withoutBranding.includes("brand"), false);
+
+    const withBranding = getMenuEntries(
+      new Set([...adminPermissions, "settings.branding.manage"]),
+    ).map((entry) => entry.target);
+    assert.deepEqual(withBranding, [
+      "profile",
+      "reports",
+      "catalog",
+      "team",
+      "people",
+      "settings",
+      "brand",
+    ]);
+  });
+
   it("includes reports, catalog, and team for developer users", () => {
     const devEntries = getMenuEntries(developerPermissions);
     assert.deepEqual(

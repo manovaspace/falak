@@ -37,6 +37,9 @@ import {
   usePermissions,
 } from "../../lib/auth";
 import { retry, signOut, switchOrg } from "../../lib/auth-client";
+import { clearBrandingImages } from "../../lib/branding/images";
+import { clearCachedBranding } from "../../lib/branding/theme";
+import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
 import {
@@ -71,6 +74,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const [switchFailed, setSwitchFailed] = useState(false);
 
   const session = authStatus === "authenticated" ? auth.session : null;
+  useTenantBrandingTheme(
+    session?.branding ?? null,
+    session?.org?.id ?? null,
+    session !== null,
+  );
   const sessionOrg = session?.org ?? null;
   const sessionOrgs = session?.orgs ?? [];
   const orgs = sessionOrgs.length > 0 ? sessionOrgs : directory.orgs;
@@ -136,6 +144,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const handleLogout = useCallback(() => {
     void signOut();
     queryClient.clear();
+    clearBrandingImages();
+    clearCachedBranding();
     router.replace("/login");
   }, [router]);
 
@@ -174,7 +184,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       setSwitchFailed(false);
       const ok = await completeOrgSwitch(orgId, {
         switchOrg,
-        clearCache: () => queryClient.clear(),
+        clearCache: () => {
+          queryClient.clear();
+          clearBrandingImages();
+        },
         goHome: () => router.replace("/"),
       });
       if (!ok) setSwitchFailed(true);

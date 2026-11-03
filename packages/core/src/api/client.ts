@@ -1,6 +1,7 @@
 import type { Movement } from "../domain/types";
 import type {
   DashboardSummary as ApiDashboardSummary,
+  Branding,
   Category,
   CategoryInput,
   CreateReceiptData,
@@ -53,8 +54,11 @@ import {
   createLocation,
   createMovementBatch,
   createReceipt,
+  deleteBrandingIcon,
+  deleteBrandingLogo,
   deleteIamAssignment,
   deleteIamRole,
+  getBranding,
   getDashboardSummary,
   getMovementSummary,
   getReceipt,
@@ -78,10 +82,13 @@ import {
   setItemLocationThresholds,
   setLocationActive,
   updateAccountDisplayName,
+  updateBranding,
   updateCategory,
   updateIamRole,
   updateItem,
   updateLocation,
+  uploadBrandingIcon,
+  uploadBrandingLogo,
   voidReceiptPayment,
 } from "./generated";
 import { createClient as createFetchClient } from "./generated/client";
@@ -357,6 +364,42 @@ export class OpsApiClient {
   /** One receipt with its payment ledger; list rows omit the ledger. */
   getReceipt(id: string): Promise<Receipt> {
     return this.read(getReceipt({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** The active organization's branding metadata. Any member may read it. */
+  getBranding(): Promise<Branding> {
+    return this.read(getBranding({ client: this.sdkClient }));
+  }
+
+  /** Replace the display name and palette. Needs `settings.branding.manage`. */
+  updateBranding(input: {
+    display_name?: string | null;
+    primary: string;
+    accent?: string | null;
+  }): Promise<Branding> {
+    return this.read(updateBranding({ client: this.sdkClient, body: input }));
+  }
+
+  /** Store a PNG, WebP or SVG logo (maximum 512 KiB). */
+  uploadBrandingLogo(file: Blob | File): Promise<Branding> {
+    return this.read(
+      uploadBrandingLogo({ client: this.sdkClient, body: { file } }),
+    );
+  }
+
+  /** Store a square PNG or WebP icon, or an SVG icon (maximum 128 KiB). */
+  uploadBrandingIcon(file: Blob | File): Promise<Branding> {
+    return this.read(
+      uploadBrandingIcon({ client: this.sdkClient, body: { file } }),
+    );
+  }
+
+  deleteBrandingLogo(): Promise<Branding> {
+    return this.read(deleteBrandingLogo({ client: this.sdkClient }));
+  }
+
+  deleteBrandingIcon(): Promise<Branding> {
+    return this.read(deleteBrandingIcon({ client: this.sdkClient }));
   }
 
   /** Accounts known to Fryto, including signed-in accounts awaiting a role. Admin only. */

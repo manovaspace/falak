@@ -40,6 +40,12 @@ export function usePermissions(): ReadonlySet<string> {
   return useMemo(() => new Set(session?.permissions ?? []), [session]);
 }
 
+/** Active organization branding; null until the session names one. */
+export function useSessionBranding() {
+  const { session } = useAuthState();
+  return session?.branding ?? null;
+}
+
 /**
  * Module or organization rejection reported by an API call. Null means no
  * block; the shell decides how to recover.

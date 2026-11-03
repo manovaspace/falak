@@ -27,6 +27,7 @@ const adminPermissions = new Set([
   "receipts.payments.record",
   "users.staff.manage",
   "reports.read",
+  "settings.branding.manage",
 ]);
 
 describe("MainNav item ordering", () => {
@@ -42,6 +43,7 @@ describe("MainNav item ordering", () => {
       "team",
       "people",
       "settings",
+      "brand",
     ];
     assert.deepEqual(
       NAV_ITEMS.map((item) => item.key),
@@ -63,6 +65,7 @@ describe("MainNav item ordering", () => {
     assert.equal(iconMap.team, "users");
     assert.equal(iconMap.people, "users");
     assert.equal(iconMap.settings, "settings");
+    assert.equal(iconMap.brand, "swatch");
   });
 
   it("derives the mobile bar from permissions, not a role string", () => {

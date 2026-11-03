@@ -16,6 +16,11 @@ const vazirmatn = Vazirmatn({
 // and let the client provider keep it in sync afterwards.
 const localeBootstrap = `(function(){try{var l=localStorage.getItem("fryto-locale");if(l==="en"||l==="fa"){document.documentElement.lang=l;document.documentElement.dir=l==="fa"?"rtl":"ltr"}}catch(e){}})()`;
 
+// The cached tenant palette is a per-viewer convenience for the first paint.
+// The script only accepts the exact declaration shape the theme writer emits,
+// so a stale localStorage value cannot become arbitrary CSS.
+const brandingBootstrap = String.raw`(function(){try{var o=localStorage.getItem("fryto-branding:last");if(!o)return;var r=localStorage.getItem("fryto-branding:"+o);if(!r)return;var c=JSON.parse(r).css;var ok=/^:root:root\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}\n\.dark\.dark\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}$/;if(typeof c!=="string"||!ok.test(c))return;var s=document.getElementById("fryto-tenant-branding");if(!s){s=document.createElement("style");s.id="fryto-tenant-branding";document.head.appendChild(s)}s.textContent=c}catch(e){}})()`;
+
 export const metadata: Metadata = {
   title: "فرایـتو · انبار، ساده و دقیق | Fryto Ops",
   description: "Fryto Operations & Inventory Management System",
@@ -43,9 +48,11 @@ export default function RootLayout({
       className={vazirmatn.variable}
     >
       <head>
-        {/* Static string, no user input: applies the stored locale before paint. */}
+        {/* Static strings, no user input: locale and cached tenant palette before paint. */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the locale bootstrap is a constant script, not interpolated content. */}
         <script dangerouslySetInnerHTML={{ __html: localeBootstrap }} />
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the branding bootstrap validates its cached CSS before applying it. */}
+        <script dangerouslySetInnerHTML={{ __html: brandingBootstrap }} />
       </head>
       <body className={vazirmatn.className}>
         <TokenProvider initialTokens={tokens} overridePath="/theme.json">

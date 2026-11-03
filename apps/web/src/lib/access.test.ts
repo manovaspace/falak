@@ -33,6 +33,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "iam.roles.manage",
     "iam.assignments.manage",
     "iam.audit.read",
+    "settings.branding.manage",
   ],
   admin: [
     "inventory.catalog.manage",
@@ -51,6 +52,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "iam.roles.manage",
     "iam.assignments.manage",
     "iam.audit.read",
+    "settings.branding.manage",
   ],
   supervisor: [
     "inventory.catalog.read",
@@ -88,6 +90,10 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/settings/roles", allowed: [true, true, false, false] },
   { path: "/settings/users", allowed: [true, true, false, false] },
   { path: "/settings/activity", allowed: [true, true, false, false] },
+  {
+    path: "/settings/brand",
+    allowed: [true, true, false, false],
+  },
   { path: "/activity", allowed: [true, true, true, true] },
   // Route rule is null by decision: the receipts page keeps its own
   // `receipts.read` gate and copy. Navigation hides the tab instead.
@@ -157,6 +163,7 @@ describe("access manifest prefix matching", () => {
       "/team",
       "/people",
       "/reports",
+      "/settings/brand",
       "/settings",
       "/settings/roles",
       "/settings/users",
@@ -183,6 +190,7 @@ describe("access manifest navigation", () => {
         "team",
         "people",
         "settings",
+        "brand",
       ],
     );
   });
@@ -253,8 +261,26 @@ describe("access manifest navigation", () => {
         "team",
         "people",
         "settings",
+        "brand",
       ],
     );
+  });
+
+  it("gates the brand screen and its nav entry on settings.branding.manage", () => {
+    for (const role of ["staff", "supervisor"] as const) {
+      assert.equal(canAccess("/settings/brand", permissionsFor(role)), false);
+      assert.equal(
+        navItemsFor(permissionsFor(role)).some((item) => item.key === "brand"),
+        false,
+      );
+    }
+    for (const role of ["developer", "admin"] as const) {
+      assert.equal(canAccess("/settings/brand", permissionsFor(role)), true);
+      assert.equal(
+        navItemsFor(permissionsFor(role)).some((item) => item.key === "brand"),
+        true,
+      );
+    }
   });
 
   it("keeps management entries out of the mobile bar", () => {
@@ -292,7 +318,14 @@ describe("module-gated navigation", () => {
 
   it("keeps module-free destinations in every organization", () => {
     const keys = navItemsFor(admin, new Set()).map((item) => item.key);
-    assert.deepEqual(keys, ["home", "reports", "team", "people", "settings"]);
+    assert.deepEqual(keys, [
+      "home",
+      "reports",
+      "team",
+      "people",
+      "settings",
+      "brand",
+    ]);
   });
 });
 

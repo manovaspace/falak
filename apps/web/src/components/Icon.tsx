@@ -15,6 +15,7 @@ import {
   MagnifyingGlassIcon,
   MenuIcon,
   PlusIcon,
+  SwatchIcon,
   TrashIcon,
   UserIcon,
   UsersIcon,
@@ -53,7 +54,8 @@ export type IconName =
   | "camera"
   | "sort"
   | "filter"
-  | "logout";
+  | "logout"
+  | "swatch";
 
 // Names with an @manovaspace/ui icon render the shared Lucide glyph.
 const shared: Partial<
@@ -79,6 +81,7 @@ const shared: Partial<
   users: UsersIcon,
   filter: FunnelIcon,
   logout: ArrowRightOnRectangleIcon,
+  swatch: SwatchIcon,
 };
 
 // Names still missing from @manovaspace/ui. Move each to the library, then delete it here.
