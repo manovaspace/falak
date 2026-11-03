@@ -22,12 +22,16 @@ CREATE TABLE IF NOT EXISTS identity.iam_audit (
 -- Newest-first listing for one organization, with the id as the keyset
 -- tie-breaker. The action, actor and target indexes serve the filters without
 -- scanning an organization's whole history.
+-- squawk-ignore require-concurrent-index-creation -- index on the table this migration creates (empty)
 CREATE INDEX IF NOT EXISTS iam_audit_org_created_idx
   ON identity.iam_audit (org_id, created_at DESC, id DESC);
+-- squawk-ignore require-concurrent-index-creation -- index on the table this migration creates (empty)
 CREATE INDEX IF NOT EXISTS iam_audit_org_action_created_idx
   ON identity.iam_audit (org_id, action, created_at DESC, id DESC);
+-- squawk-ignore require-concurrent-index-creation -- index on the table this migration creates (empty)
 CREATE INDEX IF NOT EXISTS iam_audit_org_actor_created_idx
   ON identity.iam_audit (org_id, actor_subject, created_at DESC);
+-- squawk-ignore require-concurrent-index-creation -- index on the table this migration creates (empty)
 CREATE INDEX IF NOT EXISTS iam_audit_org_target_created_idx
   ON identity.iam_audit (org_id, target_id, created_at DESC);
 
