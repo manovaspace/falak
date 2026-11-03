@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/manovaspace/fryto-ops/compare/v0.7.0...v0.8.0) (2026-11-03)
+
+
+### Features
+
+* **api:** default tenancy fallback to off now that W01 ships ([#84](https://github.com/manovaspace/fryto-ops/issues/84)) ([75a51d6](https://github.com/manovaspace/fryto-ops/commit/75a51d60e5abf5b07ba3e4334dc791b7aeeaf872))
+
 ## [0.7.0](https://github.com/manovaspace/fryto-ops/compare/v0.6.0...v0.7.0) (2026-11-03)
 
 
