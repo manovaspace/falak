@@ -187,6 +187,45 @@ paths:
                 required: [display_name]
                 properties:
                   display_name: { type: string }
+  /api/v1/orgs:
+    get:
+      operationId: authOrgList
+      summary: List the organizations the signed-in Orbit account belongs to
+      description: Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Fryto role, so an account can list organizations before selecting one.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Orbit Auth organization list, forwarded unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationList" }
+        "401": { $ref: "#/components/responses/ApiError", description: Access token is missing or invalid }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+  /api/v1/session/org:
+    post:
+      operationId: authSessionOrg
+      summary: Switch the active organization for the current session
+      description: Reads the refresh token from the HttpOnly fryto_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [org_id]
+              properties:
+                org_id: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: New access token; the rotated refresh token remains in the HttpOnly cookie.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessToken" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid organization id }
+        "401": { $ref: "#/components/responses/ApiError", description: Session or access token is missing, invalid or expired }
+        "404": { $ref: "#/components/responses/ApiError", description: Organization not found or not accessible }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/categories:
     get:
       operationId: listCategories
@@ -1670,6 +1709,10 @@ components:
       properties:
         access_token: { type: string }
         expires_at: { type: string, format: date-time }
+    OrganizationList:
+      type: object
+      description: Orbit Auth organization list, forwarded unchanged.
+      additionalProperties: true
     ActiveInput:
       type: object
       required: [active]

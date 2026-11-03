@@ -147,6 +147,26 @@ func (a Authenticator) Middleware(permission authorization.Permission) fiber.Han
 	return a.MiddlewareAny(permission)
 }
 
+// MiddlewareVerified checks only that the request carries a valid Orbit access
+// token. Organization listing and selection use it because a signed-in account
+// may have no active organization claim yet and must still reach Orbit Auth. It
+// deliberately runs no tenancy, provisioning, role or entitlement gate.
+func (a Authenticator) MiddlewareVerified() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		value := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
+		if !strings.HasPrefix(value, "Bearer ") {
+			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+		}
+		claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
+		if err != nil {
+			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
+		}
+		c.SetContext(middleware.WithSubject(c.Context(), claims.Subject))
+		orbit.AnnotateSpan(c.Context())
+		return c.Next()
+	}
+}
+
 func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fiber.Handler {
 	return a.middleware(nil, permissions...)
 }
