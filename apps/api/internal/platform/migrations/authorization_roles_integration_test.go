@@ -80,6 +80,9 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 
 	want := []assignment{
 		{subject: "copy-admin", role: "admin"},
+		// 00031 backfills one owner per organization on re-apply; the earliest
+		// admin (copy-admin) becomes owner beside its admin grant.
+		{subject: "copy-admin", role: "owner"},
 		{subject: "copy-admin", role: "staff"},
 		{subject: "copy-supervisor", role: "supervisor"},
 	}

@@ -54,6 +54,54 @@ func TestSystemRolesMatchLegacyEvaluator(t *testing.T) {
 	}
 }
 
+// TestOwnerRoleIsAdminSuperset pins the owner model: owner holds every admin
+// permission plus users.admins.manage, and nothing else.
+func TestOwnerRoleIsAdminSuperset(t *testing.T) {
+	roles := SystemRoles()
+	var admin, owner *authorization.RoleDef
+	for i := range roles {
+		switch roles[i].Key {
+		case string(RoleAdmin):
+			admin = &roles[i]
+		case string(RoleOwner):
+			owner = &roles[i]
+		}
+	}
+	if admin == nil || owner == nil {
+		t.Fatalf("system roles = %+v, want admin and owner", roles)
+	}
+	if !owner.System {
+		t.Fatal("owner must be a system role")
+	}
+	adminPermissions := make(map[authorization.Permission]struct{}, len(admin.Permissions))
+	for _, permission := range admin.Permissions {
+		adminPermissions[permission] = struct{}{}
+	}
+	ownerPermissions := make(map[authorization.Permission]struct{}, len(owner.Permissions))
+	for _, permission := range owner.Permissions {
+		ownerPermissions[permission] = struct{}{}
+	}
+	for permission := range adminPermissions {
+		if _, ok := ownerPermissions[permission]; !ok {
+			t.Errorf("owner is missing admin permission %s", permission)
+		}
+	}
+	if _, ok := ownerPermissions[PermUsersAdminsManage]; !ok {
+		t.Errorf("owner is missing %s", PermUsersAdminsManage)
+	}
+	if _, ok := adminPermissions[PermUsersAdminsManage]; ok {
+		t.Errorf("admin must not hold %s", PermUsersAdminsManage)
+	}
+	for permission := range ownerPermissions {
+		if _, ok := adminPermissions[permission]; ok {
+			continue
+		}
+		if permission != PermUsersAdminsManage {
+			t.Errorf("owner has unexpected permission %s", permission)
+		}
+	}
+}
+
 // TestPermissionsForRolesMatchesEvaluator keeps the session response aligned
 // with the same role definitions.
 func TestPermissionsForRolesMatchesEvaluator(t *testing.T) {
@@ -61,7 +109,7 @@ func TestPermissionsForRolesMatchesEvaluator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roles := []authorization.Role{RoleStaff, RoleSupervisor, RoleAdmin, RoleDeveloper}
+	roles := []authorization.Role{RoleStaff, RoleSupervisor, RoleAdmin, RoleOwner, RoleDeveloper}
 	want := evaluator.Permissions(roles) //nolint:staticcheck // v1 is the reference implementation.
 	got := PermissionsForRoles(roles)
 	if len(got) != len(want) {

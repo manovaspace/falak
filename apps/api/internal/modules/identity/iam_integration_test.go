@@ -226,7 +226,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	}
 
 	escalated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
-		Key: "owner", Name: "Owner", Permissions: []string{string(PermUsersAdminsManage)},
+		Key: "escalated-custom", Name: "Escalated custom", Permissions: []string{string(PermUsersAdminsManage)},
 	})
 	iamError(t, escalated, http.StatusForbidden, "escalation")
 

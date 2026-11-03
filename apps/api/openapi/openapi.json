@@ -2421,7 +2421,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "At least one Fryto admin must remain"
+            "description": "At least one Fryto admin must remain; the last owner cannot be demoted"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -3375,7 +3375,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The last org-wide admin or developer cannot be removed"
+            "description": "The last org-wide owner or admin/developer cannot be removed"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

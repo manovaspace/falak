@@ -267,9 +267,10 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 	return entry, nil
 }
 
-// DeleteRoleAssignmentEntry revokes one grant. Removing the last org-wide
-// admin or developer grant returns ErrLastAdmin inside the same transaction, so
-// a refused revoke writes no audit row.
+// DeleteRoleAssignmentEntry revokes one grant. Removing the last org-wide owner
+// grant returns ErrLastOwner and removing the last org-wide admin or developer
+// grant returns ErrLastAdmin, both inside the same transaction, so a refused
+// revoke writes no audit row.
 func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
@@ -288,6 +289,11 @@ func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id 
 		return ErrAssignmentNotFound
 	case err != nil:
 		return err
+	}
+	if isOrgWideOwnerGrant(assignment.RoleKey, assignment.ScopeType, assignment.ScopeID) {
+		if err := ensureLastOwnerRemainsTx(ctx, tx, org, assignment.Subject); err != nil {
+			return err
+		}
 	}
 	if isOrgWideAdminGrant(assignment.RoleKey, assignment.ScopeType, assignment.ScopeID) {
 		others, err := queries.CountOtherOrgWideAdmins(ctx, sqlcgen.CountOtherOrgWideAdminsParams{OrgID: org, ID: id})

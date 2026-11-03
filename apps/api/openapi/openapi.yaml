@@ -1064,7 +1064,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
-        "409": { $ref: "#/components/responses/ApiError", description: At least one Fryto admin must remain }
+        "409": { $ref: "#/components/responses/ApiError", description: At least one Fryto admin must remain; the last owner cannot be demoted }
   /api/v1/iam/permissions:
     get:
       operationId: listIamPermissions
@@ -1188,7 +1188,7 @@ paths:
         "204": { description: Assignment revoked. }
         "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
         "404": { $ref: "#/components/responses/ApiError", description: Assignment not found in this organization }
-        "409": { $ref: "#/components/responses/ApiError", description: The last org-wide admin or developer cannot be removed }
+        "409": { $ref: "#/components/responses/ApiError", description: The last org-wide owner or admin/developer cannot be removed }
   /api/v1/iam/audit:
     get:
       operationId: listIamAudit

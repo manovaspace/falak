@@ -22,9 +22,17 @@ type AssignmentRemoval struct {
 
 // RemoveSubjectAssignmentsTx deletes every role assignment for one subject in
 // one organization inside the caller's transaction. An Orbit membership removal
-// or suspension calls it together with the audit log. Deleting an already-empty
-// set succeeds with zero counts, so replaying the same envelope is safe.
+// or suspension calls it together with the audit log. The last organization
+// owner cannot be removed or suspended: the guard runs under the same advisory
+// lock as every other assignment write. Deleting an already-empty set succeeds
+// with zero counts, so replaying the same envelope is safe.
 func RemoveSubjectAssignmentsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, subject string) (AssignmentRemoval, error) {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+		return AssignmentRemoval{}, fmt.Errorf("lock role assignments: %w", err)
+	}
+	if err := ensureLastOwnerRemainsTx(ctx, tx, orgID, subject); err != nil {
+		return AssignmentRemoval{}, err
+	}
 	queries := sqlcgen.New(tx)
 	before, err := queries.ListAuthorizationRoleAssignmentsBySubject(ctx, sqlcgen.ListAuthorizationRoleAssignmentsBySubjectParams{
 		OrgID:   orgID,
