@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/manovaspace/fryto-ops/compare/v0.4.0...v0.5.0) (2026-11-03)
+
+
+### Features
+
+* **web:** organization session, picker and module-aware navigation ([#74](https://github.com/manovaspace/fryto-ops/issues/74)) ([8506075](https://github.com/manovaspace/fryto-ops/commit/8506075942077cc8737ef2b419e3db44384b60e8))
+* **web:** roles, assignments and audit screens ([#77](https://github.com/manovaspace/fryto-ops/issues/77)) ([c8139d1](https://github.com/manovaspace/fryto-ops/commit/c8139d1de957730f856c024c9fc75b3bd68ee6e6))
+* **web:** tenant branding screen and theming ([#78](https://github.com/manovaspace/fryto-ops/issues/78)) ([f3dcbd5](https://github.com/manovaspace/fryto-ops/commit/f3dcbd5b2386f89515bc171bb5da8b11440da08d))
+
 ## [0.4.0](https://github.com/manovaspace/fryto-ops/compare/v0.3.0...v0.4.0) (2026-11-03)
 
 
