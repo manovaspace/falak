@@ -91,6 +91,11 @@ services:
     pids_limit: 128
     environment:
       PORT: "16000"
+      # Split mode runs the event owner separately: identity consumes and
+      # receipts relays. This fallback process serves branding and the version
+      # routes only. An inproc bus keeps it from subscribing to the same durable
+      # JetStream consumers as identity, which the broker refuses.
+      BUS_TRANSPORT: "inproc"
       # W01 sends the selected organization and every token carries the org
       # claim, so the single-tenant fallback is off. Non-secret; see
       # TENANCY_FALLBACK in the env schema.
