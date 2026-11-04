@@ -12,7 +12,7 @@
 #   /srv/demo/fryto-ops/docker-compose.yml  this file
 #   /srv/demo/fryto-ops/env/demo.env        API env, chmod 600, outside the mount
 #   /srv/demo/fryto-ops/current -> releases/<sha>
-#   /srv/demo/fryto-ops/current/api/{fryto-api,migrate}
+#   /srv/demo/fryto-ops/current/api/{fryto-api,migrate,fryto-identity,fryto-receipts,fryto-inventory}
 #
 # Deploy: merge `main` into `demo`; .github/workflows/demo.yml streams
 # `fryto-ops demo <sha>` to the gate. Rollback: `fryto-ops rollback demo`.
@@ -91,9 +91,10 @@ services:
     pids_limit: 128
     environment:
       PORT: "16000"
-      # Tokens without an org claim keep working until Orbit Auth issues the
-      # claim in production. Non-secret; see TENANCY_FALLBACK in the env schema.
-      TENANCY_FALLBACK: "on"
+      # W01 sends the selected organization and every token carries the org
+      # claim, so the single-tenant fallback is off. Non-secret; see
+      # TENANCY_FALLBACK in the env schema.
+      TENANCY_FALLBACK: "off"
       # Organization provisioning events. The default in-process transport
       # disables the consumer; nats delivers auth.org.created and memberships.
       BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
@@ -123,6 +124,110 @@ services:
         - -O
         - /dev/null
         - http://127.0.0.1:16000/healthz
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  # Split mode: the identity service owns users, roles and the internal API the
+  # other two call. Each process runs the same image layout as api and binds
+  # 16000 inside its container; the host port is the only difference.
+  identity:
+    <<: *demo-common
+    image: alpine:3.24
+    command: ["/app/api/fryto-identity"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 192m
+    pids_limit: 96
+    environment:
+      PORT: "16000"
+      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
+      BUS_NATS_URL: ${BUS_NATS_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "172.18.0.1:16002:16000"
+    volumes:
+      - /srv/demo/fryto-ops/current/api:/app/api:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    networks:
+      - demo
+      - manova-db
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/healthz"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  receipts:
+    <<: *demo-common
+    image: alpine:3.24
+    command: ["/app/api/fryto-receipts"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      identity:
+        condition: service_started
+    mem_limit: 192m
+    pids_limit: 96
+    environment:
+      PORT: "16000"
+      IDENTITY_MODE: "http"
+      IDENTITY_URL: "http://identity:16000"
+      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
+      BUS_NATS_URL: ${BUS_NATS_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "172.18.0.1:16004:16000"
+    volumes:
+      - /srv/demo/fryto-ops/current/api:/app/api:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - demo
+      - manova-db
+      - manova-prod
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/healthz"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  inventory:
+    <<: *demo-common
+    image: alpine:3.24
+    command: ["/app/api/fryto-inventory"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      identity:
+        condition: service_started
+    mem_limit: 192m
+    pids_limit: 96
+    environment:
+      PORT: "16000"
+      IDENTITY_MODE: "http"
+      IDENTITY_URL: "http://identity:16000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "172.18.0.1:16003:16000"
+    volumes:
+      - /srv/demo/fryto-ops/current/api:/app/api:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - demo
+      - manova-db
+      - manova-prod
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/healthz"]
       interval: 15s
       timeout: 3s
       start_period: 15s
