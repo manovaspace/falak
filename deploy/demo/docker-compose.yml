@@ -95,11 +95,10 @@ services:
       # claim, so the single-tenant fallback is off. Non-secret; see
       # TENANCY_FALLBACK in the env schema.
       TENANCY_FALLBACK: "off"
-      # Organization provisioning events. The default in-process transport
-      # disables the consumer; nats delivers auth.org.created and memberships.
-      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
-      BUS_NATS_URL: ${BUS_NATS_URL:-}
-      DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
+      # BUS_TRANSPORT, BUS_NATS_URL, DEFAULT_MODULES and the identity token
+      # come from env/demo.env. Compose interpolates from the project .env (which
+      # the gate does not provide), so listing them here would override the real
+      # values with defaults.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -143,8 +142,6 @@ services:
     pids_limit: 96
     environment:
       PORT: "16000"
-      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
-      BUS_NATS_URL: ${BUS_NATS_URL:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -178,8 +175,6 @@ services:
       PORT: "16000"
       IDENTITY_MODE: "http"
       IDENTITY_URL: "http://identity:16000"
-      BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
-      BUS_NATS_URL: ${BUS_NATS_URL:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
