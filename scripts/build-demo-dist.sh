@@ -2,8 +2,11 @@
 # Assemble the ADR-044 demo build tree in dist/.
 #
 # Output layout (streamed to the deploy gate as `tar -C dist -cz .`):
-#   dist/api/fryto-api   static Go API binary
-#   dist/api/migrate     static Go migration binary
+#   dist/api/fryto-api        all-in-one API binary
+#   dist/api/migrate          static Go migration binary
+#   dist/api/fryto-identity   split identity service
+#   dist/api/fryto-receipts   split receipts service
+#   dist/api/fryto-inventory  split inventory service
 #
 # The workflow runs this script, then the SSH deploy. The deploy gate caps the
 # tarball at 200 MiB; this script fails before streaming when dist/ is larger.
@@ -30,6 +33,12 @@ mkdir -p -- "$dist/api"
     -o "$dist/api/fryto-api" ./cmd/server
   GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
     -o "$dist/api/migrate" ./cmd/migrate
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+    -o "$dist/api/fryto-identity" ./cmd/identity
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+    -o "$dist/api/fryto-receipts" ./cmd/receipts
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+    -o "$dist/api/fryto-inventory" ./cmd/inventory
 )
 
 # The tarball must not carry environment files or secrets into /srv/demo.
