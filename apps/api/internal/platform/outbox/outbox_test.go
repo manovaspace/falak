@@ -1,0 +1,157 @@
+package outbox_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	messagebus "github.com/manovaspace/orbit-message-bus"
+)
+
+type fakeBus struct {
+	published []string
+	fail      error
+}
+
+func (f *fakeBus) Publish(_ context.Context, subject string, env messagebus.Envelope) error {
+	if f.fail != nil {
+		return f.fail
+	}
+	f.published = append(f.published, subject+"/"+env.ID)
+	return nil
+}
+
+func (f *fakeBus) Subscribe(context.Context, string, messagebus.Handler) error { return nil }
+func (f *fakeBus) Request(context.Context, string, messagebus.Envelope) (*messagebus.Envelope, error) {
+	return nil, nil
+}
+func (f *fakeBus) Close() error { return nil }
+
+func setup(t *testing.T) *sql.DB {
+	t.Helper()
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	return db
+}
+
+func envelope(t *testing.T) messagebus.Envelope {
+	t.Helper()
+	env, err := messagebus.NewEnvelope("receipts.payment.recorded",
+		[]byte(`{"payment_id":"`+uuid.NewString()+`"}`), "fryto-ops", "1")
+	if err != nil {
+		t.Fatalf("envelope: %v", err)
+	}
+	return env
+}
+
+// TestRelayPublishesCommittedRowsOnce proves the relay publishes a committed
+// row exactly once and marks it, so a second pass is a no-op.
+func TestRelayPublishesCommittedRowsOnce(t *testing.T) {
+	db := setup(t)
+	ctx := context.Background()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", envelope(t)); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	bus := &fakeBus{}
+	relay := &outbox.Relay{DB: db, Bus: bus}
+	n, err := relay.RunOnce(ctx)
+	if err != nil {
+		t.Fatalf("relay: %v", err)
+	}
+	if n != 1 || len(bus.published) != 1 {
+		t.Fatalf("published = %d/%d, want 1/1", n, len(bus.published))
+	}
+	n, err = relay.RunOnce(ctx)
+	if err != nil || n != 0 {
+		t.Fatalf("second pass = %d, %v; want 0, nil", n, err)
+	}
+
+	var publishedAt *time.Time
+	if err := db.QueryRow(`SELECT published_at FROM outbox_events`).Scan(&publishedAt); err != nil {
+		t.Fatal(err)
+	}
+	if publishedAt == nil {
+		t.Fatal("published_at is null after a successful relay")
+	}
+}
+
+// TestInsertRollbackLeavesNoEvent proves a rolled-back payment cannot publish:
+// the outbox row is written in the same transaction, so it disappears with it.
+func TestInsertRollbackLeavesNoEvent(t *testing.T) {
+	db := setup(t)
+	ctx := context.Background()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", envelope(t)); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+
+	var count int
+	if err := db.QueryRow(`SELECT count(*) FROM outbox_events`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("rows after rollback = %d, want 0", count)
+	}
+}
+
+// TestRelayRecordsFailureAndRetries proves a publish failure keeps the row
+// pending with attempts recorded, and a later pass delivers it.
+func TestRelayRecordsFailureAndRetries(t *testing.T) {
+	db := setup(t)
+	ctx := context.Background()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outbox.Insert(ctx, tx, "receipts.payment.voided", envelope(t)); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	bus := &fakeBus{fail: errors.New("bus down")}
+	relay := &outbox.Relay{DB: db, Bus: bus}
+	if _, err := relay.RunOnce(ctx); err == nil {
+		t.Fatal("want a publish error")
+	}
+	var attempts int
+	var publishedAt *time.Time
+	if err := db.QueryRow(`SELECT attempts, published_at FROM outbox_events`).Scan(&attempts, &publishedAt); err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 1 || publishedAt != nil {
+		t.Fatalf("attempts/published = %d/%v, want 1/nil", attempts, publishedAt)
+	}
+
+	bus.fail = nil
+	n, err := relay.RunOnce(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("retry = %d, %v; want 1, nil", n, err)
+	}
+}

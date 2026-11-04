@@ -22,6 +22,7 @@ import (
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
 	platformobservability "github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -175,25 +176,32 @@ func Run(mode Mode) error {
 	// in-process transport cannot receive events from another service, so the
 	// consumer stays off and provisioning is completed by the migration seed
 	// plus the next process that receives the event.
-	if mode == ModeAll || mode == ModeIdentity {
-		if cfg.BusTransport == "inproc" {
-			orbit.Logger().Info("provisioning events disabled: BUS_TRANSPORT=inproc")
-		} else {
-			bus, err := provisioning.OpenBus(ctx)
-			if err != nil {
-				return errors.New("message bus initialization failed")
+	if cfg.BusTransport == "inproc" {
+		orbit.Logger().Info("event bus disabled: BUS_TRANSPORT=inproc")
+	} else {
+		bus, err := provisioning.OpenBus(ctx)
+		if err != nil {
+			return errors.New("message bus initialization failed")
+		}
+		defer func() {
+			if err := bus.Close(); err != nil {
+				orbit.Logger().Warn("message bus shutdown did not complete")
 			}
+		}()
+		// The identity data owner consumes Orbit Auth lifecycle events.
+		if mode == ModeAll || mode == ModeIdentity {
 			consumer := provisioning.NewConsumer(bus, provisioningStore, orbit.Logger())
 			if err := consumer.Start(ctx); err != nil {
-				_ = consumer.Close()
 				return errors.New("provisioning consumer initialization failed")
 			}
-			defer func() {
-				if err := consumer.Close(); err != nil {
-					orbit.Logger().Warn("provisioning consumer shutdown did not complete")
-				}
-			}()
 			orbit.Logger().Info("provisioning consumer subscribed", "transport", cfg.BusTransport)
+		}
+		// The process that writes receipts publishes their events. Any shape may
+		// relay because the lock is SKIP LOCKED, but only the writer has rows.
+		if mode == ModeAll || mode == ModeReceipts {
+			relay := &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
+			go relay.Run(ctx)
+			orbit.Logger().Info("payment outbox relay started", "transport", cfg.BusTransport)
 		}
 	}
 	// Build the inventory store in every process shape: the identity service

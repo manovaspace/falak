@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,8 +14,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
+	messagebus "github.com/manovaspace/orbit-message-bus"
 	orbit "github.com/manovaspace/orbit-observability"
 )
 
@@ -374,10 +377,66 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 	if err != nil {
 		return Payment{}, err
 	}
+	event, err := paymentEvent("receipts.payment.recorded", orgID.String(), Payment{
+		ID:                insertedID,
+		ReceiptID:         in.ReceiptID,
+		EnteredAmount:     in.EnteredAmount,
+		AmountMinorUnits:  in.AmountMinorUnits,
+		PaidAt:            in.PaidAt,
+		Method:            in.Method,
+		RecordedBySubject: in.ActorSubject,
+	})
+	if err != nil {
+		return Payment{}, err
+	}
+	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", event); err != nil {
+		return Payment{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
 	return s.payment(ctx, insertedID)
+}
+
+// paymentEvent builds the versioned envelope for one payment movement. The
+// payment id is the correlation id so a consumer can tie the event to the row.
+func paymentEvent(subject, orgID string, payment Payment) (messagebus.Envelope, error) {
+	payload, err := json.Marshal(struct {
+		PaymentID         string     `json:"payment_id"`
+		ReceiptID         string     `json:"receipt_id"`
+		OrgID             string     `json:"org_id"`
+		EnteredAmount     string     `json:"entered_amount"`
+		AmountMinorUnits  string     `json:"amount_minor_units"`
+		Method            string     `json:"method"`
+		PaidAt            time.Time  `json:"paid_at"`
+		RecordedBySubject string     `json:"recorded_by_subject"`
+		VoidedAt          *time.Time `json:"voided_at,omitempty"`
+		VoidedBySubject   *string    `json:"voided_by_subject,omitempty"`
+		VoidReason        *string    `json:"void_reason,omitempty"`
+	}{
+		PaymentID:         payment.ID,
+		ReceiptID:         payment.ReceiptID,
+		OrgID:             orgID,
+		EnteredAmount:     payment.EnteredAmount,
+		AmountMinorUnits:  payment.AmountMinorUnits,
+		Method:            payment.Method,
+		PaidAt:            payment.PaidAt.UTC(),
+		RecordedBySubject: payment.RecordedBySubject,
+		VoidedAt:          payment.VoidedAt,
+		VoidedBySubject:   payment.VoidedBySubject,
+		VoidReason:        payment.VoidReason,
+	})
+	if err != nil {
+		return messagebus.Envelope{}, err
+	}
+	env, err := messagebus.NewEnvelope(subject, payload, "fryto-ops", "1")
+	if err != nil {
+		return messagebus.Envelope{}, err
+	}
+	if _, err := uuid.Parse(payment.ID); err == nil {
+		env.CorrelationID = payment.ID
+	}
+	return env, nil
 }
 
 // VoidPayment marks one payment as voided. Voiding only lowers the paid total,
@@ -386,12 +445,26 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 // caller's organization.
 func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error) {
 	orgID := tenancy.MustOrg(ctx)
-	var voidedID string
-	err := s.db.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id`,
-		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return Payment{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// The update returns the fields the event needs, so the transaction never
+	// reads through s.db while it holds a connection. Reading outside the
+	// transaction here would deadlock a single-connection pool.
+	var (
+		voidedID                   string
+		enteredAmount, amountMinor string
+		method, recordedBy         string
+		paidAt, voidedAt           time.Time
+	)
+	err = tx.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id,entered_amount,amount_minor_units,method,paid_at,recorded_by_subject,voided_at`,
+		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID, &enteredAmount, &amountMinor, &method, &paidAt, &recordedBy, &voidedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		var alreadyVoided *time.Time
-		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
+		err := tx.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return Payment{}, ErrPaymentNotFound
@@ -402,6 +475,27 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 		}
 	}
 	if err != nil {
+		return Payment{}, err
+	}
+	event, err := paymentEvent("receipts.payment.voided", orgID.String(), Payment{
+		ID:                voidedID,
+		ReceiptID:         receiptID,
+		EnteredAmount:     enteredAmount,
+		AmountMinorUnits:  amountMinor,
+		PaidAt:            paidAt,
+		Method:            method,
+		RecordedBySubject: recordedBy,
+		VoidedAt:          &voidedAt,
+		VoidedBySubject:   &actor,
+		VoidReason:        &reason,
+	})
+	if err != nil {
+		return Payment{}, err
+	}
+	if err := outbox.Insert(ctx, tx, "receipts.payment.voided", event); err != nil {
+		return Payment{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
 	return s.payment(ctx, voidedID)
