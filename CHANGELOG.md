@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/manovaspace/fryto-ops/compare/v0.8.0...v0.9.0) (2026-11-04)
+
+
+### Features
+
+* **demo:** ship and run the split services ([13cc55d](https://github.com/manovaspace/fryto-ops/commit/13cc55d207fa0474a33916aba770f9dc3aaf47bd))
+* **demo:** ship and run the split services ([f73e661](https://github.com/manovaspace/fryto-ops/commit/f73e6612f51147d926667348baae617a8f14b1fd))
+
 ## [0.8.0](https://github.com/manovaspace/fryto-ops/compare/v0.7.0...v0.8.0) (2026-11-03)
 
 
