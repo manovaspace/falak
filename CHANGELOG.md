@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/manovaspace/fryto-ops/compare/v0.9.0...v0.10.0) (2026-11-04)
+
+
+### Features
+
+* **receipts:** publish payment events through a transactional outbox ([#86](https://github.com/manovaspace/fryto-ops/issues/86)) ([bf9489b](https://github.com/manovaspace/fryto-ops/commit/bf9489b06834cf343a994f95192e0317b237aaaa))
+
+
+### Bug Fixes
+
+* **demo:** keep the all-in-one fallback off the event bus ([#91](https://github.com/manovaspace/fryto-ops/issues/91)) ([6e3cd39](https://github.com/manovaspace/fryto-ops/commit/6e3cd393049a9cd49246205e27c78569fc9b4ffb))
+* **demo:** let env_file own the bus settings, not compose defaults ([#89](https://github.com/manovaspace/fryto-ops/issues/89)) ([7d8a05a](https://github.com/manovaspace/fryto-ops/commit/7d8a05ad1a6449d4e9db5f547e4618a4f398c742))
+
 ## [0.9.0](https://github.com/manovaspace/fryto-ops/compare/v0.8.0...v0.9.0) (2026-11-04)
 
 
