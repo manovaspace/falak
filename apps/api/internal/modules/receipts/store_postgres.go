@@ -451,12 +451,20 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var voidedID string
-	err = tx.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id`,
-		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID)
+	// The update returns the fields the event needs, so the transaction never
+	// reads through s.db while it holds a connection. Reading outside the
+	// transaction here would deadlock a single-connection pool.
+	var (
+		voidedID                   string
+		enteredAmount, amountMinor string
+		method, recordedBy         string
+		paidAt, voidedAt           time.Time
+	)
+	err = tx.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id,entered_amount,amount_minor_units,method,paid_at,recorded_by_subject,voided_at`,
+		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID, &enteredAmount, &amountMinor, &method, &paidAt, &recordedBy, &voidedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		var alreadyVoided *time.Time
-		err := s.db.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
+		err := tx.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return Payment{}, ErrPaymentNotFound
@@ -469,11 +477,18 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 	if err != nil {
 		return Payment{}, err
 	}
-	payment, err := s.payment(ctx, voidedID)
-	if err != nil {
-		return Payment{}, err
-	}
-	event, err := paymentEvent("receipts.payment.voided", orgID.String(), payment)
+	event, err := paymentEvent("receipts.payment.voided", orgID.String(), Payment{
+		ID:                voidedID,
+		ReceiptID:         receiptID,
+		EnteredAmount:     enteredAmount,
+		AmountMinorUnits:  amountMinor,
+		PaidAt:            paidAt,
+		Method:            method,
+		RecordedBySubject: recordedBy,
+		VoidedAt:          &voidedAt,
+		VoidedBySubject:   &actor,
+		VoidReason:        &reason,
+	})
 	if err != nil {
 		return Payment{}, err
 	}
@@ -483,7 +498,7 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
-	return payment, nil
+	return s.payment(ctx, voidedID)
 }
 
 func (s *PostgresStore) payment(ctx context.Context, id string) (Payment, error) {

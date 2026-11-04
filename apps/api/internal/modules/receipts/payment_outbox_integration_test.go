@@ -19,10 +19,6 @@ import (
 // case lives in the outbox package, where a rolled-back insert leaves no row.
 func TestPaymentsWriteOutboxInTheSameTransaction(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	// testutil pins the pool to one connection for migration isolation; the
-	// store and the assertions share it, so allow the concurrent reads the
-	// payment path performs.
-	db.SetMaxOpenConns(4)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
