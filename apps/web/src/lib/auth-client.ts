@@ -15,6 +15,7 @@ import {
 } from "./org-directory";
 import {
   type Org,
+  parseOrgDirectory,
   readRememberedOrgId,
   rememberOrgId,
   resolveActiveOrg,
@@ -57,7 +58,7 @@ export const BOOT_TIMEOUT_MS = 8_000;
 
 export class AuthError extends Error {
   constructor(
-    readonly kind: "invalid" | "unavailable" | "blocked",
+    readonly kind: "invalid" | "unavailable" | "blocked" | "org",
     message: string,
     readonly block?: AccessBlock,
   ) {
@@ -531,6 +532,46 @@ export async function switchOrg(orgId: string): Promise<boolean> {
   }
 }
 
+/**
+ * Binds the account's only organization to a token that carries no `org`
+ * claim. Orbit Auth records the claim only for a single active organization, so
+ * the sign-in path has to resolve and bind it before the first session read.
+ * More than one membership needs the picker, not this shortcut.
+ */
+async function bindOnlyOrganization(token: string): Promise<boolean> {
+  const auth: Record<string, string> = { Authorization: `Bearer ${token}` };
+  try {
+    const response = await timedFetch(
+      `${API_BASE}/orgs`,
+      { headers: auth, credentials: "include" },
+      REQUEST_TIMEOUT_MS,
+    );
+    if (!response.ok) return false;
+    const directory = parseOrgDirectory(await response.json());
+    if (directory.orgs.length !== 1) return false;
+    const org = directory.orgs[0];
+    if (!org) return false;
+
+    // The refresh cookie from the login must ride along; the API rotates it and
+    // returns an access token already scoped to the organization.
+    const bound = await timedFetch(
+      `${API_BASE}/session/org`,
+      {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ org_id: org.id }),
+      },
+      REQUEST_TIMEOUT_MS,
+    );
+    if (!bound.ok) return false;
+    await adoptSession(await tokenFrom(bound));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function signIn(identifier: string, password: string) {
   let response: Response;
   try {
@@ -553,10 +594,26 @@ export async function signIn(identifier: string, password: string) {
   if (!response.ok) {
     throw new AuthError("unavailable", `sign-in failed (${response.status})`);
   }
+  let token: string;
   try {
-    await adoptSession(await tokenFrom(response));
+    token = await tokenFrom(response);
   } catch {
     clearSession();
+    throw new AuthError("unavailable", "sign-in response was not usable");
+  }
+  try {
+    await adoptSession(token);
+  } catch (error) {
+    // A 401/403 from `/auth/session` means the token is not scoped to an
+    // organization yet. Bind the only membership and read the session again;
+    // everything else keeps its own kind so the login screen stays honest.
+    if (error instanceof AuthError && error.kind === "invalid") {
+      if (await bindOnlyOrganization(token)) return;
+      clearSession();
+      throw new AuthError("org", "no active organization");
+    }
+    clearSession();
+    if (error instanceof AuthError) throw error;
     throw new AuthError("unavailable", "sign-in response was not usable");
   }
 }

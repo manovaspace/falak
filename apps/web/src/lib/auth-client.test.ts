@@ -110,6 +110,84 @@ describe("signIn", () => {
         error instanceof AuthError && error.kind === "unavailable",
     );
   });
+
+  it("signs in by binding the only organization", async () => {
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok-a" });
+      if (url.endsWith("/orgs"))
+        return json({ organizations: [{ id: "org-a", name: "Anabi" }] });
+      if (url.endsWith("/session/org")) return json({ access_token: "tok-b" });
+      if (url.endsWith("/auth/session")) {
+        const token = new Headers(init?.headers).get("Authorization");
+        return token === "Bearer tok-a"
+          ? json({ error: "org_required" }, 403)
+          : json({ ...SESSION, org: { id: "org-a", name: "Anabi" } });
+      }
+      return json({}, 404);
+    });
+
+    await signIn("+989121234567", "pw");
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+      assert.deepEqual(state.session.roles, ["admin"]);
+    }
+    const bind = calls.find((call) => call.url.endsWith("/session/org"));
+    assert.deepEqual(JSON.parse(String(bind?.init?.body)), {
+      org_id: "org-a",
+    });
+  });
+
+  it("reports a missing organization", async () => {
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok-a" });
+      if (url.endsWith("/orgs")) return json({ organizations: [] });
+      if (url.endsWith("/auth/session")) {
+        const token = new Headers(init?.headers).get("Authorization");
+        return token === "Bearer tok-a"
+          ? json({ error: "org_required" }, 403)
+          : json(SESSION);
+      }
+      return json({}, 404);
+    });
+
+    await assert.rejects(
+      signIn("+989121234567", "pw"),
+      (error: unknown) => error instanceof AuthError && error.kind === "org",
+    );
+    assert.notEqual(getState().status, "authenticated");
+  });
+
+  it("does not bind when the account has several organizations", async () => {
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok-a" });
+      if (url.endsWith("/orgs"))
+        return json({
+          organizations: [
+            { id: "org-a", name: "Anabi" },
+            { id: "org-b", name: "Saffron" },
+          ],
+        });
+      if (url.endsWith("/auth/session")) {
+        const token = new Headers(init?.headers).get("Authorization");
+        return token === "Bearer tok-a"
+          ? json({ error: "org_required" }, 403)
+          : json(SESSION);
+      }
+      return json({}, 404);
+    });
+
+    await assert.rejects(
+      signIn("+989121234567", "pw"),
+      (error: unknown) => error instanceof AuthError && error.kind === "org",
+    );
+    assert.equal(
+      calls.some((call) => call.url.endsWith("/session/org")),
+      false,
+    );
+  });
 });
 
 describe("refresh", () => {

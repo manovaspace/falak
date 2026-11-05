@@ -142,12 +142,19 @@ documents. Link to this file instead.
 Keep passwords out of this repository. Record only the mapping below, and keep
 the credentials in the team password manager.
 
-| Purpose | Orbit sign-in (mobile or email) | Fryto role | Orbit subject ID | Credentials kept in |
-| --- | --- | --- | --- | --- |
-| Admin walkthrough | _to fill_ | `admin` | _to fill_ | _to fill_ |
-| Supervisor check | _to fill_ | `supervisor` | _to fill_ | _to fill_ |
-| Staff check | _to fill_ | `staff` | _to fill_ | _to fill_ |
-| Developer | _to fill_ | `developer` | _to fill_ | _to fill_ |
+| Purpose | Orbit sign-in (mobile) | Fryto role | Orbit subject ID |
+| --- | --- | --- | --- |
+| Admin walkthrough | +989120000001 | `admin` | `9cde3cbd-c0c6-4bf0-9fdc-fba2775aedf1` |
+| Supervisor check | +989120000003 | `supervisor` | `0900c9c2-df23-4f97-8060-857f20cf5933` |
+| Staff check | +989120000002 | `staff` | `f51dc556-e01e-4bf9-8919-92832abddc09` |
+| Developer | +989120000000 | `developer` | `ff885a7c-c912-4aa0-a88f-953a28e676d4` |
+
+The demo Orbit Auth organization is `461c9ad2-afef-4f6c-810c-0a828a51c23f`
+("Fryto") and each account is an active member. With `TENANCY_FALLBACK=off`, a
+token without that `org` claim is refused with `403 org_required`; the web
+client binds the single organization during sign-in. Credentials stay in the
+team password manager; the hosted demo's quick-login buttons use the shared dev
+password from `apps/web/src/lib/dev-quick-login.ts`.
 
 Do not add a row for an account until its role is assigned and it has signed in
 at least once. A subject ID that is not in `identity.fryto_access_subjects` is not yet
