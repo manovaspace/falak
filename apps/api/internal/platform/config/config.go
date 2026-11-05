@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	// The demo runtime image is plain alpine without tzdata; embed the database so
+	// time.LoadLocation("Asia/Tehran") keeps working in the static binaries.
+	_ "time/tzdata"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"

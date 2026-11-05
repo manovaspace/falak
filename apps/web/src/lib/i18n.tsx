@@ -32,6 +32,8 @@ export const messages = {
     devQuickLogin: "ورود سریع محیط توسعه",
     demo: "نسخه نمایشی: ۰۹۱۲۰۰۰۰۰۰۱ و رمز ۱۱۱۱",
     invalidLogin: "شماره یا رمز اشتباهه؛ یه دفه دیگه چشاتونو وا کنین.",
+    loginNoOrganization:
+      "سازمان فعال این حساب مشخص نشد. با مدیر سیستم تماس بگیرید.",
     uploadedBy: "ثبت‌کننده",
     peopleAllowanceChild: "اولاد",
     peopleAllowanceFood: "بن",
@@ -798,6 +800,8 @@ export const messages = {
     devQuickLogin: "Development Quick Login",
     demo: "Demo: 09120000001 and PIN 1111",
     invalidLogin: "The phone number or password is incorrect.",
+    loginNoOrganization:
+      "No active organization could be determined for this account. Contact your administrator.",
     uploadedBy: "Uploaded by",
     peopleAllowanceChild: "Child",
     peopleAllowanceFood: "Food",

@@ -20,9 +20,11 @@ async function handleLogin(
     await signIn(identifier, password);
     return "ok";
   } catch (error) {
-    return error instanceof AuthError && error.kind === "invalid"
-      ? "invalid"
-      : "unavailable";
+    if (error instanceof AuthError) {
+      if (error.kind === "invalid") return "invalid";
+      if (error.kind === "org") return "no-org";
+    }
+    return "unavailable";
   }
 }
 

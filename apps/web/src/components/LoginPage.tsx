@@ -24,7 +24,12 @@ import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 
-export type LoginResult = "ok" | "invalid" | "invalid-phone" | "unavailable";
+export type LoginResult =
+  | "ok"
+  | "invalid"
+  | "invalid-phone"
+  | "no-org"
+  | "unavailable";
 
 export interface LoginPageProps {
   onLogin: (phone: string, password: string) => Promise<LoginResult>;
@@ -54,6 +59,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     const result = await onLogin(identifier, secret);
     setSubmitting(false);
     if (result === "invalid-phone") setError(t("invalidPhone"));
+    else if (result === "no-org") setError(t("loginNoOrganization"));
     else if (result === "unavailable") setError(t("loginUnavailable"));
     else if (result === "invalid") setError(t("invalidLogin"));
   };

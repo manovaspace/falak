@@ -69,6 +69,15 @@ restart or re-enable them.
     and sits outside the mount. It sets `DATABASE_URL`,
     `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
     `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
+  - **Host dependencies.** `demo.env` must track the ports `orbit-infra`
+    publishes after the 50-port re-block. As of 2026-11-05: Orbit Auth gateway
+    `http://host.docker.internal:10001` (health `10014`), NATS
+    `nats://host.docker.internal:10006`, PostgreSQL loopback `127.0.0.1:10000`.
+    `ORBIT_JWKS_URL` must keep a `host.docker.internal`, `localhost` or
+    `127.0.0.1` hostname: `orbit-auth`'s verifier only permits plain HTTP for
+    those hosts, and the demo has no CA bundle. Splitting the services means
+    identity, inventory and receipts all need the bus; a stale `BUS_NATS_URL`
+    stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Containers.** `migrate` applies the schema and exits; `api` starts after it
   and publishes `172.18.0.1:16000`. The bind targets the shared bridge gateway so
   Caddy can reach it and the host firewall cannot be bypassed by a `0.0.0.0`
@@ -78,7 +87,7 @@ restart or re-enable them.
   (`postgres://fryto_ops:…@manova-postgres:5432/fryto_ops`). `api` alone also
   joins the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
   note below). Orbit Auth is
-  reached at `host.docker.internal:10120`. Each service has a read-only root,
+  reached at `host.docker.internal:10001`. Each service has a read-only root,
   only its part of `current` mounted read-only, tmpfs caches, no capabilities,
   `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB).
 - **Rollback.** `ssh deploy@<host> "fryto-ops rollback demo"` moves `current`
