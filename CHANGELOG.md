@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.1](https://github.com/manovaspace/fryto-ops/compare/v0.10.0...v0.10.1) (2026-11-05)
+
+
+### Bug Fixes
+
+* **auth:** bind the only organization at sign-in and embed tzdata ([5b67b4a](https://github.com/manovaspace/fryto-ops/commit/5b67b4ab911083e6c7e7b5768309cd1ad3dcd15f))
+* **auth:** bind the only organization at sign-in and embed tzdata ([239571d](https://github.com/manovaspace/fryto-ops/commit/239571dce1cdd8596534cd0d4e7633dd5be6daea))
+* **deps:** align @manovaspace/ui to ^1.2.0 ([f24cf91](https://github.com/manovaspace/fryto-ops/commit/f24cf912a2a705f3a0cf5d343a667c73cb78842d))
+* **deps:** align @manovaspace/ui to ^1.2.0 ([058e06b](https://github.com/manovaspace/fryto-ops/commit/058e06bbd91be377fde8f87627050f7451fa835a))
+
 ## [0.10.0](https://github.com/manovaspace/fryto-ops/compare/v0.9.0...v0.10.0) (2026-11-04)
 
 
