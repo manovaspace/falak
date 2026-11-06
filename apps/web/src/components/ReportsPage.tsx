@@ -24,6 +24,7 @@ import {
 import type { Store } from "../lib/store";
 import ActivityChart, { type ChartBucket } from "./ActivityChart";
 import Icon from "./Icon";
+import { ReportsSkeleton } from "./loading/Skeletons";
 
 const periodModes: PeriodMode[] = ["day", "week", "month"];
 
@@ -68,6 +69,10 @@ export default function ReportsPage({
 
   const totalCounts: ActionCounts = sumCounts(columnCounts);
   const grandTotal = totalOf(totalCounts);
+
+  if (summary.isLoading && !summary.data) {
+    return <ReportsSkeleton />;
+  }
 
   return (
     <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
