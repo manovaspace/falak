@@ -1,5 +1,5 @@
 {
-  "name": "@fryto/ops-web",
+  "name": "@falak/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -14,8 +14,8 @@
     "prebuild": "node scripts/generate-tokens.mjs"
   },
   "dependencies": {
-    "@fryto/ops-core": "workspace:*",
-    "@fryto/ops-people": "workspace:*",
+    "@falak/core": "workspace:*",
+    "@falak/people": "workspace:*",
     "@hookform/resolvers": "^7.0.1",
     "@manovaspace/tokens": "^1.0.0",
     "@manovaspace/ui": "^1.2.0",

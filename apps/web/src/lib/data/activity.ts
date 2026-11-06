@@ -4,7 +4,7 @@ import type {
   ListMovementsData,
   ListMovementsResponse,
   StockMovement,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { opsApi } from "../api";

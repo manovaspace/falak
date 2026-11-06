@@ -15,10 +15,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
 const defaultMaxUpload = 10 << 20

@@ -13,8 +13,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )

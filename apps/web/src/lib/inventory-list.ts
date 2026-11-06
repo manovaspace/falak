@@ -6,7 +6,7 @@ import type {
   ListItemsData,
   ListLocationsData,
   LocationSort,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import type { PageSize } from "./list";
 import { listSearchParams, pageFromSearch, pageSizeFromSearch } from "./list";
 

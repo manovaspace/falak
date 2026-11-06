@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
     "@manovaspace/ui",
     "@manovaspace/tokens",
     "@manovaspace/versioning",
-    "@fryto/ops-core",
+    "@falak/core",
     "@tanstack/react-query",
   ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits

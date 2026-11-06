@@ -1,4 +1,4 @@
-import { balanceKey, parseBalanceKey } from "@fryto/ops-core";
+import { balanceKey, parseBalanceKey } from "@falak/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrentUser, useModules, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";

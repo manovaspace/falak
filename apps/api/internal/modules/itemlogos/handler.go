@@ -5,7 +5,7 @@ import (
 	"io"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
 // Handler serves logos to the browser. Logos are public catalog art, so the

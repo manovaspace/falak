@@ -1,4 +1,4 @@
-module github.com/manovaspace/fryto-ops/apps/api
+module github.com/manovaspace/falak/apps/api
 
 go 1.27.3
 

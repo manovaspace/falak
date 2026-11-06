@@ -1,7 +1,7 @@
 "use client";
 
-import type { Employee } from "@fryto/ops-people";
-import { calculatePay, normalizeScore } from "@fryto/ops-people";
+import type { Employee } from "@falak/people";
+import { calculatePay, normalizeScore } from "@falak/people";
 import {
   Button,
   Card,

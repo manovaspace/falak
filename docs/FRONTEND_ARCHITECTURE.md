@@ -1,6 +1,6 @@
 # Fryto Ops: Frontend Architecture & Route Map
 
-This document outlines the architecture, routing structure, state management, and backend integration patterns of `@fryto/ops-web`.
+This document outlines the architecture, routing structure, state management, and backend integration patterns of `@falak/web`.
 
 ---
 
@@ -87,18 +87,18 @@ The app is mobile- and tablet-first: every screen is designed and verified at 39
 
 ## 4. Backend & Core Domain Integration
 
-`@fryto/ops-web` links directly to the `@fryto/ops-core` workspace package:
+`@falak/web` links directly to the `@falak/core` workspace package:
 
-- **Domain Model Authority:** Balance key derivations use canonical domain helpers (`balanceKey`, `parseBalanceKey`) from `@fryto/ops-core`.
+- **Domain Model Authority:** Balance key derivations use canonical domain helpers (`balanceKey`, `parseBalanceKey`) from `@falak/core`.
 - **API Client Bridge:** [`src/lib/api.ts`](../apps/web/src/lib/api.ts) instantiates `OpsApiClient` with the authenticated adapter:
   ```tsx
-  import { OpsApiClient } from "@fryto/ops-core";
+  import { OpsApiClient } from "@falak/core";
   export const opsApi = new OpsApiClient(authenticatedRequest);
   ```
 - **State, writes and failure:**
   [`src/lib/store.ts`](../apps/web/src/lib/store.ts) builds the one read model the screens consume. `useStore()` merges API inventory (items, categories, locations, balances and operators, loaded through TanStack Query in [`src/lib/data/inventory.ts`](../apps/web/src/lib/data/inventory.ts)) with the one localStorage island, People.
   Inventory is API-only and never persisted in the browser: every write (`recordTransaction`, `setActualBalance`, the catalog save/toggle calls, and the receipt and payment calls in [`src/lib/data/receipts.ts`](../apps/web/src/lib/data/receipts.ts)) posts to the Go API and invalidates the matching query keys on success. There is no optimistic local copy and no local fallback.
-  A failed request shows an alert (`role="alert"`) instead of a toast: lists use the `ListResults` error panel in [`src/lib/list/list-results.tsx`](../apps/web/src/lib/list/list-results.tsx), and callers pass `InlineLoadError` into its `errorState` when they want the inline Retry button; submits show the wizard's error action with Retry. A submit is never queued offline, so nothing is replayed later. People reads and writes `localStorage` through `@fryto/ops-people` until its migration slice.
+  A failed request shows an alert (`role="alert"`) instead of a toast: lists use the `ListResults` error panel in [`src/lib/list/list-results.tsx`](../apps/web/src/lib/list/list-results.tsx), and callers pass `InlineLoadError` into its `errorState` when they want the inline Retry button; submits show the wizard's error action with Retry. A submit is never queued offline, so nothing is replayed later. People reads and writes `localStorage` through `@falak/people` until its migration slice.
 
 - **Balances are a permission, not a default:** `useInventoryData` loads the whole balance table only for roles with `inventory.balance.read`. `useSourceBalances` loads one location for roles that may record movements, and the movement wizard merges it into a flow-local store (`MovementWizard`). A missing balance is *unknown*, never zero: screens hide the figure and the wizard skips client-side stock limits, leaving the server's stock check authoritative.
 

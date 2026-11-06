@@ -8,10 +8,10 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

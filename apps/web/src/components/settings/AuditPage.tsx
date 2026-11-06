@@ -1,6 +1,6 @@
 "use client";
 
-import type { IamAuditEntry } from "@fryto/ops-core/api/generated";
+import type { IamAuditEntry } from "@falak/core/api/generated";
 import {
   EntityBrowser,
   TableCell,

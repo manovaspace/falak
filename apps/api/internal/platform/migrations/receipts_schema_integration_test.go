@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
 )

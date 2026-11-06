@@ -8,7 +8,7 @@ import type {
   IamRole,
   IamRoleInput,
   RoleAssignmentScope,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import {
   type QueryClient,
   useInfiniteQuery,

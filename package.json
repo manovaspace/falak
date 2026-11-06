@@ -1,14 +1,14 @@
 {
-  "name": "fryto-ops",
+  "name": "falak",
   "version": "0.10.1",
   "private": true,
   "scripts": {
     "dev": "concurrently -k -n \"api,web\" -c \"magenta,cyan\" \"bun run dev:api\" \"bun run dev:web\"",
     "dev:api": "bun --env-file=apps/api/.env run -- go -C apps/api run ./cmd/server",
-    "dev:web": "bun --filter @fryto/ops-web dev",
-    "selfcheck": "bun --filter @fryto/ops-core selfcheck",
+    "dev:web": "bun --filter @falak/web dev",
+    "selfcheck": "bun --filter @falak/core selfcheck",
     "build": "bun run --filter '*' build",
-    "start": "bun --filter @fryto/ops-web start",
+    "start": "bun --filter @falak/web start",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",

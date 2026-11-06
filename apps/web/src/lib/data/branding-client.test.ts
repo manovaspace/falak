@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { OpsApiClient } from "@fryto/ops-core";
+import { OpsApiClient } from "@falak/core";
 
 const BRANDING = {
   display_name: "Fryto",

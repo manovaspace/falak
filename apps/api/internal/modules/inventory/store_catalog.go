@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error) {

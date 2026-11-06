@@ -3,7 +3,7 @@
 import type {
   MovementSummary,
   MovementSummaryBucket,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { opsApi } from "../api";
 import type { ActionCounts, Period } from "../period";

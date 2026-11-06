@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 // AssignmentRemoval counts the role rows deleted for one subject in one

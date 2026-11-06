@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
 // fakeAccessStore implements only ListAssignments. The embedded interface

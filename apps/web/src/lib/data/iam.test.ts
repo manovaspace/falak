@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { OpsApiClient, OpsApiError } from "@fryto/ops-core/api/client";
+import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import {
   AUDIT_ACTIONS,
   assignmentScope,

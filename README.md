@@ -1,19 +1,20 @@
-# Fryto Ops
+# Falak
 
-Fryto Ops is a restaurant operations app. Receipts, authentication, and product
-roles and Inventory use the Go API and PostgreSQL. People remains a separate
+Falak is the operations SaaS platform owned by Manova (inventory, finance, and
+tenant operations). Fryto is tenant #1. Receipts, authentication, product roles
+and Inventory use the Go API and PostgreSQL. People remains a separate
 localStorage-backed module during its staged migration.
 
 ## Monorepo
 
 | Package | Role |
 | --- | --- |
-| `@fryto/ops-web` | Next.js App Router UI (`apps/web`) — see [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md) |
-| `@fryto/ops-core` | Inventory domain rules and typed API client (`packages/core`) |
-| `@fryto/ops-people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
+| `@falak/web` | Next.js App Router UI (`apps/web`) — see [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md) |
+| `@falak/core` | Inventory domain rules and typed API client (`packages/core`) |
+| `@falak/people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
 | Go API | Modular Fiber API, PostgreSQL modules, migrations (`apps/api`) |
 
-Uses Bun workspaces for Fryto packages and the `@manovaspace/versioning` package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; Turbopack bundles the remaining workspace packages.
+Uses Bun workspaces for Falak packages and the `@manovaspace/versioning` package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; Turbopack bundles the remaining workspace packages.
 
 ## Quick start (Manova workspace)
 

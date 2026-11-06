@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/models"
 )
 
 func TestValidateBatchAcceptsMultipleItemsForTransferWasteAndConsume(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 )
 
 // TestProvisionOrgWritesOneAuditRow proves an auth.org.created action records

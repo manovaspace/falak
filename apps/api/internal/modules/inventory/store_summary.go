@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 // MovementSummaryBucket counts the operations that started in one time bucket.

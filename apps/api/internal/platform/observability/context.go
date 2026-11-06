@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbit "github.com/manovaspace/orbit-observability"
 )

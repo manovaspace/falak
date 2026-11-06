@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type {
   MovementSummary,
   MovementSummaryBucket,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import { countsByColumn, totalCounts } from "./reports";
 
 const bucket = (

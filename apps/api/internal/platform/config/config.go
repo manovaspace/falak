@@ -11,7 +11,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 

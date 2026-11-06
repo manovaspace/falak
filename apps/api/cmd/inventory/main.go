@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/app"
+	"github.com/manovaspace/falak/apps/api/internal/app"
 	orbit "github.com/manovaspace/orbit-observability"
 )
 

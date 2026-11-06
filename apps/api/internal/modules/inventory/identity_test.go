@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/models"
 )
 
 type fakeIdentity struct {

@@ -18,9 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

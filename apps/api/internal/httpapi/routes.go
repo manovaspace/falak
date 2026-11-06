@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

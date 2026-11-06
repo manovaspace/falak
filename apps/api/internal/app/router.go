@@ -7,10 +7,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/versioning"
+	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
 
 // Mode is the set of modules one process runs.

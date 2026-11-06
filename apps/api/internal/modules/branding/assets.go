@@ -9,7 +9,7 @@ import (
 	"image/png"
 	"strings"
 
-	svgart "github.com/manovaspace/fryto-ops/apps/api/internal/platform/svg"
+	svgart "github.com/manovaspace/falak/apps/api/internal/platform/svg"
 )
 
 const (

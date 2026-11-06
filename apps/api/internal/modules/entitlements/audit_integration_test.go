@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 )
 
 // TestModuleChangesWriteAuditRows covers the operator switch: the before/after

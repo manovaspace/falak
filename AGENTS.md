@@ -13,9 +13,9 @@ read_with:
   - handbook/docs/orbit/guides/orbit-frontend-setup.md
 ---
 
-# fryto-ops
+# falak
 
-Fryto Ops — restaurant operations app. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
+Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
 ## Product constraints
 
@@ -29,14 +29,14 @@ Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAI
 
 ```bash
 bun install
-bun run dev         # http://localhost:16001 (@fryto/ops-web)
+bun run dev         # http://localhost:16001 (@falak/web)
 bun run build
 bun run start
 bun run typecheck
 bun run lint
 bun run format
-bun run selfcheck   # @fryto/ops-core domain and mocked API asserts
-bun run test        # @fryto/ops-web tests: locale, search, navigation, data layer
+bun run selfcheck   # @falak/core domain and mocked API asserts
+bun run test        # @falak/web tests: locale, search, navigation, data layer
 bun run clean
 ```
 
@@ -45,9 +45,9 @@ Dev server runs on **port 16001**.
 ## Stack
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and receipts stay Persian.
-- `@fryto/ops-core` — inventory domain + typed API client (workspace package)
+- `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the still-local people. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
-- `@fryto/ops-people` — payroll / KPI domain + localStorage (manager-only UI)
+- `@falak/people` — payroll / KPI domain + localStorage (manager-only UI)
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
@@ -63,9 +63,9 @@ Dev server runs on **port 16001**.
 
 ## Engineering gotchas
 
-- **Monorepo packages:** `@fryto/ops-core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
+- **Monorepo packages:** `@falak/core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The web app keeps the access token in memory only and restores the session from the HttpOnly refresh cookie. A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
-- **Domain separation:** Never import `@fryto/ops-people` into `@fryto/ops-core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
+- **Domain separation:** Never import `@falak/people` into `@falak/core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
 - **API process modes:** `apps/api/cmd/all` runs every module in one process and is the only deployed/demo shape today; `cmd/server` is its thin alias. `cmd/receipts` runs receipts alone, `cmd/identity` runs identity and its internal service API, and `cmd/inventory` runs inventory and item logos, each with its own database connection. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
 
@@ -127,11 +127,11 @@ Demo web: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) �
 
 ```
 fryto-ops/
-├── apps/web/           # @fryto/ops-web — Next.js UI (port 16001)
+├── apps/web/           # @falak/web — Next.js UI (port 16001)
 │   └── src/app|components|lib
 ├── apps/api/           # modular Go/Fiber API (port 16000; PostgreSQL + private S3-compatible storage)
-├── packages/core/      # @fryto/ops-core — Inventory domain and API client
-├── packages/people/    # @fryto/ops-people — employees, payroll math, KPI evaluations
+├── packages/core/      # @falak/core — Inventory domain and API client
+├── packages/people/    # @falak/people — employees, payroll math, KPI evaluations
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 16001 → container 3000
 ```
@@ -162,11 +162,11 @@ fryto-ops/
   - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
   - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
-- Import domain/storage from `@fryto/ops-core` — not duplicated under the app.
+- Import domain/storage from `@falak/core` — not duplicated under the app.
 - Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; People localStorage is a staged migration boundary, not authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
-- Do not mix payroll/KPI entities into `@fryto/ops-core`; People is a sibling module (see Ops People PRD).
+- Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)
 
 ## Verification
