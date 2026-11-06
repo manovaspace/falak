@@ -377,19 +377,28 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 	if err != nil {
 		return Payment{}, err
 	}
-	event, err := paymentEvent("receipts.payment.recorded", orgID.String(), Payment{
+	payment := Payment{
 		ID:                insertedID,
 		ReceiptID:         in.ReceiptID,
 		EnteredAmount:     in.EnteredAmount,
 		AmountMinorUnits:  in.AmountMinorUnits,
 		PaidAt:            in.PaidAt,
 		Method:            in.Method,
+		Reference:         in.Reference,
 		RecordedBySubject: in.ActorSubject,
-	})
+	}
+	created, err := paymentCreatedEvent(orgID, payment)
 	if err != nil {
 		return Payment{}, err
 	}
-	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", event); err != nil {
+	succeeded, err := paymentSucceededEvent(orgID, payment)
+	if err != nil {
+		return Payment{}, err
+	}
+	if err := outbox.Insert(ctx, tx, PaymentCreatedSubject, created); err != nil {
+		return Payment{}, err
+	}
+	if err := outbox.Insert(ctx, tx, PaymentSucceededSubject, succeeded); err != nil {
 		return Payment{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -398,44 +407,111 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 	return s.payment(ctx, insertedID)
 }
 
-// paymentEvent builds the versioned envelope for one payment movement. The
-// payment id is the correlation id so a consumer can tie the event to the row.
-func paymentEvent(subject, orgID string, payment Payment) (messagebus.Envelope, error) {
-	payload, err := json.Marshal(struct {
-		PaymentID         string     `json:"payment_id"`
-		ReceiptID         string     `json:"receipt_id"`
-		OrgID             string     `json:"org_id"`
-		EnteredAmount     string     `json:"entered_amount"`
-		AmountMinorUnits  string     `json:"amount_minor_units"`
-		Method            string     `json:"method"`
-		PaidAt            time.Time  `json:"paid_at"`
-		RecordedBySubject string     `json:"recorded_by_subject"`
-		VoidedAt          *time.Time `json:"voided_at,omitempty"`
-		VoidedBySubject   *string    `json:"voided_by_subject,omitempty"`
-		VoidReason        *string    `json:"void_reason,omitempty"`
-	}{
-		PaymentID:         payment.ID,
-		ReceiptID:         payment.ReceiptID,
-		OrgID:             orgID,
-		EnteredAmount:     payment.EnteredAmount,
-		AmountMinorUnits:  payment.AmountMinorUnits,
-		Method:            payment.Method,
-		PaidAt:            payment.PaidAt.UTC(),
-		RecordedBySubject: payment.RecordedBySubject,
-		VoidedAt:          payment.VoidedAt,
-		VoidedBySubject:   payment.VoidedBySubject,
-		VoidReason:        payment.VoidReason,
+// Payment lifecycle subjects from ADR-048. `receipts.payment.recorded` and
+// `receipts.payment.voided` are withdrawn and must not be published: a receipt
+// is not a payment.
+const (
+	PaymentCreatedSubject   = "payments.payment.created"
+	PaymentSucceededSubject = "payments.payment.succeeded"
+	PaymentFailedSubject    = "payments.payment.failed"
+	PaymentRefundedSubject  = "payments.payment.refunded"
+
+	paymentEventSource  = "falak"
+	paymentEventVersion = "1"
+	// paymentCurrency is the only currency the receipts ledger records.
+	paymentCurrency = "IRR"
+)
+
+// The payload types are the complete version 1 contract. A key is added only
+// by the contract's versioning rule, never silently.
+type (
+	paymentCreatedPayload struct {
+		PaymentID string `json:"payment_id"`
+		OrgID     string `json:"org_id"`
+		Amount    string `json:"amount"`
+		Currency  string `json:"currency"`
+		Method    string `json:"method"`
+	}
+	paymentSucceededPayload struct {
+		PaymentID   string    `json:"payment_id"`
+		OrgID       string    `json:"org_id"`
+		ProviderRef string    `json:"provider_ref"`
+		PaidAt      time.Time `json:"paid_at"`
+	}
+	paymentFailedPayload struct {
+		PaymentID  string `json:"payment_id"`
+		OrgID      string `json:"org_id"`
+		ReasonCode string `json:"reason_code"`
+	}
+	paymentRefundedPayload struct {
+		PaymentID string `json:"payment_id"`
+		OrgID     string `json:"org_id"`
+		RefundID  string `json:"refund_id"`
+		Amount    string `json:"amount"`
+	}
+)
+
+// paymentCreatedEvent is the fact that the payment row exists.
+func paymentCreatedEvent(orgID uuid.UUID, payment Payment) (messagebus.Envelope, error) {
+	return paymentEnvelope(PaymentCreatedSubject, payment.ID, paymentCreatedPayload{
+		PaymentID: payment.ID,
+		OrgID:     orgID.String(),
+		Amount:    payment.AmountMinorUnits,
+		Currency:  paymentCurrency,
+		Method:    payment.Method,
 	})
+}
+
+// paymentSucceededEvent is the fact that the payment was confirmed. Falak
+// records confirmed receipts, so a recorded payment has already succeeded.
+func paymentSucceededEvent(orgID uuid.UUID, payment Payment) (messagebus.Envelope, error) {
+	var providerRef string
+	if payment.Reference != nil {
+		providerRef = *payment.Reference
+	}
+	return paymentEnvelope(PaymentSucceededSubject, payment.ID, paymentSucceededPayload{
+		PaymentID:   payment.ID,
+		OrgID:       orgID.String(),
+		ProviderRef: providerRef,
+		PaidAt:      payment.PaidAt.UTC(),
+	})
+}
+
+// paymentFailedEvent reports a declined or timed-out payment. No Falak path
+// records a failure yet; the constructor keeps the lifecycle contract complete.
+func paymentFailedEvent(orgID uuid.UUID, paymentID, reasonCode string) (messagebus.Envelope, error) {
+	return paymentEnvelope(PaymentFailedSubject, paymentID, paymentFailedPayload{
+		PaymentID:  paymentID,
+		OrgID:      orgID.String(),
+		ReasonCode: reasonCode,
+	})
+}
+
+// paymentRefundedEvent reports a settled refund. Voiding a payment refunds its
+// full amount, and the refund id is the voided payment's own id.
+func paymentRefundedEvent(orgID uuid.UUID, paymentID, refundID, amount string) (messagebus.Envelope, error) {
+	return paymentEnvelope(PaymentRefundedSubject, paymentID, paymentRefundedPayload{
+		PaymentID: paymentID,
+		OrgID:     orgID.String(),
+		RefundID:  refundID,
+		Amount:    amount,
+	})
+}
+
+// paymentEnvelope assembles the ADR-048 envelope. The payment id is the
+// correlation id so every event for one payment shares an ordering key, and
+// the idempotency key stays stable across redelivery and re-emission.
+func paymentEnvelope(subject, paymentID string, payload any) (messagebus.Envelope, error) {
+	data, err := json.Marshal(payload)
 	if err != nil {
 		return messagebus.Envelope{}, err
 	}
-	env, err := messagebus.NewEnvelope(subject, payload, "fryto-ops", "1")
+	env, err := messagebus.NewEnvelope(subject, data, paymentEventSource, paymentEventVersion)
 	if err != nil {
 		return messagebus.Envelope{}, err
 	}
-	if _, err := uuid.Parse(payment.ID); err == nil {
-		env.CorrelationID = payment.ID
-	}
+	env.CorrelationID = paymentID
+	env.Metadata["idempotency_key"] = paymentID + ":" + subject
 	return env, nil
 }
 
@@ -455,13 +531,11 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 	// reads through s.db while it holds a connection. Reading outside the
 	// transaction here would deadlock a single-connection pool.
 	var (
-		voidedID                   string
-		enteredAmount, amountMinor string
-		method, recordedBy         string
-		paidAt, voidedAt           time.Time
+		voidedID    string
+		amountMinor string
 	)
-	err = tx.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id,entered_amount,amount_minor_units,method,paid_at,recorded_by_subject,voided_at`,
-		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID, &enteredAmount, &amountMinor, &method, &paidAt, &recordedBy, &voidedAt)
+	err = tx.QueryRowContext(ctx, `UPDATE receipts.receipt_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND receipt_id=$3 AND voided_at IS NULL RETURNING id,amount_minor_units`,
+		orgID, paymentID, receiptID, actor, reason).Scan(&voidedID, &amountMinor)
 	if errors.Is(err, sql.ErrNoRows) {
 		var alreadyVoided *time.Time
 		err := tx.QueryRowContext(ctx, `SELECT voided_at FROM receipts.receipt_payments WHERE org_id=$1 AND id=$2 AND receipt_id=$3`, orgID, paymentID, receiptID).Scan(&alreadyVoided)
@@ -477,22 +551,11 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 	if err != nil {
 		return Payment{}, err
 	}
-	event, err := paymentEvent("receipts.payment.voided", orgID.String(), Payment{
-		ID:                voidedID,
-		ReceiptID:         receiptID,
-		EnteredAmount:     enteredAmount,
-		AmountMinorUnits:  amountMinor,
-		PaidAt:            paidAt,
-		Method:            method,
-		RecordedBySubject: recordedBy,
-		VoidedAt:          &voidedAt,
-		VoidedBySubject:   &actor,
-		VoidReason:        &reason,
-	})
+	refunded, err := paymentRefundedEvent(orgID, voidedID, voidedID, amountMinor)
 	if err != nil {
 		return Payment{}, err
 	}
-	if err := outbox.Insert(ctx, tx, "receipts.payment.voided", event); err != nil {
+	if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
 		return Payment{}, err
 	}
 	if err := tx.Commit(); err != nil {
