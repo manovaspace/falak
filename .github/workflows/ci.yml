@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,6 +47,10 @@ jobs:
     # Database-backed integration suite. Service containers need a
     # GitHub-hosted Linux runner, so this job deliberately does not consult
     # vars.CI_RUNNER (the same rule the release workflow follows).
+    #
+    # GitHub-hosted minutes are metered, so this job runs only on manual
+    # dispatch. Release PRs still get database coverage from release-check.yml.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
