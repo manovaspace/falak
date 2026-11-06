@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -67,32 +66,32 @@ func deriveReceipt(item *Receipt, now time.Time) {
 // deriveReceiptForDay derives against an already resolved Tehran day so a
 // batch (the CSV export) cannot straddle midnight between rows.
 func deriveReceiptForDay(item *Receipt, today string) {
-	total, _ := strconv.ParseInt(strings.TrimSpace(item.AmountMinorUnits), 10, 64)
-	paid, err := strconv.ParseInt(strings.TrimSpace(item.PaidMinorUnits), 10, 64)
-	if err != nil || paid < 0 {
-		paid = 0
+	total, totalOK := new(big.Int).SetString(strings.TrimSpace(item.AmountMinorUnits), 10)
+	if !totalOK || total.Sign() < 0 {
+		total = new(big.Int)
 	}
-	if total < 0 {
-		total = 0
+	paid, paidOK := new(big.Int).SetString(strings.TrimSpace(item.PaidMinorUnits), 10)
+	if !paidOK || paid.Sign() < 0 {
+		paid = new(big.Int)
 	}
-	remaining := total - paid
-	if remaining < 0 {
-		remaining = 0
+	remaining := new(big.Int).Sub(total, paid)
+	if remaining.Sign() < 0 {
+		remaining.SetInt64(0)
 	}
-	item.PaidMinorUnits = strconv.FormatInt(paid, 10)
-	item.RemainingMinorUnits = strconv.FormatInt(remaining, 10)
+	item.PaidMinorUnits = paid.String()
+	item.RemainingMinorUnits = remaining.String()
 	item.PaidEnteredAmount, _ = fromMinorUnits(item.PaidMinorUnits)
 	item.RemainingEnteredAmount, _ = fromMinorUnits(item.RemainingMinorUnits)
 	switch {
-	case paid == 0:
+	case paid.Sign() == 0:
 		item.Status = statusUnpaid
-	case remaining == 0:
+	case remaining.Sign() == 0:
 		item.Status = statusPaid
 	default:
 		item.Status = statusPartial
 	}
 	// Due today is not yet overdue; the grace ends when the Tehran day rolls over.
-	item.IsOverdue = remaining > 0 && item.DueOn != nil && *item.DueOn < today
+	item.IsOverdue = remaining.Sign() > 0 && item.DueOn != nil && *item.DueOn < today
 }
 
 // todayTehran is the calendar day in Tehran, which owns the due-date boundary.
