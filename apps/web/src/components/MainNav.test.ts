@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { NAV_ITEMS, type NavItemKey, navItemsFor } from "../lib/access";
 
@@ -107,5 +109,10 @@ describe("MainNav item ordering", () => {
       navItemsFor(supervisorPermissions).some((item) => item.key === "catalog"),
       false,
     );
+  });
+
+  it("accounts for safe-area-inset-bottom in mobile bottom nav styles", () => {
+    const css = readFileSync(resolve(__dirname, "../app/globals.css"), "utf8");
+    assert.match(css, /\.main-nav[\s\S]*?env\(safe-area-inset-bottom\)/);
   });
 });

@@ -691,7 +691,7 @@ html[dir="rtl"] .management-row--action > svg {
 .main-nav {
   position: fixed;
   z-index: 30;
-  bottom: 1.1rem;
+  bottom: max(1.1rem, calc(0.5rem + env(safe-area-inset-bottom)));
   left: 50%;
   display: grid;
   grid-auto-flow: column;
@@ -2706,7 +2706,7 @@ body.dialog-open {
 
   .main-nav {
     right: 0.75rem;
-    bottom: 0.7rem;
+    bottom: max(0.7rem, calc(0.35rem + env(safe-area-inset-bottom)));
     left: 0.75rem;
     width: auto;
     transform: none;
