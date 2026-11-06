@@ -20,6 +20,18 @@ const ownerGuardSQL = `
 	  AND scope_id = ''
 	  AND subject <> $3`
 
+// advisoryLockNamespaceIAM is the 32-bit namespace key used for PostgreSQL
+// advisory locks on IAM role definition and assignment mutations. Combined
+// with hashtext(orgID) as the second 32-bit key, advisory locks are strictly
+// scoped per tenant organization so concurrent operations across organizations
+// never block each other.
+const advisoryLockNamespaceIAM = 812441
+
+func lockIAMTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2::text))`, advisoryLockNamespaceIAM, orgID.String())
+	return err
+}
+
 // holdsOrgWideOwner reports whether subject currently holds an organization-wide
 // owner grant. The caller must be inside a transaction that already holds the
 // role-assignment advisory lock.

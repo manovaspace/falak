@@ -187,7 +187,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err = lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
 
