@@ -26,7 +26,8 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { IconButton, SearchField, TextField } from "./ui";
+import ResponsiveSheet from "./Sheet";
+import { SearchField, TextField } from "./ui";
 
 export const catalogTitleKeys = {
   items: "addItem",
@@ -209,33 +210,18 @@ export default function CatalogEntryDialog({
     }
   };
 
+  const title = isEditing
+    ? kind === "items"
+      ? t("itemSettings")
+      : `${t("edit")} ${t(kind)}`
+    : t(catalogTitleKeys[kind]);
+
   return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
+    <ResponsiveSheet variant="modal" title={title} onClose={onClose}>
       <form
-        className="dialog dialog--form"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="catalog-dialog-title"
         onSubmit={submit}
+        className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto px-1 pt-2"
       >
-        <IconButton
-          type="button"
-          icon="close"
-          label={t("close")}
-          className="dialog__close"
-          onClick={onClose}
-        />
-        <h2 id="catalog-dialog-title">
-          {isEditing
-            ? kind === "items"
-              ? t("itemSettings")
-              : `${t("edit")} ${t(kind)}`
-            : t(catalogTitleKeys[kind])}
-        </h2>
         <div className="catalog-form">
           <TextField
             label={t("nameFa")}
@@ -525,6 +511,6 @@ export default function CatalogEntryDialog({
           </Button>
         </div>
       </form>
-    </div>
+    </ResponsiveSheet>
   );
 }
