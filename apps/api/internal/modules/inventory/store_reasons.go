@@ -115,3 +115,27 @@ func (s *PostgresStore) SetReasonActive(ctx context.Context, id uuid.UUID, activ
 	}
 	return nil
 }
+
+func (s *PostgresStore) ActiveReasonExists(ctx context.Context, code string, reasonType string) (bool, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return false, nil
+	}
+	const query = `SELECT
+		EXISTS(SELECT 1 FROM inventory.reasons WHERE org_id = $1 AND type = $2),
+		EXISTS(SELECT 1 FROM inventory.reasons WHERE org_id = $1 AND type = $2 AND is_active = TRUE AND (slug = $3 OR id::text = $3))`
+	var hasReasons, isActiveReason bool
+	if err := s.db.QueryRowContext(ctx, query, orgID(ctx), reasonType, code).Scan(&hasReasons, &isActiveReason); err != nil {
+		return false, err
+	}
+	if !hasReasons {
+		switch code {
+		case "spoiled", "damaged", "prep_error", "other":
+			return true, nil
+		default:
+			return false, nil
+		}
+	}
+	return isActiveReason, nil
+}
+

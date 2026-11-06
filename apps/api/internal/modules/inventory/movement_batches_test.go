@@ -110,3 +110,45 @@ func TestEntryReasonPrefersEntryReasonOverBatchDefault(t *testing.T) {
 		t.Fatalf("entryReason() with entry reason = %v, want %q", got, entryReasonCode)
 	}
 }
+
+func TestValidateBatchCustomReasonValidator(t *testing.T) {
+	source := uuid.New()
+	customReason := "expired-chicken"
+	deactivatedReason := "damaged"
+
+	requestCustom := models.MovementBatchRequest{
+		RequestID: uuid.New(),
+		Action:    models.InventoryActionWaste,
+		Entries: []models.MovementBatchEntry{
+			{ItemID: uuid.New(), LocationID: &source, Quantity: 2, ReasonCode: &customReason},
+		},
+	}
+
+	requestDeactivated := models.MovementBatchRequest{
+		RequestID: uuid.New(),
+		Action:    models.InventoryActionWaste,
+		Entries: []models.MovementBatchEntry{
+			{ItemID: uuid.New(), LocationID: &source, Quantity: 2, ReasonCode: &deactivatedReason},
+		},
+	}
+
+	// Without custom validator, customReason fails and default "damaged" passes
+	if err := validateBatch(requestCustom, false); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("validateBatch(requestCustom) without validator = %v, want ErrInvalid", err)
+	}
+	if err := validateBatch(requestDeactivated, false); err != nil {
+		t.Fatalf("validateBatch(requestDeactivated) without validator = %v, want nil", err)
+	}
+
+	// With database-backed validator that accepts customReason but rejects deactivatedReason:
+	validator := func(code string) bool {
+		return code == customReason
+	}
+	if err := validateBatch(requestCustom, false, validator); err != nil {
+		t.Fatalf("validateBatch(requestCustom) with validator = %v, want nil", err)
+	}
+	if err := validateBatch(requestDeactivated, false, validator); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("validateBatch(requestDeactivated) with validator = %v, want ErrInvalid", err)
+	}
+}
+
