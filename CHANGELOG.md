@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.11.0](https://github.com/manovaspace/falak/compare/v0.10.1...v0.11.0) (2026-11-06)
+
+
+### Features
+
+* **deploy:** add Caddyfile for split inventory and finance processes ([58806a2](https://github.com/manovaspace/falak/commit/58806a2cac6180cb33752cd740fc51b1f5f62a83))
+* **deploy:** add Caddyfile for split inventory and finance processes ([f49556b](https://github.com/manovaspace/falak/commit/f49556b40e44e12faf1c98c64fc59b8b6ee45c32))
+* **metering:** implement ADR-055 billable usage metering and org projection ([84b9798](https://github.com/manovaspace/falak/commit/84b9798d46d488fe5199f4aa38a5ca150f3fa76e))
+* **metering:** implement ADR-055 billable usage metering and org projection (closes [#94](https://github.com/manovaspace/falak/issues/94)) ([2ee49e8](https://github.com/manovaspace/falak/commit/2ee49e85a236a093473bb9b6e23d00816f4d44d4))
+* **modules:** enforce ADR-052 module boundaries and ADR-053 tenant field configuration ([fe81711](https://github.com/manovaspace/falak/commit/fe817116640fd6c6053f57cee3b56fb7603f4d97))
+* **modules:** enforce ADR-052 module boundaries and ADR-053 tenant field configuration (closes [#93](https://github.com/manovaspace/falak/issues/93)) ([bfd9743](https://github.com/manovaspace/falak/commit/bfd9743050dadeb263e05e9424de4c7fde96189f))
+* rebrand to falak and update go module path ([88b0376](https://github.com/manovaspace/falak/commit/88b0376516cd00f250b71d3d404961706664deac))
+* rebrand to falak and update go module path to github.com/manovaspace/falak/apps/api ([a40e7ff](https://github.com/manovaspace/falak/commit/a40e7ff5a7280b0f193ac0bb049f7d565c11e142))
+* **receipts:** emit ADR-048 payments.* lifecycle events through outbox ([9c46fe9](https://github.com/manovaspace/falak/commit/9c46fe937f3e52f99620fc665b74b143a4633598))
+* **receipts:** emit ADR-048 payments.* lifecycle events through outbox ([1e65a4d](https://github.com/manovaspace/falak/commit/1e65a4d6a8a4b8169f2654c06d8a96e8ad1fad13)), closes [#92](https://github.com/manovaspace/falak/issues/92)
+
+
+### Bug Fixes
+
+* **ci:** restrict go-integration to workflow_dispatch (closes [#99](https://github.com/manovaspace/falak/issues/99)) ([9fdff8e](https://github.com/manovaspace/falak/commit/9fdff8e82745de6f8fcf2bd0cad74d1ce652cc5d))
+* **ci:** restrict go-integration to workflow_dispatch and update demo repo guard (closes [#99](https://github.com/manovaspace/falak/issues/99)) ([4c087ed](https://github.com/manovaspace/falak/commit/4c087ed53de5e66733b14f14a782f85a69b09784))
+* **migrations:** add squawk ignores for 00033 RLS policies and table operations ([7805873](https://github.com/manovaspace/falak/commit/7805873e843ed0bf5f70b0f94098897c73942fe4))
+
 ## [0.10.1](https://github.com/manovaspace/fryto-ops/compare/v0.10.0...v0.10.1) (2026-11-05)
 
 
