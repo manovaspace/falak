@@ -1,4 +1,4 @@
-import type { MovementBatchInput } from "@fryto/ops-core/api/generated";
+import type { MovementBatchInput } from "@falak/core/api/generated";
 import type { Transaction } from "../store";
 
 /**

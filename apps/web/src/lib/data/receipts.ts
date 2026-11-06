@@ -1,9 +1,6 @@
 "use client";
 
-import type {
-  ListReceiptsData,
-  ReceiptPage,
-} from "@fryto/ops-core/api/generated";
+import type { ListReceiptsData, ReceiptPage } from "@falak/core/api/generated";
 import {
   keepPreviousData,
   useMutation,

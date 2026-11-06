@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
 // Store is everything the inventory module does with the database: catalog

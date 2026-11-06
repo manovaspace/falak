@@ -22,11 +22,11 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

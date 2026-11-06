@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/branding"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 )
 
 func TestContractBrandingPermissionsAndSession(t *testing.T) {

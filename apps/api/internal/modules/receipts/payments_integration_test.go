@@ -15,10 +15,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 

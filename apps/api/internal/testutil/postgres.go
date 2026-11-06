@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/pressly/goose/v3"
 )
 

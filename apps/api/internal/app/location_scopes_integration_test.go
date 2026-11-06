@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 

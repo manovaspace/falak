@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/migrations"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/outbox"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	messagebus "github.com/manovaspace/orbit-message-bus"
 )
 

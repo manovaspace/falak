@@ -1,5 +1,5 @@
-import type { AuthenticatedRequest } from "@fryto/ops-core";
-import type { Branding } from "@fryto/ops-core/api/generated";
+import type { AuthenticatedRequest } from "@falak/core";
+import type { Branding } from "@falak/core/api/generated";
 import {
   type AccessBlock,
   accessBlockFromResponse,

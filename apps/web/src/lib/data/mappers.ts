@@ -1,4 +1,4 @@
-import { balanceKey } from "@fryto/ops-core";
+import { balanceKey } from "@falak/core";
 import type {
   Item as ApiItem,
   Location as ApiLocation,
@@ -12,7 +12,7 @@ import type {
   LocationInput,
   MovementOperator,
   StockMovement,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import { displayName } from "../display-name";
 import type {
   ActionType,

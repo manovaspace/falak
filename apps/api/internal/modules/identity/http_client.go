@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	"go.opentelemetry.io/otel"

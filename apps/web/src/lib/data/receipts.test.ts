@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ReceiptPage } from "@fryto/ops-core/api/generated";
+import type { ReceiptPage } from "@falak/core/api/generated";
 import {
   RECEIPT_SORT_KEYS,
   RECEIPT_STATUS_KEYS,

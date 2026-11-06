@@ -1,6 +1,6 @@
 "use client";
 
-import type { RoleAssignment } from "@fryto/ops-core/api/generated";
+import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   type QueryClient,
   useMutation,

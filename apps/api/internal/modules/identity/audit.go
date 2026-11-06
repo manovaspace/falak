@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/iamaudit"
+	"github.com/manovaspace/falak/apps/api/internal/platform/iamaudit"
 )
 
 // Audit actions are aliases of the stable names in the shared audit package.

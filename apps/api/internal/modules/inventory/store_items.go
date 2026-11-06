@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models.ItemInput) (models.Item, error) {

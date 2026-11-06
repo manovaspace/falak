@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/models"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 )
 
 // demoNamespace keeps demo IDs stable, so running the seed again finds the rows

@@ -1,6 +1,6 @@
 "use client";
 
-import { calculatePay } from "@fryto/ops-people";
+import { calculatePay } from "@falak/people";
 import {
   Button,
   Card,

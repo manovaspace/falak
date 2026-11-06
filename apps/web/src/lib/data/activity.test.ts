@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { StockMovement } from "@fryto/ops-core/api/generated";
+import type { StockMovement } from "@falak/core/api/generated";
 import type { DateRange } from "../date-filter";
 import { type ActivityFilter, defaultActivityFilter } from "../store";
 import {

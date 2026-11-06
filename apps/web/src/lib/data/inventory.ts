@@ -6,7 +6,7 @@ import type {
   ItemStatusCounts,
   MovementBatchInput,
   MovementOperator,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import {
   useMutation,
   useQueries,

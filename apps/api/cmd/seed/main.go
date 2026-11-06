@@ -4,11 +4,11 @@ import (
 	"context"
 	"log"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

@@ -1,4 +1,4 @@
-import { OpsApiError } from "@fryto/ops-core";
+import { OpsApiError } from "@falak/core";
 
 /**
  * Best-effort message from an error, or the fallback. Server and browser

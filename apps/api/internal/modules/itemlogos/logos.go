@@ -11,8 +11,8 @@ import (
 	"regexp"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/storage"
-	svgart "github.com/manovaspace/fryto-ops/apps/api/internal/platform/svg"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+	svgart "github.com/manovaspace/falak/apps/api/internal/platform/svg"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 

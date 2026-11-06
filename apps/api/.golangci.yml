@@ -46,13 +46,13 @@ linters:
             - "**/internal/modules/identity/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: identity must not depend on the inventory module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
               desc: identity must not depend on the receipts module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: identity must not depend on the itemlogos module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/entitlements
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/entitlements
               desc: identity must not depend on the entitlements module
         # Entitlements are a lower layer too: they answer a module question and
         # never read a product module's tables.
@@ -61,13 +61,13 @@ linters:
             - "**/internal/modules/entitlements/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/identity
               desc: entitlements must not depend on the identity module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: entitlements must not depend on the inventory module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
               desc: entitlements must not depend on the receipts module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: entitlements must not depend on the itemlogos module
         # Receipts stay independent of inventory and its logo assets.
         receipts-boundary:
@@ -75,9 +75,9 @@ linters:
             - "**/internal/modules/receipts/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: receipts must not depend on the inventory module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: receipts must not depend on the itemlogos module
         # Inventory owns stock; receipts and logos are separate domains.
         inventory-boundary:
@@ -85,9 +85,9 @@ linters:
             - "**/internal/modules/inventory/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
               desc: inventory must not depend on the receipts module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/itemlogos
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: inventory must not depend on the itemlogos module
         # Logos are static catalog art, not stock or receipts.
         itemlogos-boundary:
@@ -95,7 +95,7 @@ linters:
             - "**/internal/modules/itemlogos/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/receipts
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
               desc: itemlogos must not depend on the receipts module
-            - pkg: github.com/manovaspace/fryto-ops/apps/api/internal/modules/inventory
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: itemlogos must not depend on the inventory module

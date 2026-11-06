@@ -5,13 +5,13 @@ import type {
   EmployeeEvaluation,
   KpiScore,
   PeopleState,
-} from "@fryto/ops-people";
+} from "@falak/people";
 import {
   createEmployee,
   findEvaluation,
   loadPeopleState,
   savePeopleState,
-} from "@fryto/ops-people";
+} from "@falak/people";
 import {
   createContext,
   type ReactNode,

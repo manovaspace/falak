@@ -1,8 +1,8 @@
-import { OpsApiClient, OpsApiError } from "@fryto/ops-core";
+import { OpsApiClient, OpsApiError } from "@falak/core";
 import type {
   MovementBatch,
   MovementBatchInput,
-} from "@fryto/ops-core/api/generated";
+} from "@falak/core/api/generated";
 import { authenticatedRequest } from "./auth-client";
 
 export const opsApi = new OpsApiClient(authenticatedRequest);

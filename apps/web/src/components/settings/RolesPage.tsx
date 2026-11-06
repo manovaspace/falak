@@ -1,6 +1,6 @@
 "use client";
 
-import type { IamRole } from "@fryto/ops-core/api/generated";
+import type { IamRole } from "@falak/core/api/generated";
 import {
   Button,
   Checkbox,

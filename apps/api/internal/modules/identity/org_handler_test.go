@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 

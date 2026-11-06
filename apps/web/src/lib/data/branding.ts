@@ -1,6 +1,6 @@
 "use client";
 
-import type { Branding } from "@fryto/ops-core/api/generated";
+import type { Branding } from "@falak/core/api/generated";
 import {
   type QueryClient,
   useMutation,

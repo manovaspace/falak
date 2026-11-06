@@ -14,9 +14,9 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/middleware"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/modules/identity"
-	fiberobservability "github.com/manovaspace/fryto-ops/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	fiberobservability "github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 	orbit "github.com/manovaspace/orbit-observability"

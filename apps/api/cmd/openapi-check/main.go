@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/manovaspace/fryto-ops/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 )
 
 type contract struct {

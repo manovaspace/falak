@@ -1,6 +1,6 @@
 "use client";
 
-import type { ItemStatusCounts } from "@fryto/ops-core/api/generated";
+import type { ItemStatusCounts } from "@falak/core/api/generated";
 import { Tabs, TabsList, TabsTrigger } from "@manovaspace/ui";
 import { useI18n } from "../../lib/i18n";
 import {

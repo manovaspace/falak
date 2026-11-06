@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/manovaspace/fryto-ops/apps/api/internal/testutil"
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/pressly/goose/v3"
 )
 
