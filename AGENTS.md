@@ -21,7 +21,7 @@ Fryto Ops — restaurant operations app. Inventory, identity, roles, and receipt
 
 **Mobile and tablet first, together; desktop second.** Design and verify every screen at 390 px and 768 px before 1440 px. Tables become lists/cards below `md`, multi-step flows use full-screen sheets below `md`, touch targets are ≥ 44×44 px, no hover-only affordances.
 
-**Receipts are a separate domain, separation pending.** The owner intends to move receipts into their own sub-app; nothing is decided or scheduled. Until then, do not deepen coupling from inventory or movements into receipt code, keep receipt data access behind `lib/data/receipts.ts`, and do not build cross-domain features that would need splitting later. New receipt work is paused.
+**Finance and Receipts domain boundary (ADR-052, ADR-053).** `finance` owns receipts, payments, and receipt categories; `inventory` owns stock, items, locations, and movements. They are two bounded modules in one deployable, interacting strictly across Go port interfaces with no direct cross-module SQL queries. Receipt lines exist as a relational table (`receipt_lines`), with organization capability `receipt_lines_enabled` controlling UI and validation. Keep receipt data access behind typed API clients, and preserve module boundaries.
 
 Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAINTS.md`](docs/PRODUCT-CONSTRAINTS.md).
 
