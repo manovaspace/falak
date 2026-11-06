@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.1](https://github.com/manovaspace/falak/compare/v0.11.0...v0.11.1) (2026-11-06)
+
+
+### Bug Fixes
+
+* **identity:** scope advisory lock 812441 by tenant ([#131](https://github.com/manovaspace/falak/issues/131)) ([d941cdc](https://github.com/manovaspace/falak/commit/d941cdca349422a7849156d246bdb329f5b8219f)), closes [#120](https://github.com/manovaspace/falak/issues/120)
+* **inventory:** prevent deactivating catalog items with non-zero stock balance ([#134](https://github.com/manovaspace/falak/issues/134)) ([c670df0](https://github.com/manovaspace/falak/commit/c670df0501dd7faacd6ba56a2e0fec6783d046de)), closes [#121](https://github.com/manovaspace/falak/issues/121)
+* **inventory:** validate waste reasons against active database reasons instead of hardcoded switch ([#139](https://github.com/manovaspace/falak/issues/139)) ([c11d12f](https://github.com/manovaspace/falak/commit/c11d12f051de4ddda362f394fc750f324e0c597b))
+* **receipts:** guard against integer parse overflow in payment derivation ([#133](https://github.com/manovaspace/falak/issues/133)) ([01c476a](https://github.com/manovaspace/falak/commit/01c476a4fc8cbcd266f4f093069cd597d8c10673)), closes [#128](https://github.com/manovaspace/falak/issues/128)
+* **web:** account for safe-area-inset-bottom in mobile bottom navigation ([#135](https://github.com/manovaspace/falak/issues/135)) ([1fcc44c](https://github.com/manovaspace/falak/commit/1fcc44c6b559231adca974f0b411450246d98bc4)), closes [#125](https://github.com/manovaspace/falak/issues/125)
+* **web:** add loading skeleton to reports page to eliminate flash of empty state ([#137](https://github.com/manovaspace/falak/issues/137)) ([de59011](https://github.com/manovaspace/falak/commit/de590119d52e88983edb5dd6e9a52cb6b6711c4c)), closes [#127](https://github.com/manovaspace/falak/issues/127)
+* **web:** add root and ops error boundaries to catch uncaught render errors ([#138](https://github.com/manovaspace/falak/issues/138)) ([5a2fe49](https://github.com/manovaspace/falak/commit/5a2fe49ef4b940692fd18ccd581e27083fe91135)), closes [#123](https://github.com/manovaspace/falak/issues/123)
+* **web:** fix memoization in useAdaptiveList and normalize CatalogPage search ([#136](https://github.com/manovaspace/falak/issues/136)) ([1e35141](https://github.com/manovaspace/falak/commit/1e35141c7aeb55d9ffa9509137abcd89359521b1)), closes [#126](https://github.com/manovaspace/falak/issues/126) [#129](https://github.com/manovaspace/falak/issues/129)
+* **web:** wrap CatalogEntryDialog in ResponsiveSheet for focus trap and restoration ([#140](https://github.com/manovaspace/falak/issues/140)) ([39b4205](https://github.com/manovaspace/falak/commit/39b42053f291a9f8f1a06979ae6a7fa21a8a2766)), closes [#124](https://github.com/manovaspace/falak/issues/124)
+
 ## [0.11.0](https://github.com/manovaspace/falak/compare/v0.10.1...v0.11.0) (2026-11-06)
 
 
