@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -322,6 +323,13 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 		}
 		if all.SeverityVisible || all.CriticalStock != 0 || all.ApproachingStock != 0 {
 			t.Fatalf("all-operator dashboard severity = %+v, want hidden and zero", all)
+		}
+	})
+	t.Run("deactivating item with active balance returns ErrConflict", func(t *testing.T) {
+		cold := uuid.MustParse(coldItemID)
+		err := store.DeactivateItem(ctx, cold)
+		if !errors.Is(err, ErrConflict) {
+			t.Fatalf("DeactivateItem(cold) = %v, want %v", err, ErrConflict)
 		}
 	})
 }
