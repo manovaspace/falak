@@ -47,7 +47,7 @@ func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role Rol
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)
@@ -90,7 +90,7 @@ func (s *PostgresAccessStore) UpdateRoleDefinition(ctx context.Context, key, nam
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)
@@ -148,7 +148,7 @@ func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key, act
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)
@@ -223,7 +223,7 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 		return AssignmentEntry{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return AssignmentEntry{}, err
 	}
 	queries := sqlcgen.New(tx)
@@ -278,7 +278,7 @@ func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)

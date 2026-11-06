@@ -27,7 +27,7 @@ type AssignmentRemoval struct {
 // lock as every other assignment write. Deleting an already-empty set succeeds
 // with zero counts, so replaying the same envelope is safe.
 func RemoveSubjectAssignmentsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, subject string) (AssignmentRemoval, error) {
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812441)`); err != nil {
+	if err := lockIAMTx(ctx, tx, orgID); err != nil {
 		return AssignmentRemoval{}, fmt.Errorf("lock role assignments: %w", err)
 	}
 	if err := ensureLastOwnerRemainsTx(ctx, tx, orgID, subject); err != nil {
