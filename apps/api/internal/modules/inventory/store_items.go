@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
@@ -32,8 +34,14 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		return models.Item{}, fmt.Errorf("%w: extras must be a JSON object", ErrInvalid)
 	}
 	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return models.Item{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	var categoryActive bool
-	if err := s.db.QueryRowContext(ctx, `SELECT is_active FROM inventory.categories WHERE id=$1 AND org_id=$2 FOR SHARE`, input.CategoryID, org).Scan(&categoryActive); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT is_active FROM inventory.categories WHERE id=$1 AND org_id=$2 FOR SHARE`, input.CategoryID, org).Scan(&categoryActive); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Item{}, ErrNotFound
 		}
@@ -43,12 +51,12 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		return models.Item{}, fmt.Errorf("%w: category is inactive", ErrConflict)
 	}
 	var exists bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1 AND org_id=$2)`, id, org).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1 AND org_id=$2)`, id, org).Scan(&exists); err != nil {
 		return models.Item{}, err
 	}
 	if !exists {
 		var inAnotherOrg bool
-		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1)`, id).Scan(&inAnotherOrg); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1)`, id).Scan(&inAnotherOrg); err != nil {
 			return models.Item{}, err
 		}
 		if inAnotherOrg {
@@ -60,12 +68,23 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		color = "sage"
 	}
 	if exists {
-		_, err = s.db.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,extras=$14,updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
+		_, err = tx.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,extras=$14,updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
 	} else {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active,org_id,extras) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13,$14)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
+		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active,org_id,extras) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13,$14)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
+		if err == nil {
+			payload := metering.ItemsActivePayload{
+				OrgID:  org.String(),
+				ItemID: id.String(),
+				Delta:  1,
+			}
+			err = metering.RecordUsageTx(ctx, tx, org, metering.MeterActiveItems, 1, uuid.NewString(), metering.SubjectItemsActive, payload)
+		}
 	}
 	if err != nil {
 		return models.Item{}, classifyDBError(err)
+	}
+	if err := tx.Commit(); err != nil {
+		return models.Item{}, err
 	}
 	return s.getItem(ctx, id)
 }
@@ -140,37 +159,76 @@ func decodeExtras(raw json.RawMessage) (map[string]any, error) {
 }
 
 func (s *PostgresStore) DeactivateItem(ctx context.Context, id uuid.UUID) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE inventory.items SET is_active=FALSE,updated_at=now() WHERE id=$1 AND org_id=$2`, id, orgID(ctx))
-	if err != nil {
-		return err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.SetItemActive(ctx, id, false)
 }
 
 func (s *PostgresStore) SetItemActive(ctx context.Context, id uuid.UUID, active bool) error {
-	if !active {
-		return s.DeactivateItem(ctx, id)
-	}
 	org := orgID(ctx)
-	result, err := s.db.ExecContext(ctx, `UPDATE inventory.items i SET is_active=TRUE,updated_at=now() WHERE i.id=$1 AND i.org_id=$2 AND EXISTS(SELECT 1 FROM inventory.categories c WHERE c.org_id=$2 AND c.id=i.category_id AND c.is_active)`, id, org)
+	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
+	defer func() { _ = tx.Rollback() }()
+
+	if !active {
+		var currentActive bool
+		err := tx.QueryRowContext(ctx, `SELECT is_active FROM inventory.items WHERE id=$1 AND org_id=$2 FOR UPDATE`, id, org).Scan(&currentActive)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if currentActive {
+			if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET is_active=FALSE,updated_at=now() WHERE id=$1 AND org_id=$2`, id, org); err != nil {
+				return err
+			}
+			payload := metering.ItemsActivePayload{
+				OrgID:  org.String(),
+				ItemID: id.String(),
+				Delta:  -1,
+			}
+			if err := metering.RecordUsageTx(ctx, tx, org, metering.MeterActiveItems, -1, uuid.NewString(), metering.SubjectItemsActive, payload); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
 	}
-	if n == 0 {
+
+	var currentActive bool
+	var categoryID uuid.UUID
+	err = tx.QueryRowContext(ctx, `SELECT is_active, category_id FROM inventory.items WHERE id=$1 AND org_id=$2 FOR UPDATE`, id, org).Scan(&currentActive, &categoryID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrConflict
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+
+	var categoryActive bool
+	if err := tx.QueryRowContext(ctx, `SELECT is_active FROM inventory.categories WHERE id=$1 AND org_id=$2`, categoryID, org).Scan(&categoryActive); err != nil || !categoryActive {
+		return ErrConflict
+	}
+
+	if !currentActive {
+		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET is_active=TRUE,updated_at=now() WHERE id=$1 AND org_id=$2`, id, org); err != nil {
+			return err
+		}
+		payload := metering.ItemsActivePayload{
+			OrgID:  org.String(),
+			ItemID: id.String(),
+			Delta:  1,
+		}
+		if err := metering.RecordUsageTx(ctx, tx, org, metering.MeterActiveItems, 1, uuid.NewString(), metering.SubjectItemsActive, payload); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET updated_at=now() WHERE id=$1 AND org_id=$2`, id, org); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
 }
 
 func (s *PostgresStore) SaveLocationSettings(ctx context.Context, itemID, locationID uuid.UUID, input models.ItemLocationSettingsInput) (models.ItemLocationSettings, error) {

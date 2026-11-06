@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
@@ -232,6 +233,14 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		}
 	}
 	if err := replaceReceiptLines(ctx, queries, orgID, receiptID, input.Lines); err != nil {
+		return err
+	}
+	receiptPayload := metering.ReceiptsCreatedPayload{
+		OrgID:     orgID.String(),
+		ReceiptID: input.ID,
+		Delta:     1,
+	}
+	if err := metering.RecordUsageTx(ctx, tx, orgID, metering.MeterReceipts, 1, uuid.NewString(), metering.SubjectReceiptsCreated, receiptPayload); err != nil {
 		return err
 	}
 	return tx.Commit()
