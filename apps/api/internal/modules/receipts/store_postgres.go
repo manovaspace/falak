@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,7 +44,7 @@ const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_catego
 
 // Display names are resolved through the identity port, never by joining
 // identity tables. The empty string keeps the column positions stable.
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptPaidLateral
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptPaidLateral
 
 const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
 
@@ -204,6 +205,10 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	if err != nil {
 		return err
 	}
+	extras, err := encodeReceiptExtras(input.Extras)
+	if err != nil {
+		return err
+	}
 	queries := s.queries.WithTx(tx)
 	if err := queries.InsertReceipt(ctx, sqlcgen.InsertReceiptParams{
 		ID: receiptID, OrgID: nullableOrg(orgID), Title: nullString(input.Title), CategoryID: categoryID,
@@ -212,6 +217,7 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
+		Extras: extras,
 	}); err != nil {
 		return err
 	}
@@ -224,6 +230,9 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		}); err != nil {
 			return err
 		}
+	}
+	if err := replaceReceiptLines(ctx, queries, orgID, receiptID, input.Lines); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -277,6 +286,20 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
 	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
 		return err
+	}
+	if update.SetExtras {
+		extras, err := encodeReceiptExtras(update.Extras)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE receipts.receipts SET extras=$3,updated_at=now() WHERE id=$1 AND org_id=$2`, update.ID, orgID, extras); err != nil {
+			return err
+		}
+	}
+	if update.SetLines {
+		if err := replaceReceiptLines(ctx, s.queries.WithTx(tx), orgID, update.ID, update.Lines); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -589,7 +612,12 @@ func (s *PostgresStore) paymentWithName(ctx context.Context, payment Payment) (P
 func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, error) {
 	var item Receipt
 	var objectKey *string
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits)
+	var extras json.RawMessage
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras)
+	if err != nil {
+		return item, objectKey, err
+	}
+	item.Extras, err = decodeReceiptExtras(extras)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
 }
@@ -613,6 +641,11 @@ func loadReceipt(ctx context.Context, db *sql.DB, id string) (Receipt, *string, 
 		return Receipt{}, nil, err
 	}
 	item.Payments = payments
+	lines, err := loadReceiptLines(ctx, db, item.ID)
+	if err != nil {
+		return Receipt{}, nil, err
+	}
+	item.Lines = lines
 	return item, key, nil
 }
 
@@ -675,6 +708,124 @@ func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 // and contract steps.
 func nullableOrg(orgID uuid.UUID) uuid.UUID {
 	return orgID
+}
+
+// loadReceiptLines reads the relational line items for one receipt. The table
+// exists for every organization; an empty result is normal (ADR-053).
+func loadReceiptLines(ctx context.Context, db *sql.DB, receiptID string) ([]ReceiptLine, error) {
+	id, err := uuid.Parse(receiptID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := sqlcgen.New(db).ListReceiptLines(ctx, sqlcgen.ListReceiptLinesParams{
+		OrgID: tenancy.MustOrg(ctx), ReceiptID: id,
+	})
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]ReceiptLine, 0, len(rows))
+	for _, row := range rows {
+		quantity, err := strconv.ParseFloat(row.Quantity, 64)
+		if err != nil {
+			return nil, err
+		}
+		unitPrice, err := strconv.ParseFloat(row.UnitPrice, 64)
+		if err != nil {
+			return nil, err
+		}
+		totalPrice, err := strconv.ParseFloat(row.TotalPrice, 64)
+		if err != nil {
+			return nil, err
+		}
+		extras, err := decodeReceiptExtras(row.Extras)
+		if err != nil {
+			return nil, err
+		}
+		line := ReceiptLine{
+			ID: row.ID.String(), ReceiptID: row.ReceiptID.String(), Description: row.Description,
+			Quantity: quantity, UnitPrice: unitPrice, TotalPrice: totalPrice, Extras: extras,
+		}
+		if row.ItemID.Valid {
+			itemID := row.ItemID.UUID.String()
+			line.ItemID = &itemID
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
+}
+
+// replaceReceiptLines writes the complete line set for a receipt inside the
+// caller's transaction.
+func replaceReceiptLines(ctx context.Context, queries *sqlcgen.Queries, orgID, receiptID uuid.UUID, lines []ReceiptLine) error {
+	if err := queries.DeleteReceiptLines(ctx, sqlcgen.DeleteReceiptLinesParams{OrgID: orgID, ReceiptID: receiptID}); err != nil {
+		return err
+	}
+	for _, line := range lines {
+		var itemID uuid.NullUUID
+		if line.ItemID != nil && *line.ItemID != "" {
+			parsed, err := uuid.Parse(*line.ItemID)
+			if err != nil {
+				return fmt.Errorf("receipt line item_id must be a UUID: %w", err)
+			}
+			itemID = uuid.NullUUID{UUID: parsed, Valid: true}
+		}
+		extras, err := encodeReceiptExtras(line.Extras)
+		if err != nil {
+			return err
+		}
+		lineID := line.ID
+		if lineID == "" {
+			lineID = uuid.NewString()
+		}
+		id, err := uuid.Parse(lineID)
+		if err != nil {
+			return fmt.Errorf("receipt line id must be a UUID: %w", err)
+		}
+		total := line.TotalPrice
+		if total == 0 && line.Quantity != 0 && line.UnitPrice != 0 {
+			total = line.Quantity * line.UnitPrice
+		}
+		if err := queries.InsertReceiptLine(ctx, sqlcgen.InsertReceiptLineParams{
+			ID: id, OrgID: orgID, ReceiptID: receiptID, ItemID: itemID,
+			Description: line.Description,
+			Quantity:    formatNumeric(line.Quantity),
+			UnitPrice:   formatNumeric(line.UnitPrice),
+			TotalPrice:  formatNumeric(total),
+			Extras:      extras,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func encodeReceiptExtras(extras map[string]any) (json.RawMessage, error) {
+	if extras == nil {
+		return json.RawMessage(`{}`), nil
+	}
+	encoded, err := json.Marshal(extras)
+	if err != nil {
+		return nil, err
+	}
+	return encoded, nil
+}
+
+func decodeReceiptExtras(raw json.RawMessage) (map[string]any, error) {
+	if len(raw) == 0 {
+		return map[string]any{}, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal(raw, &extras); err != nil {
+		return nil, fmt.Errorf("decode receipt extras: %w", err)
+	}
+	if extras == nil {
+		extras = map[string]any{}
+	}
+	return extras, nil
+}
+
+func formatNumeric(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 // nullableKey stores no idempotency key as NULL: NULL is the absence of a key,

@@ -47,6 +47,8 @@ type ReceiptInsert struct {
 	ObjectKey        *string
 	DueOn            *time.Time
 	InitialPayment   *ReceiptPaymentInsert
+	Extras           map[string]any
+	Lines            []ReceiptLine
 }
 
 // ReceiptPaymentInsert is the optional payment recorded with a new receipt. It
@@ -72,6 +74,10 @@ type ReceiptUpdate struct {
 	PurchaseAt       time.Time
 	SetDueOn         bool
 	DueOn            *time.Time
+	Extras           map[string]any
+	SetExtras        bool
+	Lines            []ReceiptLine
+	SetLines         bool
 }
 
 // PaymentRecord is a validated payment the store records against one receipt.
@@ -105,4 +111,9 @@ type Store interface {
 
 	RecordPayment(ctx context.Context, payment PaymentRecord) (Payment, error)
 	VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error)
+
+	// GetFieldConfig and SaveFieldConfig own the organization's optional
+	// receipt field allowlist and the receipt-line capability (ADR-053).
+	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
+	SaveFieldConfig(ctx context.Context, config OrgFieldConfig) (OrgFieldConfig, error)
 }

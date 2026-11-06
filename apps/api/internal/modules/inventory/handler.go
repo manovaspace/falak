@@ -54,6 +54,8 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api.Post("/items", catalog, h.SaveItem)
 	api.Put("/items/:id", catalog, h.SaveItem)
 	api.Patch("/items/:id/active", catalog, h.SetItemActive)
+	api.Get("/inventory/field-config", read, h.GetFieldConfig)
+	api.Put("/inventory/field-config", catalog, h.SaveFieldConfig)
 	api.Get("/item-location-settings", locationRead, h.GetLocationSettings)
 	api.Put("/items/:itemID/locations/:locationID/thresholds", locationCatalog, h.SaveLocationSettings)
 
@@ -754,6 +756,9 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := h.validateItemExtras(c, input.Extras); err != nil {
+		return err
+	}
 	item, err := h.store.SaveItem(c.Context(), id, input)
 	if err != nil {
 		return inventoryError(err)
@@ -763,6 +768,42 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 		status = fiber.StatusCreated
 	}
 	return c.Status(status).JSON(item)
+}
+
+// validateItemExtras checks the optional fields against the organization's
+// allowlist before the item write (ADR-053). Unknown keys are a caller error,
+// never a silent drop.
+func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any) error {
+	config, err := h.store.GetFieldConfig(c.Context())
+	if err != nil {
+		return fiber.NewError(500, "unable to load item field configuration")
+	}
+	if err := ValidateExtras(extras, config.Fields); err != nil {
+		return fiber.NewError(400, err.Error())
+	}
+	return nil
+}
+
+func (h *Handler) GetFieldConfig(c fiber.Ctx) error {
+	config, err := h.store.GetFieldConfig(c.Context())
+	if err != nil {
+		return fiber.NewError(500, "unable to load item field configuration")
+	}
+	return c.JSON(config)
+}
+
+func (h *Handler) SaveFieldConfig(c fiber.Ctx) error {
+	var input struct {
+		Fields []FieldDefinition `json:"fields"`
+	}
+	if err := c.Bind().Body(&input); err != nil {
+		return fiber.NewError(400, "invalid field configuration body")
+	}
+	config, err := h.store.SaveFieldConfig(c.Context(), input.Fields)
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(config)
 }
 func (h *Handler) SetItemActive(c fiber.Ctx) error {
 	id, err := pathID(c)

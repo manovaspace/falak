@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -25,6 +26,10 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 	}
 	if id == uuid.Nil {
 		id = newID()
+	}
+	extras, err := encodeExtras(input.Extras)
+	if err != nil {
+		return models.Item{}, fmt.Errorf("%w: extras must be a JSON object", ErrInvalid)
 	}
 	org := orgID(ctx)
 	var categoryActive bool
@@ -50,15 +55,14 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 			return models.Item{}, ErrNotFound
 		}
 	}
-	var err error
 	color := input.Color
 	if color == "" {
 		color = "sage"
 	}
 	if exists {
-		_, err = s.db.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org)
+		_, err = s.db.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,extras=$14,updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
 	} else {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active,org_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active,org_id,extras) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13,$14)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
 	}
 	if err != nil {
 		return models.Item{}, classifyDBError(err)
@@ -83,14 +87,56 @@ func (s *PostgresStore) getItem(ctx context.Context, id uuid.UUID) (models.Item,
 	if err != nil {
 		return models.Item{}, err
 	}
+	extras, err := decodeExtras(row.Extras)
+	if err != nil {
+		return models.Item{}, err
+	}
 	return models.Item{
 		ID: row.ID, CategoryID: row.CategoryID, CategorySlug: row.Slug, SKU: row.Sku,
 		NameFA: row.NameFa, NameEN: row.NameEn, Unit: row.Unit,
 		MinThreshold: minThreshold, WarnThreshold: warnThreshold, TargetStock: targetStock,
 		StorageRequirement: row.StorageRequirement, ImageSlug: pointerString(row.ImageSlug),
-		Glyph: row.Glyph.String, Color: row.Color.String, IsActive: row.IsActive,
+		Glyph: row.Glyph.String, Color: row.Color.String, Extras: extras, IsActive: row.IsActive,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}, nil
+}
+
+// GetItemByID is the ADR-052 item port adapter. An item from another
+// organization reads as not found, exactly like the catalog itself.
+func (s *PostgresStore) GetItemByID(ctx context.Context, id uuid.UUID) (*models.Item, error) {
+	item, err := s.getItem(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func encodeExtras(extras map[string]any) (json.RawMessage, error) {
+	if extras == nil {
+		return json.RawMessage(`{}`), nil
+	}
+	encoded, err := json.Marshal(extras)
+	if err != nil {
+		return nil, err
+	}
+	return encoded, nil
+}
+
+func decodeExtras(raw json.RawMessage) (map[string]any, error) {
+	if len(raw) == 0 {
+		return map[string]any{}, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal(raw, &extras); err != nil {
+		return nil, fmt.Errorf("decode item extras: %w", err)
+	}
+	if extras == nil {
+		extras = map[string]any{}
+	}
+	return extras, nil
 }
 
 func (s *PostgresStore) DeactivateItem(ctx context.Context, id uuid.UUID) error {

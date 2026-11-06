@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -239,7 +240,7 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
 	       i.min_threshold, i.warn_threshold, i.target_stock, i.storage_requirement,
-	       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at`
+	       i.image_slug, i.glyph, i.color, i.is_active, i.created_at, i.updated_at, i.extras`
 
 // itemOrder maps the accepted sort values. An explicit sort replaces the
 // search rank the catalog uses by default, because the caller asked for that
@@ -281,7 +282,11 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 	list := make([]models.Item, 0)
 	for rows.Next() {
 		var item models.Item
-		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		var extras json.RawMessage
+		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt, &extras); err != nil {
+			return ItemPage{}, err
+		}
+		if item.Extras, err = decodeExtras(extras); err != nil {
 			return ItemPage{}, err
 		}
 		list = append(list, item)

@@ -489,6 +489,36 @@
         ],
         "type": "object"
       },
+      "FieldDefinition": {
+        "properties": {
+          "key": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type",
+          "required"
+        ],
+        "type": "object"
+      },
       "IamAssignment": {
         "properties": {
           "id": {
@@ -772,6 +802,39 @@
           }
         ]
       },
+      "InventoryFieldConfig": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinition"
+            },
+            "type": "array"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "InventoryFieldConfigInput": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinition"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object"
+      },
       "Item": {
         "allOf": [
           {
@@ -827,6 +890,11 @@
           "color": {
             "maxLength": 20,
             "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "description": "Optional fields configured for the organization; unknown keys are rejected",
+            "type": "object"
           },
           "glyph": {
             "maxLength": 20,
@@ -1513,6 +1581,11 @@
           "entered_amount": {
             "type": "string"
           },
+          "extras": {
+            "additionalProperties": true,
+            "description": "Optional fields configured for the organization",
+            "type": "object"
+          },
           "file_size": {
             "minimum": 0,
             "type": [
@@ -1527,6 +1600,13 @@
           "is_overdue": {
             "description": "True when a due date is before today in Asia/Tehran and money is still owed",
             "type": "boolean"
+          },
+          "lines": {
+            "description": "Relational line items; empty unless the organization enables receipt_lines_enabled",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLine"
+            },
+            "type": "array"
           },
           "media_type": {
             "type": [
@@ -1672,6 +1752,134 @@
         ],
         "type": "object"
       },
+      "ReceiptFieldConfig": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinition"
+            },
+            "type": "array"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "receipt_lines_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "org_id",
+          "receipt_lines_enabled",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "ReceiptFieldConfigInput": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinition"
+            },
+            "type": "array"
+          },
+          "receipt_lines_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt_lines_enabled",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "ReceiptLine": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "Inventory item resolved through the inventory port",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "receipt_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "total_price": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "unit_price": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "receipt_id",
+          "description",
+          "quantity",
+          "unit_price",
+          "total_price"
+        ],
+        "type": "object"
+      },
+      "ReceiptLineInput": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "item_id": {
+            "description": "Inventory item resolved through the inventory port",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "total_price": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "unit_price": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ],
+        "type": "object"
+      },
       "ReceiptPage": {
         "properties": {
           "items": {
@@ -1810,6 +2018,18 @@
               "string",
               "null"
             ]
+          },
+          "extras": {
+            "additionalProperties": true,
+            "description": "Absent keeps the current extras; unknown keys are rejected",
+            "type": "object"
+          },
+          "lines": {
+            "description": "Absent keeps the current lines; requires receipt_lines_enabled",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineInput"
+            },
+            "type": "array"
           },
           "notes": {
             "maxLength": 10000,
@@ -3642,6 +3862,60 @@
         "summary": "Change a custom role's name or permissions"
       }
     },
+    "/api/v1/inventory/field-config": {
+      "get": {
+        "operationId": "getInventoryFieldConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryFieldConfig"
+                }
+              }
+            },
+            "description": "Configured optional item fields."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the organization's optional inventory field allowlist"
+      },
+      "put": {
+        "operationId": "saveInventoryFieldConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryFieldConfigInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryFieldConfig"
+                }
+              }
+            },
+            "description": "Saved optional item fields."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid field configuration"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace the organization's optional inventory field allowlist (requires inventory.catalog.manage)"
+      }
+    },
     "/api/v1/item-location-settings": {
       "get": {
         "operationId": "listItemLocationSettings",
@@ -4676,9 +4950,17 @@
                     "description": "Calendar due date as YYYY-MM-DD; empty or omitted means no due date",
                     "type": "string"
                   },
+                  "extras": {
+                    "description": "JSON object of optional fields configured for the organization; unknown keys are rejected",
+                    "type": "string"
+                  },
                   "file": {
                     "description": "Optional photo. PDF, JPEG, or PNG; default limit 10 MiB",
                     "format": "binary",
+                    "type": "string"
+                  },
+                  "lines": {
+                    "description": "JSON array of receipt lines; requires receipt_lines_enabled for the organization",
                     "type": "string"
                   },
                   "notes": {
@@ -4804,6 +5086,60 @@
           }
         },
         "summary": "Export all receipts matching the supported metadata filters as spreadsheet-safe UTF-8 CSV"
+      }
+    },
+    "/api/v1/receipts/field-config": {
+      "get": {
+        "operationId": "getReceiptFieldConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptFieldConfig"
+                }
+              }
+            },
+            "description": "Configured optional receipt fields."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the organization's optional receipt fields and receipt-line capability"
+      },
+      "put": {
+        "operationId": "saveReceiptFieldConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptFieldConfigInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptFieldConfig"
+                }
+              }
+            },
+            "description": "Saved optional receipt fields."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid field configuration"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace the organization's optional receipt fields and receipt-line capability (requires receipts.write)"
       }
     },
     "/api/v1/receipts/{id}": {
