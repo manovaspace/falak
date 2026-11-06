@@ -180,6 +180,21 @@ func (s *PostgresStore) SetItemActive(ctx context.Context, id uuid.UUID, active 
 			return err
 		}
 		if currentActive {
+			var hasBalance bool
+			err = tx.QueryRowContext(ctx, `
+				SELECT EXISTS(
+					SELECT 1 FROM inventory.stock_movements sm
+					WHERE sm.org_id = $1 AND sm.item_id = $2
+					GROUP BY sm.item_id
+					HAVING COALESCE(SUM(sm.quantity), 0) <> 0
+				)`, org, id).Scan(&hasBalance)
+			if err != nil {
+				return err
+			}
+			if hasBalance {
+				return ErrConflict
+			}
+
 			if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET is_active=FALSE,updated_at=now() WHERE id=$1 AND org_id=$2`, id, org); err != nil {
 				return err
 			}
