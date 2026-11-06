@@ -151,4 +151,3 @@ func TestValidateBatchCustomReasonValidator(t *testing.T) {
 		t.Fatalf("validateBatch(requestDeactivated) with validator = %v, want ErrInvalid", err)
 	}
 }
-

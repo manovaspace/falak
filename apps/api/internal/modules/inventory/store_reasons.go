@@ -138,4 +138,3 @@ func (s *PostgresStore) ActiveReasonExists(ctx context.Context, code string, rea
 	}
 	return isActiveReason, nil
 }
-
