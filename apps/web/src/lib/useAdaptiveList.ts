@@ -72,18 +72,23 @@ export function useAdaptiveList<T>(
   items: T[],
   options: UseAdaptiveListOptions<T>,
 ): UseAdaptiveListResult<T> {
+  const { filter, chunkSize = 12, pageSize = 15 } = options;
   const [query, setQueryState] = useState(options.initialQuery || "");
   const [chunkMultiplier, setChunkMultiplier] = useState(1);
   const [page, setPageState] = useState(1);
 
   const calculated = useMemo(
     () =>
-      calculateAdaptiveList(items, options, {
-        query,
-        chunkMultiplier,
-        page,
-      }),
-    [items, options, query, chunkMultiplier, page],
+      calculateAdaptiveList(
+        items,
+        { filter, chunkSize, pageSize },
+        {
+          query,
+          chunkMultiplier,
+          page,
+        },
+      ),
+    [items, filter, chunkSize, pageSize, query, chunkMultiplier, page],
   );
 
   const setQuery = useCallback((newQuery: string) => {

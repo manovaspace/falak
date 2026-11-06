@@ -11,10 +11,11 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { countLabel } from "../lib/count-label";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
+import { normalizeSearchText } from "../lib/search-text";
 import type {
   CatalogActions,
   CatalogEntry,
@@ -133,19 +134,32 @@ export default function CatalogPage({
 
   const activeEntities = store[catalog];
 
-  const matchesStatus = (entity: { active?: boolean }) => {
-    if (statusFilter === "all") return true;
-    const isActive = entity.active !== false;
-    return statusFilter === "active" ? isActive : !isActive;
-  };
+  const statusFilteredEntities = useMemo(
+    () =>
+      (activeEntities as (Item | NamedEntity)[])
+        .filter((entity) => {
+          if (statusFilter === "all") return true;
+          const isActive = entity.active !== false;
+          return statusFilter === "active" ? isActive : !isActive;
+        })
+        .sort(
+          (a, b) =>
+            localized(a, locale).localeCompare(localized(b, locale), locale) *
+            (sort === "nameAsc" ? 1 : -1),
+        ),
+    [activeEntities, statusFilter, sort, locale],
+  );
 
-  const statusFilteredEntities = (activeEntities as (Item | NamedEntity)[])
-    .filter(matchesStatus)
-    .sort(
-      (a, b) =>
-        localized(a, locale).localeCompare(localized(b, locale), locale) *
-        (sort === "nameAsc" ? 1 : -1),
-    );
+  const filterCatalogEntity = useCallback(
+    (entity: Item | NamedEntity, q: string) => {
+      const normalizedQuery = normalizeSearchText(q);
+      if (!normalizedQuery) return true;
+      return normalizeSearchText(localized(entity, locale)).includes(
+        normalizedQuery,
+      );
+    },
+    [locale],
+  );
 
   const {
     query: catalogQuery,
@@ -158,8 +172,7 @@ export default function CatalogPage({
     totalMatching,
   } = useAdaptiveList(statusFilteredEntities, {
     pageSize: 15,
-    filter: (entity, q) =>
-      localized(entity, locale).toLowerCase().includes(q.toLowerCase().trim()),
+    filter: filterCatalogEntity,
   });
 
   const hasCatalogResults = totalMatching > 0;

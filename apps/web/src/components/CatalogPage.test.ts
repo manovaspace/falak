@@ -131,4 +131,15 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
       "Page 2 must contain remaining 8 items",
     );
   });
+
+  it("memoizes statusFilteredEntities and uses normalizeSearchText for search", () => {
+    assert.ok(
+      content.includes("normalizeSearchText"),
+      "CatalogPage must use normalizeSearchText for search filter",
+    );
+    assert.ok(
+      content.includes("statusFilteredEntities = useMemo("),
+      "CatalogPage must wrap statusFilteredEntities in useMemo",
+    );
+  });
 });
