@@ -49,6 +49,7 @@ type Store interface {
 	GetReasons(ctx context.Context, page pagination.Params, filter ReasonFilters) (pagination.Result[models.Reason], error)
 	SaveReason(ctx context.Context, id uuid.UUID, input models.ReasonInput) (models.Reason, error)
 	SetReasonActive(ctx context.Context, id uuid.UUID, active bool) error
+	ActiveReasonExists(ctx context.Context, code string, reasonType string) (bool, error)
 
 	recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error)
 }

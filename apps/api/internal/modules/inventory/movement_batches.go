@@ -48,7 +48,32 @@ type movementLocation struct {
 // Create validates the command and prepares its complete ledger write using
 // the caller's context and verified Orbit subject.
 func (a *MovementBatchApplication) Create(ctx context.Context, request models.MovementBatchRequest, subject string, canAdjust bool) (models.MovementBatch, error) {
-	if err := validateBatch(request, canAdjust); err != nil {
+	var reasonValidator func(string) bool
+	if request.Action == models.InventoryActionWaste {
+		reasonsToCheck := make(map[string]struct{})
+		if request.ReasonCode != nil && strings.TrimSpace(*request.ReasonCode) != "" {
+			reasonsToCheck[strings.TrimSpace(*request.ReasonCode)] = struct{}{}
+		}
+		for _, entry := range request.Entries {
+			reason := entryReason(request, entry)
+			if reason != nil && strings.TrimSpace(*reason) != "" {
+				reasonsToCheck[strings.TrimSpace(*reason)] = struct{}{}
+			}
+		}
+		validMap := make(map[string]bool, len(reasonsToCheck))
+		for code := range reasonsToCheck {
+			active, err := a.store.ActiveReasonExists(ctx, code, "waste")
+			if err != nil {
+				return models.MovementBatch{}, err
+			}
+			validMap[code] = active
+		}
+		reasonValidator = func(code string) bool {
+			return validMap[strings.TrimSpace(code)]
+		}
+	}
+
+	if err := validateBatch(request, canAdjust, reasonValidator); err != nil {
 		return models.MovementBatch{}, err
 	}
 	subject = strings.TrimSpace(subject)
@@ -92,7 +117,11 @@ func (a *MovementBatchApplication) Create(ctx context.Context, request models.Mo
 	})
 }
 
-func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
+func validateBatch(request models.MovementBatchRequest, canAdjust bool, validator ...func(string) bool) error {
+	var reasonCheck func(string) bool
+	if len(validator) > 0 {
+		reasonCheck = validator[0]
+	}
 	if request.RequestID == uuid.Nil {
 		return fmt.Errorf("%w: request_id is required", ErrInvalid)
 	}
@@ -113,7 +142,7 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
 	}
 	if request.Action == models.InventoryActionWaste {
 		if request.ReasonCode != nil {
-			if err := validWasteReason(*request.ReasonCode); err != nil {
+			if err := validWasteReason(*request.ReasonCode, reasonCheck); err != nil {
 				return err
 			}
 		}
@@ -129,7 +158,7 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool) error {
 			if reason == nil {
 				return fmt.Errorf("%w: waste reason is required", ErrInvalid)
 			}
-			if err := validWasteReason(*reason); err != nil {
+			if err := validWasteReason(*reason, reasonCheck); err != nil {
 				return err
 			}
 		} else if entry.ReasonCode != nil && strings.TrimSpace(*entry.ReasonCode) != "" {
@@ -262,8 +291,18 @@ func entryReason(request models.MovementBatchRequest, entry models.MovementBatch
 	return request.ReasonCode
 }
 
-func validWasteReason(reason string) error {
-	switch strings.TrimSpace(reason) {
+func validWasteReason(reason string, customValidator func(string) bool) error {
+	trimmed := strings.TrimSpace(reason)
+	if trimmed == "" {
+		return fmt.Errorf("%w: waste reason is required", ErrInvalid)
+	}
+	if customValidator != nil {
+		if customValidator(trimmed) {
+			return nil
+		}
+		return fmt.Errorf("%w: unsupported waste reason", ErrInvalid)
+	}
+	switch trimmed {
 	case "spoiled", "damaged", "prep_error", "other":
 		return nil
 	}

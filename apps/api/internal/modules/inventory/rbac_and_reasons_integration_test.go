@@ -67,6 +67,20 @@ func TestReasonsStoreCRUD(t *testing.T) {
 		t.Fatalf("expected at least 1 waste reason, got %d", reasons.Total)
 	}
 
+	// ActiveReasonExists before deactivation
+	activeExists, err := store.ActiveReasonExists(ctx, slug, "waste")
+	if err != nil || !activeExists {
+		t.Fatalf("ActiveReasonExists(%q, waste) = (%v, %v), want (true, nil)", slug, activeExists, err)
+	}
+	idExists, err := store.ActiveReasonExists(ctx, reason.ID.String(), "waste")
+	if err != nil || !idExists {
+		t.Fatalf("ActiveReasonExists(%s, waste) = (%v, %v), want (true, nil)", reason.ID, idExists, err)
+	}
+	wrongType, err := store.ActiveReasonExists(ctx, slug, "consume")
+	if err != nil || wrongType {
+		t.Fatalf("ActiveReasonExists(%q, consume) = (%v, %v), want (false, nil)", slug, wrongType, err)
+	}
+
 	// Deactivate
 	if err := store.SetReasonActive(ctx, reason.ID, false); err != nil {
 		t.Fatalf("deactivate reason: %v", err)
@@ -80,6 +94,12 @@ func TestReasonsStoreCRUD(t *testing.T) {
 		if r.ID == reason.ID {
 			t.Fatalf("deactivated reason %s appeared in active list", reason.ID)
 		}
+	}
+
+	// ActiveReasonExists after deactivation
+	inactiveExists, err := store.ActiveReasonExists(ctx, slug, "waste")
+	if err != nil || inactiveExists {
+		t.Fatalf("ActiveReasonExists(%q, waste) after deactivation = (%v, %v), want (false, nil)", slug, inactiveExists, err)
 	}
 }
 
