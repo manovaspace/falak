@@ -1,0 +1,21 @@
+:16000 {
+    handle /api/v1/receipts/* {
+        reverse_proxy receipts:16000
+    }
+
+    handle /api/v1/inventory/* {
+        reverse_proxy inventory:16000
+    }
+
+    handle /api/v1/identity/* {
+        reverse_proxy identity:16000
+    }
+
+    handle /api/v1/* {
+        reverse_proxy api:16000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
