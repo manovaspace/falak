@@ -148,3 +148,35 @@ export function MetricSkeleton() {
     />
   );
 }
+
+/** Reports placeholder: title, segmented control, date navigator, metric cards, chart. */
+export function ReportsSkeleton() {
+  const label = useLoadingLabel();
+  return (
+    <div
+      className="page space-y-4 max-w-5xl mx-auto px-4 py-6"
+      aria-busy="true"
+    >
+      <span className="sr-only" role="status">
+        {label}
+      </span>
+      <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
+        <Skeleton className="fryto-skeleton h-4 w-28 rounded" />
+      </div>
+      <Skeleton className="fryto-skeleton h-10 w-full rounded-xl" />
+      <Skeleton className="fryto-skeleton h-12 w-full rounded-xl" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div
+            key={i}
+            className="bg-card p-3 rounded-xl border border-border flex flex-col gap-2 shadow-xs"
+          >
+            <Skeleton className="fryto-skeleton h-3 w-16 rounded" />
+            <Skeleton className="fryto-skeleton h-6 w-12 rounded" />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="fryto-skeleton h-64 w-full rounded-xl" />
+    </div>
+  );
+}
