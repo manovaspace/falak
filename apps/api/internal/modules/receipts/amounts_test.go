@@ -106,4 +106,15 @@ func TestDeriveReceipt(t *testing.T) {
 			t.Fatal("fully paid receipt was reported overdue")
 		}
 	})
+
+	t.Run("large amounts exceeding int64 do not overflow", func(t *testing.T) {
+		large := Receipt{AmountMinorUnits: "100000000000000000000", PaidMinorUnits: "0"}
+		deriveReceipt(&large, time.Now())
+		if large.Status != "unpaid" {
+			t.Fatalf("status = %q, want unpaid", large.Status)
+		}
+		if large.RemainingMinorUnits != "100000000000000000000" {
+			t.Fatalf("remaining = %q, want 100000000000000000000", large.RemainingMinorUnits)
+		}
+	})
 }
