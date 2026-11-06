@@ -42,10 +42,10 @@ func setup(t *testing.T) *sql.DB {
 	return db
 }
 
-func envelope(t *testing.T) messagebus.Envelope {
+func envelope(t *testing.T, subject string) messagebus.Envelope {
 	t.Helper()
-	env, err := messagebus.NewEnvelope("receipts.payment.recorded",
-		[]byte(`{"payment_id":"`+uuid.NewString()+`"}`), "fryto-ops", "1")
+	env, err := messagebus.NewEnvelope(subject,
+		[]byte(`{"payment_id":"`+uuid.NewString()+`"}`), "falak", "1")
 	if err != nil {
 		t.Fatalf("envelope: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestRelayPublishesCommittedRowsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", envelope(t)); err != nil {
+	if err := outbox.Insert(ctx, tx, "payments.payment.created", envelope(t, "payments.payment.created")); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -102,7 +102,7 @@ func TestInsertRollbackLeavesNoEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.Insert(ctx, tx, "receipts.payment.recorded", envelope(t)); err != nil {
+	if err := outbox.Insert(ctx, tx, "payments.payment.created", envelope(t, "payments.payment.created")); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	if err := tx.Rollback(); err != nil {
@@ -128,7 +128,7 @@ func TestRelayRecordsFailureAndRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.Insert(ctx, tx, "receipts.payment.voided", envelope(t)); err != nil {
+	if err := outbox.Insert(ctx, tx, "payments.payment.refunded", envelope(t, "payments.payment.refunded")); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
