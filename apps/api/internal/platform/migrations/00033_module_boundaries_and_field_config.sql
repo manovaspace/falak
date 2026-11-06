@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS inventory.org_field_configs (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE inventory.org_field_configs ENABLE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE inventory.org_field_configs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON inventory.org_field_configs;
 CREATE POLICY tenant_isolation ON inventory.org_field_configs
@@ -32,7 +34,9 @@ CREATE TABLE IF NOT EXISTS receipts.org_field_configs (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.org_field_configs ENABLE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.org_field_configs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON receipts.org_field_configs;
 CREATE POLICY tenant_isolation ON receipts.org_field_configs
@@ -52,8 +56,11 @@ CREATE TABLE IF NOT EXISTS receipts.receipt_lines (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- squawk-ignore require-concurrent-index-creation -- the table is new and empty in this migration
 CREATE INDEX IF NOT EXISTS receipt_lines_org_receipt_idx ON receipts.receipt_lines (org_id, receipt_id);
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.receipt_lines ENABLE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.receipt_lines FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON receipts.receipt_lines;
 CREATE POLICY tenant_isolation ON receipts.receipt_lines
@@ -64,9 +71,14 @@ CREATE POLICY tenant_isolation ON receipts.receipt_lines
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- squawk-ignore ban-drop-table -- rollback drops only the tables added by this migration
 DROP TABLE IF EXISTS receipts.receipt_lines;
+-- squawk-ignore ban-drop-table -- rollback drops only the tables added by this migration
 DROP TABLE IF EXISTS receipts.org_field_configs;
+-- squawk-ignore ban-drop-table -- rollback drops only the tables added by this migration
 DROP TABLE IF EXISTS inventory.org_field_configs;
 
+-- squawk-ignore ban-drop-column -- rollback restores the previous schema shape
 ALTER TABLE receipts.receipts DROP COLUMN IF EXISTS extras;
+-- squawk-ignore ban-drop-column -- rollback restores the previous schema shape
 ALTER TABLE inventory.items DROP COLUMN IF EXISTS extras;
