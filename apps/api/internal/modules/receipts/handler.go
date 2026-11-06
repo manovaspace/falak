@@ -26,6 +26,7 @@ const defaultMaxUpload = 10 << 20
 type Handler struct {
 	Store     Store
 	Storage   storage.ObjectStore
+	Items     ItemPort
 	MaxUpload int64
 	Auth      identity.Authenticator
 }
@@ -52,22 +53,42 @@ type Receipt struct {
 	IsOverdue              bool      `json:"is_overdue"`
 	Payments               []Payment `json:"payments,omitempty"`
 
-	Quantity         *string   `json:"quantity,omitempty"`
-	QuantityUnit     *string   `json:"quantity_unit,omitempty"`
-	Notes            *string   `json:"notes,omitempty"`
-	PurchaseAt       time.Time `json:"purchase_at"`
-	UploaderSubject  string    `json:"uploader_subject"`
-	UploaderName     string    `json:"uploader_name"`
-	OriginalFilename *string   `json:"original_filename"`
-	MediaType        *string   `json:"media_type"`
-	FileSize         *int64    `json:"file_size"`
-	CreatedAt        time.Time `json:"created_at"`
+	Quantity         *string        `json:"quantity,omitempty"`
+	QuantityUnit     *string        `json:"quantity_unit,omitempty"`
+	Notes            *string        `json:"notes,omitempty"`
+	Extras           map[string]any `json:"extras,omitempty"`
+	Lines            []ReceiptLine  `json:"lines,omitempty"`
+	PurchaseAt       time.Time      `json:"purchase_at"`
+	UploaderSubject  string         `json:"uploader_subject"`
+	UploaderName     string         `json:"uploader_name"`
+	OriginalFilename *string        `json:"original_filename"`
+	MediaType        *string        `json:"media_type"`
+	FileSize         *int64         `json:"file_size"`
+	CreatedAt        time.Time      `json:"created_at"`
+}
+
+// ReceiptLine is one relational line item on a receipt. The table exists for
+// every organization; the capability flag only changes whether writes accept
+// lines (ADR-053).
+type ReceiptLine struct {
+	ID          string         `json:"id"`
+	ReceiptID   string         `json:"receipt_id,omitempty"`
+	ItemID      *string        `json:"item_id,omitempty"`
+	Description string         `json:"description"`
+	Quantity    float64        `json:"quantity"`
+	UnitPrice   float64        `json:"unit_price"`
+	TotalPrice  float64        `json:"total_price"`
+	Extras      map[string]any `json:"extras,omitempty"`
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/receipt-categories", h.Auth.Middleware(identity.PermissionReceiptsRead), h.categories)
 	api.Post("/receipts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.create)
 	api.Get("/receipts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.list)
+	// Field configuration precedes the receipt-by-id routes so "field-config"
+	// is never read as a receipt id.
+	api.Get("/receipts/field-config", h.Auth.Middleware(identity.PermissionReceiptsRead), h.getFieldConfig)
+	api.Put("/receipts/field-config", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.saveFieldConfig)
 	api.Get("/receipts/export.csv", h.Auth.Middleware(identity.PermissionReceiptsExport), h.exportCSV)
 	// Payment routes precede the receipt-by-id routes so "payments" is never
 	// read as a receipt id.
@@ -186,13 +207,24 @@ func (h Handler) create(c fiber.Ctx) error {
 		}
 		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
 	}
+	extras, err := decodeExtrasForm(c.FormValue("extras"))
+	if err != nil {
+		return fiber.NewError(400, "extras must be a JSON object")
+	}
+	lines, err := decodeLinesForm(c.FormValue("lines"))
+	if err != nil {
+		return fiber.NewError(400, "lines must be a JSON array")
+	}
+	if err := validateReceiptFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
+		return receiptFieldError(err)
+	}
 	created, err := NewReceiptCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateReceiptInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
-		DueOn: dueOn, InitialPayment: initialPayment,
+		DueOn: dueOn, InitialPayment: initialPayment, Extras: extras, Lines: lines,
 	})
 	if err != nil {
 		switch err {
@@ -517,7 +549,9 @@ func (h Handler) update(c fiber.Ctx) error {
 		Notes        *string    `json:"notes"`
 		PurchaseAt   *time.Time `json:"purchase_at"`
 		// RawMessage keeps absent, null, and a string distinct.
-		DueOn json.RawMessage `json:"due_on"`
+		DueOn  json.RawMessage `json:"due_on"`
+		Extras json.RawMessage `json:"extras"`
+		Lines  json.RawMessage `json:"lines"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid receipt body")
@@ -599,11 +633,32 @@ func (h Handler) update(c fiber.Ctx) error {
 			}
 		}
 	}
+	setExtras := len(request.Extras) > 0
+	extras := current.Extras
+	if setExtras {
+		if extras, err = decodeExtrasJSON(request.Extras); err != nil {
+			return fiber.NewError(400, "extras must be a JSON object")
+		}
+	}
+	setLines := len(request.Lines) > 0
+	lines := current.Lines
+	if setLines {
+		if lines, err = decodeLinesJSON(request.Lines); err != nil {
+			return fiber.NewError(400, "lines must be a JSON array")
+		}
+	}
+	if setExtras || setLines {
+		if err := validateReceiptFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
+			return receiptFieldError(err)
+		}
+	}
 	err = h.Store.UpdateReceipt(c.Context(), ReceiptUpdate{
 		ID: id, Title: title, CategoryID: categoryID,
 		EnteredAmount: amount, AmountMinorUnits: minor,
 		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
 		SetDueOn: setDueOn, DueOn: dueOn,
+		SetExtras: setExtras, Extras: extras,
+		SetLines: setLines, Lines: lines,
 	})
 	switch {
 	case err == nil:
@@ -640,6 +695,89 @@ func (h Handler) exportCSV(c fiber.Ctx) error {
 	// reader (and DB rows) on completion or client disconnect. A read error
 	// aborts chunked transmission, so a partial CSV cannot end successfully.
 	return c.SendStream(observability.Stream(c.Context(), stream))
+}
+
+func (h Handler) getFieldConfig(c fiber.Ctx) error {
+	config, err := h.Store.GetFieldConfig(c.Context())
+	if err != nil {
+		return fiber.NewError(500, "unable to load receipt field configuration")
+	}
+	return c.JSON(config)
+}
+
+func (h Handler) saveFieldConfig(c fiber.Ctx) error {
+	var config OrgFieldConfig
+	if err := c.Bind().Body(&config); err != nil {
+		return fiber.NewError(400, "invalid field configuration body")
+	}
+	saved, err := h.Store.SaveFieldConfig(c.Context(), config)
+	if err != nil {
+		if errors.Is(err, errReceiptLineInvalid) {
+			return fiber.NewError(400, err.Error())
+		}
+		return fiber.NewError(500, "unable to save receipt field configuration")
+	}
+	return c.JSON(saved)
+}
+
+// receiptFieldError maps field validation onto the HTTP envelope: caller input
+// is 400, while a failed configuration read is a server error.
+func receiptFieldError(err error) error {
+	if errors.Is(err, errReceiptFieldConfig) {
+		return fiber.NewError(500, "unable to load receipt field configuration")
+	}
+	return fiber.NewError(400, err.Error())
+}
+
+func decodeExtrasForm(raw string) (map[string]any, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal([]byte(raw), &extras); err != nil {
+		return nil, err
+	}
+	return extras, nil
+}
+
+func decodeExtrasJSON(raw json.RawMessage) (map[string]any, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return map[string]any{}, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal(trimmed, &extras); err != nil {
+		return nil, err
+	}
+	if extras == nil {
+		extras = map[string]any{}
+	}
+	return extras, nil
+}
+
+func decodeLinesForm(raw string) ([]ReceiptLine, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var lines []ReceiptLine
+	if err := json.Unmarshal([]byte(raw), &lines); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
+func decodeLinesJSON(raw json.RawMessage) ([]ReceiptLine, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	var lines []ReceiptLine
+	if err := json.Unmarshal(trimmed, &lines); err != nil {
+		return nil, err
+	}
+	return lines, nil
 }
 
 func toMinorUnits(value string) (string, error) {

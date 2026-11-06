@@ -53,6 +53,8 @@ type CreateReceiptInput struct {
 	Contents         []byte
 	DueOn            *string
 	InitialPayment   *CreatePaymentInput
+	Extras           map[string]any
+	Lines            []ReceiptLine
 }
 
 // ReceiptCreationApplication coordinates private file upload, metadata insert,
@@ -154,6 +156,7 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
+		Extras: input.Extras, Lines: input.Lines,
 	}); err != nil {
 		return Receipt{}, errReceiptMetadata
 	}

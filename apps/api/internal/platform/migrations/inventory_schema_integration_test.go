@@ -93,8 +93,9 @@ func TestInventorySchemaAdoptionAndRollback(t *testing.T) {
 
 	// The store is organization-scoped, so apply through the org_id expand step
 	// before reading. The rows inserted above are backfilled to the default
-	// organization by 00019.
-	if err := goose.UpTo(db, ".", 20); err != nil {
+	// organization by 00019. Apply the current schema too: the store reads the
+	// extras column introduced by 00033.
+	if err := goose.UpTo(db, ".", 33); err != nil {
 		t.Fatalf("apply organization columns: %v", err)
 	}
 	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
@@ -137,8 +138,8 @@ func TestInventorySchemaAdoptionAndRollback(t *testing.T) {
 	assertIndexSchema(t, db, "stock_movements_batch_idx", "inventory")
 	assertIndexSchema(t, db, "inventory_movement_batches_request_id_key", "inventory")
 	assertConstraintSchema(t, db, "items_pkey", "inventory")
-	assertConstraintSchema(t, db, "items_category_id_fkey", "inventory")
-	assertConstraintSchema(t, db, "stock_movements_batch_id_fkey", "inventory")
+	assertConstraintSchema(t, db, "items_org_category_fkey", "inventory")
+	assertConstraintSchema(t, db, "stock_movements_org_batch_fkey", "inventory")
 	assertConstraintSchema(t, db, "reasons_type_check", "inventory")
 	assertTriggerOnSchema(t, db, "inventory", "items", "items_schema_probe")
 	assertSequenceSchema(t, db, "items_schema_probe_seq", "inventory")

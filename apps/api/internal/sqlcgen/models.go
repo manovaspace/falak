@@ -6,6 +6,7 @@ package sqlcgen
 
 import (
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,8 +24,23 @@ type BrandingOrgBranding struct {
 	UpdatedAt         time.Time
 }
 
+type InventoryOrgFieldConfig struct {
+	OrgID     uuid.UUID
+	Fields    json.RawMessage
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type ProvisioningOrg struct {
 	OrgID         uuid.UUID
 	ProvisionedAt time.Time
 	Source        string
+}
+
+type ReceiptsOrgFieldConfig struct {
+	OrgID               uuid.UUID
+	ReceiptLinesEnabled bool
+	Fields              json.RawMessage
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }

@@ -7,7 +7,7 @@ SELECT id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,z
 FROM inventory.locations WHERE id=$1 AND org_id=$2;
 
 -- name: GetItem :one
-SELECT i.id,i.category_id,c.slug,i.sku,i.name_fa,i.name_en,i.unit,i.min_threshold,i.warn_threshold,i.target_stock,i.storage_requirement,i.image_slug,i.glyph,i.color,i.is_active,i.created_at,i.updated_at
+SELECT i.id,i.category_id,c.slug,i.sku,i.name_fa,i.name_en,i.unit,i.min_threshold,i.warn_threshold,i.target_stock,i.storage_requirement,i.image_slug,i.glyph,i.color,i.is_active,i.created_at,i.updated_at,i.extras
 FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id
 WHERE i.id=$1 AND i.org_id=$2 AND c.org_id=$2;
 

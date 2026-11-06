@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -86,6 +87,23 @@ func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 	})
 }
 
+// itemPort adapts the inventory store to the receipts module's item lookup
+// port. Receipts never imports inventory (ADR-052).
+type itemPort struct{ store inventory.Store }
+
+func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*receipts.InventoryItem, error) {
+	if p.store == nil {
+		return nil, errors.New("inventory item lookup is unavailable")
+	}
+	item, err := p.store.GetItemByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &receipts.InventoryItem{
+		ID: item.ID, SKU: item.SKU, NameFA: item.NameFA, NameEN: item.NameEN, Unit: item.Unit,
+	}, nil
+}
+
 // RegisterIdentity mounts Orbit sign-in, profile and the role-administration
 // routes. The identity service owns these routes; split modes do not call it.
 func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
@@ -152,6 +170,7 @@ func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	receipts.Handler{
 		Store: dependencies.ReceiptStore, Storage: dependencies.ObjectStore,
+		Items:     itemPort{store: dependencies.InventoryStore},
 		MaxUpload: dependencies.ReceiptMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
@@ -217,6 +236,7 @@ var inventoryRoutePrefixes = []string{
 	"/api/v1/movements",
 	"/api/v1/dashboard-summary",
 	"/api/v1/reasons",
+	"/api/v1/inventory",
 }
 
 // receiptsRoutePrefixes are the paths the receipts handler registers.

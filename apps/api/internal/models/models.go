@@ -47,23 +47,24 @@ type Location struct {
 }
 
 type Item struct {
-	ID                 uuid.UUID `json:"id" db:"id"`
-	CategoryID         uuid.UUID `json:"category_id" db:"category_id"`
-	CategorySlug       string    `json:"category_slug" db:"category_slug"`
-	SKU                string    `json:"sku" db:"sku"`
-	NameFA             string    `json:"name_fa" db:"name_fa"`
-	NameEN             string    `json:"name_en" db:"name_en"`
-	Unit               string    `json:"unit" db:"unit"`
-	MinThreshold       float64   `json:"min_threshold" db:"min_threshold"`
-	WarnThreshold      *float64  `json:"warn_threshold,omitempty" db:"warn_threshold"`
-	TargetStock        float64   `json:"target_stock" db:"target_stock"`
-	StorageRequirement string    `json:"storage_requirement" db:"storage_requirement"`
-	ImageSlug          *string   `json:"image_slug,omitempty" db:"image_slug"`
-	Glyph              string    `json:"glyph" db:"glyph"`
-	Color              string    `json:"color" db:"color"`
-	IsActive           bool      `json:"is_active" db:"is_active"`
-	CreatedAt          time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at" db:"updated_at"`
+	ID                 uuid.UUID      `json:"id" db:"id"`
+	CategoryID         uuid.UUID      `json:"category_id" db:"category_id"`
+	CategorySlug       string         `json:"category_slug" db:"category_slug"`
+	SKU                string         `json:"sku" db:"sku"`
+	NameFA             string         `json:"name_fa" db:"name_fa"`
+	NameEN             string         `json:"name_en" db:"name_en"`
+	Unit               string         `json:"unit" db:"unit"`
+	MinThreshold       float64        `json:"min_threshold" db:"min_threshold"`
+	WarnThreshold      *float64       `json:"warn_threshold,omitempty" db:"warn_threshold"`
+	TargetStock        float64        `json:"target_stock" db:"target_stock"`
+	StorageRequirement string         `json:"storage_requirement" db:"storage_requirement"`
+	ImageSlug          *string        `json:"image_slug,omitempty" db:"image_slug"`
+	Glyph              string         `json:"glyph" db:"glyph"`
+	Color              string         `json:"color" db:"color"`
+	Extras             map[string]any `json:"extras,omitempty" db:"extras"`
+	IsActive           bool           `json:"is_active" db:"is_active"`
+	CreatedAt          time.Time      `json:"created_at" db:"created_at"`
+	UpdatedAt          time.Time      `json:"updated_at" db:"updated_at"`
 }
 
 type ItemLocationSettings struct {
@@ -190,6 +191,8 @@ type ItemInput struct {
 	ImageSlug          *string   `json:"image_slug,omitempty"`
 	Glyph              string    `json:"glyph,omitempty"`
 	Color              string    `json:"color,omitempty"`
+	// Extras carries the organization's configured optional fields (ADR-053).
+	Extras map[string]any `json:"extras,omitempty"`
 }
 
 type ItemLocationSettingsInput struct {

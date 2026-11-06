@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,8 +45,8 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 }
 
 const insertReceipt = `-- name: InsertReceipt :exec
-INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on)
-VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
 `
 
 type InsertReceiptParams struct {
@@ -65,6 +66,7 @@ type InsertReceiptParams struct {
 	FileSize         sql.NullInt64
 	ObjectKey        sql.NullString
 	DueOn            sql.NullTime
+	Extras           json.RawMessage
 }
 
 func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) error {
@@ -85,6 +87,7 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 		arg.FileSize,
 		arg.ObjectKey,
 		arg.DueOn,
+		arg.Extras,
 	)
 	return err
 }

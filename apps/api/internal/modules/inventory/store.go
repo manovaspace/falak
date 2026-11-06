@@ -17,6 +17,9 @@ type Store interface {
 	GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error)
 	GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error)
 	GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error)
+	// GetItemByID is the cross-module item port the receipts module reads
+	// through (ADR-052). It never exposes inventory SQL to another module.
+	GetItemByID(ctx context.Context, id uuid.UUID) (*models.Item, error)
 	GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error)
 	GetInventoryBalances(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error)
 	GetDashboardSummary(ctx context.Context, recentLimit int, scope DashboardScope) (DashboardSummary, error)
@@ -37,6 +40,11 @@ type Store interface {
 	SaveItem(ctx context.Context, id uuid.UUID, input models.ItemInput) (models.Item, error)
 	SetItemActive(ctx context.Context, id uuid.UUID, active bool) error
 	SaveLocationSettings(ctx context.Context, itemID, locationID uuid.UUID, input models.ItemLocationSettingsInput) (models.ItemLocationSettings, error)
+
+	// GetFieldConfig and SaveFieldConfig own the organization's optional item
+	// field allowlist (ADR-053).
+	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
+	SaveFieldConfig(ctx context.Context, fields []FieldDefinition) (OrgFieldConfig, error)
 
 	GetReasons(ctx context.Context, page pagination.Params, filter ReasonFilters) (pagination.Result[models.Reason], error)
 	SaveReason(ctx context.Context, id uuid.UUID, input models.ReasonInput) (models.Reason, error)
