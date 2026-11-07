@@ -6,6 +6,7 @@
 //	  [--accent "#8D1523"] [--logo ./fryto-logo.svg] [--icon ./fryto-app-icon.svg]
 //
 // Tenant brand files are not kept in this repository; pass the operator's copies.
+//
 //	go run ./cmd/branding show --org <uuid>
 //
 // --logo and --icon read the S3_* variables and upload through the same
