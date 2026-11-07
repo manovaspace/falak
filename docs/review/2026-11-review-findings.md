@@ -4,12 +4,13 @@
 **Audited Target:** `clients/manova/falak`  
 **Tracking Issue:** [manovaspace/falak#111](https://github.com/manovaspace/falak/issues/111)  
 **Phases Covered:** Phase 0 (Orientation) through Phase 7 (Synthesis)  
+**Verified against main:** 2026-11-07. Findings #120–#129 are all fixed and closed (see the status column in section 3). The org_id/RLS migration (`7beb263`, #76) is merged and `00029_org_id_rls.sql` enforces `FORCE ROW LEVEL SECURITY`; the production database had it applied on 2026-11-07.  
 
 ---
 
 ## 1. Executive Summary
 
-A comprehensive systematic review of the Falak operations SaaS platform (Fryto tenant #1) was conducted across seven distinct phases examining architecture, invariants, domain boundaries, lifecycles, data flows, hostile abuse conditions, and cross-cutting quality. The platform exhibits high architectural maturity in financial integrity, multi-tenant database isolation (dual-layer query parameterization and PostgreSQL Row-Level Security), and atomic inventory movement batching with row locks. Ten concrete issues were triaged into actionable bug issues ([#120](https://github.com/manovaspace/falak/issues/120)–[#129](https://github.com/manovaspace/falak/issues/129)), most notably an instance-wide advisory lock causing cross-tenant blocking risk, stranded stock upon item deactivation, hardcoded waste reason validation in movement batches, and frontend memoization/safe-area gaps.
+A comprehensive systematic review of the Falak operations SaaS platform (Fryto tenant #1) was conducted across seven distinct phases examining architecture, invariants, domain boundaries, lifecycles, data flows, hostile abuse conditions, and cross-cutting quality. The platform exhibits high architectural maturity in financial integrity, multi-tenant database isolation (dual-layer query parameterization and PostgreSQL Row-Level Security), and atomic inventory movement batching with row locks. Ten concrete issues were triaged into actionable bug issues ([#120](https://github.com/manovaspace/falak/issues/120)–[#129](https://github.com/manovaspace/falak/issues/129)), most notably an instance-wide advisory lock causing cross-tenant blocking risk (since fixed: the lock is scoped per organization in `identity/owner_guard.go`), stranded stock upon item deactivation, hardcoded waste reason validation in movement batches, and frontend memoization/safe-area gaps.
 
 ---
 
@@ -33,18 +34,18 @@ A comprehensive systematic review of the Falak operations SaaS platform (Fryto t
 
 ## 3. Triaged Issues & Findings Log
 
-| Issue # | Severity | Component | Summary |
-|---|---|---|---|
-| [#120](https://github.com/manovaspace/falak/issues/120) | **High** | `identity` | Scope PostgreSQL advisory lock `812441` by tenant UUID to eliminate cross-tenant lock contention. |
-| [#121](https://github.com/manovaspace/falak/issues/121) | **Major** | `inventory` | Prevent deactivating catalog items with non-zero stock balance to prevent stranded inventory. |
-| [#122](https://github.com/manovaspace/falak/issues/122) | **Major** | `inventory` | Validate waste reasons against active database reasons in `inventory.reasons` instead of hardcoded switch. |
-| [#123](https://github.com/manovaspace/falak/issues/123) | **Major** | `apps/web` | Add Next.js `(ops)/error.tsx` and `global-error.tsx` to prevent unhandled React render crashes to blank screens. |
-| [#124](https://github.com/manovaspace/falak/issues/124) | **Major** | `apps/web` | Wrap `CatalogEntryDialog.tsx` in Radix `Dialog` / `ResponsiveSheet` for accessible focus trap and restoration. |
-| [#125](https://github.com/manovaspace/falak/issues/125) | **Major** | `apps/web` | Account for `env(safe-area-inset-bottom)` in mobile floating bottom navigation (`.main-nav`). |
-| [#126](https://github.com/manovaspace/falak/issues/126) | **Major** | `apps/web` | Fix memoization leak in `useAdaptiveList.ts` and memoize `statusFilteredEntities` in `CatalogPage.tsx`. |
-| [#127](https://github.com/manovaspace/falak/issues/127) | **Major** | `apps/web` | Add `app/(ops)/reports/loading.tsx` skeleton to eliminate flashing "0 operations" and empty states. |
-| [#128](https://github.com/manovaspace/falak/issues/128) | **Medium** | `receipts` | Guard against integer parse overflow in `amounts.go:70` (`strconv.ParseInt`) to prevent false "paid" status. |
-| [#129](https://github.com/manovaspace/falak/issues/129) | **Medium** | `apps/web` | Apply `normalizeSearchText` in `CatalogPage.tsx` search instead of naive `.toLowerCase().includes()`. |
+| Issue # | Severity | Component | Summary | Status (2026-11-07) |
+|---|---|---|---|---|
+| [#120](https://github.com/manovaspace/falak/issues/120) | **High** | `identity` | Scope PostgreSQL advisory lock `812441` by tenant UUID to eliminate cross-tenant lock contention. | Fixed: per-organization lock (`d941cdc`, #131) |
+| [#121](https://github.com/manovaspace/falak/issues/121) | **Major** | `inventory` | Prevent deactivating catalog items with non-zero stock balance to prevent stranded inventory. | Fixed (`c670df0`, #134) |
+| [#122](https://github.com/manovaspace/falak/issues/122) | **Major** | `inventory` | Validate waste reasons against active database reasons in `inventory.reasons` instead of hardcoded switch. | Fixed (`c11d12f`, #139) |
+| [#123](https://github.com/manovaspace/falak/issues/123) | **Major** | `apps/web` | Add Next.js `(ops)/error.tsx` and `global-error.tsx` to prevent unhandled React render crashes to blank screens. | Fixed (`5a2fe49`, #138) |
+| [#124](https://github.com/manovaspace/falak/issues/124) | **Major** | `apps/web` | Wrap `CatalogEntryDialog.tsx` in Radix `Dialog` / `ResponsiveSheet` for accessible focus trap and restoration. | Fixed (`39b4205`, #140) |
+| [#125](https://github.com/manovaspace/falak/issues/125) | **Major** | `apps/web` | Account for `env(safe-area-inset-bottom)` in mobile floating bottom navigation (`.main-nav`). | Fixed (`1fcc44c`, #135) |
+| [#126](https://github.com/manovaspace/falak/issues/126) | **Major** | `apps/web` | Fix memoization leak in `useAdaptiveList.ts` and memoize `statusFilteredEntities` in `CatalogPage.tsx`. | Fixed (`1e35141`, #136) |
+| [#127](https://github.com/manovaspace/falak/issues/127) | **Major** | `apps/web` | Add `app/(ops)/reports/loading.tsx` skeleton to eliminate flashing "0 operations" and empty states. | Fixed (`de59011`, #137) |
+| [#128](https://github.com/manovaspace/falak/issues/128) | **Medium** | `receipts` | Guard against integer parse overflow in `amounts.go:70` (`strconv.ParseInt`) to prevent false "paid" status. | Fixed (`01c476a`, #133) |
+| [#129](https://github.com/manovaspace/falak/issues/129) | **Medium** | `apps/web` | Apply `normalizeSearchText` in `CatalogPage.tsx` search instead of naive `.toLowerCase().includes()`. | Fixed (`1e35141`, #136) |
 
 ---
 
@@ -80,7 +81,7 @@ A comprehensive systematic review of the Falak operations SaaS platform (Fryto t
 
 ### Phase 5: Hostile Conditions (Closed: [#117](https://github.com/manovaspace/falak/issues/117))
 - Verified resilience against SQL injection, XSS in SVG logos (sandboxed CSP headers), negative inputs, and CSV formula injection.
-- Identified cross-tenant lock contention risk from global advisory lock `812441` ([#120](https://github.com/manovaspace/falak/issues/120)) and missing Next.js error boundaries ([#123](https://github.com/manovaspace/falak/issues/123)).
+- Identified cross-tenant lock contention risk from global advisory lock `812441` ([#120](https://github.com/manovaspace/falak/issues/120), fixed: the lock is now per organization) and missing Next.js error boundaries ([#123](https://github.com/manovaspace/falak/issues/123)).
 
 ### Phase 6: Cross-cutting Quality (Closed: [#118](https://github.com/manovaspace/falak/issues/118))
 - Internationalization: Persian numerals (۰-۹) on `fa` vs Latin (0-9) on `en` verified across all modules. Self-hosted Vazirmatn font bound to all CSS font roles.
