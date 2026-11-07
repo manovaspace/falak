@@ -74,7 +74,7 @@ describe("tenant identity", () => {
   it("prefixes the document title with the tenant name", () => {
     assert.equal(
       documentTitle("Fryto", "Inventory, made simple"),
-      "Fryto · Inventory, made simple | Fryto Ops",
+      "Fryto · Inventory, made simple | Falak",
     );
   });
 

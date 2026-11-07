@@ -18,7 +18,7 @@ export function tenantInitials(name: string): string {
 
 /** The document title prefix is the tenant's display name. */
 export function documentTitle(name: string, tagline: string): string {
-  return `${name} · ${tagline} | Fryto Ops`;
+  return `${name} · ${tagline} | Falak`;
 }
 
 function findOrCreateLink(doc: Document, rel: string): HTMLLinkElement | null {
