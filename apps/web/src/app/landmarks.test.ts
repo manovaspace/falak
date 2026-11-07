@@ -13,9 +13,12 @@ const allowedMainFiles = new Set([
   "app/(ops)/layout.tsx", // StaticBootFallback, shown only while the shell loads
   "app/global-error.tsx", // root error boundary, replaces the shell on uncaught errors
   "app/not-found.tsx", // root 404, replaces the shell for unmatched routes
+  "app/tenant-not-found/page.tsx", // proxy 404 for an unknown tenant host, no shell
+  "app/tenant-unavailable/page.tsx", // proxy 503 when the tenant lookup fails, no shell
   "components/access-blocked.tsx", // full-page organization/module rejection
   "components/AppShell.tsx", // the shell's own content landmark
   "components/LoginPage.tsx", // replaces the shell
+  "components/NotTenantMember.tsx", // replaces the shell on a tenant the account is not a member of
   "components/org-picker.tsx", // full-screen organization picker
   "components/PendingAccess.tsx", // replaces the shell
   "components/loading/BootScreen.tsx", // replaces the shell

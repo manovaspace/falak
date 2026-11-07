@@ -58,3 +58,44 @@ describe("shell gate ordering", () => {
     assert.equal(shellGate({ ...READY, orgsLoaded: false }), "loading");
   });
 });
+
+describe("shell gate on a tenant host", () => {
+  it("stops a non-member before the picker, modules and routes", () => {
+    assert.equal(shellGate({ ...READY, hostMismatch: true }), "not-a-member");
+    assert.equal(
+      shellGate({ ...READY, hostMismatch: true, needsOrgPicker: true }),
+      "not-a-member",
+    );
+    assert.equal(
+      shellGate({
+        ...READY,
+        hostMismatch: true,
+        moduleAllowed: false,
+        permitted: false,
+      }),
+      "not-a-member",
+    );
+  });
+
+  it("waits for the organization directory before deciding", () => {
+    assert.equal(
+      shellGate({ ...READY, hostMismatch: true, orgsLoaded: false }),
+      "loading",
+    );
+  });
+
+  it("does not hide an access block or an anonymous visitor", () => {
+    assert.equal(
+      shellGate({ ...READY, hostMismatch: true, authStatus: "anonymous" }),
+      "anonymous",
+    );
+    assert.equal(
+      shellGate({
+        ...READY,
+        hostMismatch: true,
+        accessBlock: { kind: "org" },
+      }),
+      "blocked",
+    );
+  });
+});

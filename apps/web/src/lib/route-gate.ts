@@ -8,6 +8,7 @@ export type ShellGate =
   | "anonymous"
   | "pending"
   | "loading"
+  | "not-a-member"
   | "org-picker"
   | "module-disabled"
   | "forbidden"
@@ -20,6 +21,11 @@ export type ShellGateInput = {
   hasUser: boolean;
   /** True when the organization directory has answered for this session. */
   orgsLoaded: boolean;
+  /**
+   * True when the page is on a tenant host and the account is not a member of
+   * that tenant's organization.
+   */
+  hostMismatch?: boolean;
   needsOrgPicker: boolean;
   moduleAllowed: boolean;
   permitted: boolean;
@@ -35,6 +41,7 @@ export function shellGate({
   authStatus,
   hasUser,
   orgsLoaded,
+  hostMismatch = false,
   needsOrgPicker,
   moduleAllowed,
   permitted,
@@ -45,6 +52,7 @@ export function shellGate({
   if (authStatus === "loading") return "loading";
   if (!hasUser) return "pending";
   if (!orgsLoaded) return "loading";
+  if (hostMismatch) return "not-a-member";
   if (needsOrgPicker) return "org-picker";
   if (!moduleAllowed) return "module-disabled";
   if (!permitted) return "forbidden";

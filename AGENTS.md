@@ -69,6 +69,15 @@ Dev server runs on **port 16001**.
 - **API process modes:** `apps/api/cmd/all` runs every module in one process and is the only deployed/demo shape today; `cmd/server` is its thin alias. `cmd/receipts` runs receipts alone, `cmd/identity` runs identity and its internal service API, and `cmd/inventory` runs inventory and item logos, each with its own database connection. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
 
+## Tenant hosts
+
+One host per tenant: `<slug>.falak.<env>` (decision of 2026-11-07; modules live inside Falak, not on their own hosts). The slug is owned by Orbit Auth (`organizations.slug`).
+
+- `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the legacy `fryto-ops.demo.manova.space`, the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
+- Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:16001` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
+- The sign-in page is branded from the public tenant answer (`useHostTenant`). After sign-in `loadOrgs` reconciles the host with the session: a member is switched to the host's organization, a non-member gets the "not a member" screen (`NotTenantMember`, gate `not-a-member`) and nothing loads. **The host only selects and brands; it never authorizes.** The API still scopes every request by the access token's `org` claim.
+- Each tenant is its own origin, so `localStorage` (people, receipt drafts, locale, remembered organization) and the refresh cookie (`fryto_refresh`, host-only) are isolated per tenant without further work.
+
 ## Brand tokens
 
 | Role | Hex | Name |

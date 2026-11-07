@@ -1,6 +1,6 @@
-# Fryto Ops deployment environments
+# Falak deployment environments
 
-Fryto Ops shares Manova's VPS with other demo services and selected production
+Falak (Fryto is tenant #1) shares Manova's VPS with other demo services and selected production
 services. Environments are separated by hostname, Compose configuration, and
 host port; they do not require a dedicated VPS each. Shared Caddy owns public
 routing and TLS.
@@ -20,6 +20,38 @@ a container on the shared server. The Go API stays on the shared VPS behind
 `fryto-ops-api.demo.manova.space`, routed by shared Caddy to host port `16000`.
 The demo hostname does not imply a separate VPS. Other production workloads may
 share that server while keeping their own routes and Compose services.
+
+## Tenant hosts
+
+Each tenant has its own host, `<slug>.falak.<env>` (ADR-060). The demo environment uses
+`*.falak.demo.manova.space`. Nothing in the repository publishes these hosts: the steps below
+change DNS and Vercel and are done by the owner, after the Orbit Auth slug change, the Orbit
+gateway lookup and this repository's tenant entry are deployed.
+
+1. **Check the chain first.** `GET https://fryto-ops-api.demo.manova.space/api/v1/public/tenants/fryto`
+   must answer 200 with the organization id, name, slug and branding. A 503 means the gateway or
+   Orbit Auth has not been deployed with slugs yet; a 404 means the organization has another slug
+   (rename it with `PUT /api/v1/orgs/{org_id}/slug` as the owner).
+2. **Wildcard on Vercel.** Add `*.falak.demo.manova.space` to the web project. Vercel issues a
+   wildcard certificate only through DNS-01, so delegate the challenge label and point the wildcard
+   at Vercel (the Cloudflare zone stays DNS-only, never proxied):
+
+   | Record | Name | Value |
+   | --- | --- | --- |
+   | `CNAME` | `*.falak.demo` | `cname.vercel-dns.com` |
+   | `NS` | `_acme-challenge.falak.demo` | `ns1.vercel-dns.com`, `ns2.vercel-dns.com` |
+
+   Confirm the exact records in the Vercel dashboard when adding the domain; they are the source of
+   truth.
+3. **Web environment.** `API_INTERNAL_URL` (already set) is what the edge proxy calls for the tenant
+   lookup. `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` is optional; the default covers
+   `.falak.demo.manova.space`, `.falak.manova.space` and `.localhost`.
+4. **Verify.** `https://fryto.falak.demo.manova.space/login` shows the branded sign-in page; an
+   unknown label such as `https://nobody.falak.demo.manova.space/` answers 404; the legacy
+   `fryto-ops.demo.manova.space` keeps working as a non-tenant host until it is retired with a
+   redirect.
+
+The API host does not change: tenancy comes from the access token, never from the API hostname.
 
 ## Dev routing
 

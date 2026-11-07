@@ -953,6 +953,81 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Branding" }
+  /api/v1/public/tenants/{slug}:
+    get:
+      operationId: getPublicTenant
+      summary: Resolve a tenant host label to its organization and sign-in branding
+      description: >
+        Public: the web edge calls it before anyone has signed in. The slug is the
+        label of the tenant host (<slug>.falak.<env>) and is owned by Orbit Auth.
+        The answer is only what visiting the host reveals: the organization id,
+        its name, its current slug and its branding. A retired slug answers with
+        `retired: true` and the current slug so the edge can redirect. The host
+        only selects and brands; the access token's org claim still authorizes
+        every other request. Cacheable for 30 seconds.
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The tenant for the host label.
+          headers:
+            Cache-Control: { schema: { type: string, example: "public, max-age=30" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicTenant" }
+        "404": { $ref: "#/components/responses/ApiError", description: No organization holds or has held this slug }
+        "503": { $ref: "#/components/responses/ApiError", description: The tenant lookup or branding is unavailable }
+  /api/v1/public/tenants/{slug}/logo:
+    get:
+      operationId: getPublicTenantLogo
+      summary: Stream a tenant's logo without a session, for its sign-in page
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Stored logo with a public cache and strong ETag. SVG responses carry a script-blocking Content-Security-Policy.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/svg+xml:
+              schema: { type: string }
+        "304": { description: The caller's ETag is current. }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown tenant or the organization has no logo }
+  /api/v1/public/tenants/{slug}/icon:
+    get:
+      operationId: getPublicTenantIcon
+      summary: Stream a tenant's icon without a session
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Stored icon with a public cache and strong ETag. SVG responses carry a script-blocking Content-Security-Policy.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/svg+xml:
+              schema: { type: string }
+        "304": { description: The caller's ETag is current. }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown tenant or the organization has no icon }
   /api/v1/branding/logo:
     get:
       operationId: getBrandingLogo
@@ -1583,6 +1658,18 @@ components:
         primary_foreground: { type: [string, "null"], pattern: "^#[0-9A-F]{6}$", description: White or near-black, whichever contrasts more with primary }
         logo_url: { type: [string, "null"], description: Authenticated URL for the stored logo, or null for the platform default }
         icon_url: { type: [string, "null"], description: Authenticated URL for the stored icon, or null for the platform default }
+    PublicTenant:
+      type: object
+      required: [org_id, slug, name, retired, branding]
+      properties:
+        org_id: { type: string, format: uuid }
+        slug: { type: string, description: The organization's current slug }
+        name: { type: string }
+        retired: { type: boolean, description: True when the requested slug is no longer the current one }
+        branding:
+          allOf:
+            - $ref: "#/components/schemas/Branding"
+          description: Same shape as GET /branding; image URLs point at the public routes
     RoleAssignment:
       type: object
       required: [subject, roles, first_seen_at, last_seen_at]

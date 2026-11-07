@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
@@ -214,6 +215,7 @@ func Run(mode Mode) error {
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
+		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		Entitlements:          entitlements.NewPostgresStore(db),
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,

@@ -1,0 +1,83 @@
+import { type NextRequest, NextResponse } from "next/server";
+import {
+  decideTenant,
+  lookupFromResponse,
+  TENANT_HEADERS,
+  TENANT_ORG_HEADER,
+  TENANT_SLUG_HEADER,
+  type TenantLookup,
+} from "./lib/tenant/proxy-logic";
+
+const LOOKUP_TIMEOUT_MS = 2_500;
+
+/** Ask the API about a tenant slug. Any failure is an error, never a default. */
+async function lookupTenant(slug: string): Promise<TenantLookup> {
+  const apiOrigin = (
+    process.env.API_INTERNAL_URL || "http://localhost:16000"
+  ).replace(/\/$/, "");
+  try {
+    const response = await fetch(
+      `${apiOrigin}/api/v1/public/tenants/${encodeURIComponent(slug)}`,
+      {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+      },
+    );
+    const body = response.status === 200 ? await response.json() : null;
+    return lookupFromResponse(response.status, body);
+  } catch {
+    return { status: "error" };
+  }
+}
+
+/**
+ * The tenant edge: <slug>.falak.<env>. It maps the Host header to a tenant
+ * before any page renders. The host only selects and brands; it never
+ * authorizes, because every API request is still scoped by the access token's
+ * org claim.
+ *
+ * - a host that names no tenant (the legacy host, the apex) is served as before
+ * - an unknown tenant is a 404 page and a failed lookup a 503 page, never a
+ *   default tenant
+ * - a retired slug redirects to the organization's current host
+ * - the x-falak-tenant-* request headers are removed from every request first,
+ *   so a client cannot pretend to be a tenant
+ */
+export async function proxy(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  for (const name of TENANT_HEADERS) headers.delete(name);
+
+  const { pathname, search, protocol } = request.nextUrl;
+  const decision = await decideTenant(
+    request.headers.get("host"),
+    `${pathname}${search}`,
+    protocol,
+    lookupTenant,
+  );
+
+  switch (decision.kind) {
+    case "redirect":
+      return NextResponse.redirect(decision.location, 307);
+    case "not-found":
+      return NextResponse.rewrite(new URL("/tenant-not-found", request.url), {
+        status: 404,
+      });
+    case "unavailable":
+      return NextResponse.rewrite(new URL("/tenant-unavailable", request.url), {
+        status: 503,
+      });
+    case "tenant":
+      headers.set(TENANT_SLUG_HEADER, decision.slug);
+      headers.set(TENANT_ORG_HEADER, decision.orgId);
+      return NextResponse.next({ request: { headers } });
+    default:
+      return NextResponse.next({ request: { headers } });
+  }
+}
+
+export const config = {
+  // Documents only: not the API rewrite, Next internals, or files with an
+  // extension (the public brand assets, favicons, fonts).
+  matcher: ["/((?!api/|_next/|.*\\..*).*)"],
+};

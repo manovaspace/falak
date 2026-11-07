@@ -51,7 +51,10 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     "ops.fryto.localhost",
     "*.fryto.localhost",
+    "*.localhost",
     "fryto-ops.demo.manova.space",
+    "*.falak.demo.manova.space",
+    "*.falak.manova.space",
     "127.0.0.1",
     "localhost",
     "192.168.1.121",

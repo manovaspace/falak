@@ -20,6 +20,7 @@ import {
   rememberOrgId,
   resolveActiveOrg,
 } from "./orgs";
+import { resetHostTenant, resolveHostTenant } from "./tenant/host-tenant";
 
 export type SessionRole = "developer" | "admin" | "supervisor" | "staff";
 
@@ -39,7 +40,16 @@ export type Session = {
   orgsLoaded: boolean;
   /** Active organization branding; null or missing means the platform defaults. */
   branding?: Branding | null;
+  /**
+   * Set when the page is on a tenant host and the account is not a member of
+   * that tenant's organization. The shell shows "not a member" and loads no
+   * data; the account can sign out or open its own organization's host.
+   */
+  hostMismatch?: HostMismatch | null;
 };
+
+/** The tenant host the account is not a member of. */
+export type HostMismatch = { slug: string; name: string };
 
 /** Why the boot refresh could not finish. `timeout` gets the boot-time-out copy. */
 export type UnavailableReason = "timeout" | "unreachable";
@@ -410,15 +420,39 @@ export function loadOrgs(): Promise<void> {
   const attempt = generation;
   const run = (async () => {
     const directory = await loadOrgDirectory(authenticatedRequest);
+    const hostTenant = await resolveHostTenant();
     if (attempt !== generation) return;
     if (state.status !== "authenticated" || state.session.orgsLoaded) return;
     const session = state.session;
+
+    // On a tenant host the host names the organization. It selects, it never
+    // authorizes: the account must already be a member, and the token is
+    // switched to that organization below. A non-member gets "not a member"
+    // and no organization, so nothing loads under another tenant's name.
+    const hostOrg = hostTenant
+      ? directory.orgs.find((org) => org.id === hostTenant.orgId)
+      : undefined;
+    if (hostTenant && !hostOrg) {
+      setState({
+        status: "authenticated",
+        session: {
+          ...session,
+          orgs: directory.orgs,
+          orgsLoaded: true,
+          org: null,
+          hostMismatch: { slug: hostTenant.slug, name: hostTenant.name },
+        },
+      });
+      return;
+    }
+
     const remembered = readRememberedOrgId(session.subject);
     const currentOrgId = session.org?.id ?? null;
     const directoryOrg = currentOrgId
       ? directory.orgs.find((org) => org.id === currentOrgId)
       : undefined;
     const target =
+      hostOrg ??
       directoryOrg ??
       session.org ??
       resolveActiveOrg(directory.orgs, directory.activeOrgId, remembered);
@@ -426,12 +460,12 @@ export function loadOrgs(): Promise<void> {
     // The token is already scoped to the target when the session names an
     // organization or the gateway names it as active. Otherwise an
     // auto-selected or remembered organization must be bound to the token;
-    // that is the silent "exactly one organization" path.
-    if (
-      !target ||
-      session.org !== null ||
-      directory.activeOrgId === target.id
-    ) {
+    // that is the silent "exactly one organization" path. On a tenant host a
+    // token scoped to a different organization is not enough: it must be
+    // switched to the host's.
+    const tokenIsScoped =
+      session.org !== null && (!hostOrg || session.org.id === hostOrg.id);
+    if (!target || tokenIsScoped || directory.activeOrgId === target.id) {
       setState({
         status: "authenticated",
         session: {
@@ -699,5 +733,6 @@ export function resetForTests() {
   refreshInFlight = null;
   clearAccessBlock();
   resetOrgDirectory();
+  resetHostTenant();
   listeners.clear();
 }

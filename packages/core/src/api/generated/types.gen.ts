@@ -156,6 +156,23 @@ export type Branding = {
     icon_url: string | null;
 };
 
+export type PublicTenant = {
+    org_id: string;
+    /**
+     * The organization's current slug
+     */
+    slug: string;
+    name: string;
+    /**
+     * True when the requested slug is no longer the current one
+     */
+    retired: boolean;
+    /**
+     * Same shape as GET /branding; image URLs point at the public routes
+     */
+    branding: Branding;
+};
+
 export type RoleAssignment = {
     subject: string;
     /**
@@ -231,6 +248,32 @@ export type Receipt = {
     media_type: string | null;
     file_size: number | null;
     created_at: string;
+    /**
+     * Optional fields configured for the organization
+     */
+    extras?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Relational line items; empty unless the organization enables receipt_lines_enabled
+     */
+    lines?: Array<ReceiptLine>;
+};
+
+export type ReceiptLine = {
+    id: string;
+    receipt_id: string;
+    /**
+     * Inventory item resolved through the inventory port
+     */
+    item_id?: string | null;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total_price: number;
+    extras?: {
+        [key: string]: unknown;
+    };
 };
 
 export type ReceiptPayment = {
@@ -260,6 +303,20 @@ export type ReceiptPayment = {
     voided_at?: string | null;
     voided_by_subject?: string | null;
     void_reason?: string | null;
+};
+
+export type ReceiptLineInput = {
+    /**
+     * Inventory item resolved through the inventory port
+     */
+    item_id?: string | null;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total_price?: number;
+    extras?: {
+        [key: string]: unknown;
+    };
 };
 
 export type RecordReceiptPaymentInput = {
@@ -302,6 +359,16 @@ export type ReceiptUpdateInput = {
      * Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD
      */
     due_on?: string | null;
+    /**
+     * Absent keeps the current extras; unknown keys are rejected
+     */
+    extras?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Absent keeps the current lines; requires receipt_lines_enabled
+     */
+    lines?: Array<ReceiptLineInput>;
 };
 
 export type IamPermission = {
@@ -448,6 +515,33 @@ export type Location = LocationInput & {
     updated_at: string;
 };
 
+export type FieldDefinition = {
+    key: string;
+    label: string;
+    type: 'string' | 'number' | 'boolean';
+    required: boolean;
+};
+
+export type InventoryFieldConfig = {
+    org_id: string;
+    fields: Array<FieldDefinition>;
+};
+
+export type InventoryFieldConfigInput = {
+    fields: Array<FieldDefinition>;
+};
+
+export type ReceiptFieldConfig = {
+    org_id: string;
+    receipt_lines_enabled: boolean;
+    fields: Array<FieldDefinition>;
+};
+
+export type ReceiptFieldConfigInput = {
+    receipt_lines_enabled: boolean;
+    fields: Array<FieldDefinition>;
+};
+
 export type ItemInput = {
     category_id: string;
     sku: string;
@@ -459,6 +553,12 @@ export type ItemInput = {
     image_slug?: string | null;
     glyph?: string;
     color?: string;
+    /**
+     * Optional fields configured for the organization; unknown keys are rejected
+     */
+    extras?: {
+        [key: string]: unknown;
+    };
 };
 
 export type Item = ItemInput & {
@@ -1358,6 +1458,60 @@ export type SetLocationActiveResponses = {
 
 export type SetLocationActiveResponse = SetLocationActiveResponses[keyof SetLocationActiveResponses];
 
+export type GetInventoryFieldConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/field-config';
+};
+
+export type GetInventoryFieldConfigErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetInventoryFieldConfigError = GetInventoryFieldConfigErrors[keyof GetInventoryFieldConfigErrors];
+
+export type GetInventoryFieldConfigResponses = {
+    /**
+     * Configured optional item fields.
+     */
+    200: InventoryFieldConfig;
+};
+
+export type GetInventoryFieldConfigResponse = GetInventoryFieldConfigResponses[keyof GetInventoryFieldConfigResponses];
+
+export type SaveInventoryFieldConfigData = {
+    body: InventoryFieldConfigInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/field-config';
+};
+
+export type SaveInventoryFieldConfigErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SaveInventoryFieldConfigError = SaveInventoryFieldConfigErrors[keyof SaveInventoryFieldConfigErrors];
+
+export type SaveInventoryFieldConfigResponses = {
+    /**
+     * Saved optional item fields.
+     */
+    200: InventoryFieldConfig;
+};
+
+export type SaveInventoryFieldConfigResponse = SaveInventoryFieldConfigResponses[keyof SaveInventoryFieldConfigResponses];
+
 export type ListItemsData = {
     body?: never;
     path?: never;
@@ -2066,6 +2220,60 @@ export type ListReceiptCategoriesResponses = {
 
 export type ListReceiptCategoriesResponse = ListReceiptCategoriesResponses[keyof ListReceiptCategoriesResponses];
 
+export type GetReceiptFieldConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/receipts/field-config';
+};
+
+export type GetReceiptFieldConfigErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetReceiptFieldConfigError = GetReceiptFieldConfigErrors[keyof GetReceiptFieldConfigErrors];
+
+export type GetReceiptFieldConfigResponses = {
+    /**
+     * Configured optional receipt fields.
+     */
+    200: ReceiptFieldConfig;
+};
+
+export type GetReceiptFieldConfigResponse = GetReceiptFieldConfigResponses[keyof GetReceiptFieldConfigResponses];
+
+export type SaveReceiptFieldConfigData = {
+    body: ReceiptFieldConfigInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/receipts/field-config';
+};
+
+export type SaveReceiptFieldConfigErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SaveReceiptFieldConfigError = SaveReceiptFieldConfigErrors[keyof SaveReceiptFieldConfigErrors];
+
+export type SaveReceiptFieldConfigResponses = {
+    /**
+     * Saved optional receipt fields.
+     */
+    200: ReceiptFieldConfig;
+};
+
+export type SaveReceiptFieldConfigResponse = SaveReceiptFieldConfigResponses[keyof SaveReceiptFieldConfigResponses];
+
 export type ListReceiptsData = {
     body?: never;
     path?: never;
@@ -2150,6 +2358,14 @@ export type CreateReceiptData = {
          * Calendar due date as YYYY-MM-DD; empty or omitted means no due date
          */
         due_on?: string;
+        /**
+         * JSON object of optional fields configured for the organization; unknown keys are rejected
+         */
+        extras?: string;
+        /**
+         * JSON array of receipt lines; requires receipt_lines_enabled for the organization
+         */
+        lines?: string;
         /**
          * Optional first payment as a positive Toman decimal; stored as exact Rial value
          */
@@ -2492,6 +2708,103 @@ export type UpdateBrandingResponses = {
 };
 
 export type UpdateBrandingResponse = UpdateBrandingResponses[keyof UpdateBrandingResponses];
+
+export type GetPublicTenantData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/tenants/{slug}';
+};
+
+export type GetPublicTenantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPublicTenantError = GetPublicTenantErrors[keyof GetPublicTenantErrors];
+
+export type GetPublicTenantResponses = {
+    /**
+     * The tenant for the host label.
+     */
+    200: PublicTenant;
+};
+
+export type GetPublicTenantResponse = GetPublicTenantResponses[keyof GetPublicTenantResponses];
+
+export type GetPublicTenantLogoData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/tenants/{slug}/logo';
+};
+
+export type GetPublicTenantLogoErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPublicTenantLogoError = GetPublicTenantLogoErrors[keyof GetPublicTenantLogoErrors];
+
+export type GetPublicTenantLogoResponses = {
+    /**
+     * Stored logo with a public cache and strong ETag. SVG responses carry a script-blocking Content-Security-Policy.
+     */
+    200: Blob | File;
+};
+
+export type GetPublicTenantLogoResponse = GetPublicTenantLogoResponses[keyof GetPublicTenantLogoResponses];
+
+export type GetPublicTenantIconData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/tenants/{slug}/icon';
+};
+
+export type GetPublicTenantIconErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPublicTenantIconError = GetPublicTenantIconErrors[keyof GetPublicTenantIconErrors];
+
+export type GetPublicTenantIconResponses = {
+    /**
+     * Stored icon with a public cache and strong ETag. SVG responses carry a script-blocking Content-Security-Policy.
+     */
+    200: Blob | File;
+};
+
+export type GetPublicTenantIconResponse = GetPublicTenantIconResponses[keyof GetPublicTenantIconResponses];
 
 export type DeleteBrandingLogoData = {
     body?: never;

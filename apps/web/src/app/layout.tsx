@@ -22,7 +22,7 @@ const localeBootstrap = `(function(){try{var l=localStorage.getItem("fryto-local
 const brandingBootstrap = String.raw`(function(){try{var o=localStorage.getItem("fryto-branding:last");if(!o)return;var r=localStorage.getItem("fryto-branding:"+o);if(!r)return;var c=JSON.parse(r).css;var ok=/^:root:root\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}\n\.dark\.dark\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}$/;if(typeof c!=="string"||!ok.test(c))return;var s=document.getElementById("fryto-tenant-branding");if(!s){s=document.createElement("style");s.id="fryto-tenant-branding";document.head.appendChild(s)}s.textContent=c}catch(e){}})()`;
 
 export const metadata: Metadata = {
-  title: "فرایـتو · انبار، ساده و دقیق | Fryto Ops",
+  title: "فرایـتو · انبار، ساده و دقیق | Falak",
   description: "Fryto Operations & Inventory Management System",
   icons: {
     icon: "/favicon.svg",

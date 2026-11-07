@@ -134,28 +134,37 @@ func (h Handler) deleteAsset(kind AssetKind) fiber.Handler {
 
 func (h Handler) asset(kind AssetKind) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if h.Store == nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
-		}
-		asset, err := h.Store.OpenAsset(c.Context(), kind)
-		if errors.Is(err, ErrAssetNotFound) {
-			return fiber.NewError(fiber.StatusNotFound, "branding asset not found")
-		}
-		if err != nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "branding asset unavailable")
-		}
-		c.Set(fiber.HeaderContentType, asset.ContentType)
-		c.Set(fiber.HeaderCacheControl, "private, max-age=300")
-		c.Set("ETag", asset.ETag)
-		c.Set("X-Content-Type-Options", "nosniff")
-		if IsSVG(asset.ContentType) {
-			c.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
-		}
-		if etagMatches(c.Get("If-None-Match"), asset.ETag) {
-			return c.Status(fiber.StatusNotModified).Send(nil)
-		}
-		return c.Send(asset.Data)
+		return ServeAsset(c, h.Store, kind, "private, max-age=300")
 	}
+}
+
+// ServeAsset streams the organization's logo or icon from the tenant in the
+// request context, with a strong ETag, nosniff and, for SVG, a CSP that blocks
+// scripts. cacheControl is "private, ..." for the authenticated routes and
+// "public, ..." for the pre-sign-in routes, whose images are shown on the sign-in
+// page.
+func ServeAsset(c fiber.Ctx, store *Store, kind AssetKind, cacheControl string) error {
+	if store == nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+	}
+	asset, err := store.OpenAsset(c.Context(), kind)
+	if errors.Is(err, ErrAssetNotFound) {
+		return fiber.NewError(fiber.StatusNotFound, "branding asset not found")
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "branding asset unavailable")
+	}
+	c.Set(fiber.HeaderContentType, asset.ContentType)
+	c.Set(fiber.HeaderCacheControl, cacheControl)
+	c.Set("ETag", asset.ETag)
+	c.Set("X-Content-Type-Options", "nosniff")
+	if IsSVG(asset.ContentType) {
+		c.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	}
+	if etagMatches(c.Get("If-None-Match"), asset.ETag) {
+		return c.Status(fiber.StatusNotModified).Send(nil)
+	}
+	return c.Send(asset.Data)
 }
 
 // readUpload accepts a multipart form field named file or a raw request body.

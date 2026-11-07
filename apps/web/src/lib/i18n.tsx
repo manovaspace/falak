@@ -154,6 +154,11 @@ export const messages = {
     pendingAccessTitle: "دسترسی شما در انتظار تأیید است",
     pendingAccessBody:
       "وارد شدید، اما هنوز نقشی در فرایـتو به حساب شما داده نشده است. از مدیر بخواهید دسترسی را تعریف کند.",
+    tenantNotMemberTitle: "شما عضو این سازمان نیستید",
+    tenantNotMemberBody:
+      "با این حساب وارد شدید، اما در سازمانی که این نشانی به آن تعلق دارد عضو نیستید. با حساب دیگری وارد شوید یا از مدیر سازمان بخواهید شما را دعوت کند.",
+    tenantNotMemberOrg: "سازمان این نشانی",
+    tenantOpenOwnOrg: "رفتن به سازمان خودم",
     home: "خانه",
     inventory: "موجودی",
     activity: "گردش‌ها",
@@ -925,6 +930,11 @@ export const messages = {
     pendingAccessTitle: "Your access is pending",
     pendingAccessBody:
       "You are signed in, but no Fryto role has been assigned to your account yet. Ask an admin to grant access.",
+    tenantNotMemberTitle: "You are not a member of this organization",
+    tenantNotMemberBody:
+      "You are signed in, but you are not a member of the organization this address belongs to. Sign in with another account, or ask the organization's admin to invite you.",
+    tenantNotMemberOrg: "Organization of this address",
+    tenantOpenOwnOrg: "Go to my organization",
     home: "Home",
     inventory: "Inventory",
     activity: "Activity",
