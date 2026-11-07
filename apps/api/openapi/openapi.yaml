@@ -921,6 +921,56 @@ paths:
           content:
             image/svg+xml:
               schema: { type: string }
+  /api/v1/people/state:
+    get:
+      operationId: getPeopleDocument
+      summary: Read the organization's payroll and KPI records
+      description: >
+        People is a subscribable module (entitlement `people`) behind the
+        `people.manage` permission. The records are one versioned document per
+        organization. `state` is null and `version` is 0 until the first save,
+        so a client can start from its own defaults. Responses are never cached.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The stored document and its version.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleDocument" }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or the people module is not enabled (module_not_enabled) }
+    put:
+      operationId: putPeopleDocument
+      summary: Replace the organization's payroll and KPI records
+      description: >
+        Replaces the whole document under optimistic concurrency. `version` is
+        the version the caller read (0 when it read none). A stale write is
+        refused with 409 and `current_version`, and changes nothing. The
+        document must have `schemaVersion` 1, the three lists `employees`,
+        `categories` and `evaluations`, unique employee ids, and may link an
+        employee to an Orbit account with `subject`. At most 1 MiB and 2000
+        employees.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, state]
+              properties:
+                version: { type: integer, format: int64, minimum: 0 }
+                state: { type: object }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved. The response carries the new version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleDocument" }
+        "400": { $ref: "#/components/responses/ApiError", description: Not a valid People document }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or the people module is not enabled (module_not_enabled) }
+        "409": { $ref: "#/components/responses/ApiError", description: The document changed since the version the caller read (version_conflict, current_version) }
   /api/v1/branding:
     get:
       operationId: getBranding
@@ -1670,6 +1720,14 @@ components:
           allOf:
             - $ref: "#/components/schemas/Branding"
           description: Same shape as GET /branding; image URLs point at the public routes
+    PeopleDocument:
+      type: object
+      required: [version, state]
+      properties:
+        version: { type: integer, format: int64, description: 0 until the first save }
+        state: { type: [object, "null"], description: The document; null until the first save }
+        updated_by: { type: string }
+        updated_at: { type: string, format: date-time }
     RoleAssignment:
       type: object
       required: [subject, roles, first_seen_at, last_seen_at]

@@ -9,6 +9,7 @@ const adminPermissions = new Set([
   "inventory.balance.read",
   "receipts.read",
   "users.staff.manage",
+  "people.manage",
   "reports.read",
 ]);
 const staffPermissions = new Set([

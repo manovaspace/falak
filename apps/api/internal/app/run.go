@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
@@ -216,6 +217,7 @@ func Run(mode Mode) error {
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
+		People:                people.NewStore(db),
 		Entitlements:          entitlements.NewPostgresStore(db),
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,

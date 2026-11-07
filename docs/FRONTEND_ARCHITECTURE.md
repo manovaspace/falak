@@ -34,7 +34,7 @@ apps/web/src/app/
     │   └── page.tsx               # /team -> Operator directory, roles, and status
     ├── people/
     │   ├── layout.tsx             # PeopleProvider for the payroll screens
-    │   ├── page.tsx               # /people -> Employee directory, pay period and net pay (localStorage-backed)
+    │   ├── page.tsx               # /people -> Employee directory, pay period and net pay (API-backed)
     │   ├── [id]/page.tsx          # /people/:id -> Employee profile, pay breakdown and KPI scores
     │   └── config/page.tsx        # /people/config -> KPI rubric and bonus configuration
     ├── receipts/

@@ -12,11 +12,11 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 )
 
-func TestMigrationSeedsBothModulesForTheDefaultOrganization(t *testing.T) {
+func TestMigrationSeedsInventoryAndFinanceForTheDefaultOrganization(t *testing.T) {
 	db, store := openEntitlementStore(t)
 	_ = db
 	ctx := context.Background()
-	for _, module := range entitlements.ModuleNames() {
+	for _, module := range []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance} {
 		enabled, err := store.Enabled(ctx, testutil.OrgID, module)
 		if err != nil {
 			t.Fatal(err)
@@ -24,6 +24,28 @@ func TestMigrationSeedsBothModulesForTheDefaultOrganization(t *testing.T) {
 		if !enabled {
 			t.Fatalf("%s is not enabled for the default organization after migration", module)
 		}
+	}
+	// People is a subscription of its own: no organization has it until an
+	// operator enables it.
+	if enabled, err := store.Enabled(ctx, testutil.OrgID, entitlements.ModulePeople); err != nil || enabled {
+		t.Fatalf("people enabled = %v, %v; want off until subscribed", enabled, err)
+	}
+}
+
+func TestPeopleCanBeEnabledAndDisabled(t *testing.T) {
+	_, store := openEntitlementStore(t)
+	ctx := context.Background()
+	if err := store.Enable(ctx, testutil.OrgID, entitlements.ModulePeople, "test"); err != nil {
+		t.Fatalf("enable people: %v", err)
+	}
+	if !mustEnabled(t, store, testutil.OrgID, entitlements.ModulePeople) {
+		t.Fatal("people is not enabled after Enable")
+	}
+	if err := store.Disable(ctx, testutil.OrgID, entitlements.ModulePeople, "test"); err != nil {
+		t.Fatalf("disable people: %v", err)
+	}
+	if mustEnabled(t, store, testutil.OrgID, entitlements.ModulePeople) {
+		t.Fatal("people is still enabled after Disable")
 	}
 }
 
@@ -56,8 +78,9 @@ func TestEnableAndDisableAreIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(records) != len(entitlements.ModuleNames()) {
-		t.Fatalf("list rows = %d, want one per module (%d)", len(records), len(entitlements.ModuleNames()))
+	// One row per module the organization has ever had: the two seeded ones.
+	if len(records) != 2 {
+		t.Fatalf("list rows = %d, want the 2 seeded modules", len(records))
 	}
 }
 

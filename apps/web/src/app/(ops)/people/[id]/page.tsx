@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Icon from "../../../../components/Icon";
+import EmployeeAccountField from "../../../../components/people/EmployeeAccountField";
 import {
   localeTag,
   useCanManagePeople,
@@ -140,6 +141,13 @@ export default function EmployeePage() {
                 }
               />
             </div>
+            <EmployeeAccountField
+              subject={draft.subject}
+              onChange={(subject) => {
+                const { subject: _previous, ...rest } = draft;
+                editDraft(subject ? { ...rest, subject } : rest);
+              }}
+            />
             <div className="space-y-1.5">
               <Label htmlFor="employee-name-fa">{t("peopleNameFa")}</Label>
               <Input

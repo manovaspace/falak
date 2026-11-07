@@ -1,4 +1,3 @@
-import { createDefaultPeopleState } from "../domain/defaults";
 import type {
   Employee,
   EmployeeEvaluation,
@@ -6,13 +5,15 @@ import type {
 } from "../domain/types";
 import { PEOPLE_SCHEMA_VERSION } from "../domain/types";
 
-export const PEOPLE_STORAGE_KEY = "fryto-ops.people.v1";
+/**
+ * The key the records used while they lived in the browser. They now live on
+ * the API (one versioned document per organization); the key is read once to
+ * import records saved before the move, then removed.
+ */
+export const LEGACY_PEOPLE_STORAGE_KEY = "fryto-ops.people.v1";
 
-function browserStorage(): Storage | null {
-  return typeof window === "undefined" ? null : window.localStorage;
-}
-
-function validState(raw: unknown): raw is PeopleState {
+/** True when raw has the shape of a People document this build understands. */
+export function isPeopleState(raw: unknown): raw is PeopleState {
   if (!raw || typeof raw !== "object") return false;
   const state = raw as Partial<PeopleState>;
   return (
@@ -23,27 +24,26 @@ function validState(raw: unknown): raw is PeopleState {
   );
 }
 
-export function loadPeopleState(): PeopleState {
-  const storage = browserStorage();
-  if (!storage) return createDefaultPeopleState();
+/**
+ * The records an older build saved in this browser, or null when there are
+ * none or they are unreadable. Never throws: storage can be blocked.
+ */
+export function readLegacyPeopleState(storage: Storage): PeopleState | null {
   try {
-    const raw = storage.getItem(PEOPLE_STORAGE_KEY);
-    if (!raw) return createDefaultPeopleState();
+    const raw = storage.getItem(LEGACY_PEOPLE_STORAGE_KEY);
+    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return validState(parsed) ? parsed : createDefaultPeopleState();
+    return isPeopleState(parsed) ? parsed : null;
   } catch {
-    return createDefaultPeopleState();
+    return null;
   }
 }
 
-export function savePeopleState(state: PeopleState): void {
-  const storage = browserStorage();
-  if (!storage)
-    throw new Error("People storage requires a browser environment");
-  if (state.schemaVersion !== PEOPLE_SCHEMA_VERSION) {
-    throw new Error("Unsupported People schema version");
-  }
-  storage.setItem(PEOPLE_STORAGE_KEY, JSON.stringify(state));
+/** Remove the browser copy once the API holds the records. */
+export function clearLegacyPeopleState(storage: Storage): void {
+  try {
+    storage.removeItem(LEGACY_PEOPLE_STORAGE_KEY);
+  } catch {}
 }
 
 export function findEmployee(
@@ -62,10 +62,4 @@ export function findEvaluation(
     (evaluation) =>
       evaluation.employeeId === employeeId && evaluation.period === period,
   );
-}
-
-export function resetPeopleState(): PeopleState {
-  const state = createDefaultPeopleState();
-  savePeopleState(state);
-  return state;
 }

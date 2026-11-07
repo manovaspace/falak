@@ -8,6 +8,7 @@ export function moduleLabelKey(
 ): MessageKey | null {
   if (module === "inventory") return "orgModuleInventory";
   if (module === "finance") return "orgModuleFinance";
+  if (module === "people") return "orgModulePeople";
   return null;
 }
 

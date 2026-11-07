@@ -18,6 +18,11 @@ export interface EmployeeDeductions {
 
 export interface Employee {
   id: string;
+  /**
+   * The Orbit account of the same person, when they have one. Payroll facts and
+   * access facts join on it; a worker who never signs in has none.
+   */
+  subject?: string;
   name: string;
   nameFa: string;
   position: string;

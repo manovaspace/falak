@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
@@ -40,6 +41,8 @@ type RouteDependencies struct {
 	// TenantResolver maps a tenant host label to its organization for the
 	// public pre-sign-in routes. nil answers 503, like Branding.
 	TenantResolver tenantentry.Resolver
+	// People is the payroll and KPI document store. nil answers 503.
+	People people.Persister
 	// Entitlements answers the module check that runs before every inventory
 	// and receipts permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -69,6 +72,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterItemLogos(app, dependencies)
 	RegisterBranding(app, dependencies)
 	RegisterTenantEntry(app, dependencies)
+	RegisterPeople(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -205,6 +209,21 @@ func RegisterTenantEntry(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	tenantentry.Handler{Resolver: dependencies.TenantResolver, Branding: dependencies.Branding}.RegisterRoutes(v1)
 }
+
+// RegisterPeople mounts the People module. The module guard runs first, so an
+// organization without the `people` entitlement answers module_not_enabled
+// before the people.manage permission check.
+func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(peopleRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModulePeople),
+	)
+	v1 := app.Group("/api/v1")
+	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// peopleRoutePrefixes are the paths the People handler registers.
+var peopleRoutePrefixes = []string{"/api/v1/people"}
 
 // brandingProvider adapts the branding store to the identity session response
 // without making identity import branding.

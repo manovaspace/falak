@@ -2,8 +2,7 @@
 
 Falak is the operations SaaS platform owned by Manova (inventory, finance, and
 tenant operations). Fryto is tenant #1. Receipts, authentication, product roles
-and Inventory use the Go API and PostgreSQL. People remains a separate
-localStorage-backed module during its staged migration.
+and Inventory use the Go API and PostgreSQL. People is a separately subscribed module whose records live on the API.
 
 ## Monorepo
 
@@ -11,7 +10,7 @@ localStorage-backed module during its staged migration.
 | --- | --- |
 | `@falak/web` | Next.js App Router UI (`apps/web`) — see [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md) |
 | `@falak/core` | Inventory domain rules and typed API client (`packages/core`) |
-| `@falak/people` | Employee, payroll, KPI domain + separate localStorage (`packages/people`) |
+| `@falak/people` | Employee, payroll, KPI domain (`packages/people`); records stored on the API |
 | Go API | Modular Fiber API, PostgreSQL modules, migrations (`apps/api`) |
 
 Uses Bun workspaces for Falak packages and the `@manovaspace/versioning` package. `@manovaspace/ui` and `@manovaspace/tokens` resolve from their published semver releases; Turbopack bundles the remaining workspace packages.
@@ -94,8 +93,7 @@ Design: [`docs/superpowers/specs/2026-10-29-receipt-payments-design.md`](docs/su
 Demo path: continue → receive → transfer → waste → balances / audit. Manager: **People** + **Data**.
 
 Inventory is server-authoritative. Existing browser-only Inventory mock data is
-not imported. People remains a localStorage-backed module and is not currently
-a multi-user payroll system.
+not imported. People records are stored on the API; a browser copy saved by an older build is imported once and removed.
 
 ## Environments
 

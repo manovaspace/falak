@@ -222,3 +222,20 @@ export function createDefaultPeopleState(
     evaluations: [{ employeeId: ahmad.id, period, scores }],
   };
 }
+
+/**
+ * The state a new organization starts from: the standard KPI categories and no
+ * employees or evaluations. The demo employee in createDefaultPeopleState is
+ * Fryto sample data and must not appear in another organization.
+ */
+export function createInitialPeopleState(): PeopleState {
+  return {
+    schemaVersion: 1,
+    employees: [],
+    categories: DEFAULT_CATEGORIES.map((category) => ({
+      ...category,
+      metrics: category.metrics.map((metric) => ({ ...metric })),
+    })),
+    evaluations: [],
+  };
+}

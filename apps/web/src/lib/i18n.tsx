@@ -73,6 +73,10 @@ export const messages = {
       "این بخش فقط در همین مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر از بین می‌رود، بین دستگاه‌ها مشترک نیست و تاریخچهٔ تغییر ندارد. حقوق واقعی را در آن وارد نکنید.",
     peopleMaxBonus: "سقف پاداش",
     peopleName: "نام",
+    peopleAccount: "حساب کاربری",
+    peopleNoAccount: "بدون حساب کاربری",
+    peopleAccountHint:
+      "اگر این فرد خودش وارد سیستم می‌شود، حسابش را وصل کنید تا حقوق و دسترسی او یک‌جا دیده شود.",
     peopleNameFa: "نام فارسی",
     peopleNetPay: "خالص دریافتی",
     peopleNoMatch: "کارمندی با این جستجو پیدا نشد.",
@@ -101,6 +105,13 @@ export const messages = {
       "سازمان دیگری را انتخاب کنید یا از مدیر بخواهید این سازمان را فعال کند.",
     orgModuleInventory: "انبار",
     orgModuleFinance: "مالی",
+    orgModulePeople: "پرسنل",
+    peopleLoadFailed:
+      "اطلاعات پرسنل بارگیری نشد. صفحه را دوباره باز کنید و اگر ادامه داشت با مدیر سیستم تماس بگیرید.",
+    peopleSaveFailed:
+      "آخرین تغییر ذخیره نشد. اتصال را بررسی کنید و دوباره تغییر بدهید.",
+    peopleSaveConflict:
+      "مدیر دیگری همزمان اطلاعات را تغییر داد؛ آخرین نسخه بارگیری شد و تغییر شما ذخیره نشد.",
     orgSwitchFailed: "تغییر سازمان انجام نشد؛ دوباره تلاش کنید.",
     receiptPhotoOptional:
       "عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.",
@@ -728,6 +739,7 @@ export const messages = {
     iamModuleSystem: "سیستم",
     iamModuleSettings: "تنظیمات",
     iamModuleReports: "گزارش‌ها",
+    iamModulePeople: "پرسنل",
     auditActionRoleCreated: "ساخت نقش",
     auditActionRoleUpdated: "ویرایش نقش",
     auditActionRoleDeleted: "حذف نقش",
@@ -846,6 +858,10 @@ export const messages = {
       "This section is stored only in this browser. Clearing browser data erases it, it is not shared between devices, and it keeps no change history. Do not enter real salaries.",
     peopleMaxBonus: "Max bonus",
     peopleName: "Name",
+    peopleAccount: "User account",
+    peopleNoAccount: "No account",
+    peopleAccountHint:
+      "If this person signs in themselves, link their account so pay and access are seen together.",
     peopleNameFa: "Persian name",
     peopleNetPay: "Net pay",
     peopleNoMatch: "No employees match your search.",
@@ -874,6 +890,13 @@ export const messages = {
       "Switch to another organization or ask an administrator to enable this one.",
     orgModuleInventory: "Inventory",
     orgModuleFinance: "Finance",
+    orgModulePeople: "People",
+    peopleLoadFailed:
+      "The people records could not be loaded. Reload the page, and contact an admin if it persists.",
+    peopleSaveFailed:
+      "The last change was not saved. Check your connection and make the change again.",
+    peopleSaveConflict:
+      "Another manager changed the records at the same time. Their latest version was loaded and your change was not saved.",
     orgSwitchFailed: "Could not switch organization. Try again.",
     receiptPhotoOptional:
       "The receipt photo is optional. You can continue without one.",
@@ -1503,6 +1526,7 @@ export const messages = {
     iamModuleSystem: "System",
     iamModuleSettings: "Settings",
     iamModuleReports: "Reports",
+    iamModulePeople: "People",
     auditActionRoleCreated: "Role created",
     auditActionRoleUpdated: "Role updated",
     auditActionRoleDeleted: "Role deleted",

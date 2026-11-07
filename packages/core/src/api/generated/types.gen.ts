@@ -173,6 +173,21 @@ export type PublicTenant = {
     branding: Branding;
 };
 
+export type PeopleDocument = {
+    /**
+     * 0 until the first save
+     */
+    version: number;
+    /**
+     * The document; null until the first save
+     */
+    state: {
+        [key: string]: unknown;
+    } | null;
+    updated_by?: string;
+    updated_at?: string;
+};
+
 export type RoleAssignment = {
     subject: string;
     /**
@@ -2654,6 +2669,77 @@ export type GetItemLogoResponses = {
 };
 
 export type GetItemLogoResponse = GetItemLogoResponses[keyof GetItemLogoResponses];
+
+export type GetPeopleDocumentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/people/state';
+};
+
+export type GetPeopleDocumentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPeopleDocumentError = GetPeopleDocumentErrors[keyof GetPeopleDocumentErrors];
+
+export type GetPeopleDocumentResponses = {
+    /**
+     * The stored document and its version.
+     */
+    200: PeopleDocument;
+};
+
+export type GetPeopleDocumentResponse = GetPeopleDocumentResponses[keyof GetPeopleDocumentResponses];
+
+export type PutPeopleDocumentData = {
+    body: {
+        version: number;
+        state: {
+            [key: string]: unknown;
+        };
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/people/state';
+};
+
+export type PutPeopleDocumentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PutPeopleDocumentError = PutPeopleDocumentErrors[keyof PutPeopleDocumentErrors];
+
+export type PutPeopleDocumentResponses = {
+    /**
+     * Saved. The response carries the new version.
+     */
+    200: PeopleDocument;
+};
+
+export type PutPeopleDocumentResponse = PutPeopleDocumentResponses[keyof PutPeopleDocumentResponses];
 
 export type GetBrandingData = {
     body?: never;
