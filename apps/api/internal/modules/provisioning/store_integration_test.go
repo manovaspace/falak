@@ -230,3 +230,73 @@ func assignmentCount(t *testing.T, db *sql.DB, table, subjectColumn string, orgI
 	}
 	return count
 }
+
+// TestGrantFirstOwnerProvisionsAndGrantsOnce proves the creator of an
+// organization becomes its Falak owner without database access, that the
+// organization is provisioned first when its events arrive out of order, and
+// that nothing changes on redelivery or for a second owner membership.
+func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
+	db, store := openProvisioningStore(t)
+	ctx := context.Background()
+	orgID := uuid.New()
+
+	granted, err := store.GrantFirstOwner(ctx, orgID, "creator")
+	if err != nil || !granted {
+		t.Fatalf("first grant = %v, %v; want granted", granted, err)
+	}
+	if counts := provisioningCounts(t, db, orgID); counts.orgs != 1 {
+		t.Fatalf("provisioning rows = %d, the organization must be provisioned first", counts.orgs)
+	}
+
+	owners := func() []string {
+		t.Helper()
+		rows, err := db.QueryContext(ctx, `
+			SELECT subject FROM identity.role_assignments
+			WHERE org_id = $1 AND role_key = 'owner' AND scope_type = '' AND scope_id = ''
+			ORDER BY subject`, orgID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []string
+		for rows.Next() {
+			var subject string
+			if err := rows.Scan(&subject); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, subject)
+		}
+		return out
+	}
+	if got := owners(); len(got) != 1 || got[0] != "creator" {
+		t.Fatalf("owners = %v, want [creator]", got)
+	}
+
+	// The legacy table the request path reads must agree, or the creator
+	// could not pass the "access has been assigned" check.
+	var legacy int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity.fryto_user_roles WHERE org_id = $1 AND subject_id = 'creator' AND role = 'owner'`, orgID).Scan(&legacy); err != nil || legacy != 1 {
+		t.Fatalf("legacy owner rows = %d, %v; want 1", legacy, err)
+	}
+	var audited int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity.iam_audit WHERE org_id = $1 AND action = 'assignment.granted' AND actor_subject = 'system:auth-event'`, orgID).Scan(&audited); err != nil || audited != 1 {
+		t.Fatalf("grant audit rows = %d, %v; want 1", audited, err)
+	}
+
+	for _, subject := range []string{"creator", "someone-else"} {
+		granted, err := store.GrantFirstOwner(ctx, orgID, subject)
+		if err != nil || granted {
+			t.Fatalf("grant for %q = %v, %v; want a no-op", subject, granted, err)
+		}
+	}
+	if got := owners(); len(got) != 1 || got[0] != "creator" {
+		t.Fatalf("owners after redelivery = %v, want [creator]", got)
+	}
+
+	if _, err := store.GrantFirstOwner(ctx, uuid.Nil, "creator"); err == nil {
+		t.Fatal("nil organization accepted")
+	}
+	if _, err := store.GrantFirstOwner(ctx, orgID, " "); err == nil {
+		t.Fatal("blank subject accepted")
+	}
+}

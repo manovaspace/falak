@@ -22,6 +22,11 @@ const (
 	SubjectMembershipSuspended = "auth.membership.suspended"
 
 	eventVersion = "1"
+
+	// orbitRoleOwner and orbitStatusActive are the membership.added values that
+	// identify an organization's creator.
+	orbitRoleOwner    = "owner"
+	orbitStatusActive = "active"
 	// seenLimit bounds the in-process envelope-id cache. The operations behind
 	// every handler are themselves idempotent, so clearing the cache only costs
 	// a repeated no-op after a very long run.
@@ -33,6 +38,7 @@ const (
 type EventStore interface {
 	Provisioner
 	AssignmentRemover
+	FirstOwnerGranter
 }
 
 // Consumer subscribes to the Orbit Auth organization and membership events and
@@ -139,6 +145,10 @@ type membershipPayload struct {
 	OrgID  string `json:"org_id"`
 	UserID string `json:"user_id"`
 	Status string `json:"status"`
+	// Role is the Orbit Auth organization administration tier (owner, admin or
+	// member). It is not a Falak role. Events from before the tier existed
+	// leave it empty.
+	Role string `json:"role"`
 }
 
 func (c *Consumer) handleOrgCreated(ctx context.Context, env messagebus.Envelope) error {
@@ -174,6 +184,19 @@ func (c *Consumer) handleMembershipAdded(ctx context.Context, env messagebus.Env
 	if subject == "" {
 		c.logger.Warn("dropping membership.added event without user_id",
 			"org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
+	if payload.Role == orbitRoleOwner && payload.Status == orbitStatusActive {
+		granted, err := c.store.GrantFirstOwner(ctx, orgID, subject)
+		if err != nil {
+			return fmt.Errorf("grant the first owner of %s: %w", orgID, err)
+		}
+		c.logger.Info("Orbit organization owner membership added",
+			"action", "membership_added_owner",
+			"org_id", orgID.String(),
+			"subject", subject,
+			"first_owner_granted", granted,
+			"envelope_id", env.ID)
 		return nil
 	}
 	c.logger.Info("Orbit membership added; no Fryto role assignment is implied",

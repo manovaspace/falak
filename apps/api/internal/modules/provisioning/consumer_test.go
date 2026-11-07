@@ -18,6 +18,9 @@ type fakeEventStore struct {
 	removals     []removalCall
 	provisionErr error
 	removeErr    error
+	ownerCalls   []removalCall
+	ownerGranted bool
+	ownerErr     error
 }
 
 type removalCall struct {
@@ -39,6 +42,14 @@ func (f *fakeEventStore) RemoveSubjectAssignments(_ context.Context, orgID uuid.
 	}
 	f.removals = append(f.removals, removalCall{orgID: orgID, subject: subject})
 	return Removal{Scoped: 1, Legacy: 1}, nil
+}
+
+func (f *fakeEventStore) GrantFirstOwner(_ context.Context, orgID uuid.UUID, subject string) (bool, error) {
+	if f.ownerErr != nil {
+		return false, f.ownerErr
+	}
+	f.ownerCalls = append(f.ownerCalls, removalCall{orgID: orgID, subject: subject})
+	return f.ownerGranted, nil
 }
 
 func testLogger() *slog.Logger {
@@ -241,4 +252,52 @@ func withVersion(env messagebus.Envelope, version string) messagebus.Envelope {
 	metadata["version"] = version
 	env.Metadata = metadata
 	return env
+}
+
+func TestOwnerMembershipAddedGrantsTheFirstOwner(t *testing.T) {
+	store := &fakeEventStore{ownerGranted: true}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+
+	env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
+		OrgID: orgID.String(), UserID: "creator", Status: "active", Role: "owner",
+	})
+	if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.ownerCalls) != 1 || store.ownerCalls[0].orgID != orgID || store.ownerCalls[0].subject != "creator" {
+		t.Fatalf("owner calls = %+v, want one for creator in %s", store.ownerCalls, orgID)
+	}
+}
+
+func TestMembershipAddedWithoutAnActiveOwnerRoleGrantsNothing(t *testing.T) {
+	for _, payload := range []membershipPayload{
+		{UserID: "member", Status: "active", Role: "member"},
+		{UserID: "admin", Status: "active", Role: "admin"},
+		{UserID: "legacy", Status: "active"},
+		{UserID: "invited-owner", Status: "invited", Role: "owner"},
+		{UserID: "suspended-owner", Status: "suspended", Role: "owner"},
+	} {
+		store := &fakeEventStore{ownerGranted: true}
+		consumer := NewConsumer(nil, store, testLogger())
+		payload.OrgID = uuid.NewString()
+		env := testEnvelope(t, SubjectMembershipAdded, payload)
+		if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+		if len(store.ownerCalls) != 0 {
+			t.Fatalf("%+v granted an owner", payload)
+		}
+	}
+}
+
+func TestFirstOwnerErrorsAreReturnedForRetry(t *testing.T) {
+	store := &fakeEventStore{ownerErr: errors.New("db down")}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
+		OrgID: uuid.NewString(), UserID: "creator", Status: "active", Role: "owner",
+	})
+	if err := consumer.handleMembershipAdded(context.Background(), env); err == nil {
+		t.Fatal("a failed owner grant was acknowledged instead of retried")
+	}
 }

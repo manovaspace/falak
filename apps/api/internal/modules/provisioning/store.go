@@ -37,6 +37,12 @@ type Removal struct {
 	Legacy int64
 }
 
+// FirstOwnerGranter makes a subject the owner of an organization that has none.
+// It reports whether it granted, and is a no-op when an owner already exists.
+type FirstOwnerGranter interface {
+	GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error)
+}
+
 // AssignmentRemover removes one subject's role assignments in one organization.
 type AssignmentRemover interface {
 	RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, subject string) (Removal, error)
@@ -138,6 +144,17 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 	}
 	s.cache(orgID)
 	return nil
+}
+
+// GrantFirstOwner provisions the organization if it is not provisioned yet
+// (events for one organization arrive on separate subjects with no ordering
+// guarantee) and then makes subject its owner when it has none. Everything it
+// writes is idempotent.
+func (s *Store) GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error) {
+	if err := s.ProvisionOrg(ctx, orgID); err != nil {
+		return false, err
+	}
+	return identity.NewPostgresAccessStore(s.db).GrantFirstOwner(tenancy.WithOrg(ctx, orgID), subject)
 }
 
 // RemoveSubjectAssignments deletes one subject's scoped and legacy role rows

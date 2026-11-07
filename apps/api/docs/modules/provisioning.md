@@ -27,6 +27,18 @@ Orbit Auth becomes usable in Fryto without an operator.
   Every step is idempotent, so replaying the same envelope leaves the same
   state. The first successful insert writes one `org.provisioned` audit row;
   a replay writes none.
+- `GrantFirstOwner(ctx, orgID, subject)` is the first-administrator bootstrap
+  (falak#142). Orbit Auth makes the creator of an organization its first
+  `owner` member and says so in `auth.membership.added` (`role: owner`). The
+  store provisions the organization first, because the events of one
+  organization arrive on separate subjects with no ordering guarantee, then in
+  one transaction under the IAM advisory lock grants the Falak `owner` system
+  role organization-wide when the organization has no organization-wide owner
+  yet: the access subject, the scoped assignment, the legacy role row the
+  request path reads, and one `assignment.granted` audit row with actor
+  `system:auth-event`. An existing owner makes it a no-op, so redelivery and a
+  later owner membership change nothing. Orbit's `owner` tier is not mapped to
+  any other Falak role.
 - `RemoveSubjectAssignments(ctx, orgID, subject)` deletes one subject's scoped
   `identity.role_assignments` rows and legacy `identity.fryto_user_roles` rows
   in one organization and one transaction. Another organization's rows and
@@ -57,7 +69,7 @@ three-segment subjects in the Orbit event catalog, version `1`:
 | Subject | Action |
 | --- | --- |
 | `auth.org.created` | `ProvisionOrg` |
-| `auth.membership.added` | audit log only; no role is implied |
+| `auth.membership.added` | an active member with Orbit `role` `owner` (the organization's creator) becomes the Falak `owner` when the organization has none (`GrantFirstOwner`); any other member only gets a log line, and no role is implied |
 | `auth.membership.removed` | remove the subject's role assignments in that organization |
 | `auth.membership.suspended` | remove the subject's role assignments in that organization |
 
