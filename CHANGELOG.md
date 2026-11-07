@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.12.0](https://github.com/manovaspace/falak/compare/v0.11.1...v0.12.0) (2026-11-07)
+
+
+### Features
+
+* **api:** public tenant lookup and sign-in branding ([b10edec](https://github.com/manovaspace/falak/commit/b10edecf28ae04dc9a487900937ccd36fcf1b3c6))
+* **people:** payroll and KPI records on the API, as a subscribed module ([8ac8ce3](https://github.com/manovaspace/falak/commit/8ac8ce3d3690c5bdb6aabf4aa8c8de88f4f0f9e6))
+* **people:** store payroll and KPI records on the API as a subscribed module ([0d071ad](https://github.com/manovaspace/falak/commit/0d071ad3a6bcea2f3853021714f9e6f2d3b9f0a3))
+* **provisioning:** make the creator of a new organization its first owner ([edb0820](https://github.com/manovaspace/falak/commit/edb0820a457ec2c54e87a5626dc9bade7874938d))
+* **provisioning:** make the creator of a new organization its first owner ([5aa82b0](https://github.com/manovaspace/falak/commit/5aa82b055b0c81199093b95ee4b14d92f4c9ac07)), closes [#142](https://github.com/manovaspace/falak/issues/142)
+* tenant entry — public tenant lookup, tenant hosts and a branded sign-in ([9874b43](https://github.com/manovaspace/falak/commit/9874b43ff091f0c316743ec042a59a91671b26e0))
+* **web:** tenant hosts with a branded sign-in and a membership check ([2170c00](https://github.com/manovaspace/falak/commit/2170c00b28fb2a5c6b2352f368675cfbda774d1d))
+
+
+### Bug Fixes
+
+* **ci:** run the demo deploy job on GitHub-hosted runners ([2f75509](https://github.com/manovaspace/falak/commit/2f75509130e339b0ebaa8cfc01067a56ab3d090f))
+* **ci:** run the demo deploy job on GitHub-hosted runners ([31748be](https://github.com/manovaspace/falak/commit/31748be7a1d5c9433549a501bb3a4ff118207b32))
+* **tenancy:** remove the built-in Fryto organization and default fallback off ([b7f7f89](https://github.com/manovaspace/falak/commit/b7f7f8964f0b9b786356753f0fc0af7c8a74654b))
+* **tenancy:** remove the built-in Fryto organization and default fallback off ([9677ee6](https://github.com/manovaspace/falak/commit/9677ee618f8cd554c874909bc7ff0d71284d2dd6)), closes [#144](https://github.com/manovaspace/falak/issues/144)
+
+
+### Reverts
+
+* **ci:** restore CI_RUNNER for the demo deploy job ([1986f75](https://github.com/manovaspace/falak/commit/1986f750e7a4746e789d4de6bdcf7264644e2992))
+* **ci:** restore CI_RUNNER for the demo deploy job ([b31601b](https://github.com/manovaspace/falak/commit/b31601b6d49086b510f498a0956f27ff6edf0e19))
+
 ## [0.11.1](https://github.com/manovaspace/falak/compare/v0.11.0...v0.11.1) (2026-11-06)
 
 
