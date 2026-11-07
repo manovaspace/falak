@@ -1,4 +1,4 @@
-# Fryto Ops API modules
+# Falak API modules
 
 The API is a modular monolith: one process and one PostgreSQL database, with
 module-owned tables, migrations, HTTP routes, validation, and persistence.

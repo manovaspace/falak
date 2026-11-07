@@ -175,5 +175,5 @@ qualified names, so `search_path` is not a dependency.
 
 `go run ./cmd/seed` is an explicit, idempotent development bootstrap. It is not
 a reset command and it never imports browser localStorage. The Inventory UI
-uses the API as its only persistence adapter. The People module keeps its own
-browser-local provider until its separate backend slice.
+uses the API as its only persistence adapter. People is API-backed too: one
+versioned document per organization in `people.org_state`.

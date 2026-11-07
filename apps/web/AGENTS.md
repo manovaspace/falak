@@ -1,7 +1,7 @@
 ---
 read_with:
-  - handbook/docs/clients/fryto/overview.md
-  - handbook/docs/clients/fryto/products/ops/overview.md
+  - handbook/docs/clients/manova/products/falak/overview.md
+  - handbook/docs/clients/manova/products/falak/web-requirements.md
 ---
 
 Read the repo guide first: [../../AGENTS.md](../../AGENTS.md).

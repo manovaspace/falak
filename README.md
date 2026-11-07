@@ -18,7 +18,7 @@ Uses Bun workspaces for Falak packages and the `@manovaspace/versioning` package
 ## Quick start (Manova workspace)
 
 ```bash
-cd ~/Dev/Manova/clients/fryto/ops
+cd ~/Dev/Manova/clients/manova/falak
 bun install
 bun run dev   # http://localhost:16001
 ```
@@ -40,8 +40,8 @@ roles, upload storage, and export behavior.
 ### Process modes
 
 `cmd/all` (and its thin alias `cmd/server`) runs every module in one process
-through the in-process identity client. This is the demo and every current
-deployment. `cmd/receipts` runs only receipts with its own HTTP server and its
+through the in-process identity client. The demo runs it on port `16000`
+alongside the three split processes below behind Caddy. `cmd/receipts` runs only receipts with its own HTTP server and its
 own database connection; the receipts tables live in schema `receipts`.
 `cmd/identity` runs only identity, its public routes and the internal service
 API; the identity tables live in schema `identity`. `cmd/inventory` runs only
@@ -88,9 +88,6 @@ metadata is in PostgreSQL; private file objects are in the
 Fryto environment's bucket on Manova's shared S3-compatible object storage.
 Receipt lists support search, category/date filters, bounded pages, and matching
 CSV filters; the export appends the payment columns after its original ones.
-Design: [`docs/superpowers/specs/2026-10-29-receipt-payments-design.md`](docs/superpowers/specs/2026-10-29-receipt-payments-design.md).
-
-Demo path: continue → receive → transfer → waste → balances / audit. Manager: **People** + **Data**.
 
 Inventory is server-authoritative. Existing browser-only Inventory mock data is
 not imported. People records are stored on the API; a browser copy saved by an older build is imported once and removed.

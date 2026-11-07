@@ -1,12 +1,14 @@
 ---
 read_with:
+  - handbook/docs/clients/manova/products/falak/overview.md
+  - handbook/docs/clients/manova/products/falak/architecture.md
+  - handbook/docs/clients/manova/products/falak/tenancy-and-access.md
+  - handbook/docs/clients/manova/products/falak/web-requirements.md
+  - handbook/docs/clients/manova/products/falak/modules/inventory.md
+  - handbook/docs/clients/manova/products/falak/modules/finance.md
+  - handbook/docs/clients/manova/products/falak/modules/people.md
+  - handbook/docs/clients/manova/products/falak/services.md
   - handbook/docs/clients/fryto/overview.md
-  - handbook/docs/clients/fryto/ports.md
-  - handbook/docs/clients/fryto/prd/ops-people-v1.md
-  - handbook/docs/clients/fryto/products/frynext/overview.md
-  - handbook/docs/clients/fryto/products/fryvoice/overview.md
-  - handbook/docs/clients/fryto/products/ops/overview.md
-  - handbook/docs/clients/fryto/products/ops/workflow-rework-spec.md
   - handbook/docs/orbit/guides/client-ui-conventions.md
   - handbook/docs/orbit/guides/locale-data-display.md
   - handbook/docs/orbit/guides/orbit-design-tokens.md
@@ -23,7 +25,7 @@ Falak — operations SaaS platform owned by Manova (inventory, finance, and tena
 
 **Finance and Receipts domain boundary (ADR-052, ADR-053).** `finance` owns receipts, payments, and receipt categories; `inventory` owns stock, items, locations, and movements. They are two bounded modules in one deployable, interacting strictly across Go port interfaces with no direct cross-module SQL queries. Receipt lines exist as a relational table (`receipt_lines`), with organization capability `receipt_lines_enabled` controlling UI and validation. Keep receipt data access behind typed API clients, and preserve module boundaries.
 
-Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAINTS.md`](docs/PRODUCT-CONSTRAINTS.md).
+Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAINTS.md`](docs/PRODUCT-CONSTRAINTS.md) and the handbook page `handbook/docs/clients/manova/products/falak/web-requirements.md`.
 
 ## Commands
 
@@ -46,7 +48,7 @@ Dev server runs on **port 16001**.
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and receipts stay Persian.
 - `@falak/core` — inventory domain + typed API client (workspace package)
-- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the still-local people. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
+- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the API-backed People document. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permission `people.manage`). The package only keeps a one-time import of records an older build saved in the browser.
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
@@ -66,7 +68,7 @@ Dev server runs on **port 16001**.
 - **Monorepo packages:** `@falak/core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The API proxies sign-in to the Orbit gateway (`ORBIT_AUTH_GATEWAY_URL`) and sets the refresh cookie itself: `fryto_refresh`, `Path=/api/v1`, `HttpOnly`, `Secure` (when `COOKIE_SECURE`), `SameSite=Strict`, no `Domain`, so it is host-only and the web rewrite keeps it same-origin. The web app keeps the access token in memory only and restores the session from that cookie. Access tokens carry the `org` claim and nothing else about roles; a token without one is refused with `403 org_required` (there is no default tenant: `DEFAULT_ORG_ID` is read only by the migration backfill, the operator commands and the explicit `TENANCY_FALLBACK=on` escape hatch). A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
 - **Domain separation:** Never import `@falak/people` into `@falak/core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
-- **API process modes:** `apps/api/cmd/all` runs every module in one process and is the only deployed/demo shape today; `cmd/server` is its thin alias. `cmd/receipts` runs receipts alone, `cmd/identity` runs identity and its internal service API, and `cmd/inventory` runs inventory and item logos, each with its own database connection. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
+- **API process modes:** the demo runs four API processes: `apps/api/cmd/all` on `16000` plus the split `cmd/identity` on `16002`, `cmd/inventory` on `16003` and `cmd/receipts` on `16004`, each with its own database connection. Caddy (`manova-infra/caddy/falak-api.caddy`) routes disjoint `/api/v1/*` prefixes to the split processes and everything else (branding, version routes) to `cmd/all`; `/internal/*` is never public. `cmd/server` is a thin alias for `cmd/all`. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
 
 ## Tenant hosts
@@ -76,9 +78,11 @@ One host per tenant: `<slug>.falak.<env>` (decision of 2026-11-07; modules live 
 - `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the legacy `fryto-ops.demo.manova.space`, the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
 - Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:16001` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
 - The sign-in page is branded from the public tenant answer (`useHostTenant`). After sign-in `loadOrgs` reconciles the host with the session: a member is switched to the host's organization, a non-member gets the "not a member" screen (`NotTenantMember`, gate `not-a-member`) and nothing loads. **The host only selects and brands; it never authorizes.** The API still scopes every request by the access token's `org` claim.
-- Each tenant is its own origin, so `localStorage` (people, receipt drafts, locale, remembered organization) and the refresh cookie (`fryto_refresh`, host-only) are isolated per tenant without further work.
+- Each tenant is its own origin, so `localStorage` (receipt drafts, locale, remembered organization) and the refresh cookie (`fryto_refresh`, host-only) are isolated per tenant without further work.
 
-## Brand tokens
+## Fryto tenant brand tokens
+
+This table is the Fryto tenant's brand palette. It is currently also the built-in default theme; branding is per tenant and is managed in Settings → Brand (`settings.branding.manage`).
 
 | Role | Hex | Name |
 | --- | --- | --- |
@@ -108,34 +112,38 @@ The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <o
 
 Inventory is API-backed. The old browser mock-data reset and import paths were removed; the API seed command is an explicit, idempotent development bootstrap and never imports localStorage.
 
-Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.space) — served by Vercel with no edge auth; the Go API is `api.falak.demo.manova.space` behind shared Caddy. Sign-in is Orbit Auth in the app. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
+Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.space) — served by Vercel with no edge auth; the Go API is `api.falak.demo.manova.space` behind shared Caddy. Sign-in is Orbit Auth in the app. See the handbook pages `handbook/docs/clients/manova/products/falak/services.md` and `handbook/docs/clients/manova/products/falak/tenancy-and-access.md`.
 
 ## Deployment environments
 
-- Fryto Ops initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
+- Falak initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
 - The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine. The legacy `fryto-ops.demo.manova.space` and `fryto-ops-api.demo.manova.space` hosts redirect permanently.
 - Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
 - Staging and Fryto production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
-- Inventory, receipts, and role assignments are PostgreSQL-backed. Receipt files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. People UI storage remains browser localStorage until its approved migration slice. Do not treat localStorage as a security boundary.
+- Inventory, receipts, role assignments, and People are PostgreSQL-backed. Receipt files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. Do not treat localStorage as a security boundary.
 - See [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Docs
 
 | Topic | Path |
 | --- | --- |
-| Frontend architecture | `clients/fryto/ops/docs/FRONTEND_ARCHITECTURE.md` |
-| Ops overview | `handbook/docs/clients/fryto/products/ops/overview.md` |
-| Ops MVP local design | `handbook/docs/clients/fryto/products/ops/design-mvp-local.md` |
-| Ops PRD (Inventory) | `handbook/docs/clients/fryto/prd/ops-v1-mvp.md` |
-| Ops People PRD (Payroll & KPI) | `handbook/docs/clients/fryto/prd/ops-people-v1.md` |
-| Ports | `handbook/docs/clients/fryto/ports.md` |
+| Frontend architecture (current implementation, under redesign) | `docs/FRONTEND_ARCHITECTURE.md` |
+| Falak overview | `handbook/docs/clients/manova/products/falak/overview.md` |
+| Falak architecture | `handbook/docs/clients/manova/products/falak/architecture.md` |
+| Tenancy and access | `handbook/docs/clients/manova/products/falak/tenancy-and-access.md` |
+| Web requirements | `handbook/docs/clients/manova/products/falak/web-requirements.md` |
+| Inventory module | `handbook/docs/clients/manova/products/falak/modules/inventory.md` |
+| Finance module | `handbook/docs/clients/manova/products/falak/modules/finance.md` |
+| People module | `handbook/docs/clients/manova/products/falak/modules/people.md` |
+| Services | `handbook/docs/clients/manova/products/falak/services.md` |
+| Fryto tenant profile | `handbook/docs/clients/fryto/overview.md` |
 | Orbit frontend setup | `handbook/docs/orbit/guides/orbit-frontend-setup.md` |
 
 ## Structure
 
 ```
-fryto-ops/
+falak/
 ├── apps/web/           # @falak/web — Next.js UI (port 16001)
 │   └── src/app|components|lib
 ├── apps/api/           # modular Go/Fiber API (port 16000; PostgreSQL + private S3-compatible storage)
@@ -158,7 +166,7 @@ fryto-ops/
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
 - [ ] `bun run build` exits 0
-- [ ] Docs updated in `handbook/docs/clients/fryto/` if specs or UX changed
+- [ ] Docs updated in `handbook/docs/clients/manova/products/falak/` if specs or UX changed
 
 ## Do / don't
 
@@ -175,8 +183,8 @@ fryto-ops/
 - Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; The People document is API-backed; the client never decides authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
-- Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see Ops People PRD).
-- GitHub: `https://github.com/manovaspace/fryto-ops` (private)
+- Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see the handbook page `handbook/docs/clients/manova/products/falak/modules/people.md`).
+- GitHub: `https://github.com/manovaspace/falak` (private)
 
 ## Verification
 
