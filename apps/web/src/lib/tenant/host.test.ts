@@ -24,11 +24,10 @@ describe("tenant slug from host", () => {
 
   it("names no tenant for hosts that are not tenant hosts", () => {
     for (const host of [
-      "fryto-ops.demo.manova.space",
+      "legacy.demo.manova.space",
       "falak.manova.space",
       "falak.demo.manova.space",
       "localhost:16001",
-      "ops.fryto.localhost",
       "a.b.falak.manova.space",
       "fryto.falak.manova.space.evil.example",
       "evilfalak.manova.space",

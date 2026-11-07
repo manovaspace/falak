@@ -4,9 +4,9 @@ import "testing"
 
 func TestResolveTestDatabase(t *testing.T) {
 	const (
-		primary  = "postgres://postgres:postgres@localhost:5432/fryto_test?sslmode=disable"
+		primary  = "postgres://postgres:postgres@localhost:5432/falak_test?sslmode=disable"
 		fallback = "postgres://postgres:postgres@localhost:5432/test?sslmode=disable"
-		other    = "postgres://postgres:postgres@localhost:5432/fryto_test?sslmode=disable"
+		other    = "postgres://postgres:postgres@localhost:5432/falak_test?sslmode=disable"
 	)
 	for _, test := range []struct {
 		name          string
@@ -56,7 +56,7 @@ func TestResolveTestDatabase(t *testing.T) {
 }
 
 func TestResolveTestDatabaseExplicitVariableNeedsResetGate(t *testing.T) {
-	const primary = "postgres://postgres:postgres@localhost:5432/fryto_test?sslmode=disable"
+	const primary = "postgres://postgres:postgres@localhost:5432/falak_test?sslmode=disable"
 	got := resolveTestDatabase(primary, "", "")
 	if got.URL != primary || got.AllowReset {
 		t.Fatalf("resolveTestDatabase() = %+v, want the URL with the reset gate closed", got)

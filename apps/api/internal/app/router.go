@@ -53,7 +53,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	}
 	app := fiber.New(fiber.Config{
 		ErrorHandler: middleware.ErrorHandler,
-		AppName:      "Fryto Ops API",
+		AppName:      "Falak API",
 		BodyLimit:    cfg.BodyLimit,
 		// Fiber v2 defaulted both connection buffers to 4096; v3 raises them to
 		// 8192. Keep the previous request/response size boundary.

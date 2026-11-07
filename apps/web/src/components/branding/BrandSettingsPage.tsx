@@ -42,7 +42,6 @@ import {
   useUploadBrandingAsset,
 } from "../../lib/data/branding";
 import { type MessageKey, useI18n } from "../../lib/i18n";
-import BrandMark from "../BrandMark";
 import TenantLogo from "../TenantLogo";
 import BrandPreview from "./BrandPreview";
 
@@ -136,7 +135,7 @@ function AssetField({
           ) : kind === "logo" ? (
             <TenantLogo displayName={displayName} className="size-8 shrink-0" />
           ) : (
-            <BrandMark className="size-8" />
+            <img src="/brand/falak-favicon.svg" alt="" className="size-8" />
           )}
         </div>
         <div className="min-w-0 flex-1">

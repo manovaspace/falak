@@ -2,7 +2,7 @@
  * Food and ingredient logo set. Logos are stored in object storage under
  * `item-logos/<slug>.svg` and served by the API at `/api/v1/item-logos/<slug>`.
  * Style rules and the generation fallback are in
- * handbook/docs/clients/fryto/products/ops/item-logos.md.
+ * handbook/docs/clients/manova/products/falak/item-logos.md.
  */
 import type { Locale } from "./i18n";
 import { normalizeSearchText } from "./search-text";

@@ -8,7 +8,7 @@
  * `window` and stays testable.
  */
 
-export const RECEIPT_DRAFT_STORAGE_KEY = "fryto-ops.receipts.draft.v1";
+export const RECEIPT_DRAFT_STORAGE_KEY = "falak.receipts.draft.v1";
 
 /** About 1.5 MiB of base64, leaving room for the rest of the browser data. */
 export const MAX_DRAFT_IMAGE_CHARS = 2_000_000;

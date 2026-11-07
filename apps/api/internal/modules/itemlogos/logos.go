@@ -1,5 +1,5 @@
 // Package itemlogos keeps the food and ingredient logo set in object storage and
-// serves it to the app. Style rules are in handbook/docs/clients/fryto/products/ops/item-logos.md.
+// serves it to the app. Style rules are in handbook/docs/clients/manova/products/falak/item-logos.md.
 package itemlogos
 
 import (

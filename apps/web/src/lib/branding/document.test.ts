@@ -66,8 +66,8 @@ describe("tenant identity", () => {
   });
 
   it("derives initials from the first two words", () => {
-    assert.equal(tenantInitials("Fryto Ops"), "FO");
-    assert.equal(tenantInitials("فرایـتو"), "ف");
+    assert.equal(tenantInitials("Fryto Stock"), "FS");
+    assert.equal(tenantInitials("فلک"), "ف");
     assert.equal(tenantInitials("  "), "");
   });
 

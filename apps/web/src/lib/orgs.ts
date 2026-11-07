@@ -103,7 +103,7 @@ export function orgPickerRequired(
   return org === null && orgs.length >= 2;
 }
 
-const REMEMBERED_ORG_PREFIX = "fryto-last-org:";
+const REMEMBERED_ORG_PREFIX = "falak-last-org:";
 
 function rememberedKey(subject: string): string {
   return `${REMEMBERED_ORG_PREFIX}${subject}`;

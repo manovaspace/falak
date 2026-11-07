@@ -9,7 +9,7 @@ const PRECEDENCE: readonly SessionRole[] = [
   "staff",
 ];
 
-/** Highest role the session holds, or null while Fryto access is still pending. */
+/** Highest role the session holds, or null while Falak access is still pending. */
 export function primaryRole(session: Session): SessionRole | null {
   return PRECEDENCE.find((role) => session.roles.includes(role)) ?? null;
 }

@@ -135,29 +135,29 @@ func TestBackfillOwnerRoles(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	execInOrg(t, db, adminOrg, `
-		INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id, assigned_at)
+		INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id, assigned_at)
 		VALUES ('admin-late', 'admin', 'test', $1, $2)`, adminOrg, now.Add(-time.Hour))
 	execInOrg(t, db, adminOrg, `
-		INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id, assigned_at)
+		INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id, assigned_at)
 		VALUES ('admin-legacy', 'admin', 'test', $1, $2)`, adminOrg, now.Add(-2*time.Hour))
 	execInOrg(t, db, adminOrg, `
 		INSERT INTO identity.role_assignments (org_id, subject, role_key, created_at)
 		VALUES ($1, 'admin-scoped-early', 'admin', $2)`, adminOrg, now.Add(-3*time.Hour))
 
 	execInOrg(t, db, creatorOrg, `
-		INSERT INTO identity.fryto_access_subjects (subject_id, org_id, first_seen_at)
+		INSERT INTO identity.access_subjects (subject_id, org_id, first_seen_at)
 		VALUES ('creator-late', $1, $2)`, creatorOrg, now.Add(-time.Hour))
 	execInOrg(t, db, creatorOrg, `
-		INSERT INTO identity.fryto_access_subjects (subject_id, org_id, first_seen_at)
+		INSERT INTO identity.access_subjects (subject_id, org_id, first_seen_at)
 		VALUES ('creator-early', $1, $2)`, creatorOrg, now.Add(-2*time.Hour))
 
 	// An owner that only the legacy table knows about is kept and mirrored into
 	// the scoped table instead of choosing the earlier admin.
 	execInOrg(t, db, legacyOwnerOrg, `
-		INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id, assigned_at)
+		INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id, assigned_at)
 		VALUES ('existing-owner', 'owner', 'test', $1, $2)`, legacyOwnerOrg, now)
 	execInOrg(t, db, legacyOwnerOrg, `
-		INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id, assigned_at)
+		INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id, assigned_at)
 		VALUES ('admin-earlier', 'admin', 'test', $1, $2)`, legacyOwnerOrg, now.Add(-3*time.Hour))
 
 	if _, err := db.Exec(`SELECT identity.backfill_owner_roles()`); err != nil {
@@ -250,7 +250,7 @@ func legacyOwnersForOrg(t *testing.T, db *sql.DB, orgID uuid.UUID) []string {
 	}
 	defer func() { _ = tx.Rollback() }()
 	rows, err := tx.QueryContext(ctx, `
-		SELECT subject_id FROM identity.fryto_user_roles
+		SELECT subject_id FROM identity.user_roles
 		WHERE org_id = $1 AND role = 'owner'
 		ORDER BY subject_id`, orgID)
 	if err != nil {

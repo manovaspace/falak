@@ -90,7 +90,7 @@ Do not move or force-push a published tag. If a release is wrong, revert the cha
 `fix:` or `revert:` pull request and let the bot publish the next patch.
 
 A bad deployment is rolled back on the host with the deploy gate's rollback command
-(`fryto-ops rollback demo`), as `DEPLOYMENT.md` describes. Do not rewrite the tag.
+(`falak rollback demo`), as `DEPLOYMENT.md` describes. Do not rewrite the tag.
 
 If a tag should never have existed and no consumer could have fetched it, the owner may delete the
 GitHub release and the tag, then revert the release commit on `main` through a pull request. Deleting

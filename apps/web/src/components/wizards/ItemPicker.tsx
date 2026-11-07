@@ -17,7 +17,7 @@ import ListToolbar, {
   FilterMultiGroup,
   type SortOption,
 } from "../ListToolbar";
-import { ClocheEmptyState } from "../ui";
+import { EmptyPanel } from "../ui";
 
 export interface ItemPickerProps<T extends PickerRow> {
   id: string;
@@ -155,7 +155,7 @@ export function ItemPicker<T extends PickerRow>({
           </Fragment>
         ))}
         {!matching.length &&
-          (emptyState ?? <ClocheEmptyState title={t("noResults")} />)}
+          (emptyState ?? <EmptyPanel title={t("noResults")} />)}
       </div>
       {pageView.totalPages > 1 && (
         <EntityPagination

@@ -26,13 +26,6 @@ describe("Error boundaries", () => {
       );
     });
 
-    it("includes ClocheMascot with sad mood", () => {
-      assert.ok(
-        opsErrorContent.includes('ClocheMascot mood="sad"'),
-        "ops error.tsx must render ClocheMascot with sad mood",
-      );
-    });
-
     it("provides retry and home recovery actions", () => {
       assert.match(
         opsErrorContent,

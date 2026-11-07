@@ -345,15 +345,15 @@ func receiptFilters(c fiber.Ctx) (string, []any, string, error) {
 		// Escape LIKE metacharacters before the database normalises the term, so
 		// a literal % or _ in the search stays literal.
 		args = append(args, likeEscaped(value))
-		normalized := fmt.Sprintf("fryto_norm($%d)", len(args))
+		normalized := fmt.Sprintf("search_norm($%d)", len(args))
 		starts := func(column string) string {
-			return "fryto_norm(" + column + ") LIKE " + normalized + " || '%'"
+			return "search_norm(" + column + ") LIKE " + normalized + " || '%'"
 		}
 		contains := func(column string) string {
-			return "fryto_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+			return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
 		}
 		fuzzy := func(column string) string {
-			return "(fryto_norm(" + column + ") % " + normalized + " AND similarity(fryto_norm(" + column + "), " + normalized + ") > 0.3)"
+			return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
 		}
 		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
 			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+

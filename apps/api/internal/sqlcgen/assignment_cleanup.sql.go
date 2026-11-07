@@ -12,7 +12,7 @@ import (
 )
 
 const deleteLegacyRoleAssignmentsForSubject = `-- name: DeleteLegacyRoleAssignmentsForSubject :execrows
-DELETE FROM identity.fryto_user_roles WHERE org_id = $1 AND subject_id = $2
+DELETE FROM identity.user_roles WHERE org_id = $1 AND subject_id = $2
 `
 
 type DeleteLegacyRoleAssignmentsForSubjectParams struct {

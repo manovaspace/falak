@@ -10,11 +10,6 @@ export function ServerUnavailable({ reason }: { reason: UnavailableReason }) {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-      <img
-        src="/brand/fryto-app-icon.svg"
-        alt=""
-        className="size-14 rounded-xl shadow-sm"
-      />
       <p role="alert" className="text-[15px] font-bold text-destructive">
         {t("cannotReachServer")}
       </p>

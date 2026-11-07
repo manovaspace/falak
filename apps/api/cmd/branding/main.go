@@ -3,8 +3,9 @@
 // for any later tenant that is provisioned outside the API.
 //
 //	go run ./cmd/branding set  --org <uuid> --name "Fryto" --primary "#B82132" \
-//	  [--accent "#8D1523"] [--logo ../web/public/brand/fryto-logo.svg] \
-//	  [--icon ../web/public/brand/fryto-app-icon.svg]
+//	  [--accent "#8D1523"] [--logo ./fryto-logo.svg] [--icon ./fryto-app-icon.svg]
+//
+// Tenant brand files are not kept in this repository; pass the operator's copies.
 //	go run ./cmd/branding show --org <uuid>
 //
 // --logo and --icon read the S3_* variables and upload through the same

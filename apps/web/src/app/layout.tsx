@@ -14,25 +14,25 @@ const vazirmatn = Vazirmatn({
 // The locale lives in localStorage, so the server cannot know it without a
 // cookie or middleware. Apply it during HTML parsing, before the first paint,
 // and let the client provider keep it in sync afterwards.
-const localeBootstrap = `(function(){try{var l=localStorage.getItem("fryto-locale");if(l==="en"||l==="fa"){document.documentElement.lang=l;document.documentElement.dir=l==="fa"?"rtl":"ltr"}}catch(e){}})()`;
+const localeBootstrap = `(function(){try{var l=localStorage.getItem("falak-locale");if(l==="en"||l==="fa"){document.documentElement.lang=l;document.documentElement.dir=l==="fa"?"rtl":"ltr"}}catch(e){}})()`;
 
 // The cached tenant palette is a per-viewer convenience for the first paint.
 // The script only accepts the exact declaration shape the theme writer emits,
 // so a stale localStorage value cannot become arbitrary CSS.
-const brandingBootstrap = String.raw`(function(){try{var o=localStorage.getItem("fryto-branding:last");if(!o)return;var r=localStorage.getItem("fryto-branding:"+o);if(!r)return;var c=JSON.parse(r).css;var ok=/^:root:root\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}\n\.dark\.dark\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}$/;if(typeof c!=="string"||!ok.test(c))return;var s=document.getElementById("fryto-tenant-branding");if(!s){s=document.createElement("style");s.id="fryto-tenant-branding";document.head.appendChild(s)}s.textContent=c}catch(e){}})()`;
+const brandingBootstrap = String.raw`(function(){try{var o=localStorage.getItem("falak-branding:last");if(!o)return;var r=localStorage.getItem("falak-branding:"+o);if(!r)return;var c=JSON.parse(r).css;var ok=/^:root:root\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}\n\.dark\.dark\{(?:--[a-z0-9-]+:#[0-9a-f]{6};)+\}$/;if(typeof c!=="string"||!ok.test(c))return;var s=document.getElementById("falak-tenant-branding");if(!s){s=document.createElement("style");s.id="falak-tenant-branding";document.head.appendChild(s)}s.textContent=c}catch(e){}})()`;
 
 export const metadata: Metadata = {
-  title: "فرایـتو · انبار، ساده و دقیق | Falak",
-  description: "Fryto Operations & Inventory Management System",
+  title: "فلک · انبار، ساده و دقیق | Falak",
+  description: "Falak Operations & Inventory Management System",
   icons: {
-    icon: "/favicon.svg",
+    icon: "/brand/falak-favicon.svg",
   },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#b82132",
+  themeColor: "#2563eb",
 };
 
 export default function RootLayout({

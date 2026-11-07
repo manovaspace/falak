@@ -2,7 +2,6 @@
 
 import { Button } from "@manovaspace/ui";
 import { useEffect } from "react";
-import BrandMark from "../components/BrandMark";
 
 export default function GlobalError({
   error,
@@ -22,12 +21,9 @@ export default function GlobalError({
           role="alert"
           className="flex w-full max-w-xl flex-col items-center gap-8 text-center sm:gap-10"
         >
-          <div className="flex items-center gap-2">
-            <BrandMark className="size-9" />
-            <span className="text-sm font-bold tracking-tight text-foreground">
-              فرایتو
-            </span>
-          </div>
+          <span className="text-sm font-bold tracking-tight text-foreground">
+            فلک
+          </span>
 
           <div className="flex flex-col items-center gap-3 sm:gap-4">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

@@ -53,13 +53,13 @@ func TestSameSubjectCanHoldAccessInTwoOrganizations(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.fryto_access_subjects WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.access_subjects WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 2 {
 		t.Fatalf("access rows for shared subject = %d, want 2", rows)
 	}
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.fryto_user_roles WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.user_roles WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 2 {

@@ -2523,7 +2523,7 @@
     }
   },
   "info": {
-    "title": "Fryto Ops API",
+    "title": "Falak API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -2563,7 +2563,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List known Fryto accounts, including signed-in accounts awaiting a role"
+        "summary": "List known Falak accounts, including signed-in accounts awaiting a role"
       }
     },
     "/api/v1/admin/users/{subject}/display-name": {
@@ -2704,7 +2704,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "At least one Fryto admin must remain; the last owner cannot be demoted"
+            "description": "At least one Falak admin must remain; the last owner cannot be demoted"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -2771,7 +2771,7 @@
           }
         },
         "security": [],
-        "summary": "Clear the Fryto refresh-token cookie"
+        "summary": "Clear the Falak refresh-token cookie"
       }
     },
     "/api/v1/auth/otp/request": {
@@ -3026,7 +3026,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Return the authenticated Orbit subject and current Fryto grants"
+        "summary": "Return the authenticated Orbit subject and current Falak grants"
       }
     },
     "/api/v1/balances": {
@@ -4686,7 +4686,7 @@
     },
     "/api/v1/orgs": {
       "get": {
-        "description": "Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Fryto role, so an account can list organizations before selecting one.",
+        "description": "Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Falak role, so an account can list organizations before selecting one.",
         "operationId": "authOrgList",
         "responses": {
           "200": {
@@ -5670,7 +5670,7 @@
     },
     "/api/v1/session/org": {
       "post": {
-        "description": "Reads the refresh token from the HttpOnly fryto_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.",
+        "description": "Reads the refresh token from the HttpOnly falak_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.",
         "operationId": "authSessionOrg",
         "requestBody": {
           "content": {

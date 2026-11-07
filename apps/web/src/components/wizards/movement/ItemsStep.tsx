@@ -8,7 +8,7 @@ import { useI18n } from "../../../lib/i18n";
 import type { ItemPickerState, PickerRow } from "../../../lib/item-picker";
 import type { MovementKind } from "../../../lib/movements/rules";
 import { type Item, itemBalance, type Store } from "../../../lib/store";
-import { ClocheEmptyState } from "../../ui";
+import { EmptyPanel } from "../../ui";
 import { ItemPicker } from "../ItemPicker";
 import { StepSection } from "../StepContent";
 import {
@@ -121,14 +121,14 @@ export function ItemsStep({
         )}
         emptyState={
           picker.query ? (
-            <ClocheEmptyState
+            <EmptyPanel
               title={t("noItemsFound")}
               description={t("noItemsFoundHint")}
             />
           ) : needsSource && balanceStatus === "loading" ? (
-            <ClocheEmptyState title={t("readingStock")} />
+            <EmptyPanel title={t("readingStock")} />
           ) : needsSource && balancesReady ? (
-            <ClocheEmptyState
+            <EmptyPanel
               title={t("noStockInLocation")}
               description={t("noStockForOperation")}
               action={
@@ -138,7 +138,7 @@ export function ItemsStep({
               }
             />
           ) : (
-            <ClocheEmptyState
+            <EmptyPanel
               title={t("noItemsYet")}
               description={t("noItemsYetHint")}
             />

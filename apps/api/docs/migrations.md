@@ -56,6 +56,8 @@ that the identity module alone owns:
 | `fryto_access_subjects` | only `internal/modules/identity` and its queries name it |
 | `fryto_user_roles` | only `internal/modules/identity` and `cmd/assign-role` name it |
 
+Migration `00036` renames both tables to `identity.access_subjects` and `identity.user_roles`; see [00036](#00036-falak-rename).
+
 Other modules' tests inserted fixture rows into these tables; that ended when
 the display-name and role ports replaced direct joins. The identity store and
 `cmd/assign-role` now write `identity.<table>`, and sqlc queries are
@@ -153,7 +155,8 @@ committed.
 Fryto is organization number one in the ADR-045 tenancy model. The Fryto
 organization id is `461c9ad2-afef-4f6c-810c-0a828a51c23f`. Migration `00019`
 backfills existing rows with that value through the migration-time setting
-`fryto.default_org_id`; `cmd/migrate` reads it from `DEFAULT_ORG_ID`.
+`falak.default_org_id`; `cmd/migrate` reads it from `DEFAULT_ORG_ID` and sets it
+on every connection it opens.
 
 Every table in the `receipts`, `inventory` and `identity` schemas is
 tenant-owned unless the table is global reference data that is identical for
@@ -174,8 +177,8 @@ every customer and is never edited by one:
 | `inventory` | `inventory_movement_batches` | tenant-owned | Movement requests belong to one organization. |
 | `inventory` | `stock_movements` | tenant-owned | The movement ledger belongs to one organization. |
 | `inventory` | `reasons` | tenant-owned | Waste and consume reasons are product data that an organization may customize. |
-| `identity` | `fryto_access_subjects` | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. The key is `(org_id, subject_id)`. |
-| `identity` | `fryto_user_roles` | tenant-owned | Legacy role assignments, kept until the ADR-045 contract migration. The key is `(org_id, subject_id, role)`. |
+| `identity` | `access_subjects` (`fryto_access_subjects` before 00036) | tenant-owned | Accounts seen in this organization; default tenant-owned in the expand step. The key is `(org_id, subject_id)`. |
+| `identity` | `user_roles` (`fryto_user_roles` before 00036) | tenant-owned | Legacy role assignments, kept until the ADR-045 contract migration. The key is `(org_id, subject_id, role)`. |
 | `identity` | `roles` | tenant-owned | System and custom role definitions per organization. |
 | `identity` | `role_permissions` | tenant-owned | Permissions granted by each role. |
 | `identity` | `role_assignments` | tenant-owned | Scoped `(subject, role)` assignments; the scoped authorizer's source. |
@@ -188,7 +191,8 @@ every customer and is never edited by one:
 
 `00019_org_id_expand.sql` adds a nullable `org_id uuid` to every tenant-owned
 table and backfills existing rows from
-`current_setting('fryto.default_org_id')::uuid`. The column stays nullable and
+`current_setting('falak.default_org_id')::uuid` (the setting was
+`fryto.default_org_id` before the Falak rename). The column stays nullable and
 no unique key changes in this release, so the previous binary keeps working
 (ADR-042 D4). `DEFAULT_ORG_ID` is required only while `00019` is pending;
 `cmd/migrate` refuses to run without it and names the variable in the error. The
@@ -224,7 +228,7 @@ code, roles and assignments become organization-scoped data.
 | `identity.role_permissions` | Permissions each role grants |
 | `identity.role_assignments` | `(org, subject, role, scope)` grants; an empty scope type is organization-wide |
 
-The migration copies every `identity.fryto_user_roles` row into
+The migration copies every `identity.fryto_user_roles` row (`identity.user_roles` since 00036) into
 `identity.role_assignments` with an organization-wide scope (`scope_type = ''`,
 `scope_id = ''`) and keeps `fryto_user_roles` until the contract migration. The
 role-administration API and `cmd/assign-role` write both tables so the previous
@@ -259,12 +263,12 @@ without a transaction; Down drops it concurrently. It changes no rows.
 1. Take a dump first: `pg_dump --format=custom --file authorization-before-00021.dump "$DATABASE_URL"`.
 2. Roll back six times so `00026`, `00025`, `00024`, `00023`, `00022` and `00021` are removed: `go -C apps/api run ./cmd/migrate down` six times.
 3. Deploy the previous image. It reads and writes `identity.fryto_user_roles`
-   only, and the copy did not change that table.
+   (`identity.user_roles` after 00036) only, and the copy did not change that table.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" authorization-before-00021.dump`.
 
 The down step drops only the three tables added by this migration. The legacy
-assignments remain in `identity.fryto_user_roles`.
+assignments remain in `identity.fryto_user_roles` (`identity.user_roles` after 00036).
 
 ## 00023 entitlements
 
@@ -279,7 +283,7 @@ The table is tenant-owned: `org_id` is part of the primary key and every query
 filters by it. The module names are `inventory` and `finance`; receipts are the
 first finance feature. The migration enables both modules for every
 organization that already owns identity data, plus the organization in
-`fryto.default_org_id`, and leaves an operator's existing choice alone on a
+`falak.default_org_id` (`fryto.default_org_id` before the rename), and leaves an operator's existing choice alone on a
 re-run.
 
 `cmd/entitlements` is the operator switch and is deliberately not an HTTP route:
@@ -322,7 +326,7 @@ The down step drops only the table added by this migration.
 The table is tenant-owned: `org_id` is the primary key and every query filters by
 it. `source` is `migration` for the seed and `auth.org.created` when a lifecycle
 event wrote the row. The migration seeds every organization that already owns
-identity data, plus the organization in `fryto.default_org_id`, matching the
+identity data, plus the organization in `falak.default_org_id`, matching the
 entitlements seed. An existing row is left alone on a re-run.
 
 Until the row exists, every protected route for that organization answers
@@ -439,8 +443,8 @@ The keys that identify a row inside a tenant now include `org_id`:
 
 | Table | Key |
 | --- | --- |
-| `identity.fryto_access_subjects` | `PRIMARY KEY (org_id, subject_id)` |
-| `identity.fryto_user_roles` | `PRIMARY KEY (org_id, subject_id, role)` |
+| `identity.fryto_access_subjects` (`identity.access_subjects` after 00036) | `PRIMARY KEY (org_id, subject_id)` |
+| `identity.fryto_user_roles` (`identity.user_roles` after 00036) | `PRIMARY KEY (org_id, subject_id, role)` |
 | `inventory.categories` | `(org_id, slug)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
 | `inventory.locations` | `(org_id, code)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
 | `inventory.items` | `(org_id, sku)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
@@ -472,8 +476,8 @@ must be a superuser or have `BYPASSRLS`; `SET row_security = off` makes the
 function fail loudly if it is not. The application role is never granted
 `BYPASSRLS`.
 
-Migrations run as the database owner; the API connects as `fryto_ops` through
-`DATABASE_URL`. The three `SECURITY DEFINER` functions above are owned by the
+Migrations run as the database owner; the API connects as `falak` (the role
+named by `APP_DB_ROLE`) through `DATABASE_URL`. The three `SECURITY DEFINER` functions above are owned by the
 migration role, so that role must be a superuser or have `BYPASSRLS` for their
 `SET row_security = off` to work. The
 contract migration runs DDL only; the `00019` backfill ran before any policy
@@ -531,22 +535,22 @@ fails if two organizations now share a business key or one subject holds access
 in two organizations; merge or remove those rows first, or restore the dump.
 
 Rolling back `00030` only drops the grants; it does not move table ownership.
-A rollback to the pre-A7 shape, where `fryto_ops` was the database owner and
+A rollback to the pre-A7 shape, where the application role (`fryto_ops` before the Falak rename) was the database owner and
 owned every table, therefore also needs the database recreated with the
 application role owning it, or the dump restored.
 
 ## 00030 application grants
 
 `00030_grants.sql` splits the migration role from the application role
-(ADR-045 D4). The API connects as `fryto_ops` through `DATABASE_URL`.
-`fryto_ops` is a login-only role: not the owner, not a
+(ADR-045 D4). The API connects as `falak` through `DATABASE_URL`. `falak`
+(`fryto_ops` before the Falak rename) is a login-only role: not the owner, not a
 superuser and no `BYPASSRLS`, and after this change it owns no table. Without
 ownership it has no implicit privilege, so these grants are the only reason it
 can read or write, and the `FORCE ROW LEVEL SECURITY` policies from `00029`
 still apply to everything it runs.
 
 In each of `receipts`, `inventory`, `identity`, `entitlements`, `provisioning`
-and `branding` the migration grants `fryto_ops`:
+and `branding` the migration grants the application role (`falak` by default):
 
 | Grant | Why |
 | --- | --- |
@@ -565,14 +569,14 @@ as every other table; its append-only trigger, not a missing privilege, still
 rejects `UPDATE` and `DELETE`.
 
 The whole block runs inside a `DO` guard that checks `pg_roles`. Integration
-tests connect as the owner and do not create `fryto_ops`, so the migration is a
+tests connect as the owner and do not create `falak`, so the migration is a
 no-op there instead of failing.
 
 ### Applying a migration on the shared demo host
 
 On the shared demo host the Postgres superuser is reachable only over the unix
 socket: `pg_hba.conf` rejects the `postgres` role over TCP on purpose. The
-deploy's `migrate` service therefore connects as `fryto_ops` using
+deploy's `migrate` service therefore connects as `falak` using
 `DATABASE_URL`, not as the owner. It can read the version ledger and exits
 without DDL when the schema is already current, but it cannot apply a migration
 that changes the schema; that needs the owner role. A release that adds
@@ -580,17 +584,17 @@ migrations is applied by an operator first:
 
 1. Take a dump:
    `pg_dump --format=custom --file <release>-before-<migration>.dump "$DATABASE_URL"`.
-2. Copy the release's `migrate` binary into the Postgres container and run it
+2. Copy the release's `falak-migrate` binary into the Postgres container and run it
    over the unix socket as `postgres`, the only role the socket admits:
 
    ```bash
-   docker cp migrate manova-postgres:/tmp/migrate
-   docker exec -e DATABASE_URL='postgres://postgres@/fryto_ops?host=/var/run/postgresql' \
-     manova-postgres /tmp/migrate up
-   docker exec manova-postgres rm /tmp/migrate
+   docker cp falak-migrate manova-postgres:/tmp/falak-migrate
+   docker exec -e DATABASE_URL='postgres://postgres@/falak?host=/var/run/postgresql' \
+     manova-postgres /tmp/falak-migrate up
+   docker exec manova-postgres rm /tmp/falak-migrate
    ```
 
-3. Deploy normally. The compose `migrate` service runs as `fryto_ops`, finds the
+3. Deploy normally. The compose `migrate` service runs as `falak`, finds the
    schema current and exits.
 
 A release that adds migrations and is deployed **before** this operator step
@@ -615,7 +619,7 @@ the schema usage for the same six schemas, plus `SELECT` on
 ## 00031 owner role
 
 `00031_owner_role.sql` adds the `owner` value to the
-`identity.fryto_user_roles` role check and seeds one owner per existing
+`identity.fryto_user_roles` role check (`identity.user_roles` after 00036) and seeds one owner per existing
 organization. Role definitions and permissions stay in code: `permissions.go`
 now defines owner as admin plus `users.admins.manage`, and the normal
 `SyncSystemRoles` step after `migrate up` writes it into
@@ -629,13 +633,13 @@ creates a second owner. Its deterministic rule is:
 
 1. the earliest-created user holding `admin` in the organization (the earliest
    of the legacy assignment time and the scoped assignment time) becomes owner;
-2. otherwise the earliest access subject becomes owner. Fryto does not store the
+2. otherwise the earliest access subject becomes owner. Falak does not store the
    Orbit organization creator, so the first sign-in is the deterministic
    creator fallback;
 3. otherwise no owner row is created and the organization stays unmanaged.
 
 The function writes both `identity.role_assignments` and the legacy
-`identity.fryto_user_roles` row, with actor `migration`, so the previous binary
+`identity.fryto_user_roles` row (`identity.user_roles` after 00036), with actor `migration`, so the previous binary
 and the legacy evaluator see the same owner. It is revoked from `PUBLIC`; only
 the migration owner can call it. The migration itself calls it once, after the
 check constraint change.
@@ -654,8 +658,84 @@ The down step drops the maintenance function and restores the old role check as
 the owner rows in place; remove them before a later rollback that must restore
 the old constraint as valid.
 
+## Application role (`APP_DB_ROLE`)
+
+`cmd/migrate` reads `APP_DB_ROLE`, the login role the API connects as. Unset
+means `falak`. The value travels as the connection runtime parameter
+`falak.app_role` on every connection the command opens, for `up` and for
+`down`, the same way `falak.default_org_id` carries `DEFAULT_ORG_ID`; a goose
+step that discards a pooled connection keeps the setting.
+
+- `00030`, `00034` and `00035` read `falak.app_role` (an empty setting falls
+  back to `falak`) and grant privileges to that role. Each block checks
+  `pg_roles` first and skips the role when it does not exist, so a fresh local
+  database or an integration test runs without it.
+- The API's own connection is `DATABASE_URL`. `APP_DB_ROLE` must name the role
+  in that URL; otherwise the API connects as a role with no grants.
+- The demo `migrate` service sets `APP_DB_ROLE: "falak"` in
+  `deploy/demo/docker-compose.yml`. `DEFAULT_ORG_ID` is set there too;
+  `cmd/migrate` sets `falak.default_org_id` from it on every connection, and it
+  is required only while `00019` is pending.
+
+## 00036 Falak rename
+
+`00036_falak_rename.sql` finishes the product rename inside the schema. It
+drops the old product prefix from two identity tables and from the search
+function:
+
+| Before | After |
+| --- | --- |
+| `identity.fryto_access_subjects` | `identity.access_subjects` |
+| `identity.fryto_user_roles` | `identity.user_roles` |
+| `public.fryto_norm(text)` | `public.search_norm(text)` |
+
+Constraints and indexes that carry the old prefix are renamed with them:
+primary keys, the role check, `fryto_user_roles_role_idx` and the named
+`NOT NULL` constraints. PostgreSQL 18 names implicit `NOT NULL` constraints;
+older versions have none, so each name is checked first. A `NOT NULL` rename
+is best effort and keeps its old name if the server refuses it.
+
+The migration also redefines `identity.list_authorization_orgs()` and
+`identity.backfill_owner_roles()` against the new table names. Their bodies are
+otherwise the definitions from `00028` and `00031`. Rows, grants, row-level
+security policies and index expressions are unchanged: an index refers to the
+function by OID, and a rename keeps that OID. `lock_timeout` is 5 s and
+`statement_timeout` is 60 s.
+
+### Who must run it
+
+The migration changes tables and functions that the migration role owns. On the
+shared demo the two `SECURITY DEFINER` functions were created by the Postgres
+superuser `postgres`, so `postgres` must run this step. The application role
+`falak` alone fails with `must be owner of function` (or of the table). Run it
+over the unix socket with the procedure in
+[Applying a migration on the shared demo host](#applying-a-migration-on-the-shared-demo-host),
+as `postgres`.
+
+Order matters. The new binaries read the new names and the previous binaries
+read the old ones. Apply `00036` before the release is deployed. A release
+deployed before the step fails its `migrate` service with a permission error,
+and the demo gate rolls it back. After `00036` is applied, the previous image
+no longer works until the down step below is run.
+
+### Named rollback: `falak-rename-rollback`
+
+1. Take a dump as the owner: `pg_dump --format=custom --file falak-rename-before-00036.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration, run as the same owner (`postgres` on the demo): the release's `falak-migrate down`.
+3. Deploy the previous image. The down step restores the old names, which that image reads.
+4. If the down step fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" falak-rename-before-00036.dump`.
+
+The down step first renames the constraints and indexes back, then the two
+tables and `search_norm`, and then restores the `00028` and `00031` function
+bodies. It drops nothing and does not touch rows.
+
 ## Earlier migrations
 
-Revisions 00001 to 00030 are unchanged. New schema changes add a file; they
-never edit an applied migration. Squawk lints only changed migrations in CI, so
+New schema changes add a file; they never change what an applied migration
+does. The one exception is the Falak rename: 00019, 00023 and 00024 now read
+the session setting `falak.default_org_id`, and 00030, 00034 and 00035 take the
+application role from `falak.app_role` (default `falak`) instead of the literal
+`fryto_ops`. Databases that already ran them are unaffected; a fresh database
+runs them through `cmd/migrate`, which sets both settings. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.

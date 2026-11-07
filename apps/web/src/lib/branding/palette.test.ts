@@ -73,7 +73,7 @@ describe("brand colour validation", () => {
     assert.ok(brandTextContrast("#b82132") >= 4.5);
   });
 
-  it("falls back to Fryto's primary for the native colour input", () => {
+  it("falls back to the platform default primary for the native colour input", () => {
     assert.equal(colorInputValue("nope"), DEFAULT_BRAND_PRIMARY);
     assert.equal(colorInputValue("#ABCDEF"), "#abcdef");
   });

@@ -12,9 +12,9 @@ import (
 // TestItemListStatusSortAndLocationSearch covers the list parity contract that
 // needs SQL: item-level stock status against the item's own minimum (location
 // overrides must not move it), stock sorting with an id tie-breaker, location
-// search through fryto_norm, and chip counts that ignore the selected status.
+// search through search_norm, and chip counts that ignore the selected status.
 // It skips unless a disposable test database is configured
-// (FRYTO_TEST_DATABASE_URL and FRYTO_TEST_ALLOW_DB_RESET).
+// (FALAK_TEST_DATABASE_URL and FALAK_TEST_ALLOW_DB_RESET).
 func TestItemListStatusSortAndLocationSearch(t *testing.T) {
 	db := testutil.OpenPostgres(t)
 	ctx := testContext()

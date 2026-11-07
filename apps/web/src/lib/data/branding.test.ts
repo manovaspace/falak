@@ -65,11 +65,11 @@ describe("optimistic branding", () => {
 
   it("merges the draft and keeps existing image URLs", () => {
     const next = optimisticBranding(previous, {
-      display_name: "  Fryto Ops  ",
+      display_name: "  Fryto Stock  ",
       primary: "#123456",
       accent: "#8d1523",
     });
-    assert.equal(next.display_name, "Fryto Ops");
+    assert.equal(next.display_name, "Fryto Stock");
     assert.equal(next.primary, "#123456");
     assert.equal(next.accent, "#8d1523");
     assert.equal(next.logo_url, previous.logo_url);
@@ -83,7 +83,7 @@ describe("optimistic branding", () => {
       primary: "nope",
       accent: null,
     });
-    assert.equal(next.primary, "#b82132");
+    assert.equal(next.primary, "#2563eb");
     assert.equal(next.display_name, null);
   });
 });

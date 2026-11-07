@@ -31,7 +31,7 @@ func TestPaymentsWriteOutboxInTheSameTransaction(t *testing.T) {
 	categoryID, receiptID := uuid.New(), uuid.New()
 
 	if _, err := db.ExecContext(ctx,
-		`INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2)`, subject, orgID); err != nil {
+		`INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2)`, subject, orgID); err != nil {
 		t.Fatalf("subject: %v", err)
 	}
 	if _, err := db.ExecContext(ctx,

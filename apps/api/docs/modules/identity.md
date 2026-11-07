@@ -1,20 +1,20 @@
 # Identity module
 
-`internal/modules/identity` is the product boundary between Orbit Auth and Fryto
+`internal/modules/identity` is the product boundary between Orbit Auth and Falak
 access control.
 
 ## Ownership
 
 - Orbit Auth authenticates email/password or OTP and signs an RS256 access token.
-- Fryto verifies the token through the shared
+- Falak verifies the token through the shared
   `github.com/manovaspace/orbit-auth/token` package, which fetches and caches
   the gateway's JWKS. The signing private key is mounted only into Orbit Auth.
 - The `github.com/manovaspace/orbit-auth/token` package documentation owns
   token validation, JWKS caching, and key-rotation rules.
 - The API proxies auth gateway operations and moves refresh tokens into an
   HttpOnly, SameSite cookie. Access tokens stay in browser memory.
-- Fryto stores only Orbit subject IDs in its access registry and role
-  assignments in `identity.fryto_user_roles` and `identity.role_assignments`;
+- Falak stores only Orbit subject IDs in its access registry and role
+  assignments in `identity.user_roles` and `identity.role_assignments`;
   it does not copy Orbit credentials or profile records. Since `00017` the
   identity tables live in schema `identity` and every query qualifies
   `identity.<table>`.
@@ -25,13 +25,13 @@ access control.
   that owns the identity store call after the schema is current. The sync is
   idempotent.
 - The expand migration `00021_authorization_roles.sql` copies every existing
-  `identity.fryto_user_roles` row into `identity.role_assignments` with an
+  `identity.fryto_user_roles` row (`identity.user_roles` since 00036) into `identity.role_assignments` with an
   organization-wide scope. `identity.fryto_user_roles` stays until the contract
   migration; the role-administration API and `cmd/assign-role` write both.
 - A database-backed repository resolves assignments on every protected request.
 - `/auth/session` records each verified subject in
-  `identity.fryto_access_subjects` under the request's organization, including
-  users who have not been assigned a Fryto role. Admins can find pending
+  `identity.access_subjects` under the request's organization, including
+  users who have not been assigned a Falak role. Admins can find pending
   accounts in Settings and assign their role there. The response also includes
   `modules`, the enabled entitlement names for the active organization
   (`inventory`, `finance`), supplied through a `ModuleLister` so identity does
@@ -46,7 +46,7 @@ access control.
   organizations. `00029` forces row-level security on the identity tables with
   the `app.org_id` policy. Ordinary reads are scoped by the connection wrapper
   as well as the explicit `org_id` predicates.
-- `permissions.go` is Fryto's permission catalog plus the five system role
+- `permissions.go` is Falak's permission catalog plus the five system role
   definitions. `authorization.NewRBAC` is the scoped engine; its Postgres
   `authorization.Store` adapter lives in the identity module and caches role and
   assignment reads only for the lifetime of one request. The legacy `Evaluator`
@@ -66,7 +66,7 @@ access control.
 
 The auth handler also proxies the organization routes Orbit Auth owns. Both
 require a verified access token but not an active organization claim, a
-provisioned organization or a Fryto role: an account must be able to list and
+provisioned organization or a Falak role: an account must be able to list and
 choose an organization before either gate can apply. They are registered beside
 the other auth proxies, outside the tenancy, provisioning and entitlement
 middleware.
@@ -74,10 +74,10 @@ middleware.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/orgs` | Forward the caller's bearer token to Orbit Auth `GET /api/v1/orgs` and return its JSON body unchanged |
-| `POST` | `/api/v1/session/org` | Exchange `{"org_id": "..."}` and the `fryto_refresh` cookie for a new session |
+| `POST` | `/api/v1/session/org` | Exchange `{"org_id": "..."}` and the `falak_refresh` cookie for a new session |
 
 `POST /api/v1/session/org` reads the refresh token only from the HttpOnly
-`fryto_refresh` cookie, never from the request body. It calls Orbit Auth
+`falak_refresh` cookie, never from the request body. It calls Orbit Auth
 `POST /api/v1/session/org` with `{org_id, refresh_token}` and the caller's
 bearer token, writes the rotated refresh cookie with the refresh handler's
 attributes (`Path=/api/v1`, `HttpOnly`, `SameSite=Strict`, `Secure` per
@@ -94,7 +94,7 @@ internal routes are:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/internal/identity/v1/roles?subject=` | Fryto roles for one subject |
+| `GET` | `/internal/identity/v1/roles?subject=` | Falak roles for one subject |
 | `POST` | `/internal/identity/v1/check` | Scoped permission decision for one subject |
 | `POST` | `/internal/identity/v1/allowed-scopes` | Bulk scopes where a subject holds one permission |
 | `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
@@ -141,7 +141,7 @@ existing organization; system roles cannot be edited.
 | `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No receipts, no user management |
 | `staff` | Catalog read, inventory write, own movements only. No receipts, no user management |
 
-Ownership is organization-scoped and lives in Fryto, not Orbit Auth. `owner` is
+Ownership is organization-scoped and lives in Falak, not Orbit Auth. `owner` is
 derived from the admin permission set, so it always holds every admin
 permission; `users.admins.manage` is the one added grant. Developer also holds
 that permission as part of its full set, so `owner` is the only non-developer
@@ -158,7 +158,7 @@ locations (a transfer) requires the permission on every one. List routes ask
 `AllowedScopes` through `identity.AllowedLocations(ctx, permission)` and filter
 one SQL query, never a `Check` per row. The authenticated request context carries
 the scoped authorizer and principal for that helper. Missing/invalid tokens return 401, a
-verified subject without a Fryto role receives only the session response and
+verified subject without a Falak role receives only the session response and
 pending-access UI, and protected product routes return 403. A subject lacking a
 route permission also receives 403. Every `/admin` route requires
 `users.staff.manage`. Assigning or revoking `admin` or `developer` also requires
@@ -201,7 +201,7 @@ with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
 assignment is `409 last_admin`; removing, suspending or demoting the last
 organization-wide `owner` is `409 last_owner`. The API writes an assignment id
 (migration `00025`) so one scoped grant can be revoked without touching the
-others, and it keeps `identity.fryto_user_roles` in sync for system roles.
+others, and it keeps `identity.user_roles` (`identity.fryto_user_roles` before 00036) in sync for system roles.
 
 ### Access audit
 

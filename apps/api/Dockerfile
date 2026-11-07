@@ -13,17 +13,17 @@ RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server 
 
 FROM alpine:3.24
 RUN apk add --no-cache ca-certificates curl tzdata \
- && addgroup -S -g 10001 fryto \
- && adduser -S -D -H -u 10001 -G fryto fryto
-COPY --from=builder /out/server /usr/local/bin/fryto-api
-COPY --from=builder /out/receipts /usr/local/bin/fryto-receipts
-COPY --from=builder /out/identity /usr/local/bin/fryto-identity
-COPY --from=builder /out/inventory /usr/local/bin/fryto-inventory
-COPY --from=builder /out/migrate /usr/local/bin/fryto-migrate
-COPY --from=builder /out/seed /usr/local/bin/fryto-seed
-COPY --from=builder /out/assign-role /usr/local/bin/fryto-assign-role
+ && addgroup -S -g 10001 falak \
+ && adduser -S -D -H -u 10001 -G falak falak
+COPY --from=builder /out/server /usr/local/bin/falak-api
+COPY --from=builder /out/receipts /usr/local/bin/falak-receipts
+COPY --from=builder /out/identity /usr/local/bin/falak-identity
+COPY --from=builder /out/inventory /usr/local/bin/falak-inventory
+COPY --from=builder /out/migrate /usr/local/bin/falak-migrate
+COPY --from=builder /out/seed /usr/local/bin/falak-seed
+COPY --from=builder /out/assign-role /usr/local/bin/falak-assign-role
 ENV PORT=16000
-USER fryto
+USER falak
 EXPOSE 16000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 CMD curl -fsS http://127.0.0.1:16000/readyz || exit 1
-ENTRYPOINT ["/usr/local/bin/fryto-api"]
+ENTRYPOINT ["/usr/local/bin/falak-api"]

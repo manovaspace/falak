@@ -25,7 +25,7 @@ describe("session user", () => {
     );
   });
 
-  it("has no user while Fryto access is pending", () => {
+  it("has no user while Falak access is pending", () => {
     assert.equal(primaryRole({ ...base, roles: [] }), null);
     assert.equal(sessionUser({ ...base, roles: [] }), null);
   });

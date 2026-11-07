@@ -2,7 +2,7 @@
 
 `internal/modules/provisioning` is the product-side admission step from
 [ADR-045 D11](/decisions/045-tenancy-and-access): an organization created in
-Orbit Auth becomes usable in Fryto without an operator.
+Orbit Auth becomes usable in Falak without an operator.
 
 ## Ownership
 
@@ -40,7 +40,7 @@ Orbit Auth becomes usable in Fryto without an operator.
   later owner membership change nothing. Orbit's `owner` tier is not mapped to
   any other Falak role.
 - `RemoveSubjectAssignments(ctx, orgID, subject)` deletes one subject's scoped
-  `identity.role_assignments` rows and legacy `identity.fryto_user_roles` rows
+  `identity.role_assignments` rows and legacy `identity.user_roles` rows (`identity.fryto_user_roles` before 00036)
   in one organization and one transaction. Another organization's rows and
   another subject's rows are untouched. A non-empty removal writes one
   `assignments.removed` audit row with actor `system:auth-event` and the

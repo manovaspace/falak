@@ -72,7 +72,7 @@ describe("Branded 404 page", () => {
 
   it("sets the Persian metadata title", () => {
     assert.ok(
-      fileContent.includes('title: "صفحه پیدا نشد · فرایتو"'),
+      fileContent.includes('title: "صفحه پیدا نشد · فلک"'),
       "not-found.tsx must export the 404 metadata title",
     );
   });

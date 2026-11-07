@@ -114,14 +114,14 @@ describe("first-paint branding cache", () => {
   it("ignores a tampered cached stylesheet", () => {
     globalThis.localStorage = fakeStorage();
     globalThis.localStorage.setItem(
-      "fryto-branding:org-a",
+      "falak-branding:org-a",
       JSON.stringify({
         primary: "#b82132",
         accent: null,
         css: "body{color:red}",
       }),
     );
-    globalThis.localStorage.setItem("fryto-branding:last", "org-a");
+    globalThis.localStorage.setItem("falak-branding:last", "org-a");
     assert.equal(readCachedBranding("org-a"), null);
     assert.equal(readLastCachedBranding(), null);
   });

@@ -4,8 +4,8 @@ import { Button } from "@manovaspace/ui";
 import { useState } from "react";
 import { useI18n } from "../lib/i18n";
 import type { Org } from "../lib/orgs";
-import BrandMark from "./BrandMark";
 import { OrgSwitchList } from "./org-switch-list";
+import TenantLogo from "./TenantLogo";
 
 type OrgPickerProps = {
   orgs: readonly Org[];
@@ -45,7 +45,7 @@ export function OrgPicker({
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-10 text-foreground">
-      <BrandMark className="size-12" />
+      <TenantLogo className="size-12" />
       <div className="w-full max-w-md space-y-2 text-center">
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           {t("orgPickerTitle")}

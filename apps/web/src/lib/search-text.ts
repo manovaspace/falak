@@ -1,6 +1,6 @@
 import { toLatinNumerals } from "./numerals";
 
-// Mirrors the SQL fryto_norm() normalisation used by server-side search so a
+// Mirrors the SQL search_norm() normalisation used by server-side search so a
 // query typed on the client finds the same rows it would on the API. It maps
 // Arabic letter forms to Persian, drops ZWNJ/tatweel/harakat, collapses
 // whitespace, folds Persian and Arabic digits to ASCII, lowercases Latin and

@@ -187,16 +187,14 @@ export type LocalStore = Pick<Store, "users">;
 // Accounts are not seeded: the browser list starts empty and only receives the
 // signed-in account (plus any locally added people). Bumping the version drops
 // the stored copy that older builds filled with demo users.
-const LOCAL_STORE_VERSION = 4;
-const KEY = `fryto-store-v${LOCAL_STORE_VERSION}`;
-const LEGACY_KEYS = ["fryto-store-v1", "fryto-store-v2", "fryto-store-v3"];
+const LOCAL_STORE_VERSION = 1;
+const KEY = `falak-store-v${LOCAL_STORE_VERSION}`;
 
 const EMPTY_LOCAL: LocalStore = { users: [] };
 
 function loadLocal(): LocalStore {
   if (typeof window === "undefined") return EMPTY_LOCAL;
   try {
-    for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
     const stored = localStorage.getItem(KEY);
     if (!stored) return EMPTY_LOCAL;
     const parsed = JSON.parse(stored) as Partial<Store>;

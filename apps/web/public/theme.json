@@ -1,34 +1,6 @@
 {
   "version": 1,
   "tokens": {
-    "color": {
-      "primary": {
-        "50": "#fafafa",
-        "100": "#f4f4f4",
-        "200": "#e5e5e5",
-        "300": "#d4d4d4",
-        "400": "#a3a3a3",
-        "500": "#737373",
-        "600": "#9aa1a8",
-        "700": "#404040",
-        "800": "#262626",
-        "900": "#1a1a1a",
-        "950": "#0a0a0a"
-      },
-      "action": {
-        "50": "#fdf2f3",
-        "100": "#fce7e9",
-        "200": "#f9d0d5",
-        "300": "#f2a8b1",
-        "400": "#e66f7d",
-        "500": "#b82132",
-        "600": "#a01c2b",
-        "700": "#851724",
-        "800": "#6f1521",
-        "900": "#5e1520",
-        "950": "#33080f"
-      }
-    },
     "typography": {
       "fontFamily": {
         "sans": "var(--font-vazirmatn), system-ui, sans-serif",
@@ -42,34 +14,7 @@
     },
     "semantic": {
       "light": {
-        "background": "#f7f6f4",
-        "foreground": "{color.primary.900}",
-        "card": "#ffffff",
-        "card-foreground": "{color.primary.900}",
-        "popover": "#ffffff",
-        "popover-foreground": "{color.primary.900}",
-        "primary": "{color.action.500}",
-        "primary-foreground": "#ffffff",
-        "secondary": "#f1f0ed",
-        "secondary-foreground": "{color.primary.900}",
-        "muted": "#f1f0ed",
-        "muted-foreground": "#666a6d",
-        "accent": "#fbeaec",
-        "accent-foreground": "#8d1523",
-        "destructive": "#9b1c1c",
-        "destructive-foreground": "#ffffff",
-        "status-warning": "#84550d",
-        "border": "#e5e3df",
-        "input": "#e5e3df",
-        "ring": "{color.action.500}",
-        "sidebar": "#f7f6f4",
-        "sidebar-foreground": "{color.primary.900}",
-        "sidebar-primary": "{color.action.500}",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#fbeaec",
-        "sidebar-accent-foreground": "#8d1523",
-        "sidebar-border": "#e5e3df",
-        "sidebar-ring": "{color.action.500}"
+        "status-warning": "#84550d"
       }
     }
   }

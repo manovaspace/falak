@@ -146,7 +146,7 @@ func TestSessionOrgUsesCookieAndRotatesIt(t *testing.T) {
 	app, key := orgAuthApp(t, gateway.URL, false)
 	token = orgToken(t, key, "subject-1")
 	response := orgRequest(t, app, http.MethodPost, "/api/v1/session/org", token,
-		[]byte(`{"org_id":"org-2","refresh_token":"body-refresh"}`), "fryto_refresh=cookie-refresh")
+		[]byte(`{"org_id":"org-2","refresh_token":"body-refresh"}`), "falak_refresh=cookie-refresh")
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body = %s", response.StatusCode, orgBody(t, response))
 	}
@@ -166,7 +166,7 @@ func TestSessionOrgUsesCookieAndRotatesIt(t *testing.T) {
 	}
 
 	cookies := strings.Join(response.Header.Values("Set-Cookie"), "\n")
-	if !strings.Contains(cookies, "fryto_refresh=rotated-refresh") {
+	if !strings.Contains(cookies, "falak_refresh=rotated-refresh") {
 		t.Fatalf("Set-Cookie = %q, want the rotated refresh token", cookies)
 	}
 	lowerCookies := strings.ToLower(cookies)
@@ -210,9 +210,9 @@ func TestAuthOrgGatewayErrorsAreMapped(t *testing.T) {
 		{name: "list unauthorized", method: http.MethodGet, path: "/api/v1/orgs", upstream: http.StatusUnauthorized, want: http.StatusUnauthorized},
 		{name: "list missing", method: http.MethodGet, path: "/api/v1/orgs", upstream: http.StatusNotFound, want: http.StatusNotFound},
 		{name: "list server error", method: http.MethodGet, path: "/api/v1/orgs", upstream: http.StatusInternalServerError, want: http.StatusBadGateway},
-		{name: "session missing", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "fryto_refresh=old", upstream: http.StatusNotFound, want: http.StatusNotFound},
-		{name: "session unauthorized", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "fryto_refresh=old", upstream: http.StatusUnauthorized, want: http.StatusUnauthorized},
-		{name: "session unavailable", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "fryto_refresh=old", upstream: http.StatusServiceUnavailable, want: http.StatusBadGateway},
+		{name: "session missing", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "falak_refresh=old", upstream: http.StatusNotFound, want: http.StatusNotFound},
+		{name: "session unauthorized", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "falak_refresh=old", upstream: http.StatusUnauthorized, want: http.StatusUnauthorized},
+		{name: "session unavailable", method: http.MethodPost, path: "/api/v1/session/org", body: []byte(`{"org_id":"org-2"}`), cookie: "falak_refresh=old", upstream: http.StatusServiceUnavailable, want: http.StatusBadGateway},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -272,7 +272,7 @@ func TestAuthOrgRoutesNeedOnlyAVerifiedToken(t *testing.T) {
 			_ = list.Body.Close()
 
 			switched := orgRequest(t, app, http.MethodPost, "/api/v1/session/org", token,
-				[]byte(`{"org_id":"org-2"}`), "fryto_refresh=old")
+				[]byte(`{"org_id":"org-2"}`), "falak_refresh=old")
 			if switched.StatusCode != http.StatusOK {
 				t.Fatalf("session status = %d, want 200; body = %s", switched.StatusCode, orgBody(t, switched))
 			}

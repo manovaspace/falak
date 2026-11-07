@@ -1,6 +1,6 @@
 # Inventory module
 
-`internal/modules/inventory` owns the Fryto catalog, locations, stock
+`internal/modules/inventory` owns the catalog, locations, stock
 thresholds, immutable movement ledger, and derived balances. Item logos
 (`internal/modules/itemlogos`) are catalog art served from object storage. Since
 migration `00018` the module owns schema `inventory`, and every query qualifies
@@ -60,11 +60,11 @@ item-location settings accept `item_id` and `location_id`; balances accept `q`,
 `item_id`, and `location_id`; movements accept `q`, `item_id`, `movement_type`,
 `from`, and `to`. UUIDs, booleans, sort values, status values, movement types,
 and dates are validated before list SQL; an unknown `sort` or `status` is a 400.
-Search is a case-insensitive `fryto_norm` substring (maximum 200 bytes),
+Search is a case-insensitive `search_norm` substring (maximum 200 bytes; `fryto_norm` before 00036),
 including both stored languages and their Arabic/Persian letter and digit
 forms. Movement search also matches the recorded operator name/subject and the
 identity display name, which is resolved through the identity client port
-rather than a join against `identity.fryto_access_subjects`.
+rather than a join against `identity.access_subjects`.
 
 Location-scoped roles narrow reads that span locations. `balances`, `movements`
 and `item-location-settings` ask the identity port for the locations where the

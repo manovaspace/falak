@@ -1,8 +1,8 @@
 # Development data and test accounts
 
-This page describes the data a Fryto development database starts with, what
+This page describes the data a Falak development database starts with, what
 the explicit seed command adds, what it never adds, and how a developer gets a
-signed-in account with a Fryto role. It applies to the shared **dev**
+signed-in account with a Falak role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
 Last verified against migrations 00001–00014 and `cmd/seed` on 2026-10-29.
@@ -44,7 +44,7 @@ of rows that have none.
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
 | `receipts` | 4 | Amount-only demo receipts with no file (see below) |
 | `receipt_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
-| `identity.fryto_access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
+| `identity.access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
 Some items are out at the restaurant but stocked at the warehouse, some are
@@ -82,8 +82,8 @@ A database that has only run migrations and `cmd/seed` has:
 
 - **No receipt files.** Receipt rows are inserted without a file, and the seed
   never uploads anything to object storage.
-- **No Orbit accounts and no Fryto role assignments.** Sign-in is handled by Orbit
-  Auth, and a Fryto role must be granted to an existing subject (see below).
+- **No Orbit accounts and no Falak role assignments.** Sign-in is handled by Orbit
+  Auth, and a Falak role must be granted to an existing subject (see below).
 - **No users in the database.** The team list in the web app is browser-only.
 - **Consume reasons are not accepted by movements.** The API only accepts a
   reason on waste. The three usage reasons are listed in `reasons` but no
@@ -103,7 +103,7 @@ psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM stock_movements;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipt_payments;"
-psql "$DATABASE_URL" -c "SELECT role, count(*) FROM identity.fryto_user_roles GROUP BY role ORDER BY role;"
+psql "$DATABASE_URL" -c "SELECT role, count(*) FROM identity.user_roles GROUP BY role ORDER BY role;"
 ```
 
 A freshly seeded database that has run migrations 00001–00014 should show
@@ -111,19 +111,19 @@ A freshly seeded database that has run migrations 00001–00014 should show
 `stock_movements = 2036`, `receipts = 4` and `receipt_payments = 4`. Role counts
 depend on who has been bootstrapped.
 
-## Getting a signed-in account with a Fryto role
+## Getting a signed-in account with a Falak role
 
-A Fryto role always attaches to an Orbit subject ID. Creating a Fryto role does
+A Falak role always attaches to an Orbit subject ID. Creating a Falak role does
 not create a login.
 
 1. **Orbit account.** A dev Orbit Auth instance can seed demo users when
    `DEMO_MODE=true` and `DEPLOYMENT_ENVIRONMENT=dev`. The users come from the
    `AUTH_DEMO_USERS` JSON array (see the `AUTH_DEMO_USERS` example in the Orbit Auth repository's `.env.example`). Production
    never sets this. Other accounts are admin-provisioned in Orbit Auth.
-2. **First sign-in.** The account signs in to Fryto once. The API records the
-   verified subject in `identity.fryto_access_subjects`, and the user sees the
+2. **First sign-in.** The account signs in to Falak once. The API records the
+   verified subject in `identity.access_subjects`, and the user sees the
    pending-access screen.
-3. **Role.** An existing Fryto admin assigns the role in **Settings**. For the
+3. **Role.** An existing Falak admin assigns the role in **Settings**. For the
    first admin, or when no admin can sign in, use the CLI from `apps/api`:
 
    ```bash
@@ -142,7 +142,7 @@ documents. Link to this file instead.
 Keep passwords out of this repository. Record only the mapping below, and keep
 the credentials in the team password manager.
 
-| Purpose | Orbit sign-in (mobile) | Fryto role | Orbit subject ID |
+| Purpose | Orbit sign-in (mobile) | Falak role | Orbit subject ID |
 | --- | --- | --- | --- |
 | Admin walkthrough | +989120000001 | `admin` | `9cde3cbd-c0c6-4bf0-9fdc-fba2775aedf1` |
 | Supervisor check | +989120000003 | `supervisor` | `0900c9c2-df23-4f97-8060-857f20cf5933` |
@@ -157,13 +157,13 @@ team password manager; the hosted demo's quick-login buttons use the shared dev
 password from `apps/web/src/lib/dev-quick-login.ts`.
 
 Do not add a row for an account until its role is assigned and it has signed in
-at least once. A subject ID that is not in `identity.fryto_access_subjects` is not yet
+at least once. A subject ID that is not in `identity.access_subjects` is not yet
 usable.
 
 ## Resetting a development database
 
 There is no reset command, and the seed never deletes data. To start over in
-dev, restore the `fryto_ops` database and its S3 bucket from the same backup,
-or drop and re-provision the dedicated `fryto_ops` database. Then run
+dev, restore the `falak` database and its S3 bucket from the same backup,
+or drop and re-provision the dedicated `falak` database. Then run
 `cmd/migrate`, `cmd/seed` and the bootstrap step again. Never run any of this
 against a client or production database.

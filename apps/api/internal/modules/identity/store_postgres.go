@@ -43,7 +43,7 @@ func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]auth
 }
 
 // TouchSubject records a verified Orbit subject so an Admin can find and grant
-// access to users who have signed in but do not yet have a Fryto role. The
+// access to users who have signed in but do not yet have a Falak role. The
 // first sighting writes the audit row in the same transaction; later sign-ins
 // only move last_seen_at.
 func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) error {
@@ -55,7 +55,7 @@ func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) 
 	defer func() { _ = tx.Rollback() }()
 
 	result, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.fryto_access_subjects (subject_id, org_id)
+		INSERT INTO identity.access_subjects (subject_id, org_id)
 		VALUES ($1, $2)
 		ON CONFLICT (org_id, subject_id) DO NOTHING`, subject, org)
 	if err != nil {
@@ -77,7 +77,7 @@ func (s *PostgresAccessStore) TouchSubject(ctx context.Context, subject string) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE identity.fryto_access_subjects SET last_seen_at = now()
+		UPDATE identity.access_subjects SET last_seen_at = now()
 		WHERE subject_id = $1 AND org_id = $2`, subject, org); err != nil {
 		return err
 	}
@@ -131,10 +131,10 @@ func (s *PostgresAccessStore) UpdateDisplayName(ctx context.Context, subject, na
 	return rows > 0, nil
 }
 
-const assignmentSource = ` FROM identity.fryto_access_subjects u WHERE u.org_id=$1 AND ($2::text = '' OR u.subject_id ILIKE $2)
-		AND ($3::text = '' OR EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id AND f.role=$3))
-		AND ($4::text = '' OR ($4='pending' AND NOT EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id))
-		OR ($4='assigned' AND EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id)))`
+const assignmentSource = ` FROM identity.access_subjects u WHERE u.org_id=$1 AND ($2::text = '' OR u.subject_id ILIKE $2)
+		AND ($3::text = '' OR EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id AND f.role=$3))
+		AND ($4::text = '' OR ($4='pending' AND NOT EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id))
+		OR ($4='assigned' AND EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id)))`
 
 func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error) {
 	args := []any{orgID(ctx), query.Pattern, query.Role, query.AccessState}
@@ -146,10 +146,10 @@ func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query Assignm
 	// A role filter selects accounts without truncating their returned role arrays.
 	listQuery := `WITH selected_accounts AS (
 		SELECT u.subject_id,COALESCE(u.display_name,'') AS display_name,u.first_seen_at,u.last_seen_at,
-		NOT EXISTS (SELECT 1 FROM identity.fryto_user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id) AS pending` + assignmentSource + `
+		NOT EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id) AS pending` + assignmentSource + `
 		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $5 OFFSET $6)
 		SELECT u.subject_id,u.display_name,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
-		LEFT JOIN identity.fryto_user_roles r ON r.org_id=$1 AND r.subject_id=u.subject_id
+		LEFT JOIN identity.user_roles r ON r.org_id=$1 AND r.subject_id=u.subject_id
 		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role`
 	args = append(args, query.PageSize, query.Offset)
 	rows, err := s.db.QueryContext(ctx, listQuery, args...)
@@ -193,7 +193,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 
 	if !input.CanManageAdmins {
 		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
 			return err
 		}
 		if targetIsAdmin {
@@ -210,10 +210,10 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, input.Subject, org); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, input.Subject, org); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.fryto_user_roles WHERE subject_id=$1 AND org_id=$2`, input.Subject, org); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2`, input.Subject, org); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.role_assignments WHERE subject=$1 AND org_id=$2`, input.Subject, org); err != nil {
@@ -228,7 +228,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	}
 	if !keepsAdmin {
 		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM identity.fryto_user_roles WHERE org_id=$1 AND role IN ('admin', 'developer')`, org).Scan(&admins); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM identity.user_roles WHERE org_id=$1 AND role IN ('admin', 'developer')`, org).Scan(&admins); err != nil {
 			return err
 		}
 		if admins == 0 {
@@ -236,7 +236,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		}
 	}
 	for _, role := range input.Roles {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,$3,$4)`, input.Subject, role, input.ActorSubject, org); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,$3,$4)`, input.Subject, role, input.ActorSubject, org); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, org, input.Subject, role, input.ScopeType, input.ScopeID); err != nil {

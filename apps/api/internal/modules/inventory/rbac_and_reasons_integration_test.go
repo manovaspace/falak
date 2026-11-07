@@ -143,10 +143,10 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	// Seed roles for staff, supervisor, admin
 	for _, role := range []string{"staff", "supervisor", "admin"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testOrg); err != nil {
+		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testOrg); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, subject, testOrg); err != nil {
+		if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, subject, testOrg); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -86,24 +86,6 @@ describe("people sync", () => {
     assert.equal(api.version, 1);
   });
 
-  it("imports records an older build kept in the browser", async () => {
-    const { api, sync } = setup();
-    const legacy = withEmployee("legacy");
-    const state = await sync.load(legacy);
-    assert.equal(state.employees[0]?.name, "legacy");
-    assert.equal((api.state as PeopleState).employees[0]?.name, "legacy");
-  });
-
-  it("does not import legacy records over an existing document", async () => {
-    const api = new FakeApi();
-    api.version = 3;
-    api.state = withEmployee("server");
-    const { sync } = setup(api);
-    const state = await sync.load(withEmployee("legacy"));
-    assert.equal(state.employees[0]?.name, "server");
-    assert.equal(api.puts.length, 0);
-  });
-
   it("refuses a stored document it cannot read", async () => {
     const api = new FakeApi();
     api.version = 1;

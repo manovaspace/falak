@@ -32,10 +32,10 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 	orgA := testutil.OrgID
 	orgB := uuid.New()
 	subject := "shared-contract-subject"
-	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2),($1,$3)`, subject, orgA, orgB); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2),($1,$3)`, subject, orgA, orgB); err != nil {
 		t.Fatalf("insert same subject in two organizations: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,'admin','test',$2),($1,'admin','test',$3)`, subject, orgA, orgB); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,'admin','test',$2),($1,'admin','test',$3)`, subject, orgA, orgB); err != nil {
 		t.Fatalf("insert same role in two organizations: %v", err)
 	}
 
@@ -101,16 +101,16 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err := conn.QueryRowContext(ctxA, `SELECT COUNT(*) FROM identity.fryto_access_subjects`).Scan(&count); err != nil {
+	if err := conn.QueryRowContext(ctxA, `SELECT COUNT(*) FROM identity.access_subjects`).Scan(&count); err != nil {
 		t.Fatalf("read access subjects as restricted role: %v", err)
 	}
 	if count != 1 {
 		t.Fatalf("organization A access subjects = %d, want 1", count)
 	}
-	if _, err := conn.ExecContext(ctxA, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES('rls-allowed',$1)`, orgA); err != nil {
+	if _, err := conn.ExecContext(ctxA, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES('rls-allowed',$1)`, orgA); err != nil {
 		t.Fatalf("insert into own organization: %v", err)
 	}
-	if _, err := conn.ExecContext(ctxA, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES('rls-denied',$1)`, orgB); err == nil {
+	if _, err := conn.ExecContext(ctxA, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES('rls-denied',$1)`, orgB); err == nil {
 		t.Fatal("insert into another organization succeeded under RLS")
 	} else if !strings.Contains(strings.ToLower(err.Error()), "row-level security") {
 		t.Fatalf("cross-organization insert error = %v, want a row-level security error", err)
@@ -135,7 +135,7 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 	if _, err := conn.ExecContext(context.Background(), `RESET app.org_id`); err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM identity.fryto_access_subjects`).Scan(&count); err == nil {
+	if err := conn.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM identity.access_subjects`).Scan(&count); err == nil {
 		t.Fatal("query without app.org_id succeeded under RLS")
 	} else if !strings.Contains(err.Error(), "app.org_id") && !strings.Contains(err.Error(), "invalid input syntax for type uuid") {
 		t.Fatalf("missing-setting error = %v, want a missing-setting or policy cast failure", err)
@@ -155,10 +155,10 @@ func TestOrgIDContractRollback(t *testing.T) {
 	}
 
 	orgID := testutil.OrgID
-	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES('rollback-subject',$1)`, orgID); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES('rollback-subject',$1)`, orgID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES('rollback-subject','admin','test',$1)`, orgID); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES('rollback-subject','admin','test',$1)`, orgID); err != nil {
 		t.Fatal(err)
 	}
 	receiptID := uuid.New()

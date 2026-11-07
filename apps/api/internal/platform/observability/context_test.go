@@ -84,7 +84,7 @@ func TestRequestLogCarriesTenantAndSubjectOnlyInRequest(t *testing.T) {
 	stdout := captureStdout(t)
 
 	if err := orbit.Configure(orbit.Config{
-		ServiceName:    "fryto-test",
+		ServiceName:    "falak-test",
 		ServiceVersion: "test",
 		Environment:    "test",
 		Exporter:       orbit.ExporterConsole,

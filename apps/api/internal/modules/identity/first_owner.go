@@ -57,7 +57,7 @@ func (s *PostgresAccessStore) GrantFirstOwner(ctx context.Context, subject strin
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.fryto_access_subjects (subject_id, org_id)
+		INSERT INTO identity.access_subjects (subject_id, org_id)
 		VALUES ($1, $2)
 		ON CONFLICT (org_id, subject_id) DO NOTHING`, subject, org); err != nil {
 		return false, fmt.Errorf("record the subject: %w", err)

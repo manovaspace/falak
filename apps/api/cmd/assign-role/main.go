@@ -15,7 +15,7 @@ import (
 
 func main() {
 	subject := flag.String("subject", "", "Orbit Auth subject ID")
-	role := flag.String("role", "admin", "Fryto role: developer, admin, supervisor, or staff")
+	role := flag.String("role", "admin", "Falak role: developer, admin, supervisor, or staff")
 	flag.Parse()
 	if *subject == "" {
 		fmt.Fprintln(os.Stderr, "-subject is required")
@@ -50,10 +50,10 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, *subject, orgID); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, *subject, orgID); err != nil {
 		log.Fatal(err)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'bootstrap',$3) ON CONFLICT(org_id,subject_id,role) DO NOTHING`, *subject, *role, orgID); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'bootstrap',$3) ON CONFLICT(org_id,subject_id,role) DO NOTHING`, *subject, *role, orgID); err != nil {
 		log.Fatal(err)
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, orgID, *subject, *role); err != nil {

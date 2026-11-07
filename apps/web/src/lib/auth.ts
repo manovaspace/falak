@@ -28,7 +28,7 @@ export function useAuthState(): AuthState {
   return useSyncExternalStore(subscribe, getState, () => SERVER_STATE);
 }
 
-/** The signed-in account with a Fryto role, or null when signed out or pending access. */
+/** The signed-in account with a Falak role, or null when signed out or pending access. */
 export function useCurrentUser(): User | null {
   const { session } = useAuthState();
   return useMemo(() => (session ? sessionUser(session) : null), [session]);

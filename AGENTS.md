@@ -49,7 +49,7 @@ Dev server runs on **port 16001**.
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and receipts stay Persian.
 - `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the API-backed People document. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
-- `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permission `people.manage`). The package only keeps a one-time import of records an older build saved in the browser.
+- `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permission `people.manage`). The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
@@ -66,7 +66,7 @@ Dev server runs on **port 16001**.
 ## Engineering gotchas
 
 - **Monorepo packages:** `@falak/core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
-- **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The API proxies sign-in to the Orbit gateway (`ORBIT_AUTH_GATEWAY_URL`) and sets the refresh cookie itself: `fryto_refresh`, `Path=/api/v1`, `HttpOnly`, `Secure` (when `COOKIE_SECURE`), `SameSite=Strict`, no `Domain`, so it is host-only and the web rewrite keeps it same-origin. The web app keeps the access token in memory only and restores the session from that cookie. Access tokens carry the `org` claim and nothing else about roles; a token without one is refused with `403 org_required` (there is no default tenant: `DEFAULT_ORG_ID` is read only by the migration backfill, the operator commands and the explicit `TENANCY_FALLBACK=on` escape hatch). A successful Orbit sign-in does not grant Fryto access until an Admin assigns a role.
+- **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The API proxies sign-in to the Orbit gateway (`ORBIT_AUTH_GATEWAY_URL`) and sets the refresh cookie itself: `falak_refresh`, `Path=/api/v1`, `HttpOnly`, `Secure` (when `COOKIE_SECURE`), `SameSite=Strict`, no `Domain`, so it is host-only and the web rewrite keeps it same-origin. The web app keeps the access token in memory only and restores the session from that cookie. Access tokens carry the `org` claim and nothing else about roles; a token without one is refused with `403 org_required` (there is no default tenant: `DEFAULT_ORG_ID` is read only by the migration backfill, the operator commands and the explicit `TENANCY_FALLBACK=on` escape hatch). A successful Orbit sign-in does not grant Falak access until an Admin assigns a role.
 - **Domain separation:** Never import `@falak/people` into `@falak/core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
 - **API process modes:** the demo runs four API processes: `apps/api/cmd/all` on `16000` plus the split `cmd/identity` on `16002`, `cmd/inventory` on `16003` and `cmd/receipts` on `16004`, each with its own database connection. Caddy (`manova-infra/caddy/falak-api.caddy`) routes disjoint `/api/v1/*` prefixes to the split processes and everything else (branding, version routes) to `cmd/all`; `/internal/*` is never public. `cmd/server` is a thin alias for `cmd/all`. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
@@ -75,25 +75,18 @@ Dev server runs on **port 16001**.
 
 One host per tenant: `<slug>.falak.<env>` (decision of 2026-11-07; modules live inside Falak, not on their own hosts). The slug is owned by Orbit Auth (`organizations.slug`).
 
-- `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the legacy `fryto-ops.demo.manova.space`, the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
+- `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
 - Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:16001` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
 - The sign-in page is branded from the public tenant answer (`useHostTenant`). After sign-in `loadOrgs` reconciles the host with the session: a member is switched to the host's organization, a non-member gets the "not a member" screen (`NotTenantMember`, gate `not-a-member`) and nothing loads. **The host only selects and brands; it never authorizes.** The API still scopes every request by the access token's `org` claim.
-- Each tenant is its own origin, so `localStorage` (receipt drafts, locale, remembered organization) and the refresh cookie (`fryto_refresh`, host-only) are isolated per tenant without further work.
+- Each tenant is its own origin, so `localStorage` (receipt drafts, locale, remembered organization) and the refresh cookie (`falak_refresh`, host-only) are isolated per tenant without further work.
 
-## Fryto tenant brand tokens
+## Default theme and tenant branding
 
-This table is the Fryto tenant's brand palette. It is currently also the built-in default theme; branding is per tenant and is managed in Settings → Brand (`settings.branding.manage`).
-
-| Role | Hex | Name |
-| --- | --- | --- |
-| Field | `#FFFFFF` | White (`--fryto-white`) |
-| Brand | `#B82132` | Anabi (`--fryto-anabi`) |
-| Structure | `#1A1A1A` | Charcoal (`--fryto-charcoal`) |
-| Material | `#9AA1A8` | Steel (`--fryto-steel`) |
+The built-in default theme is the neutral `@manovaspace/tokens` palette (primary `#2563eb`). Fryto's brand colours (Anabi `#B82132` and the rest) are tenant data, set per tenant in Settings → Brand (`settings.branding.manage`), not built into the app.
 
 ## Access
 
-Orbit Auth owns authentication and signs access tokens. Fryto stores Orbit subject-to-role assignments and evaluates product permissions through the reusable Orbit Auth authorization package. The browser holds access tokens in memory and refresh tokens only in an HttpOnly cookie. User-selected roles and operator headers are never trusted.
+Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subject-to-role assignments and evaluates product permissions through the reusable Orbit Auth authorization package. The browser holds access tokens in memory and refresh tokens only in an HttpOnly cookie. User-selected roles and operator headers are never trusted.
 
 | Role | Permissions |
 | --- | --- |
@@ -106,7 +99,7 @@ The source of truth is `apps/api/internal/modules/identity/permissions.go`. The
 database check constraint in migration 00009 must match it. Dev accounts and
 seed data are described in `apps/api/docs/dev-data.md`.
 
-The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Fryto role can see only the pending-access screen.
+The first Admin of tenant #1 (Fryto) is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Falak role can see only the pending-access screen.
 
 ### Inventory persistence
 
@@ -117,9 +110,9 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 ## Deployment environments
 
 - Falak initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
-- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine. The legacy `fryto-ops.demo.manova.space` and `fryto-ops-api.demo.manova.space` hosts redirect permanently.
+- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine.
 - Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
-- Staging and Fryto production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
+- Staging and production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
 - Inventory, receipts, role assignments, and People are PostgreSQL-backed. Receipt files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. Do not treat localStorage as a security boundary.
 - See [`DEPLOYMENT.md`](DEPLOYMENT.md).
@@ -173,14 +166,14 @@ falak/
 
 - **UI System & Design Tokens (Abshodeh / Goldstein standard)**:
   - Always import UI from `@manovaspace/ui` and tokens from `@manovaspace/tokens`.
-  - **Zero Raw Inline Styles**: Never use ad-hoc `style={{ color: "var(--fryto-*)" }}` or `style={{ borderColor: ... }}`. Always use standard Tailwind semantic tokens: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-surface-sunken`, `bg-primary`.
+  - **Zero Raw Inline Styles**: Never use ad-hoc `style={{ color: "var(--primary)" }}` or `style={{ borderColor: ... }}`. Always use standard Tailwind semantic tokens: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-surface-sunken`, `bg-primary`.
   - **Adaptive Shell (Desktop + Mobile)**: Mobile and tablet first, verified at 390 px and 768 px before 1440 px. `ShellHeader` sits at every width; from `lg` it pairs with the `@manovaspace/ui` `NavRail` and a wide fluid content area (`max-w-7xl`), and below `lg` the layout adds greasy-thumb bottom navigation and the 4-Action Wizard. Never frame desktop as a phone mock-up.
   - **Entity Browser Standard**: All directories, balance tables, movement audit logs, and catalog screens MUST follow the `EntityBrowser` pattern (`@manovaspace/ui`): search toolbar, filter chips, responsive data table, and empty states.
   - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
   - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@falak/core` — not duplicated under the app.
-- Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
+- Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f APP_DB_ROLE=falak go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; The People document is API-backed; the client never decides authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see the handbook page `handbook/docs/clients/manova/products/falak/modules/people.md`).

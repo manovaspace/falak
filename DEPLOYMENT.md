@@ -9,7 +9,7 @@ routing and TLS.
 
 | Environment | Initial status | Hostname | Host port | Compose |
 | --- | --- | --- | --- | --- |
-| Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel; `fryto-ops.demo.manova.space` legacy, redirects) and `api.falak.demo.manova.space` (API; `fryto-ops-api.demo.manova.space` legacy, redirects) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
+| Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel) and `api.falak.demo.manova.space` (API) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
 | Production | Not provisioned for Falak | To be assigned | To be allocated | To be added when needed |
 
@@ -18,9 +18,7 @@ record for all tenants), so the web app is served by Vercel, deployed by
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml), and no longer by
 a container on the shared server. The API host is
 `api.falak.demo.manova.space`, routed by shared Caddy to host port `16000`. The
-legacy names `fryto-ops.demo.manova.space` and `fryto-ops-api.demo.manova.space`
-redirect permanently (308) to the new ones during transition. The demo hostname
-does not imply a separate VPS. Other production workloads may share that server
+demo hostname does not imply a separate VPS. Other production workloads may share that server
 while keeping their own routes and Compose services.
 
 ## Tenant hosts
@@ -49,10 +47,7 @@ gateway lookup and this repository's tenant entry are deployed.
    lookup. `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` is optional; the default covers
    `.falak.demo.manova.space`, `.falak.manova.space` and `.localhost`.
 4. **Verify.** `https://fryto.falak.demo.manova.space/login` shows the branded sign-in page; an
-   unknown label such as `https://nobody.falak.demo.manova.space/` answers 404; the legacy
-   `fryto-ops.demo.manova.space` redirects to `fryto.falak.demo.manova.space` and is not kept as a
-   separate non-tenant host any more. People data saved in the browser on the old origin stays on
-   that origin: import it before the old host is retired.
+   unknown label such as `https://nobody.falak.demo.manova.space/` answers 404.
 
 The API host moved to `api.falak.demo.manova.space`; tenancy comes from the access token, never
 from the API hostname.
@@ -63,12 +58,11 @@ from the API hostname.
 - Compose runs the Go API on host port `16000`; web requests under `/api/v1`
   are rewritten internally to the API container. The browser keeps one origin
   for the HttpOnly refresh cookie and API calls.
-- Both host ports are registered in the Fryto client block: `16000` for the API
+- Both host ports are in Falak's ADR-006 block `16000–16999`: `16000` for the API
   and `16001` for the web app, following ADR-006 purpose ranges.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/falak-api.caddy`; shared Caddy routes the
-  API hostname `api.falak.demo.manova.space` (the legacy
-  `fryto-ops-api.demo.manova.space` redirects) to host port `16000` with no
+  API hostname `api.falak.demo.manova.space` to host port `16000` with no
   edge auth; sign-in is Orbit Auth in the app. Shared Caddy is a container: it
   reaches the host as `host.docker.internal` (`172.18.0.1`, the gateway of the
   `orbit-infra_default` bridge). Publish product ports on `172.18.0.1`, not on
@@ -81,28 +75,28 @@ from the API hostname.
 ### Hosted demo runtime
 
 The demo follows the ADR-044 demo runtime. GitHub builds the API binaries, the
-host only unpacks the build into `/srv/demo/fryto-ops/releases/<sha>` and
-restarts containers that mount `current` read-only. The old systemd units
-(`fryto-ops-api.service`, `fryto-ops-web.service`) are retired: do not start,
-restart or re-enable them.
+host only unpacks the build into `/srv/demo/falak/releases/<sha>` and
+restarts containers that mount `current` read-only. The systemd units that ran
+the demo before the Falak rename are retired: do not start, restart or
+re-enable them.
 
 - **Branch.** `demo` only takes merges from `main`; it is not a development
   branch. Merge or push to `main`, then merge `main` into `demo`.
 - **Build and deploy.** A push to `demo` (or a manual run of the `demo`
   workflow) executes [`.github/workflows/demo.yml`](.github/workflows/demo.yml).
-  It builds `apps/api` (`cmd/server` → `fryto-api`, `cmd/migrate` → `migrate`),
+  It builds `apps/api` (`cmd/server` → `falak-api`, `cmd/migrate` → `falak-migrate`),
   assembles the API-only `dist/` with
   [`scripts/build-demo-dist.sh`](scripts/build-demo-dist.sh), refuses a tree over
-  200 MiB, and streams it over SSH as `fryto-ops demo <sha>`. The deploy key is
+  200 MiB, and streams it over SSH as `falak demo <sha>`. The deploy key is
   a forced-command key; the host holds no GitHub token and never compiles a
   demo. The web app is not part of this tarball: it is deployed to Vercel by
   [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml).
-- **Host layout.** `/srv/demo/fryto-ops/releases/<sha>` holds each release and
+- **Host layout.** `/srv/demo/falak/releases/<sha>` holds each release and
   `current` is the symlink to the active one, the only path the containers
   mount. The gate keeps three releases.
-  - `/srv/demo/fryto-ops/docker-compose.yml` is rendered from
+  - `/srv/demo/falak/docker-compose.yml` is rendered from
     [`deploy/demo/docker-compose.yml`](deploy/demo/docker-compose.yml).
-  - `/srv/demo/fryto-ops/env/demo.env` (mode `600`) holds the API environment
+  - `/srv/demo/falak/env/demo.env` (mode `600`) holds the API environment
     and sits outside the mount. It sets `DATABASE_URL`,
     `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
     `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
@@ -115,24 +109,26 @@ restart or re-enable them.
     those hosts, and the demo has no CA bundle. Splitting the services means
     identity, inventory and receipts all need the bus; a stale `BUS_NATS_URL`
     stops them and Caddy then answers 502 for `/api/v1/*`.
+- **Compose project.** The demo runs as Compose project `falak-demo` on the network
+  `demo-falak`; the deploy gate's service name is `falak`.
 - **Containers.** `migrate` applies the schema and exits; `api` starts after it
   and publishes `172.18.0.1:16000`. The bind targets the shared bridge gateway so
   Caddy can reach it and the host firewall cannot be bypassed by a `0.0.0.0`
   publish. `migrate` and `api` also join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
-  (`postgres://fryto_ops:…@manova-postgres:5432/fryto_ops`). `api` alone also
+  (`postgres://falak:…@manova-postgres:5432/falak`). `api` alone also
   joins the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
   note below). Orbit Auth is
   reached at `host.docker.internal:10001`. Each service has a read-only root,
   only its part of `current` mounted read-only, tmpfs caches, no capabilities,
   `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB).
-- **Rollback.** `ssh deploy@<host> "fryto-ops rollback demo"` moves `current`
+- **Rollback.** `ssh deploy@<host> "falak rollback demo"` moves `current`
   to the previous release and recreates the containers. Run
-  `templates/demo/verify-demo.sh fryto-ops` in `orbit-infra` to prove the
+  `templates/demo/verify-demo.sh falak` in `orbit-infra` to prove the
   read-only mount, memory cap and rollback contract.
 - **Gate registration.** `/etc/deploy-gate/services.conf` holds
-  `fryto-ops demo fryto-ops max_bytes=209715200 health_url=http://172.18.0.1:16000/healthz`.
+  `falak demo falak max_bytes=209715200 health_url=http://172.18.0.1:16000/healthz`.
   The gate polls that URL with `curl` from the host and restores the previous
   release on a non-2xx answer. Loopback does not answer because `api` binds
   `172.18.0.1` only; polling the public hostname would also test DNS and Caddy
@@ -145,7 +141,7 @@ restart or re-enable them.
   the buttons. Only the literal `1` enables them.
   - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
     password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
-    subject holds its Fryto role (`DEMO_MODE=true`,
+    subject holds its Falak role (`DEMO_MODE=true`,
     `DEPLOYMENT_ENVIRONMENT=dev`). See
     [`apps/api/docs/dev-data.md`](apps/api/docs/dev-data.md).
   - Anyone who can reach the demo can sign in as Developer with one click. The
@@ -154,25 +150,30 @@ restart or re-enable them.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
-  `JWT_PUBLIC_KEYS_DIR`; Fryto caches the JWKS and verifies RS256 tokens by
+  `JWT_PUBLIC_KEYS_DIR`; Falak caches the JWKS and verifies RS256 tokens by
   `kid`. Keep the signing private key only in Orbit Auth. Never commit key
   material. The primary UI flow uses Orbit's mobile OTP channel, which must be
-  enabled and connected to Orbit's configured SMS notifier. Fryto does not
+  enabled and connected to Orbit's configured SMS notifier. Falak does not
   implement SMS delivery. Existing Orbit email/password accounts can use the
   fallback sign-in form.
-- Provision the dedicated `fryto_ops` development database on the shared
-  PostgreSQL cluster and set `DATABASE_URL` in the demo env file. The `migrate`
+- Provision the dedicated `falak` development database and its `falak` login
+  role on the shared PostgreSQL cluster and set `DATABASE_URL` in the demo env
+  file. The `migrate` service in `deploy/demo/docker-compose.yml` sets
+  `APP_DB_ROLE=falak`, the role that migrations 00030, 00034 and 00035 grant to. The `migrate`
   service applies the schema before the API starts; the API refuses to start on
   an unmigrated schema. The `migrate` service also receives the non-secret
   `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f` from
   `deploy/demo/docker-compose.yml`, the Fryto organization id that migration
   `00019` uses to backfill existing rows; it is not stored in the host env file.
   To run it by hand:
-  `docker compose --project-directory /srv/demo/fryto-ops run --rm migrate`.
+  `docker compose --project-directory /srv/demo/falak run --rm migrate`.
+  Migration `00036` (the Falak rename) must be applied by the database owner,
+  not by the `falak` role; see
+  [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md#00036-falak-rename).
   Bootstrap the first Admin with
   `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from
   `apps/api` against the demo database (the demo tarball ships only
-  `fryto-api` and `migrate`).
+  `falak-api` and `falak-migrate`).
 - Receipt files use the self-hosted Garage store on the Manova VPS (see
   `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
   bucket-scoped key there, then set `S3_ENDPOINT` (`http://garage:3900`),

@@ -55,7 +55,7 @@ func (c *Client) AllowedLocations(ctx context.Context, permission authorization.
 	return c.AllowedScopes(ctx, principal, permission, "location")
 }
 
-// Roles returns the current Fryto roles for one verified Orbit subject.
+// Roles returns the current Falak roles for one verified Orbit subject.
 func (c *Client) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
 	return c.Store.Roles(ctx, subject)
 }

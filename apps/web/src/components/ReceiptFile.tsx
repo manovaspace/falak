@@ -21,7 +21,7 @@ export function ReceiptFile({
   const isImage = receipt.mediaType?.startsWith("image/") ?? false;
   const { url, loading } = useReceiptFile(receipt.id, isImage);
   if (isImage && loading) {
-    return <Skeleton className="fryto-skeleton size-full rounded-none" />;
+    return <Skeleton className="falak-skeleton size-full rounded-none" />;
   }
   if (isImage && url) {
     const image = (

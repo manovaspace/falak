@@ -1,4 +1,4 @@
-export const DEFAULT_ICON_HREF = "/favicon.svg";
+export const DEFAULT_ICON_HREF = "/brand/falak-favicon.svg";
 
 /** The tenant name shown in the shell, falling back to the product name. */
 export function tenantDisplayName(

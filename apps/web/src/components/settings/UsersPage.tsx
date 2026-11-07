@@ -51,7 +51,7 @@ import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import ResponsiveSheet from "../Sheet";
-import { ClocheEmptyState, ToneBadge } from "../ui";
+import { EmptyPanel, ToneBadge } from "../ui";
 
 type LocationOption = { id: string; name: Record<"fa" | "en", string> };
 
@@ -309,7 +309,7 @@ function AccountAccessSheet({
               onRetry={() => void assignments.refetch()}
             />
           ) : (assignments.data ?? []).length === 0 ? (
-            <ClocheEmptyState title={t("iamAssignmentsEmpty")} />
+            <EmptyPanel title={t("iamAssignmentsEmpty")} />
           ) : (
             <ul className="m-0 grid list-none gap-2 p-0">
               {(assignments.data ?? []).map((entry) => {
@@ -460,7 +460,7 @@ export function UsersPage() {
     emptyFilteredMessage: t("iamUsersNoMatch"),
     clearFiltersLabel: t("clearFilter"),
     onClearFilters: () => setQuery(""),
-    emptyContent: <ClocheEmptyState title={t("iamUsersEmpty")} />,
+    emptyContent: <EmptyPanel title={t("iamUsersEmpty")} />,
     loadingRows: 4,
   };
 

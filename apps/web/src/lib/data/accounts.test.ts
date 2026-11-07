@@ -123,7 +123,7 @@ describe("accountRoleErrorKey", () => {
       new OpsApiError("cannot assign admin or developer role", 403),
     );
     const lastAdmin = accountRoleErrorKey(
-      new OpsApiError("at least one Fryto admin must remain assigned", 409),
+      new OpsApiError("at least one Falak admin must remain assigned", 409),
     );
 
     assert.equal(forbidden, "accountRoleForbidden");
@@ -138,7 +138,7 @@ describe("accountRoleErrorKey", () => {
     );
     assert.notEqual(
       messages.en[lastAdmin],
-      "at least one Fryto admin must remain assigned",
+      "at least one Falak admin must remain assigned",
     );
   });
 

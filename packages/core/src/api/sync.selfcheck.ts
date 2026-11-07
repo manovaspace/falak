@@ -11,18 +11,18 @@ async function checkApiSync(): Promise<void> {
   };
   const client = new OpsApiClient(async (path) => {
     requests.push(path);
-    const body = fixtures[new URL(path, "http://fryto-api.invalid").pathname];
+    const body = fixtures[new URL(path, "http://falak-api.invalid").pathname];
     if (!body) return Response.json({ message: "not found" }, { status: 404 });
     return Response.json(body);
   });
   const snapshot = await client.getInventorySnapshot();
   assert.equal(snapshot.items.length, 0);
   assert.deepEqual(
-    requests.map((path) => new URL(path, "http://fryto-api.invalid").pathname),
+    requests.map((path) => new URL(path, "http://falak-api.invalid").pathname),
     ["/categories", "/locations", "/items"],
   );
   for (const path of requests) {
-    const query = new URL(path, "http://fryto-api.invalid").searchParams;
+    const query = new URL(path, "http://falak-api.invalid").searchParams;
     assert.equal(query.get("page"), "1");
     assert.equal(query.get("page_size"), "50");
   }

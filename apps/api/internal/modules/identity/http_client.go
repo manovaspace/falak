@@ -63,7 +63,7 @@ func NewHTTPClient(baseURL, token string, client *http.Client) *HTTPClient {
 	}
 }
 
-// Roles returns the current Fryto roles for one verified Orbit subject.
+// Roles returns the current Falak roles for one verified Orbit subject.
 func (c *HTTPClient) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
 	var response struct {
 		Roles []string `json:"roles"`

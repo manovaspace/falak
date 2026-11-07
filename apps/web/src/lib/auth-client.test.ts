@@ -633,7 +633,7 @@ describe("tenant host", () => {
   });
 
   it("behaves as before on a host that names no tenant", async () => {
-    onHost("fryto-ops.demo.manova.space");
+    onHost("legacy.demo.manova.space");
     const seen: string[] = [];
     stub(({ url }) => {
       seen.push(url);

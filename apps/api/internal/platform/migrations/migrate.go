@@ -19,7 +19,15 @@ const (
 	DefaultOrgIDEnv = "DEFAULT_ORG_ID"
 	// DefaultOrgIDSetting is the migration-time PostgreSQL setting that
 	// 00019_org_id_expand.sql reads for its backfill.
-	DefaultOrgIDSetting = "fryto.default_org_id"
+	DefaultOrgIDSetting = "falak.default_org_id"
+	// AppRoleEnv names the environment variable cmd/migrate reads for the
+	// application role that 00030, 00034 and 00035 grant privileges to.
+	AppRoleEnv = "APP_DB_ROLE"
+	// DefaultAppRole is the application role when AppRoleEnv is unset.
+	DefaultAppRole = "falak"
+	// AppRoleSetting is the migration-time PostgreSQL setting those grant
+	// migrations read; cmd/migrate sets it from AppRoleEnv.
+	AppRoleSetting = "falak.app_role"
 	// defaultOrgIDMigration is the expand migration that needs the setting.
 	defaultOrgIDMigration = 19
 )

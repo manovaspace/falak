@@ -1,4 +1,4 @@
-# Host port 16001 (ADR-006 fryto block)
+# Host port 16001 (ADR-006 block 16000)
 services:
   api:
     build:
@@ -11,8 +11,8 @@ services:
       - "16000:16000"
     environment:
       PORT: "16000"
-      DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
-      # Used by the one-off /usr/local/bin/fryto-migrate command while 00019 is pending,
+      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
+      # Used by the one-off /usr/local/bin/falak-migrate command while 00019 is pending,
       # and as the tenancy fallback until Orbit Auth issues the org claim.
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       TENANCY_FALLBACK: ${TENANCY_FALLBACK:-off}
@@ -24,11 +24,11 @@ services:
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FRYTO_S3_ENDPOINT:?set FRYTO_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FRYTO_S3_REGION:-auto}
-      S3_BUCKET: ${FRYTO_S3_BUCKET:?set FRYTO_S3_BUCKET for this Fryto environment}
-      S3_ACCESS_KEY_ID: ${FRYTO_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FRYTO_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${FALAK_S3_REGION:-auto}
+      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       RECEIPT_MAX_BYTES: ${RECEIPT_MAX_BYTES:-10485760}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
@@ -41,14 +41,14 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/fryto-identity"]
+    entrypoint: ["/usr/local/bin/falak-identity"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
       - "16000"
     environment:
       PORT: "16000"
-      DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
+      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
@@ -71,22 +71,22 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/fryto-receipts"]
+    entrypoint: ["/usr/local/bin/falak-receipts"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
       - "16000"
     environment:
       PORT: "16000"
-      DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
+      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FRYTO_S3_ENDPOINT:?set FRYTO_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FRYTO_S3_REGION:-auto}
-      S3_BUCKET: ${FRYTO_S3_BUCKET:?set FRYTO_S3_BUCKET for this Fryto environment}
-      S3_ACCESS_KEY_ID: ${FRYTO_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FRYTO_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${FALAK_S3_REGION:-auto}
+      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       RECEIPT_MAX_BYTES: ${RECEIPT_MAX_BYTES:-10485760}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
@@ -106,22 +106,22 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/fryto-inventory"]
+    entrypoint: ["/usr/local/bin/falak-inventory"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
       - "16000"
     environment:
       PORT: "16000"
-      DATABASE_URL: ${FRYTO_OPS_DATABASE_URL:?set FRYTO_OPS_DATABASE_URL}
+      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FRYTO_S3_ENDPOINT:?set FRYTO_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FRYTO_S3_REGION:-auto}
-      S3_BUCKET: ${FRYTO_S3_BUCKET:?set FRYTO_S3_BUCKET for this Fryto environment}
-      S3_ACCESS_KEY_ID: ${FRYTO_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FRYTO_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${FALAK_S3_REGION:-auto}
+      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
       IDENTITY_MODE: http

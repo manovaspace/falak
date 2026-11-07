@@ -5,8 +5,8 @@ import {
   rgbToHsl,
 } from "../contrast";
 
-/** The platform default for Fryto (tenant 1), used when branding has no primary. */
-export const DEFAULT_BRAND_PRIMARY = "#b82132";
+/** The platform default primary, used when branding has no primary. */
+export const DEFAULT_BRAND_PRIMARY = "#2563eb";
 export const BRAND_WHITE = "#ffffff";
 /** Matches `branding.NearBlack` in the API so client previews agree with the server. */
 export const BRAND_NEAR_BLACK = "#1a1a1a";

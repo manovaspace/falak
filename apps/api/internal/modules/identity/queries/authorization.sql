@@ -86,10 +86,10 @@ FROM identity.role_assignments
 WHERE org_id = $1 AND subject = $2 AND role_key = $3;
 
 -- name: InsertLegacyUserRole :exec
-INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id)
+INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (org_id, subject_id, role) DO NOTHING;
 
 -- name: DeleteLegacyUserRole :exec
-DELETE FROM identity.fryto_user_roles
+DELETE FROM identity.user_roles
 WHERE org_id = $1 AND subject_id = $2 AND role = $3;

@@ -21,11 +21,6 @@ export function BootScreen() {
   return (
     <main className="relative flex min-h-dvh items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-4">
-        <img
-          src="/brand/fryto-app-icon.svg"
-          alt=""
-          className="size-14 rounded-xl shadow-sm"
-        />
         <p className="text-[15px] font-bold tracking-tight text-primary">
           {t("appName")}
         </p>

@@ -4,13 +4,5 @@
   "installCommand": "bun install --frozen-lockfile",
   "github": {
     "enabled": false
-  },
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "fryto-ops.demo.manova.space" }],
-      "destination": "https://fryto.falak.demo.manova.space/:path*",
-      "permanent": true
-    }
-  ]
+  }
 }
