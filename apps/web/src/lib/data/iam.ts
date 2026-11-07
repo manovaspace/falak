@@ -88,6 +88,7 @@ const MODULE_LABEL_KEYS: Record<string, MessageKey> = {
   system: "iamModuleSystem",
   settings: "iamModuleSettings",
   reports: "iamModuleReports",
+  people: "iamModulePeople",
 };
 
 /** Copy key for a known module, or null so the caller can show the raw name. */

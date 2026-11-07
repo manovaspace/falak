@@ -22,9 +22,9 @@ import (
 )
 
 const usage = `usage:
-  entitlements enable  --org <uuid> --module <inventory|finance>
-  entitlements disable --org <uuid> --module <inventory|finance>
-  entitlements list    [--org <uuid>] [--module <inventory|finance>]`
+  entitlements enable  --org <uuid> --module <inventory|finance|people>
+  entitlements disable --org <uuid> --module <inventory|finance|people>
+  entitlements list    [--org <uuid>] [--module <inventory|finance|people>]`
 
 // moduleStore is the part of the Postgres store this command uses.
 type moduleStore interface {

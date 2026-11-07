@@ -1,0 +1,98 @@
+package people
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+)
+
+// Persister is the storage the handler needs. *Store implements it; a nil
+// Persister answers 503 so the route table stays complete without a database.
+type Persister interface {
+	Get(ctx context.Context) (State, bool, error)
+	Put(ctx context.Context, expected int64, data []byte, actor string) (State, error)
+}
+
+// Handler serves GET and PUT /api/v1/people/state.
+type Handler struct {
+	Store Persister
+	Auth  identity.Authenticator
+}
+
+// Response is the document with its version. State is null until the first
+// save, so the web can start from its own defaults without a write.
+type Response struct {
+	Version   int64           `json:"version"`
+	State     json.RawMessage `json:"state"`
+	UpdatedBy string          `json:"updated_by,omitempty"`
+	UpdatedAt *time.Time      `json:"updated_at,omitempty"`
+}
+
+type saveRequest struct {
+	// Version is the version the caller read; 0 when it read none.
+	Version int64           `json:"version"`
+	State   json.RawMessage `json:"state"`
+}
+
+// RegisterRoutes mounts the routes. The module guard runs first in the route
+// table (httpapi), so a disabled module answers module_not_enabled before the
+// permission check here.
+func (h Handler) RegisterRoutes(api fiber.Router) {
+	api.Get("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.get)
+	api.Put("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.put)
+}
+
+func (h Handler) get(c fiber.Ctx) error {
+	if h.Store == nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "people is unavailable")
+	}
+	state, ok, err := h.Store.Get(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load people records")
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	if !ok {
+		return c.JSON(Response{Version: 0, State: json.RawMessage("null")})
+	}
+	return c.JSON(responseFor(state))
+}
+
+func (h Handler) put(c fiber.Ctx) error {
+	if h.Store == nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "people is unavailable")
+	}
+	var request saveRequest
+	if err := json.Unmarshal(c.Body(), &request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "request body must be {version, state}")
+	}
+	if request.Version < 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "version must be 0 or the version last read")
+	}
+	if err := Validate(request.State); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, strings.TrimPrefix(err.Error(), ErrInvalidDocument.Error()+": "))
+	}
+	saved, err := h.Store.Put(c.Context(), request.Version, request.State, identity.Subject(c))
+	var conflict *ErrVersionConflict
+	switch {
+	case errors.As(err, &conflict):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+			"error":           "version_conflict",
+			"current_version": conflict.Current,
+		})
+	case err != nil:
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to save people records")
+	}
+	c.Set(fiber.HeaderETag, strconv.Quote(strconv.FormatInt(saved.Version, 10)))
+	return c.JSON(Response{Version: saved.Version, State: saved.Data, UpdatedBy: saved.UpdatedBy, UpdatedAt: &saved.UpdatedAt})
+}
+
+func responseFor(state State) Response {
+	updated := state.UpdatedAt
+	return Response{Version: state.Version, State: state.Data, UpdatedBy: state.UpdatedBy, UpdatedAt: &updated}
+}

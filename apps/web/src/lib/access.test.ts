@@ -29,6 +29,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "users.admins.manage",
     "system.manage",
     "reports.read",
+    "people.manage",
     "iam.roles.read",
     "iam.roles.manage",
     "iam.assignments.manage",
@@ -48,6 +49,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "receipts.payments.record",
     "users.staff.manage",
     "reports.read",
+    "people.manage",
     "iam.roles.read",
     "iam.roles.manage",
     "iam.assignments.manage",
@@ -318,14 +320,7 @@ describe("module-gated navigation", () => {
 
   it("keeps module-free destinations in every organization", () => {
     const keys = navItemsFor(admin, new Set()).map((item) => item.key);
-    assert.deepEqual(keys, [
-      "home",
-      "reports",
-      "team",
-      "people",
-      "settings",
-      "brand",
-    ]);
+    assert.deepEqual(keys, ["home", "reports", "team", "settings", "brand"]);
   });
 });
 
@@ -337,13 +332,42 @@ describe("module-gated routes", () => {
     assert.equal(routeModuleFor("/activity/items"), "inventory");
     assert.equal(routeModuleFor("/receipts"), "finance");
     assert.equal(routeModuleFor("/receipts/abc"), "finance");
+    assert.equal(routeModuleFor("/people"), "people");
+    assert.equal(routeModuleFor("/people/config"), "people");
   });
 
   it("leaves shared routes open to every module set", () => {
-    for (const path of ["/", "/settings", "/team", "/people", "/reports"]) {
+    for (const path of ["/", "/settings", "/team", "/reports"]) {
       assert.equal(routeModuleFor(path), null);
       assert.equal(canUseModule(path, new Set()), true, path);
     }
+  });
+
+  it("hides People unless the organization subscribed to it", () => {
+    const admin = permissionsFor("admin");
+    assert.equal(
+      canUseModule("/people", new Set(["inventory", "finance"])),
+      false,
+    );
+    assert.equal(canUseModule("/people", new Set(["people"])), true);
+    const withoutPeople = navItemsFor(admin, new Set(["inventory", "finance"]));
+    assert.equal(
+      withoutPeople.some((item) => item.key === "people"),
+      false,
+    );
+    const withPeople = navItemsFor(
+      admin,
+      new Set(["inventory", "finance", "people"]),
+    );
+    assert.equal(
+      withPeople.some((item) => item.key === "people"),
+      true,
+    );
+  });
+
+  it("gates the People screens on people.manage, not on the staff permission", () => {
+    assert.equal(canAccess("/people", new Set(["users.staff.manage"])), false);
+    assert.equal(canAccess("/people", new Set(["people.manage"])), true);
   });
 
   it("refuses a route when its module is disabled", () => {

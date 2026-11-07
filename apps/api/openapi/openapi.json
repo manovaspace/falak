@@ -1464,6 +1464,34 @@
         ],
         "type": "object"
       },
+      "PeopleDocument": {
+        "properties": {
+          "state": {
+            "description": "The document; null until the first save",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by": {
+            "type": "string"
+          },
+          "version": {
+            "description": "0 until the first save",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "state"
+        ],
+        "type": "object"
+      },
       "PublicTenant": {
         "properties": {
           "branding": {
@@ -4684,6 +4712,97 @@
           }
         },
         "summary": "List the organizations the signed-in Orbit account belongs to"
+      }
+    },
+    "/api/v1/people/state": {
+      "get": {
+        "description": "People is a subscribable module (entitlement `people`) behind the `people.manage` permission. The records are one versioned document per organization. `state` is null and `version` is 0 until the first save, so a client can start from its own defaults. Responses are never cached.\n",
+        "operationId": "getPeopleDocument",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleDocument"
+                }
+              }
+            },
+            "description": "The stored document and its version.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the organization's payroll and KPI records"
+      },
+      "put": {
+        "description": "Replaces the whole document under optimistic concurrency. `version` is the version the caller read (0 when it read none). A stale write is refused with 409 and `current_version`, and changes nothing. The document must have `schemaVersion` 1, the three lists `employees`, `categories` and `evaluations`, unique employee ids, and may link an employee to an Orbit account with `subject`. At most 1 MiB and 2000 employees.\n",
+        "operationId": "putPeopleDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "state": {
+                    "type": "object"
+                  },
+                  "version": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version",
+                  "state"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleDocument"
+                }
+              }
+            },
+            "description": "Saved. The response carries the new version."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Not a valid People document"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "current_version)": null,
+            "description": "The document changed since the version the caller read (version_conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace the organization's payroll and KPI records"
       }
     },
     "/api/v1/public/tenants/{slug}": {

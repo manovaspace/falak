@@ -14,6 +14,7 @@ export const ACCESS_PERMISSIONS = [
   "inventory.balance.read",
   "inventory.catalog.manage",
   "users.staff.manage",
+  "people.manage",
   "reports.read",
   "receipts.read",
   "iam.roles.read",
@@ -42,7 +43,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/inventory", permission: "inventory.balance.read" },
   { path: "/catalog", permission: "inventory.catalog.manage" },
   { path: "/team", permission: "users.staff.manage" },
-  { path: "/people", permission: "users.staff.manage" },
+  { path: "/people", permission: "people.manage" },
   { path: "/reports", permission: "reports.read" },
   { path: "/settings/brand", permission: "settings.branding.manage" },
   { path: "/settings", permission: null },
@@ -93,14 +94,15 @@ export type RouteModuleRule = {
 };
 
 /**
- * Routes owned by one product module. Home, settings, team and people stay
- * reachable for every organization; inventory screens and receipts do not.
+ * Routes owned by one product module. Home, settings and team stay reachable
+ * for every organization; inventory screens, receipts and People do not.
  */
 export const ROUTE_MODULES: readonly RouteModuleRule[] = [
   { path: "/inventory", module: "inventory" },
   { path: "/catalog", module: "inventory" },
   { path: "/activity", module: "inventory" },
   { path: "/receipts", module: "finance" },
+  { path: "/people", module: "people" },
 ];
 
 /** The module a pathname belongs to, or null when it belongs to none. */
@@ -224,7 +226,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     "inventory",
   ]),
   navItem("team", "users", "team", "management", "/team"),
-  navItem("people", "users", "peopleTitle", "management", "/people"),
+  navItem(
+    "people",
+    "users",
+    "peopleTitle",
+    "management",
+    "/people",
+    undefined,
+    ["people"],
+  ),
   navItem("settings", "settings", "settings", "management", "/settings"),
   navItem("brand", "swatch", "brand", "management", "/settings/brand"),
 ] as const;

@@ -15,7 +15,7 @@ read_with:
 
 # falak
 
-Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People remains localStorage-backed during its migration. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
+Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and receipts use the Go API and PostgreSQL; People (payroll and KPI records) is a separately subscribed module stored on the API as one versioned document per organization. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
 ## Product constraints
 
@@ -47,7 +47,7 @@ Dev server runs on **port 16001**.
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and receipts stay Persian.
 - `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the still-local people. Inventory and receipts are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
-- `@falak/people` — payroll / KPI domain + localStorage (manager-only UI)
+- `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permission `people.manage`). The package only keeps a one-time import of records an older build saved in the browser.
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
@@ -59,7 +59,7 @@ Dev server runs on **port 16001**.
 3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
 4. **Adaptive Shell (Desktop + Mobile)** — mobile and tablet first, verified at 390 px and 768 px before 1440 px. `NavRail` appears from `lg`, `ShellHeader` at every width, and thumb navigation in the bottom bar below `lg`. No phone mock-up frame on desktop.
 5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
-6. **Persistence boundaries** — Inventory, receipts, identity, and role assignments use the authenticated API and PostgreSQL. People remains localStorage-backed until its migration slice; do not add in-memory Inventory fallback or treat client state as authorization.
+6. **Persistence boundaries** — Inventory, receipts, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema, one versioned document per organization) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
 
 ## Engineering gotchas
 
@@ -173,7 +173,7 @@ fryto-ops/
   - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
 - Import domain/storage from `@falak/core` — not duplicated under the app.
 - Receipt, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
-- PostgreSQL is mandatory for API startup. Inventory is API-backed; People localStorage is a staged migration boundary, not authorization.
+- PostgreSQL is mandatory for API startup. Inventory is API-backed; The People document is API-backed; the client never decides authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see Ops People PRD).
 - GitHub: `https://github.com/manovaspace/fryto-ops` (private)

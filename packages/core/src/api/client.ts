@@ -35,6 +35,7 @@ import type {
   MovementOperatorPage,
   MovementPage,
   MovementSummary,
+  PeopleDocument,
   Receipt,
   ReceiptPage,
   ReceiptPayment,
@@ -61,6 +62,7 @@ import {
   getBranding,
   getDashboardSummary,
   getMovementSummary,
+  getPeopleDocument,
   getReceipt,
   listCategories,
   listIamAssignments,
@@ -75,6 +77,7 @@ import {
   listMovements,
   listReceipts,
   listRoleAssignments,
+  putPeopleDocument,
   recordReceiptPayment,
   replaceRoleAssignment,
   setCategoryActive,
@@ -364,6 +367,27 @@ export class OpsApiClient {
   /** One receipt with its payment ledger; list rows omit the ledger. */
   getReceipt(id: string): Promise<Receipt> {
     return this.read(getReceipt({ client: this.sdkClient, path: { id } }));
+  }
+
+  /**
+   * The organization's payroll and KPI records. `state` is null and `version`
+   * 0 until the first save. Needs `people.manage` and the people module.
+   */
+  getPeopleDocument(): Promise<PeopleDocument> {
+    return this.read(getPeopleDocument({ client: this.sdkClient }));
+  }
+
+  /**
+   * Replace the records. `version` is the version last read (0 for none); a
+   * stale write fails with status 409 and changes nothing.
+   */
+  putPeopleDocument(input: {
+    version: number;
+    state: Record<string, unknown>;
+  }): Promise<PeopleDocument> {
+    return this.read(
+      putPeopleDocument({ client: this.sdkClient, body: input }),
+    );
   }
 
   /** The active organization's branding metadata. Any member may read it. */

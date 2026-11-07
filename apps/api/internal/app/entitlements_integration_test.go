@@ -3,8 +3,10 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -16,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
@@ -143,6 +146,7 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 		AccessStore:    accessStore,
 		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Entitlements:   store,
+		People:         people.NewStore(fixture.db),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ReceiptMax:     1 << 20,
 		Authenticator: identity.Authenticator{
@@ -180,5 +184,57 @@ func requireModuleNotEnabled(t *testing.T, response *http.Response, module entit
 	}
 	if body.Error != "module_not_enabled" || body.Module != string(module) {
 		t.Fatalf("body = %+v, want module_not_enabled %s", body, module)
+	}
+}
+
+const peopleDocument = `{"schemaVersion":1,"employees":[{"id":"emp-1","name":"Ahmad","subject":"orbit-1"}],"categories":[],"evaluations":[]}`
+
+// TestPeopleIsASubscriptionOfItsOwn proves People answers module_not_enabled
+// until the organization subscribes, that the permission still applies after
+// that, and that two managers cannot silently overwrite each other.
+func TestPeopleIsASubscriptionOfItsOwn(t *testing.T) {
+	server, store := newEntitlementModeServer(t)
+	ctx := context.Background()
+
+	response := server.requestAs(t, server.token, http.MethodGet, "/api/v1/people/state", "", "")
+	requireModuleNotEnabled(t, response, entitlements.ModulePeople)
+	response = server.requestAs(t, server.token, http.MethodPut, "/api/v1/people/state", `{"version":0,"state":`+peopleDocument+`}`, "application/json")
+	requireModuleNotEnabled(t, response, entitlements.ModulePeople)
+
+	if err := store.Enable(ctx, testutil.OrgID, entitlements.ModulePeople, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	read := func() (int, string) {
+		response := server.requestAs(t, server.token, http.MethodGet, "/api/v1/people/state", "", "")
+		defer func() { _ = response.Body.Close() }()
+		body, _ := io.ReadAll(response.Body)
+		return response.StatusCode, string(body)
+	}
+	if status, body := read(); status != fiber.StatusOK || body != `{"version":0,"state":null}` {
+		t.Fatalf("empty read = %d %s", status, body)
+	}
+	save := func(version int, document string) (int, string) {
+		response := server.requestAs(t, server.token, http.MethodPut, "/api/v1/people/state", fmt.Sprintf(`{"version":%d,"state":%s}`, version, document), "application/json")
+		defer func() { _ = response.Body.Close() }()
+		body, _ := io.ReadAll(response.Body)
+		return response.StatusCode, string(body)
+	}
+	if status, body := save(0, peopleDocument); status != fiber.StatusOK || !strings.Contains(body, `"version":1`) {
+		t.Fatalf("first save = %d %s", status, body)
+	}
+	if status, body := save(0, peopleDocument); status != fiber.StatusConflict || !strings.Contains(body, `"current_version":1`) {
+		t.Fatalf("stale save = %d %s, want a conflict at version 1", status, body)
+	}
+	if status, body := read(); status != fiber.StatusOK || !strings.Contains(body, "Ahmad") || !strings.Contains(body, `"version":1`) {
+		t.Fatalf("read after save = %d %s", status, body)
+	}
+
+	// An account without the manager permission is refused even though the
+	// organization has the module.
+	denied := server.requestAs(t, server.noRoleToken, http.MethodGet, "/api/v1/people/state", "", "")
+	defer func() { _ = denied.Body.Close() }()
+	if denied.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("account without a role got %d, want 403", denied.StatusCode)
 	}
 }

@@ -4,7 +4,7 @@
  * routes. An absent list falls back to every module so organizations that
  * predate entitlements keep working.
  */
-export const MODULE_NAMES = ["inventory", "finance"] as const;
+export const MODULE_NAMES = ["inventory", "finance", "people"] as const;
 
 export type ModuleName = (typeof MODULE_NAMES)[number];
 
