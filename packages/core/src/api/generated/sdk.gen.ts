@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
+import type { AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptFieldConfigData, GetReceiptFieldConfigErrors, GetReceiptFieldConfigResponses, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SaveReceiptFieldConfigData, SaveReceiptFieldConfigErrors, SaveReceiptFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -229,6 +229,28 @@ export const setLocationActive = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Read the organization's optional inventory field allowlist
+ */
+export const getInventoryFieldConfig = <ThrowOnError extends boolean = false>(options?: Options<GetInventoryFieldConfigData, ThrowOnError>): RequestResult<GetInventoryFieldConfigResponses, GetInventoryFieldConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetInventoryFieldConfigResponses, GetInventoryFieldConfigErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/inventory/field-config',
+    ...options
+});
+
+/**
+ * Replace the organization's optional inventory field allowlist (requires inventory.catalog.manage)
+ */
+export const saveInventoryFieldConfig = <ThrowOnError extends boolean = false>(options: Options<SaveInventoryFieldConfigData, ThrowOnError>): RequestResult<SaveInventoryFieldConfigResponses, SaveInventoryFieldConfigErrors, ThrowOnError> => (options.client ?? client).put<SaveInventoryFieldConfigResponses, SaveInventoryFieldConfigErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/inventory/field-config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List inventory catalog items
  */
 export const listItems = <ThrowOnError extends boolean = false>(options?: Options<ListItemsData, ThrowOnError>): RequestResult<ListItemsResponses, ListItemsErrors, ThrowOnError> => (options?.client ?? client).get<ListItemsResponses, ListItemsErrors, ThrowOnError>({
@@ -422,6 +444,28 @@ export const listReceiptCategories = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
+ * Read the organization's optional receipt fields and receipt-line capability
+ */
+export const getReceiptFieldConfig = <ThrowOnError extends boolean = false>(options?: Options<GetReceiptFieldConfigData, ThrowOnError>): RequestResult<GetReceiptFieldConfigResponses, GetReceiptFieldConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetReceiptFieldConfigResponses, GetReceiptFieldConfigErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipts/field-config',
+    ...options
+});
+
+/**
+ * Replace the organization's optional receipt fields and receipt-line capability (requires receipts.write)
+ */
+export const saveReceiptFieldConfig = <ThrowOnError extends boolean = false>(options: Options<SaveReceiptFieldConfigData, ThrowOnError>): RequestResult<SaveReceiptFieldConfigResponses, SaveReceiptFieldConfigErrors, ThrowOnError> => (options.client ?? client).put<SaveReceiptFieldConfigResponses, SaveReceiptFieldConfigErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipts/field-config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Search receipts using bounded pages and purchase metadata filters
  *
  * RFC3339 `from` is inclusive and RFC3339 `to` is exclusive. Date-only values use Asia/Tehran; a date-only `to` includes that full business day.
@@ -544,6 +588,24 @@ export const updateBranding = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Resolve a tenant host label to its organization and sign-in branding
+ *
+ * Public: the web edge calls it before anyone has signed in. The slug is the label of the tenant host (<slug>.falak.<env>) and is owned by Orbit Auth. The answer is only what visiting the host reveals: the organization id, its name, its current slug and its branding. A retired slug answers with `retired: true` and the current slug so the edge can redirect. The host only selects and brands; the access token's org claim still authorizes every other request. Cacheable for 30 seconds.
+ *
+ */
+export const getPublicTenant = <ThrowOnError extends boolean = false>(options: Options<GetPublicTenantData, ThrowOnError>): RequestResult<GetPublicTenantResponses, GetPublicTenantErrors, ThrowOnError> => (options.client ?? client).get<GetPublicTenantResponses, GetPublicTenantErrors, ThrowOnError>({ url: '/api/v1/public/tenants/{slug}', ...options });
+
+/**
+ * Stream a tenant's logo without a session, for its sign-in page
+ */
+export const getPublicTenantLogo = <ThrowOnError extends boolean = false>(options: Options<GetPublicTenantLogoData, ThrowOnError>): RequestResult<GetPublicTenantLogoResponses, GetPublicTenantLogoErrors, ThrowOnError> => (options.client ?? client).get<GetPublicTenantLogoResponses, GetPublicTenantLogoErrors, ThrowOnError>({ url: '/api/v1/public/tenants/{slug}/logo', ...options });
+
+/**
+ * Stream a tenant's icon without a session
+ */
+export const getPublicTenantIcon = <ThrowOnError extends boolean = false>(options: Options<GetPublicTenantIconData, ThrowOnError>): RequestResult<GetPublicTenantIconResponses, GetPublicTenantIconErrors, ThrowOnError> => (options.client ?? client).get<GetPublicTenantIconResponses, GetPublicTenantIconErrors, ThrowOnError>({ url: '/api/v1/public/tenants/{slug}/icon', ...options });
 
 /**
  * Reset the logo to the platform default

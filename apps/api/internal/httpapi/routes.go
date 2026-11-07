@@ -14,6 +14,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -36,6 +37,9 @@ type RouteDependencies struct {
 	// Branding is tenant display name, palette and images. nil is kept for the
 	// route-table check; its handlers answer 503 if a request reaches them.
 	Branding *branding.Store
+	// TenantResolver maps a tenant host label to its organization for the
+	// public pre-sign-in routes. nil answers 503, like Branding.
+	TenantResolver tenantentry.Resolver
 	// Entitlements answers the module check that runs before every inventory
 	// and receipts permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -64,6 +68,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterReceipts(app, dependencies)
 	RegisterItemLogos(app, dependencies)
 	RegisterBranding(app, dependencies)
+	RegisterTenantEntry(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -191,6 +196,14 @@ func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
 func RegisterBranding(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	branding.Handler{Store: dependencies.Branding, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterTenantEntry mounts the public tenant routes the web edge calls before
+// anyone has signed in. They authenticate nothing and return only what visiting
+// the tenant host reveals: the organization id, name, slug and branding.
+func RegisterTenantEntry(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	tenantentry.Handler{Resolver: dependencies.TenantResolver, Branding: dependencies.Branding}.RegisterRoutes(v1)
 }
 
 // brandingProvider adapts the branding store to the identity session response
