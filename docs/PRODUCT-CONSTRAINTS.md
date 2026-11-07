@@ -1,6 +1,6 @@
 # Product constraints
 
-Two constraints set by the product owner. They apply to every screen, flow and review in Fryto Ops. Read this before designing, building or reviewing UI.
+Two constraints set by the product owner. They apply to every screen, flow and review in Falak. Read this before designing, building or reviewing UI.
 
 ## 1. Device priority: mobile and tablet first, together
 

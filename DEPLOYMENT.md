@@ -11,7 +11,7 @@ routing and TLS.
 | --- | --- | --- | --- | --- |
 | Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel; `fryto-ops.demo.manova.space` legacy, redirects) and `api.falak.demo.manova.space` (API; `fryto-ops-api.demo.manova.space` legacy, redirects) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
-| Production | Not provisioned for Fryto Ops | To be assigned | To be allocated | To be added when needed |
+| Production | Not provisioned for Falak | To be assigned | To be allocated | To be added when needed |
 
 The tenant web host is a DNS-only CNAME `*.falak.demo` to Vercel (wildcard, one
 record for all tenants), so the web app is served by Vercel, deployed by
@@ -188,9 +188,9 @@ restart or re-enable them.
   authenticated API routes. Configure object retention/versioning and include
   the bucket in the same recovery plan as PostgreSQL. Verify that a restore
   recovers both metadata and files before production use.
-- Inventory, receipts, and role assignments use PostgreSQL. People remains
-  browser-local until its migration slice; localStorage is not an authorization
-  boundary. Existing browser Inventory mock data is not imported at cutover.
+- Inventory, receipts, role assignments, and People use PostgreSQL. localStorage
+  is not an authorization boundary. Existing browser Inventory mock data is not
+  imported at cutover.
 - The API image builds from `apps/api` and uses released Go modules, including
   Orbit Auth `v0.1.1`; it does not require a sibling Orbit checkout.
 
@@ -200,7 +200,7 @@ For each new environment:
 
 1. Choose its hostname and access policy.
 2. Allocate a distinct Manova host port with `o port alloc` and record it in
-   Fryto's ports documentation.
+   the handbook page `handbook/docs/clients/manova/products/falak/services.md`.
 3. Add an environment-specific Compose project/configuration and a host-side
    environment file. Keep secrets on the host. Provision a separate private
    object bucket and scoped credentials for that environment.

@@ -1,9 +1,11 @@
-# Releasing fryto-ops
+# Releasing Falak
 
-`fryto-ops` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
-the shared workspace packages under `packages/`. It publishes no package and no image. The
-repository ships a `Dockerfile` and a `docker-compose.yml`, but **no workflow builds or publishes an
-image and no workflow deploys**, so a release ends at the git tag and its GitHub release notes.
+`falak` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
+the shared workspace packages under `packages/`. A release publishes no package and no image. The
+repository ships a `Dockerfile` and a `docker-compose.yml`; no workflow builds or publishes an
+image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo on a push to the
+`demo` branch, and `.github/workflows/vercel.yml` deploys the web app. Merging the release pull
+request deploys nothing by itself, so a release ends at the git tag and its GitHub release notes.
 
 ## How a release happens
 
@@ -18,7 +20,8 @@ The release pull request bumps the `version` field in the root `package.json`. T
 the last released version and starts at `0.1.0`, the current `version` in `package.json`.
 
 The release branch (`release-please--branches--main`) exists only while the pull request is open.
-There is no long-lived release branch and no demo branch (ADR-044 D2).
+There is no long-lived release branch. The `demo` branch is deploy-only: it only takes merges from
+`main`, and `.github/workflows/demo.yml` deploys it.
 
 ## Conventional Commit types and what bumps
 
@@ -75,19 +78,19 @@ The merge push runs `release-please` again. It creates the tag `vX.Y.Z` on `main
 GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the pull request
 `autorelease: tagged`.
 
-Merging the release pull request publishes no image and deploys nothing: there is no image or deploy
-workflow in this repository, and no workflow runs on `v*` tags. The hosted Fryto Ops environment is
-updated by hand on Manova's shared VPS, as `DEPLOYMENT.md` describes — a production build followed by
-a restart of the `fryto-ops-api.service` and `fryto-ops-web.service` systemd units, with Caddy routing
-owned by `manova-infra`. A release does not trigger that rebuild or restart.
+Merging the release pull request publishes no image and deploys nothing by itself: no workflow
+builds or publishes an image, and no workflow runs on `v*` tags. The hosted Falak demo is updated by
+the `demo` workflow when `main` is merged into `demo`, as `DEPLOYMENT.md` describes; the web app is
+deployed to Vercel by `.github/workflows/vercel.yml`. Caddy routing is owned by `manova-infra`. A
+release does not trigger either deployment.
 
 ## Rollback
 
 Do not move or force-push a published tag. If a release is wrong, revert the change through a
 `fix:` or `revert:` pull request and let the bot publish the next patch.
 
-Nothing in this repository deploys, so a bad deployment is rolled back outside it by rebuilding and
-restarting the previous known-good commit on the host. Do not rewrite the tag.
+A bad deployment is rolled back on the host with the deploy gate's rollback command
+(`fryto-ops rollback demo`), as `DEPLOYMENT.md` describes. Do not rewrite the tag.
 
 If a tag should never have existed and no consumer could have fetched it, the owner may delete the
 GitHub release and the tag, then revert the release commit on `main` through a pull request. Deleting

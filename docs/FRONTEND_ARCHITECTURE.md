@@ -1,4 +1,6 @@
-# Fryto Ops: Frontend Architecture & Route Map
+# Falak: Frontend Architecture & Route Map
+
+Describes the current web implementation, which is being redesigned.
 
 This document outlines the architecture, routing structure, state management, and backend integration patterns of `@falak/web`.
 
@@ -96,9 +98,9 @@ The app is mobile- and tablet-first: every screen is designed and verified at 39
   export const opsApi = new OpsApiClient(authenticatedRequest);
   ```
 - **State, writes and failure:**
-  [`src/lib/store.ts`](../apps/web/src/lib/store.ts) builds the one read model the screens consume. `useStore()` merges API inventory (items, categories, locations, balances and operators, loaded through TanStack Query in [`src/lib/data/inventory.ts`](../apps/web/src/lib/data/inventory.ts)) with the one localStorage island, People.
+  [`src/lib/store.ts`](../apps/web/src/lib/store.ts) builds the one read model the screens consume. `useStore()` merges API inventory (items, categories, locations, balances and operators, loaded through TanStack Query in [`src/lib/data/inventory.ts`](../apps/web/src/lib/data/inventory.ts)) with the API-backed People document.
   Inventory is API-only and never persisted in the browser: every write (`recordTransaction`, `setActualBalance`, the catalog save/toggle calls, and the receipt and payment calls in [`src/lib/data/receipts.ts`](../apps/web/src/lib/data/receipts.ts)) posts to the Go API and invalidates the matching query keys on success. There is no optimistic local copy and no local fallback.
-  A failed request shows an alert (`role="alert"`) instead of a toast: lists use the `ListResults` error panel in [`src/lib/list/list-results.tsx`](../apps/web/src/lib/list/list-results.tsx), and callers pass `InlineLoadError` into its `errorState` when they want the inline Retry button; submits show the wizard's error action with Retry. A submit is never queued offline, so nothing is replayed later. People reads and writes `localStorage` through `@falak/people` until its migration slice.
+  A failed request shows an alert (`role="alert"`) instead of a toast: lists use the `ListResults` error panel in [`src/lib/list/list-results.tsx`](../apps/web/src/lib/list/list-results.tsx), and callers pass `InlineLoadError` into its `errorState` when they want the inline Retry button; submits show the wizard's error action with Retry. A submit is never queued offline, so nothing is replayed later. People reads and writes the API document (`GET/PUT /api/v1/people/state`) through `@falak/people`; a browser copy saved by an older build is imported once and then cleared.
 
 - **Balances are a permission, not a default:** `useInventoryData` loads the whole balance table only for roles with `inventory.balance.read`. `useSourceBalances` loads one location for roles that may record movements, and the movement wizard merges it into a flow-local store (`MovementWizard`). A missing balance is *unknown*, never zero: screens hide the figure and the wizard skips client-side stock limits, leaving the server's stock check authoritative.
 

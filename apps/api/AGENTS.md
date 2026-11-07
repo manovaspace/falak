@@ -6,9 +6,9 @@ read_with:
   - handbook/docs/orbit/decisions/002-language-selection.md
 ---
 
-# fryto ops API
+# Falak API
 
-Go backend for Fryto Ops.
+Go backend for Falak.
 
 ## Rules
 
@@ -19,5 +19,5 @@ Go backend for Fryto Ops.
 - Export a single public facade; `internal/` stays module-private and semver applies to the facade only.
 - Logging uses `log/slog` (stdlib) or `go.uber.org/zap`.
 - Migrations use `github.com/pressly/goose/v3`.
-- Entrypoints are `cmd/all` (every module, the default and the only deployed shape today), `cmd/receipts` (receipts only), `cmd/identity` (identity, its public routes and the internal service API) and `cmd/inventory` (inventory and item logos), each with its own database connection. `cmd/server` is a thin alias for `cmd/all`. Module wiring lives in `internal/app` and `internal/httpapi`; `cmd/*` only chooses a mode.
+- Entrypoints are `cmd/all` (every module, the default), `cmd/receipts` (receipts only), `cmd/identity` (identity, its public routes and the internal service API) and `cmd/inventory` (inventory and item logos), each with its own database connection. The demo runs all four behind Caddy: `cmd/all` on `16000`, `cmd/identity` on `16002`, `cmd/inventory` on `16003` and `cmd/receipts` on `16004`. `cmd/server` is a thin alias for `cmd/all`. Module wiring lives in `internal/app` and `internal/httpapi`; `cmd/*` only chooses a mode.
 - Modules never read another module's tables. Receipts and inventory resolve roles and display names through the identity client port (`internal/modules/identity/client.go` in-process, `http_client.go` over the internal API) instead of joining `identity.fryto_access_subjects`. Receipts SQL always qualifies `receipts.<table>`, identity SQL qualifies `identity.<table>` and inventory SQL qualifies `inventory.<table>`; `search_path` is not a dependency.

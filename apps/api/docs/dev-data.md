@@ -30,8 +30,8 @@ a subject.
 `go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
 a large multi-site restaurant, then four demo receipts with their payments.
 Every item gets a logo from the food set
-(`image_slug`, stored in object storage; see handbook
-`clients/fryto/products/ops/item-logos.md`). Re-running the seed fills the logo
+(`image_slug`, stored in object storage; see the handbook page
+`handbook/docs/clients/manova/products/falak/item-logos.md`). Re-running the seed fills the logo
 of rows that have none.
 
 | Data | Rows | Notes |
