@@ -16,7 +16,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -215,27 +214,27 @@ func TestPaymentSchemaConstraints(t *testing.T) {
 	server := newReceiptTestServer(t)
 	receipt := decodeReceipt(t, server.upload(t, receiptFields("schema", "2026-10-10T06:00:00+03:30", ""), "r.pdf", []byte("%PDF-1.7\nx")))
 	const insert = `INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,$4,$5,now(),'cash','tester',$6)`
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, receipt.ID, "0", "0", uuid.NewString()); err == nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, receipt.ID, "0", "0", uuid.NewString()); err == nil {
 		t.Fatal("zero-amount payment was accepted")
 	}
 	paymentID := uuid.New()
-	if _, err := server.db.Exec(insert, paymentID, config.DefaultOrganizationID, receipt.ID, "1", "10", "same-key"); err != nil {
+	if _, err := server.db.Exec(insert, paymentID, testutil.OrgID, receipt.ID, "1", "10", "same-key"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, receipt.ID, "1", "10", "same-key"); err == nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, receipt.ID, "1", "10", "same-key"); err == nil {
 		t.Fatal("duplicate idempotency key was accepted")
 	}
-	if _, err := server.db.Exec(`INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'1','10',now(),'barter','tester',$4)`, uuid.New(), config.DefaultOrganizationID, receipt.ID, uuid.NewString()); err == nil {
+	if _, err := server.db.Exec(`INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'1','10',now(),'barter','tester',$4)`, uuid.New(), testutil.OrgID, receipt.ID, uuid.NewString()); err == nil {
 		t.Fatal("unknown payment method was accepted")
 	}
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, receipt.ID, "1", "100", uuid.NewString()); err == nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, receipt.ID, "1", "100", uuid.NewString()); err == nil {
 		t.Fatal("payment whose Rial minor units disagree with the toman amount was accepted")
 	}
 	const voidInsert = `INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,'1','10',now(),'cash','tester',$4,now(),'tester',$5)`
-	if _, err := server.db.Exec(voidInsert, uuid.New(), config.DefaultOrganizationID, receipt.ID, uuid.NewString(), nil); err == nil {
+	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, receipt.ID, uuid.NewString(), nil); err == nil {
 		t.Fatal("voided payment without a reason was accepted")
 	}
-	if _, err := server.db.Exec(voidInsert, uuid.New(), config.DefaultOrganizationID, receipt.ID, uuid.NewString(), "no"); err == nil {
+	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, receipt.ID, uuid.NewString(), "no"); err == nil {
 		t.Fatal("void reason shorter than 3 characters was accepted")
 	}
 
@@ -295,7 +294,7 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 		{"receipt-manager", "admin"},
 		{"receipt-supervisor", "supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -320,7 +319,7 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := fiber.New()
 	api := app.Group("/api/v1")
-	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
+	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
 	return paymentTestServer{
 		receiptTestServer: receiptTestServer{app: app, db: db, objects: objects, token: signPaymentToken(t, key, "receipt-manager")},
 		key:               key,
@@ -849,7 +848,7 @@ func TestDuplicateKeyWinsOverOverpayAfterLockWait(t *testing.T) {
 	// assertions below still hold.
 	time.Sleep(150 * time.Millisecond)
 	winnerID := uuid.NewString()
-	if _, err := tx.Exec(`INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'6000000','60000000',now(),'cash','receipt-manager','held-key')`, winnerID, config.DefaultOrganizationID, receipt.ID); err != nil {
+	if _, err := tx.Exec(`INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'6000000','60000000',now(),'cash','receipt-manager','held-key')`, winnerID, testutil.OrgID, receipt.ID); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}

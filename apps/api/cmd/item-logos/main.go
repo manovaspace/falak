@@ -35,7 +35,7 @@ func main() {
 	if *dir == "" {
 		log.Fatal("-dir is required")
 	}
-	orgID, err := config.OrganizationIDFromEnv()
+	orgID, err := config.RequiredOrganizationIDFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}

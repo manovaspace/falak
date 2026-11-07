@@ -4,13 +4,14 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // testOrg is the organization migration 00019 backfills in test databases.
-var testOrg = config.DefaultOrganizationID
+var testOrg = testutil.OrgID
 
 func testContext() context.Context { return tenancy.WithOrg(context.Background(), testOrg) }
 

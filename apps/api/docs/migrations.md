@@ -485,12 +485,17 @@ covered by the connection wrapper in `internal/platform/database`, which sets th
 request's organization on the session before the query and clears it when the
 context has none.
 
-`TENANCY_FALLBACK` is `off` by default. W01 sends the selected organization and
-every access token carries an `org` claim, so a token without one is refused
-with `403 org_required` instead of silently reading `DEFAULT_ORG_ID`.
+`TENANCY_FALLBACK` is `off` by default in the application, in every compose
+file and in the demo. W01 sends the selected organization and every access token
+carries an `org` claim, so a token without one is refused with
+`403 org_required` instead of silently reading `DEFAULT_ORG_ID`.
 
-`DEFAULT_ORG_ID` remains for `cmd/migrate`'s 00019 backfill and for the explicit
-`TENANCY_FALLBACK=on` escape hatch, which is meant to be temporary.
+There is no built-in default organization. `DEFAULT_ORG_ID` is unset by
+default and the API treats unset as "no fallback". It is required only by
+`cmd/migrate` while the 00019 backfill is pending, by `cmd/seed`,
+`cmd/assign-role` and `cmd/item-logos`, and by the explicit
+`TENANCY_FALLBACK=on` escape hatch, which is meant to be temporary:
+`TENANCY_FALLBACK=on` without `DEFAULT_ORG_ID` fails at start-up.
 
 ## 00029 row-level security
 

@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
@@ -94,7 +93,7 @@ func TestReceiptsSchemaAdoptionAndRollback(t *testing.T) {
 	// static identity port keeps this receipts-schema test independent of the
 	// identity schema move; that adoption is covered by its own test.
 	store := receipts.NewPostgresStore(db, schemaActorNames{})
-	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)
 	got, _, err := store.Receipt(storeCtx, receiptID)
 	if err != nil {
 		t.Fatalf("store read after Up: %v", err)

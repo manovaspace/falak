@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 )
@@ -18,7 +17,7 @@ func TestCommandRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := entitlements.NewPostgresStore(db)
-	orgID := config.DefaultOrganizationID.String()
+	orgID := testutil.OrgID.String()
 	ctx := context.Background()
 
 	var out bytes.Buffer
@@ -67,7 +66,7 @@ func TestCommandRecordsOperatorActor(t *testing.T) {
 	}
 	store := entitlements.NewPostgresStore(db)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	var out bytes.Buffer
 	if err := runCommand(ctx, store, "disable", orgID.String(), "finance", &out); err != nil {
@@ -83,7 +82,7 @@ func TestCommandRecordsOperatorActor(t *testing.T) {
 }
 
 func TestCommandUnknownModuleListsValidModules(t *testing.T) {
-	err := runCommand(context.Background(), nil, "enable", config.DefaultOrganizationID.String(), "reports", &bytes.Buffer{})
+	err := runCommand(context.Background(), nil, "enable", testutil.OrgID.String(), "reports", &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "valid modules: inventory, finance") {
 		t.Fatalf("error = %v, want the valid module list", err)
 	}
@@ -93,7 +92,7 @@ func TestCommandRequiresOrganizationAndModule(t *testing.T) {
 	if err := runCommand(context.Background(), nil, "enable", "", "inventory", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "--org") {
 		t.Fatalf("missing org error = %v", err)
 	}
-	if err := runCommand(context.Background(), nil, "disable", config.DefaultOrganizationID.String(), "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "--module") {
+	if err := runCommand(context.Background(), nil, "disable", testutil.OrgID.String(), "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "--module") {
 		t.Fatalf("missing module error = %v", err)
 	}
 }

@@ -12,9 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -50,8 +51,8 @@ func TestAuthenticatorGatesUnprovisionedOrganizations(t *testing.T) {
 	authenticator := Authenticator{
 		Verifier:        verifier,
 		Repository:      Repository{Roles: staticRoles{authorization.Role(RoleAdmin)}},
-		FallbackOrg:     config.DefaultOrganizationID,
-		Provisioning:    provisioningOrgs{provisionedOrg: true, config.DefaultOrganizationID: true},
+		FallbackOrg:     testutil.OrgID,
+		Provisioning:    provisioningOrgs{provisionedOrg: true, testutil.OrgID: true},
 		RequireOrgClaim: false,
 	}
 

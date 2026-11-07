@@ -12,7 +12,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -42,7 +41,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := Authenticator{Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}, Evaluator: evaluator}
+	authenticator := Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}, Evaluator: evaluator}
 
 	app := fiber.New()
 	testRoutes := map[string]authorization.Permission{
@@ -73,11 +72,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM fryto_user_roles`, config.DefaultOrganizationID); err != nil {
+	if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM fryto_user_roles`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	tokens := make(map[string]string)
@@ -121,8 +120,8 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatalf("pending account was not recorded (count=%d, error=%v)", seen, err)
 	}
 	var pendingOrg uuid.UUID
-	if err := db.QueryRow(`SELECT org_id FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&pendingOrg); err != nil || pendingOrg != config.DefaultOrganizationID {
-		t.Fatalf("pending account organization = %s, error=%v, want %s", pendingOrg, err, config.DefaultOrganizationID)
+	if err := db.QueryRow(`SELECT org_id FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&pendingOrg); err != nil || pendingOrg != testutil.OrgID {
+		t.Fatalf("pending account organization = %s, error=%v, want %s", pendingOrg, err, testutil.OrgID)
 	}
 
 	permissions := map[authorization.Role]map[string]authorization.Permission{

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -26,7 +25,7 @@ func TestPaymentsWriteOutboxInTheSameTransaction(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 	ctx := tenancy.WithOrg(context.Background(), orgID)
 	subject := "outbox-test-subject"
 	categoryID, receiptID := uuid.New(), uuid.New()
@@ -136,7 +135,7 @@ func TestPaymentsWriteOutboxInTheSameTransaction(t *testing.T) {
 // constructor, which no Falak payment path can trigger yet. The other three
 // constructors run through RecordPayment and VoidPayment above.
 func TestFailedPaymentEventKeepsTheLifecycleContract(t *testing.T) {
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 	paymentID := uuid.NewString()
 	env, err := paymentFailedEvent(orgID, paymentID, "provider_declined")
 	if err != nil {

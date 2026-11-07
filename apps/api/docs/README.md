@@ -41,7 +41,10 @@ each other's tables.
    (the Fryto organization id used by the 00019 backfill).
 4. Optionally add inventory sample records with `go run ./cmd/seed`. See
    [dev-data.md](dev-data.md) for what the seed adds and what it leaves out.
-5. Bootstrap the first Fryto administrator after the Orbit account exists: `go run ./cmd/assign-role -subject <orbit-subject> -role admin`.
+5. Bootstrap the first Fryto administrator after the Orbit account exists:
+   `DEFAULT_ORG_ID=<organization-id> go run ./cmd/assign-role -subject <orbit-subject> -role admin`.
+   `cmd/assign-role`, `cmd/seed` and `cmd/item-logos` require `DEFAULT_ORG_ID`;
+   no organization is assumed.
 6. Start with `go run ./cmd/all` (or the historical alias `go run ./cmd/server`).
    To run receipts, identity or inventory alone, use `go run ./cmd/receipts`,
    `go run ./cmd/identity` and `go run ./cmd/inventory`.

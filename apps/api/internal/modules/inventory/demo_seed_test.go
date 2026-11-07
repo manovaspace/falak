@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/manovaspace/falak/apps/api/internal/models"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -169,7 +168,7 @@ func TestDemoPlanIsDeterministic(t *testing.T) {
 
 func TestDemoSeedIsIdempotent(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}

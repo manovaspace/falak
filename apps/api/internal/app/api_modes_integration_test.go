@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/app"
@@ -76,10 +78,11 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 		AccessStore:    accessStore,
 		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Authenticator: identity.Authenticator{
-			Verifier:   fixture.verifier,
-			Repository: identity.Repository{Store: accessStore, Roles: identityClient},
-			Authorizer: authorizer,
-			Evaluator:  fixture.evaluator,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    fixture.verifier,
+			Repository:  identity.Repository{Store: accessStore, Roles: identityClient},
+			Authorizer:  authorizer,
+			Evaluator:   fixture.evaluator,
 		},
 		IdentityInternalToken: splitInternalToken,
 		Version:               versioning.GetCurrentIdentity(),
@@ -97,10 +100,11 @@ func newSplitAPIMode(t *testing.T) *apiMode {
 	fixture := newModeFixture(t)
 	identityApp, httpIdentity := newSplitIdentityProcess(t, fixture)
 	authenticator := identity.Authenticator{
-		Verifier:   fixture.verifier,
-		Repository: identity.Repository{Roles: httpIdentity},
-		Authorizer: httpIdentity,
-		Evaluator:  fixture.evaluator,
+		FallbackOrg: testutil.OrgID,
+		Verifier:    fixture.verifier,
+		Repository:  identity.Repository{Roles: httpIdentity},
+		Authorizer:  httpIdentity,
+		Evaluator:   fixture.evaluator,
 	}
 	inventoryApp := app.NewRouter(app.ModeInventory, app.RouterConfig{
 		Context:   context.Background(),

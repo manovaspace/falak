@@ -34,7 +34,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	orgID, err := config.OrganizationIDFromEnv()
+	orgID, err := config.RequiredOrganizationIDFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}

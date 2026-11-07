@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -158,8 +159,8 @@ func TestLoad_TenancyDefaultsToNoFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DefaultOrgID != DefaultOrganizationID {
-		t.Fatalf("DefaultOrgID = %s, want %s", cfg.DefaultOrgID, DefaultOrganizationID)
+	if cfg.DefaultOrgID != uuid.Nil {
+		t.Fatalf("DefaultOrgID = %s, want no built-in default organization", cfg.DefaultOrgID)
 	}
 	if cfg.TenancyFallback {
 		t.Fatal("TenancyFallback = true, want the release default off")
@@ -182,6 +183,48 @@ func TestLoad_TenancyOverrides(t *testing.T) {
 	}
 	if cfg.TenancyFallback {
 		t.Fatal("TenancyFallback = true, want false")
+	}
+}
+
+func TestLoad_FallbackOnRequiresDefaultOrg(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_ORG_ID", "")
+	t.Setenv("TENANCY_FALLBACK", "on")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TENANCY_FALLBACK=on requires DEFAULT_ORG_ID") {
+		t.Fatalf("Load() err = %v, want TENANCY_FALLBACK=on requires DEFAULT_ORG_ID", err)
+	}
+
+	t.Setenv("DEFAULT_ORG_ID", "2c8c9e44-5d42-4e38-9c8f-4f7b6efc8a01")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.TenancyFallback {
+		t.Fatal("TenancyFallback = false, want on")
+	}
+}
+
+func TestOrganizationIDFromEnv(t *testing.T) {
+	t.Setenv("DEFAULT_ORG_ID", "")
+	if id, err := OrganizationIDFromEnv(); err != nil || id != uuid.Nil {
+		t.Fatalf("unset = %s, %v; want uuid.Nil and no error", id, err)
+	}
+	if _, err := RequiredOrganizationIDFromEnv(); err == nil {
+		t.Fatal("RequiredOrganizationIDFromEnv accepted an unset DEFAULT_ORG_ID")
+	}
+	t.Setenv("DEFAULT_ORG_ID", "not-a-uuid")
+	if _, err := OrganizationIDFromEnv(); err == nil {
+		t.Fatal("OrganizationIDFromEnv accepted a malformed id")
+	}
+	t.Setenv("DEFAULT_ORG_ID", "00000000-0000-0000-0000-000000000000")
+	if _, err := OrganizationIDFromEnv(); err == nil {
+		t.Fatal("OrganizationIDFromEnv accepted the nil UUID")
+	}
+	t.Setenv("DEFAULT_ORG_ID", "2c8c9e44-5d42-4e38-9c8f-4f7b6efc8a01")
+	if id, err := RequiredOrganizationIDFromEnv(); err != nil || id.String() != "2c8c9e44-5d42-4e38-9c8f-4f7b6efc8a01" {
+		t.Fatalf("set = %s, %v", id, err)
 	}
 }
 

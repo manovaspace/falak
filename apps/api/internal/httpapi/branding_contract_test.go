@@ -12,9 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 )
 
 func TestContractBrandingPermissionsAndSession(t *testing.T) {
@@ -60,7 +61,7 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 	if uploadedBody.LogoURL == nil || *uploadedBody.LogoURL != branding.LogoPath {
 		t.Fatalf("logo URL = %v", uploadedBody.LogoURL)
 	}
-	key := config.DefaultOrganizationID.String() + "/branding/logo"
+	key := testutil.OrgID.String() + "/branding/logo"
 	if _, ok := h.objects.objects[key]; !ok {
 		t.Fatalf("logo is not stored under the organization prefix %q: %v", key, h.objects.objects)
 	}

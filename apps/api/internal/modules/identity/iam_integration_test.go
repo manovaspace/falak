@@ -16,7 +16,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -37,7 +36,7 @@ func newIAMHarness(t *testing.T) iamHarness {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	store := NewPostgresAccessStore(db)
-	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
 
 	for subject, ctx := range map[string]context.Context{
@@ -51,7 +50,7 @@ func newIAMHarness(t *testing.T) iamHarness {
 			t.Fatalf("record subject %s: %v", subject, err)
 		}
 	}
-	if err := SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
 		t.Fatalf("seed system roles: %v", err)
 	}
 	for _, assignment := range []struct {
@@ -95,7 +94,8 @@ func newIAMHarness(t *testing.T) iamHarness {
 		t.Fatal(err)
 	}
 	authenticator := Authenticator{
-		Verifier: verifier,
+		FallbackOrg: testutil.OrgID,
+		Verifier:    verifier,
 		Repository: Repository{
 			Store: store, Locations: iamLocations{},
 		},
@@ -110,9 +110,9 @@ func newIAMHarness(t *testing.T) iamHarness {
 
 	tokens := make(map[string]string)
 	for subject, org := range map[string]uuid.UUID{
-		"iam-admin":       config.DefaultOrganizationID,
-		"iam-developer":   config.DefaultOrganizationID,
-		"iam-supervisor":  config.DefaultOrganizationID,
+		"iam-admin":       testutil.OrgID,
+		"iam-developer":   testutil.OrgID,
+		"iam-supervisor":  testutil.OrgID,
 		"iam-b-developer": identityOtherOrg,
 	} {
 		token, err := orbittoken.SignAccessTokenWithOrg(key, "iam-key", subject, org.String(), time.Now().Add(time.Hour))

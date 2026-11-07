@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -98,7 +97,7 @@ func TestInventorySchemaAdoptionAndRollback(t *testing.T) {
 	if err := goose.UpTo(db, ".", 33); err != nil {
 		t.Fatalf("apply organization columns: %v", err)
 	}
-	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)
 
 	// The rows are intact and reachable through the store with qualified names.
 	store := inventory.NewPostgresStore(db, schemaInventoryIdentity{})

@@ -15,10 +15,6 @@ import (
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
-// DefaultOrganizationID is Fryto's organization id. It is the tenancy fallback
-// while production Orbit Auth does not issue the org claim yet.
-var DefaultOrganizationID = uuid.MustParse("461c9ad2-afef-4f6c-810c-0a828a51c23f")
-
 type Config struct {
 	DatabaseURL           string
 	Port                  string
@@ -35,10 +31,12 @@ type Config struct {
 	IdentityMode          string
 	IdentityURL           string
 	IdentityInternalToken string
-	// DefaultOrgID is Fryto's organization id from DEFAULT_ORG_ID.
+	// DefaultOrgID is the organization from DEFAULT_ORG_ID. It is uuid.Nil
+	// when unset: there is no built-in default tenant. It is required only
+	// while TenancyFallback is on, and by the operator CLIs.
 	DefaultOrgID uuid.UUID
-	// TenancyFallback keeps tokens without an org claim working during the
-	// single-tenant transition. It defaults to on.
+	// TenancyFallback maps a token without an org claim to DefaultOrgID. It is
+	// off unless TENANCY_FALLBACK=on, and is meant to be temporary.
 	TenancyFallback bool
 	// BusTransport is BUS_TRANSPORT: inproc or nats. The provisioning consumer
 	// does not start on inproc.
@@ -138,6 +136,9 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	if cfg.TenancyFallback && cfg.DefaultOrgID == uuid.Nil {
+		return Config{}, fmt.Errorf("TENANCY_FALLBACK=on requires DEFAULT_ORG_ID")
+	}
 	cfg.BusTransport, cfg.BusNATSURL, err = BusFromEnv()
 	if err != nil {
 		return Config{}, err
@@ -198,12 +199,27 @@ func DefaultModulesFromEnv() ([]entitlements.Module, error) {
 	return modules, nil
 }
 
-// OrganizationIDFromEnv reads DEFAULT_ORG_ID and falls back to Fryto's
-// organization id when it is unset. The value must be a UUID.
+// RequiredOrganizationIDFromEnv reads DEFAULT_ORG_ID for the operator commands
+// that act on one organization (seed, assign-role, item-logos). Unset is an
+// error: no command assumes a tenant.
+func RequiredOrganizationIDFromEnv() (uuid.UUID, error) {
+	orgID, err := OrganizationIDFromEnv()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if orgID == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("DEFAULT_ORG_ID is required")
+	}
+	return orgID, nil
+}
+
+// OrganizationIDFromEnv reads DEFAULT_ORG_ID. Unset returns uuid.Nil with no
+// error; there is no built-in default organization. A set value must be a
+// UUID.
 func OrganizationIDFromEnv() (uuid.UUID, error) {
 	raw := strings.TrimSpace(os.Getenv("DEFAULT_ORG_ID"))
 	if raw == "" {
-		return DefaultOrganizationID, nil
+		return uuid.Nil, nil
 	}
 	orgID, err := uuid.Parse(raw)
 	if err != nil || orgID == uuid.Nil {

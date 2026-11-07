@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
@@ -30,7 +29,7 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 		t.Fatalf("apply migrations: %v", err)
 	}
 
-	orgA := config.DefaultOrganizationID
+	orgA := testutil.OrgID
 	orgB := uuid.New()
 	subject := "shared-contract-subject"
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES($1,$2),($1,$3)`, subject, orgA, orgB); err != nil {
@@ -155,7 +154,7 @@ func TestOrgIDContractRollback(t *testing.T) {
 		t.Fatalf("apply migrations: %v", err)
 	}
 
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity.fryto_access_subjects(subject_id,org_id) VALUES('rollback-subject',$1)`, orgID); err != nil {
 		t.Fatal(err)
 	}

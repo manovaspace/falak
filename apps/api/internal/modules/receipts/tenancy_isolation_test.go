@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -27,7 +26,7 @@ func TestReceiptsAreScopedToOrganization(t *testing.T) {
 	}
 	store := NewPostgresStore(db, nil)
 
-	orgA := config.DefaultOrganizationID
+	orgA := testutil.OrgID
 	orgB := uuid.MustParse("b7d4e72c-3f9a-4a94-9c0e-5ab9f63b1d24")
 	ctxA := tenancy.WithOrg(context.Background(), orgA)
 	ctxB := tenancy.WithOrg(context.Background(), orgB)
@@ -168,7 +167,7 @@ func TestIdempotencyKeysAreScopedToOrganization(t *testing.T) {
 	}
 	store := NewPostgresStore(db, nil)
 
-	orgA := config.DefaultOrganizationID
+	orgA := testutil.OrgID
 	orgB := uuid.MustParse("b7d4e72c-3f9a-4a94-9c0e-5ab9f63b1d24")
 	ctxA := tenancy.WithOrg(context.Background(), orgA)
 	ctxB := tenancy.WithOrg(context.Background(), orgB)

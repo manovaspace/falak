@@ -7,7 +7,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -121,8 +120,8 @@ type Authenticator struct {
 	// fallback keeps older call sites and tests working unchanged.
 	Authorizer authorization.Authorizer
 	Evaluator  *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
-	// FallbackOrg keeps tokens without an org claim working while production
-	// Orbit Auth does not issue one. The zero value is Fryto's organization.
+	// FallbackOrg maps a token without an org claim to this organization. The
+	// zero value means no fallback: a missing org claim is a 403 org_required.
 	FallbackOrg uuid.UUID
 	// RequireOrgClaim disables the fallback and makes a missing org claim a
 	// 403 org_required. Set it from TENANCY_FALLBACK=off.
@@ -133,14 +132,10 @@ type Authenticator struct {
 }
 
 func (a Authenticator) tenancyOptions() []tenancy.Option {
-	if a.RequireOrgClaim {
+	if a.RequireOrgClaim || a.FallbackOrg == uuid.Nil {
 		return nil
 	}
-	fallback := a.FallbackOrg
-	if fallback == uuid.Nil {
-		fallback = config.DefaultOrganizationID
-	}
-	return []tenancy.Option{tenancy.WithFallbackOrg(fallback)}
+	return []tenancy.Option{tenancy.WithFallbackOrg(a.FallbackOrg)}
 }
 
 func (a Authenticator) Middleware(permission authorization.Permission) fiber.Handler {

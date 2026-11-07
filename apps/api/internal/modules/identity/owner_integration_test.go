@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -21,7 +20,7 @@ import (
 // write succeeds when another owner exists.
 func TestLastOwnerGuard(t *testing.T) {
 	h := newIAMHarness(t)
-	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 
 	denied := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
 		Subject: "iam-target", Role: string(RoleOwner),
@@ -85,7 +84,7 @@ func TestLastOwnerGuard(t *testing.T) {
 // an Orbit membership removal or suspension.
 func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	h := newIAMHarness(t)
-	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
 		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
 	}); err != nil {
@@ -96,7 +95,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RemoveSubjectAssignmentsTx(ctx, tx, config.DefaultOrganizationID, "iam-admin"); !errors.Is(err, ErrLastOwner) {
+	if _, err := RemoveSubjectAssignmentsTx(ctx, tx, testutil.OrgID, "iam-admin"); !errors.Is(err, ErrLastOwner) {
 		t.Fatalf("remove the only owner = %v, want ErrLastOwner", err)
 	}
 	_ = tx.Rollback()
@@ -111,7 +110,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	removed, err := RemoveSubjectAssignmentsTx(ctx, tx, config.DefaultOrganizationID, "iam-admin")
+	removed, err := RemoveSubjectAssignmentsTx(ctx, tx, testutil.OrgID, "iam-admin")
 	if err != nil {
 		t.Fatalf("remove one of two owners: %v", err)
 	}

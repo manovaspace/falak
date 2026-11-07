@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/app"
@@ -38,10 +40,11 @@ func newInventorySplitModeServer(t *testing.T) *modeServer {
 		InventoryStore: inventory.NewPostgresStore(fixture.db, httpIdentity),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		Authenticator: identity.Authenticator{
-			Verifier:   fixture.verifier,
-			Repository: identity.Repository{Roles: httpIdentity},
-			Authorizer: httpIdentity,
-			Evaluator:  fixture.evaluator,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    fixture.verifier,
+			Repository:  identity.Repository{Roles: httpIdentity},
+			Authorizer:  httpIdentity,
+			Evaluator:   fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),
 	})

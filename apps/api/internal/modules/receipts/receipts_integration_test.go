@@ -21,7 +21,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -75,7 +74,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES('receipt-manager','admin','test',$1)`, config.DefaultOrganizationID); err != nil {
+	if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES('receipt-manager','admin','test',$1)`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +96,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := identity.Authenticator{Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}
+	authenticator := identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := fiber.New()
 	api := app.Group("/api/v1")
@@ -316,17 +315,17 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 	if _, err := server.db.Exec(`UPDATE receipts SET due_on='2020-01-01' WHERE id=$1`, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id,display_name) VALUES('payer',$1,'Pardis Payer')`, config.DefaultOrganizationID); err != nil {
+	if _, err := server.db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id,display_name) VALUES('payer',$1,'Pardis Payer')`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	const insert = `INSERT INTO receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','payer',$7,$8,$9,$10)`
 	paidAt := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	// A voided payment must never count towards the paid aggregate.
 	voidedAt := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -406,7 +405,7 @@ func TestReceiptDerivedAmountsAndCSV(t *testing.T) {
 	}
 
 	// A second, earlier payment proves oldest-first ordering and the recorded-by join.
-	if _, err := server.db.Exec(insert, uuid.New(), config.DefaultOrganizationID, first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	getResponse := server.request(t, http.MethodGet, "/api/v1/receipts/"+first.ID, "", "")

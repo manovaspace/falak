@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 )
@@ -18,7 +17,7 @@ func TestMigrationSeedsBothModulesForTheDefaultOrganization(t *testing.T) {
 	_ = db
 	ctx := context.Background()
 	for _, module := range entitlements.ModuleNames() {
-		enabled, err := store.Enabled(ctx, config.DefaultOrganizationID, module)
+		enabled, err := store.Enabled(ctx, testutil.OrgID, module)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -31,7 +30,7 @@ func TestMigrationSeedsBothModulesForTheDefaultOrganization(t *testing.T) {
 func TestEnableAndDisableAreIdempotent(t *testing.T) {
 	_, store := openEntitlementStore(t)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
@@ -65,7 +64,7 @@ func TestEnableAndDisableAreIdempotent(t *testing.T) {
 func TestExpiredValidUntilIsDisabled(t *testing.T) {
 	db, store := openEntitlementStore(t)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	expired := time.Now().Add(-time.Hour)
 	if _, err := db.ExecContext(ctx, `UPDATE entitlements.org_modules SET valid_until=$1 WHERE org_id=$2 AND module='inventory'`, expired, orgID); err != nil {

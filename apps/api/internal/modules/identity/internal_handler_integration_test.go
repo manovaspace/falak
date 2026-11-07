@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -22,7 +21,7 @@ func TestInternalIdentityReadsThroughOrganizationScopedStore(t *testing.T) {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	store := NewPostgresAccessStore(db)
-	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if err := store.TouchSubject(ctx, "internal-user"); err != nil {
 		t.Fatalf("touch subject: %v", err)
 	}
@@ -31,7 +30,7 @@ func TestInternalIdentityReadsThroughOrganizationScopedStore(t *testing.T) {
 	}
 
 	app := newInternalTestApp(store, internalTestToken)
-	org := config.DefaultOrganizationID.String()
+	org := testutil.OrgID.String()
 
 	roles := internalRequestWithOrg(t, app, http.MethodGet, "/internal/identity/v1/roles?subject=internal-user", internalTestToken, org, "")
 	if roles.StatusCode != http.StatusOK {

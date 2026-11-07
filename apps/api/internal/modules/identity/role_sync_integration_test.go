@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -28,7 +27,7 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 		org     uuid.UUID
 		role    string
 	}{
-		{"sync-a", config.DefaultOrganizationID, "admin"},
+		{"sync-a", testutil.OrgID, "admin"},
 		{"sync-b", identityOtherOrg, "staff"},
 	} {
 		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, grant.org); err != nil {
@@ -36,14 +35,14 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 		}
 	}
 
-	if err := SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
 		t.Fatalf("seed system roles: %v", err)
 	}
-	assertSystemRoles(t, db, config.DefaultOrganizationID)
+	assertSystemRoles(t, db, testutil.OrgID)
 	assertSystemRoles(t, db, identityOtherOrg)
 
 	before := roleRowCounts(t, db)
-	if err := SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
 		t.Fatalf("repeat seed system roles: %v", err)
 	}
 	after := roleRowCounts(t, db)
@@ -59,11 +58,11 @@ func TestReplaceAssignmentWritesRoleAssignments(t *testing.T) {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	if err := SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
 		t.Fatalf("seed system roles: %v", err)
 	}
 
-	ctx := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	store := NewPostgresAccessStore(db)
 	if err := store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
 		Subject:         "dual-write",
@@ -74,7 +73,7 @@ func TestReplaceAssignmentWritesRoleAssignments(t *testing.T) {
 		t.Fatalf("replace assignment: %v", err)
 	}
 
-	rows, err := db.Query(`SELECT role_key, scope_type, scope_id FROM identity.role_assignments WHERE org_id=$1 AND subject=$2 ORDER BY role_key`, config.DefaultOrganizationID, "dual-write")
+	rows, err := db.Query(`SELECT role_key, scope_type, scope_id FROM identity.role_assignments WHERE org_id=$1 AND subject=$2 ORDER BY role_key`, testutil.OrgID, "dual-write")
 	if err != nil {
 		t.Fatal(err)
 	}
