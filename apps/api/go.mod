@@ -10,7 +10,7 @@ require (
 	github.com/gofiber/fiber/v3 v3.6.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.12.0
-	github.com/manovaspace/orbit-auth v0.5.0
+	github.com/manovaspace/orbit-auth v0.5.1
 	github.com/manovaspace/orbit-message-bus v0.1.0
 	github.com/manovaspace/orbit-observability v0.2.0
 	github.com/pressly/goose/v3 v3.29.0
