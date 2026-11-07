@@ -13,7 +13,6 @@ import {
   toLatinNumerals,
   toPersianNumerals,
 } from "../lib/numerals";
-import ClocheMascot from "./ClocheMascot";
 import Icon, { type IconName } from "./Icon";
 
 export function IconButton({
@@ -270,7 +269,7 @@ export function PageTitle({
   );
 }
 
-// The kit Badge only has solid variants; Fryto status pills use soft success/warning tones.
+// The kit Badge only has solid variants; status pills use soft success/warning tones.
 export function ToneBadge({
   children,
   tone = "neutral",
@@ -281,8 +280,8 @@ export function ToneBadge({
   return <span className={`badge badge--${tone}`}>{children}</span>;
 }
 
-// The kit EmptyState has no cloche mascot; this keeps the Fryto empty state.
-export function ClocheEmptyState({
+// The kit EmptyState has no art slot; this keeps the title, description and action only.
+export function EmptyPanel({
   title,
   description,
   action,
@@ -293,7 +292,6 @@ export function ClocheEmptyState({
 }) {
   return (
     <div className="empty-state">
-      <ClocheMascot />
       <p>{title}</p>
       {description && <small>{description}</small>}
       {action}

@@ -80,12 +80,12 @@ export const login = <ThrowOnError extends boolean = false>(options: Options<Log
 export const refreshSession = <ThrowOnError extends boolean = false>(options?: Options<RefreshSessionData, ThrowOnError>): RequestResult<RefreshSessionResponses, RefreshSessionErrors, ThrowOnError> => (options?.client ?? client).post<RefreshSessionResponses, RefreshSessionErrors, ThrowOnError>({ url: '/api/v1/auth/refresh', ...options });
 
 /**
- * Clear the Fryto refresh-token cookie
+ * Clear the Falak refresh-token cookie
  */
 export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/v1/auth/logout', ...options });
 
 /**
- * Return the authenticated Orbit subject and current Fryto grants
+ * Return the authenticated Orbit subject and current Falak grants
  */
 export const getSession = <ThrowOnError extends boolean = false>(options?: Options<GetSessionData, ThrowOnError>): RequestResult<GetSessionResponses, GetSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetSessionResponses, GetSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -109,7 +109,7 @@ export const updateProfile = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * List the organizations the signed-in Orbit account belongs to
  *
- * Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Fryto role, so an account can list organizations before selecting one.
+ * Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Falak role, so an account can list organizations before selecting one.
  */
 export const authOrgList = <ThrowOnError extends boolean = false>(options?: Options<AuthOrgListData, ThrowOnError>): RequestResult<AuthOrgListResponses, AuthOrgListErrors, ThrowOnError> => (options?.client ?? client).get<AuthOrgListResponses, AuthOrgListErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -120,7 +120,7 @@ export const authOrgList = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Switch the active organization for the current session
  *
- * Reads the refresh token from the HttpOnly fryto_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.
+ * Reads the refresh token from the HttpOnly falak_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.
  */
 export const authSessionOrg = <ThrowOnError extends boolean = false>(options: Options<AuthSessionOrgData, ThrowOnError>): RequestResult<AuthSessionOrgResponses, AuthSessionOrgErrors, ThrowOnError> => (options.client ?? client).post<AuthSessionOrgResponses, AuthSessionOrgErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -700,7 +700,7 @@ export const uploadBrandingIcon = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List known Fryto accounts, including signed-in accounts awaiting a role
+ * List known Falak accounts, including signed-in accounts awaiting a role
  */
 export const listRoleAssignments = <ThrowOnError extends boolean = false>(options?: Options<ListRoleAssignmentsData, ThrowOnError>): RequestResult<ListRoleAssignmentsResponses, ListRoleAssignmentsErrors, ThrowOnError> => (options?.client ?? client).get<ListRoleAssignmentsResponses, ListRoleAssignmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

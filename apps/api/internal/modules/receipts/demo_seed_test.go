@@ -43,7 +43,7 @@ func TestSeedDemoReceiptsIsIdempotent(t *testing.T) {
 		t.Fatalf("seed subjects = %d, want 1", got)
 	}
 	var subjectName string
-	if err := db.QueryRowContext(ctx, `SELECT display_name FROM fryto_access_subjects WHERE subject_id=$1`, demoSeedSubject).Scan(&subjectName); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT display_name FROM access_subjects WHERE subject_id=$1`, demoSeedSubject).Scan(&subjectName); err != nil {
 		t.Fatalf("read seed subject: %v", err)
 	}
 	if subjectName != demoSeedSubjectName {
@@ -127,7 +127,7 @@ func demoSeedSnapshot(ctx context.Context, t *testing.T, db *sql.DB) demoSeedRow
 	return demoSeedRows{
 		receipts: demoSeedColumn(ctx, t, db, `SELECT id::text FROM receipts ORDER BY id`),
 		payments: demoSeedColumn(ctx, t, db, `SELECT id::text FROM receipt_payments ORDER BY id`),
-		subjects: demoSeedColumn(ctx, t, db, `SELECT subject_id FROM fryto_access_subjects WHERE subject_id=$1 ORDER BY subject_id`, demoSeedSubject),
+		subjects: demoSeedColumn(ctx, t, db, `SELECT subject_id FROM access_subjects WHERE subject_id=$1 ORDER BY subject_id`, demoSeedSubject),
 	}
 }
 

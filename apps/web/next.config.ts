@@ -49,10 +49,8 @@ const nextConfig: NextConfig = {
   ],
   // LAN phones/tablets hit via host IP (not localhost); wildcards avoid per-network edits
   allowedDevOrigins: [
-    "ops.fryto.localhost",
     "*.fryto.localhost",
     "*.localhost",
-    "fryto-ops.demo.manova.space",
     "fryto.falak.demo.manova.space",
     "*.falak.demo.manova.space",
     "*.falak.manova.space",

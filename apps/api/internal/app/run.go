@@ -69,7 +69,7 @@ func Run(mode Mode) error {
 		return errors.New("IDENTITY_INTERNAL_TOKEN is required by the identity service")
 	}
 	version := versioning.GetCurrentIdentity()
-	telemetryConfig := orbit.ConfigFromEnv("fryto-ops-api", version.Version)
+	telemetryConfig := orbit.ConfigFromEnv("falak-api", version.Version)
 	if err := orbit.Configure(telemetryConfig); err != nil {
 		// Optional exporter/Sentry configuration must not prevent serving traffic.
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

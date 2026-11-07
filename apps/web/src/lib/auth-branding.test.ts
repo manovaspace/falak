@@ -11,7 +11,7 @@ describe("session branding", () => {
 
   it("normalises stored colours and keeps the image URLs", () => {
     const branding = parseSessionBranding({
-      display_name: "  Fryto Ops  ",
+      display_name: "  Fryto Stock  ",
       primary: "#B82132",
       accent: "#8D1523",
       primary_foreground: "#FFF",
@@ -19,7 +19,7 @@ describe("session branding", () => {
       icon_url: null,
     });
     assert.deepEqual(branding, {
-      display_name: "Fryto Ops",
+      display_name: "Fryto Stock",
       primary: "#b82132",
       accent: "#8d1523",
       primary_foreground: null,

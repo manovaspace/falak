@@ -10,7 +10,7 @@ import (
 )
 
 // listOrgs proxies Orbit Auth's organization list with the caller's raw bearer
-// token. The Fryto API has already verified that token; the gateway owns the
+// token. The Falak API has already verified that token; the gateway owns the
 // membership filter. The response body is forwarded unchanged.
 func (h AuthHandler) listOrgs(c fiber.Ctx) error {
 	response, err := h.requestWith(c, http.MethodGet, "/api/v1/orgs", nil, true)

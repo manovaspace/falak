@@ -1,10 +1,9 @@
 import { Button } from "@manovaspace/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
-import BrandMark from "../components/BrandMark";
 
 export const metadata: Metadata = {
-  title: "صفحه پیدا نشد · فرایتو",
+  title: "صفحه پیدا نشد · فلک",
 };
 
 /**
@@ -16,12 +15,9 @@ export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 py-16">
       <div className="flex w-full max-w-xl flex-col items-center gap-8 text-center sm:gap-10">
-        <div className="flex items-center gap-2">
-          <BrandMark className="size-9" />
-          <span className="text-sm font-bold tracking-tight text-foreground">
-            فرایتو
-          </span>
-        </div>
+        <span className="text-sm font-bold tracking-tight text-foreground">
+          فلک
+        </span>
 
         <div className="flex flex-col items-center gap-4 sm:gap-5">
           <p

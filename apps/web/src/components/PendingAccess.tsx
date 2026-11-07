@@ -14,7 +14,7 @@ export interface PendingAccessProps {
   onLogout: () => void;
 }
 
-/** Shown to an Orbit account that signed in but has no Fryto role yet. */
+/** Shown to an Orbit account that signed in but has no Falak role yet. */
 export function PendingAccess({ onLogout }: PendingAccessProps) {
   const { t } = useI18n();
   return (

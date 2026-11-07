@@ -23,12 +23,12 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		{"copy-supervisor", "supervisor"},
 		{"copy-admin", "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatalf("insert legacy assignment: %v", err)
 		}
 	}
 	// The contract step no longer allows a legacy row without an organization.
-	if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by) VALUES('copy-unowned','staff','test')`); err == nil {
+	if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by) VALUES('copy-unowned','staff','test')`); err == nil {
 		t.Fatal("inserted a legacy assignment without an organization after the contract step")
 	}
 

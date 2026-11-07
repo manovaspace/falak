@@ -9,7 +9,7 @@ import (
 )
 
 // AccessStore owns the role assignments and access subjects: the tables
-// `fryto_user_roles` and `fryto_access_subjects` belong to this module. SQL and
+// `user_roles` and `access_subjects` belong to this module. SQL and
 // transaction boundaries live in the Postgres implementation.
 type AccessStore interface {
 	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
@@ -54,7 +54,7 @@ type AssignmentEntry struct {
 }
 
 // CreateRoleAssignmentInput adds one role grant to a subject. Legacy asks the
-// store to keep identity.fryto_user_roles in sync for system roles so the
+// store to keep identity.user_roles in sync for system roles so the
 // previous binary keeps working.
 type CreateRoleAssignmentInput struct {
 	Subject      string
@@ -93,10 +93,10 @@ var (
 	// Developer account.
 	ErrAssignmentTargetIsAdmin = errors.New("cannot modify admin or developer role assignment")
 	// ErrLastAdmin refuses a change that would leave no admin or developer.
-	ErrLastAdmin = errors.New("at least one Fryto admin must remain assigned")
+	ErrLastAdmin = errors.New("at least one Falak admin must remain assigned")
 	// ErrLastOwner refuses removing, suspending or demoting the only
 	// organization-wide owner.
-	ErrLastOwner = errors.New("at least one Fryto owner must remain assigned")
+	ErrLastOwner = errors.New("at least one Falak owner must remain assigned")
 	// ErrRoleNotFound is returned when a role key is not visible in the
 	// caller's organization.
 	ErrRoleNotFound = errors.New("role not found")

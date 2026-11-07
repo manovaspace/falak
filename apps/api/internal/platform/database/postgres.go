@@ -16,7 +16,7 @@ func Open(ctx context.Context, url string) (*sql.DB, error) {
 
 // OpenWithRuntimeParams opens the pool with PostgreSQL runtime parameters set
 // on every connection. A migration-time setting such as
-// fryto.default_org_id must travel in the connection string, because a
+// falak.default_org_id must travel in the connection string, because a
 // session-level SET is lost when goose discards a connection that carried an
 // explicit BEGIN/COMMIT from a NO TRANSACTION migration.
 //

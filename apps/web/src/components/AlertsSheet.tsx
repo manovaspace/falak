@@ -4,7 +4,7 @@ import { useI18n } from "../lib/i18n";
 import { type InventoryFilter, type Store, stockAlerts } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
 import ResponsiveSheet from "./Sheet";
-import { ClocheEmptyState } from "./ui";
+import { EmptyPanel } from "./ui";
 
 const alertGroups: {
   filter: Exclude<InventoryFilter, "all">;
@@ -77,7 +77,7 @@ export default function AlertsSheet({
           })}
         </div>
       ) : (
-        <ClocheEmptyState title={t("noAlerts")} />
+        <EmptyPanel title={t("noAlerts")} />
       )}
     </ResponsiveSheet>
   );

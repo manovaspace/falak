@@ -12,14 +12,14 @@ each other's tables.
 | `platform/database` | PostgreSQL pool and connection lifecycle | Schema changes or domain queries |
 | `platform/storage` | Private S3-compatible object storage port/adapter | Receipt rules or public object URLs |
 | `platform/migrations` | One ordered Goose stream and startup schema check | Demo data or server startup migration execution |
-| `modules/identity` | Verified Orbit subject, Fryto role assignments, permission map and checks; the in-process client port other modules call | User authentication or Orbit user records |
+| `modules/identity` | Verified Orbit subject, Falak role assignments, permission map and checks; the in-process client port other modules call | User authentication or Orbit user records |
 | `modules/inventory` | Existing inventory query and movement behavior; operator names through the identity client port | Receipt tables or roles |
 | `modules/receipts` | Receipt metadata, categories, files, and CSV export in schema `receipts`; display names through the identity client port | Inventory records, identity tables, or authentication tokens |
 | `modules/branding` | Tenant display name, palette, logo and icon in schema `branding`; images in private object storage | Module entitlements, inventory records, or authentication tokens |
 
 ## Local lifecycle
 
-1. Provision a dedicated `fryto_ops` database/user on the shared development PostgreSQL cluster. Never reuse a client's production database.
+1. Provision a dedicated `falak` database/user on the shared development PostgreSQL cluster. Never reuse a client's production database.
 2. In the Orbit Auth checkout, create a local RSA key pair and name the public
    PEM after its key ID:
 
@@ -33,7 +33,7 @@ each other's tables.
 
    Configure Orbit Auth with `JWT_PRIVATE_KEY_FILE`,
    `JWT_ACTIVE_KEY_ID=orbit-dev-1`, and `JWT_PUBLIC_KEYS_DIR`. Mount the
-   public-key directory into both Orbit Auth and the gateway; Fryto reads the gateway's
+   public-key directory into both Orbit Auth and the gateway; Falak reads the gateway's
    `ORBIT_JWKS_URL`. Keep the private PEM in Orbit Auth's ignored `secrets/`
    directory; it is never copied to verifiers.
 3. From `apps/api`, apply schema with
@@ -41,7 +41,7 @@ each other's tables.
    (the Fryto organization id used by the 00019 backfill).
 4. Optionally add inventory sample records with `go run ./cmd/seed`. See
    [dev-data.md](dev-data.md) for what the seed adds and what it leaves out.
-5. Bootstrap the first Fryto administrator after the Orbit account exists:
+5. Bootstrap the first administrator after the Orbit account exists:
    `DEFAULT_ORG_ID=<organization-id> go run ./cmd/assign-role -subject <orbit-subject> -role admin`.
    `cmd/assign-role`, `cmd/seed` and `cmd/item-logos` require `DEFAULT_ORG_ID`;
    no organization is assumed.
@@ -80,9 +80,9 @@ Schema adoption, the environment contract and the named
 ## Authorization contract
 
 Orbit Auth verifies credentials and signs RS256 access tokens with a `kid`.
-The gateway publishes public keys at `/.well-known/jwks.json`; Fryto fetches
+The gateway publishes public keys at `/.well-known/jwks.json`; Falak fetches
 and caches that set using the shared Orbit verifier. Only Orbit Auth holds the
-signing private key. Fryto resolves current product roles from its database
+signing private key. Falak resolves current product roles from its database
 and calls the shared
 `github.com/manovaspace/orbit-auth/authorization` evaluator. Roles are
 `developer`, `admin`, `supervisor`, and `staff`; the role list and grants are in
@@ -94,7 +94,7 @@ operator fields, and browser role state have no authorization authority.
 The Go module pins `github.com/manovaspace/orbit-auth` at `v0.1.1` and
 Orbit Observability at its immutable Go proxy pseudo-version. Orbit Auth's
 released module metadata pins its Notifications and Observability dependencies;
-Fryto does not use local source replacements. The API can build from the
+Falak does not use local source replacements. The API can build from the
 `apps/api` directory without a Manova workspace checkout.
 
 ## Receipts contract

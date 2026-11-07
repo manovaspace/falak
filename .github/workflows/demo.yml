@@ -25,7 +25,7 @@ permissions:
 jobs:
   deploy:
     # One demo job per repository; forks never receive the deploy secrets.
-    if: github.repository == 'manovaspace/falak' || github.repository == 'manovaspace/fryto-ops'
+    if: github.repository == 'manovaspace/falak'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -76,4 +76,4 @@ jobs:
               -o UserKnownHostsFile="$known_hosts" \
               -o IdentitiesOnly=yes \
               -o BatchMode=yes \
-              deploy@"$DEMO_SSH_HOST" "fryto-ops demo $GITHUB_SHA"
+              deploy@"$DEMO_SSH_HOST" "falak demo $GITHUB_SHA"

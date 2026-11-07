@@ -5,9 +5,9 @@ import {
   isSafeCachedBrandingCss,
 } from "./palette";
 
-export const BRANDING_STYLE_ID = "fryto-tenant-branding";
-export const BRANDING_CACHE_PREFIX = "fryto-branding:";
-export const BRANDING_LAST_KEY = "fryto-branding:last";
+export const BRANDING_STYLE_ID = "falak-tenant-branding";
+export const BRANDING_CACHE_PREFIX = "falak-branding:";
+export const BRANDING_LAST_KEY = "falak-branding:last";
 
 export type CachedBranding = {
   display_name: string | null;

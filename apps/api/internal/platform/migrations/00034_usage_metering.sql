@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS metering.processed_events (
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format('GRANT USAGE ON SCHEMA metering TO %I', app_role);
@@ -54,7 +54,7 @@ SET statement_timeout = '60s';
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA metering REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM %I', app_role);

@@ -58,11 +58,10 @@ export class PeopleSync {
   ) {}
 
   /**
-   * Load the records. When the API holds none, start from `legacy` (records an
-   * older build saved in this browser) or the standard KPI categories, and save
-   * that so the organization has a document from here on.
+   * Load the records. When the API holds none, start from the standard KPI
+   * categories and save that so the organization has a document from here on.
    */
-  async load(legacy: PeopleState | null = null): Promise<PeopleState> {
+  async load(): Promise<PeopleState> {
     const stored = await this.api.getPeopleDocument();
     if (stored.state !== null) {
       if (!isPeopleState(stored.state)) {
@@ -71,7 +70,7 @@ export class PeopleSync {
       this.version = stored.version;
       return stored.state;
     }
-    const initial = legacy ?? createInitialPeopleState();
+    const initial = createInitialPeopleState();
     try {
       const saved = await this.api.putPeopleDocument({
         version: 0,

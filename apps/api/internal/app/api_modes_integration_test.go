@@ -214,7 +214,7 @@ func TestAPIContractRunsInAllAndSplitModes(t *testing.T) {
 			})
 
 			t.Run("assigns a role and enforces permissions", func(t *testing.T) {
-				// A verified Orbit account with no Fryto role is refused by the
+				// A verified Orbit account with no Falak role is refused by the
 				// modules, not by authentication.
 				denied := mode.inventory.requestAs(t, mode.noRole, http.MethodGet, "/api/v1/items?page_size=1", "", "")
 				_ = denied.Body.Close()

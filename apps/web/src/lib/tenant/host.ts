@@ -1,7 +1,7 @@
 /**
  * Tenant hosts: <slug>.falak.<env>. The slug is the one DNS label in front of a
- * known suffix. A host that is not one of these (the apex, the legacy
- * fryto-ops host, localhost itself) belongs to no tenant.
+ * known suffix. A host that is not one of these (the apex, a retired host,
+ * localhost itself) belongs to no tenant.
  *
  * The host only selects and brands. It never authorizes: every authenticated
  * request is still scoped by the access token's org claim.

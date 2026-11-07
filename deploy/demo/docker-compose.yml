@@ -1,21 +1,21 @@
-# Fryto Ops demo runtime (ADR-044 D3/D4).
+# Falak demo runtime (ADR-044 D3/D4).
 #
-# Rendered copy: /srv/demo/fryto-ops/docker-compose.yml on the shared VPS.
+# Rendered copy: /srv/demo/falak/docker-compose.yml on the shared VPS.
 # Derived from orbit-infra templates/demo/docker-compose.template.yml; keep
 # every hardening line when editing.
 #
 # The host never builds. GitHub builds the API binaries, the deploy gate unpacks
-# the tarball into /srv/demo/fryto-ops/releases/<sha> and swaps the `current`
+# the tarball into /srv/demo/falak/releases/<sha> and swaps the `current`
 # symlink. Only `current` is mounted, read-only.
 #
 # Host layout:
-#   /srv/demo/fryto-ops/docker-compose.yml  this file
-#   /srv/demo/fryto-ops/env/demo.env        API env, chmod 600, outside the mount
-#   /srv/demo/fryto-ops/current -> releases/<sha>
-#   /srv/demo/fryto-ops/current/api/{fryto-api,migrate,fryto-identity,fryto-receipts,fryto-inventory}
+#   /srv/demo/falak/docker-compose.yml  this file
+#   /srv/demo/falak/env/demo.env        API env, chmod 600, outside the mount
+#   /srv/demo/falak/current -> releases/<sha>
+#   /srv/demo/falak/current/api/{falak-api,falak-migrate,falak-identity,falak-receipts,falak-inventory}
 #
 # Deploy: merge `main` into `demo`; .github/workflows/demo.yml streams
-# `fryto-ops demo <sha>` to the gate. Rollback: `fryto-ops rollback demo`.
+# `falak demo <sha>` to the gate. Rollback: `falak rollback demo`.
 #
 # Network and ports:
 #   Shared Caddy is itself a container. It reaches the host as
@@ -40,7 +40,7 @@
 # HTTPS, mount the host bundle read-only at
 # /etc/ssl/certs/ca-certificates.crt.
 
-name: fryto-ops-demo
+name: falak-demo
 
 x-demo-common: &demo-common
   read_only: true
@@ -61,10 +61,11 @@ services:
   migrate:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/migrate", "up"]
+    command: ["/app/api/falak-migrate", "up"]
     restart: "no"
     environment:
-      # Migration 00019 backfills existing rows with Fryto's organization id.
+      APP_DB_ROLE: "falak"
+      # Migration 00019 backfills existing rows with tenant #1 (Fryto)'s organization id.
       # Non-secret; the same id is documented in apps/api/docs/migrations.md.
       DEFAULT_ORG_ID: "461c9ad2-afef-4f6c-810c-0a828a51c23f"
     mem_limit: 128m
@@ -72,7 +73,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - /srv/demo/fryto-ops/current/api:/app/api:ro
+      - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
     # Overrides the anchor's `networks`; Postgres is only on manova-db.
@@ -83,7 +84,7 @@ services:
   api:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/fryto-api"]
+    command: ["/app/api/falak-api"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -110,7 +111,7 @@ services:
       # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
       - "172.18.0.1:16000:16000"
     volumes:
-      - /srv/demo/fryto-ops/current/api:/app/api:ro
+      - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     # Overrides the anchor's `networks`. Postgres is only on manova-db;
@@ -139,7 +140,7 @@ services:
   identity:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/fryto-identity"]
+    command: ["/app/api/falak-identity"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -152,7 +153,7 @@ services:
     ports:
       - "172.18.0.1:16002:16000"
     volumes:
-      - /srv/demo/fryto-ops/current/api:/app/api:ro
+      - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
     networks:
@@ -168,7 +169,7 @@ services:
   receipts:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/fryto-receipts"]
+    command: ["/app/api/falak-receipts"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -185,7 +186,7 @@ services:
     ports:
       - "172.18.0.1:16004:16000"
     volumes:
-      - /srv/demo/fryto-ops/current/api:/app/api:ro
+      - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     networks:
@@ -202,7 +203,7 @@ services:
   inventory:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/fryto-inventory"]
+    command: ["/app/api/falak-inventory"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -219,7 +220,7 @@ services:
     ports:
       - "172.18.0.1:16003:16000"
     volumes:
-      - /srv/demo/fryto-ops/current/api:/app/api:ro
+      - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     networks:
@@ -235,7 +236,7 @@ services:
 
 networks:
   demo:
-    name: demo-fryto-ops
+    name: demo-falak
     driver: bridge
   # Created by orbit-infra; `manova-postgres` is attached to it and its host
   # port is loopback-only. Compose refuses to start if the network is missing,

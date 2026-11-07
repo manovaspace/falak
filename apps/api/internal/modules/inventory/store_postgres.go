@@ -73,12 +73,12 @@ const approachingStockPredicate = `current_stock > min_threshold AND warn_thresh
 // which beats a fuzzy trigram hit. Non-item (category) matches fall to the last
 // rank. The search predicate keeps the same term in $2.
 const itemSearchRank = `CASE
-  WHEN fryto_norm(i.name_fa) LIKE fryto_norm($2) || '%'
-    OR fryto_norm(i.name_en) LIKE fryto_norm($2) || '%'
-    OR fryto_norm(i.sku) LIKE fryto_norm($2) || '%' THEN 0
-  WHEN fryto_norm(i.name_fa) LIKE '%' || fryto_norm($2) || '%'
-    OR fryto_norm(i.name_en) LIKE '%' || fryto_norm($2) || '%'
-    OR fryto_norm(i.sku) LIKE '%' || fryto_norm($2) || '%' THEN 1
+  WHEN search_norm(i.name_fa) LIKE search_norm($2) || '%'
+    OR search_norm(i.name_en) LIKE search_norm($2) || '%'
+    OR search_norm(i.sku) LIKE search_norm($2) || '%' THEN 0
+  WHEN search_norm(i.name_fa) LIKE '%' || search_norm($2) || '%'
+    OR search_norm(i.name_en) LIKE '%' || search_norm($2) || '%'
+    OR search_norm(i.sku) LIKE '%' || search_norm($2) || '%' THEN 1
   ELSE 2
 END`
 
@@ -155,9 +155,9 @@ const locationStockedItems = ` LEFT JOIN (
 const locationListSource = ` FROM inventory.locations l` + locationStockedItems + `
 	WHERE l.org_id=$1 AND ($2::boolean IS NULL OR l.is_active=$2)
 	  AND ($3::text = '' OR
-	    fryto_norm(l.name_fa) LIKE '%' || fryto_norm($3) || '%' OR
-	    fryto_norm(l.name_en) LIKE '%' || fryto_norm($3) || '%' OR
-	    fryto_norm(l.code) LIKE '%' || fryto_norm($3) || '%')`
+	    search_norm(l.name_fa) LIKE '%' || search_norm($3) || '%' OR
+	    search_norm(l.name_en) LIKE '%' || search_norm($3) || '%' OR
+	    search_norm(l.code) LIKE '%' || search_norm($3) || '%')`
 
 const locationListSelection = `
 	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
@@ -169,9 +169,9 @@ const locationListSelection = `
 func locationOrder(filter LocationFilters) string {
 	switch filter.Sort {
 	case "name_asc":
-		return ` ORDER BY fryto_norm(l.name_fa), l.id`
+		return ` ORDER BY search_norm(l.name_fa), l.id`
 	case "name_desc":
-		return ` ORDER BY fryto_norm(l.name_fa) DESC, l.id DESC`
+		return ` ORDER BY search_norm(l.name_fa) DESC, l.id DESC`
 	case "items_desc":
 		return ` ORDER BY COALESCE(li.item_count, 0) DESC, l.id DESC`
 	case "items_asc":
@@ -227,14 +227,14 @@ const itemStatusPredicate = ` AND ($5::text = '' OR $5 = 'all'
 // numbers count exactly the rows the list can show.
 const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id` + itemStockJoin + `
 	WHERE i.org_id=$1 AND c.org_id=$1 AND ($2::text = '' OR
-	  fryto_norm(i.sku) LIKE '%' || fryto_norm($2) || '%' OR
-	  fryto_norm(i.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
-	  fryto_norm(i.name_en) LIKE '%' || fryto_norm($2) || '%' OR
-	  fryto_norm(c.name_fa) LIKE '%' || fryto_norm($2) || '%' OR
-	  fryto_norm(c.name_en) LIKE '%' || fryto_norm($2) || '%' OR
-	  (fryto_norm(i.sku) % fryto_norm($2) AND similarity(fryto_norm(i.sku), fryto_norm($2)) > 0.3) OR
-	  (fryto_norm(i.name_fa) % fryto_norm($2) AND similarity(fryto_norm(i.name_fa), fryto_norm($2)) > 0.3) OR
-	  (fryto_norm(i.name_en) % fryto_norm($2) AND similarity(fryto_norm(i.name_en), fryto_norm($2)) > 0.3))
+	  search_norm(i.sku) LIKE '%' || search_norm($2) || '%' OR
+	  search_norm(i.name_fa) LIKE '%' || search_norm($2) || '%' OR
+	  search_norm(i.name_en) LIKE '%' || search_norm($2) || '%' OR
+	  search_norm(c.name_fa) LIKE '%' || search_norm($2) || '%' OR
+	  search_norm(c.name_en) LIKE '%' || search_norm($2) || '%' OR
+	  (search_norm(i.sku) % search_norm($2) AND similarity(search_norm(i.sku), search_norm($2)) > 0.3) OR
+	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
+	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
 	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)`
 
 const itemListSelection = `
@@ -248,9 +248,9 @@ const itemListSelection = `
 func itemOrder(filter ItemFilters) string {
 	switch filter.Sort {
 	case "name_asc":
-		return ` ORDER BY fryto_norm(i.name_fa), i.id`
+		return ` ORDER BY search_norm(i.name_fa), i.id`
 	case "name_desc":
-		return ` ORDER BY fryto_norm(i.name_fa) DESC, i.id DESC`
+		return ` ORDER BY search_norm(i.name_fa) DESC, i.id DESC`
 	case "stock_desc":
 		return ` ORDER BY ` + itemTotalStock + ` DESC, i.id DESC`
 	case "stock_asc":

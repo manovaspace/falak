@@ -8,7 +8,7 @@ import {
   sumCounts,
   totalOf,
 } from "../lib/period";
-import { ClocheEmptyState } from "./ui";
+import { EmptyPanel } from "./ui";
 
 export type ChartBucket = { label: string; counts: ActionCounts };
 
@@ -35,7 +35,7 @@ export default function ActivityChart({
         <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
       </div>
       {maxTotal === 0 ? (
-        <ClocheEmptyState title={t("noPeriodActivity")} />
+        <EmptyPanel title={t("noPeriodActivity")} />
       ) : (
         <>
           <p className="chart-hint">{t("chartHint")}</p>

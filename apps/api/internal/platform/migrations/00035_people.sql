@@ -36,7 +36,7 @@ ALTER TABLE entitlements.org_modules ADD CONSTRAINT org_modules_module_valid CHE
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format('GRANT USAGE ON SCHEMA people TO %I', app_role);
@@ -54,7 +54,7 @@ SET statement_timeout = '60s';
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA people REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM %I', app_role);

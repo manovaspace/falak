@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strip backgrounds, crop, and export hero/logo WebPs for Fryto Ops items."""
+"""Strip backgrounds, crop, and export hero/logo WebPs for Falak items."""
 
 from __future__ import annotations
 

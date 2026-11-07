@@ -71,25 +71,6 @@ func TestIdentitySchemaAdoptionAndRollback(t *testing.T) {
 	if err := goose.UpTo(db, ".", 20); err != nil {
 		t.Fatalf("apply organization columns: %v", err)
 	}
-	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)
-
-	// The store reads through the qualified names without a search_path.
-	store := identity.NewPostgresAccessStore(db)
-	roles, err := store.Roles(storeCtx, "schema-admin")
-	if err != nil {
-		t.Fatalf("store roles after Up: %v", err)
-	}
-	if len(roles) != 1 || string(roles[0]) != "admin" {
-		t.Fatalf("store roles after Up = %v", roles)
-	}
-	displayName, err := store.DisplayName(storeCtx, "schema-admin")
-	if err != nil || displayName != "Schema Admin" {
-		t.Fatalf("store display name after Up = %q, err = %v", displayName, err)
-	}
-	matches, err := store.SubjectsMatching(storeCtx, "%Schema%")
-	if err != nil || len(matches) != 1 || matches[0] != "schema-admin" {
-		t.Fatalf("store subjects after Up = %v, err = %v", matches, err)
-	}
 
 	// Re-running the Up section is a no-op.
 	up := migrationSection(t, "00017_identity_schema.sql", "Up")
@@ -101,6 +82,33 @@ func TestIdentitySchemaAdoptionAndRollback(t *testing.T) {
 	var count int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity.fryto_user_roles`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("second Up changed role rows: count=%d err=%v", count, err)
+	}
+
+	// The store reads the names from 00036 (identity.access_subjects and
+	// identity.user_roles), so apply the latest schema before reading.
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("apply latest schema: %v", err)
+	}
+	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)
+
+	// The store reads through the qualified names without a search_path.
+	store := identity.NewPostgresAccessStore(db)
+	roles, err := store.Roles(storeCtx, "schema-admin")
+	if err != nil {
+		t.Fatalf("store roles after Up: %v", err)
+	}
+	// 00031 backfills the owner role for the earliest admin, so the latest
+	// schema reports both roles, ordered by name.
+	if len(roles) != 2 || string(roles[0]) != "admin" || string(roles[1]) != "owner" {
+		t.Fatalf("store roles after Up = %v", roles)
+	}
+	displayName, err := store.DisplayName(storeCtx, "schema-admin")
+	if err != nil || displayName != "Schema Admin" {
+		t.Fatalf("store display name after Up = %q, err = %v", displayName, err)
+	}
+	matches, err := store.SubjectsMatching(storeCtx, "%Schema%")
+	if err != nil || len(matches) != 1 || matches[0] != "schema-admin" {
+		t.Fatalf("store subjects after Up = %v, err = %v", matches, err)
 	}
 
 	// Down restores the previous shape and keeps every row.
@@ -118,7 +126,8 @@ func TestIdentitySchemaAdoptionAndRollback(t *testing.T) {
 	if name != "Schema Admin" {
 		t.Fatalf("account name after Down = %q", name)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM public.fryto_user_roles WHERE subject_id='schema-admin'`).Scan(&count); err != nil || count != 1 {
+	// The owner row 00031 backfilled stays through its Down, so both rows remain.
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM public.fryto_user_roles WHERE subject_id='schema-admin'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("role rows after Down: count=%d err=%v", count, err)
 	}
 }

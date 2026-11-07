@@ -90,13 +90,13 @@ func newModeFixture(t *testing.T) *modeFixture {
 		{"mode-admin", "admin", "Mode Admin"},
 		{"mode-supervisor", "supervisor", "Mode Supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, grant.subject, grant.role); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, testutil.OrgID, grant.name); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, testutil.OrgID, grant.name); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -352,7 +352,7 @@ func TestReceiptsContractRunsInBothModes(t *testing.T) {
 				t.Fatalf("list page = %+v", page)
 			}
 
-			// Identity roles decide Fryto access in every wiring. An account
+			// Identity roles decide Falak access in every wiring. An account
 			// with no role is refused instead of reading receipts.
 			denied := server.requestAs(t, server.noRoleToken, http.MethodGet, "/api/v1/receipts", "", "")
 			if denied.StatusCode != fiber.StatusForbidden {

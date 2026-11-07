@@ -12,7 +12,7 @@ export type Locale = "fa" | "en";
 
 export const messages = {
   fa: {
-    appName: "فرایـتو",
+    appName: "فلک",
     appTagline: "انبار، ساده و دقیق",
     bootSlow: "اتصال بیشتر از معمول طول کشید.",
     cannotReachServer: "به سرور وصل نشدیم.",
@@ -22,7 +22,7 @@ export const messages = {
     loginStory: "ورود، انتقال و مصرف کالاها؛ همه در یک جریان روشن.",
     phone: "شماره موبایل",
     password: "رمز عبور",
-    login: "ورود به فرایـتو",
+    login: "ورود به فلک",
     fastLoginAs: "ورود سریع به عنوان:",
     loginAsDeveloper: "ورود به عنوان توسعه‌دهنده",
     loginAsSystemAdmin: "ورود به عنوان توسعه‌دهنده",
@@ -100,7 +100,7 @@ export const messages = {
     orgUnavailableTitle: "این بخش برای سازمان شما فعال نیست",
     orgUnavailableHint:
       "برای استفاده از این بخش، سازمان دیگری را انتخاب کنید یا با مدیر سیستم تماس بگیرید.",
-    orgNotProvisionedTitle: "این سازمان هنوز در فرایـتو فعال نشده است",
+    orgNotProvisionedTitle: "این سازمان هنوز در فلک فعال نشده است",
     orgNotProvisionedHint:
       "سازمان دیگری را انتخاب کنید یا از مدیر بخواهید این سازمان را فعال کند.",
     orgModuleInventory: "انبار",
@@ -164,7 +164,7 @@ export const messages = {
     loginUnavailable: "درِ ورود هنوز وا ونه. یه ذره صبر کنین.",
     pendingAccessTitle: "دسترسی شما در انتظار تأیید است",
     pendingAccessBody:
-      "وارد شدید، اما هنوز نقشی در فرایـتو به حساب شما داده نشده است. از مدیر بخواهید دسترسی را تعریف کند.",
+      "وارد شدید، اما هنوز نقشی در فلک به حساب شما داده نشده است. از مدیر بخواهید دسترسی را تعریف کند.",
     tenantNotMemberTitle: "شما عضو این سازمان نیستید",
     tenantNotMemberBody:
       "با این حساب وارد شدید، اما در سازمانی که این نشانی به آن تعلق دارد عضو نیستید. با حساب دیگری وارد شوید یا از مدیر سازمان بخواهید شما را دعوت کند.",
@@ -756,13 +756,13 @@ export const messages = {
     brandSettingsHint: "این تنظیمات فقط برای سازمان فعال اعمال می‌شود.",
     brandSettingsOpen: "تنظیمات برند",
     brandDisplayName: "نام نمایشی",
-    brandDisplayNamePlaceholder: "مثلاً فرایـتو",
+    brandDisplayNamePlaceholder: "مثلاً آشپزخانه نمونه",
     brandDisplayNameHint: "در سربرگ، تب مرورگر و فهرست سازمان‌ها دیده می‌شود.",
     brandPrimary: "رنگ اصلی",
     brandAccent: "رنگ تأکیدی",
     brandAccentHint: "اختیاری؛ برای برچسب‌ها و سطوح ملایم استفاده می‌شود.",
     brandHex: "کد رنگ",
-    brandInvalidColor: "کد رنگ باید دقیقاً شش‌رقمی و مثل #B82132 باشد.",
+    brandInvalidColor: "کد رنگ باید دقیقاً شش‌رقمی و مثل #2563eb باشد.",
     brandColorLowContrast:
       "این رنگ با متن سفید یا تیره به کنتراست ۴٫۵:۱ نمی‌رسد؛ یک رنگ روشن‌تر یا تیره‌تر انتخاب کنید.",
     brandAccentLowContrast:
@@ -797,7 +797,7 @@ export const messages = {
     brandLoadingFailed: "برند نیامد؛ یه دفه دیگه امتحان کنین.",
   },
   en: {
-    appName: "Fryto",
+    appName: "Falak",
     appTagline: "Inventory, made simple",
     bootSlow: "This is taking longer than usual.",
     cannotReachServer: "Cannot reach the server.",
@@ -807,7 +807,7 @@ export const messages = {
     loginStory: "Receive, move, and use stock in one clear flow.",
     phone: "Phone number",
     password: "Password",
-    login: "Sign in to Fryto",
+    login: "Sign in to Falak",
     fastLoginAs: "Fast Login as:",
     loginAsDeveloper: "Enter as Developer",
     loginAsSystemAdmin: "Enter as Developer",
@@ -885,7 +885,7 @@ export const messages = {
     orgUnavailableTitle: "This section is not enabled for your organization",
     orgUnavailableHint:
       "Switch to another organization or ask an administrator to enable it.",
-    orgNotProvisionedTitle: "This organization is not set up for Fryto yet",
+    orgNotProvisionedTitle: "This organization is not set up for Falak yet",
     orgNotProvisionedHint:
       "Switch to another organization or ask an administrator to enable this one.",
     orgModuleInventory: "Inventory",
@@ -952,7 +952,7 @@ export const messages = {
     loginUnavailable: "Sign-in is unavailable. Try again shortly.",
     pendingAccessTitle: "Your access is pending",
     pendingAccessBody:
-      "You are signed in, but no Fryto role has been assigned to your account yet. Ask an admin to grant access.",
+      "You are signed in, but no Falak role has been assigned to your account yet. Ask an admin to grant access.",
     tenantNotMemberTitle: "You are not a member of this organization",
     tenantNotMemberBody:
       "You are signed in, but you are not a member of the organization this address belongs to. Sign in with another account, or ask the organization's admin to invite you.",
@@ -1543,14 +1543,14 @@ export const messages = {
     brandSettingsHint: "These settings apply only to the active organization.",
     brandSettingsOpen: "Brand settings",
     brandDisplayName: "Display name",
-    brandDisplayNamePlaceholder: "e.g. Fryto",
+    brandDisplayNamePlaceholder: "e.g. Acme Kitchen",
     brandDisplayNameHint:
       "Shown in the header, the browser tab and the organization list.",
     brandPrimary: "Primary color",
     brandAccent: "Accent color",
     brandAccentHint: "Optional; used for badges and soft surfaces.",
     brandHex: "Hex code",
-    brandInvalidColor: "The color must be exactly six digits, like #B82132.",
+    brandInvalidColor: "The color must be exactly six digits, like #2563eb.",
     brandColorLowContrast:
       "This color cannot reach 4.5:1 contrast with white or near-black. Pick a lighter or darker shade.",
     brandAccentLowContrast:
@@ -1602,14 +1602,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("fryto-locale") as Locale;
+      const saved = localStorage.getItem("falak-locale") as Locale;
       if (saved === "fa" || saved === "en") setLocale(saved);
     } catch {}
   }, []);
 
   useEffect(() => {
     try {
-      localStorage.setItem("fryto-locale", locale);
+      localStorage.setItem("falak-locale", locale);
     } catch {}
     if (typeof document !== "undefined") {
       document.documentElement.lang = locale;

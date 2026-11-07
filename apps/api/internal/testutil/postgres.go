@@ -28,8 +28,8 @@ type testDatabaseConfig struct {
 }
 
 // resolveTestDatabase chooses the database a database test may use.
-// FRYTO_TEST_DATABASE_URL is the explicit opt-in and still requires
-// FRYTO_TEST_ALLOW_DB_RESET=true. TEST_DATABASE_URL is the fallback the CI
+// FALAK_TEST_DATABASE_URL is the explicit opt-in and still requires
+// FALAK_TEST_ALLOW_DB_RESET=true. TEST_DATABASE_URL is the fallback the CI
 // release job sets; it is trusted only when its database name starts with
 // "test", and that name is then the reset guard. Anything else skips.
 func resolveTestDatabase(primary, fallback, allowReset string) testDatabaseConfig {
@@ -73,13 +73,13 @@ const defaultTestOrgID = "461c9ad2-afef-4f6c-810c-0a828a51c23f"
 // connection. A receipts schema is database-wide, so schema-only isolation can
 // no longer keep tests apart; a disposable database per test keeps every test
 // isolated while leaving the release-tier variables unchanged. The database is
-// dropped on cleanup. It sets fryto.default_org_id so migration 00019 can
+// dropped on cleanup. It sets falak.default_org_id so migration 00019 can
 // backfill; use OpenPostgresWithoutDefaultOrgID to prove the missing setting
 // fails.
 func OpenPostgres(t testing.TB) *sql.DB {
 	t.Helper()
 	return openPostgres(t, map[string]string{
-		"fryto.default_org_id": defaultTestOrgID,
+		"falak.default_org_id": defaultTestOrgID,
 	})
 }
 
@@ -92,7 +92,7 @@ func OpenPostgresWithoutDefaultOrgID(t testing.TB) *sql.DB {
 
 // OpenPostgresWithRuntimeParams creates a fresh database with the given
 // PostgreSQL runtime parameters set on every connection. A migration-time
-// setting such as fryto.default_org_id must travel in the connection string
+// setting such as falak.default_org_id must travel in the connection string
 // because a session-level SET is lost when goose discards a connection that
 // carried an explicit BEGIN/COMMIT from a NO TRANSACTION migration.
 func OpenPostgresWithRuntimeParams(t testing.TB, runtimeParams map[string]string) *sql.DB {
@@ -103,15 +103,15 @@ func OpenPostgresWithRuntimeParams(t testing.TB, runtimeParams map[string]string
 func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	t.Helper()
 	config := resolveTestDatabase(
-		os.Getenv("FRYTO_TEST_DATABASE_URL"),
+		os.Getenv("FALAK_TEST_DATABASE_URL"),
 		os.Getenv("TEST_DATABASE_URL"),
-		os.Getenv("FRYTO_TEST_ALLOW_DB_RESET"),
+		os.Getenv("FALAK_TEST_ALLOW_DB_RESET"),
 	)
 	if config.URL == "" {
-		t.Skip("set FRYTO_TEST_DATABASE_URL to an isolated disposable database")
+		t.Skip("set FALAK_TEST_DATABASE_URL to an isolated disposable database")
 	}
 	if !config.AllowReset {
-		t.Fatal("set FRYTO_TEST_ALLOW_DB_RESET=true only for a disposable test database")
+		t.Fatal("set FALAK_TEST_ALLOW_DB_RESET=true only for a disposable test database")
 	}
 	databaseURL := config.URL
 

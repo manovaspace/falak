@@ -6,12 +6,7 @@ import type {
   KpiScore,
   PeopleState,
 } from "@falak/people";
-import {
-  clearLegacyPeopleState,
-  createEmployee,
-  findEvaluation,
-  readLegacyPeopleState,
-} from "@falak/people";
+import { createEmployee, findEvaluation } from "@falak/people";
 import {
   createContext,
   type ReactNode,
@@ -23,7 +18,7 @@ import {
   useState,
 } from "react";
 import { opsApi } from "../../lib/api";
-import { useAuthState, usePermissions } from "../../lib/auth";
+import { usePermissions } from "../../lib/auth";
 import type { Locale } from "../../lib/i18n";
 import { PeopleSync, type PeopleSyncStatus } from "../../lib/people-sync";
 
@@ -50,12 +45,6 @@ const PeopleContext = createContext<PeopleContextValue | null>(null);
 
 export function PeopleProvider({ children }: { children: ReactNode }) {
   const canManagePeople = useCanManagePeople();
-  const auth = useAuthState();
-  // Records an older build kept in this browser are imported only for an
-  // account with at most one organization: the browser copy has no owner, so
-  // with several organizations it could land in the wrong one.
-  const mayImportLegacy =
-    auth.status === "authenticated" && auth.session.orgs.length <= 1;
   const [state, setStateInternal] = useState<PeopleState | null>(null);
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -83,15 +72,11 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
       },
     });
     syncRef.current = sync;
-    const storage = typeof window === "undefined" ? null : window.localStorage;
-    const legacy =
-      storage && mayImportLegacy ? readLegacyPeopleState(storage) : null;
     sync
-      .load(legacy)
+      .load()
       .then((loaded) => {
         if (cancelled) return;
         setStateInternal(loaded);
-        if (storage && legacy) clearLegacyPeopleState(storage);
       })
       .catch(() => {
         if (!cancelled) setLoadFailed(true);
@@ -103,7 +88,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       if (syncRef.current === sync) syncRef.current = null;
     };
-  }, [canManagePeople, mayImportLegacy]);
+  }, [canManagePeople]);
 
   const setState = useCallback(
     (next: PeopleState | ((prev: PeopleState) => PeopleState)) => {

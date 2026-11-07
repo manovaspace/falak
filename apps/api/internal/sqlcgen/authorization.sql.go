@@ -141,7 +141,7 @@ func (q *Queries) DeleteAuthorizationRolePermissions(ctx context.Context, arg De
 }
 
 const deleteLegacyUserRole = `-- name: DeleteLegacyUserRole :exec
-DELETE FROM identity.fryto_user_roles
+DELETE FROM identity.user_roles
 WHERE org_id = $1 AND subject_id = $2 AND role = $3
 `
 
@@ -259,7 +259,7 @@ func (q *Queries) InsertAuthorizationRolePermission(ctx context.Context, arg Ins
 }
 
 const insertLegacyUserRole = `-- name: InsertLegacyUserRole :exec
-INSERT INTO identity.fryto_user_roles (subject_id, role, assigned_by, org_id)
+INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (org_id, subject_id, role) DO NOTHING
 `

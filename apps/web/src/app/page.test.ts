@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-describe("Fryto App Integration: AppVersionToast & onLogout", () => {
+describe("Falak App Integration: AppVersionToast & onLogout", () => {
   const filePath = path.resolve(__dirname, "./(ops)/layout.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 

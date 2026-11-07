@@ -42,7 +42,7 @@ type EventStore interface {
 }
 
 // Consumer subscribes to the Orbit Auth organization and membership events and
-// applies them to Fryto. Malformed payloads are logged and acknowledged;
+// applies them to Falak. Malformed payloads are logged and acknowledged;
 // database errors are returned so the transport retries.
 type Consumer struct {
 	bus     messagebus.Bus
@@ -71,7 +71,7 @@ func NewConsumer(bus messagebus.Bus, store EventStore, logger *slog.Logger) *Con
 // call; an in-process deployment does not start the consumer at all.
 func OpenBus(ctx context.Context) (messagebus.Bus, error) {
 	bus, err := transport.FromEnv(ctx, messagebus.Config{
-		Source:  "fryto-ops",
+		Source:  "falak",
 		Version: "1",
 	})
 	if err != nil {
@@ -199,7 +199,7 @@ func (c *Consumer) handleMembershipAdded(ctx context.Context, env messagebus.Env
 			"envelope_id", env.ID)
 		return nil
 	}
-	c.logger.Info("Orbit membership added; no Fryto role assignment is implied",
+	c.logger.Info("Orbit membership added; no Falak role assignment is implied",
 		"action", "membership_added",
 		"org_id", orgID.String(),
 		"subject", subject,
@@ -235,7 +235,7 @@ func (c *Consumer) removeMembershipAssignments(ctx context.Context, env messageb
 	if err != nil {
 		return fmt.Errorf("remove role assignments for %s in %s: %w", subject, orgID, err)
 	}
-	c.logger.Info("removed Fryto role assignments after Orbit membership change",
+	c.logger.Info("removed Falak role assignments after Orbit membership change",
 		"action", action,
 		"org_id", orgID.String(),
 		"subject", subject,

@@ -2,7 +2,6 @@
 
 import { Button } from "@manovaspace/ui";
 import { useEffect } from "react";
-import ClocheMascot from "../../components/ClocheMascot";
 import { useI18n } from "../../lib/i18n";
 
 export default function OpsErrorBoundary({
@@ -23,7 +22,6 @@ export default function OpsErrorBoundary({
       role="alert"
       className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 py-12 text-center"
     >
-      <ClocheMascot mood="sad" className="size-20 text-destructive" />
       <div className="flex flex-col items-center gap-1.5">
         <h2 className="text-xl font-bold tracking-tight text-foreground">
           خطایی در نمایش این بخش رخ داد

@@ -19,7 +19,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 )
 
-const refreshCookie = "fryto_refresh"
+const refreshCookie = "falak_refresh"
 
 // ModuleLister returns the module names enabled for the active organization.
 // The entitlement module supplies it so identity never reads another module's
@@ -105,11 +105,11 @@ func (h AuthHandler) logout(c fiber.Ctx) error {
 func (h AuthHandler) session(c fiber.Ctx) error {
 	principal, _ := c.Locals("principal").(Principal)
 	if err := h.Authenticator.Repository.Store.TouchSubject(c.Context(), principal.Subject); err != nil {
-		return fiber.NewError(500, "unable to record Fryto account")
+		return fiber.NewError(500, "unable to record Falak account")
 	}
 	displayName, err := h.Authenticator.Repository.Store.DisplayName(c.Context(), principal.Subject)
 	if err != nil {
-		return fiber.NewError(500, "unable to load Fryto account")
+		return fiber.NewError(500, "unable to load Falak account")
 	}
 	permissions := PermissionsForRoles(principal.Roles)
 	permissionStrings := make([]string, len(permissions))
@@ -146,7 +146,7 @@ func normalizeDisplayName(raw string) (string, error) {
 	return name, nil
 }
 
-// UpdateAccountDisplayName lets a Fryto admin name another account. As with
+// UpdateAccountDisplayName lets a Falak admin name another account. As with
 // role changes, only a developer can rename an Admin or Developer account.
 func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 	var request struct {
@@ -185,7 +185,7 @@ func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 }
 
 // updateProfile lets any signed-in account, including one still waiting for a
-// Fryto role, set the name shown on its profile and in shared history.
+// Falak role, set the name shown on its profile and in shared history.
 func (h AuthHandler) updateProfile(c fiber.Ctx) error {
 	var request struct {
 		DisplayName string `json:"display_name"`
@@ -260,7 +260,7 @@ func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Respo
 
 // requestWith sends one gateway request. Callers that proxy an authenticated
 // endpoint set forwardAuthorization so Orbit Auth sees the same raw bearer
-// token the Fryto API already verified.
+// token the Falak API already verified.
 func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, forwardAuthorization bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(c.Context(), method, h.GatewayURL+path, bytes.NewReader(body))
 	if err != nil {
@@ -401,7 +401,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		case errors.Is(err, ErrAssignmentTargetIsAdmin):
 			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
 		case errors.Is(err, ErrLastAdmin):
-			return fiber.NewError(409, "at least one Fryto admin must remain assigned")
+			return fiber.NewError(409, "at least one Falak admin must remain assigned")
 		case errors.Is(err, ErrLastOwner):
 			return fiber.NewError(fiber.StatusConflict, "last_owner")
 		default:

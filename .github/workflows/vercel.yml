@@ -14,6 +14,4 @@ permissions:
 jobs:
   deploy:
     uses: manovaspace/ci/.github/workflows/vercel-deploy.yml@759971a73e0573fb9ddc679e49046ea1bbe9e8c8 # main, adds --archive=tgz (manovaspace/ci #21)
-    with:
-      staging-alias: fryto-ops.sta.manova.space
     secrets: inherit

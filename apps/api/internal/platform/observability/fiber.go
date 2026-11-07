@@ -1,4 +1,4 @@
-// Package observability adapts Orbit telemetry to Fryto's Fiber boundary.
+// Package observability adapts Orbit telemetry to Falak's Fiber boundary.
 package observability
 
 import (

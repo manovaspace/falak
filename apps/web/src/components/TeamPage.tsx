@@ -9,7 +9,7 @@ import type { Store, User } from "../lib/store";
 import { ActivityRow } from "./ActivityPage";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
-import { ClocheEmptyState, IconButton, ToneBadge } from "./ui";
+import { EmptyPanel, IconButton, ToneBadge } from "./ui";
 
 const RECENT_CHANGES_LIMIT = 5;
 
@@ -109,7 +109,7 @@ export function UserDetailPanel({
               />
             ))
           ) : (
-            <ClocheEmptyState title={t("noUserChanges")} />
+            <EmptyPanel title={t("noUserChanges")} />
           )}
         </div>
       </section>

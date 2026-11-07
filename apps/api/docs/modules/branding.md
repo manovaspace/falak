@@ -73,15 +73,15 @@ and image validation as the HTTP routes.
 ```bash
 cd apps/api
 
-# Fryto is organization #1. This is the seed for the existing brand assets:
+# Fryto is organization #1. This seeds Fryto's brand (tenant data, passed on the command line):
 export DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f
 go run ./cmd/branding set \
   --org "$DEFAULT_ORG_ID" \
   --name "Fryto" \
   --primary "#B82132" \
   --accent "#8D1523" \
-  --logo ../web/public/brand/fryto-logo.svg \
-  --icon ../web/public/brand/fryto-app-icon.svg
+  --logo ./tenant-logo.svg \
+  --icon ./tenant-icon.svg
 
 go run ./cmd/branding show --org 461c9ad2-afef-4f6c-810c-0a828a51c23f
 ```
@@ -97,13 +97,13 @@ The seed uses:
 | Item | Source |
 | --- | --- |
 | Display name | `Fryto` |
-| Primary | Anabi `#B82132` from `apps/web/public/theme.json` and the repository brand tokens |
-| Accent | `#8D1523` from `theme.json` `semantic.light.accent-foreground` |
-| Logo | `apps/web/public/brand/fryto-logo.svg` |
-| Icon | `apps/web/public/brand/fryto-app-icon.svg` |
+| Primary | Fryto's brand colour `#B82132` (Anabi), passed as `--primary`; the repository holds no tenant palette |
+| Accent | `#8D1523`, passed as `--accent` |
+| Logo | The tenant's own logo file; none is kept in the repository |
+| Icon | The tenant's own icon file; none is kept in the repository |
 
-The logo artwork carries its own mark colour `#8E2C2B`; the configurable primary
-is the documented Anabi token `#B82132`.
+The default theme is the neutral `@manovaspace/tokens` palette; the Fryto colours
+above are tenant data stored for organization #1 only.
 
 ## Verification
 
@@ -115,7 +115,7 @@ node ../../scripts/validate-openapi.mjs openapi/openapi.json
 GOWORK=off go run ./cmd/openapi-check
 ```
 
-Database tests need `FRYTO_TEST_DATABASE_URL` pointing at a disposable database
-and `FRYTO_TEST_ALLOW_DB_RESET=true`. The tests cover palette tables, store and
+Database tests need `FALAK_TEST_DATABASE_URL` pointing at a disposable database
+whose name ends in `_test` (for example `falak_test`) and `FALAK_TEST_ALLOW_DB_RESET=true`. The tests cover palette tables, store and
 object isolation between two organizations, upload validation, the staff/admin
 permission split, object key prefixes, ETag/304 and the session branding field.

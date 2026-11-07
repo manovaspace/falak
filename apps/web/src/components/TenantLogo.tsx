@@ -1,9 +1,8 @@
 import { tenantInitials } from "../lib/branding/document";
-import BrandMark from "./BrandMark";
 
 /**
  * The active tenant's logo. Falls back to the display-name initials, then to
- * the platform mark when the tenant has neither.
+ * the text "Falak" when the tenant has neither.
  */
 export default function TenantLogo({
   logoUrl,
@@ -32,5 +31,5 @@ export default function TenantLogo({
     );
   }
 
-  return <BrandMark className={className} />;
+  return <span className="text-sm font-bold text-foreground">Falak</span>;
 }

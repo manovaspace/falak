@@ -36,7 +36,7 @@ import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import ResponsiveSheet from "../Sheet";
-import { ClocheEmptyState, IconButton, ToneBadge } from "../ui";
+import { EmptyPanel, IconButton, ToneBadge } from "../ui";
 
 /** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
@@ -336,7 +336,7 @@ export function RolesPage() {
     emptyFilteredMessage: t("iamRolesNoMatch"),
     clearFiltersLabel: t("clearFilter"),
     onClearFilters: () => setQuery(""),
-    emptyContent: <ClocheEmptyState title={t("iamRolesEmpty")} />,
+    emptyContent: <EmptyPanel title={t("iamRolesEmpty")} />,
     loadingRows: 4,
   };
 

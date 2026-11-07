@@ -11,7 +11,7 @@ import (
 
 // AssignmentRemoval counts the role rows deleted for one subject in one
 // organization. Scoped is identity.role_assignments; Legacy is the expand-only
-// identity.fryto_user_roles table the previous binary still reads. Assignments
+// identity.user_roles table the previous binary still reads. Assignments
 // is the scoped grant set read before deletion so the caller can audit the
 // before value.
 type AssignmentRemoval struct {

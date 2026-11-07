@@ -30,7 +30,7 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 		{"sync-a", testutil.OrgID, "admin"},
 		{"sync-b", identityOtherOrg, "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, grant.org); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, grant.org); err != nil {
 			t.Fatalf("insert legacy assignment: %v", err)
 		}
 	}

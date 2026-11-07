@@ -143,7 +143,7 @@ export class OpsApiClient {
 
   constructor(private readonly request: AuthenticatedRequest) {
     this.sdkClient = createFetchClient({
-      baseUrl: "http://fryto-api.invalid",
+      baseUrl: "http://falak-api.invalid",
       fetch: async (input, init) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
@@ -426,7 +426,7 @@ export class OpsApiClient {
     return this.read(deleteBrandingIcon({ client: this.sdkClient }));
   }
 
-  /** Accounts known to Fryto, including signed-in accounts awaiting a role. Admin only. */
+  /** Accounts known to Falak, including signed-in accounts awaiting a role. Admin only. */
   listRoleAssignments(
     query: NonNullable<ListRoleAssignmentsData["query"]>,
   ): Promise<RoleAssignmentPage> {

@@ -13,7 +13,7 @@ import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { useLoadingLabel } from "./loading/LoadingSpinner";
 import { ActivityRowSkeleton } from "./loading/Skeletons";
-import { ClocheEmptyState } from "./ui";
+import { EmptyPanel } from "./ui";
 
 const RECENT_ROWS_LIMIT = 20;
 
@@ -112,7 +112,7 @@ export default function HomePage({
                     ) : countsState === "error" ? (
                       <span aria-hidden="true">—</span>
                     ) : (
-                      <Skeleton className="fryto-skeleton h-6 w-10 rounded" />
+                      <Skeleton className="falak-skeleton h-6 w-10 rounded" />
                     )}
                   </span>
                   <span className="action-card__count-label">
@@ -165,7 +165,7 @@ export default function HomePage({
               <ActivityRowSkeleton key={index} />
             ))
           ) : recentState === "empty" ? (
-            <ClocheEmptyState title={t("noActivityToday")} />
+            <EmptyPanel title={t("noActivityToday")} />
           ) : (
             recentTransactions
               .slice(0, 3)

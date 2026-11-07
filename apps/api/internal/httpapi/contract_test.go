@@ -43,7 +43,7 @@ const (
 	contractAdmin  = "contract-admin"
 	contractStaff  = "contract-staff"
 	contractNoRole = "contract-no-role"
-	contractOrigin = "https://app.fryto.test"
+	contractOrigin = "https://app.falak.test"
 )
 
 type contractObjectStore struct {
@@ -93,10 +93,10 @@ func newContractHarness(t *testing.T) contractHarness {
 		{contractAdmin, "admin"},
 		{contractStaff, "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'contract',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'contract',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -172,7 +172,7 @@ func contractApp(t *testing.T, dependencies httpapi.RouteDependencies, origins [
 	t.Helper()
 	app := fiber.New(fiber.Config{
 		ErrorHandler:    middleware.ErrorHandler,
-		AppName:         "Fryto Ops API",
+		AppName:         "Falak API",
 		BodyLimit:       int(dependencies.ReceiptMax + 1<<20),
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
@@ -373,7 +373,7 @@ func TestContractAuthFailures(t *testing.T) {
 	requireError(t, invalidResponse, http.StatusUnauthorized, "invalid or expired access token")
 
 	unassigned := h.request(t, http.MethodGet, "/api/v1/items", contractNoRole, nil)
-	requireError(t, unassigned, http.StatusForbidden, "Fryto access has not been assigned")
+	requireError(t, unassigned, http.StatusForbidden, "Falak access has not been assigned")
 
 	forbidden := h.request(t, http.MethodPost, "/api/v1/items", contractStaff, []byte(`{}`))
 	requireError(t, forbidden, http.StatusForbidden, "insufficient permission")
@@ -564,7 +564,7 @@ func TestContractAuthRoutes(t *testing.T) {
 		t.Fatalf("login body = %+v", body)
 	}
 	cookies := login.Header.Values("Set-Cookie")
-	if len(cookies) == 0 || !strings.Contains(cookies[0], "fryto_refresh=contract-refresh") || !strings.Contains(strings.ToLower(cookies[0]), "httponly") {
+	if len(cookies) == 0 || !strings.Contains(cookies[0], "falak_refresh=contract-refresh") || !strings.Contains(strings.ToLower(cookies[0]), "httponly") {
 		t.Fatalf("login Set-Cookie = %v", cookies)
 	}
 
@@ -574,7 +574,7 @@ func TestContractAuthRoutes(t *testing.T) {
 	logout := h.request(t, http.MethodPost, "/api/v1/auth/logout", "", nil)
 	requireStatus(t, logout, http.StatusNoContent)
 	cookies = logout.Header.Values("Set-Cookie")
-	if len(cookies) == 0 || !strings.Contains(cookies[0], "fryto_refresh=") {
+	if len(cookies) == 0 || !strings.Contains(cookies[0], "falak_refresh=") {
 		t.Fatalf("logout Set-Cookie = %v", cookies)
 	}
 

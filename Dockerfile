@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Build context: clients/fryto/ops (Bun monorepo). Host port 16001.
+# Build context: repository root (Falak Bun monorepo). Host port 16001.
 
 FROM node:26.13.0-alpine AS builder
 COPY --from=oven/bun:1.4.4-alpine /usr/local/bin/bun /usr/local/bin/bun

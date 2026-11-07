@@ -25,7 +25,7 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar, { FilterGroup } from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
-import { ClocheEmptyState, ToneBadge } from "../ui";
+import { EmptyPanel, ToneBadge } from "../ui";
 
 type AuditSort = "newest";
 
@@ -203,9 +203,9 @@ export function AuditPage() {
           hasMore={Boolean(audit.hasNextPage)}
           labels={labels}
           emptyState={{
-            none: <ClocheEmptyState title={t("iamAuditEmpty")} />,
-            noMatch: <ClocheEmptyState title={t("iamAuditNoMatch")} />,
-            pageEmpty: <ClocheEmptyState title={t("iamAuditEmpty")} />,
+            none: <EmptyPanel title={t("iamAuditEmpty")} />,
+            noMatch: <EmptyPanel title={t("iamAuditNoMatch")} />,
+            pageEmpty: <EmptyPanel title={t("iamAuditEmpty")} />,
           }}
           errorState={
             <InlineLoadError

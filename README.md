@@ -28,12 +28,16 @@ Start the Go API separately with values from `apps/api/.env.example`:
 
 ```bash
 # DEFAULT_ORG_ID is the Fryto organization id used by the 00019 backfill.
-DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f go -C apps/api run ./cmd/migrate
+# APP_DB_ROLE is the login role the API connects as (default falak).
+DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f APP_DB_ROLE=falak go -C apps/api run ./cmd/migrate
 go -C apps/api run ./cmd/all   # or the historical alias ./cmd/server
 ```
 
-Migrations are explicit. Provision the dedicated `fryto_ops` database first;
-the API does not create schema or fall back to memory. See
+Migrations are explicit. Provision the dedicated `falak` database and the `falak`
+login role first (`APP_DB_ROLE` names the role the API connects as, default `falak`);
+the API does not create schema or fall back to memory. Migration `00036` renames
+the identity tables and the search function, and must be run by the database owner;
+see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md#00036-falak-rename). See
 [`apps/api/docs/README.md`](apps/api/docs/README.md) for module contracts,
 roles, upload storage, and export behavior.
 
@@ -61,22 +65,24 @@ They read `DATABASE_URL`, `PORT`, `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`,
 S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; `cmd/inventory` requires the
 S3 settings for item logos. A split receipts or inventory process sets
 `IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
-services are opt-in: `docker compose --profile split up`. The named schema
+services are opt-in: `docker compose --profile split up`. The root `docker-compose.yml`
+reads `FALAK_DATABASE_URL` and the `FALAK_S3_*` settings from `.env` (see `.env.example`)
+and passes them to the API as `DATABASE_URL` and `S3_*`. The named schema
 rollbacks are in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 
 ### Authentication and roles
 
-Orbit Auth handles sign-in. Fryto stores product role assignments and resolves
-them on each protected request. Admin (and Developer) manages Fryto assignments;
+Orbit Auth handles sign-in. Falak stores product role assignments and resolves
+them on each protected request. Admin (and Developer) manages Falak assignments;
 Supervisor and Staff have narrower product permissions. The role list and grants
 are in `apps/api/internal/modules/identity/permissions.go`. Bootstrap the first Admin through
 `go -C apps/api run ./cmd/assign-role -subject <orbit-subject> -role admin`.
-An Orbit account with no Fryto assignment receives a pending-access screen.
+An Orbit account with no Falak assignment receives a pending-access screen.
 
 ### Receipts
 
 Authorized users can upload PDF/JPEG/PNG receipts, maintain metadata, select a
-purchase date/time with Fryto's timezone-aware control built from Manova UI
+purchase date/time with Falak's timezone-aware control built from Manova UI
 inputs, and export spreadsheet-safe
 UTF-8 CSV for Google Sheets. Amounts are entered in tomans and stored as exact
 Rial values. A receipt can also be recorded without a file when only its amount
@@ -85,12 +91,12 @@ an append-only payment ledger: partial payments in cash, card, transfer, cheque,
 or other; voids with a reason; and paid, remaining, overdue, and status values
 derived on every read. Receipt
 metadata is in PostgreSQL; private file objects are in the
-Fryto environment's bucket on Manova's shared S3-compatible object storage.
+environment's private bucket (`falak-dev` in dev) on Manova's shared S3-compatible object storage.
 Receipt lists support search, category/date filters, bounded pages, and matching
 CSV filters; the export appends the payment columns after its original ones.
 
 Inventory is server-authoritative. Existing browser-only Inventory mock data is
-not imported. People records are stored on the API; a browser copy saved by an older build is imported once and removed.
+not imported. People records are stored on the API; a browser copy saved by an older build is not imported.
 
 ## Environments
 
@@ -99,9 +105,7 @@ The first hosted environment is **dev**. The web app is served from Vercel:
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). The Go API runs
 on Manova's shared VPS and is published as `api.falak.demo.manova.space`
 behind shared Caddy on Compose port `16000`; the hostname is an existing
-endpoint, not a separate server. The legacy hosts `fryto-ops.demo.manova.space`
-and `fryto-ops-api.demo.manova.space` redirect permanently. The demo deploy
-tarball is API only. Port
-`16001` is the local `bun run dev` port. Staging and Fryto production are not
+endpoint, not a separate server. The demo deploy tarball is API only. Port
+`16001` is the local `bun run dev` port. Staging and production are not
 provisioned yet. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and
 routing contract.

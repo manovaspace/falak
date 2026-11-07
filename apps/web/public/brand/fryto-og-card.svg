@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Fryto">
-  <title>Fryto</title>
-  <rect width="1200" height="630" fill="#F7F5F0"/>
-  <path fill="#8E2C2B" transform="translate(200 150) scale(1.774)" d="M0 0H161V65H118V124H70V186H0Z"/>
-  <text x="560" y="300" font-family="Helvetica, Arial, sans-serif" font-size="104" font-weight="700" fill="#1A1A1A">Fryto</text>
-  <text x="562" y="372" font-family="Vazirmatn, Tahoma, sans-serif" font-size="56" fill="#1A1A1A">فرایتو</text>
-  <text x="562" y="440" font-family="Helvetica, Arial, sans-serif" font-size="36" fill="#9AA1A8">Inventory, made simple</text>
-</svg>

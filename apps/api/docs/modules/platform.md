@@ -14,7 +14,7 @@
 - `cmd/server` composes modules, common middleware, health/readiness, and
   graceful shutdown. Domain packages do not depend on Fiber route globals.
 
-Migrations are ordered in one stream for the one `fryto_ops` database. The
+Migrations are ordered in one stream for the one `falak` database. The
 tables remain module-owned. Development may use Manova's shared PostgreSQL
 cluster with a dedicated database and user; production uses product-isolated
 PostgreSQL per product and environment.
@@ -24,10 +24,10 @@ PostgreSQL per product and environment.
 Use `github.com/manovaspace/orbit-observability` for the shared observability
 runtime. Its [package documentation](../../../../../../../orbit/orbit-observability/README.md)
 and exported API comments own the shared API contract; this document describes
-Fryto's integration.
+Falak's integration.
 
 `cmd/server` configures Orbit after loading service configuration and before
-serving requests, using `fryto-ops-api` and the API version. It uses the
+serving requests, using `falak-api` and the API version. It uses the
 optional tenant ID, Sentry DSN, and console/OTLP exporter settings as configured
 for the deployment. `ConfigFromEnv` reads `DEPLOYMENT_ENVIRONMENT`,
 `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, and `TENANT_ID`; its default trace
@@ -62,20 +62,20 @@ raw errors. Literal URLs, query strings, request/response bodies, receipt
 metadata, credentials, cookies, and arbitrary headers/baggage are excluded.
 The response `X-Request-ID`, error envelope, and downstream context share the
 same generated ID. Keep Fiber request/response access, status mapping, and
-health/readiness routes in Fryto.
+health/readiness routes in Falak.
 
 Orbit owns logger/tracer bootstrap, OTel resource configuration and exporters,
-optional Sentry capture, and telemetry shutdown. Fryto owns Fiber lifecycle and
+optional Sentry capture, and telemetry shutdown. Falak owns Fiber lifecycle and
 middleware, HTTP-specific span adaptation, request IDs, and dependency-aware
 readiness: `/readyz` must continue checking PostgreSQL and object storage.
 Orbit's `HealthHandler` and `ReadinessHandler` are plain `net/http` handlers
 with generic payloads and do not replace those product routes. Do not use
 `WaitForSignal` alongside the existing Fiber signal/shutdown loop; that would
 create competing process lifecycle owners. Orbit Auth remains the owner of
-authentication and identity; Fryto remains the owner of product role
+authentication and identity; Falak remains the owner of product role
 assignments.
 
-Orbit Observability has no SemVer tag yet; Fryto pins the immutable Go proxy
+Orbit Observability has no SemVer tag yet; Falak pins the immutable Go proxy
 pseudo-version `v0.0.0-20260918121116-350cbc7e6806`. Orbit Auth is pinned at
 the released module version `v0.1.1`, whose `go.mod` resolves Notifications
 and Observability to immutable module versions. `apps/api/go.mod` has no local

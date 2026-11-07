@@ -294,7 +294,7 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 		{"receipt-manager", "admin"},
 		{"receipt-supervisor", "supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}

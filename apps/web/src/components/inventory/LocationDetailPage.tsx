@@ -7,7 +7,7 @@ import { useI18n } from "../../lib/i18n";
 import { localized } from "../../lib/inventory-view";
 import { itemBalance, type NamedEntity, type StockView } from "../../lib/store";
 import { ItemAvatar } from "../ItemAvatar";
-import { ClocheEmptyState, IconButton, PageTitle } from "../ui";
+import { EmptyPanel, IconButton, PageTitle } from "../ui";
 
 export function LocationDetailPage({
   stock,
@@ -47,7 +47,7 @@ export function LocationDetailPage({
             />
           }
         />
-        <ClocheEmptyState
+        <EmptyPanel
           title={t("stockHidden")}
           description={t("stockHiddenHint")}
         />
@@ -95,7 +95,7 @@ export function LocationDetailPage({
           })}
         </div>
       ) : (
-        <ClocheEmptyState
+        <EmptyPanel
           title={t("noStockInLocation")}
           description={t("noStockInLocationHint")}
         />

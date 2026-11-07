@@ -1,7 +1,7 @@
 import type { SessionRole } from "./enums";
 import type { DemoPersona } from "./personas";
 
-const SESSION_KEY = "fryto-ops:session";
+const SESSION_KEY = "falak:session";
 
 export interface OpsSession {
   role: SessionRole;

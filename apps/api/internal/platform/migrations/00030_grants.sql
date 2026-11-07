@@ -14,7 +14,7 @@ SET statement_timeout = '60s';
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
   target_schema text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
@@ -50,7 +50,7 @@ SET statement_timeout = '60s';
 -- +goose StatementBegin
 DO $$
 DECLARE
-  app_role text := 'fryto_ops';
+  app_role text := coalesce(nullif(current_setting('falak.app_role', true), ''), 'falak');
   target_schema text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN

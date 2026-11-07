@@ -12,7 +12,6 @@ import {
 } from "react";
 import AppShell from "../../components/AppShell";
 import AccessBlocked from "../../components/access-blocked";
-import ClocheMascot from "../../components/ClocheMascot";
 import { DialogProvider } from "../../components/Dialog";
 import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
@@ -339,7 +338,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   if (status === "error") {
     return (
       <div className="page flex flex-col items-center gap-3 py-10 text-center">
-        <ClocheMascot mood="sad" className="size-20 text-destructive" />
         <p role="alert" className="font-medium text-destructive">
           {t("loadFailed")}
         </p>
@@ -409,7 +407,7 @@ function StaticBootFallback() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
       <p className="text-[15px] font-bold tracking-tight text-primary">
-        Fryto · {messages.fa.appName}
+        Falak · {messages.fa.appName}
       </p>
       <p className="text-sm text-muted-foreground">
         {messages.en.loading} · {messages.fa.loading}

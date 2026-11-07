@@ -92,9 +92,9 @@ func TestInventorySchemaAdoptionAndRollback(t *testing.T) {
 
 	// The store is organization-scoped, so apply through the org_id expand step
 	// before reading. The rows inserted above are backfilled to the default
-	// organization by 00019. Apply the current schema too: the store reads the
-	// extras column introduced by 00033.
-	if err := goose.UpTo(db, ".", 33); err != nil {
+	// organization by 00019. Apply the latest schema too: the store reads the
+	// extras column introduced by 00033 and search_norm introduced by 00036.
+	if err := goose.Up(db, "."); err != nil {
 		t.Fatalf("apply organization columns: %v", err)
 	}
 	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)

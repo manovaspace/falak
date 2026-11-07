@@ -26,7 +26,7 @@
    @manovaspace/ui's runtime token style; this block keeps the product's own
    aliases and the ancillary tones those values do not cover. */
 :root {
-  /* Legacy Fryto token mappings */
+  /* Product aliases for the semantic tokens */
   --ink: var(--foreground);
   --paper: var(--background);
   --surface: var(--card);
@@ -2829,7 +2829,7 @@ body.dialog-open {
  * Loading skeletons: a soft light sweep over the muted surface. Unlayered so it
  * overrides the pulse and background utilities from @manovaspace/ui's Skeleton.
  */
-.fryto-skeleton {
+.falak-skeleton {
   background: linear-gradient(
     90deg,
     var(--muted) 25%,
@@ -2837,10 +2837,10 @@ body.dialog-open {
     var(--muted) 75%
   );
   background-size: 200% 100%;
-  animation: fryto-skeleton-sweep 1.6s ease-in-out infinite;
+  animation: falak-skeleton-sweep 1.6s ease-in-out infinite;
 }
 
-@keyframes fryto-skeleton-sweep {
+@keyframes falak-skeleton-sweep {
   from {
     background-position: 100% 0;
   }
@@ -2917,7 +2917,7 @@ body.dialog-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fryto-skeleton {
+  .falak-skeleton {
     animation: none;
     background: var(--muted);
   }

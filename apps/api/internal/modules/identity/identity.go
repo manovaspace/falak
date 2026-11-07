@@ -126,7 +126,7 @@ type Authenticator struct {
 	// RequireOrgClaim disables the fallback and makes a missing org claim a
 	// 403 org_required. Set it from TENANCY_FALLBACK=off.
 	RequireOrgClaim bool
-	// Provisioning gates an organization that Orbit Auth created but Fryto has
+	// Provisioning gates an organization that Orbit Auth created but Falak has
 	// not seeded yet. nil is permissive and exists for route contract tests.
 	Provisioning ProvisioningChecker
 }
@@ -232,10 +232,10 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 
 		roles, err := a.Repository.roles(c.Context(), subject)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Fryto access")
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Falak access")
 		}
 		if len(roles) == 0 && requiresPermission(permissions) {
-			return fiber.NewError(fiber.StatusForbidden, "Fryto access has not been assigned")
+			return fiber.NewError(fiber.StatusForbidden, "Falak access has not been assigned")
 		}
 
 		principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
@@ -258,7 +258,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 							Scopes: []authorization.Scope{scope},
 						})
 						if err != nil {
-							return fiber.NewError(fiber.StatusInternalServerError, "unable to check Fryto access")
+							return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
 						}
 						if !decision.Allowed {
 							allowed = false
@@ -272,7 +272,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 				}
 				decision, err := a.check(c.Context(), principal, permission, resource)
 				if err != nil {
-					return fiber.NewError(fiber.StatusInternalServerError, "unable to check Fryto access")
+					return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
 				}
 				if decision.Allowed {
 					allowed = true
@@ -283,7 +283,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 				for _, permission := range permissions {
 					all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
 					if err != nil {
-						return fiber.NewError(fiber.StatusInternalServerError, "unable to check Fryto access")
+						return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
 					}
 					if all || len(ids) > 0 {
 						allowed = true

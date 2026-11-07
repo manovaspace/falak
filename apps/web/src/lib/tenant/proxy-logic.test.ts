@@ -37,7 +37,7 @@ describe("tenant decision", () => {
   it("passes hosts that name no tenant without a lookup", async () => {
     const { lookup, seen } = lookupReturning({ status: "error" });
     for (const host of [
-      "fryto-ops.demo.manova.space",
+      "legacy.demo.manova.space",
       "falak.manova.space",
       "www.falak.manova.space",
       "localhost:16001",

@@ -72,11 +72,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM fryto_user_roles`, testutil.OrgID); err != nil {
+	if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM user_roles`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	tokens := make(map[string]string)
@@ -116,11 +116,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatalf("unassigned account status = %d, want 403", got)
 	}
 	var seen int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&seen); err != nil || seen != 1 {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM access_subjects WHERE subject_id='pending-subject'`).Scan(&seen); err != nil || seen != 1 {
 		t.Fatalf("pending account was not recorded (count=%d, error=%v)", seen, err)
 	}
 	var pendingOrg uuid.UUID
-	if err := db.QueryRow(`SELECT org_id FROM fryto_access_subjects WHERE subject_id='pending-subject'`).Scan(&pendingOrg); err != nil || pendingOrg != testutil.OrgID {
+	if err := db.QueryRow(`SELECT org_id FROM access_subjects WHERE subject_id='pending-subject'`).Scan(&pendingOrg); err != nil || pendingOrg != testutil.OrgID {
 		t.Fatalf("pending account organization = %s, error=%v, want %s", pendingOrg, err, testutil.OrgID)
 	}
 

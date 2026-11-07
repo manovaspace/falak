@@ -27,7 +27,7 @@ func main() {
 	switch command {
 	case "up":
 		orgID := strings.TrimSpace(os.Getenv(migrations.DefaultOrgIDEnv))
-		db := openForUp(ctx, databaseURL, orgID)
+		db := openForMigrations(ctx, databaseURL, orgID)
 		defer func() { _ = db.Close() }()
 		if err := migrations.PrepareDefaultOrgID(db, orgID); err != nil {
 			log.Fatal(err)
@@ -40,7 +40,7 @@ func main() {
 		}
 		log.Print("database migrations applied")
 	case "down":
-		db, err := database.Open(ctx, databaseURL)
+		db, err := database.OpenWithRuntimeParams(ctx, databaseURL, migrationRuntimeParams("", appRole()))
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -54,25 +54,36 @@ func main() {
 	}
 }
 
-// openForUp carries DEFAULT_ORG_ID as a connection runtime parameter when it
-// is set, so every pooled connection sees fryto.default_org_id even after
-// goose discards a connection that ran an explicit BEGIN/COMMIT.
-func openForUp(ctx context.Context, databaseURL, orgID string) *sql.DB {
-	var (
-		db  *sql.DB
-		err error
-	)
-	if orgID != "" {
-		db, err = database.OpenWithRuntimeParams(ctx, databaseURL, map[string]string{
-			migrations.DefaultOrgIDSetting: orgID,
-		})
-	} else {
-		db, err = database.Open(ctx, databaseURL)
-	}
+// openForMigrations carries DEFAULT_ORG_ID and APP_DB_ROLE as connection
+// runtime parameters, so every pooled connection sees falak.default_org_id and
+// falak.app_role even after goose discards a connection that ran an explicit
+// BEGIN/COMMIT.
+func openForMigrations(ctx context.Context, databaseURL, orgID string) *sql.DB {
+	db, err := database.OpenWithRuntimeParams(ctx, databaseURL, migrationRuntimeParams(orgID, appRole()))
 	if err != nil {
 		log.Fatal(err)
 	}
 	return db
+}
+
+// migrationRuntimeParams returns the migration settings for one connection.
+// The organization setting is included only when DEFAULT_ORG_ID is set.
+func migrationRuntimeParams(orgID, role string) map[string]string {
+	params := map[string]string{migrations.AppRoleSetting: role}
+	if orgID != "" {
+		params[migrations.DefaultOrgIDSetting] = orgID
+	}
+	return params
+}
+
+// appRole reads APP_DB_ROLE, the login role the API connects as. Its grants
+// are applied by migrations 00030, 00034 and 00035.
+func appRole() string {
+	role := strings.TrimSpace(os.Getenv(migrations.AppRoleEnv))
+	if role == "" {
+		return migrations.DefaultAppRole
+	}
+	return role
 }
 
 // defaultOrgUUID turns the optional DEFAULT_ORG_ID into a UUID. Empty means

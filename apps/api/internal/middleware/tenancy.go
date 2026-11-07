@@ -28,7 +28,7 @@ func RequireOrg(c fiber.Ctx, claims orbittoken.AccessClaims, opts ...tenancy.Opt
 		orgID, ran = tenancy.OrgFrom(r.Context())
 	}))
 
-	request, err := http.NewRequestWithContext(c.Context(), http.MethodGet, "http://fryto.internal/", nil)
+	request, err := http.NewRequestWithContext(c.Context(), http.MethodGet, "http://falak.internal/", nil)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve organization")
 	}

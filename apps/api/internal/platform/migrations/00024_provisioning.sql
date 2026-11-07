@@ -23,7 +23,7 @@ FROM (
   UNION
   SELECT org_id FROM identity.roles WHERE org_id IS NOT NULL
   UNION
-  SELECT NULLIF(current_setting('fryto.default_org_id', true), '')::uuid
+  SELECT NULLIF(current_setting('falak.default_org_id', true), '')::uuid
 ) AS orgs(org_id)
 WHERE orgs.org_id IS NOT NULL
 ON CONFLICT (org_id) DO NOTHING;

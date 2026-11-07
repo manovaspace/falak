@@ -51,6 +51,6 @@ Disabling it hides the screens and refuses the routes; the stored records stay.
 
 **Rollout for an existing organization.** People used to be available to every organization and
 lived in each manager's browser. After this change it is a subscription, so enable it for the
-organizations that use it (Fryto) when the change is deployed, or the People entry disappears.
-A manager's browser copy is imported once, on the first load after the module is enabled, when
-the account belongs to at most one organization.
+organizations that use it (Fryto, tenant #1) when the change is deployed, or the People entry disappears.
+There is no import from the browser: the one-time import of records saved in a browser by an older build
+was removed with no migration shim, so those records are not read.
