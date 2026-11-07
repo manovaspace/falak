@@ -6,8 +6,13 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- The renames run in a stopped-demo cutover (DEPLOYMENT.md), so no old binary
+-- reads the old names; goose wraps the file in one transaction.
+-- squawk-ignore renaming-table,prefer-robust-stmts -- intentional: product rename during a coordinated cutover
 ALTER TABLE identity.fryto_access_subjects RENAME TO access_subjects;
+-- squawk-ignore renaming-table,prefer-robust-stmts -- intentional: product rename during a coordinated cutover
 ALTER TABLE identity.fryto_user_roles RENAME TO user_roles;
+-- squawk-ignore renaming-object,prefer-robust-stmts -- intentional: product rename during a coordinated cutover
 ALTER FUNCTION public.fryto_norm(text) RENAME TO search_norm;
 
 -- Constraints and indexes keep the old prefix until renamed here. A primary
@@ -231,8 +236,11 @@ END
 $$;
 -- +goose StatementEnd
 
+-- squawk-ignore renaming-table,prefer-robust-stmts -- rollback of the product rename
 ALTER TABLE identity.access_subjects RENAME TO fryto_access_subjects;
+-- squawk-ignore renaming-table,prefer-robust-stmts -- rollback of the product rename
 ALTER TABLE identity.user_roles RENAME TO fryto_user_roles;
+-- squawk-ignore renaming-object,prefer-robust-stmts -- rollback of the product rename
 ALTER FUNCTION public.search_norm(text) RENAME TO fryto_norm;
 
 -- The bodies below are the definitions from 00028 and 00031, restored as they
