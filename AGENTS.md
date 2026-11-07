@@ -108,13 +108,13 @@ The first Fryto Admin is bootstrapped with `go run ./cmd/assign-role -subject <o
 
 Inventory is API-backed. The old browser mock-data reset and import paths were removed; the API seed command is an explicit, idempotent development bootstrap and never imports localStorage.
 
-Demo web: [`fryto-ops.demo.manova.space`](https://fryto-ops.demo.manova.space) — served by Vercel with no edge auth; the Go API is `fryto-ops-api.demo.manova.space` behind shared Caddy. Sign-in is Orbit Auth in the app. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
+Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.space) — served by Vercel with no edge auth; the Go API is `api.falak.demo.manova.space` behind shared Caddy. Sign-in is Orbit Auth in the app. See handbook `clients/fryto/domains.md` and `clients/fryto/services.md`.
 
 ## Deployment environments
 
 - Fryto Ops initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
-- The existing `fryto-ops.demo.manova.space` hostname is a DNS-only CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `fryto-ops-api.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine.
-- Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/fryto-ops.caddy`; Caddy ownership and reloads stay in `manova-infra`.
+- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine. The legacy `fryto-ops.demo.manova.space` and `fryto-ops-api.demo.manova.space` hosts redirect permanently.
+- Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
 - Staging and Fryto production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
 - Inventory, receipts, and role assignments are PostgreSQL-backed. Receipt files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. People UI storage remains browser localStorage until its approved migration slice. Do not treat localStorage as a security boundary.

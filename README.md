@@ -98,11 +98,13 @@ not imported. People records are stored on the API; a browser copy saved by an o
 ## Environments
 
 The first hosted environment is **dev**. The web app is served from Vercel:
-`fryto-ops.demo.manova.space` is a DNS-only CNAME and deploys through
+`fryto.falak.demo.manova.space` is a DNS-only wildcard CNAME (`*.falak.demo`) and deploys through
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). The Go API runs
-on Manova's shared VPS and is published as `fryto-ops-api.demo.manova.space`
+on Manova's shared VPS and is published as `api.falak.demo.manova.space`
 behind shared Caddy on Compose port `16000`; the hostname is an existing
-endpoint, not a separate server. The demo deploy tarball is API only. Port
+endpoint, not a separate server. The legacy hosts `fryto-ops.demo.manova.space`
+and `fryto-ops-api.demo.manova.space` redirect permanently. The demo deploy
+tarball is API only. Port
 `16001` is the local `bun run dev` port. Staging and Fryto production are not
 provisioned yet. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and
 routing contract.

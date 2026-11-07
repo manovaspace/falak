@@ -9,17 +9,19 @@ routing and TLS.
 
 | Environment | Initial status | Hostname | Host port | Compose |
 | --- | --- | --- | --- | --- |
-| Dev | Initial hosted environment | `fryto-ops.demo.manova.space` (web, Vercel) and `fryto-ops-api.demo.manova.space` (API) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
+| Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel; `fryto-ops.demo.manova.space` legacy, redirects) and `api.falak.demo.manova.space` (API; `fryto-ops-api.demo.manova.space` legacy, redirects) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
 | Production | Not provisioned for Fryto Ops | To be assigned | To be allocated | To be added when needed |
 
-The current `fryto-ops.demo.manova.space` hostname is a DNS-only CNAME to Vercel,
-so the web app is served by Vercel, deployed by
+The tenant web host is a DNS-only CNAME `*.falak.demo` to Vercel (wildcard, one
+record for all tenants), so the web app is served by Vercel, deployed by
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml), and no longer by
-a container on the shared server. The Go API stays on the shared VPS behind
-`fryto-ops-api.demo.manova.space`, routed by shared Caddy to host port `16000`.
-The demo hostname does not imply a separate VPS. Other production workloads may
-share that server while keeping their own routes and Compose services.
+a container on the shared server. The API host is
+`api.falak.demo.manova.space`, routed by shared Caddy to host port `16000`. The
+legacy names `fryto-ops.demo.manova.space` and `fryto-ops-api.demo.manova.space`
+redirect permanently (308) to the new ones during transition. The demo hostname
+does not imply a separate VPS. Other production workloads may share that server
+while keeping their own routes and Compose services.
 
 ## Tenant hosts
 
@@ -28,7 +30,7 @@ Each tenant has its own host, `<slug>.falak.<env>` (ADR-060). The demo environme
 change DNS and Vercel and are done by the owner, after the Orbit Auth slug change, the Orbit
 gateway lookup and this repository's tenant entry are deployed.
 
-1. **Check the chain first.** `GET https://fryto-ops-api.demo.manova.space/api/v1/public/tenants/fryto`
+1. **Check the chain first.** `GET https://api.falak.demo.manova.space/api/v1/public/tenants/fryto`
    must answer 200 with the organization id, name, slug and branding. A 503 means the gateway or
    Orbit Auth has not been deployed with slugs yet; a 404 means the organization has another slug
    (rename it with `PUT /api/v1/orgs/{org_id}/slug` as the owner).
@@ -48,10 +50,12 @@ gateway lookup and this repository's tenant entry are deployed.
    `.falak.demo.manova.space`, `.falak.manova.space` and `.localhost`.
 4. **Verify.** `https://fryto.falak.demo.manova.space/login` shows the branded sign-in page; an
    unknown label such as `https://nobody.falak.demo.manova.space/` answers 404; the legacy
-   `fryto-ops.demo.manova.space` keeps working as a non-tenant host until it is retired with a
-   redirect.
+   `fryto-ops.demo.manova.space` redirects to `fryto.falak.demo.manova.space` and is not kept as a
+   separate non-tenant host any more. People data saved in the browser on the old origin stays on
+   that origin: import it before the old host is retired.
 
-The API host does not change: tenancy comes from the access token, never from the API hostname.
+The API host moved to `api.falak.demo.manova.space`; tenancy comes from the access token, never
+from the API hostname.
 
 ## Dev routing
 
@@ -62,8 +66,9 @@ The API host does not change: tenancy comes from the access token, never from th
 - Both host ports are registered in the Fryto client block: `16000` for the API
   and `16001` for the web app, following ADR-006 purpose ranges.
 - Caddy's source fragment is
-  `clients/manova/manova-infra/caddy/fryto-ops.caddy`; shared Caddy routes the
-  API hostname `fryto-ops-api.demo.manova.space` to host port `16000` with no
+  `clients/manova/manova-infra/caddy/falak-api.caddy`; shared Caddy routes the
+  API hostname `api.falak.demo.manova.space` (the legacy
+  `fryto-ops-api.demo.manova.space` redirects) to host port `16000` with no
   edge auth; sign-in is Orbit Auth in the app. Shared Caddy is a container: it
   reaches the host as `host.docker.internal` (`172.18.0.1`, the gateway of the
   `orbit-infra_default` bridge). Publish product ports on `172.18.0.1`, not on

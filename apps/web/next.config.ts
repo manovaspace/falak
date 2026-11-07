@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
     "*.fryto.localhost",
     "*.localhost",
     "fryto-ops.demo.manova.space",
+    "fryto.falak.demo.manova.space",
     "*.falak.demo.manova.space",
     "*.falak.manova.space",
     "127.0.0.1",
