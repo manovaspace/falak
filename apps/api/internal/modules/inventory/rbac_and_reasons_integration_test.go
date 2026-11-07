@@ -129,9 +129,10 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 		t.Fatal(err)
 	}
 	authenticator := identity.Authenticator{
-		Verifier:   verifier,
-		Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
-		Evaluator:  evaluator,
+		FallbackOrg: testutil.OrgID,
+		Verifier:    verifier,
+		Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
+		Evaluator:   evaluator,
 	}
 
 	app := fiber.New()

@@ -88,8 +88,9 @@ go run ./cmd/branding show --org 461c9ad2-afef-4f6c-810c-0a828a51c23f
 
 `--logo` and `--icon` read the `S3_*` variables and upload to the environment
 bucket. Without them the command writes only the database row and needs no
-object storage. `DEFAULT_ORG_ID` is Fryto's fallback organization id; pass that
-same value to `--org`.
+object storage. The snippet exports `DEFAULT_ORG_ID` as Fryto's organization id
+for convenience only; there is no built-in default organization, so pass the
+organization you are seeding to `--org`.
 
 The seed uses:
 

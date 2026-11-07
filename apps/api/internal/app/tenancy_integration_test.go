@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -68,7 +67,7 @@ func TestTenancyContextReachesTransactions(t *testing.T) {
 		Verifier:    verifier,
 		Repository:  identity.Repository{Roles: staticRoles{identity.RoleAdmin}},
 		Evaluator:   evaluator,
-		FallbackOrg: config.DefaultOrganizationID,
+		FallbackOrg: testutil.OrgID,
 	}
 	probe := func(t *testing.T, auth identity.Authenticator, token string) (*http.Response, string) {
 		t.Helper()
@@ -114,8 +113,8 @@ func TestTenancyContextReachesTransactions(t *testing.T) {
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("status = %d, body = %s", response.StatusCode, body)
 		}
-		if body != config.DefaultOrganizationID.String() {
-			t.Fatalf("app.org_id = %q, want fallback %q", body, config.DefaultOrganizationID)
+		if body != testutil.OrgID.String() {
+			t.Fatalf("app.org_id = %q, want fallback %q", body, testutil.OrgID)
 		}
 	})
 
@@ -125,6 +124,18 @@ func TestTenancyContextReachesTransactions(t *testing.T) {
 		response, body := probe(t, required, withoutOrg)
 		if response.StatusCode != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403, body = %s", response.StatusCode, body)
+		}
+		if !strings.Contains(body, "org_required") {
+			t.Fatalf("body = %q, want org_required", body)
+		}
+	})
+
+	t.Run("no configured fallback rejects a token without a claim", func(t *testing.T) {
+		unconfigured := authenticator
+		unconfigured.FallbackOrg = uuid.Nil
+		response, body := probe(t, unconfigured, withoutOrg)
+		if response.StatusCode != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403 and never a default tenant, body = %s", response.StatusCode, body)
 		}
 		if !strings.Contains(body, "org_required") {
 			t.Fatalf("body = %q, want org_required", body)

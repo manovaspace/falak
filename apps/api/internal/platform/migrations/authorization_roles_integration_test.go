@@ -3,7 +3,6 @@ package migrations_test
 import (
 	"testing"
 
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/pressly/goose/v3"
@@ -24,7 +23,7 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		{"copy-supervisor", "supervisor"},
 		{"copy-admin", "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatalf("insert legacy assignment: %v", err)
 		}
 	}
@@ -57,7 +56,7 @@ func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 		SELECT subject, role_key, scope_type, scope_id
 		FROM identity.role_assignments
 		WHERE org_id = $1
-		ORDER BY subject, role_key`, config.DefaultOrganizationID)
+		ORDER BY subject, role_key`, testutil.OrgID)
 	if err != nil {
 		t.Fatal(err)
 	}

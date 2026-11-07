@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 )
@@ -111,7 +110,7 @@ func TestProvisionedCachesPositiveAnswers(t *testing.T) {
 
 func TestMigrationProvisionsTheDefaultOrganization(t *testing.T) {
 	_, store := openProvisioningStore(t)
-	provisioned, err := store.Provisioned(context.Background(), config.DefaultOrganizationID)
+	provisioned, err := store.Provisioned(context.Background(), testutil.OrgID)
 	if err != nil {
 		t.Fatal(err)
 	}

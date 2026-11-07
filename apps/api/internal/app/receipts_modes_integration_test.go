@@ -24,7 +24,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -91,17 +90,17 @@ func newModeFixture(t *testing.T) *modeFixture {
 		{"mode-admin", "admin", "Mode Admin"},
 		{"mode-supervisor", "supervisor", "Mode Supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, config.DefaultOrganizationID, grant.subject, grant.role); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, grant.subject, grant.role); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, config.DefaultOrganizationID, grant.name); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.fryto_access_subjects(subject_id,org_id,display_name) VALUES($1,$2,$3) ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name`, grant.subject, testutil.OrgID, grant.name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := identity.SyncSystemRoles(context.Background(), db, config.DefaultOrganizationID); err != nil {
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -152,7 +151,8 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ReceiptMax:     1 << 20,
 		Authenticator: identity.Authenticator{
-			Verifier: fixture.verifier,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    fixture.verifier,
 			Repository: identity.Repository{
 				Store: accessStore,
 				Roles: identityClient,
@@ -191,10 +191,11 @@ func newSplitModeServer(t *testing.T) *modeServer {
 		ObjectStore:  &modeObjectStore{objects: map[string][]byte{}},
 		ReceiptMax:   1 << 20,
 		Authenticator: identity.Authenticator{
-			Verifier:   fixture.verifier,
-			Repository: identity.Repository{Roles: httpIdentity},
-			Authorizer: httpIdentity,
-			Evaluator:  fixture.evaluator,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    fixture.verifier,
+			Repository:  identity.Repository{Roles: httpIdentity},
+			Authorizer:  httpIdentity,
+			Evaluator:   fixture.evaluator,
 		},
 		Version: versioning.GetCurrentIdentity(),
 	})

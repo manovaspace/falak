@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 )
 
 // TestModuleChangesWriteAuditRows covers the operator switch: the before/after
@@ -14,7 +15,7 @@ import (
 func TestModuleChangesWriteAuditRows(t *testing.T) {
 	db, store := openEntitlementStore(t)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory, "operator:tester"); err != nil {
 		t.Fatal(err)

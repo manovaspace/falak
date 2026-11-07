@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	"github.com/pressly/goose/v3"
@@ -72,7 +71,7 @@ func TestIdentitySchemaAdoptionAndRollback(t *testing.T) {
 	if err := goose.UpTo(db, ".", 20); err != nil {
 		t.Fatalf("apply organization columns: %v", err)
 	}
-	storeCtx := tenancy.WithOrg(ctx, config.DefaultOrganizationID)
+	storeCtx := tenancy.WithOrg(ctx, testutil.OrgID)
 
 	// The store reads through the qualified names without a search_path.
 	store := identity.NewPostgresAccessStore(db)

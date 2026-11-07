@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/app"
@@ -15,7 +17,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
 
@@ -57,7 +58,7 @@ func inventoryRoutes() []gatedRoute {
 func TestDisabledInventoryAnswersModuleNotEnabledOnEveryRoute(t *testing.T) {
 	server, store := newEntitlementModeServer(t)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	if err := store.Disable(ctx, orgID, entitlements.ModuleInventory, "test"); err != nil {
 		t.Fatal(err)
@@ -100,7 +101,7 @@ func TestDisabledInventoryAnswersModuleNotEnabledOnEveryRoute(t *testing.T) {
 func TestDisabledFinanceLeavesInventoryAvailable(t *testing.T) {
 	server, store := newEntitlementModeServer(t)
 	ctx := context.Background()
-	orgID := config.DefaultOrganizationID
+	orgID := testutil.OrgID
 
 	if err := store.Disable(ctx, orgID, entitlements.ModuleFinance, "test"); err != nil {
 		t.Fatal(err)
@@ -119,7 +120,7 @@ func TestDisabledFinanceLeavesInventoryAvailable(t *testing.T) {
 
 func TestExpiredEntitlementIsDisabledOnTheRoute(t *testing.T) {
 	server, _ := newEntitlementModeServer(t)
-	if _, err := server.db.Exec(`UPDATE entitlements.org_modules SET valid_until = now() - interval '1 hour' WHERE org_id=$1 AND module='inventory'`, config.DefaultOrganizationID); err != nil {
+	if _, err := server.db.Exec(`UPDATE entitlements.org_modules SET valid_until = now() - interval '1 hour' WHERE org_id=$1 AND module='inventory'`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	response := server.requestAs(t, server.token, http.MethodGet, "/api/v1/items", "", "")
@@ -145,7 +146,8 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ReceiptMax:     1 << 20,
 		Authenticator: identity.Authenticator{
-			Verifier: fixture.verifier,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    fixture.verifier,
 			Repository: identity.Repository{
 				Store: accessStore,
 				Roles: identityClient,

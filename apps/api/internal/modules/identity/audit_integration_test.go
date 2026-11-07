@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -31,7 +32,7 @@ func auditRows(t *testing.T, harness iamHarness, action, targetID string) []audi
 		SELECT id, actor_subject, action, target_type, target_id, before, after, created_at
 		FROM identity.iam_audit
 		WHERE org_id=$1 AND action=$2 AND target_id=$3
-		ORDER BY created_at ASC, id ASC`, config.DefaultOrganizationID, action, targetID)
+		ORDER BY created_at ASC, id ASC`, testutil.OrgID, action, targetID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +201,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 
 	// The first session for a subject writes one row; the second only moves
 	// last_seen_at.
-	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if err := h.store.TouchSubject(ctxA, "audit-first-seen"); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +283,7 @@ func TestIAMAuditPaginationAndFilters(t *testing.T) {
 		if _, err := h.db.Exec(`
 			INSERT INTO identity.iam_audit (org_id, actor_subject, action, target_type, target_id, after, created_at)
 			VALUES ($1, 'audit-pager', 'test.pagination', 'subject', $2, $3::jsonb, $4)`,
-			config.DefaultOrganizationID, target, payload, now.Add(-time.Duration(4-i)*time.Second)); err != nil {
+			testutil.OrgID, target, payload, now.Add(-time.Duration(4-i)*time.Second)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -352,7 +353,7 @@ func TestIAMAuditIsAppendOnly(t *testing.T) {
 	if err := h.db.QueryRow(`
 		INSERT INTO identity.iam_audit (org_id, actor_subject, action, target_type, target_id, after)
 		VALUES ($1, 'audit-owner', 'test.append-only', 'subject', 'target', '{"subject":"target"}'::jsonb)
-		RETURNING id`, config.DefaultOrganizationID).Scan(&id); err != nil {
+		RETURNING id`, testutil.OrgID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.Exec(`UPDATE identity.iam_audit SET actor_subject='tampered' WHERE id=$1`, id); err == nil {

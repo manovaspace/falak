@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -30,7 +29,7 @@ func TestSameSubjectCanHoldAccessInTwoOrganizations(t *testing.T) {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	store := NewPostgresAccessStore(db)
-	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
 	const subject = "shared-subject"
 
@@ -94,7 +93,7 @@ func TestOrganizationIsolation(t *testing.T) {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	store := NewPostgresAccessStore(db)
-	ctxA := tenancy.WithOrg(context.Background(), config.DefaultOrganizationID)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
 
 	if err := store.TouchSubject(ctxA, "subject-a"); err != nil {

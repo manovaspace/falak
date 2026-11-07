@@ -7,9 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -34,7 +35,7 @@ func TestRequireProvisionedRefusesUnprovisionedOrganization(t *testing.T) {
 		c.SetContext(tenancy.WithOrg(c.Context(), orgID))
 		return c.Next()
 	})
-	app.Get("/protected", RequireProvisioned(fakeProvisioned{config.DefaultOrganizationID: true}), func(c fiber.Ctx) error {
+	app.Get("/protected", RequireProvisioned(fakeProvisioned{testutil.OrgID: true}), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})
 
@@ -53,7 +54,7 @@ func TestRequireProvisionedRefusesUnprovisionedOrganization(t *testing.T) {
 		t.Fatalf("body error = %q, want org_not_provisioned", body.Error)
 	}
 
-	fallback := doProvisioningRequest(t, app, config.DefaultOrganizationID.String())
+	fallback := doProvisioningRequest(t, app, testutil.OrgID.String())
 	_ = fallback.Body.Close()
 	if fallback.StatusCode != fiber.StatusNoContent {
 		t.Fatalf("fallback organization status = %d, want 204", fallback.StatusCode)
@@ -104,7 +105,7 @@ func TestRequireProvisionedAgainstTheMigrationSeed(t *testing.T) {
 	}
 	_ = unprovisioned.Body.Close()
 
-	fallback := doProvisioningRequest(t, app, config.DefaultOrganizationID.String())
+	fallback := doProvisioningRequest(t, app, testutil.OrgID.String())
 	_ = fallback.Body.Close()
 	if fallback.StatusCode != fiber.StatusNoContent {
 		t.Fatalf("fallback organization status = %d, want 204", fallback.StatusCode)

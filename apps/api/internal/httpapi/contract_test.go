@@ -25,7 +25,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
-	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
@@ -94,10 +93,10 @@ func newContractHarness(t *testing.T) contractHarness {
 		{contractAdmin, "admin"},
 		{contractStaff, "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'contract',$3)`, grant.subject, grant.role, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'contract',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, config.DefaultOrganizationID); err != nil {
+		if _, err := db.Exec(`INSERT INTO fryto_access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, testutil.OrgID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,9 +152,10 @@ func newContractHarness(t *testing.T) contractHarness {
 		HTTPClient:     &http.Client{Timeout: 5 * time.Second},
 		CookieSecure:   false,
 		Authenticator: identity.Authenticator{
-			Verifier:   verifier,
-			Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
-			Evaluator:  evaluator,
+			FallbackOrg: testutil.OrgID,
+			Verifier:    verifier,
+			Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
+			Evaluator:   evaluator,
 		},
 		Version: versioning.VersionIdentity{
 			Service: "api", Version: "contract-version", BuildID: "contract-build",
@@ -708,11 +708,11 @@ func TestContractItemLogos(t *testing.T) {
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="10"/></svg>`)
 	h.objects.objects["item-logos/chicken.svg"] = svg
 	var categoryID uuid.UUID
-	if err := h.db.QueryRow(`SELECT id FROM inventory.categories WHERE org_id=$1 ORDER BY id LIMIT 1`, config.DefaultOrganizationID).Scan(&categoryID); err != nil {
+	if err := h.db.QueryRow(`SELECT id FROM inventory.categories WHERE org_id=$1 ORDER BY id LIMIT 1`, testutil.OrgID).Scan(&categoryID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.Exec(`INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,storage_requirement,image_slug,org_id)
-		VALUES($1,$2,'CONTRACT-LOGO','لوگو','Logo','kg','ambient','chicken',$3)`, uuid.New(), categoryID, config.DefaultOrganizationID); err != nil {
+		VALUES($1,$2,'CONTRACT-LOGO','لوگو','Logo','kg','ambient','chicken',$3)`, uuid.New(), categoryID, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 
