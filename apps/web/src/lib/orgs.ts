@@ -3,6 +3,8 @@ export type Org = {
   id: string;
   /** Display name, falling back to the id when the gateway does not name it. */
   name: string;
+  /** Tenant host label, when the gateway sends it. */
+  slug?: string;
 };
 
 export type OrgDirectory = {
@@ -31,7 +33,8 @@ function orgFrom(value: unknown): Org | null {
   const id = text(source, ["id", "org_id", "organization_id"]);
   if (!id) return null;
   const name = text(source, ["name", "display_name", "title", "label"]) ?? id;
-  return { id, name };
+  const slug = text(source, ["slug"]);
+  return slug ? { id, name, slug } : { id, name };
 }
 
 function orgList(value: unknown): unknown[] | null {

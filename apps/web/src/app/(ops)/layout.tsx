@@ -20,6 +20,7 @@ import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import ModuleUnavailable from "../../components/ModuleUnavailable";
 import NotAllowed from "../../components/NotAllowed";
+import NotTenantMember from "../../components/NotTenantMember";
 import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
 import {
@@ -49,15 +50,30 @@ import {
 } from "../../lib/operations";
 import { OperationsContext } from "../../lib/operations-context";
 import { completeOrgSwitch } from "../../lib/org-switch";
-import { orgPickerRequired } from "../../lib/orgs";
+import { type Org, orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
 import {
   type InventoryFilter,
   type OperationAction,
   useStore,
 } from "../../lib/store";
+import { tenantHostForSlug } from "../../lib/tenant/host";
 
 const noop = () => {};
+
+/**
+ * The tenant host of the account's own organization, offered on the "not a
+ * member" screen. Only when the account has exactly one organization with a
+ * slug, so the link is never a guess.
+ */
+function ownOrganizationHref(orgs: readonly Org[]): string | null {
+  const [only, ...rest] = orgs;
+  if (!only?.slug || rest.length > 0 || typeof window === "undefined") {
+    return null;
+  }
+  const host = tenantHostForSlug(window.location.host, only.slug);
+  return host ? `${window.location.protocol}//${host}/` : null;
+}
 
 function OpsLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -87,6 +103,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const needsOrgPicker = session
     ? orgPickerRequired(session.org, session.orgs)
     : false;
+  const hostMismatch = session?.hostMismatch ?? null;
   const block = authStatus === "blocked" ? auth.block : accessBlock;
   const moduleAllowed = canUseModule(pathname, modules);
   const permitted = canAccess(pathname, permissions);
@@ -96,6 +113,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     authStatus,
     hasUser: Boolean(user),
     orgsLoaded,
+    hostMismatch: hostMismatch !== null,
     needsOrgPicker,
     moduleAllowed,
     permitted,
@@ -107,6 +125,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     Boolean(user) &&
     session !== null &&
     orgsLoaded &&
+    hostMismatch === null &&
     moduleAllowed &&
     (sessionOrg !== null || sessionOrgs.length <= 1);
 
@@ -220,6 +239,15 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }
   if (gate === "loading") {
     return <BootScreen />;
+  }
+  if (gate === "not-a-member" && hostMismatch) {
+    return (
+      <NotTenantMember
+        tenantName={hostMismatch.name}
+        ownOrgHref={ownOrganizationHref(orgs)}
+        onLogout={handleLogout}
+      />
+    );
   }
   if (gate === "org-picker") {
     return (

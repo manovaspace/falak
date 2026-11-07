@@ -69,3 +69,18 @@ describe("active organization", () => {
     assert.equal(orgPickerRequired(null, []), false);
   });
 });
+
+describe("organization slug", () => {
+  it("keeps the tenant host label when the gateway sends it", () => {
+    const parsed = parseOrgDirectory({
+      orgs: [
+        { id: "org-a", name: "Anabi", slug: "anabi" },
+        { id: "org-b", name: "B" },
+      ],
+    });
+    assert.deepEqual(parsed.orgs, [
+      { id: "org-a", name: "Anabi", slug: "anabi" },
+      { id: "org-b", name: "B" },
+    ]);
+  });
+});

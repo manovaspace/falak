@@ -23,6 +23,7 @@ import { useI18n } from "../lib/i18n";
 import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
+import TenantLogo from "./TenantLogo";
 
 export type LoginResult =
   | "ok"
@@ -33,9 +34,14 @@ export type LoginResult =
 
 export interface LoginPageProps {
   onLogin: (phone: string, password: string) => Promise<LoginResult>;
+  /**
+   * The tenant of the host the page was opened on, for a branded sign-in. Absent
+   * on a host that names no tenant, which keeps the platform brand.
+   */
+  tenant?: { name: string; logoUrl: string | null } | null;
 }
 
-export function LoginPage({ onLogin }: LoginPageProps) {
+export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
   const { locale, setLocale, t } = useI18n();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -85,8 +91,16 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       <div className="login-decoration login-decoration--two" />
       <div className="login-panel">
         <div className="brand brand--login">
-          <BrandMark className="size-12" />
-          <span>{t("appName")}</span>
+          {tenant ? (
+            <TenantLogo
+              logoUrl={tenant.logoUrl}
+              displayName={tenant.name}
+              className="size-12"
+            />
+          ) : (
+            <BrandMark className="size-12" />
+          )}
+          <span>{tenant ? tenant.name : t("appName")}</span>
         </div>
 
         <Card className="w-full border-border bg-card shadow-sm">

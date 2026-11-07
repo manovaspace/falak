@@ -484,3 +484,193 @@ describe("organization rejection", () => {
     });
   });
 });
+
+describe("tenant host", () => {
+  const ORGS = [
+    { id: "org-a", name: "Anabi" },
+    { id: "org-b", name: "Saffron" },
+  ];
+  const realWindow = (globalThis as { window?: unknown }).window;
+
+  function onHost(host: string | null) {
+    (globalThis as { window?: unknown }).window =
+      host === null ? undefined : { location: { host } };
+  }
+
+  function tenantBody(orgId: string, slug: string) {
+    return {
+      org_id: orgId,
+      slug,
+      name: slug,
+      retired: false,
+      branding: {
+        display_name: slug,
+        primary: "#B82132",
+        accent: null,
+        primary_foreground: "#FFFFFF",
+        logo_url: null,
+        icon_url: null,
+      },
+    };
+  }
+
+  /** The API as seen from a page on a tenant host. */
+  function stubHostSession(options: {
+    orgs: unknown;
+    claimOrg?: string | null;
+    tenant: unknown;
+    tenantStatus?: number;
+    switched?: string[];
+  }) {
+    let scopedOrg = options.claimOrg ?? null;
+    stub(({ url, init }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) {
+        // The claim follows the token: the switched token names the new org.
+        const bearer = new Headers(init?.headers).get("Authorization");
+        const claim =
+          bearer === "Bearer tok-org" ? scopedOrg : options.claimOrg;
+        return json({
+          ...SESSION,
+          org: claim ? { id: claim } : undefined,
+        });
+      }
+      if (url.endsWith("/orgs")) return json(options.orgs);
+      if (url.includes("/public/tenants/")) {
+        return json(options.tenant, options.tenantStatus ?? 200);
+      }
+      if (url.endsWith("/session/org")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          org_id?: string;
+        };
+        options.switched?.push(body.org_id ?? "");
+        scopedOrg = body.org_id ?? null;
+        return json({ access_token: "tok-org" });
+      }
+      return json({}, 404);
+    });
+  }
+
+  afterEach(() => {
+    (globalThis as { window?: unknown }).window = realWindow;
+  });
+
+  it("marks a non-member of the host's organization and selects nothing", async () => {
+    onHost("saffron.falak.manova.space");
+    stubHostSession({
+      orgs: { orgs: [ORGS[0]], active_org_id: "org-a" },
+      tenant: tenantBody("org-b", "saffron"),
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.deepEqual(state.session.hostMismatch, {
+        slug: "saffron",
+        name: "saffron",
+      });
+      assert.equal(state.session.org, null);
+      assert.equal(state.session.orgsLoaded, true);
+    }
+  });
+
+  it("switches the token to the host's organization for a member of several", async () => {
+    onHost("saffron.falak.manova.space");
+    const switched: string[] = [];
+    stubHostSession({
+      orgs: { orgs: ORGS, active_org_id: "org-a" },
+      claimOrg: "org-a",
+      tenant: tenantBody("org-b", "saffron"),
+      switched,
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    assert.deepEqual(switched, ["org-b"]);
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-b");
+      assert.equal(state.session.hostMismatch ?? null, null);
+    }
+  });
+
+  it("keeps a token that is already scoped to the host's organization", async () => {
+    onHost("anabi.falak.manova.space");
+    const switched: string[] = [];
+    stubHostSession({
+      orgs: { orgs: ORGS, active_org_id: "org-a" },
+      claimOrg: "org-a",
+      tenant: tenantBody("org-a", "anabi"),
+      switched,
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    assert.deepEqual(switched, []);
+    const state = getState();
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+      assert.equal(state.session.hostMismatch ?? null, null);
+    }
+  });
+
+  it("does not offer the picker on a tenant host: the host decides", async () => {
+    onHost("anabi.falak.manova.space");
+    stubHostSession({
+      orgs: { orgs: ORGS },
+      tenant: tenantBody("org-a", "anabi"),
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+    }
+  });
+
+  it("behaves as before on a host that names no tenant", async () => {
+    onHost("fryto-ops.demo.manova.space");
+    const seen: string[] = [];
+    stub(({ url }) => {
+      seen.push(url);
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session")) return json(SESSION);
+      if (url.endsWith("/orgs")) return json({ orgs: ORGS });
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    assert.equal(
+      seen.some((url) => url.includes("/public/tenants/")),
+      false,
+    );
+    const state = getState();
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org, null);
+      assert.equal(state.session.hostMismatch ?? null, null);
+    }
+  });
+
+  it("falls back to the account's own organization when the lookup fails", async () => {
+    onHost("saffron.falak.manova.space");
+    stubHostSession({
+      orgs: { orgs: [ORGS[0]], active_org_id: "org-a" },
+      claimOrg: "org-a",
+      tenant: { error: "down" },
+      tenantStatus: 503,
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+      assert.equal(state.session.hostMismatch ?? null, null);
+    }
+  });
+});
