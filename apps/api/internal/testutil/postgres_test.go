@@ -3,6 +3,7 @@ package testutil
 import (
 	"context"
 	"fmt"
+	"github.com/google/uuid"
 	"os"
 	"strings"
 	"testing"
@@ -118,10 +119,20 @@ func TestIsolatedDatabaseNameRoundTrip(t *testing.T) {
 }
 
 func TestSweepDropsOnlyStaleOwnedDatabases(t *testing.T) {
-	databaseURL := strings.TrimSpace(os.Getenv("FALAK_TEST_DATABASE_URL"))
-	if databaseURL == "" || strings.TrimSpace(os.Getenv("FALAK_TEST_ALLOW_DB_RESET")) != "true" {
-		t.Skip("set FALAK_TEST_DATABASE_URL and FALAK_TEST_ALLOW_DB_RESET=true to run against a disposable database")
+	// Same opt-in as openPostgres, so the CI release tier (TEST_DATABASE_URL)
+	// runs this test instead of skipping it.
+	config := resolveTestDatabase(
+		os.Getenv("FALAK_TEST_DATABASE_URL"),
+		os.Getenv("TEST_DATABASE_URL"),
+		os.Getenv("FALAK_TEST_ALLOW_DB_RESET"),
+	)
+	if config.URL == "" {
+		t.Skip("set FALAK_TEST_DATABASE_URL to an isolated disposable database")
 	}
+	if !config.AllowReset {
+		t.Fatal("set FALAK_TEST_ALLOW_DB_RESET=true only for a disposable test database")
+	}
+	databaseURL := config.URL
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	db, err := database.Open(ctx, databaseURL)
@@ -134,7 +145,8 @@ func TestSweepDropsOnlyStaleOwnedDatabases(t *testing.T) {
 	now := time.Now()
 	stale := fmt.Sprintf("test_%d_5f1e2d3c4b5a6978", now.Add(-7*time.Hour).Unix())
 	fresh := isolatedDatabaseName(now)
-	legacy := "test_" + strings.Repeat("a", 32)
+	// Random, so concurrent runs against one cluster do not collide.
+	legacy := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	for _, name := range []string{stale, fresh, legacy} {
 		if _, err := db.ExecContext(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
 			t.Fatalf("create %s: %v", name, err)
