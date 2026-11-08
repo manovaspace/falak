@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
@@ -59,6 +60,11 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		// 8192. Keep the previous request/response size boundary.
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
+		// Slow clients must not hold connections forever; the write limit leaves
+		// room for streaming a 10 MiB receipt file.
+		ReadTimeout:  60 * time.Second,
+		WriteTimeout: 120 * time.Second,
+		IdleTimeout:  120 * time.Second,
 	})
 	// Fiber v3 removed DisableStartupMessage; the pre-startup hook suppresses
 	// the banner so the service logs its own structured line.

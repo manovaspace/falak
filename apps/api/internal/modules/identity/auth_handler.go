@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	orbit "github.com/manovaspace/orbit-observability"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )
@@ -97,9 +98,36 @@ func (h AuthHandler) refresh(c fiber.Ctx) error {
 	return h.forwardTokens(c, "/api/v1/auth/token/refresh", body)
 }
 
+// logout revokes the refresh token held in the cookie, then clears the cookie.
+// Orbit Auth has no revoke endpoint yet, so revocation rotates instead: the
+// gateway's token/refresh call revokes the presented refresh token and issues a
+// new pair. The new pair is discarded here, never set as a cookie or returned.
+// Revocation is best-effort: a gateway failure is logged and the logout still
+// completes. Replace this with a real revoke call once Orbit Auth offers one.
 func (h AuthHandler) logout(c fiber.Ctx) error {
+	if token := c.Cookies(refreshCookie); token != "" {
+		h.revokeRefreshToken(c, token)
+	}
 	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: "", Path: "/api/v1", HTTPOnly: true, Secure: h.CookieSecure, SameSite: "Strict", MaxAge: -1})
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// revokeRefreshToken rotates the refresh token through the gateway and drops
+// the response. Failures are logged without the token.
+func (h AuthHandler) revokeRefreshToken(c fiber.Ctx, token string) {
+	body, _ := json.Marshal(map[string]string{"refresh_token": token})
+	response, err := h.request(c, "/api/v1/auth/token/refresh", body)
+	if err != nil {
+		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
+			"error.type", fmt.Sprintf("%T", err))
+		return
+	}
+	defer func() { _ = response.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
+			"http.response.status_code", response.StatusCode)
+	}
 }
 
 func (h AuthHandler) session(c fiber.Ctx) error {
