@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.13.0](https://github.com/manovaspace/falak/compare/v0.12.0...v0.13.0) (2026-11-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **db:** identity.user_roles no longer exists; a binary from before falak#168 cannot run against this schema.
+* env vars, cookie, database/role names, binary names and the deploy gate service name change; follow the cutover in DEPLOYMENT.md.
+
+### Features
+
+* **api:** rate limit sign-in per client address and per identifier ([c07671f](https://github.com/manovaspace/falak/commit/c07671f8217a2052a685692d1ee8ae7d33fdd4c2))
+* **db:** drop the legacy identity.user_roles table (00038) ([85b1eae](https://github.com/manovaspace/falak/commit/85b1eaecfc3d7fc9e928bd8bb9ccbe50acbde82e))
+* **db:** run the demo API as the non-owner role falak_app ([6e59274](https://github.com/manovaspace/falak/commit/6e5927403b7fbf73ba6e5de3ba0dcf093a923daa))
+* **db:** run the demo API as the non-owner role falak_app ([9dca013](https://github.com/manovaspace/falak/commit/9dca01375bd3e12510a06e9de42ea92a0815f98b))
+* **identity:** revoke the refresh token on logout ([418b7b4](https://github.com/manovaspace/falak/commit/418b7b4d4d1e68f004a5d799e069de7f20d4de5a))
+* **identity:** revoke the refresh token on logout ([87db726](https://github.com/manovaspace/falak/commit/87db726fc9009a96147d229392cea41ede71ab9b))
+* **web:** move the Fryto demo to the Falak tenant hosts ([486f287](https://github.com/manovaspace/falak/commit/486f287f82ff8cfbaefed7b7462ca8d366ab3ca7))
+* **web:** move the Fryto demo to the Falak tenant hosts ([c6562af](https://github.com/manovaspace/falak/commit/c6562afb01f24c1647ce931280eaee5f85391e80))
+
+
+### Bug Fixes
+
+* **api:** gate demo deploys on /readyz, size the pool, drain the outbox ([febb611](https://github.com/manovaspace/falak/commit/febb6117cced22eece2461263b21a709c5b7a2b0))
+* **api:** gate demo deploys on /readyz, size the pool, drain the outbox ([71434db](https://github.com/manovaspace/falak/commit/71434dbe8764dd8c2d3427622f8426d33cab4e9b))
+* **api:** hide internal errors, revoke refresh token on logout, add server timeouts ([03d0414](https://github.com/manovaspace/falak/commit/03d0414693315285015094a03243966b435c21d4))
+* **api:** log every outbox batch error ([5709e5f](https://github.com/manovaspace/falak/commit/5709e5f058cfa17f9ad89ae1638ea044bc25b28e))
+* **api:** sign-in rate limits, logout revocation, no leaked errors, timeouts ([8d7e1be](https://github.com/manovaspace/falak/commit/8d7e1be143551b6f75c825f27e8f60a401a80e1c))
+* **deploy:** drop the old ADR-006 host port binds ([3a42ed4](https://github.com/manovaspace/falak/commit/3a42ed4a21152d1c9cd2a9cc7fac66c34db3ea88))
+* **deploy:** drop the old ADR-006 host port binds ([fbc7abe](https://github.com/manovaspace/falak/commit/fbc7abe01868da0428aafa87b8f0720778f054a9))
+* **deps:** update github.com/aws/aws-sdk-go-v2/config to v1.33.14 on current main ([92a90f6](https://github.com/manovaspace/falak/commit/92a90f6ce651428a8246d8eaf35b659227104cdc))
+* **identity:** forward the resolved client IP to the auth gateway ([1d22a61](https://github.com/manovaspace/falak/commit/1d22a615143c24faac883394c7638d5fa256f99a))
+* **identity:** forward the resolved client IP to the auth gateway ([edf43e2](https://github.com/manovaspace/falak/commit/edf43e2adeb556da3ff863bc12512ff01c24e9a3))
+* move Falak into its ADR-058 port block (10100-10149) ([c1bb451](https://github.com/manovaspace/falak/commit/c1bb45111b5f6651b706aafa84136aeeccfe747b))
+* move Falak into its ADR-058 port block (10100-10149) ([f5209cd](https://github.com/manovaspace/falak/commit/f5209cdfde36be6c5abd1285cd52e683db2cc58c))
+
+
+### Code Refactoring
+
+* **identity:** stop reading and writing identity.user_roles ([116e369](https://github.com/manovaspace/falak/commit/116e3691d9093964d67c1e7aff66fac28c2e0a0f))
+* **identity:** stop reading and writing identity.user_roles ([3a8eae4](https://github.com/manovaspace/falak/commit/3a8eae4a0d0e2447713cf610dfaceea1e00f56e5))
+* rename the product from Fryto Ops to Falak ([d909dd8](https://github.com/manovaspace/falak/commit/d909dd845dc97319242909763d11afc6e858686c))
+
 ## [0.12.0](https://github.com/manovaspace/falak/compare/v0.11.1...v0.12.0) (2026-11-07)
 
 
