@@ -114,6 +114,8 @@ github.com/manovaspace/orbit-auth v0.5.0 h1:w+Hkq8A4oqYfjLXAX6e33iC+ge2pmN+n3xmB
 github.com/manovaspace/orbit-auth v0.5.0/go.mod h1:s0wMeDiPHd0wOeEOlW4O8Sbn+dD/DhAt7jsCnthwujA=
 github.com/manovaspace/orbit-auth v0.5.1 h1:SismTiGReLa5Y6P/BQnMggjPfDL5UCpaOfI+fsOVpIk=
 github.com/manovaspace/orbit-auth v0.5.1/go.mod h1:s0wMeDiPHd0wOeEOlW4O8Sbn+dD/DhAt7jsCnthwujA=
+github.com/manovaspace/orbit-auth v0.7.0 h1:/LPf+zlA2UNdLgpdl51ZIcWdfrk5TrTPVbWxNHad3lc=
+github.com/manovaspace/orbit-auth v0.7.0/go.mod h1:s0wMeDiPHd0wOeEOlW4O8Sbn+dD/DhAt7jsCnthwujA=
 github.com/manovaspace/orbit-message-bus v0.1.0 h1:fvmzAkUqb2UYJ/FG8n42gFOYo237fgFRYgOY0g3CHAg=
 github.com/manovaspace/orbit-message-bus v0.1.0/go.mod h1:9aNLa+5qOP+UUCvv/T5CAXPuaNaAPNjD4DjZlcchgmo=
 github.com/manovaspace/orbit-observability v0.2.0 h1:0hjuptxvlwsyIx1ZdIoXz5BBA5dHteHgEorencedego=
