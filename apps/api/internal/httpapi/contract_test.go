@@ -147,12 +147,6 @@ func (g *contractGateway) refreshCalls() []string {
 	return append([]string(nil), g.refreshTokens...)
 }
 
-func (g *contractGateway) setRefreshStatus(status int) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.refreshStatus = status
-}
-
 func newContractHarness(t *testing.T) contractHarness {
 	t.Helper()
 	db := testutil.OpenPostgres(t)
