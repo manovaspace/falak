@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -392,6 +393,18 @@ func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, 
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
 	}
 	req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	// The gateway buckets auth classes per client IP. Without this header every
+	// Falak user shares the API container's bucket. c.IP() already applies
+	// TRUST_PRIVATE_PROXIES (internal/app/router.go): it reads the client address
+	// from X-Forwarded-For only for loopback and private peers, and Caddy
+	// overwrites that header. The gateway believes this value only when Falak's
+	// address is in its RATE_LIMIT_TRUSTED_PROXIES. The incoming chain is not
+	// copied, so a client cannot add hops, and a non-IP value is left unset.
+	if ip := c.IP(); ip != "" {
+		if _, err := netip.ParseAddr(ip); err == nil {
+			req.Header.Set(fiber.HeaderXForwardedFor, ip)
+		}
+	}
 	if forwardAuthorization {
 		req.Header.Set(fiber.HeaderAuthorization, c.Get(fiber.HeaderAuthorization))
 	}
