@@ -214,8 +214,7 @@ func (s *PostgresAccessStore) ListRoleAssignmentEntries(ctx context.Context, sub
 }
 
 // CreateRoleAssignmentEntry adds one scoped grant. An existing identical grant
-// keeps its id, so the endpoint is idempotent. Legacy keeps the previous
-// binary's table in sync for a system role.
+// keeps its id, so the endpoint is idempotent.
 func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error) {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
@@ -240,13 +239,6 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 	})
 	if err != nil {
 		return AssignmentEntry{}, err
-	}
-	if input.Legacy {
-		if err := queries.InsertLegacyUserRole(ctx, sqlcgen.InsertLegacyUserRoleParams{
-			SubjectID: input.Subject, Role: input.Role, AssignedBy: input.ActorSubject, OrgID: orgArg(ctx),
-		}); err != nil {
-			return AssignmentEntry{}, err
-		}
 	}
 	entry := AssignmentEntry{
 		ID: id, Subject: input.Subject, Role: input.Role,
@@ -310,19 +302,6 @@ func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id 
 	}
 	if rows == 0 {
 		return ErrAssignmentNotFound
-	}
-	remaining, err := queries.CountAuthorizationSubjectRoleAssignments(ctx, sqlcgen.CountAuthorizationSubjectRoleAssignmentsParams{
-		OrgID: org, Subject: assignment.Subject, RoleKey: assignment.RoleKey,
-	})
-	if err != nil {
-		return err
-	}
-	if remaining == 0 {
-		if err := queries.DeleteLegacyUserRole(ctx, sqlcgen.DeleteLegacyUserRoleParams{
-			OrgID: orgArg(ctx), SubjectID: assignment.Subject, Role: assignment.RoleKey,
-		}); err != nil {
-			return err
-		}
 	}
 	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: actor,

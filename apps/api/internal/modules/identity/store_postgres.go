@@ -31,13 +31,21 @@ func orgArg(ctx context.Context) uuid.UUID {
 }
 
 func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
-	rows, err := s.queries.ListRoles(ctx, sqlcgen.ListRolesParams{SubjectID: subject, OrgID: orgArg(ctx)})
+	rows, err := s.queries.ListRoles(ctx, sqlcgen.ListRolesParams{Subject: subject, OrgID: orgArg(ctx)})
 	if err != nil {
 		return nil, err
 	}
+	// System roles only, at any scope: custom roles are evaluated by the
+	// scoped authorizer and never appear in the principal's role list.
+	system := make(map[string]bool)
+	for _, key := range systemRoleKeys() {
+		system[key] = true
+	}
 	roles := make([]authorization.Role, 0, len(rows))
 	for _, role := range rows {
-		roles = append(roles, authorization.Role(role))
+		if system[role] {
+			roles = append(roles, authorization.Role(role))
+		}
 	}
 	return roles, nil
 }
@@ -114,7 +122,7 @@ func (s *PostgresAccessStore) SubjectsMatching(ctx context.Context, pattern stri
 
 // SubjectIsAdmin reports whether the subject holds an Admin or Developer role.
 func (s *PostgresAccessStore) SubjectIsAdmin(ctx context.Context, subject string) (bool, error) {
-	return s.queries.AccessSubjectIsAdmin(ctx, sqlcgen.AccessSubjectIsAdminParams{SubjectID: subject, OrgID: orgArg(ctx)})
+	return s.queries.AccessSubjectIsAdmin(ctx, sqlcgen.AccessSubjectIsAdminParams{Subject: subject, OrgID: orgArg(ctx)})
 }
 
 // UpdateDisplayName renames an existing access subject and reports whether one
@@ -131,26 +139,29 @@ func (s *PostgresAccessStore) UpdateDisplayName(ctx context.Context, subject, na
 	return rows > 0, nil
 }
 
+// assignmentSource filters access subjects. $5 is the system role key array:
+// a subject counts as holding a role when it has a system-role assignment at
+// any scope. The list query uses $6 and $7 for LIMIT and OFFSET.
 const assignmentSource = ` FROM identity.access_subjects u WHERE u.org_id=$1 AND ($2::text = '' OR u.subject_id ILIKE $2)
-		AND ($3::text = '' OR EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id AND f.role=$3))
-		AND ($4::text = '' OR ($4='pending' AND NOT EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id))
-		OR ($4='assigned' AND EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id)))`
+		AND ($3::text = '' OR EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=$3 AND f.role_key=ANY($5::text[])))
+		AND ($4::text = '' OR ($4='pending' AND NOT EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=ANY($5::text[])))
+		OR ($4='assigned' AND EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=ANY($5::text[]))))`
 
 func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error) {
-	args := []any{orgID(ctx), query.Pattern, query.Role, query.AccessState}
+	args := []any{orgID(ctx), query.Pattern, query.Role, query.AccessState, systemRoleKeys()}
 	var total int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+assignmentSource, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	// Page accounts first, then join every role assigned to those accounts.
+	// Page accounts first, then join every system role assigned to those accounts.
 	// A role filter selects accounts without truncating their returned role arrays.
 	listQuery := `WITH selected_accounts AS (
 		SELECT u.subject_id,COALESCE(u.display_name,'') AS display_name,u.first_seen_at,u.last_seen_at,
-		NOT EXISTS (SELECT 1 FROM identity.user_roles f WHERE f.org_id=$1 AND f.subject_id=u.subject_id) AS pending` + assignmentSource + `
-		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $5 OFFSET $6)
-		SELECT u.subject_id,u.display_name,r.role,u.first_seen_at,u.last_seen_at FROM selected_accounts u
-		LEFT JOIN identity.user_roles r ON r.org_id=$1 AND r.subject_id=u.subject_id
-		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role`
+		NOT EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=ANY($5::text[])) AS pending` + assignmentSource + `
+		ORDER BY pending DESC,u.last_seen_at DESC,u.subject_id LIMIT $6 OFFSET $7)
+		SELECT u.subject_id,u.display_name,r.role_key,u.first_seen_at,u.last_seen_at FROM selected_accounts u
+		LEFT JOIN (SELECT DISTINCT subject, role_key FROM identity.role_assignments WHERE org_id=$1 AND role_key=ANY($5::text[])) r ON r.subject=u.subject_id
+		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role_key`
 	args = append(args, query.PageSize, query.Offset)
 	rows, err := s.db.QueryContext(ctx, listQuery, args...)
 	if err != nil {
@@ -193,7 +204,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 
 	if !input.CanManageAdmins {
 		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject=$1 AND org_id=$2 AND role_key IN ('admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
 			return err
 		}
 		if targetIsAdmin {
@@ -213,9 +224,6 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, input.Subject, org); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2`, input.Subject, org); err != nil {
-		return err
-	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM identity.role_assignments WHERE subject=$1 AND org_id=$2`, input.Subject, org); err != nil {
 		return err
 	}
@@ -228,7 +236,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	}
 	if !keepsAdmin {
 		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject_id) FROM identity.user_roles WHERE org_id=$1 AND role IN ('admin', 'developer')`, org).Scan(&admins); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject) FROM identity.role_assignments WHERE org_id=$1 AND role_key IN ('admin', 'developer')`, org).Scan(&admins); err != nil {
 			return err
 		}
 		if admins == 0 {
@@ -236,9 +244,6 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 		}
 	}
 	for _, role := range input.Roles {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,$3,$4)`, input.Subject, role, input.ActorSubject, org); err != nil {
-			return err
-		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, org, input.Subject, role, input.ScopeType, input.ScopeID); err != nil {
 			return err
 		}

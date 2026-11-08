@@ -120,7 +120,7 @@ func TestMigrationProvisionsTheDefaultOrganization(t *testing.T) {
 }
 
 // TestRemoveSubjectAssignmentsOnlyRemovesThatOrganization proves the removal is
-// scoped by organization and subject and touches the legacy table too.
+// scoped by organization and subject.
 func TestRemoveSubjectAssignmentsOnlyRemovesThatOrganization(t *testing.T) {
 	db, store := openProvisioningStore(t)
 	ctx := context.Background()
@@ -128,8 +128,8 @@ func TestRemoveSubjectAssignmentsOnlyRemovesThatOrganization(t *testing.T) {
 	subject := "orbit-subject-1"
 	other := "orbit-subject-2"
 
-	// The legacy table is keyed by (subject, role), so the same subject uses a
-	// different role in the second organization and both rows can exist.
+	// The same subject holds a different role in the second organization and
+	// both rows can exist.
 	insertAssignment(t, db, orgA, subject, "staff")
 	insertAssignment(t, db, orgB, subject, "admin")
 	insertAssignment(t, db, orgA, other, "staff")
@@ -138,21 +138,15 @@ func TestRemoveSubjectAssignmentsOnlyRemovesThatOrganization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if removed.Scoped != 1 || removed.Legacy != 1 {
-		t.Fatalf("removed = %+v, want one scoped and one legacy row", removed)
+	if removed.Scoped != 1 {
+		t.Fatalf("removed = %+v, want one scoped row", removed)
 	}
 
 	if count := assignmentCount(t, db, "identity.role_assignments", "subject", orgA, subject); count != 0 {
 		t.Fatalf("org A subject scoped rows = %d, want 0", count)
 	}
-	if count := assignmentCount(t, db, "identity.user_roles", "subject_id", orgA, subject); count != 0 {
-		t.Fatalf("org A subject legacy rows = %d, want 0", count)
-	}
 	if count := assignmentCount(t, db, "identity.role_assignments", "subject", orgB, subject); count != 1 {
 		t.Fatalf("org B subject scoped rows = %d, want 1", count)
-	}
-	if count := assignmentCount(t, db, "identity.user_roles", "subject_id", orgB, subject); count != 1 {
-		t.Fatalf("org B subject legacy rows = %d, want 1", count)
 	}
 	if count := assignmentCount(t, db, "identity.role_assignments", "subject", orgB, other); count != 0 {
 		t.Fatalf("org B other-subject scoped rows = %d, want 0", count)
@@ -216,9 +210,6 @@ func insertAssignment(t *testing.T, db *sql.DB, orgID uuid.UUID, subject, role s
 	if _, err := db.Exec(`INSERT INTO identity.role_assignments (org_id, subject, role_key) VALUES ($1, $2, $3)`, orgID, subject, role); err != nil {
 		t.Fatalf("insert scoped assignment: %v", err)
 	}
-	if _, err := db.Exec(`INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id) VALUES ($1, $2, 'test', $3)`, subject, role, orgID); err != nil {
-		t.Fatalf("insert legacy assignment: %v", err)
-	}
 }
 
 func assignmentCount(t *testing.T, db *sql.DB, table, subjectColumn string, orgID uuid.UUID, subject string) int {
@@ -272,12 +263,6 @@ func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
 		t.Fatalf("owners = %v, want [creator]", got)
 	}
 
-	// The legacy table the request path reads must agree, or the creator
-	// could not pass the "access has been assigned" check.
-	var legacy int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity.user_roles WHERE org_id = $1 AND subject_id = 'creator' AND role = 'owner'`, orgID).Scan(&legacy); err != nil || legacy != 1 {
-		t.Fatalf("legacy owner rows = %d, %v; want 1", legacy, err)
-	}
 	var audited int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity.iam_audit WHERE org_id = $1 AND action = 'assignment.granted' AND actor_subject = 'system:auth-event'`, orgID).Scan(&audited); err != nil || audited != 1 {
 		t.Fatalf("grant audit rows = %d, %v; want 1", audited, err)

@@ -53,9 +53,6 @@ func main() {
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT(org_id,subject_id) DO NOTHING`, *subject, orgID); err != nil {
 		log.Fatal(err)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'bootstrap',$3) ON CONFLICT(org_id,subject_id,role) DO NOTHING`, *subject, *role, orgID); err != nil {
-		log.Fatal(err)
-	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, orgID, *subject, *role); err != nil {
 		log.Fatal(err)
 	}

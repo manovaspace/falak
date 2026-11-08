@@ -11,23 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const deleteLegacyRoleAssignmentsForSubject = `-- name: DeleteLegacyRoleAssignmentsForSubject :execrows
-DELETE FROM identity.user_roles WHERE org_id = $1 AND subject_id = $2
-`
-
-type DeleteLegacyRoleAssignmentsForSubjectParams struct {
-	OrgID     uuid.UUID
-	SubjectID string
-}
-
-func (q *Queries) DeleteLegacyRoleAssignmentsForSubject(ctx context.Context, arg DeleteLegacyRoleAssignmentsForSubjectParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteLegacyRoleAssignmentsForSubject, arg.OrgID, arg.SubjectID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deleteRoleAssignmentsForSubject = `-- name: DeleteRoleAssignmentsForSubject :execrows
 DELETE FROM identity.role_assignments WHERE org_id = $1 AND subject = $2
 `

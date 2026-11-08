@@ -74,7 +74,7 @@ func newReceiptTestServer(t *testing.T) receiptTestServer {
 	if err := migrations.Up(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES('receipt-manager','admin','test',$1)`, testutil.OrgID); err != nil {
+	if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,'receipt-manager','admin') ON CONFLICT DO NOTHING`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 
