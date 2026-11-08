@@ -12,9 +12,11 @@ access control.
 - The `github.com/manovaspace/orbit-auth/token` package documentation owns
   token validation, JWKS caching, and key-rotation rules.
 - The API proxies auth gateway operations and moves refresh tokens into an
-  HttpOnly, SameSite cookie. Access tokens stay in browser memory.
+  HttpOnly, SameSite cookie. Access tokens stay in browser memory. Falak
+  forwards the resolved client IP as `X-Forwarded-For`; the gateway honours it
+  only when Falak's address is in `RATE_LIMIT_TRUSTED_PROXIES`.
 - Falak stores only Orbit subject IDs in its access registry and role
-  assignments in `identity.user_roles` and `identity.role_assignments`;
+  assignments in `identity.role_assignments`;
   it does not copy Orbit credentials or profile records. Since `00017` the
   identity tables live in schema `identity` and every query qualifies
   `identity.<table>`.
@@ -24,10 +26,10 @@ access control.
   code definitions by `SyncSystemRoles`, which `cmd/migrate` and every process
   that owns the identity store call after the schema is current. The sync is
   idempotent.
-- The expand migration `00021_authorization_roles.sql` copies every existing
-  `identity.fryto_user_roles` row (`identity.user_roles` since 00036) into `identity.role_assignments` with an
-  organization-wide scope. `identity.fryto_user_roles` stays until the contract
-  migration; the role-administration API and `cmd/assign-role` write both.
+- `identity.role_assignments` is the only role table. The expand migration
+  `00021_authorization_roles.sql` copied the legacy `fryto_user_roles` rows into
+  it with an organization-wide scope, and `00038_drop_legacy_user_roles.sql`
+  dropped the legacy table (`identity.user_roles` since 00036).
 - A database-backed repository resolves assignments on every protected request.
 - `/auth/session` records each verified subject in
   `identity.access_subjects` under the request's organization, including
@@ -201,7 +203,7 @@ with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
 assignment is `409 last_admin`; removing, suspending or demoting the last
 organization-wide `owner` is `409 last_owner`. The API writes an assignment id
 (migration `00025`) so one scoped grant can be revoked without touching the
-others, and it keeps `identity.user_roles` (`identity.fryto_user_roles` before 00036) in sync for system roles.
+others.
 
 ### Access audit
 
