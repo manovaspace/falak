@@ -98,7 +98,7 @@ func load(requireObjectStorage bool) (Config, error) {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
 	}
 	if cfg.Port == "" {
-		cfg.Port = "16000"
+		cfg.Port = "10101"
 	}
 	port, err := strconv.Atoi(cfg.Port)
 	if err != nil || port < 1 || port > 65535 {

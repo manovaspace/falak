@@ -31,7 +31,7 @@ Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAI
 
 ```bash
 bun install
-bun run dev         # http://localhost:16001 (@falak/web)
+bun run dev         # http://localhost:10102 (@falak/web)
 bun run build
 bun run start
 bun run typecheck
@@ -42,7 +42,7 @@ bun run test        # @falak/web tests: locale, search, navigation, data layer
 bun run clean
 ```
 
-Dev server runs on **port 16001**.
+Dev server runs on **port 10102**.
 
 ## Stack
 
@@ -68,7 +68,7 @@ Dev server runs on **port 16001**.
 - **Monorepo packages:** `@falak/core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. Users sign in with mobile number and password (the web app sends an E.164 `identifier`); phone OTP is added later through the same identifier. Email/password remains available for existing Orbit accounts. The API proxies sign-in to the Orbit gateway (`ORBIT_AUTH_GATEWAY_URL`) and sets the refresh cookie itself: `falak_refresh`, `Path=/api/v1`, `HttpOnly`, `Secure` (when `COOKIE_SECURE`), `SameSite=Strict`, no `Domain`, so it is host-only and the web rewrite keeps it same-origin. The web app keeps the access token in memory only and restores the session from that cookie. Access tokens carry the `org` claim and nothing else about roles; a token without one is refused with `403 org_required` (there is no default tenant: `DEFAULT_ORG_ID` is read only by the migration backfill, the operator commands and the explicit `TENANCY_FALLBACK=on` escape hatch). A successful Orbit sign-in does not grant Falak access until an Admin assigns a role. Sign-in, OTP request and OTP verify are rate limited in the identity module (`AuthLimits`): 30 requests a minute per client address, 5 failed attempts per identifier and 3 OTP sends per identifier in 15 minutes. The client address comes from `X-Forwarded-For` only when `TRUST_PRIVATE_PROXIES=true` (behind the shared Caddy); logout revokes the refresh token by rotating it.
 - **Domain separation:** Never import `@falak/people` into `@falak/core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
-- **API process modes:** the demo runs four API processes: `apps/api/cmd/all` on `16000` plus the split `cmd/identity` on `16002`, `cmd/inventory` on `16003` and `cmd/receipts` on `16004`, each with its own database connection. Caddy (`manova-infra/caddy/falak-api.caddy`) routes disjoint `/api/v1/*` prefixes to the split processes and everything else (branding, version routes) to `cmd/all`; `/internal/*` is never public. `cmd/server` is a thin alias for `cmd/all`. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
+- **API process modes:** the demo runs four API processes: `apps/api/cmd/all` on `10101` plus the split `cmd/identity` on `10108`, `cmd/inventory` on `10110` and `cmd/receipts` on `10111`, each with its own database connection. Caddy (`manova-infra/caddy/falak-api.caddy`) routes disjoint `/api/v1/*` prefixes to the split processes and everything else (branding, version routes) to `cmd/all`; `/internal/*` is never public. `cmd/server` is a thin alias for `cmd/all`. Receipts tables live in schema `receipts`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
 
 ## Tenant hosts
@@ -76,7 +76,7 @@ Dev server runs on **port 16001**.
 One host per tenant: `<slug>.falak.<env>` (decision of 2026-11-07; modules live inside Falak, not on their own hosts). The slug is owned by Orbit Auth (`organizations.slug`).
 
 - `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
-- Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:16001` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
+- Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:10102` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
 - The sign-in page is branded from the public tenant answer (`useHostTenant`). After sign-in `loadOrgs` reconciles the host with the session: a member is switched to the host's organization, a non-member gets the "not a member" screen (`NotTenantMember`, gate `not-a-member`) and nothing loads. **The host only selects and brands; it never authorizes.** The API still scopes every request by the access token's `org` claim.
 - Each tenant is its own origin, so `localStorage` (receipt drafts, locale, remembered organization) and the refresh cookie (`falak_refresh`, host-only) are isolated per tenant without further work.
 
@@ -110,7 +110,7 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 ## Deployment environments
 
 - Falak initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
-- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `16001`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `16000`; this is not a dedicated demo machine.
+- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `10102`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `10101`; this is not a dedicated demo machine.
 - Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
 - Staging and production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
@@ -137,18 +137,18 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 
 ```
 falak/
-├── apps/web/           # @falak/web — Next.js UI (port 16001)
+├── apps/web/           # @falak/web — Next.js UI (port 10102)
 │   └── src/app|components|lib
-├── apps/api/           # modular Go/Fiber API (port 16000; PostgreSQL + private S3-compatible storage)
+├── apps/api/           # modular Go/Fiber API (port 10101; PostgreSQL + private S3-compatible storage)
 ├── packages/core/      # @falak/core — Inventory domain and API client
 ├── packages/people/    # @falak/people — employees, payroll math, KPI evaluations
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
-└── docker-compose.yml  # host 16001 → container 3000
+└── docker-compose.yml  # host 10102 → container 3000
 ```
 
 ## Session pre-flight
 
-1. `rtk o port list` — confirm port 16001
+1. `rtk o port list` — confirm port 10102
 2. `bun run selfcheck` — verify core domain and mocked API asserts pass before making edits
 3. `rtk git log --oneline -6 origin/main` — inspect recent commits
 
