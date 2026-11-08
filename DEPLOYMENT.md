@@ -128,11 +128,22 @@ re-enable them.
   `templates/demo/verify-demo.sh falak` in `orbit-infra` to prove the
   read-only mount, memory cap and rollback contract.
 - **Gate registration.** `/etc/deploy-gate/services.conf` holds
-  `falak demo falak max_bytes=209715200 health_url=http://172.18.0.1:16000/healthz`.
-  The gate polls that URL with `curl` from the host and restores the previous
-  release on a non-2xx answer. Loopback does not answer because `api` binds
-  `172.18.0.1` only; polling the public hostname would also test DNS and Caddy
-  and turn a Caddy problem into a failed deploy.
+  `falak demo falak max_bytes=209715200 health_timeout=90 health_cmd=/srv/demo/falak/current/deploy/health.sh`.
+  The release carries `deploy/health.sh` (from `deploy/demo/health.sh`), which
+  the gate runs from the host every 2 s until its deadline. It passes only when
+  all four API processes (16000 api, 16002 identity, 16003 inventory, 16004
+  receipts) answer `/readyz`, which pings PostgreSQL and object storage; on a
+  failure the gate restores the previous release. It polls `172.18.0.1`
+  because the processes bind there only; polling the public hostname would
+  also test DNS and Caddy and turn a Caddy problem into a failed deploy. A
+  release older than this script has no `deploy/health.sh`, so a rollback past
+  it fails its health check: switch the line back to
+  `health_url=http://172.18.0.1:16000/readyz` first.
+- **Shutdown.** On SIGTERM each process stops HTTP, then the receipts writer
+  stops its outbox relay after the batch in flight and drains the rows the last
+  requests committed, all within 20 s. Compose gives every container a 25 s
+  stop grace period. `DB_MAX_OPEN_CONNS` and `DB_MAX_IDLE_CONNS` size each
+  process's pool (default 20 and 5).
 - `NODE_ENV=production` turns the dev-only quick login off. The hosted web app
   on Vercel opts back in with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`, because reviewers
   need to switch between the Developer, Admin, Supervisor and Staff personas.
