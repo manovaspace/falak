@@ -78,7 +78,7 @@ describe("AppShell Component Contract", () => {
     );
   });
 
-  it("mounts SystemVersion in NavRail footer with rail placement and packageVersion 0.1.0", () => {
+  it("mounts SystemVersion in NavRail footer with rail placement and packageVersion from web package.json", () => {
     assert.ok(
       fileContent.includes("<SystemVersion"),
       "Must render SystemVersion component in NavRail footer",
@@ -88,8 +88,8 @@ describe("AppShell Component Contract", () => {
       "SystemVersion must have placement='rail'",
     );
     assert.ok(
-      fileContent.includes('packageVersion="0.1.0"'),
-      "SystemVersion must specify packageVersion='0.1.0'",
+      fileContent.includes("packageVersion={webPackage.version}"),
+      "SystemVersion must specify packageVersion={webPackage.version}",
     );
     assert.ok(
       fileContent.includes('locale={locale === "fa" ? "fa-IR" : "en-US"}'),

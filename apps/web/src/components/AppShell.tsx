@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
+import webPackage from "../../package.json";
 import { type NavItem, type NavItemKey, navItemsFor } from "../lib/access";
 import { usePermissions, useSessionBranding } from "../lib/auth";
 import { tenantDisplayName } from "../lib/branding/document";
@@ -292,7 +293,7 @@ export default function AppShell({
               fetchOnOpen
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               persianDigits={locale === "fa"}
-              packageVersion="0.1.0"
+              packageVersion={webPackage.version}
               className="[&_button]:min-h-11"
             />
           </div>

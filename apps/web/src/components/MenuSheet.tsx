@@ -3,6 +3,7 @@
 import { Button, NavMobileSheet } from "@manovaspace/ui";
 import { SystemVersion } from "@manovaspace/versioning";
 import { useState } from "react";
+import webPackage from "../../package.json";
 import { type NavItem, navItemsFor } from "../lib/access";
 import { useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
@@ -156,7 +157,7 @@ export default function MenuSheet({
             fetchOnOpen
             locale={locale === "fa" ? "fa-IR" : "en-US"}
             persianDigits={locale === "fa"}
-            packageVersion="0.1.0"
+            packageVersion={webPackage.version}
           />
         </div>
       }
