@@ -98,12 +98,12 @@ These queries are read-only. Run them with the environment's `DATABASE_URL`
 (for example, from `apps/api/.env`). They print counts and role names only.
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM items;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM locations;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM stock_movements;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipt_payments;"
-psql "$DATABASE_URL" -c "SELECT role, count(*) FROM identity.user_roles GROUP BY role ORDER BY role;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM inventory.items;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM inventory.locations;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM inventory.stock_movements;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts.receipts;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipts.receipt_payments;"
+psql "$DATABASE_URL" -c "SELECT role_key, count(*) FROM identity.role_assignments GROUP BY role_key ORDER BY role_key;"
 ```
 
 A freshly seeded database that has run migrations 00001–00014 should show
