@@ -69,8 +69,6 @@ export const messages = {
     peopleLabelEn: "برچسب انگلیسی",
     peopleLabelFa: "برچسب فارسی",
     peopleLevelLabel: "سطح",
-    peopleLocalOnlyWarning:
-      "این بخش فقط در همین مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر از بین می‌رود، بین دستگاه‌ها مشترک نیست و تاریخچهٔ تغییر ندارد. حقوق واقعی را در آن وارد نکنید.",
     peopleMaxBonus: "سقف پاداش",
     peopleName: "نام",
     peopleAccount: "حساب کاربری",
@@ -854,8 +852,6 @@ export const messages = {
     peopleLabelEn: "EN label",
     peopleLabelFa: "FA label",
     peopleLevelLabel: "Level",
-    peopleLocalOnlyWarning:
-      "This section is stored only in this browser. Clearing browser data erases it, it is not shared between devices, and it keeps no change history. Do not enter real salaries.",
     peopleMaxBonus: "Max bonus",
     peopleName: "Name",
     peopleAccount: "User account",
