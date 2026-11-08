@@ -38,6 +38,11 @@ type Config struct {
 	// TenancyFallback maps a token without an org claim to DefaultOrgID. It is
 	// off unless TENANCY_FALLBACK=on, and is meant to be temporary.
 	TenancyFallback bool
+	// TrustPrivateProxies is TRUST_PRIVATE_PROXIES. When true, the client
+	// address comes from X-Forwarded-For, but only for a direct peer that is a
+	// loopback or private address (the shared Caddy). It is off unless set to
+	// true, and must stay off when the API is reachable without that proxy.
+	TrustPrivateProxies bool
 	// BusTransport is BUS_TRANSPORT: inproc or nats. The provisioning consumer
 	// does not start on inproc.
 	BusTransport string
@@ -139,6 +144,10 @@ func load(requireObjectStorage bool) (Config, error) {
 	if cfg.TenancyFallback && cfg.DefaultOrgID == uuid.Nil {
 		return Config{}, fmt.Errorf("TENANCY_FALLBACK=on requires DEFAULT_ORG_ID")
 	}
+	cfg.TrustPrivateProxies, err = TrustPrivateProxiesFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	cfg.BusTransport, cfg.BusNATSURL, err = BusFromEnv()
 	if err != nil {
 		return Config{}, err
@@ -239,6 +248,19 @@ func TenancyFallbackFromEnv() (bool, error) {
 		return true, nil
 	default:
 		return false, fmt.Errorf("TENANCY_FALLBACK must be on or off")
+	}
+}
+
+// TrustPrivateProxiesFromEnv reads TRUST_PRIVATE_PROXIES. Unset or false is
+// off; true turns it on. Any other value is a start-up error.
+func TrustPrivateProxiesFromEnv() (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TRUST_PRIVATE_PROXIES"))) {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, fmt.Errorf("TRUST_PRIVATE_PROXIES must be true or false")
 	}
 }
 

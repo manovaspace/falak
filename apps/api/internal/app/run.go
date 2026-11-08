@@ -229,9 +229,10 @@ func Run(mode Mode) error {
 		Version:               version,
 	}
 	app := NewRouter(mode, RouterConfig{
-		Context:        ctx,
-		AllowedOrigins: cfg.AllowedOrigins,
-		BodyLimit:      int(cfg.ReceiptMaxBytes + 1<<20),
+		Context:             ctx,
+		AllowedOrigins:      cfg.AllowedOrigins,
+		BodyLimit:           int(cfg.ReceiptMaxBytes + 1<<20),
+		TrustPrivateProxies: cfg.TrustPrivateProxies,
 	}, dependencies)
 
 	listener, err := net.Listen("tcp", ":"+cfg.Port)
