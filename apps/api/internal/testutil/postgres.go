@@ -1,4 +1,11 @@
 // Package testutil provides opt-in integration-test infrastructure.
+//
+// Each integration test runs in its own database named test_<unix>_<hex>, where
+// <unix> is the creation time in seconds and <hex> is 16 hex characters. Cleanup
+// drops it, but a killed test process cannot run cleanup, so the first database
+// opened by each test process drops this role's isolated databases older than
+// staleIsolatedDatabaseAge (6 hours). A killed run therefore leaves at most that
+// long behind. Legacy test_<uuid> names are never swept and must be dropped by hand.
 package testutil
 
 import (
@@ -7,7 +14,10 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,6 +25,68 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/pressly/goose/v3"
 )
+
+// staleIsolatedDatabaseAge is longer than any suite run, so a concurrent
+// package's live database is never dropped.
+const staleIsolatedDatabaseAge = 6 * time.Hour
+
+// isolatedDatabasePattern matches only names produced by isolatedDatabaseName.
+var isolatedDatabasePattern = regexp.MustCompile(`^test_([0-9]{9,12})_[0-9a-f]{16}$`)
+
+// sweepIsolatedDatabasesOnce limits the stale-database sweep to one run per test process.
+var sweepIsolatedDatabasesOnce sync.Once
+
+// isolatedDatabaseName returns a database name carrying the creation time in
+// unix seconds, followed by 16 lowercase hex characters from a fresh UUID.
+func isolatedDatabaseName(now time.Time) string {
+	return fmt.Sprintf("test_%d_%s", now.Unix(), strings.ReplaceAll(uuid.NewString(), "-", "")[:16])
+}
+
+// staleIsolatedDatabase reports whether name is an isolated database created
+// more than maxAge before now. Names it cannot date, including future
+// timestamps, are never stale.
+func staleIsolatedDatabase(name string, now time.Time, maxAge time.Duration) bool {
+	match := isolatedDatabasePattern.FindStringSubmatch(name)
+	if match == nil {
+		return false
+	}
+	created, err := strconv.ParseInt(match[1], 10, 64)
+	if err != nil {
+		return false
+	}
+	return now.Sub(time.Unix(created, 0)) > maxAge
+}
+
+// sweepStaleIsolatedDatabases drops the stale isolated databases owned by the
+// connected role. It is best effort: errors are ignored per database, because
+// another process may be dropping the same database.
+func sweepStaleIsolatedDatabases(ctx context.Context, baseDB *sql.DB, now time.Time) {
+	rows, err := baseDB.QueryContext(ctx, `SELECT datname FROM pg_database WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = current_user) AND datname LIKE 'test\_%'`)
+	if err != nil {
+		return
+	}
+	// The base pool holds one connection, so finish reading before dropping.
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			_ = rows.Close()
+			return
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return
+	}
+	_ = rows.Close()
+	for _, name := range names {
+		if !staleIsolatedDatabase(name, now, staleIsolatedDatabaseAge) {
+			continue
+		}
+		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`)
+	}
+}
 
 // testDatabaseConfig is the disposable-database decision for one test run.
 type testDatabaseConfig struct {
@@ -138,7 +210,15 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 		t.Fatalf("refusing integration tests against database %q; name must start with test", databaseName)
 	}
 
-	isolatedName := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	sweepIsolatedDatabasesOnce.Do(func() {
+		// Own deadline: dropping several databases must not eat into ctx, which
+		// still has to cover the CREATE DATABASE below.
+		sweepCtx, sweepCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer sweepCancel()
+		sweepStaleIsolatedDatabases(sweepCtx, baseDB, time.Now())
+	})
+
+	isolatedName := isolatedDatabaseName(time.Now())
 	if _, err := baseDB.ExecContext(ctx, `CREATE DATABASE "`+isolatedName+`"`); err != nil {
 		_ = baseDB.Close()
 		t.Fatalf("create isolated test database: %v", err)
