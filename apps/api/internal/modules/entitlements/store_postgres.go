@@ -58,26 +58,46 @@ func (s *PostgresStore) Enabled(ctx context.Context, orgID uuid.UUID, module Mod
 	return true, nil
 }
 
-// Enable turns a module on and clears any expiry. It is idempotent. The
-// entitlement and its audit row commit together.
+// Enable turns a module on and clears any expiry. It is idempotent. When the
+// organization has a subscription, the module must be in its plan; otherwise
+// ErrModuleNotInPlan is returned and nothing is written. The entitlement and its
+// audit row commit together.
 func (s *PostgresStore) Enable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
-	return s.setEnabled(ctx, orgID, module, true, actor)
+	return s.withOrgTx(ctx, orgID, func(orgCtx context.Context, tx *sql.Tx) error {
+		if err := requireModuleInPlanTx(orgCtx, tx, orgID, module); err != nil {
+			return err
+		}
+		return setEnabledTx(orgCtx, tx, orgID, module, true, actor)
+	})
 }
 
 // Disable turns a module off. It is idempotent. The entitlement and its audit
 // row commit together.
 func (s *PostgresStore) Disable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
-	return s.setEnabled(ctx, orgID, module, false, actor)
+	return s.withOrgTx(ctx, orgID, func(orgCtx context.Context, tx *sql.Tx) error {
+		return setEnabledTx(orgCtx, tx, orgID, module, false, actor)
+	})
 }
 
-func (s *PostgresStore) setEnabled(ctx context.Context, orgID uuid.UUID, module Module, enabled bool, actor string) error {
+// withOrgTx runs fn in one transaction scoped to orgID and commits when fn
+// succeeds.
+func (s *PostgresStore) withOrgTx(ctx context.Context, orgID uuid.UUID, fn func(context.Context, *sql.Tx) error) error {
 	orgCtx := tenancy.WithOrg(ctx, orgID)
 	tx, err := database.BeginTx(orgCtx, s.db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := fn(orgCtx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+// setEnabledTx writes one module row and its audit row inside the caller's
+// transaction. Subscription changes share it when they disable modules that the
+// new plan does not allow.
+func setEnabledTx(orgCtx context.Context, tx *sql.Tx, orgID uuid.UUID, module Module, enabled bool, actor string) error {
 	before, err := entitlementSnapshotTx(orgCtx, tx, orgID, module)
 	if err != nil {
 		return err
@@ -95,17 +115,14 @@ func (s *PostgresStore) setEnabled(ctx context.Context, orgID uuid.UUID, module 
 	if enabled {
 		action = iamaudit.ActionModuleEnabled
 	}
-	if err := iamaudit.InsertTx(orgCtx, tx, orgID, iamaudit.Entry{
+	return iamaudit.InsertTx(orgCtx, tx, orgID, iamaudit.Entry{
 		ActorSubject: actor,
 		Action:       action,
 		TargetType:   "module",
 		TargetID:     string(module),
 		Before:       before,
 		After:        map[string]any{"enabled": enabled, "valid_until": nil},
-	}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 // entitlementSnapshotTx reads one module row before the change. A missing row
