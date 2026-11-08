@@ -21,8 +21,8 @@
 # Network and ports:
 #   Falak uses ADR-058 block 2 (10100-10149): api 10101, identity 10108,
 #   inventory 10110, receipts 10111. Each process listens on its own block port
-#   inside its container. Transition binds keep the old ADR-006 host ports
-#   16000, 16002, 16003 and 16004 until the demo Caddy site is switched.
+#   inside its container. The demo Caddy site (manova-infra caddy/falak-api.caddy)
+#   routes to these host ports.
 #   Shared Caddy is itself a container. It reaches the host as
 #   host.docker.internal = 172.18.0.1, the gateway of the orbit-infra_default
 #   bridge. Publish the API host port on that address, never on 0.0.0.0:
@@ -127,8 +127,6 @@ services:
     ports:
       # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
       - "172.18.0.1:10101:10101"
-      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
-      - "172.18.0.1:16000:10101"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -179,8 +177,6 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10108:10108"
-      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
-      - "172.18.0.1:16002:10108"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -222,8 +218,6 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10111:10111"
-      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
-      - "172.18.0.1:16004:10111"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -266,8 +260,6 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10110:10110"
-      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
-      - "172.18.0.1:16003:10110"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:

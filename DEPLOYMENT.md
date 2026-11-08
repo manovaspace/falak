@@ -123,7 +123,7 @@ re-enable them.
   note below). Orbit Auth is
   reached at `host.docker.internal:10001`. Each service has a read-only root,
   only its part of `current` mounted read-only, tmpfs caches, no capabilities,
-  `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB). The transition release publishes both the new block ports and the old ADR-006 ports; the release after the demo Caddy site switches to the new ports removes the old 1600x binds.
+  `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB).
 - **Rollback.** `ssh deploy@<host> "falak rollback demo"` moves `current`
   to the previous release and recreates the containers. Run
   `templates/demo/verify-demo.sh falak` in `orbit-infra` to prove the
