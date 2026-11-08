@@ -45,6 +45,53 @@ describe("TextField", () => {
   });
 });
 
+describe("search fields", () => {
+  const callSites = [
+    "components/CatalogEntryDialog.tsx",
+    "components/wizards/ReceiptWizard.tsx",
+    "components/wizards/WizardComponents.tsx",
+    "components/SearchableSelect.tsx",
+    "app/(ops)/activity/items/page.tsx",
+  ];
+  const root = path.resolve(__dirname, "..");
+
+  it("renders every search box with the kit SearchInput", () => {
+    for (const file of callSites) {
+      const source = fs.readFileSync(path.join(root, file), "utf-8");
+      assert.match(
+        source,
+        /<SearchInput[\s\S]*?\/>/,
+        `${file} must render SearchInput`,
+      );
+      assert.doesNotMatch(
+        source,
+        /<SearchField\b/,
+        `${file} must not render the removed local SearchField`,
+      );
+    }
+  });
+
+  it("removes the local SearchField and SelectField from ui.tsx", () => {
+    const source = fs.readFileSync(path.resolve(__dirname, "ui.tsx"), "utf-8");
+    assert.doesNotMatch(source, /function SearchField\b/);
+    assert.doesNotMatch(source, /function SelectField\b/);
+  });
+
+  it("keeps the search-field class on the plain search boxes", () => {
+    const plain = callSites.filter(
+      (file) => !file.endsWith("SearchableSelect.tsx"),
+    );
+    for (const file of plain) {
+      const source = fs.readFileSync(path.join(root, file), "utf-8");
+      assert.match(
+        source,
+        /className="search-field"/,
+        `${file} keeps the search-field class`,
+      );
+    }
+  });
+});
+
 /**
  * The shared fields are the only place the error wiring lives, so a source
  * guard is enough: every field that sets `aria-invalid` must also point at the
@@ -69,5 +116,24 @@ describe("ui field source", () => {
     assert.match(source, /const errorId = `/);
     assert.match(source, /<FieldMessage id=\{errorId\}>/);
     assert.match(source, /<span className="field__error" id=\{errorId\}>/);
+  });
+});
+
+/**
+ * The kit SearchInput puts the border, radius and shadow on its wrapper and
+ * sizes the inner input to fill it. A rule that targets the inner input would
+ * stack a second box inside the wrapper, so none may exist.
+ */
+describe("search field styles", () => {
+  const css = fs.readFileSync(
+    path.resolve(__dirname, "../app/globals.css"),
+    "utf-8",
+  );
+
+  it("sizes the kit search wrapper, not its inner input", () => {
+    assert.doesNotMatch(css, /\.search-field\s+input\b/);
+    assert.doesNotMatch(css, /\.toolbar\s+\.search-field\s+input\b/);
+    assert.match(css, /\.search-field \{[^}]*height: 4rem;/);
+    assert.match(css, /\.toolbar \.search-field \{[^}]*height: 2\.75rem;/);
   });
 });

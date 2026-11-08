@@ -1,10 +1,9 @@
 "use client";
 
-import { Button, Checkbox } from "@manovaspace/ui";
+import { Button, Checkbox, SearchInput } from "@manovaspace/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ItemPickerSkeleton } from "../../../../components/loading/Skeletons";
-import { SearchField } from "../../../../components/ui";
 import {
   dropUnknownItemIds,
   parseActivityQuery,
@@ -96,7 +95,8 @@ function ItemPickerContent() {
         </h1>
       </header>
 
-      <SearchField
+      <SearchInput
+        className="search-field"
         value={searchQuery}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("filterByItem")}

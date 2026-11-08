@@ -145,7 +145,7 @@ describe("touch targets below the lg breakpoint", () => {
     );
     assert.ok(
       selector.includes('[data-slot="input"]'),
-      "DecimalInput, PriceInput, TextField and SearchField render an input slot",
+      "DecimalInput, PriceInput, TextField and SearchInput render an input slot",
     );
     assert.ok(
       selector.includes('[data-slot="select-trigger"]'),

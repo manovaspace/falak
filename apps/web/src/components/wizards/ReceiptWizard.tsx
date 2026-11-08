@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   ProgressiveDialog,
+  SearchInput,
   SelectableOptionCard,
 } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +30,6 @@ import {
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
 import { PriceInput } from "../PriceInput";
-import { SearchField } from "../ui";
 import { StepSection, SuccessContent } from "./StepContent";
 import { useSubmitState } from "./WizardComponents";
 
@@ -587,7 +587,8 @@ export function ReceiptWizard({
         {step === 1 &&
           (isCategoryPageOpen ? (
             <StepSection title={t("receiptCategory")}>
-              <SearchField
+              <SearchInput
+                className="search-field"
                 value={categoryQuery}
                 onChange={(event) => setCategoryQuery(event.target.value)}
                 placeholder={t("searchCategories")}

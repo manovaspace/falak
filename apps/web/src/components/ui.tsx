@@ -3,7 +3,6 @@ import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
-  SelectHTMLAttributes,
 } from "react";
 import { useId } from "react";
 import { useOptionalI18n } from "../lib/i18n";
@@ -224,29 +223,6 @@ export function PhoneField({
       )}
     </label>
   );
-}
-
-/** @deprecated Use Select primitives from @manovaspace/ui. */
-export function SelectField({
-  label,
-  className = "",
-  children,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & {
-  label: string;
-}) {
-  return (
-    <label className={`field ${className}`}>
-      <span className="field__label">{label}</span>
-      <span className="field__control">
-        <select {...props}>{children}</select>
-      </span>
-    </label>
-  );
-}
-
-export function SearchField(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <TextField icon="search" className="search-field" {...props} />;
 }
 
 export function PageTitle({

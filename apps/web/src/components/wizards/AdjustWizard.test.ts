@@ -48,7 +48,7 @@ describe("AdjustWizard structure and submit button presence", () => {
       "AdjustWizard must offer the stock and count-status filters",
     );
     assert.equal(
-      content.includes("useAdaptiveList") || content.includes("<SearchField"),
+      content.includes("useAdaptiveList") || content.includes("<SearchInput"),
       false,
       "AdjustWizard must not keep its own search or show-more list",
     );
@@ -94,8 +94,8 @@ describe("LocationSelector adaptive behavior", () => {
       "LocationSelector must use useAdaptiveList on store.locations",
     );
     assert.ok(
-      content.includes("<SearchField") && content.includes("searchLocations"),
-      "LocationSelector must always render SearchField",
+      content.includes("<SearchInput") && content.includes("searchLocations"),
+      "LocationSelector must always render SearchInput",
     );
     assert.ok(
       content.includes("hasMore") &&

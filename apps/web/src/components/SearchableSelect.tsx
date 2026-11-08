@@ -1,11 +1,16 @@
 "use client";
 
-import { cn, Popover, PopoverContent, PopoverTrigger } from "@manovaspace/ui";
+import {
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  SearchInput,
+} from "@manovaspace/ui";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useOptionalI18n } from "../lib/i18n";
 import Icon from "./Icon";
-import { SearchField } from "./ui";
 
 export interface SearchableSelectOption {
   id?: string;
@@ -32,7 +37,7 @@ export interface SearchableSelectProps {
  * own touch target. Declared once here, next to the field it styles, so a
  * second height override cannot drift from this one.
  */
-const COMPACT_SEARCH_FIELD = "[&_input]:!h-9 [&_input]:!text-sm";
+const COMPACT_SEARCH_FIELD = "!h-9 [&_input]:!text-sm";
 
 function getOptionKey(opt: SearchableSelectOption): string {
   return opt.id ?? opt.value ?? "";
@@ -105,7 +110,7 @@ export function SearchableSelect({
         align="start"
         className="w-[var(--radix-popover-trigger-width)] min-w-[220px] p-2 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-2"
       >
-        <SearchField
+        <SearchInput
           placeholder={searchPlaceholder ?? placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
