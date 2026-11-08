@@ -181,7 +181,9 @@ func (r *Relay) Run(ctx context.Context) {
 		batchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 		n, err := r.RunOnce(batchCtx)
 		cancel()
-		if err != nil && !(ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))) {
+		// The batch context never sees the stop signal, so every error here is
+		// real, a BatchTimeout expiry included.
+		if err != nil {
 			logger.Warn("outbox relay failed", "error", err.Error())
 		}
 		if n > 0 {
