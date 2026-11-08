@@ -1,0 +1,276 @@
+<title>Falak Home Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: a review page — tabs pick a structure; each shows a live phone (390) and a desktop (1180) of the same home. */
+:root{
+  --page:#f3f2f0;--ink:#16161a;--soft:#5d5b57;--line:#dddad5;--chip:#ffffff;--tab-on:#16161a;--tab-on-fg:#ffffff;
+  /* app tokens (Falak neutral + Fryto tenant brand) */
+  --a-bg:#f7f7f6;--a-card:#ffffff;--a-fg:#111113;--a-mut:#5b5b60;--a-line:#e6e6e8;--a-soft:#f1f1f2;
+  --brand:#B82132;--brand-ink:#8D1523;--brand-tint:#f9e8ea;--crit:#c42b2b;--warn:#b7791f;--info:#2f62c9;--ok:#2f7d4f;
+  --font:'Vazirmatn',system-ui,'Segoe UI',Tahoma,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#141416;--ink:#f1f0ee;--soft:#a9a7a2;--line:#2c2c30;--chip:#1d1d20;--tab-on:#f1f0ee;--tab-on-fg:#141416;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#141416;--ink:#f1f0ee;--soft:#a9a7a2;--line:#2c2c30;--chip:#1d1d20;--tab-on:#f1f0ee;--tab-on-fg:#141416;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font-family:var(--font);margin:0;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1640px;margin:0 auto;display:grid;gap:20px}
+header h1{margin:0;font-size:24px;font-weight:800;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--soft);font-size:14px;max-width:70ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:600 14px var(--font);height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--tab-on);color:var(--tab-on-fg);border-color:var(--tab-on)}
+.tabs button:focus-visible,.app button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.thesis{font-size:15px;line-height:1.7;max-width:80ch;margin:0}
+.thesis b{font-weight:700}
+.note{font-size:13px;color:var(--soft);margin:4px 0 0}
+.stage{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--soft);margin:0 0 8px;letter-spacing:.04em}
+.phone{width:390px;max-width:100%;height:844px;border-radius:36px;border:10px solid #1b1b1e;overflow:hidden;position:relative;flex:none;box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.deskwrap{flex:1;min-width:0;overflow-x:auto;border-radius:14px}
+.desk{width:1180px;height:760px;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.12)}
+
+/* ---------- app ---------- */
+.app{direction:rtl;font-family:var(--font);background:var(--a-bg);color:var(--a-fg);height:100%;position:relative;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.app button{font-family:var(--font);cursor:pointer}
+.app .scroll{position:absolute;inset:0;overflow-y:auto;padding-bottom:110px}
+.top{height:60px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--a-card);border-bottom:1px solid var(--a-line);position:sticky;top:0;z-index:2}
+.mark{width:30px;height:30px;border-radius:8px;background:var(--brand);display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:none}
+.org{font-weight:700;font-size:15px;line-height:1.2}.org small{display:block;font-weight:400;font-size:12px;color:var(--a-mut)}
+.top .sp{flex:1}
+.ibtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--a-line);background:var(--a-card);display:grid;place-items:center;color:var(--a-fg)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--a-soft);display:grid;place-items:center;font-weight:700;font-size:14px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2.ttl{font-size:20px;font-weight:800;margin:0;padding:20px 16px 2px;text-wrap:balance}
+.sub{color:var(--a-mut);padding:0 16px 14px;font-size:13px;margin:0}
+.list{margin:0 16px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--a-soft);min-height:64px;transition:opacity .2s,transform .2s}
+.row:last-child{border-bottom:0}
+.sev{width:4px;align-self:stretch;border-radius:4px;flex:none}.sev.c{background:var(--crit)}.sev.w{background:var(--warn)}.sev.i{background:var(--info)}
+.rt{flex:1;min-width:0}.rt b{display:block;font-weight:600;font-size:14px}.rt span{font-size:12px;color:var(--a-mut)}
+.tag{font-size:11px;color:var(--a-mut);background:var(--a-soft);border-radius:6px;padding:1px 7px;margin-inline-start:6px;font-weight:500;white-space:nowrap}
+.act{height:40px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--a-line);background:var(--a-card);font-weight:600;font-size:13px;color:var(--a-fg);white-space:nowrap}
+.act.pri{background:var(--a-fg);color:#fff;border-color:var(--a-fg)}
+.secth{display:flex;justify-content:space-between;align-items:center;padding:22px 16px 10px;font-weight:700;font-size:15px}
+.secth a{color:var(--brand);font-size:13px;font-weight:600;text-decoration:none}
+.clear{margin:0 16px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:22px 16px;text-align:center}
+.clear b{display:block;font-size:16px;margin-bottom:4px}.clear span{color:var(--a-mut);font-size:13px}
+.summary{margin:0 16px;padding:12px 14px;border-radius:12px;background:var(--a-card);border:1px solid var(--a-line);font-size:13px;color:var(--a-mut);line-height:1.7}
+.fab{position:absolute;left:16px;bottom:92px;height:56px;padding:0 20px;border-radius:16px;border:0;background:var(--brand);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 20px rgba(184,33,50,.32);z-index:3}
+.nav{position:absolute;bottom:0;left:0;right:0;height:76px;background:var(--a-card);border-top:1px solid var(--a-line);display:flex;padding-bottom:10px;z-index:3}
+.nav button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--a-mut);font-weight:500}
+.nav button[aria-current="page"]{color:var(--brand);font-weight:700}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,10,12,.38);z-index:5;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--a-card);border-radius:22px 22px 0 0;padding:10px 16px 26px;z-index:6;transform:translateY(102%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.open .sheet-bg{opacity:1;pointer-events:auto}.open .sheet{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--a-line);margin:0 auto 14px}
+.sheet h3{margin:0 0 12px;font-size:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{height:88px;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px;color:var(--a-fg)}
+.tile .ic{width:34px;height:34px;border-radius:10px;background:var(--brand-tint);color:var(--brand);display:grid;place-items:center}
+.tile.main{background:var(--a-fg);color:#fff;border-color:var(--a-fg)}.tile.main .ic{background:var(--brand);color:#fff}
+.band{background:var(--brand);color:#fff;padding:14px 16px 30px}
+.band .row1{display:flex;align-items:center;gap:10px}
+.band .mark{background:#fff;color:var(--brand)}
+.band .ibtn{background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+.band p{margin:16px 0 0;font-size:13px;opacity:.88}.band h2{margin:2px 0 0;font-size:22px;font-weight:800}
+.lift{margin:-16px 16px 0}
+.mods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 16px}
+.mod{background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:12px;text-align:start}
+.mod b{display:block;font-size:13px}.mod .n{font-size:20px;font-weight:800;margin-top:4px}.mod small{display:block;font-size:11px;color:var(--a-mut)}
+.mod.off{border-style:dashed;background:transparent}
+.mcard{margin:0 16px 10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:14px}
+.mh{display:flex;align-items:center;gap:10px}.mh .ic{width:40px;height:40px;border-radius:12px;background:var(--brand-tint);color:var(--brand);display:grid;place-items:center}
+.mh b{font-size:16px}.mh small{display:block;font-size:12px;color:var(--a-mut)}.mh .go{margin-inline-start:auto;color:var(--a-mut)}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.kp div{background:var(--a-bg);border-radius:10px;padding:8px 10px}.kp span{display:block;font-size:11px;color:var(--a-mut)}.kp b{font-size:17px}.kp .bad b{color:var(--crit)}
+.chips{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--a-line);background:var(--a-card);font-weight:600;font-size:12px;color:var(--a-fg)}
+.mcard.off{border-style:dashed;background:transparent}.mcard.off .ic{background:var(--a-soft);color:var(--a-mut)}
+.offrow{margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--a-mut)}
+.usage{margin:6px 16px 0;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--a-mut)}
+.meter{flex:1;height:6px;border-radius:3px;background:var(--a-line);overflow:hidden;display:flex;justify-content:flex-start}
+.meter i{display:block;height:100%;background:var(--brand);border-radius:3px}
+.dock{position:absolute;bottom:14px;left:16px;right:16px;height:64px;background:#17171a;border-radius:20px;display:flex;z-index:3}
+.dock button{flex:1;border:0;background:none;color:#a6a6ad;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px}
+.dock button[aria-current="page"]{color:#fff;font-weight:700}.dock button[aria-current="page"] svg{color:#ff8d98}
+.toast{position:absolute;left:16px;right:16px;bottom:160px;background:#17171a;color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;z-index:7;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+
+/* desktop shell */
+.dsk{display:grid;grid-template-columns:248px 1fr;height:100%}
+.rail{grid-column:1;grid-row:1;background:var(--a-card);border-inline-end:1px solid var(--a-line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.rail .brandrow{display:flex;align-items:center;gap:10px;padding:4px 6px 16px}
+.rail button{height:42px;border:0;background:none;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:14px;color:var(--a-fg);text-align:start}
+.rail button[aria-current="page"]{background:var(--brand-tint);color:var(--brand);font-weight:700}
+.rail .grp{font-size:11px;color:var(--a-mut);padding:12px 10px 4px}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--a-mut);padding:8px 10px}
+.main{grid-column:2;grid-row:1;overflow-y:auto;position:relative}
+.dtop{height:64px;display:flex;align-items:center;gap:12px;padding:0 28px;border-bottom:1px solid var(--a-line);background:var(--a-card);position:sticky;top:0;z-index:2}
+.dtop h2{margin:0;font-size:18px}.dtop .sp{flex:1}
+.dbody{padding:24px 28px;display:grid;gap:20px}
+.cols{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}
+.panel{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;overflow:hidden}
+.panel h3{margin:0;padding:14px 16px;font-size:15px;border-bottom:1px solid var(--a-soft);display:flex;justify-content:space-between;align-items:center}
+.panel h3 span{font-size:12px;color:var(--a-mut);font-weight:500}
+.panel .row{border-bottom:1px solid var(--a-soft)}
+.d3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.pad{padding:14px 16px}
+.dact{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.dact .tile{height:96px}
+.dmods{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.dmods .mcard{margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Falak home: three structures</h1>
+    <p>Fryto tenant data, Persian RTL, the neutral Falak shell with the tenant's brand. Each structure is shown as a working phone screen and the same home on desktop. Tap things: rows, the record button, module switches.</p>
+  </header>
+  <div class="tabs" role="tablist" aria-label="Structures">
+    <button role="tab" id="t-queue" aria-selected="true" data-opt="queue">1 · Today's queue</button>
+    <button role="tab" id="t-record" aria-selected="false" data-opt="record">2 · Record first</button>
+    <button role="tab" id="t-space" aria-selected="false" data-opt="space">3 · Workspace of modules</button>
+  </div>
+  <div>
+    <p class="thesis" id="thesis"></p>
+    <p class="note" id="note"></p>
+  </div>
+  <div class="stage">
+    <div><p class="cap">PHONE · 390 PX</p><div class="phone"><div class="app" id="phone"></div></div></div>
+    <div class="deskwrap"><p class="cap">DESKTOP · 1180 PX</p><div class="desk"><div class="app" id="desk"></div></div></div>
+  </div>
+</div>
+
+<script>
+const I={
+ home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+ box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
+ receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+ people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5c3 0 5.5 1.8 5.5 4.5"/>',
+ more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
+ in:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/>',
+ swap:'<path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/>',
+ fork:'<path d="M7 3v8a2 2 0 004 0V3M9 11v10"/><path d="M17 3c-2 2-2 6 0 8v10"/>',
+ trash:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+ sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+ cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+ history:'<path d="M3 12a9 9 0 103-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
+ chev:'<path d="M15 6l-6 6 6 6"/>'
+};
+const ic=(n,s=20)=>`<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px" aria-hidden="true">${I[n]}</svg>`;
+const fa=n=>Number(n).toLocaleString('fa-IR');
+
+const QUEUE=[
+ {id:'flour',sev:'c',t:'آرد سفید زیر حد',m:'انبار',s:'۸ کیلوگرم مانده · حد ۲۰',a:'ثبت ورود',done:'ورود آرد سفید ثبت شد'},
+ {id:'rcpt',sev:'c',t:'فاکتور مواد اولیه سررسید شد',m:'مالی',s:'۱۰٬۰۰۰٬۰۰۰ تومان · هنوز پرداخت نشده',a:'پرداخت',done:'پرداخت ثبت شد'},
+ {id:'count',sev:'w',t:'شمارش هفتگی انبار خشک',m:'انبار',s:'آخرین شمارش ۹ روز پیش',a:'شروع',done:'شمارش شروع شد'},
+ {id:'member',sev:'i',t:'سارا رحیمی دعوت را پذیرفت',m:'اعضا',s:'هنوز نقشی ندارد',a:'تعیین نقش',done:'نقش «کارمند» داده شد'},
+ {id:'pay',sev:'i',t:'بستن حقوق آبان',m:'پرسنل',s:'۴ روز مانده',a:'مرور',done:'دوره حقوق باز شد'}
+];
+const RECORD=[['in','ورود کالا',1],['swap','انتقال'],['fork','مصرف'],['trash','ضایعات'],['sliders','اصلاح موجودی'],['receipt','فاکتور جدید']];
+const state={opt:'queue',done:new Set(),people:false,sheet:false,nav:'home'};
+
+function rows(list){
+  const left=list.filter(r=>!state.done.has(r.id));
+  if(!left.length) return `<div class="clear"><b>همه‌چیز مرتب است</b><span>کاری منتظر شما نیست. ثبت‌های امروز در تاریخچه هست.</span></div>`;
+  return `<div class="list">${left.map(r=>`<div class="row"><span class="sev ${r.sev}"></span><div class="rt"><b>${r.t}<span class="tag">${r.m}</span></b><span>${r.s}</span></div><button class="act" data-done="${r.id}">${r.a}</button></div>`).join('')}</div>`;
+}
+const recordSheet=()=>`<div class="sheet-bg" data-close></div><div class="sheet" role="dialog" aria-label="ثبت سریع"><div class="grab"></div><h3>چه چیزی ثبت می‌کنید؟</h3><div class="grid3">${RECORD.map(([i,l,m])=>`<button class="tile${m?' main':''}" data-close><span class="ic">${ic(i)}</span>${l}</button>`).join('')}</div></div>`;
+const nav=(items)=>`<nav class="nav">${items.map(([k,i,l])=>`<button data-nav="${k}" ${state.nav===k?'aria-current="page"':''}>${ic(i,22)}${l}</button>`).join('')}</nav>`;
+const topBar=(sub)=>`<div class="top"><div class="mark">F</div><div class="org">Fryto<small>${sub}</small></div><span class="sp"></span><button class="ibtn" aria-label="اعلان‌ها">${ic('bell')}</button><span class="avatar">م</span></div>`;
+const toast='<div class="toast" id="TOAST"></div>';
+
+function peopleCard(desk){
+  if(state.people) return `<div class="mcard"><div class="mh"><span class="ic">${ic('people')}</span><div><b>پرسنل</b><small>حقوق و ارزیابی</small></div><span class="go">${ic('chev',18)}</span></div><div class="kp"><div><span>کارمند</span><b>۱۴</b></div><div><span>دوره</span><b>آبان</b></div><div><span>تا بستن</span><b>۴ روز</b></div></div></div>`;
+  return `<div class="mcard off"><div class="mh"><span class="ic">${ic('people')}</span><div><b>پرسنل</b><small>حقوق و ارزیابی</small></div></div><div class="offrow"><span>در طرح شما هست · خاموش</span><button class="act pri" data-people>روشن کردن</button></div></div>`;
+}
+function modCards(){
+  return `<div class="mcard"><div class="mh"><span class="ic">${ic('box')}</span><div><b>انبار</b><small>موجودی، جابه‌جایی، شمارش</small></div><span class="go">${ic('chev',18)}</span></div><div class="kp"><div><span>کالا</span><b>۱۹۷</b></div><div class="bad"><span>زیر حد</span><b>۳</b></div><div><span>ثبت امروز</span><b>۱۲</b></div></div><div class="chips"><button class="chip" data-toast="ورود کالا باز شد">ورود کالا</button><button class="chip" data-toast="انتقال باز شد">انتقال</button><button class="chip" data-toast="مصرف باز شد">مصرف</button></div></div>
+  <div class="mcard"><div class="mh"><span class="ic">${ic('receipt')}</span><div><b>مالی</b><small>فاکتورها و پرداخت‌ها</small></div><span class="go">${ic('chev',18)}</span></div><div class="kp"><div><span>مانده پرداخت</span><b>۲۰٫۶ م</b></div><div class="bad"><span>سررسیده</span><b>۱</b></div><div><span>فاکتور این ماه</span><b>۴</b></div></div><div class="chips"><button class="chip" data-toast="فاکتور جدید باز شد">فاکتور جدید</button></div></div>
+  ${peopleCard()}`;
+}
+const usage=()=>`<div class="usage">اعضا ${fa(5)} از ${fa(8)} در طرح «آزمایشی»<span class="meter"><i style="width:62%"></i></span></div>`;
+
+/* ---------- phone ---------- */
+function phone(){
+  if(state.opt==='queue'){
+    const left=QUEUE.filter(r=>!state.done.has(r.id)).length;
+    return `<div class="scroll">${topBar('شعبه مرکزی')}<h2 class="ttl">${left?`امروز ${fa(left)} کار منتظر شماست`:'امروز کاری منتظر نیست'}</h2><p class="sub">سه‌شنبه ۱۸ آبان · به‌ترتیب فوریت</p>${rows(QUEUE)}
+    <div class="secth">ثبت‌های امروز<a href="#" onclick="return false">تاریخچه</a></div><div class="summary">۱۲ ثبت انبار · ۲ فاکتور<br>آخرین: انتقال نان باگت به آشپزخانه، ۱۰:۴۲</div></div>
+    <button class="fab" data-sheet>${ic('plus')}ثبت سریع</button>${nav([['home','home','امروز'],['inv','box','انبار'],['fin','receipt','مالی'],['ppl','people','پرسنل'],['more','more','بیشتر']])}${recordSheet()}${toast}`;
+  }
+  if(state.opt==='record'){
+    return `<div class="scroll"><div class="band"><div class="row1"><div class="mark">F</div><div class="org" style="color:#fff">Fryto</div><span class="sp" style="flex:1"></span><button class="ibtn" aria-label="اعلان‌ها">${ic('bell')}</button></div><p>صبح بخیر مهدی</p><h2>چه چیزی ثبت می‌کنید؟</h2></div>
+    <div class="grid3 lift">${RECORD.map(([i,l,m])=>`<button class="tile${m?' main':''}" data-toast="${l} باز شد"><span class="ic">${ic(i)}</span>${l}</button>`).join('')}</div>
+    <div class="secth">نیاز به توجه<a href="#" onclick="return false">همه</a></div>${rows(QUEUE.slice(0,3))}
+    <div class="secth">ماژول‌ها</div><div class="mods"><button class="mod"><b>انبار</b><div class="n">۱۹۷</div><small>کالا · ۳ هشدار</small></button><button class="mod"><b>مالی</b><div class="n">۲۰٫۶ م</div><small>تومان مانده</small></button>${state.people?'<button class="mod"><b>پرسنل</b><div class="n">۱۴</div><small>کارمند</small></button>':'<button class="mod off" data-people><b>پرسنل</b><small>در طرح شما</small><small style="color:var(--brand);font-weight:700">روشن کنید</small></button>'}</div></div>
+    ${nav([['home','home','خانه'],['inv','box','انبار'],['fin','receipt','مالی'],['hist','history','تاریخچه'],['more','more','بیشتر']])}${toast}`;
+  }
+  return `<div class="scroll">${topBar('طرح آزمایشی')}<h2 class="ttl">فضای کار Fryto</h2><p class="sub">${state.people?'۳ ماژول روشن':'۳ ماژول در طرح شما · ۲ روشن'}</p>${modCards()}${usage()}</div>
+  <nav class="dock">${[['home','grid','فضای کار'],['inv','box','انبار'],['fin','receipt','مالی'],['srch','search','جست‌وجو'],['me','user','من']].map(([k,i,l])=>`<button data-nav="${k}" ${state.nav===k?'aria-current="page"':''}>${ic(i,22)}${l}</button>`).join('')}</nav>${toast}`;
+}
+
+/* ---------- desktop ---------- */
+function rail(items){
+  return `<aside class="rail"><div class="brandrow"><div class="mark">F</div><div class="org">Fryto<small>شعبه مرکزی</small></div></div>${items}<div class="foot">طرح آزمایشی · اعضا ${fa(5)} از ${fa(8)}</div></aside>`;
+}
+const navBtn=(k,i,l)=>`<button data-nav="${k}" ${state.nav===k?'aria-current="page"':''}>${ic(i)}${l}</button>`;
+function desk(){
+  const railItems=state.opt==='space'
+   ? navBtn('home','grid','فضای کار')+'<div class="grp">ماژول‌ها</div>'+navBtn('inv','box','انبار')+navBtn('fin','receipt','مالی')+(state.people?navBtn('ppl','people','پرسنل'):'')+'<div class="grp">سازمان</div>'+navBtn('mem','user','اعضا')+navBtn('set','cog','تنظیمات')
+   : navBtn('home','home',state.opt==='queue'?'امروز':'خانه')+'<div class="grp">ماژول‌ها</div>'+navBtn('inv','box','انبار')+navBtn('fin','receipt','مالی')+(state.people?navBtn('ppl','people','پرسنل'):'')+'<div class="grp">سازمان</div>'+navBtn('mem','user','اعضا')+navBtn('set','cog','تنظیمات');
+  let body='';
+  if(state.opt==='queue'){
+    const left=QUEUE.filter(r=>!state.done.has(r.id)).length;
+    body=`<div class="dtop"><h2>${left?`امروز ${fa(left)} کار منتظر شماست`:'امروز کاری منتظر نیست'}</h2><span class="sp"></span><button class="act pri" data-sheet style="background:var(--brand);border-color:var(--brand)">${ic('plus',18)} ثبت سریع</button><button class="ibtn" aria-label="اعلان‌ها">${ic('bell')}</button></div>
+    <div class="dbody"><div class="cols"><div class="panel"><h3>کارهای امروز<span>به‌ترتیب فوریت</span></h3>${rows(QUEUE).replace('class="list"','class="list" style="margin:0;border:0;border-radius:0"').replace('class="clear"','class="clear" style="margin:0;border:0"')}</div>
+    <div style="display:grid;gap:20px"><div class="panel"><h3>ثبت‌های امروز<span>۱۴ ثبت</span></h3><div class="pad summary" style="margin:0;border:0">۱۲ ثبت انبار · ۲ فاکتور<br>آخرین: انتقال نان باگت به آشپزخانه، ۱۰:۴۲</div></div>
+    <div class="panel"><h3>ماژول‌ها<span>طرح آزمایشی</span></h3><div class="pad" style="display:grid;gap:10px">${[['انبار','۱۹۷ کالا · ۳ زیر حد'],['مالی','۲۰٫۶ م تومان مانده']].map(([a,b])=>`<div style="display:flex;justify-content:space-between"><b>${a}</b><span style="color:var(--a-mut)">${b}</span></div>`).join('')}${state.people?'<div style="display:flex;justify-content:space-between"><b>پرسنل</b><span style="color:var(--a-mut)">۱۴ کارمند</span></div>':'<div style="display:flex;justify-content:space-between;align-items:center"><b>پرسنل</b><button class="act" data-people>روشن کردن</button></div>'}</div></div></div></div></div>${recordSheet().replace('class="sheet"','class="sheet" style="left:auto;right:auto;width:520px;inset-inline-start:calc(50% - 384px);bottom:auto;top:120px;border-radius:20px;transform:scale(.96);opacity:0"')}`;
+  } else if(state.opt==='record'){
+    body=`<div class="dtop"><h2>صبح بخیر مهدی</h2><span class="sp"></span><button class="ibtn" aria-label="اعلان‌ها">${ic('bell')}</button></div>
+    <div class="dbody"><div class="panel"><h3>چه چیزی ثبت می‌کنید؟</h3><div class="pad dact">${RECORD.map(([i,l,m])=>`<button class="tile${m?' main':''}" data-toast="${l} باز شد"><span class="ic">${ic(i)}</span>${l}</button>`).join('')}</div></div>
+    <div class="cols"><div class="panel"><h3>نیاز به توجه<span>۳ مورد</span></h3>${rows(QUEUE.slice(0,3)).replace('class="list"','class="list" style="margin:0;border:0;border-radius:0"').replace('class="clear"','class="clear" style="margin:0;border:0"')}</div>
+    <div class="panel"><h3>ماژول‌ها</h3><div class="pad" style="display:grid;gap:10px"><div style="display:flex;justify-content:space-between"><b>انبار</b><span style="color:var(--a-mut)">۱۹۷ کالا · ۳ هشدار</span></div><div style="display:flex;justify-content:space-between"><b>مالی</b><span style="color:var(--a-mut)">۲۰٫۶ م تومان مانده</span></div>${state.people?'<div style="display:flex;justify-content:space-between"><b>پرسنل</b><span style="color:var(--a-mut)">۱۴ کارمند</span></div>':'<div style="display:flex;justify-content:space-between;align-items:center"><b>پرسنل</b><button class="act" data-people>روشن کردن</button></div>'}</div></div></div></div>`;
+  } else {
+    body=`<div class="dtop"><h2>فضای کار Fryto</h2><span class="sp"></span><span style="color:var(--a-mut);font-size:13px">${state.people?'۳ ماژول روشن':'۲ از ۳ ماژول روشن'}</span><button class="ibtn" aria-label="اعلان‌ها">${ic('bell')}</button></div>
+    <div class="dbody"><div class="dmods">${modCards()}</div><div class="panel"><h3>نیاز به توجه<span>از همه ماژول‌ها</span></h3>${rows(QUEUE).replace('class="list"','class="list" style="margin:0;border:0;border-radius:0"').replace('class="clear"','class="clear" style="margin:0;border:0"')}</div></div>`;
+  }
+  return `<div class="dsk"><main class="main">${body}${toast}</main>${rail(railItems)}</div>`;
+}
+
+const COPY={
+ queue:['<b>Today\'s queue.</b> Home answers "what needs me now?" with one list across all modules, sorted by urgency, each row with exactly one action. Staff record from anywhere with the thumb button, which opens a record sheet. On desktop the queue takes the main column; today\'s entries and module status sit beside it.','Strength: managers and staff both act from the first screen. Risk: a quiet day is a short list, so the "all clear" state matters (clear every row to see it).'],
+ record:['<b>Record first.</b> Home opens on "what are you recording?" with the six actions from enabled modules under the tenant\'s brand band, then attention items, then module numbers.','Strength: fastest possible staff entry. Risk: managers scroll past staff actions; closest in spirit to the current home, so it must stay restrained.'],
+ space:['<b>Workspace of modules.</b> Home is the business: one card per module with its key numbers and top actions; a module in the plan but off shows "turn on". A floating dock switches between workspace and modules. On desktop, attention items from every module sit under the cards.','Strength: "one workspace, many modules" and turning modules on are the most visible. Risk: staff need one more tap to record, and attention is split across cards on phones.']
+};
+
+function render(){
+  document.getElementById('phone').innerHTML=phone();
+  document.getElementById('desk').innerHTML=desk();
+  document.getElementById('thesis').innerHTML=COPY[state.opt][0];
+  document.getElementById('note').textContent=COPY[state.opt][1];
+  for(const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected',b.dataset.opt===state.opt);
+}
+function showToast(root,msg){const t=root.querySelector('#TOAST');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1600);}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-opt]');if(!b)return;state.opt=b.dataset.opt;state.nav='home';render();});
+for(const id of ['phone','desk']){
+  const root=document.getElementById(id);
+  root.addEventListener('click',e=>{
+    const t=e.target.closest('button,[data-close]');if(!t)return;
+    if(t.dataset.done){const r=QUEUE.find(x=>x.id===t.dataset.done);state.done.add(t.dataset.done);render();showToast(document.getElementById(id),r.done+' · برگرداندن');return;}
+    if(t.hasAttribute('data-people')){state.people=true;render();showToast(document.getElementById(id),'پرسنل روشن شد');return;}
+    if(t.hasAttribute('data-sheet')){root.classList.add('open');const s=root.querySelector('.sheet');if(s&&id==='desk'){s.style.transform='none';s.style.opacity='1';}return;}
+    if(t.hasAttribute('data-close')){root.classList.remove('open');const s=root.querySelector('.sheet');if(s&&id==='desk'){s.style.transform='scale(.96)';s.style.opacity='0';}if(t.classList.contains('tile'))showToast(root,t.textContent.trim()+' باز شد');return;}
+    if(t.dataset.nav){state.nav=t.dataset.nav;render();if(t.dataset.nav!=='home')showToast(document.getElementById(id),'در دمو فقط صفحه خانه ساخته شده');return;}
+    if(t.dataset.toast){showToast(root,t.dataset.toast);}
+  });
+}
+render();
+</script>
