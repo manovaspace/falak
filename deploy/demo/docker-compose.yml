@@ -112,7 +112,7 @@ services:
       # claim, so the single-tenant fallback is off. Non-secret; see
       # TENANCY_FALLBACK in the env schema.
       TENANCY_FALLBACK: "off"
-      # BUS_TRANSPORT, BUS_NATS_URL, DEFAULT_MODULES and the identity token
+      # BUS_TRANSPORT, BUS_NATS_URL, DEFAULT_MODULES, DEFAULT_PLAN and the identity token
       # come from env/demo.env. Compose interpolates from the project .env (which
       # the gate does not provide), so listing them here would override the real
       # values with defaults.

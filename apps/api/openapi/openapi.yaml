@@ -162,6 +162,7 @@ paths:
                   roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
                   permissions: { type: array, items: { type: string } }
                   modules: { type: array, items: { type: string }, description: Enabled module names }
+                  plan: { anyOf: [{ $ref: "#/components/schemas/SessionPlan" }, { type: "null" }], description: "The plan the organization is subscribed to; null when it has no subscription" }
                   branding: { $ref: "#/components/schemas/Branding" }
   /api/v1/auth/profile:
     put:
@@ -1708,6 +1709,13 @@ components:
         primary_foreground: { type: [string, "null"], pattern: "^#[0-9A-F]{6}$", description: White or near-black, whichever contrasts more with primary }
         logo_url: { type: [string, "null"], description: Authenticated URL for the stored logo, or null for the platform default }
         icon_url: { type: [string, "null"], description: Authenticated URL for the stored icon, or null for the platform default }
+    SessionPlan:
+      type: object
+      required: [key, name_fa, name_en]
+      properties:
+        key: { type: string }
+        name_fa: { type: string }
+        name_en: { type: string }
     PublicTenant:
       type: object
       required: [org_id, slug, name, retired, branding]

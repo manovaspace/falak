@@ -339,3 +339,72 @@ func latestSubscriptionEvent(t *testing.T, db *sql.DB) messagebus.Envelope {
 	}
 	return env
 }
+
+// An organization with no subscription has no plan, so no module can be enabled
+// for it. Provisioning is the step that assigns the first subscription.
+func TestEnableWithoutSubscriptionIsRefused(t *testing.T) {
+	db, store := openEntitlementStore(t)
+	ctx := context.Background()
+	orgID := uuid.New()
+
+	err := store.Enable(ctx, orgID, entitlements.ModuleInventory, "operator:tester")
+	if !errors.Is(err, entitlements.ErrNoSubscription) {
+		t.Fatalf("enable for an organization without a subscription error = %v, want ErrNoSubscription", err)
+	}
+	if enabled := mustEnabled(t, store, orgID, entitlements.ModuleInventory); enabled {
+		t.Fatal("inventory was enabled without a subscription")
+	}
+	var rows int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM entitlements.org_modules WHERE org_id=$1`, orgID).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Fatalf("org_modules rows = %d after a refused enable, want 0", rows)
+	}
+}
+
+func TestSessionPlanNamesTheSubscribedPlan(t *testing.T) {
+	_, store := openEntitlementStore(t)
+	ctx := context.Background()
+
+	plan, err := store.SessionPlan(ctx, testutil.OrgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan == nil || plan.Key != "pilot" || plan.NameEn != "Pilot" || plan.NameFa != "آزمایشی" {
+		t.Fatalf("session plan = %+v, want pilot with its Persian and English names", plan)
+	}
+
+	stranger, err := store.SessionPlan(ctx, uuid.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stranger != nil {
+		t.Fatalf("session plan for an organization without a subscription = %+v, want nil", stranger)
+	}
+}
+
+func TestListSubscriptionsReturnsEveryOrganization(t *testing.T) {
+	_, store := openEntitlementStore(t)
+	ctx := context.Background()
+	createLitePlan(t, store)
+	other := uuid.New()
+	if _, err := store.SetSubscription(ctx, other, "lite", entitlements.SubscriptionTrial, "operator:tester", "trial"); err != nil {
+		t.Fatal(err)
+	}
+
+	subscriptions, err := store.ListSubscriptions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[uuid.UUID]string{}
+	for _, subscription := range subscriptions {
+		found[subscription.OrgID] = subscription.PlanKey + "/" + subscription.Status
+	}
+	if found[testutil.OrgID] != "pilot/active" {
+		t.Fatalf("default organization subscription = %q, want pilot/active in %v", found[testutil.OrgID], subscriptions)
+	}
+	if found[other] != "lite/trial" {
+		t.Fatalf("new organization subscription = %q, want lite/trial", found[other])
+	}
+}

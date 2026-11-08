@@ -55,20 +55,23 @@ type Store struct {
 	db             *sql.DB
 	queries        *sqlcgen.Queries
 	defaultModules []entitlements.Module
+	defaultPlan    string
 
 	mu       sync.RWMutex
 	positive map[uuid.UUID]struct{}
 }
 
 // NewStore builds the store over an already-open database. defaultModules is
-// the parsed DEFAULT_MODULES list the process validated at start-up.
-func NewStore(db *sql.DB, defaultModules []entitlements.Module) *Store {
+// the parsed DEFAULT_MODULES list and defaultPlan the DEFAULT_PLAN key the
+// process validated at start-up.
+func NewStore(db *sql.DB, defaultModules []entitlements.Module, defaultPlan string) *Store {
 	modules := make([]entitlements.Module, len(defaultModules))
 	copy(modules, defaultModules)
 	return &Store{
 		db:             db,
 		queries:        sqlcgen.New(db),
 		defaultModules: modules,
+		defaultPlan:    defaultPlan,
 		positive:       make(map[uuid.UUID]struct{}),
 	}
 }
@@ -96,9 +99,12 @@ func (s *Store) Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error) 
 	return provisioned, nil
 }
 
-// ProvisionOrg writes the five system roles, the default entitlements and the
-// provisioning row in one transaction. Every write is INSERT ... ON CONFLICT,
-// so running the same event twice leaves the same state.
+// ProvisionOrg writes the five system roles, the default subscription, the
+// default entitlements and the provisioning row in one transaction. The
+// subscription and the entitlements are inserted only when absent, and the
+// modules are the defaults the plan allows, so running the same event twice
+// leaves the same state. An unknown or inactive default plan fails the whole
+// transaction.
 func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 	if orgID == uuid.Nil {
 		return errors.New("organization id is required")
@@ -113,8 +119,9 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 	if err := identity.SyncOrganizationRolesTx(orgCtx, tx, orgID); err != nil {
 		return fmt.Errorf("sync system roles: %w", err)
 	}
-	if err := entitlements.InsertDefaultsTx(orgCtx, tx, orgID, s.defaultModules); err != nil {
-		return fmt.Errorf("insert default entitlements: %w", err)
+	enabled, err := entitlements.InsertDefaultSubscriptionTx(orgCtx, tx, orgID, s.defaultPlan, s.defaultModules)
+	if err != nil {
+		return fmt.Errorf("assign default plan: %w", err)
 	}
 	result, err := tx.ExecContext(orgCtx, `
 		INSERT INTO provisioning.orgs (org_id, source)
@@ -133,7 +140,7 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 			Action:       identity.AuditActionOrgProvisioned,
 			TargetType:   "org",
 			TargetID:     orgID.String(),
-			After:        map[string]any{"source": eventSource, "modules": moduleNames(s.defaultModules)},
+			After:        map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)},
 		}); err != nil {
 			return fmt.Errorf("audit organization provisioning: %w", err)
 		}

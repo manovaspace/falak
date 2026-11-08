@@ -156,6 +156,12 @@ export type Branding = {
     icon_url: string | null;
 };
 
+export type SessionPlan = {
+    key: string;
+    name_fa: string;
+    name_en: string;
+};
+
 export type PublicTenant = {
     org_id: string;
     /**
@@ -1064,6 +1070,10 @@ export type GetSessionResponses = {
          * Enabled module names
          */
         modules?: Array<string>;
+        /**
+         * The plan the organization is subscribed to; null when it has no subscription
+         */
+        plan?: SessionPlan | null;
         branding?: Branding;
     };
 };

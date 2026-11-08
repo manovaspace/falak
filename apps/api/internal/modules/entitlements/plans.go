@@ -29,6 +29,9 @@ var (
 	// ErrModuleNotInPlan is returned when an organization's plan does not allow
 	// the module being enabled.
 	ErrModuleNotInPlan = errors.New("module not in plan")
+	// ErrNoSubscription is returned when an organization has no subscription, so
+	// no plan allows a module for it. Provisioning assigns one.
+	ErrNoSubscription = errors.New("no subscription")
 	// ErrInvalidPlan is returned when a plan fails validation or is inactive.
 	ErrInvalidPlan = errors.New("invalid plan")
 	// ErrInvalidSubscription is returned when a subscription's status or actor
@@ -58,6 +61,14 @@ type Plan struct {
 	Active  bool
 }
 
+// PlanSummary is the plan an organization is subscribed to, as the session
+// response shows it.
+type PlanSummary struct {
+	Key    string
+	NameFa string
+	NameEn string
+}
+
 // Subscription ties one organization to one plan.
 type Subscription struct {
 	OrgID     uuid.UUID
@@ -68,6 +79,16 @@ type Subscription struct {
 	ChangedBy string
 	Reason    string
 	UpdatedAt time.Time
+}
+
+// ParsePlanKey trims a plan key and checks it against the catalog contract.
+// Every failure wraps ErrInvalidPlan.
+func ParsePlanKey(raw string) (string, error) {
+	key := strings.TrimSpace(raw)
+	if !planKeyPattern.MatchString(key) {
+		return "", fmt.Errorf("%w: key %q must match %s", ErrInvalidPlan, key, planKeyPattern.String())
+	}
+	return key, nil
 }
 
 // ValidatePlan checks a plan before it is stored: the key format, both names,

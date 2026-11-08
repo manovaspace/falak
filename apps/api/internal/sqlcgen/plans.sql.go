@@ -100,6 +100,33 @@ func (q *Queries) GetPlan(ctx context.Context, key string) (GetPlanRow, error) {
 	return i, err
 }
 
+const insertOrgSubscriptionIfAbsent = `-- name: InsertOrgSubscriptionIfAbsent :exec
+INSERT INTO entitlements.org_subscriptions (org_id, plan_key, status, changed_by, reason)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (org_id) DO NOTHING
+`
+
+type InsertOrgSubscriptionIfAbsentParams struct {
+	OrgID     uuid.UUID
+	PlanKey   string
+	Status    string
+	ChangedBy string
+	Reason    string
+}
+
+// Provisioning gives a new organization its default plan. An existing row is
+// never overwritten, so a replayed event keeps the plan an operator chose.
+func (q *Queries) InsertOrgSubscriptionIfAbsent(ctx context.Context, arg InsertOrgSubscriptionIfAbsentParams) error {
+	_, err := q.db.ExecContext(ctx, insertOrgSubscriptionIfAbsent,
+		arg.OrgID,
+		arg.PlanKey,
+		arg.Status,
+		arg.ChangedBy,
+		arg.Reason,
+	)
+	return err
+}
+
 const listEnabledOrgModules = `-- name: ListEnabledOrgModules :many
 SELECT module
 FROM entitlements.org_modules
