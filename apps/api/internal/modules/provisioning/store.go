@@ -31,10 +31,9 @@ type Provisioner interface {
 	ProvisionOrg(ctx context.Context, orgID uuid.UUID) error
 }
 
-// Removal counts the role rows deleted for one subject in one organization.
+// Removal counts the role assignments deleted for one subject in one organization.
 type Removal struct {
 	Scoped int64
-	Legacy int64
 }
 
 // FirstOwnerGranter makes a subject the owner of an organization that has none.
@@ -157,7 +156,7 @@ func (s *Store) GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject st
 	return identity.NewPostgresAccessStore(s.db).GrantFirstOwner(tenancy.WithOrg(ctx, orgID), subject)
 }
 
-// RemoveSubjectAssignments deletes one subject's scoped and legacy role rows
+// RemoveSubjectAssignments deletes one subject's role assignments
 // in one organization in a single transaction. Another organization's rows are
 // untouched.
 func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, subject string) (Removal, error) {
@@ -178,15 +177,14 @@ func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, s
 	if err != nil {
 		return Removal{}, err
 	}
-	if removed.Scoped+removed.Legacy > 0 {
+	if removed.Scoped > 0 {
 		if err := identity.InsertAuditTx(orgCtx, tx, orgID, identity.AuditEntry{
 			ActorSubject: identity.AuditActorSystemAuthEvent,
 			Action:       identity.AuditActionAssignmentsRemoved,
 			TargetType:   "subject",
 			TargetID:     subject,
 			Before: map[string]any{
-				"assignments":    removed.Assignments,
-				"legacy_removed": removed.Legacy,
+				"assignments": removed.Assignments,
 			},
 		}); err != nil {
 			return Removal{}, fmt.Errorf("audit assignment removal: %w", err)
@@ -195,7 +193,7 @@ func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, s
 	if err := tx.Commit(); err != nil {
 		return Removal{}, fmt.Errorf("commit assignment removal transaction: %w", err)
 	}
-	return Removal{Scoped: removed.Scoped, Legacy: removed.Legacy}, nil
+	return Removal{Scoped: removed.Scoped}, nil
 }
 
 func moduleNames(modules []entitlements.Module) []string {

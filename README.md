@@ -20,10 +20,10 @@ Uses Bun workspaces for Falak packages and the `@manovaspace/versioning` package
 ```bash
 cd ~/Dev/Manova/clients/manova/falak
 bun install
-bun run dev   # http://localhost:16001
+bun run dev   # http://localhost:10102
 ```
 
-The web app proxies `/api/v1` to `API_INTERNAL_URL` (default `http://localhost:16000`).
+The web app proxies `/api/v1` to `API_INTERNAL_URL` (default `http://localhost:10101`).
 Start the Go API separately with values from `apps/api/.env.example`:
 
 ```bash
@@ -44,7 +44,7 @@ roles, upload storage, and export behavior.
 ### Process modes
 
 `cmd/all` (and its thin alias `cmd/server`) runs every module in one process
-through the in-process identity client. The demo runs it on port `16000`
+through the in-process identity client. The demo runs it on port `10101`
 alongside the three split processes below behind Caddy. `cmd/receipts` runs only receipts with its own HTTP server and its
 own database connection; the receipts tables live in schema `receipts`.
 `cmd/identity` runs only identity, its public routes and the internal service
@@ -104,8 +104,8 @@ The first hosted environment is **dev**. The web app is served from Vercel:
 `fryto.falak.demo.manova.space` is a DNS-only wildcard CNAME (`*.falak.demo`) and deploys through
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). The Go API runs
 on Manova's shared VPS and is published as `api.falak.demo.manova.space`
-behind shared Caddy on Compose port `16000`; the hostname is an existing
+behind shared Caddy on Compose port `10101`; the hostname is an existing
 endpoint, not a separate server. The demo deploy tarball is API only. Port
-`16001` is the local `bun run dev` port. Staging and production are not
+`10102` is the local `bun run dev` port. Staging and production are not
 provisioned yet. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and
 routing contract.

@@ -9,14 +9,11 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
-// AssignmentRemoval counts the role rows deleted for one subject in one
-// organization. Scoped is identity.role_assignments; Legacy is the expand-only
-// identity.user_roles table the previous binary still reads. Assignments
-// is the scoped grant set read before deletion so the caller can audit the
-// before value.
+// AssignmentRemoval counts the identity.role_assignments rows deleted for one
+// subject in one organization. Assignments is the grant set read before
+// deletion so the caller can audit the before value.
 type AssignmentRemoval struct {
 	Scoped      int64
-	Legacy      int64
 	Assignments []AssignmentEntry
 }
 
@@ -55,12 +52,5 @@ func RemoveSubjectAssignmentsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 	if err != nil {
 		return AssignmentRemoval{}, fmt.Errorf("delete scoped role assignments: %w", err)
 	}
-	legacy, err := queries.DeleteLegacyRoleAssignmentsForSubject(ctx, sqlcgen.DeleteLegacyRoleAssignmentsForSubjectParams{
-		OrgID:     orgID,
-		SubjectID: subject,
-	})
-	if err != nil {
-		return AssignmentRemoval{}, fmt.Errorf("delete legacy role assignments: %w", err)
-	}
-	return AssignmentRemoval{Scoped: scoped, Legacy: legacy, Assignments: assignments}, nil
+	return AssignmentRemoval{Scoped: scoped, Assignments: assignments}, nil
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -196,11 +197,15 @@ func (h AuthHandler) refresh(c fiber.Ctx) error {
 }
 
 // logout revokes the refresh token held in the cookie, then clears the cookie.
-// Orbit Auth has no revoke endpoint yet, so revocation rotates instead: the
-// gateway's token/refresh call revokes the presented refresh token and issues a
-// new pair. The new pair is discarded here, never set as a cookie or returned.
-// Revocation is best-effort: a gateway failure is logged and the logout still
-// completes. Replace this with a real revoke call once Orbit Auth offers one.
+// Revocation calls the gateway's POST /api/v1/auth/token/revoke, which is
+// idempotent and answers 204; the response carries no tokens and is never set
+// as a cookie or returned. Revocation is best-effort: a gateway failure is
+// logged and the logout still completes. The cookie is cleared either way.
+//
+// Fallback: gateways without the revoke route (added in manovaspace/orbit-api-gateway#77) have none and
+// answer 404 or 405. revokeRefreshToken then rotates through token/refresh,
+// which also revokes the presented token. This fallback exists only for those
+// older gateways and can be removed once every environment runs a gateway release that includes it.
 func (h AuthHandler) logout(c fiber.Ctx) error {
 	if token := c.Cookies(refreshCookie); token != "" {
 		h.revokeRefreshToken(c, token)
@@ -209,22 +214,40 @@ func (h AuthHandler) logout(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// revokeRefreshToken rotates the refresh token through the gateway and drops
-// the response. Failures are logged without the token.
+// revokeRefreshToken asks the gateway to revoke the refresh token and drops the
+// response body. A 404 or 405 means the gateway predates the revoke route
+// (manovaspace/orbit-api-gateway#77): the token is rotated through
+// token/refresh instead, and the new pair is discarded. Any other status or a
+// transport error is logged and never triggers rotation, because rotation
+// issues a fresh pair. Logs never include the token.
 func (h AuthHandler) revokeRefreshToken(c fiber.Ctx, token string) {
-	body, _ := json.Marshal(map[string]string{"refresh_token": token})
-	response, err := h.request(c, "/api/v1/auth/token/refresh", body)
+	status, err := h.logoutCall(c, "/api/v1/auth/token/revoke", token)
+	if err == nil && (status == fiber.StatusNotFound || status == fiber.StatusMethodNotAllowed) {
+		orbit.Logger().InfoContext(c.Context(), "logout: gateway has no token/revoke; rotated instead")
+		status, err = h.logoutCall(c, "/api/v1/auth/token/refresh", token)
+	}
 	if err != nil {
 		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
 			"error.type", fmt.Sprintf("%T", err))
 		return
 	}
+	if status < 200 || status >= 300 {
+		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
+			"http.response.status_code", status)
+	}
+}
+
+// logoutCall posts the refresh token to one gateway path, drains and closes the
+// response body, and returns only the status code.
+func (h AuthHandler) logoutCall(c fiber.Ctx, path, token string) (int, error) {
+	body, _ := json.Marshal(map[string]string{"refresh_token": token})
+	response, err := h.request(c, path, body)
+	if err != nil {
+		return 0, err
+	}
 	defer func() { _ = response.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
-			"http.response.status_code", response.StatusCode)
-	}
+	return response.StatusCode, nil
 }
 
 func (h AuthHandler) session(c fiber.Ctx) error {
@@ -392,6 +415,18 @@ func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, 
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
 	}
 	req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	// The gateway buckets auth classes per client IP. Without this header every
+	// Falak user shares the API container's bucket. c.IP() already applies
+	// TRUST_PRIVATE_PROXIES (internal/app/router.go): it reads the client address
+	// from X-Forwarded-For only for loopback and private peers, and Caddy
+	// overwrites that header. The gateway believes this value only when Falak's
+	// address is in its RATE_LIMIT_TRUSTED_PROXIES. The incoming chain is not
+	// copied, so a client cannot add hops, and a non-IP value is left unset.
+	if ip := c.IP(); ip != "" {
+		if _, err := netip.ParseAddr(ip); err == nil {
+			req.Header.Set(fiber.HeaderXForwardedFor, ip)
+		}
+	}
 	if forwardAuthorization {
 		req.Header.Set(fiber.HeaderAuthorization, c.Get(fiber.HeaderAuthorization))
 	}

@@ -1,4 +1,4 @@
-# Host port 16001 (ADR-006 block 16000)
+# Host port 10102 (ADR-058 block 10100-10149)
 services:
   api:
     build:
@@ -8,9 +8,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "16000:16000"
+      - "10101:10101"
     environment:
-      PORT: "16000"
+      PORT: "10101"
       DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       # Used by the one-off /usr/local/bin/falak-migrate command while 00019 is pending,
       # and as the tenancy fallback until Orbit Auth issues the org claim.
@@ -45,9 +45,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
-      - "16000"
+      - "10108"
     environment:
-      PORT: "16000"
+      PORT: "10108"
       DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
@@ -75,9 +75,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
-      - "16000"
+      - "10111"
     environment:
-      PORT: "16000"
+      PORT: "10111"
       DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
@@ -91,7 +91,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
       IDENTITY_MODE: http
-      IDENTITY_URL: http://identity:16000
+      IDENTITY_URL: http://identity:10108
       IDENTITY_INTERNAL_TOKEN: ${IDENTITY_INTERNAL_TOKEN:?set IDENTITY_INTERNAL_TOKEN for the split services}
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       TENANCY_FALLBACK: ${TENANCY_FALLBACK:-off}
@@ -110,9 +110,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
-      - "16000"
+      - "10110"
     environment:
-      PORT: "16000"
+      PORT: "10110"
       DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
@@ -125,7 +125,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
       IDENTITY_MODE: http
-      IDENTITY_URL: http://identity:16000
+      IDENTITY_URL: http://identity:10108
       IDENTITY_INTERNAL_TOKEN: ${IDENTITY_INTERNAL_TOKEN:?set IDENTITY_INTERNAL_TOKEN for the split services}
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
       TENANCY_FALLBACK: ${TENANCY_FALLBACK:-off}
@@ -133,7 +133,7 @@ services:
     build:
       context: .
       args:
-        API_INTERNAL_URL: http://api:16000
+        API_INTERNAL_URL: http://api:10101
       secrets:
         - NPM_TOKEN
     restart: unless-stopped
@@ -141,7 +141,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "16001:3000"
+      - "10102:3000"
     environment:
       NODE_ENV: production
       PORT: "3000"

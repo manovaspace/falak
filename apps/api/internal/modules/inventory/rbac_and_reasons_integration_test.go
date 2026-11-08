@@ -143,7 +143,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	// Seed roles for staff, supervisor, admin
 	for _, role := range []string{"staff", "supervisor", "admin"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testOrg); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testOrg, subject, role); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, subject, testOrg); err != nil {

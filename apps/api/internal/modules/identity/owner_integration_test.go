@@ -44,7 +44,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	}
 
 	second, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	})
 	if err != nil {
 		t.Fatalf("grant owner to iam-supervisor: %v", err)
@@ -69,7 +69,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	}
 
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant a second owner back to iam-admin: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	h := newIAMHarness(t)
 	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant owner: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	_ = tx.Rollback()
 
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant a second owner: %v", err)
 	}
@@ -114,18 +114,19 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	if err != nil {
 		t.Fatalf("remove one of two owners: %v", err)
 	}
-	if removed.Scoped == 0 || removed.Legacy == 0 {
-		t.Fatalf("removal = %+v, want scoped and legacy rows removed", removed)
+	if removed.Scoped == 0 {
+		t.Fatalf("removal = %+v, want scoped rows removed", removed)
 	}
 }
 
-// TestBackfillOwnerRoles exercises the deterministic rule directly. The
-// migration runs it once on a fresh database, so the function is callable again
-// with fixtures in place; a second call proves idempotency.
+// TestBackfillOwnerRoles exercises the deterministic rule directly. Migration
+// 00038 retires the function, so the schema is built to 00037, the revision
+// where the function and identity.user_roles still exist. The migration ran
+// the function once on a fresh database; a second call proves idempotency.
 func TestBackfillOwnerRoles(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	if err := migrations.Up(db); err != nil {
-		t.Fatalf("apply migrations: %v", err)
+	if err := migrations.UpTo(db, 37); err != nil {
+		t.Fatalf("apply migrations up to 37: %v", err)
 	}
 
 	adminOrg := uuid.New()

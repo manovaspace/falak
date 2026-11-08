@@ -68,11 +68,6 @@ func (s *PostgresAccessStore) GrantFirstOwner(ctx context.Context, subject strin
 	if err != nil {
 		return false, err
 	}
-	if err := queries.InsertLegacyUserRole(ctx, sqlcgen.InsertLegacyUserRoleParams{
-		SubjectID: subject, Role: string(RoleOwner), AssignedBy: AuditActorSystemAuthEvent, OrgID: org,
-	}); err != nil {
-		return false, err
-	}
 	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: AuditActorSystemAuthEvent,
 		Action:       AuditActionAssignmentGranted,

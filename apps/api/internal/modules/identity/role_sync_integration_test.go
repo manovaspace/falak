@@ -30,8 +30,8 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 		{"sync-a", testutil.OrgID, "admin"},
 		{"sync-b", identityOtherOrg, "staff"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, grant.org); err != nil {
-			t.Fatalf("insert legacy assignment: %v", err)
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, grant.org, grant.subject, grant.role); err != nil {
+			t.Fatalf("insert role assignment: %v", err)
 		}
 	}
 
@@ -51,8 +51,8 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 	}
 }
 
-// TestReplaceAssignmentWritesRoleAssignments keeps the legacy administration
-// API and the scoped authorizer's data in sync.
+// TestReplaceAssignmentWritesRoleAssignments proves the administration API
+// writes the scoped role assignments the authorizer and role reads use.
 func TestReplaceAssignmentWritesRoleAssignments(t *testing.T) {
 	db := testutil.OpenPostgres(t)
 	if err := migrations.Up(db); err != nil {

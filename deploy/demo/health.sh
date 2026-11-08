@@ -7,15 +7,15 @@
 # checks PostgreSQL and object storage.
 #
 # Ports come from the host binds in deploy/demo/docker-compose.yml:
-#   api 16000, identity 16002, inventory 16003, receipts 16004.
+#   api 10101, identity 10108, inventory 10110, receipts 10111 (ADR-058 block 2).
 set -euo pipefail
 
 host="${FALAK_HEALTH_HOST:-172.18.0.1}"
 processes=(
-  "api 16000"
-  "identity 16002"
-  "inventory 16003"
-  "receipts 16004"
+  "api 10101"
+  "identity 10108"
+  "inventory 10110"
+  "receipts 10111"
 )
 
 failed=0

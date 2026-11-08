@@ -9,7 +9,7 @@ routing and TLS.
 
 | Environment | Initial status | Hostname | Host port | Compose |
 | --- | --- | --- | --- | --- |
-| Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel) and `api.falak.demo.manova.space` (API) | `16000` API; `16001` local web dev only | `docker-compose.yml` |
+| Dev | Initial hosted environment | `fryto.falak.demo.manova.space` (web, Vercel) and `api.falak.demo.manova.space` (API) | `10101` API; `10102` local web dev only | `docker-compose.yml` |
 | Staging | Not provisioned | To be assigned | To be allocated | To be added when needed |
 | Production | Not provisioned for Falak | To be assigned | To be allocated | To be added when needed |
 
@@ -17,7 +17,7 @@ The tenant web host is a DNS-only CNAME `*.falak.demo` to Vercel (wildcard, one
 record for all tenants), so the web app is served by Vercel, deployed by
 [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml), and no longer by
 a container on the shared server. The API host is
-`api.falak.demo.manova.space`, routed by shared Caddy to host port `16000`. The
+`api.falak.demo.manova.space`, routed by shared Caddy to host port `10101`. The
 demo hostname does not imply a separate VPS. Other production workloads may share that server
 while keeping their own routes and Compose services.
 
@@ -54,15 +54,16 @@ from the API hostname.
 
 ## Dev routing
 
-- Compose maps host port `16001` to the web container's port `3000`.
-- Compose runs the Go API on host port `16000`; web requests under `/api/v1`
+- Compose maps host port `10102` to the web container's port `3000`.
+- Compose runs the Go API on host port `10101`; web requests under `/api/v1`
   are rewritten internally to the API container. The browser keeps one origin
   for the HttpOnly refresh cookie and API calls.
-- Both host ports are in Falak's ADR-006 block `16000–16999`: `16000` for the API
-  and `16001` for the web app, following ADR-006 purpose ranges.
+- Both host ports are in Falak's ADR-058 block 2, `10100–10149`: `10101` for the API
+  and `10102` for the web app. Each API process listens on its own block port
+  inside its container.
 - Caddy's source fragment is
   `clients/manova/manova-infra/caddy/falak-api.caddy`; shared Caddy routes the
-  API hostname `api.falak.demo.manova.space` to host port `16000` with no
+  API hostname `api.falak.demo.manova.space` to host port `10101` with no
   edge auth; sign-in is Orbit Auth in the app. Shared Caddy is a container: it
   reaches the host as `host.docker.internal` (`172.18.0.1`, the gateway of the
   `orbit-infra_default` bridge). Publish product ports on `172.18.0.1`, not on
@@ -112,7 +113,7 @@ re-enable them.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
   `demo-falak`; the deploy gate's service name is `falak`.
 - **Containers.** `migrate` applies the schema and exits; `api` starts after it
-  and publishes `172.18.0.1:16000`. The bind targets the shared bridge gateway so
+  and publishes `172.18.0.1:10101`. The bind targets the shared bridge gateway so
   Caddy can reach it and the host firewall cannot be bypassed by a `0.0.0.0`
   publish. `migrate` and `api` also join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
@@ -131,14 +132,14 @@ re-enable them.
   `falak demo falak max_bytes=209715200 health_timeout=90 health_cmd=/srv/demo/falak/current/deploy/health.sh`.
   The release carries `deploy/health.sh` (from `deploy/demo/health.sh`), which
   the gate runs from the host every 2 s until its deadline. It passes only when
-  all four API processes (16000 api, 16002 identity, 16003 inventory, 16004
+  all four API processes (10101 api, 10108 identity, 10110 inventory, 10111
   receipts) answer `/readyz`, which pings PostgreSQL and object storage; on a
   failure the gate restores the previous release. It polls `172.18.0.1`
   because the processes bind there only; polling the public hostname would
   also test DNS and Caddy and turn a Caddy problem into a failed deploy. A
   release older than this script has no `deploy/health.sh`, so a rollback past
   it fails its health check: switch the line back to
-  `health_url=http://172.18.0.1:16000/readyz` first.
+  `health_url=http://172.18.0.1:10101/readyz` first.
 - **Shutdown.** On SIGTERM each process stops HTTP, then the receipts writer
   stops its outbox relay after the batch in flight and drains the rows the last
   requests committed, all within 20 s. Compose gives every container a 25 s

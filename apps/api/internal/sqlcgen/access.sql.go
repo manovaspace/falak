@@ -29,16 +29,16 @@ func (q *Queries) AccessDisplayName(ctx context.Context, arg AccessDisplayNamePa
 }
 
 const accessSubjectIsAdmin = `-- name: AccessSubjectIsAdmin :one
-SELECT EXISTS(SELECT 1 FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'))
+SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 AND role_key IN ('admin', 'developer'))
 `
 
 type AccessSubjectIsAdminParams struct {
-	SubjectID string
-	OrgID     uuid.UUID
+	Subject string
+	OrgID   uuid.UUID
 }
 
 func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, arg AccessSubjectIsAdminParams) (bool, error) {
-	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.SubjectID, arg.OrgID)
+	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.Subject, arg.OrgID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -77,27 +77,27 @@ func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, arg ListAccess
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT role FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 ORDER BY role
+SELECT DISTINCT role_key FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 ORDER BY role_key
 `
 
 type ListRolesParams struct {
-	SubjectID string
-	OrgID     uuid.UUID
+	Subject string
+	OrgID   uuid.UUID
 }
 
 func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listRoles, arg.SubjectID, arg.OrgID)
+	rows, err := q.db.QueryContext(ctx, listRoles, arg.Subject, arg.OrgID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var items []string
 	for rows.Next() {
-		var role string
-		if err := rows.Scan(&role); err != nil {
+		var role_key string
+		if err := rows.Scan(&role_key); err != nil {
 			return nil, err
 		}
-		items = append(items, role)
+		items = append(items, role_key)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

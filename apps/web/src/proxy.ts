@@ -13,7 +13,7 @@ const LOOKUP_TIMEOUT_MS = 2_500;
 /** Ask the API about a tenant slug. Any failure is an error, never a default. */
 async function lookupTenant(slug: string): Promise<TenantLookup> {
   const apiOrigin = (
-    process.env.API_INTERNAL_URL || "http://localhost:16000"
+    process.env.API_INTERNAL_URL || "http://localhost:10101"
   ).replace(/\/$/, "");
   try {
     const response = await fetch(

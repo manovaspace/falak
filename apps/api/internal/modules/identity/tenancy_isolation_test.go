@@ -59,7 +59,7 @@ func TestSameSubjectCanHoldAccessInTwoOrganizations(t *testing.T) {
 	if rows != 2 {
 		t.Fatalf("access rows for shared subject = %d, want 2", rows)
 	}
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.user_roles WHERE subject_id=$1`, subject).Scan(&rows); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.role_assignments WHERE subject=$1`, subject).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 2 {

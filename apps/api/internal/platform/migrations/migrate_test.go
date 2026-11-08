@@ -14,18 +14,24 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 37 {
-		t.Fatalf("latestVersion() = %d, want 37", version)
+	if version != 38 {
+		t.Fatalf("latestVersion() = %d, want 38", version)
 	}
 }
 
 func TestMigrationsRunFreshAndUpgradePriorSchema(t *testing.T) {
 	db := testutil.OpenPostgres(t)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	// Each query gets its own deadline. The migration runs between them (up to 3,
+	// up, down to 0, up) take most of a minute under -race on a busy runner, so
+	// one shared deadline expired before the last query.
+	queryCtx := func() (context.Context, context.CancelFunc) {
+		return context.WithTimeout(context.Background(), 30*time.Second)
+	}
 	currentVersion := func() int64 {
 		t.Helper()
+		ctx, cancel := queryCtx()
+		defer cancel()
 		var version int64
 		if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version_id), 0) FROM `+goose.TableName()+` WHERE is_applied = TRUE`).Scan(&version); err != nil {
 			t.Fatal(err)
@@ -45,7 +51,9 @@ func TestMigrationsRunFreshAndUpgradePriorSchema(t *testing.T) {
 		t.Fatalf("apply prior schema revision: %v", err)
 	}
 	var ltreeSchema string
-	if err := db.QueryRowContext(ctx, `
+	ltreeCtx, cancelLtree := queryCtx()
+	defer cancelLtree()
+	if err := db.QueryRowContext(ltreeCtx, `
 		SELECT n.nspname
 		FROM pg_extension e
 		JOIN pg_namespace n ON n.oid = e.extnamespace

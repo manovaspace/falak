@@ -205,6 +205,20 @@ func SystemRoles() []authorization.RoleDef {
 	return roles
 }
 
+// systemRoleKeys returns the keys of the system roles, in SystemRoles order.
+// Role reads restrict to these keys, so custom roles never appear as
+// assignments of the access subject.
+func systemRoleKeys() []string {
+	roles := SystemRoles()
+	keys := make([]string, 0, len(roles))
+	for _, role := range roles {
+		if role.System {
+			keys = append(keys, role.Key)
+		}
+	}
+	return keys
+}
+
 // NewAuthorizer builds the scoped authorizer over a product-supplied store.
 // The catalog and the system roles are validated before any request can use
 // them.
