@@ -29,6 +29,9 @@ const (
 	ActionAssignmentsRemoved = "assignments.removed"
 )
 
+// ActionSubscriptionChanged names a plan subscription change for an organization.
+const ActionSubscriptionChanged = "subscription.changed"
+
 // Actors that are not a signed-in subject. An operator command records
 // operator:<unix user>; an Orbit lifecycle event records system:auth-event.
 const (

@@ -21,6 +21,13 @@ var runtimeGrantSchemas = []string{
 	"receipts", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people",
 }
 
+// runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants
+// SELECT on the plan catalog and revokes its write rights; operators change it
+// through a migration, not through the API.
+var runtimeReadOnlyTables = map[string]bool{
+	"entitlements.plans": true,
+}
+
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
 // with falak.app_role set to a fresh non-owner role, then proves that role can
 // do its work and cannot change the schema. It also proves tenant isolation
@@ -77,6 +84,9 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 			t.Fatal(err)
 		}
 		tables[name] = true
+		if runtimeReadOnlyTables[name] {
+			continue
+		}
 		if !ok {
 			t.Errorf("runtime role lacks SELECT,INSERT,UPDATE,DELETE on %s", name)
 		}
@@ -85,6 +95,20 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tableRows.Close()
+	for name := range runtimeReadOnlyTables {
+		var selectOK, writeOK bool
+		if err := db.QueryRowContext(ctx, `
+			SELECT has_table_privilege($1::name, $2::regclass, 'SELECT'),
+			       has_table_privilege($1::name, $2::regclass, 'INSERT')
+			    OR has_table_privilege($1::name, $2::regclass, 'UPDATE')
+			    OR has_table_privilege($1::name, $2::regclass, 'DELETE')`, role, name).
+			Scan(&selectOK, &writeOK); err != nil {
+			t.Fatalf("read privileges on %s: %v", name, err)
+		}
+		if !selectOK || writeOK {
+			t.Errorf("runtime role on %s: SELECT=%t write=%t, want SELECT only", name, selectOK, writeOK)
+		}
+	}
 	if !tables["public.outbox_events"] {
 		t.Fatal("public.outbox_events was not listed; the outbox check did not run")
 	}

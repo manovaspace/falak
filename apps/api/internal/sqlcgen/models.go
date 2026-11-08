@@ -24,6 +24,17 @@ type BrandingOrgBranding struct {
 	UpdatedAt         time.Time
 }
 
+type EntitlementsOrgSubscription struct {
+	OrgID     uuid.UUID
+	PlanKey   string
+	Status    string
+	StartedAt time.Time
+	EndsAt    sql.NullTime
+	ChangedBy string
+	Reason    string
+	UpdatedAt time.Time
+}
+
 type InventoryOrgFieldConfig struct {
 	OrgID     uuid.UUID
 	Fields    json.RawMessage
