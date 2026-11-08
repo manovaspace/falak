@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, SearchInput } from "@manovaspace/ui";
 import { useCallback, useState } from "react";
 import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
@@ -10,7 +10,6 @@ import { getOnlineSnapshot } from "../../lib/use-online";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
 import Icon, { type IconName } from "../Icon";
 import { ItemAvatar } from "../ItemAvatar";
-import { SearchField } from "../ui";
 
 export { ItemAvatar };
 
@@ -58,7 +57,8 @@ export function LocationSelector({
 
   return (
     <>
-      <SearchField
+      <SearchInput
+        className="search-field"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("searchLocations")}

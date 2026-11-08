@@ -3,6 +3,7 @@
 import {
   Button,
   DecimalInput,
+  SearchInput,
   Select,
   SelectContent,
   SelectItem,
@@ -27,7 +28,7 @@ import type {
   Store,
 } from "../lib/store";
 import ResponsiveSheet from "./Sheet";
-import { SearchField, TextField } from "./ui";
+import { TextField } from "./ui";
 
 export const catalogTitleKeys = {
   items: "addItem",
@@ -381,7 +382,8 @@ export default function CatalogEntryDialog({
                     {countLabel("icon", filteredLogos.length, t)}
                   </span>
                 </div>
-                <SearchField
+                <SearchInput
+                  className="search-field"
                   type="search"
                   aria-label={t("searchIcons")}
                   placeholder={t("searchIcons")}

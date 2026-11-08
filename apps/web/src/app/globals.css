@@ -1164,11 +1164,9 @@ html[dir="rtl"] .management-row--action > svg {
   font-size: 0.76rem;
 }
 
+/* The class sits on the kit SearchInput wrapper, which is the bordered box. */
 .search-field {
   max-width: 36rem;
-}
-
-.search-field input {
   height: 4rem;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
@@ -1262,9 +1260,6 @@ html[dir="rtl"] .management-row--action > svg {
   flex: 1;
   min-width: 0;
   max-width: none;
-}
-
-.toolbar .search-field input {
   height: 2.75rem;
   border-radius: var(--radius-sm);
 }

@@ -1,5 +1,6 @@
+import { persianizeDigits } from "@manovaspace/ui";
 import type { Locale } from "./i18n";
-import { formatIranPhoneDisplay } from "./numerals";
+import { formatIranPhoneSpacing } from "./numerals";
 
 /**
  * Display form of a number: grouped by three, at most two fraction digits,
@@ -17,5 +18,8 @@ export function formatNumber(value: number, locale: Locale): string {
  * in `fa` and Latin digits in `en`.
  */
 export function formatPhone(value: string, locale: Locale): string {
-  return formatIranPhoneDisplay(value, locale === "fa");
+  // The spaced form holds only ASCII digits and spaces, so the kit's
+  // persianizeDigits gives the same output as the local numeral mapping.
+  const spaced = formatIranPhoneSpacing(value);
+  return locale === "fa" ? persianizeDigits(spaced) : spaced;
 }

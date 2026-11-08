@@ -36,7 +36,7 @@ describe("SearchableSelect component contract and dual-mode behavior", () => {
 
   it("includes search input for filtering", () => {
     assert.ok(
-      content.includes("SearchField") || content.includes("<input"),
+      content.includes("SearchInput") || content.includes("<input"),
       "Must include search input inside searchable popover",
     );
   });
