@@ -85,11 +85,43 @@ type contractHarness struct {
 	gateway    *contractGateway
 }
 
-// contractGateway fakes the Orbit Auth gateway and records token/refresh calls.
+// contractGateway fakes the Orbit Auth gateway and records token/refresh and
+// token/revoke calls.
 type contractGateway struct {
 	mu            sync.Mutex
 	refreshTokens []string
 	refreshStatus int
+	revokeTokens  []string
+	revokeStatus  int
+}
+
+func (g *contractGateway) revoke(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&request)
+	g.mu.Lock()
+	g.revokeTokens = append(g.revokeTokens, request.RefreshToken)
+	status := g.revokeStatus
+	g.mu.Unlock()
+	if status != http.StatusNoContent {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"error":"upstream failed"}`)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (g *contractGateway) revokeCalls() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return append([]string(nil), g.revokeTokens...)
+}
+
+func (g *contractGateway) setRevokeStatus(status int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.revokeStatus = status
 }
 
 func (g *contractGateway) refresh(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +197,7 @@ func newContractHarness(t *testing.T) contractHarness {
 		tokens[subject] = token
 	}
 
-	fakeGateway := &contractGateway{refreshStatus: http.StatusOK}
+	fakeGateway := &contractGateway{refreshStatus: http.StatusOK, revokeStatus: http.StatusNoContent}
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -173,6 +205,8 @@ func newContractHarness(t *testing.T) contractHarness {
 			_, _ = io.WriteString(w, `{"access_token":"contract-access","refresh_token":"contract-refresh","expires_at":"2026-11-02T10:00:00Z"}`)
 		case "/api/v1/auth/token/refresh":
 			fakeGateway.refresh(w, r)
+		case "/api/v1/auth/token/revoke":
+			fakeGateway.revoke(w, r)
 		default:
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			_, _ = io.WriteString(w, `{"error":"invalid credentials"}`)
@@ -631,16 +665,19 @@ func TestContractAuthRoutes(t *testing.T) {
 	if len(cookies) == 0 || !strings.Contains(cookies[0], "falak_refresh=") {
 		t.Fatalf("logout Set-Cookie = %v", cookies)
 	}
-	if calls := h.gateway.refreshCalls(); len(calls) != 0 {
-		t.Fatalf("logout without cookie made gateway refresh calls %v", calls)
+	if calls := h.gateway.revokeCalls(); len(calls) != 0 {
+		t.Fatalf("logout without cookie made gateway revoke calls %v", calls)
 	}
 
-	// Logout with a refresh cookie rotates it at the gateway (revoking it), then
-	// clears the cookie. The rotated pair must never reach the client.
+	// Logout with a refresh cookie revokes it at the gateway, then clears the
+	// cookie. No token pair may reach the client.
 	logoutWithCookie := h.requestWithCookie(t, http.MethodPost, "/api/v1/auth/logout", "logout-refresh-token")
 	requireStatus(t, logoutWithCookie, http.StatusNoContent)
-	if calls := h.gateway.refreshCalls(); len(calls) != 1 || calls[0] != "logout-refresh-token" {
-		t.Fatalf("gateway refresh calls = %v, want exactly [logout-refresh-token]", calls)
+	if calls := h.gateway.revokeCalls(); len(calls) != 1 || calls[0] != "logout-refresh-token" {
+		t.Fatalf("gateway revoke calls = %v, want exactly [logout-refresh-token]", calls)
+	}
+	if calls := h.gateway.refreshCalls(); len(calls) != 0 {
+		t.Fatalf("logout made gateway refresh calls %v, want none when revoke succeeds", calls)
 	}
 	cookies = logoutWithCookie.Header.Values("Set-Cookie")
 	if len(cookies) == 0 || !strings.Contains(cookies[0], "falak_refresh=") || strings.Contains(strings.Join(cookies, ";"), "rotated-refresh") {
@@ -650,15 +687,19 @@ func TestContractAuthRoutes(t *testing.T) {
 		t.Fatalf("logout body leaks tokens: %s", body)
 	}
 
-	// A gateway failure during revocation must not block logout.
-	h.gateway.setRefreshStatus(http.StatusInternalServerError)
+	// A gateway failure during revocation must not block logout, and must not
+	// trigger a rotation that would issue a fresh pair.
+	h.gateway.setRevokeStatus(http.StatusInternalServerError)
 	logoutGatewayDown := h.requestWithCookie(t, http.MethodPost, "/api/v1/auth/logout", "logout-refresh-token")
 	requireStatus(t, logoutGatewayDown, http.StatusNoContent)
 	cookies = logoutGatewayDown.Header.Values("Set-Cookie")
 	if len(cookies) == 0 || !strings.Contains(cookies[0], "falak_refresh=") {
 		t.Fatalf("logout with gateway failure Set-Cookie = %v", cookies)
 	}
-	h.gateway.setRefreshStatus(http.StatusOK)
+	if calls := h.gateway.refreshCalls(); len(calls) != 0 {
+		t.Fatalf("logout after revoke 500 made gateway refresh calls %v, want none", calls)
+	}
+	h.gateway.setRevokeStatus(http.StatusNoContent)
 
 	session := h.request(t, http.MethodGet, "/api/v1/auth/session", contractStaff, nil)
 	requireStatus(t, session, http.StatusOK)

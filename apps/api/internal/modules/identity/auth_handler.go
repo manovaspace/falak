@@ -197,11 +197,15 @@ func (h AuthHandler) refresh(c fiber.Ctx) error {
 }
 
 // logout revokes the refresh token held in the cookie, then clears the cookie.
-// Orbit Auth has no revoke endpoint yet, so revocation rotates instead: the
-// gateway's token/refresh call revokes the presented refresh token and issues a
-// new pair. The new pair is discarded here, never set as a cookie or returned.
-// Revocation is best-effort: a gateway failure is logged and the logout still
-// completes. Replace this with a real revoke call once Orbit Auth offers one.
+// Revocation calls the gateway's POST /api/v1/auth/token/revoke, which is
+// idempotent and answers 204; the response carries no tokens and is never set
+// as a cookie or returned. Revocation is best-effort: a gateway failure is
+// logged and the logout still completes. The cookie is cleared either way.
+//
+// Fallback: gateways before orbit-api-gateway v0.7.2 have no revoke route and
+// answer 404 or 405. revokeRefreshToken then rotates through token/refresh,
+// which also revokes the presented token. This fallback exists only for those
+// older gateways and can be removed once every environment runs v0.7.2 or later.
 func (h AuthHandler) logout(c fiber.Ctx) error {
 	if token := c.Cookies(refreshCookie); token != "" {
 		h.revokeRefreshToken(c, token)
@@ -210,22 +214,40 @@ func (h AuthHandler) logout(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// revokeRefreshToken rotates the refresh token through the gateway and drops
-// the response. Failures are logged without the token.
+// revokeRefreshToken asks the gateway to revoke the refresh token and drops the
+// response body. A 404 or 405 means the gateway predates the revoke route
+// (orbit-api-gateway before v0.7.2): the token is rotated through
+// token/refresh instead, and the new pair is discarded. Any other status or a
+// transport error is logged and never triggers rotation, because rotation
+// issues a fresh pair. Logs never include the token.
 func (h AuthHandler) revokeRefreshToken(c fiber.Ctx, token string) {
-	body, _ := json.Marshal(map[string]string{"refresh_token": token})
-	response, err := h.request(c, "/api/v1/auth/token/refresh", body)
+	status, err := h.logoutCall(c, "/api/v1/auth/token/revoke", token)
+	if err == nil && (status == fiber.StatusNotFound || status == fiber.StatusMethodNotAllowed) {
+		orbit.Logger().InfoContext(c.Context(), "logout: gateway has no token/revoke; rotated instead")
+		status, err = h.logoutCall(c, "/api/v1/auth/token/refresh", token)
+	}
 	if err != nil {
 		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
 			"error.type", fmt.Sprintf("%T", err))
 		return
 	}
+	if status < 200 || status >= 300 {
+		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
+			"http.response.status_code", status)
+	}
+}
+
+// logoutCall posts the refresh token to one gateway path, drains and closes the
+// response body, and returns only the status code.
+func (h AuthHandler) logoutCall(c fiber.Ctx, path, token string) (int, error) {
+	body, _ := json.Marshal(map[string]string{"refresh_token": token})
+	response, err := h.request(c, path, body)
+	if err != nil {
+		return 0, err
+	}
 	defer func() { _ = response.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		orbit.Logger().WarnContext(c.Context(), "logout: refresh token revocation failed",
-			"http.response.status_code", response.StatusCode)
-	}
+	return response.StatusCode, nil
 }
 
 func (h AuthHandler) session(c fiber.Ctx) error {
