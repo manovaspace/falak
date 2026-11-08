@@ -43,6 +43,10 @@ type RouterConfig struct {
 	Context        context.Context
 	AllowedOrigins []string
 	BodyLimit      int
+	// TrustPrivateProxies makes c.IP() read X-Forwarded-For for loopback and
+	// private peers only. Caddy is the only peer that reaches the API and it
+	// overwrites X-Forwarded-For, so a client cannot set its own address.
+	TrustPrivateProxies bool
 }
 
 // NewRouter builds the Fiber app for one mode from already-constructed ports.
@@ -52,7 +56,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	app := fiber.New(fiber.Config{
+	fiberConfig := fiber.Config{
 		ErrorHandler: middleware.ErrorHandler,
 		AppName:      "Falak API",
 		BodyLimit:    cfg.BodyLimit,
@@ -65,7 +69,17 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		ReadTimeout:  60 * time.Second,
 		WriteTimeout: 120 * time.Second,
 		IdleTimeout:  120 * time.Second,
-	})
+	}
+	if cfg.TrustPrivateProxies {
+		// The shared Caddy is the only peer, and it overwrites X-Forwarded-For
+		// with the address it saw. Trust only loopback and private peers, and
+		// validate the header so c.IP() returns one address for per-IP limits.
+		fiberConfig.TrustProxy = true
+		fiberConfig.TrustProxyConfig = fiber.TrustProxyConfig{Private: true, Loopback: true}
+		fiberConfig.ProxyHeader = fiber.HeaderXForwardedFor
+		fiberConfig.EnableIPValidation = true
+	}
+	app := fiber.New(fiberConfig)
 	// Fiber v3 removed DisableStartupMessage; the pre-startup hook suppresses
 	// the banner so the service logs its own structured line.
 	app.Hooks().OnPreStartupMessage(func(data *fiber.PreStartupMessageData) error {
