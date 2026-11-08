@@ -1,0 +1,538 @@
+package identity
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+)
+
+// Organization members. Orbit Auth owns memberships, tiers, suspension and
+// invitations, and it decides who may change them. This file joins the
+// gateway's memberships with the Falak display names and role grants, and it
+// proxies every change to the gateway unchanged.
+
+const (
+	tierOwner  = "owner"
+	tierAdmin  = "admin"
+	tierMember = "member"
+
+	maxMemberSearch = 200
+	maxInviteEmail  = 320
+	maxInvitePhone  = 32
+	maxSubjectLen   = 128
+)
+
+// MembersHandler serves the member list and member administration routes.
+type MembersHandler struct {
+	GatewayURL string
+	Client     *http.Client
+	// Store reads the Falak display names and role grants of the members.
+	Store AccessStore
+}
+
+// Member is one organization membership joined with Falak data. DisplayName is
+// empty when the member has no Falak name; Roles is empty when the member has no
+// Falak role.
+type Member struct {
+	Subject     string       `json:"subject"`
+	DisplayName string       `json:"display_name"`
+	Tier        string       `json:"tier"`
+	Status      string       `json:"status"`
+	JoinedAt    string       `json:"joined_at"`
+	Roles       []MemberRole `json:"roles"`
+}
+
+// MemberRole is one Falak role grant. Scope is absent for an organization-wide
+// grant.
+type MemberRole struct {
+	Key   string           `json:"key"`
+	Name  string           `json:"name"`
+	Scope *AssignmentScope `json:"scope,omitempty"`
+}
+
+// MemberInvite is one invitation as the member routes return it.
+type MemberInvite struct {
+	ID         string `json:"id"`
+	Email      string `json:"email,omitempty"`
+	Phone      string `json:"phone,omitempty"`
+	Tier       string `json:"tier,omitempty"`
+	Status     string `json:"status"`
+	InviterID  string `json:"inviter_id,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
+	AcceptedAt string `json:"accepted_at,omitempty"`
+	CreatedAt  string `json:"created_at,omitempty"`
+}
+
+// gatewayMembership is the Orbit Auth membership JSON. Orbit Auth carries no
+// name or phone; those come from Falak.
+type gatewayMembership struct {
+	OrgID     string `json:"org_id"`
+	UserID    string `json:"user_id"`
+	Status    string `json:"status"`
+	Role      string `json:"role"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type gatewayInvite struct {
+	ID         string `json:"id"`
+	OrgID      string `json:"org_id"`
+	Email      string `json:"email"`
+	Phone      string `json:"phone"`
+	Role       string `json:"role"`
+	InviterID  string `json:"inviter_id"`
+	Status     string `json:"status"`
+	ExpiresAt  string `json:"expires_at"`
+	AcceptedAt string `json:"accepted_at"`
+	CreatedAt  string `json:"created_at"`
+	// Token is the invitation secret. It is never logged and only leaves the
+	// API as part of invite_url, or as token when no link can be built.
+	Token string `json:"token"`
+}
+
+// Register mounts the member routes on the versioned group. Each route needs an
+// active organization and no Falak permission: Orbit Auth enforces the owner,
+// admin and member tiers on every call the handler proxies.
+func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
+	guard := authenticator.Middleware("")
+	v1.Get("/members", guard, h.list)
+	v1.Get("/members/invites", guard, h.listInvites)
+	v1.Post("/members/invites", guard, h.createInvite)
+	v1.Delete("/members/invites/:id", guard, h.revokeInvite)
+	v1.Put("/members/:subject/tier", guard, h.setTier)
+	v1.Post("/members/:subject/suspend", guard, h.suspend)
+	v1.Delete("/members/:subject", guard, h.remove)
+}
+
+// list joins every membership of the active organization with the Falak display
+// name and role grants of its subject, then filters, sorts and pages the result.
+func (h MembersHandler) list(c fiber.Ctx) error {
+	principal, err := memberPrincipal(c)
+	if err != nil {
+		return err
+	}
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	term, err := memberSearchTerm(c.Query("q"))
+	if err != nil {
+		return err
+	}
+	var listing struct {
+		Members []gatewayMembership `json:"members"`
+	}
+	if err := h.gatewayCall(c, http.MethodGet, orgMembersPath(principal.OrgID), nil, &listing); err != nil {
+		return err
+	}
+	subjects := memberSubjects(listing.Members)
+	ctx := c.Context()
+	names, err := h.Store.MemberNames(ctx, subjects)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+	}
+	grants, err := h.Store.MemberGrants(ctx, subjects)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+	}
+	definitions, err := h.Store.ListRoleDefinitions(ctx)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+	}
+	roleNames := make(map[string]string, len(definitions))
+	for _, definition := range definitions {
+		roleNames[definition.Key] = definition.Name
+	}
+	var matched map[string]bool
+	if term != "" {
+		matched, err = h.Store.MatchMemberSubjects(ctx, subjects, term)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to search members")
+		}
+	}
+
+	members := make([]Member, 0, len(listing.Members))
+	for _, membership := range listing.Members {
+		subject := strings.TrimSpace(membership.UserID)
+		if subject == "" || (term != "" && !matched[subject]) {
+			continue
+		}
+		members = append(members, joinMember(membership, subject, names[subject], grants[subject], roleNames))
+	}
+	sortMembers(members)
+
+	total := len(members)
+	start := min(page.Offset(), total)
+	end := min(start+page.PageSize, total)
+	items := make([]Member, 0, end-start)
+	items = append(items, members[start:end]...)
+	return c.JSON(pagination.Result[Member]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+// listInvites returns the invitations of the active organization.
+func (h MembersHandler) listInvites(c fiber.Ctx) error {
+	principal, err := memberPrincipal(c)
+	if err != nil {
+		return err
+	}
+	var listing struct {
+		Invites []gatewayInvite `json:"invites"`
+	}
+	if err := h.gatewayCall(c, http.MethodGet, orgInvitesPath(principal.OrgID), nil, &listing); err != nil {
+		return err
+	}
+	invites := make([]MemberInvite, 0, len(listing.Invites))
+	for _, invite := range listing.Invites {
+		invites = append(invites, memberInviteFrom(invite))
+	}
+	return c.JSON(fiber.Map{"invites": invites})
+}
+
+// createInviteResponse carries the invitation and its token. invite_path is the
+// path of the acceptance page; the web builds the full URL from its own origin.
+type createInviteResponse struct {
+	Invite     MemberInvite `json:"invite"`
+	Token      string       `json:"token,omitempty"`
+	InvitePath string       `json:"invite_path,omitempty"`
+}
+
+// createInvite sends an invitation by phone or email with the requested tier.
+// The gateway may not accept phone or role yet; its error is passed through.
+func (h MembersHandler) createInvite(c fiber.Ctx) error {
+	principal, err := memberPrincipal(c)
+	if err != nil {
+		return err
+	}
+	var request struct {
+		Email string `json:"email"`
+		Phone string `json:"phone"`
+		Tier  string `json:"tier"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "email or phone and tier are required")
+	}
+	email := strings.TrimSpace(request.Email)
+	phone := strings.TrimSpace(request.Phone)
+	if (email == "") == (phone == "") {
+		return fiber.NewError(fiber.StatusBadRequest, "exactly one of email or phone is required")
+	}
+	if len(email) > maxInviteEmail || len(phone) > maxInvitePhone {
+		return fiber.NewError(fiber.StatusBadRequest, "email or phone is too long")
+	}
+	tier, err := memberTier(request.Tier)
+	if err != nil {
+		return err
+	}
+	body := struct {
+		Email string `json:"email,omitempty"`
+		Phone string `json:"phone,omitempty"`
+		Role  string `json:"role"`
+	}{Email: email, Phone: phone, Role: tier}
+	var created struct {
+		Invite gatewayInvite `json:"invite"`
+		Token  string        `json:"token"`
+	}
+	if err := h.gatewayCall(c, http.MethodPost, orgInvitesPath(principal.OrgID), body, &created); err != nil {
+		return err
+	}
+	token := created.Invite.Token
+	if token == "" {
+		token = created.Token
+	}
+	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
+	if token != "" {
+		response.Token = token
+		response.InvitePath = "/invite/" + url.PathEscape(token)
+	}
+	return c.Status(fiber.StatusCreated).JSON(response)
+}
+
+// revokeInvite revokes one pending invitation.
+func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
+	principal, err := memberPrincipal(c)
+	if err != nil {
+		return err
+	}
+	id := strings.TrimSpace(c.Params("id"))
+	if id == "" || len(id) > maxSubjectLen {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid invite id")
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, http.MethodDelete, orgInvitesPath(principal.OrgID, id), nil, &result); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"id": id, "status": result.Status})
+}
+
+// setTier changes one member's organization tier.
+func (h MembersHandler) setTier(c fiber.Ctx) error {
+	principal, subject, err := memberTarget(c)
+	if err != nil {
+		return err
+	}
+	var request struct {
+		Tier string `json:"tier"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "tier is required")
+	}
+	tier, err := memberTier(request.Tier)
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Membership gatewayMembership `json:"membership"`
+	}
+	if err := h.gatewayCall(c, http.MethodPut, orgMembersPath(principal.OrgID, subject, "role"), map[string]string{"role": tier}, &result); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"subject": subject, "tier": result.Membership.Role, "status": result.Membership.Status})
+}
+
+// suspend suspends one membership without deleting it.
+func (h MembersHandler) suspend(c fiber.Ctx) error {
+	principal, subject, err := memberTarget(c)
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "suspend"), nil, &result); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+}
+
+// remove deletes one membership. Falak role grants of the member are revoked by
+// the provisioning consumer of auth.membership.removed.
+func (h MembersHandler) remove(c fiber.Ctx) error {
+	principal, subject, err := memberTarget(c)
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, http.MethodDelete, orgMembersPath(principal.OrgID, subject), nil, &result); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+}
+
+// gatewayCall sends one authorized request to Orbit Auth and decodes a 2xx body
+// into out when out is not nil. A 4xx keeps its status and the gateway's message;
+// any other failure is a 502 that carries no gateway detail. Bodies are never
+// logged, because an invitation response carries a token.
+func (h MembersHandler) gatewayCall(c fiber.Ctx, method, path string, payload, out any) error {
+	var body []byte
+	if payload != nil {
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to prepare Orbit Auth request")
+		}
+		body = encoded
+	}
+	response, err := gatewayRequest(c, h.Client, h.GatewayURL, method, path, body, true)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+	}
+	defer func() { _ = response.Body.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return gatewayFailure(response.StatusCode, raw)
+	}
+	if out != nil && len(raw) > 0 {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
+		}
+	}
+	return nil
+}
+
+// gatewayFailure maps an Orbit Auth error status onto the same status for the
+// caller, with the gateway's message: a 403 keeps the refusal, a 409 keeps the
+// conflict such as the last owner. Every 5xx becomes 502.
+func gatewayFailure(status int, raw []byte) error {
+	if status < 400 || status >= 500 {
+		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+	}
+	var upstream struct {
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(raw, &upstream)
+	message := strings.TrimSpace(upstream.Error)
+	if message == "" {
+		switch status {
+		case http.StatusUnauthorized:
+			message = "authentication failed"
+		case http.StatusForbidden:
+			message = "insufficient access"
+		case http.StatusNotFound:
+			message = "member not found"
+		case http.StatusConflict:
+			message = "conflict"
+		default:
+			message = "request rejected"
+		}
+	}
+	return fiber.NewError(status, message)
+}
+
+// memberPrincipal returns the principal the authentication middleware stored.
+func memberPrincipal(c fiber.Ctx) (Principal, error) {
+	principal, ok := c.Locals("principal").(Principal)
+	if !ok || principal.OrgID == uuid.Nil {
+		return Principal{}, fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+	}
+	return principal, nil
+}
+
+// memberTarget returns the principal and the validated subject path parameter.
+func memberTarget(c fiber.Ctx) (Principal, string, error) {
+	principal, err := memberPrincipal(c)
+	if err != nil {
+		return Principal{}, "", err
+	}
+	subject := strings.TrimSpace(c.Params("subject"))
+	if subject == "" || len(subject) > maxSubjectLen {
+		return Principal{}, "", fiber.NewError(fiber.StatusBadRequest, "invalid subject")
+	}
+	return principal, subject, nil
+}
+
+// orgMembersPath is the gateway path of one organization's members.
+func orgMembersPath(orgID uuid.UUID, parts ...string) string {
+	return orgPath(orgID, "members", parts...)
+}
+
+// orgInvitesPath is the gateway path of one organization's invitations.
+func orgInvitesPath(orgID uuid.UUID, parts ...string) string {
+	return orgPath(orgID, "invites", parts...)
+}
+
+func orgPath(orgID uuid.UUID, collection string, parts ...string) string {
+	path := "/api/v1/orgs/" + url.PathEscape(orgID.String()) + "/" + collection
+	for _, part := range parts {
+		path += "/" + url.PathEscape(part)
+	}
+	return path
+}
+
+// memberTier accepts the three organization tiers Orbit Auth defines.
+func memberTier(raw string) (string, error) {
+	tier := strings.TrimSpace(raw)
+	switch tier {
+	case tierOwner, tierAdmin, tierMember:
+		return tier, nil
+	default:
+		return "", fiber.NewError(fiber.StatusBadRequest, "tier must be owner, admin or member")
+	}
+}
+
+// memberSearchTerm returns the escaped LIKE fragment for q. The escapes keep a
+// % or _ typed by the user literal.
+func memberSearchTerm(raw string) (string, error) {
+	term := strings.TrimSpace(raw)
+	if len([]rune(term)) > maxMemberSearch {
+		return "", fiber.NewError(fiber.StatusBadRequest, "q must be at most 200 characters")
+	}
+	if term == "" {
+		return "", nil
+	}
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(term), nil
+}
+
+// memberSubjects returns the distinct non-empty subjects in membership order.
+func memberSubjects(memberships []gatewayMembership) []string {
+	seen := make(map[string]bool, len(memberships))
+	subjects := make([]string, 0, len(memberships))
+	for _, membership := range memberships {
+		subject := strings.TrimSpace(membership.UserID)
+		if subject == "" || seen[subject] {
+			continue
+		}
+		seen[subject] = true
+		subjects = append(subjects, subject)
+	}
+	return subjects
+}
+
+func joinMember(membership gatewayMembership, subject, name string, grants []AssignmentEntry, roleNames map[string]string) Member {
+	roles := make([]MemberRole, 0, len(grants))
+	for _, grant := range grants {
+		role := MemberRole{Key: grant.Role, Name: roleNames[grant.Role]}
+		if role.Name == "" {
+			role.Name = grant.Role
+		}
+		if grant.ScopeType != "" {
+			role.Scope = &AssignmentScope{Type: grant.ScopeType, ID: grant.ScopeID}
+		}
+		roles = append(roles, role)
+	}
+	return Member{
+		Subject:     subject,
+		DisplayName: name,
+		Tier:        membership.Role,
+		Status:      membership.Status,
+		JoinedAt:    membership.CreatedAt,
+		Roles:       roles,
+	}
+}
+
+// sortMembers orders owners, then admins, then members, then by display name
+// with unnamed members last, then by subject.
+func sortMembers(members []Member) {
+	rank := func(tier string) int {
+		switch tier {
+		case tierOwner:
+			return 0
+		case tierAdmin:
+			return 1
+		case tierMember:
+			return 2
+		default:
+			return 3
+		}
+	}
+	sort.SliceStable(members, func(i, j int) bool {
+		a, b := members[i], members[j]
+		if rank(a.Tier) != rank(b.Tier) {
+			return rank(a.Tier) < rank(b.Tier)
+		}
+		nameA, nameB := strings.ToLower(a.DisplayName), strings.ToLower(b.DisplayName)
+		if (nameA == "") != (nameB == "") {
+			return nameB == ""
+		}
+		if nameA != nameB {
+			return nameA < nameB
+		}
+		return a.Subject < b.Subject
+	})
+}
+
+func memberInviteFrom(invite gatewayInvite) MemberInvite {
+	return MemberInvite{
+		ID:         invite.ID,
+		Email:      invite.Email,
+		Phone:      invite.Phone,
+		Tier:       invite.Role,
+		Status:     invite.Status,
+		InviterID:  invite.InviterID,
+		ExpiresAt:  invite.ExpiresAt,
+		AcceptedAt: invite.AcceptedAt,
+		CreatedAt:  invite.CreatedAt,
+	}
+}

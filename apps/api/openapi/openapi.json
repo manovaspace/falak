@@ -1178,6 +1178,219 @@
           }
         ]
       },
+      "Member": {
+        "properties": {
+          "display_name": {
+            "description": "Falak display name; empty when the member has none.",
+            "type": "string"
+          },
+          "joined_at": {
+            "description": "Orbit membership creation time.",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRole"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "display_name",
+          "tier",
+          "status",
+          "joined_at",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "MemberInvite": {
+        "properties": {
+          "accepted_at": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inviter_id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "MemberInviteCreated": {
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/MemberInvite"
+          },
+          "invite_path": {
+            "description": "/invite/<token>, present with token.",
+            "type": "string"
+          },
+          "token": {
+            "description": "The invitation token",
+            "type": "string",
+            "when the gateway returns one.": null
+          }
+        },
+        "required": [
+          "invite"
+        ],
+        "type": "object"
+      },
+      "MemberInviteInput": {
+        "description": "Exactly one of email or phone is required.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier"
+        ],
+        "type": "object"
+      },
+      "MemberPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Member"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "MemberRole": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "Absent for an organization-wide grant.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "location"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "MemberStatusResult": {
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "status"
+        ],
+        "type": "object"
+      },
+      "MemberTierInput": {
+        "properties": {
+          "tier": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier"
+        ],
+        "type": "object"
+      },
       "MovementBatch": {
         "properties": {
           "action": {
@@ -4451,6 +4664,358 @@
           }
         },
         "summary": "Activate or deactivate a location (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/members": {
+      "get": {
+        "description": "Every Orbit membership of the active organization, joined with the Falak display name (empty when none) and the Falak role grants of the same subject. A member with no Falak role or name is still listed. Sorted owners, admins, members, then display name with unnamed members last. q matches the subject and the display name with the search normalisation. Any signed-in member of the organization may list; Orbit Auth enforces membership.",
+        "operationId": "listMembers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPage"
+                }
+              }
+            },
+            "description": "Page of members."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid page",
+            "page_size or q": null
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Access token is missing or invalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "No active organization or the organization is not provisioned"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the active organization's members with their Falak names and role grants"
+      }
+    },
+    "/api/v1/members/invites": {
+      "get": {
+        "operationId": "listMemberInvites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "invites": {
+                      "items": {
+                        "$ref": "#/components/schemas/MemberInvite"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "invites"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invitations of the active organization."
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the invitations of the active organization"
+      },
+      "post": {
+        "description": "Proxies Orbit Auth's invitation create with the phone or role fields. Orbit Auth may refuse phone or tier until its change ships; its error is returned. When the gateway returns an invitation token, it is returned as token with invite_path /invite/<token>; the web builds the full link from its own origin. The token is never logged.",
+        "operationId": "createMemberInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberInviteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberInviteCreated"
+                }
+              }
+            },
+            "description": "Invitation created."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Exactly one of email or phone and a valid tier are required",
+            "or the gateway refused the field": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not invite at this tier"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Invite someone to the active organization by email or phone with a tier"
+      }
+    },
+    "/api/v1/members/invites/{id}": {
+      "delete": {
+        "operationId": "revokeMemberInvite",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "revoked"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invitation revoked."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not revoke this invitation"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invitation not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Revoke a pending invitation"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/members/{subject}": {
+      "delete": {
+        "description": "Deletes the Orbit membership. The Falak role grants of the member are revoked by the provisioning consumer of auth.membership.removed.",
+        "operationId": "removeMember",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberStatusResult"
+                }
+              }
+            },
+            "description": "Membership removed."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not remove this member"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Conflict",
+            "such as removing the last owner": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Remove a member from the active organization"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/members/{subject}/suspend": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Suspension removes the member's Falak role grants through the provisioning consumer of auth.membership.suspended.",
+        "operationId": "suspendMember",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberStatusResult"
+                }
+              }
+            },
+            "description": "Membership suspended."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not suspend this member"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Conflict",
+            "such as suspending the last owner": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Suspend a member without deleting the membership"
+      }
+    },
+    "/api/v1/members/{subject}/tier": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "setMemberTier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberTierInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "tier": {
+                      "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "tier",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Tier changed."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not grant this tier"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Conflict",
+            "such as demoting the last owner": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Change a member's organization tier"
       }
     },
     "/api/v1/meta/version": {

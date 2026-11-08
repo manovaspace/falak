@@ -410,7 +410,14 @@ func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Respo
 // endpoint set forwardAuthorization so Orbit Auth sees the same raw bearer
 // token the Falak API already verified.
 func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, forwardAuthorization bool) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(c.Context(), method, h.GatewayURL+path, bytes.NewReader(body))
+	return gatewayRequest(c, h.Client, h.GatewayURL, method, path, body, forwardAuthorization)
+}
+
+// gatewayRequest is the one place the Falak API calls Orbit Auth. Every
+// gateway call, including the member administration proxies, sends the same
+// client IP, trace and request headers.
+func gatewayRequest(c fiber.Ctx, client *http.Client, gatewayURL, method, path string, body []byte, forwardAuthorization bool) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c.Context(), method, gatewayURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
 	}
@@ -434,7 +441,7 @@ func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, 
 	if requestID := observability.RequestID(c.Context()); requestID != "" {
 		req.Header.Set("X-Request-ID", requestID)
 	}
-	return h.Client.Do(req)
+	return client.Do(req)
 }
 
 type RoleAssignment struct {

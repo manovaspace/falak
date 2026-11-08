@@ -1246,6 +1246,142 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
         "409": { $ref: "#/components/responses/ApiError", description: At least one Falak admin must remain; the last owner cannot be demoted }
+  /api/v1/members:
+    get:
+      operationId: listMembers
+      summary: List the active organization's members with their Falak names and role grants
+      description: Every Orbit membership of the active organization, joined with the Falak display name (empty when none) and the Falak role grants of the same subject. A member with no Falak role or name is still listed. Sorted owners, admins, members, then display name with unnamed members last. q matches the subject and the display name with the search normalisation. Any signed-in member of the organization may list; Orbit Auth enforces membership.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Page of members.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid page, page_size or q }
+        "401": { $ref: "#/components/responses/ApiError", description: Access token is missing or invalid }
+        "403": { $ref: "#/components/responses/ApiError", description: No active organization or the organization is not provisioned }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+  /api/v1/members/invites:
+    get:
+      operationId: listMemberInvites
+      summary: List the invitations of the active organization
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Invitations of the active organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites: { type: array, items: { $ref: "#/components/schemas/MemberInvite" } }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+    post:
+      operationId: createMemberInvite
+      summary: Invite someone to the active organization by email or phone with a tier
+      description: Proxies Orbit Auth's invitation create with the phone or role fields. Orbit Auth may refuse phone or tier until its change ships; its error is returned. When the gateway returns an invitation token, it is returned as token with invite_path /invite/<token>; the web builds the full link from its own origin. The token is never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemberInviteInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Invitation created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberInviteCreated" }
+        "400": { $ref: "#/components/responses/ApiError", description: Exactly one of email or phone and a valid tier are required, or the gateway refused the field }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not invite at this tier }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+  /api/v1/members/invites/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    delete:
+      operationId: revokeMemberInvite
+      summary: Revoke a pending invitation
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Invitation revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string }
+                  status: { type: string, enum: [revoked] }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not revoke this invitation }
+        "404": { $ref: "#/components/responses/ApiError", description: Invitation not found }
+  /api/v1/members/{subject}:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    delete:
+      operationId: removeMember
+      summary: Remove a member from the active organization
+      description: Deletes the Orbit membership. The Falak role grants of the member are revoked by the provisioning consumer of auth.membership.removed.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Membership removed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberStatusResult" }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not remove this member }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Conflict, such as removing the last owner }
+  /api/v1/members/{subject}/tier:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    put:
+      operationId: setMemberTier
+      summary: Change a member's organization tier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemberTierInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tier changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, tier, status]
+                properties:
+                  subject: { type: string }
+                  tier: { type: string, enum: [owner, admin, member] }
+                  status: { type: string }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not grant this tier }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Conflict, such as demoting the last owner }
+  /api/v1/members/{subject}/suspend:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    post:
+      operationId: suspendMember
+      summary: Suspend a member without deleting the membership
+      description: Suspension removes the member's Falak role grants through the provisioning consumer of auth.membership.suspended.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Membership suspended.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberStatusResult" }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not suspend this member }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Conflict, such as suspending the last owner }
   /api/v1/iam/permissions:
     get:
       operationId: listIamPermissions
@@ -1936,6 +2072,75 @@ components:
       properties:
         access_token: { type: string }
         expires_at: { type: string, format: date-time }
+    Member:
+      type: object
+      required: [subject, display_name, tier, status, joined_at, roles]
+      properties:
+        subject: { type: string }
+        display_name: { type: string, description: Falak display name; empty when the member has none. }
+        tier: { type: string, enum: [owner, admin, member] }
+        status: { type: string }
+        joined_at: { type: string, description: Orbit membership creation time. }
+        roles: { type: array, items: { $ref: "#/components/schemas/MemberRole" } }
+    MemberRole:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        scope:
+          description: Absent for an organization-wide grant.
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [location] }
+            id: { type: string }
+    MemberPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Member" } }
+    MemberInvite:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        tier: { type: string, enum: [owner, admin, member] }
+        status: { type: string }
+        inviter_id: { type: string }
+        expires_at: { type: string }
+        accepted_at: { type: string }
+        created_at: { type: string }
+    MemberInviteInput:
+      type: object
+      required: [tier]
+      description: Exactly one of email or phone is required.
+      properties:
+        email: { type: string, maxLength: 320 }
+        phone: { type: string, maxLength: 32 }
+        tier: { type: string, enum: [owner, admin, member] }
+    MemberInviteCreated:
+      type: object
+      required: [invite]
+      properties:
+        invite: { $ref: "#/components/schemas/MemberInvite" }
+        token: { type: string, description: The invitation token, when the gateway returns one. }
+        invite_path: { type: string, description: "/invite/<token>, present with token." }
+    MemberTierInput:
+      type: object
+      required: [tier]
+      properties:
+        tier: { type: string, enum: [owner, admin, member] }
+    MemberStatusResult:
+      type: object
+      required: [subject, status]
+      properties:
+        subject: { type: string }
+        status: { type: string }
     OrganizationList:
       type: object
       description: Orbit Auth organization list, forwarded unchanged.
