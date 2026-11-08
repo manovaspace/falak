@@ -61,3 +61,10 @@ SELECT module
 FROM entitlements.org_modules
 WHERE org_id = $1 AND enabled = TRUE
 ORDER BY module;
+
+-- name: InsertOrgSubscriptionIfAbsent :exec
+-- Provisioning gives a new organization its default plan. An existing row is
+-- never overwritten, so a replayed event keeps the plan an operator chose.
+INSERT INTO entitlements.org_subscriptions (org_id, plan_key, status, changed_by, reason)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (org_id) DO NOTHING;

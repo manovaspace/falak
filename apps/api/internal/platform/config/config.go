@@ -55,8 +55,11 @@ type Config struct {
 	// BusNATSURL is BUS_NATS_URL and is required when BusTransport is nats.
 	BusNATSURL string
 	// DefaultModules is the parsed DEFAULT_MODULES list an organization gets
-	// when auth.org.created provisions it.
+	// when auth.org.created provisions it, limited to the modules its plan allows.
 	DefaultModules []entitlements.Module
+	// DefaultPlan is DEFAULT_PLAN: the plan key a newly provisioned organization
+	// is subscribed to. It defaults to pilot and must exist and be active.
+	DefaultPlan string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -166,7 +169,27 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.DefaultPlan, err = DefaultPlanFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// DefaultPlanFromEnv reads DEFAULT_PLAN, the plan key a newly provisioned
+// organization is subscribed to. It defaults to pilot. A malformed key is a
+// start-up error; whether the plan exists and is active is checked when an
+// organization is provisioned.
+func DefaultPlanFromEnv() (string, error) {
+	raw := strings.TrimSpace(os.Getenv("DEFAULT_PLAN"))
+	if raw == "" {
+		raw = "pilot"
+	}
+	key, err := entitlements.ParsePlanKey(raw)
+	if err != nil {
+		return "", fmt.Errorf("DEFAULT_PLAN: %w", err)
+	}
+	return key, nil
 }
 
 // BusFromEnv reads BUS_TRANSPORT and BUS_NATS_URL. The default is the

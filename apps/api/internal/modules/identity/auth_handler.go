@@ -29,6 +29,18 @@ const refreshCookie = "falak_refresh"
 // tables.
 type ModuleLister func(ctx context.Context, orgID uuid.UUID) ([]string, error)
 
+// SessionPlan is the plan the active organization is subscribed to. The session
+// response shows it so the web app can name the plan.
+type SessionPlan struct {
+	Key    string `json:"key"`
+	NameFA string `json:"name_fa"`
+	NameEN string `json:"name_en"`
+}
+
+// PlanLister returns the organization's plan, or nil when it has no
+// subscription. The entitlement module supplies it, as for ModuleLister.
+type PlanLister func(ctx context.Context, orgID uuid.UUID) (*SessionPlan, error)
+
 // BrandingInfo is the tenant branding the session response carries so the web
 // app can theme the shell on the first call. It has the same shape as
 // GET /branding.
@@ -53,6 +65,9 @@ type AuthHandler struct {
 	// Modules lists the enabled modules for the session response. A nil
 	// lister keeps older tests working and returns an empty list.
 	Modules ModuleLister
+	// Plan supplies the plan for the session response. A nil lister, or a nil
+	// plan, answers plan: null.
+	Plan PlanLister
 	// Branding supplies the tenant branding for the session response. A nil
 	// provider returns the platform defaults.
 	Branding BrandingProvider
@@ -275,6 +290,13 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 			return fiber.NewError(500, "unable to load modules")
 		}
 	}
+	var plan *SessionPlan
+	if h.Plan != nil {
+		plan, err = h.Plan(c.Context(), principal.OrgID)
+		if err != nil {
+			return fiber.NewError(500, "unable to load plan")
+		}
+	}
 	branding := BrandingInfo{}
 	if h.Branding != nil {
 		branding, err = h.Branding(c.Context(), principal.OrgID)
@@ -282,7 +304,7 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 			return fiber.NewError(500, "unable to load branding")
 		}
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "branding": branding})
+	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "plan": plan, "branding": branding})
 }
 
 // normalizeDisplayName trims the name and collapses runs of whitespace.

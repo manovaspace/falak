@@ -186,15 +186,66 @@ func (s *PostgresStore) SetSubscription(ctx context.Context, orgID uuid.UUID, pl
 	return result, nil
 }
 
+// SessionPlan returns the plan the organization is subscribed to, or nil when it
+// has no subscription. The session response shows it so the web app can name
+// the plan.
+func (s *PostgresStore) SessionPlan(ctx context.Context, orgID uuid.UUID) (*PlanSummary, error) {
+	subscription, err := s.GetSubscription(ctx, orgID)
+	if err != nil || subscription == nil {
+		return nil, err
+	}
+	plan, err := s.GetPlan(ctx, subscription.PlanKey)
+	if err != nil {
+		return nil, err
+	}
+	return &PlanSummary{Key: plan.Key, NameFa: plan.NameFa, NameEn: plan.NameEn}, nil
+}
+
+// ListSubscriptions returns every organization's subscription, ordered by
+// organization. It reads through the operator reader from migration 00039, so
+// the rows of every tenant are visible to the operator command only. The reader
+// does not return changed_by or reason, so those fields are empty here.
+func (s *PostgresStore) ListSubscriptions(ctx context.Context) ([]Subscription, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT org_id, plan_key, status, started_at, ends_at, updated_at
+		FROM entitlements.list_org_subscriptions()
+		ORDER BY org_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	subscriptions := make([]Subscription, 0)
+	for rows.Next() {
+		var (
+			subscription Subscription
+			endsAt       sql.NullTime
+		)
+		if err := rows.Scan(&subscription.OrgID, &subscription.PlanKey, &subscription.Status,
+			&subscription.StartedAt, &endsAt, &subscription.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if endsAt.Valid {
+			value := endsAt.Time
+			subscription.EndsAt = &value
+		}
+		subscriptions = append(subscriptions, subscription)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return subscriptions, nil
+}
+
 // requireModuleInPlanTx refuses a module the organization's plan does not allow.
-// An organization without a subscription is not checked; provisioning assigns
-// one in a later step. The subscription row is locked for share, so a plan
-// change running at the same time commits before or after this check.
+// An organization without a subscription is refused with ErrNoSubscription:
+// provisioning assigns one, so a missing row means the organization was never
+// provisioned. The subscription row is locked for share, so a plan change
+// running at the same time commits before or after this check.
 func requireModuleInPlanTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, module Module) error {
 	queries := sqlcgen.New(tx)
 	subscription, err := queries.GetOrgSubscriptionForShare(ctx, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+		return fmt.Errorf("%w: organization %s; assign a plan with subscription set", ErrNoSubscription, orgID)
 	}
 	if err != nil {
 		return err

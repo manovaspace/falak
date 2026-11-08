@@ -20,7 +20,7 @@ func openProvisioningStore(t *testing.T, modules ...entitlements.Module) (*sql.D
 	if len(modules) == 0 {
 		modules = []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance}
 	}
-	return db, NewStore(db, modules)
+	return db, NewStore(db, modules, "pilot")
 }
 
 // TestProvisionOrgIsIdempotent proves the use case writes one provisioning

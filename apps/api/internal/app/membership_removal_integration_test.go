@@ -50,7 +50,7 @@ func TestMembershipRemovedRevokesFalakGrantsOverTheBus(t *testing.T) {
 		}
 	}
 
-	store := provisioning.NewStore(db, []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance})
+	store := provisioning.NewStore(db, []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance}, "pilot")
 	bus := inproc.New(messagebus.Config{})
 	t.Cleanup(func() { _ = bus.Close() })
 	consumer := provisioning.NewConsumer(bus, store, slog.Default())

@@ -293,11 +293,15 @@ cd apps/api
 go run ./cmd/entitlements enable  --org <uuid> --module inventory
 go run ./cmd/entitlements disable --org <uuid> --module finance
 go run ./cmd/entitlements list    [--org <uuid>] [--module inventory|finance]
+go run ./cmd/entitlements plan list
+go run ./cmd/entitlements subscription set --org <uuid> --plan pilot --reason "..."
 ```
 
 `enable` is idempotent and clears `valid_until`; an unknown module name fails
-and lists the valid modules. `list` prints one row per `(org, module)`,
-including `valid_until`.
+and lists the valid modules. It also refuses a module the organization's plan
+does not allow. `list` prints one row per `(org, module)`, including
+`valid_until`. The plan and subscription subcommands are documented in
+[`modules/entitlements.md`](modules/entitlements.md).
 
 `internal/modules/entitlements` checks the module on every inventory and
 receipts route before the permission check. A disabled or expired module
@@ -332,7 +336,7 @@ entitlements seed. An existing row is left alone on a re-run.
 Until the row exists, every protected route for that organization answers
 `403 {"error":"org_not_provisioned"}`. `cmd/all` and `cmd/identity` consume
 `auth.org.created` through `orbit-message-bus` and write the row with the
-system roles and `DEFAULT_MODULES` entitlements in one transaction. See
+system roles, the `DEFAULT_PLAN` subscription and the `DEFAULT_MODULES` entitlements in one transaction. See
 [`docs/modules/provisioning.md`](modules/provisioning.md).
 
 ### Named rollback: `provisioning-rollback`

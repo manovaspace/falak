@@ -100,3 +100,15 @@ func TestValidSubscriptionStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePlanKeyTrimsAndRejectsMalformedKeys(t *testing.T) {
+	key, err := entitlements.ParsePlanKey("  pilot ")
+	if err != nil || key != "pilot" {
+		t.Fatalf("ParsePlanKey(\"  pilot \") = %q, %v; want pilot", key, err)
+	}
+	for _, raw := range []string{"", "Pilot", "1plan", "has space"} {
+		if _, err := entitlements.ParsePlanKey(raw); !errors.Is(err, entitlements.ErrInvalidPlan) {
+			t.Fatalf("ParsePlanKey(%q) error = %v, want ErrInvalidPlan", raw, err)
+		}
+	}
+}

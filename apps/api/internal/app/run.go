@@ -161,7 +161,7 @@ func Run(mode Mode) error {
 	// Provisioning is read from the shared database in every mode. cmd/all and
 	// cmd/identity start the event consumer; the split inventory and receipts
 	// processes only read the row, matching how they read entitlements.
-	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules)
+	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan)
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{

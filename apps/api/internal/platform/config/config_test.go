@@ -311,6 +311,44 @@ func TestLoad_DefaultModulesDeduplicates(t *testing.T) {
 	}
 }
 
+func TestLoad_DefaultPlanDefaultsToPilot(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_PLAN", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DefaultPlan != "pilot" {
+		t.Fatalf("DefaultPlan = %q, want pilot", cfg.DefaultPlan)
+	}
+}
+
+func TestLoad_DefaultPlanReadsTheConfiguredKey(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_PLAN", " lite ")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DefaultPlan != "lite" {
+		t.Fatalf("DefaultPlan = %q, want lite", cfg.DefaultPlan)
+	}
+}
+
+func TestLoad_DefaultPlanRejectsMalformedKey(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEFAULT_PLAN", "Pilot Plan")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DEFAULT_PLAN") {
+		t.Fatalf("error = %v, want a DEFAULT_PLAN error", err)
+	}
+}
+
 func TestLoad_TenancyRejectsInvalidValues(t *testing.T) {
 	setRequiredEnvs(t)
 	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
