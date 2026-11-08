@@ -39,9 +39,6 @@ var (
 // planKeyPattern matches the plan key contract in migration 00039.
 var planKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,39}$`)
 
-// maxLimitInt is the largest value the integer limit columns hold.
-const maxLimitInt = math.MaxInt32
-
 // Limits are the per-organization caps on the billable meters. A nil field is
 // unlimited. ReceiptsPerMonth applies per calendar month.
 type Limits struct {
@@ -100,9 +97,9 @@ func ValidatePlan(plan Plan) error {
 		value *int64
 		max   int64
 	}{
-		{"limit_seats", plan.Limits.Seats, maxLimitInt},
-		{"limit_active_items", plan.Limits.ActiveItems, maxLimitInt},
-		{"limit_receipts_per_month", plan.Limits.ReceiptsPerMonth, maxLimitInt},
+		{"limit_seats", plan.Limits.Seats, math.MaxInt64},
+		{"limit_active_items", plan.Limits.ActiveItems, math.MaxInt64},
+		{"limit_receipts_per_month", plan.Limits.ReceiptsPerMonth, math.MaxInt64},
 		{"limit_storage_bytes", plan.Limits.StorageBytes, math.MaxInt64},
 	}
 	for _, limit := range limits {

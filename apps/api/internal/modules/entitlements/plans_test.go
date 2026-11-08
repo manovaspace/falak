@@ -88,14 +88,6 @@ func TestValidatePlanRejectsNegativeLimits(t *testing.T) {
 	}
 }
 
-func TestValidatePlanRejectsCountLimitsThatOverflowTheColumn(t *testing.T) {
-	plan := validPlan()
-	plan.Limits.Seats = int64Ptr(1 << 40)
-	if err := entitlements.ValidatePlan(plan); !errors.Is(err, entitlements.ErrInvalidPlan) {
-		t.Fatalf("seats overflow error = %v, want ErrInvalidPlan", err)
-	}
-}
-
 func TestValidSubscriptionStatus(t *testing.T) {
 	for _, status := range []string{"active", "trial", "suspended"} {
 		if !entitlements.ValidSubscriptionStatus(status) {

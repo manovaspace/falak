@@ -272,39 +272,36 @@ func TestPlanCatalogRoundTripsLimitsAndModules(t *testing.T) {
 
 // TestSubscriptionIsInvisibleAcrossOrganizations runs the policy as a non-owner
 // role. The test connection may be a superuser, which bypasses row-level
-// security, so the check uses a role the policy applies to, as the runtime role
-// does.
+// security, so the check switches to a role the policy applies to. The role is
+// created, granted and used inside one transaction on one connection; the
+// rollback removes it, so nothing persists and no cleanup is needed.
 func TestSubscriptionIsInvisibleAcrossOrganizations(t *testing.T) {
 	db, _ := openEntitlementStore(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	role := "falak_plan_it_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`CREATE ROLE "%s" NOLOGIN`, role)); err != nil {
-		t.Fatalf("create role: %v", err)
-	}
-	t.Cleanup(func() {
-		if _, err := db.Exec(fmt.Sprintf(`DROP OWNED BY "%s"`, role)); err != nil {
-			t.Errorf("drop owned by role: %v", err)
-		}
-		if _, err := db.Exec(fmt.Sprintf(`DROP ROLE IF EXISTS "%s"`, role)); err != nil {
-			t.Errorf("drop role: %v", err)
-		}
-	})
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT USAGE ON SCHEMA entitlements TO "%s"`, role)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT SELECT ON entitlements.org_subscriptions TO "%s"`, role)); err != nil {
-		t.Fatal(err)
-	}
-
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
-	if _, err := conn.ExecContext(ctx, fmt.Sprintf(`SET ROLE "%s"`, role)); err != nil {
-		t.Fatalf("set role: %v", err)
+	defer func() { _ = conn.Close() }()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	role := "falak_plan_it_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	for _, statement := range []string{
+		fmt.Sprintf(`CREATE ROLE "%s" NOLOGIN`, role),
+		fmt.Sprintf(`GRANT USAGE ON SCHEMA entitlements TO "%s"`, role),
+		fmt.Sprintf(`GRANT SELECT ON entitlements.org_subscriptions TO "%s"`, role),
+		fmt.Sprintf(`SET LOCAL ROLE "%s"`, role),
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
 	}
 
 	orgA := testutil.OrgID
@@ -314,20 +311,13 @@ func TestSubscriptionIsInvisibleAcrossOrganizations(t *testing.T) {
 		org  uuid.UUID
 		want int
 	}{{"organization A sees its subscription", orgA, 1}, {"organization B sees no subscription of A", orgB, 0}} {
-		tx, err := conn.BeginTx(ctx, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
 		if _, err := tx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, tc.org.String()); err != nil {
-			_ = tx.Rollback()
 			t.Fatal(err)
 		}
 		var count int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM entitlements.org_subscriptions`).Scan(&count); err != nil {
-			_ = tx.Rollback()
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		_ = tx.Rollback()
 		if count != tc.want {
 			t.Fatalf("%s: rows = %d, want %d", tc.name, count, tc.want)
 		}

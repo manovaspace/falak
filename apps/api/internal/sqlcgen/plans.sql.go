@@ -72,9 +72,9 @@ type GetPlanRow struct {
 	NameFa                string
 	NameEn                string
 	ModulesCsv            string
-	LimitSeats            sql.NullInt32
-	LimitActiveItems      sql.NullInt32
-	LimitReceiptsPerMonth sql.NullInt32
+	LimitSeats            sql.NullInt64
+	LimitActiveItems      sql.NullInt64
+	LimitReceiptsPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	Active                bool
 	CreatedAt             time.Time
@@ -142,9 +142,9 @@ type ListPlansRow struct {
 	NameFa                string
 	NameEn                string
 	ModulesCsv            string
-	LimitSeats            sql.NullInt32
-	LimitActiveItems      sql.NullInt32
-	LimitReceiptsPerMonth sql.NullInt32
+	LimitSeats            sql.NullInt64
+	LimitActiveItems      sql.NullInt64
+	LimitReceiptsPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	Active                bool
 	CreatedAt             time.Time
@@ -257,9 +257,9 @@ type UpsertPlanParams struct {
 	Key                   string
 	NameFa                string
 	NameEn                string
-	LimitSeats            sql.NullInt32
-	LimitActiveItems      sql.NullInt32
-	LimitReceiptsPerMonth sql.NullInt32
+	LimitSeats            sql.NullInt64
+	LimitActiveItems      sql.NullInt64
+	LimitReceiptsPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	Active                bool
 	ModulesCsv            string
@@ -270,9 +270,9 @@ type UpsertPlanRow struct {
 	NameFa                string
 	NameEn                string
 	ModulesCsv            string
-	LimitSeats            sql.NullInt32
-	LimitActiveItems      sql.NullInt32
-	LimitReceiptsPerMonth sql.NullInt32
+	LimitSeats            sql.NullInt64
+	LimitActiveItems      sql.NullInt64
+	LimitReceiptsPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	Active                bool
 	CreatedAt             time.Time

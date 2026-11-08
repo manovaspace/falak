@@ -77,9 +77,9 @@ func (s *PostgresStore) UpsertPlan(ctx context.Context, plan Plan) (Plan, error)
 		NameFa:                plan.NameFa,
 		NameEn:                plan.NameEn,
 		ModulesCsv:            strings.Join(modules, ","),
-		LimitSeats:            nullInt32(plan.Limits.Seats),
-		LimitActiveItems:      nullInt32(plan.Limits.ActiveItems),
-		LimitReceiptsPerMonth: nullInt32(plan.Limits.ReceiptsPerMonth),
+		LimitSeats:            nullInt64(plan.Limits.Seats),
+		LimitActiveItems:      nullInt64(plan.Limits.ActiveItems),
+		LimitReceiptsPerMonth: nullInt64(plan.Limits.ReceiptsPerMonth),
 		LimitStorageBytes:     nullInt64(plan.Limits.StorageBytes),
 		Active:                plan.Active,
 	})
@@ -250,16 +250,16 @@ func insertSubscriptionEventTx(ctx context.Context, tx *sql.Tx, subscription Sub
 
 // planFromRow maps the columns every plan query returns. The sqlc row types
 // are one struct per query, so the columns are passed separately.
-func planFromRow(key, nameFa, nameEn, modulesCSV string, seats, activeItems, receipts sql.NullInt32, storage sql.NullInt64, active bool) Plan {
+func planFromRow(key, nameFa, nameEn, modulesCSV string, seats, activeItems, receipts, storage sql.NullInt64, active bool) Plan {
 	return Plan{
 		Key:     key,
 		NameFa:  nameFa,
 		NameEn:  nameEn,
 		Modules: parseModulesCSV(modulesCSV),
 		Limits: Limits{
-			Seats:            int32Ptr(seats),
-			ActiveItems:      int32Ptr(activeItems),
-			ReceiptsPerMonth: int32Ptr(receipts),
+			Seats:            int64Ptr(seats),
+			ActiveItems:      int64Ptr(activeItems),
+			ReceiptsPerMonth: int64Ptr(receipts),
 			StorageBytes:     int64Ptr(storage),
 		},
 		Active: active,
@@ -297,26 +297,11 @@ func parseModulesCSV(csv string) []Module {
 	return modules
 }
 
-func nullInt32(value *int64) sql.NullInt32 {
-	if value == nil {
-		return sql.NullInt32{}
-	}
-	return sql.NullInt32{Int32: int32(*value), Valid: true}
-}
-
 func nullInt64(value *int64) sql.NullInt64 {
 	if value == nil {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: *value, Valid: true}
-}
-
-func int32Ptr(value sql.NullInt32) *int64 {
-	if !value.Valid {
-		return nil
-	}
-	converted := int64(value.Int32)
-	return &converted
 }
 
 func int64Ptr(value sql.NullInt64) *int64 {
