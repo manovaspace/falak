@@ -52,9 +52,6 @@ func TestLastOwnerGuard(t *testing.T) {
 	if second.ID == firstID {
 		t.Fatal("owner grants share an id")
 	}
-	if got := userRolesRowCount(t, h.db, "iam-supervisor"); got != 0 {
-		t.Fatalf("identity.user_roles rows for iam-supervisor = %d, want 0 (no legacy writes)", got)
-	}
 
 	removed = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String(), "iam-developer", nil)
 	iamStatus(t, removed, http.StatusNoContent)
@@ -122,13 +119,14 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	}
 }
 
-// TestBackfillOwnerRoles exercises the deterministic rule directly. The
-// migration runs it once on a fresh database, so the function is callable again
-// with fixtures in place; a second call proves idempotency.
+// TestBackfillOwnerRoles exercises the deterministic rule directly. Migration
+// 00038 retires the function, so the schema is built to 00037, the revision
+// where the function and identity.user_roles still exist. The migration ran
+// the function once on a fresh database; a second call proves idempotency.
 func TestBackfillOwnerRoles(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	if err := migrations.Up(db); err != nil {
-		t.Fatalf("apply migrations: %v", err)
+	if err := migrations.UpTo(db, 37); err != nil {
+		t.Fatalf("apply migrations up to 37: %v", err)
 	}
 
 	adminOrg := uuid.New()
@@ -242,17 +240,6 @@ func ownersForOrg(t *testing.T, db *sql.DB, orgID uuid.UUID) []string {
 		t.Fatal(err)
 	}
 	return subjects
-}
-
-// userRolesRowCount counts legacy identity.user_roles rows for one subject in
-// any organization. The code no longer writes that table, so the count stays 0.
-func userRolesRowCount(t *testing.T, db *sql.DB, subject string) int {
-	t.Helper()
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.user_roles WHERE subject_id = $1`, subject).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
 }
 
 func legacyOwnersForOrg(t *testing.T, db *sql.DB, orgID uuid.UUID) []string {

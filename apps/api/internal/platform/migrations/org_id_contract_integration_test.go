@@ -24,9 +24,11 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	// The legacy identity.user_roles table is written at revision 37; 00038
+	// drops it, so the rest of the schema is applied after that fixture.
 	configureGoose(t)
-	if err := goose.Up(db, "."); err != nil {
-		t.Fatalf("apply migrations: %v", err)
+	if err := goose.UpTo(db, ".", 37); err != nil {
+		t.Fatalf("apply migrations up to 37: %v", err)
 	}
 
 	orgA := testutil.OrgID
@@ -37,6 +39,9 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,'admin','test',$2),($1,'admin','test',$3)`, subject, orgA, orgB); err != nil {
 		t.Fatalf("insert same role in two organizations: %v", err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("apply migrations: %v", err)
 	}
 
 	categoryB := uuid.New()
@@ -149,9 +154,11 @@ func TestOrgIDContractRollback(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	// The legacy identity.user_roles row is written at revision 37, before 00038
+	// drops the table; the rest of the schema is applied after it.
 	configureGoose(t)
-	if err := goose.Up(db, "."); err != nil {
-		t.Fatalf("apply migrations: %v", err)
+	if err := goose.UpTo(db, ".", 37); err != nil {
+		t.Fatalf("apply migrations up to 37: %v", err)
 	}
 
 	orgID := testutil.OrgID
@@ -160,6 +167,9 @@ func TestOrgIDContractRollback(t *testing.T) {
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES('rollback-subject','admin','test',$1)`, orgID); err != nil {
 		t.Fatal(err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("apply migrations: %v", err)
 	}
 	receiptID := uuid.New()
 	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject)
