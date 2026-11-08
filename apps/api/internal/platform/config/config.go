@@ -43,6 +43,12 @@ type Config struct {
 	// loopback or private address (the shared Caddy). It is off unless set to
 	// true, and must stay off when the API is reachable without that proxy.
 	TrustPrivateProxies bool
+	// DBMaxOpenConns is DB_MAX_OPEN_CONNS: the open-connection cap of this
+	// process's PostgreSQL pool, 1 to 200, default 20.
+	DBMaxOpenConns int
+	// DBMaxIdleConns is DB_MAX_IDLE_CONNS: idle connections kept in the pool,
+	// 0 to DBMaxOpenConns, default 5 capped at DBMaxOpenConns.
+	DBMaxIdleConns int
 	// BusTransport is BUS_TRANSPORT: inproc or nats. The provisioning consumer
 	// does not start on inproc.
 	BusTransport string
@@ -145,6 +151,10 @@ func load(requireObjectStorage bool) (Config, error) {
 		return Config{}, fmt.Errorf("TENANCY_FALLBACK=on requires DEFAULT_ORG_ID")
 	}
 	cfg.TrustPrivateProxies, err = TrustPrivateProxiesFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.DBMaxOpenConns, cfg.DBMaxIdleConns, err = DBPoolFromEnv()
 	if err != nil {
 		return Config{}, err
 	}
@@ -262,6 +272,30 @@ func TrustPrivateProxiesFromEnv() (bool, error) {
 	default:
 		return false, fmt.Errorf("TRUST_PRIVATE_PROXIES must be true or false")
 	}
+}
+
+// DBPoolFromEnv reads DB_MAX_OPEN_CONNS (1 to 200, default 20) and
+// DB_MAX_IDLE_CONNS (0 to the open cap, default 5 capped at the open cap).
+// Blank counts as unset; any other value that is not an integer in range is a
+// start-up error.
+func DBPoolFromEnv() (maxOpen, maxIdle int, err error) {
+	maxOpen = 20
+	if raw := strings.TrimSpace(os.Getenv("DB_MAX_OPEN_CONNS")); raw != "" {
+		value, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || value < 1 || value > 200 {
+			return 0, 0, fmt.Errorf("DB_MAX_OPEN_CONNS must be between 1 and 200")
+		}
+		maxOpen = value
+	}
+	maxIdle = min(5, maxOpen)
+	if raw := strings.TrimSpace(os.Getenv("DB_MAX_IDLE_CONNS")); raw != "" {
+		value, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || value < 0 || value > maxOpen {
+			return 0, 0, fmt.Errorf("DB_MAX_IDLE_CONNS must be between 0 and DB_MAX_OPEN_CONNS")
+		}
+		maxIdle = value
+	}
+	return maxOpen, maxIdle, nil
 }
 
 func DatabaseURLFromEnv() (string, error) {

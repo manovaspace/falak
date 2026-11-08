@@ -7,6 +7,7 @@
 #   dist/api/falak-identity   split identity service
 #   dist/api/falak-receipts   split receipts service
 #   dist/api/falak-inventory  split inventory service
+#   dist/deploy/health.sh     deploy health gate (checks /readyz on every API process)
 #
 # The workflow runs this script, then the SSH deploy. The deploy gate caps the
 # tarball at 200 MiB; this script fails before streaming when dist/ is larger.
@@ -40,6 +41,9 @@ mkdir -p -- "$dist/api"
   GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
     -o "$dist/api/falak-inventory" ./cmd/inventory
 )
+
+mkdir -p -- "$dist/deploy"
+install -m 755 "$root/deploy/demo/health.sh" "$dist/deploy/health.sh"
 
 # The tarball must not carry environment files or secrets into /srv/demo.
 while IFS= read -r -d '' env_file; do

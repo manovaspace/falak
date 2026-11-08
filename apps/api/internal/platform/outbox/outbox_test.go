@@ -155,3 +155,108 @@ func TestRelayRecordsFailureAndRetries(t *testing.T) {
 		t.Fatalf("retry = %d, %v; want 1, nil", n, err)
 	}
 }
+
+// blockingBus blocks every Publish until release is closed. entered receives a
+// value when a Publish call starts.
+type blockingBus struct {
+	fakeBus
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingBus) Publish(_ context.Context, _ string, _ messagebus.Envelope) error {
+	select {
+	case b.entered <- struct{}{}:
+	default:
+	}
+	<-b.release
+	return nil
+}
+
+// TestRelayDrainPublishesEverything proves Drain keeps calling RunOnce past a
+// single batch until no pending rows remain.
+func TestRelayDrainPublishesEverything(t *testing.T) {
+	db := setup(t)
+	ctx := context.Background()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		if err := outbox.Insert(ctx, tx, "payments.payment.created", envelope(t, "payments.payment.created")); err != nil {
+			t.Fatalf("insert: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	bus := &fakeBus{}
+	relay := &outbox.Relay{DB: db, Bus: bus, BatchSize: 2}
+	n, err := relay.Drain(ctx)
+	if err != nil || n != 5 {
+		t.Fatalf("Drain = %d, %v; want 5, nil", n, err)
+	}
+
+	var pending int
+	if err := db.QueryRow(`SELECT count(*) FROM outbox_events WHERE published_at IS NULL`).Scan(&pending); err != nil {
+		t.Fatal(err)
+	}
+	if pending != 0 {
+		t.Fatalf("pending rows after Drain = %d, want 0", pending)
+	}
+}
+
+// TestRelayRunFinishesBatchAfterStop proves a stop signal does not cut a batch
+// in flight: Run returns only after the blocked publish completes and the rows
+// are marked published.
+func TestRelayRunFinishesBatchAfterStop(t *testing.T) {
+	db := setup(t)
+	ctx := context.Background()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := outbox.Insert(ctx, tx, "payments.payment.created", envelope(t, "payments.payment.created")); err != nil {
+			t.Fatalf("insert: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	bus := &blockingBus{entered: make(chan struct{}, 1), release: make(chan struct{})}
+	relay := &outbox.Relay{DB: db, Bus: bus, BatchSize: 10, Interval: 10 * time.Millisecond}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		relay.Run(runCtx)
+		close(done)
+	}()
+
+	select {
+	case <-bus.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("publish was never entered")
+	}
+	cancel()
+	close(bus.release)
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the stop signal")
+	}
+
+	var pending int
+	if err := db.QueryRow(`SELECT count(*) FROM outbox_events WHERE published_at IS NULL`).Scan(&pending); err != nil {
+		t.Fatal(err)
+	}
+	if pending != 0 {
+		t.Fatalf("pending rows after stop = %d, want 0 (batch was cut)", pending)
+	}
+}

@@ -100,7 +100,7 @@ func Run(mode Mode) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	db, err := database.Open(ctx, cfg.DatabaseURL)
+	db, err := database.OpenPool(ctx, cfg.DatabaseURL, database.Pool{MaxOpenConns: cfg.DBMaxOpenConns, MaxIdleConns: cfg.DBMaxIdleConns})
 	if err != nil {
 		return errors.New("database initialization failed")
 	}
@@ -178,6 +178,14 @@ func Run(mode Mode) error {
 	// in-process transport cannot receive events from another service, so the
 	// consumer stays off and provisioning is completed by the migration seed
 	// plus the next process that receives the event.
+	// The outbox relay runs on its own context, so a stop signal never cuts a
+	// batch in half. The shutdown tail stops it and drains what is left. All
+	// three stay nil when this process runs no relay.
+	var (
+		relay     *outbox.Relay
+		stopRelay context.CancelFunc
+		relayDone chan struct{}
+	)
 	if cfg.BusTransport == "inproc" {
 		orbit.Logger().Info("event bus disabled: BUS_TRANSPORT=inproc")
 	} else {
@@ -201,8 +209,22 @@ func Run(mode Mode) error {
 		// The process that writes receipts publishes their events. Any shape may
 		// relay because the lock is SKIP LOCKED, but only the writer has rows.
 		if mode == ModeAll || mode == ModeReceipts {
-			relay := &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
-			go relay.Run(ctx)
+			var relayCtx context.Context
+			relay = &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
+			relayCtx, stopRelay = context.WithCancel(context.Background())
+			relayDone = make(chan struct{})
+			// An early return (the listener failing) skips the shutdown tail. Stop
+			// the relay and wait for its batch, which BatchTimeout bounds, before
+			// the deferred bus and database closes run. On the normal path the
+			// tail has already stopped it, so this returns at once.
+			defer func() {
+				stopRelay()
+				<-relayDone
+			}()
+			go func() {
+				defer close(relayDone)
+				relay.Run(relayCtx)
+			}()
 			orbit.Logger().Info("payment outbox relay started", "transport", cfg.BusTransport)
 		}
 	}
@@ -250,12 +272,29 @@ func Run(mode Mode) error {
 		}
 	case <-ctx.Done():
 	}
-	shutdownDeadline = time.Now().Add(10 * time.Second)
+	shutdownDeadline = time.Now().Add(20 * time.Second)
 	shutdownCtx, cancelShutdown := context.WithDeadline(context.Background(), shutdownDeadline)
 	defer cancelShutdown()
 	orbit.Logger().Info("HTTP server shutting down", "mode", string(mode))
 	if err := app.ShutdownWithContext(shutdownCtx); err != nil {
 		orbit.Logger().Warn("HTTP graceful shutdown did not complete")
+	}
+	// The HTTP server has stopped, so the requests it served have committed
+	// their outbox rows. Stop the relay, wait for its last batch, then publish
+	// what remains. Drain never overlaps Run.
+	if relay != nil {
+		stopRelay()
+		select {
+		case <-relayDone:
+			published, err := relay.Drain(shutdownCtx)
+			if err != nil {
+				orbit.Logger().Warn("outbox drain did not complete", "error", err.Error())
+			} else {
+				orbit.Logger().Info("payment outbox drained", "published", published)
+			}
+		case <-shutdownCtx.Done():
+			orbit.Logger().Warn("outbox relay did not stop before the shutdown deadline")
+		}
 	}
 	orbit.Logger().Info("HTTP server stopped", "mode", string(mode))
 	return serveErr

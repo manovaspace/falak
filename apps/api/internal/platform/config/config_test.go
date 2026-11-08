@@ -325,3 +325,45 @@ func TestLoad_TenancyRejectsInvalidValues(t *testing.T) {
 		t.Fatalf("error = %v, want a TENANCY_FALLBACK validation error", err)
 	}
 }
+
+func TestDBPoolFromEnv(t *testing.T) {
+	tests := []struct {
+		name     string
+		open     string
+		idle     string
+		wantOpen int
+		wantIdle int
+		wantErr  string
+	}{
+		{name: "unset", wantOpen: 20, wantIdle: 5},
+		{name: "blank counts as unset", open: " ", idle: "", wantOpen: 20, wantIdle: 5},
+		{name: "valid values", open: "50", idle: "10", wantOpen: 50, wantIdle: 10},
+		{name: "idle defaults to 5 when open is small", open: "3", wantOpen: 3, wantIdle: 3},
+		{name: "idle zero", open: "20", idle: "0", wantOpen: 20, wantIdle: 0},
+		{name: "open zero", open: "0", wantErr: "DB_MAX_OPEN_CONNS must be between 1 and 200"},
+		{name: "open 201", open: "201", wantErr: "DB_MAX_OPEN_CONNS must be between 1 and 200"},
+		{name: "open not a number", open: "many", wantErr: "DB_MAX_OPEN_CONNS must be between 1 and 200"},
+		{name: "idle greater than open", open: "10", idle: "11", wantErr: "DB_MAX_IDLE_CONNS must be between 0 and DB_MAX_OPEN_CONNS"},
+		{name: "idle negative", idle: "-1", wantErr: "DB_MAX_IDLE_CONNS must be between 0 and DB_MAX_OPEN_CONNS"},
+		{name: "idle not a number", idle: "x", wantErr: "DB_MAX_IDLE_CONNS must be between 0 and DB_MAX_OPEN_CONNS"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DB_MAX_OPEN_CONNS", tt.open)
+			t.Setenv("DB_MAX_IDLE_CONNS", tt.idle)
+			open, idle, err := DBPoolFromEnv()
+			if tt.wantErr != "" {
+				if err == nil || err.Error() != tt.wantErr {
+					t.Fatalf("error = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if open != tt.wantOpen || idle != tt.wantIdle {
+				t.Fatalf("got open=%d idle=%d, want open=%d idle=%d", open, idle, tt.wantOpen, tt.wantIdle)
+			}
+		})
+	}
+}

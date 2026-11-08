@@ -21,8 +21,9 @@ const (
 	// Table is the outbox table created by migration 00032.
 	Table = "outbox_events"
 
-	defaultBatchSize = 50
-	defaultInterval  = 500 * time.Millisecond
+	defaultBatchSize    = 50
+	defaultBatchTimeout = 10 * time.Second
+	defaultInterval     = 500 * time.Millisecond
 )
 
 // Insert writes one event inside the caller's transaction. The subject and the
@@ -59,6 +60,9 @@ type Relay struct {
 	Logger    *slog.Logger
 	BatchSize int
 	Interval  time.Duration
+	// BatchTimeout bounds one batch. Run sets it at the default of 10s when it
+	// is zero.
+	BatchTimeout time.Duration
 }
 
 // RunOnce publishes up to BatchSize pending rows in id order. A publish failure
@@ -152,8 +156,11 @@ func (r *Relay) RunOnce(ctx context.Context) (int, error) {
 	return len(published), nil
 }
 
-// Run calls RunOnce until the context is cancelled. It sleeps Interval after an
-// empty or failed poll and immediately continues when it published something.
+// Run calls RunOnce until the context is done. A stop signal is checked only
+// between batches: each batch runs on a context that ignores the stop signal
+// and is bounded by BatchTimeout, so a batch in flight always finishes. It
+// sleeps Interval after an empty or failed poll and immediately continues when
+// it published something.
 func (r *Relay) Run(ctx context.Context) {
 	logger := r.Logger
 	if logger == nil {
@@ -163,9 +170,20 @@ func (r *Relay) Run(ctx context.Context) {
 	if interval <= 0 {
 		interval = defaultInterval
 	}
+	timeout := r.BatchTimeout
+	if timeout <= 0 {
+		timeout = defaultBatchTimeout
+	}
 	for {
-		n, err := r.RunOnce(ctx)
-		if err != nil && !errors.Is(err, context.Canceled) {
+		if ctx.Err() != nil {
+			return
+		}
+		batchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		n, err := r.RunOnce(batchCtx)
+		cancel()
+		// The batch context never sees the stop signal, so every error here is
+		// real, a BatchTimeout expiry included.
+		if err != nil {
 			logger.Warn("outbox relay failed", "error", err.Error())
 		}
 		if n > 0 {
@@ -175,6 +193,27 @@ func (r *Relay) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(interval):
+		}
+	}
+}
+
+// Drain calls RunOnce until a call publishes no rows, a call fails, or ctx is
+// done, and returns the total published. It is called once at shutdown after the
+// HTTP server has stopped, so events committed by the last requests are
+// published before exit.
+func (r *Relay) Drain(ctx context.Context) (int, error) {
+	total := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		n, err := r.RunOnce(ctx)
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if n == 0 {
+			return total, nil
 		}
 	}
 }
