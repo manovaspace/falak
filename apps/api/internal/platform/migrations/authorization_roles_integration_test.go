@@ -14,8 +14,9 @@ import (
 // a copy of its SQL.
 func TestAuthorizationRoleAssignmentCopy(t *testing.T) {
 	db := testutil.OpenPostgres(t)
-	if err := migrations.Up(db); err != nil {
-		t.Fatalf("apply migrations: %v", err)
+	// The legacy table is written at revision 37; 00038 drops it.
+	if err := migrations.UpTo(db, 37); err != nil {
+		t.Fatalf("apply migrations up to 37: %v", err)
 	}
 
 	for _, grant := range []struct{ subject, role string }{

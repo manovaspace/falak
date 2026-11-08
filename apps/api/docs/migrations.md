@@ -747,6 +747,60 @@ migrations keep running as the owner `falak`. Its Down revokes only the outbox
 table and sequence grants, because the other grants are also made by 00030,
 00034 and 00035, whose own Down steps revoke them.
 
+## 00038 drop legacy user roles
+
+`00038_drop_legacy_user_roles.sql` is the ADR-045 contract step for 00021. The
+expand step copied every legacy `identity.user_roles` row into the scoped
+`identity.role_assignments` table, and since falak#168 no Go code reads or writes
+the legacy table. Only two `SECURITY DEFINER` functions still named it, so this
+migration does three things in order:
+
+1. It redefines `identity.list_authorization_orgs()` to take organizations from
+   `identity.access_subjects` and `identity.role_assignments`. The body and
+   attributes are otherwise those of 00036. The function is re-granted
+   `EXECUTE` to `PUBLIC` as in 00028. The API calls it at every start, so an
+   organization that exists only as a scoped role assignment is still found.
+2. It drops `identity.backfill_owner_roles()`. Migration 00031 ran it once and
+   nothing calls it now.
+3. It drops `identity.user_roles`.
+
+Down restores the 00037 state. It recreates the table with the 00036 names of
+its primary key and role check, backfills one row per subject and system role
+held at any scope in `identity.role_assignments` (the shape the binaries before
+falak#168 wrote and read; custom roles never had a legacy row),
+enables and forces the `tenant_isolation` row-level policy from 00029, and
+gives the table the owner of `identity.role_assignments` and the runtime role
+the grant 00037 gives. It then restores both functions with their 00036 bodies.
+It does not run the backfill. The rows are restored with `assigned_by` set to
+`migration-00038-down`, so they are distinguishable from the original rows.
+
+On an existing database the two functions are owned by `postgres`, so this
+migration must be applied by `postgres` (the migrate binary over the local
+socket, as for 00036); the application role `falak` fails with `must be owner
+of function`. Deploy the release that stopped using the table first, then apply
+the step as `postgres` before a deploy runs migrate as the owner role.
+
+`internal/platform/migrations/drop_legacy_user_roles_integration_test.go`
+builds a database at revision 37 with an organization that exists only as a
+scoped role assignment and a custom role, applies Up and checks the table and
+the backfill function are gone and both organizations are listed, applies Down
+and checks the table, policy, restored row and both functions, and applies Up
+again.
+
+### Named rollback: `drop-legacy-user-roles-rollback`
+
+1. Take a dump as the owner: `pg_dump --format=custom --file drop-legacy-user-roles-before-00038.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration as `postgres` on the demo: the release's `falak-migrate down`.
+3. Deploy the previous image only if it still reads the legacy table; the down step has rebuilt it from the scoped table.
+4. If the down step fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" drop-legacy-user-roles-before-00038.dump`.
+
+Up drops the legacy rows. Until falak#168 every write went to both tables;
+since then only `identity.role_assignments` is written, so it holds every
+assignment. Down rebuilds the system-role rows from the scoped table with a
+new `assigned_by` and the earliest scoped `created_at`, so the dump is the only
+exact copy of the legacy table as it stood before 00038.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

@@ -33,11 +33,6 @@ func TestSyncSystemRolesSeedsEveryOrganization(t *testing.T) {
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, grant.org, grant.subject, grant.role); err != nil {
 			t.Fatalf("insert role assignment: %v", err)
 		}
-		// identity.list_authorization_orgs() discovers organizations from
-		// access_subjects and user_roles only, so the org needs an access subject.
-		if _, err := db.Exec(`INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, grant.subject, grant.org); err != nil {
-			t.Fatalf("insert access subject: %v", err)
-		}
 	}
 
 	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {

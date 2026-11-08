@@ -105,6 +105,19 @@ func Up(db *sql.DB) error {
 	return nil
 }
 
+// UpTo applies migrations up to and including version. It exists for tests that
+// build the schema at an earlier revision; the service always uses Up.
+func UpTo(db *sql.DB, version int64) error {
+	goose.SetBaseFS(files)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("configure migration dialect: %w", err)
+	}
+	if err := goose.UpTo(db, ".", version); err != nil {
+		return fmt.Errorf("apply database migrations up to %d: %w", version, err)
+	}
+	return nil
+}
+
 // Down rolls back exactly one migration. It is the named rollback for a schema
 // step, not a deployment rollback; take a pg_dump first.
 func Down(db *sql.DB) error {
