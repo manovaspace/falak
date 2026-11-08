@@ -231,11 +231,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
 	}
-	var role RoleDefinition
 	found := false
 	for _, candidate := range roles {
 		if candidate.Key == roleKey {
-			role = candidate
 			found = true
 			break
 		}
@@ -252,7 +250,7 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
 		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
-		ActorSubject: Subject(c), Legacy: role.System,
+		ActorSubject: Subject(c),
 	})
 	if err != nil {
 		if errors.Is(err, ErrRoleNotFound) {

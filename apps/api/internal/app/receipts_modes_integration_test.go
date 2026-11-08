@@ -90,9 +90,6 @@ func newModeFixture(t *testing.T) *modeFixture {
 		{"mode-admin", "admin", "Mode Admin"},
 		{"mode-supervisor", "supervisor", "Mode Supervisor"},
 	} {
-		if _, err := db.Exec(`INSERT INTO identity.user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, grant.subject, grant.role, testutil.OrgID); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, grant.subject, grant.role); err != nil {
 			t.Fatal(err)
 		}

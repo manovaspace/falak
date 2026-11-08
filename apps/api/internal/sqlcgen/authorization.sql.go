@@ -29,25 +29,6 @@ func (q *Queries) CountAuthorizationRoleAssignments(ctx context.Context, arg Cou
 	return count, err
 }
 
-const countAuthorizationSubjectRoleAssignments = `-- name: CountAuthorizationSubjectRoleAssignments :one
-SELECT COUNT(*)
-FROM identity.role_assignments
-WHERE org_id = $1 AND subject = $2 AND role_key = $3
-`
-
-type CountAuthorizationSubjectRoleAssignmentsParams struct {
-	OrgID   uuid.UUID
-	Subject string
-	RoleKey string
-}
-
-func (q *Queries) CountAuthorizationSubjectRoleAssignments(ctx context.Context, arg CountAuthorizationSubjectRoleAssignmentsParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countAuthorizationSubjectRoleAssignments, arg.OrgID, arg.Subject, arg.RoleKey)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countOtherOrgWideAdmins = `-- name: CountOtherOrgWideAdmins :one
 SELECT COUNT(*)
 FROM identity.role_assignments
@@ -137,22 +118,6 @@ type DeleteAuthorizationRolePermissionsParams struct {
 
 func (q *Queries) DeleteAuthorizationRolePermissions(ctx context.Context, arg DeleteAuthorizationRolePermissionsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteAuthorizationRolePermissions, arg.OrgID, arg.RoleKey)
-	return err
-}
-
-const deleteLegacyUserRole = `-- name: DeleteLegacyUserRole :exec
-DELETE FROM identity.user_roles
-WHERE org_id = $1 AND subject_id = $2 AND role = $3
-`
-
-type DeleteLegacyUserRoleParams struct {
-	OrgID     uuid.UUID
-	SubjectID string
-	Role      string
-}
-
-func (q *Queries) DeleteLegacyUserRole(ctx context.Context, arg DeleteLegacyUserRoleParams) error {
-	_, err := q.db.ExecContext(ctx, deleteLegacyUserRole, arg.OrgID, arg.SubjectID, arg.Role)
 	return err
 }
 
@@ -255,29 +220,6 @@ type InsertAuthorizationRolePermissionParams struct {
 
 func (q *Queries) InsertAuthorizationRolePermission(ctx context.Context, arg InsertAuthorizationRolePermissionParams) error {
 	_, err := q.db.ExecContext(ctx, insertAuthorizationRolePermission, arg.OrgID, arg.RoleKey, arg.Permission)
-	return err
-}
-
-const insertLegacyUserRole = `-- name: InsertLegacyUserRole :exec
-INSERT INTO identity.user_roles (subject_id, role, assigned_by, org_id)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (org_id, subject_id, role) DO NOTHING
-`
-
-type InsertLegacyUserRoleParams struct {
-	SubjectID  string
-	Role       string
-	AssignedBy string
-	OrgID      uuid.UUID
-}
-
-func (q *Queries) InsertLegacyUserRole(ctx context.Context, arg InsertLegacyUserRoleParams) error {
-	_, err := q.db.ExecContext(ctx, insertLegacyUserRole,
-		arg.SubjectID,
-		arg.Role,
-		arg.AssignedBy,
-		arg.OrgID,
-	)
 	return err
 }
 

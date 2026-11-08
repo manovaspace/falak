@@ -9,8 +9,9 @@ import (
 )
 
 // AccessStore owns the role assignments and access subjects: the tables
-// `user_roles` and `access_subjects` belong to this module. SQL and
-// transaction boundaries live in the Postgres implementation.
+// `role_assignments`, `roles`, `role_permissions` and `access_subjects` belong
+// to this module. SQL and transaction boundaries live in the Postgres
+// implementation.
 type AccessStore interface {
 	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
 	TouchSubject(ctx context.Context, subject string) error
@@ -53,16 +54,13 @@ type AssignmentEntry struct {
 	ScopeID   string    `json:"scope_id,omitempty"`
 }
 
-// CreateRoleAssignmentInput adds one role grant to a subject. Legacy asks the
-// store to keep identity.user_roles in sync for system roles so the
-// previous binary keeps working.
+// CreateRoleAssignmentInput adds one role grant to a subject.
 type CreateRoleAssignmentInput struct {
 	Subject      string
 	Role         string
 	ScopeType    string
 	ScopeID      string
 	ActorSubject string
-	Legacy       bool
 }
 
 // AssignmentQuery is one page of the assignment list. Pattern is the escaped

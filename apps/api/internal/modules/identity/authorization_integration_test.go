@@ -72,11 +72,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
-		if _, err := db.Exec(`INSERT INTO user_roles(subject_id,role,assigned_by,org_id) VALUES($1,$2,'test',$3)`, subject, role, testutil.OrgID); err != nil {
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, subject, role); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) SELECT subject_id, $1 FROM user_roles`, testutil.OrgID); err != nil {
+	if _, err := db.Exec(`INSERT INTO access_subjects(subject_id,org_id) SELECT DISTINCT subject, $1::uuid FROM identity.role_assignments WHERE org_id=$1`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
 	tokens := make(map[string]string)

@@ -41,7 +41,7 @@ func (f *fakeEventStore) RemoveSubjectAssignments(_ context.Context, orgID uuid.
 		return Removal{}, f.removeErr
 	}
 	f.removals = append(f.removals, removalCall{orgID: orgID, subject: subject})
-	return Removal{Scoped: 1, Legacy: 1}, nil
+	return Removal{Scoped: 1}, nil
 }
 
 func (f *fakeEventStore) GrantFirstOwner(_ context.Context, orgID uuid.UUID, subject string) (bool, error) {

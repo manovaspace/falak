@@ -1,5 +1,5 @@
 -- name: ListRoles :many
-SELECT role FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 ORDER BY role;
+SELECT DISTINCT role_key FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 ORDER BY role_key;
 
 -- name: TouchAccessSubject :exec
 INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2)
@@ -16,7 +16,7 @@ ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name;
 SELECT subject_id FROM identity.access_subjects WHERE display_name ILIKE $1 AND org_id=$2 ORDER BY subject_id;
 
 -- name: AccessSubjectIsAdmin :one
-SELECT EXISTS(SELECT 1 FROM identity.user_roles WHERE subject_id=$1 AND org_id=$2 AND role IN ('admin', 'developer'));
+SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 AND role_key IN ('admin', 'developer'));
 
 -- name: UpdateAccessDisplayName :execrows
 UPDATE identity.access_subjects SET display_name=$2 WHERE subject_id=$1 AND org_id=$3;

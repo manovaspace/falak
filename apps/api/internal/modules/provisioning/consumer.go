@@ -241,7 +241,6 @@ func (c *Consumer) removeMembershipAssignments(ctx context.Context, env messageb
 		"subject", subject,
 		"status", payload.Status,
 		"scoped_assignments_removed", removed.Scoped,
-		"legacy_assignments_removed", removed.Legacy,
 		"envelope_id", env.ID)
 	return nil
 }

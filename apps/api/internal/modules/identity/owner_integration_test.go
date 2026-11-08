@@ -44,13 +44,16 @@ func TestLastOwnerGuard(t *testing.T) {
 	}
 
 	second, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	})
 	if err != nil {
 		t.Fatalf("grant owner to iam-supervisor: %v", err)
 	}
 	if second.ID == firstID {
 		t.Fatal("owner grants share an id")
+	}
+	if got := userRolesRowCount(t, h.db, "iam-supervisor"); got != 0 {
+		t.Fatalf("identity.user_roles rows for iam-supervisor = %d, want 0 (no legacy writes)", got)
 	}
 
 	removed = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String(), "iam-developer", nil)
@@ -69,7 +72,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	}
 
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant a second owner back to iam-admin: %v", err)
 	}
@@ -86,7 +89,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	h := newIAMHarness(t)
 	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-admin", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant owner: %v", err)
 	}
@@ -101,7 +104,7 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	_ = tx.Rollback()
 
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
-		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer", Legacy: true,
+		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer",
 	}); err != nil {
 		t.Fatalf("grant a second owner: %v", err)
 	}
@@ -114,8 +117,8 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 	if err != nil {
 		t.Fatalf("remove one of two owners: %v", err)
 	}
-	if removed.Scoped == 0 || removed.Legacy == 0 {
-		t.Fatalf("removal = %+v, want scoped and legacy rows removed", removed)
+	if removed.Scoped == 0 {
+		t.Fatalf("removal = %+v, want scoped rows removed", removed)
 	}
 }
 
@@ -239,6 +242,17 @@ func ownersForOrg(t *testing.T, db *sql.DB, orgID uuid.UUID) []string {
 		t.Fatal(err)
 	}
 	return subjects
+}
+
+// userRolesRowCount counts legacy identity.user_roles rows for one subject in
+// any organization. The code no longer writes that table, so the count stays 0.
+func userRolesRowCount(t *testing.T, db *sql.DB, subject string) int {
+	t.Helper()
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity.user_roles WHERE subject_id = $1`, subject).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
 }
 
 func legacyOwnersForOrg(t *testing.T, db *sql.DB, orgID uuid.UUID) []string {
