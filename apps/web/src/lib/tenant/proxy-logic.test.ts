@@ -40,7 +40,7 @@ describe("tenant decision", () => {
       "legacy.demo.manova.space",
       "falak.manova.space",
       "www.falak.manova.space",
-      "localhost:16001",
+      "localhost:10102",
       null,
     ]) {
       assert.deepEqual(await decideTenant(host, "/", "https:", lookup), {
@@ -101,8 +101,8 @@ describe("tenant decision", () => {
       },
     );
     assert.deepEqual(
-      await decideTenant("old.localhost:16001", "/", "http:", lookup),
-      { kind: "redirect", location: "http://fryto.localhost:16001/" },
+      await decideTenant("old.localhost:10102", "/", "http:", lookup),
+      { kind: "redirect", location: "http://fryto.localhost:10102/" },
     );
   });
 

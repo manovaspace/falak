@@ -22,8 +22,8 @@ COPY --from=builder /out/inventory /usr/local/bin/falak-inventory
 COPY --from=builder /out/migrate /usr/local/bin/falak-migrate
 COPY --from=builder /out/seed /usr/local/bin/falak-seed
 COPY --from=builder /out/assign-role /usr/local/bin/falak-assign-role
-ENV PORT=16000
+ENV PORT=10101
 USER falak
-EXPOSE 16000
-HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 CMD curl -fsS http://127.0.0.1:16000/readyz || exit 1
+EXPOSE 10101
+HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 CMD curl -fsS http://127.0.0.1:10101/readyz || exit 1
 ENTRYPOINT ["/usr/local/bin/falak-api"]

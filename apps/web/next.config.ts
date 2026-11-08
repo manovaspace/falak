@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   async rewrites() {
     const apiOrigin = (
-      process.env.API_INTERNAL_URL || "http://localhost:16000"
+      process.env.API_INTERNAL_URL || "http://localhost:10101"
     ).replace(/\/$/, "");
     return [
       { source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` },

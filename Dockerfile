@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
-# Build context: repository root (Falak Bun monorepo). Host port 16001.
+# Build context: repository root (Falak Bun monorepo). Host port 10102.
 
 FROM node:26.13.0-alpine AS builder
 COPY --from=oven/bun:1.4.4-alpine /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
-ARG API_INTERNAL_URL=http://api:16000
+ARG API_INTERNAL_URL=http://api:10101
 ENV API_INTERNAL_URL=${API_INTERNAL_URL}
 
 COPY package.json bun.lock bunfig.toml .npmrc ./

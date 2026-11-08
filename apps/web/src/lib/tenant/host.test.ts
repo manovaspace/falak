@@ -15,7 +15,7 @@ describe("tenant slug from host", () => {
       tenantSlugFromHost("acme-cafe.falak.manova.space"),
       "acme-cafe",
     );
-    assert.equal(tenantSlugFromHost("fryto.localhost:16001"), "fryto");
+    assert.equal(tenantSlugFromHost("fryto.localhost:10102"), "fryto");
     assert.equal(
       tenantSlugFromHost("  FRYTO.Falak.Demo.Manova.Space "),
       "fryto",
@@ -27,7 +27,7 @@ describe("tenant slug from host", () => {
       "legacy.demo.manova.space",
       "falak.manova.space",
       "falak.demo.manova.space",
-      "localhost:16001",
+      "localhost:10102",
       "a.b.falak.manova.space",
       "fryto.falak.manova.space.evil.example",
       "evilfalak.manova.space",
@@ -114,8 +114,8 @@ describe("tenant host for a slug", () => {
       "fryto.falak.manova.space",
     );
     assert.equal(
-      tenantHostForSlug("old.localhost:16001", "fryto"),
-      "fryto.localhost:16001",
+      tenantHostForSlug("old.localhost:10102", "fryto"),
+      "fryto.localhost:10102",
     );
   });
 

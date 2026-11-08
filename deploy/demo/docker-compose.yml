@@ -19,6 +19,10 @@
 # `falak demo <sha>` to the gate. Rollback: `falak rollback demo`.
 #
 # Network and ports:
+#   Falak uses ADR-058 block 2 (10100-10149): api 10101, identity 10108,
+#   inventory 10110, receipts 10111. Each process listens on its own block port
+#   inside its container. Transition binds keep the old ADR-006 host ports
+#   16000, 16002, 16003 and 16004 until the demo Caddy site is switched.
 #   Shared Caddy is itself a container. It reaches the host as
 #   host.docker.internal = 172.18.0.1, the gateway of the orbit-infra_default
 #   bridge. Publish the API host port on that address, never on 0.0.0.0:
@@ -96,7 +100,7 @@ services:
     mem_limit: 256m
     pids_limit: 128
     environment:
-      PORT: "16000"
+      PORT: "10101"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
       # Split mode runs the event owner separately: identity consumes and
@@ -122,7 +126,9 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
-      - "172.18.0.1:16000:16000"
+      - "172.18.0.1:10101:10101"
+      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
+      - "172.18.0.1:16000:10101"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -141,15 +147,15 @@ services:
         - -q
         - -O
         - /dev/null
-        - http://127.0.0.1:16000/readyz
+        - http://127.0.0.1:10101/readyz
       interval: 15s
       timeout: 3s
       start_period: 15s
       retries: 3
 
   # Split mode: the identity service owns users, roles and the internal API the
-  # other two call. Each process runs the same image layout as api and binds
-  # 16000 inside its container; the host port is the only difference.
+  # other two call. Each process runs the same image layout as api and listens
+  # on its own block port inside its container (10108, 10111, 10110).
   identity:
     <<: *demo-common
     image: alpine:3.24
@@ -160,7 +166,7 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
-      PORT: "16000"
+      PORT: "10108"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
     env_file:
@@ -172,7 +178,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "172.18.0.1:16002:16000"
+      - "172.18.0.1:10108:10108"
+      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
+      - "172.18.0.1:16002:10108"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -181,7 +189,7 @@ services:
       - demo
       - manova-db
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/readyz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10108/readyz"]
       interval: 15s
       timeout: 3s
       start_period: 15s
@@ -199,11 +207,11 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
-      PORT: "16000"
+      PORT: "10111"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
       IDENTITY_MODE: "http"
-      IDENTITY_URL: "http://identity:16000"
+      IDENTITY_URL: "http://identity:10108"
     env_file:
       # runtime.env overrides DATABASE_URL with the non-owner role falak_app
       # (Falak ADR-045 D4): row-level security applies and the API can never
@@ -213,7 +221,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "172.18.0.1:16004:16000"
+      - "172.18.0.1:10111:10111"
+      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
+      - "172.18.0.1:16004:10111"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -223,7 +233,7 @@ services:
       - manova-db
       - manova-prod
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/readyz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10111/readyz"]
       interval: 15s
       timeout: 3s
       start_period: 15s
@@ -241,11 +251,11 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
-      PORT: "16000"
+      PORT: "10110"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
       IDENTITY_MODE: "http"
-      IDENTITY_URL: "http://identity:16000"
+      IDENTITY_URL: "http://identity:10108"
     env_file:
       # runtime.env overrides DATABASE_URL with the non-owner role falak_app
       # (Falak ADR-045 D4): row-level security applies and the API can never
@@ -255,7 +265,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "172.18.0.1:16003:16000"
+      - "172.18.0.1:10110:10110"
+      # Transition: the old ADR-006 port stays until the demo Caddy site points at the new one; removed in the next release.
+      - "172.18.0.1:16003:10110"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -265,7 +277,7 @@ services:
       - manova-db
       - manova-prod
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:16000/readyz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10110/readyz"]
       interval: 15s
       timeout: 3s
       start_period: 15s

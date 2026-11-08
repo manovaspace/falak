@@ -111,13 +111,13 @@ func TestLoad_HTTPIdentityRequiresURLAndToken(t *testing.T) {
 		t.Fatalf("error = %v, want a missing identity endpoint error", err)
 	}
 
-	t.Setenv("IDENTITY_URL", "http://identity:16000/")
+	t.Setenv("IDENTITY_URL", "http://identity:10108/")
 	t.Setenv("IDENTITY_INTERNAL_TOKEN", "test-internal-value")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.IdentityMode != "http" || cfg.IdentityURL != "http://identity:16000" || cfg.IdentityInternalToken != "test-internal-value" {
+	if cfg.IdentityMode != "http" || cfg.IdentityURL != "http://identity:10108" || cfg.IdentityInternalToken != "test-internal-value" {
 		t.Fatalf("identity config = %+v", cfg)
 	}
 }

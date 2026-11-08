@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 16001",
+    "dev": "next dev --hostname 0.0.0.0 --port 10102",
     "build": "next build",
-    "start": "next start --port 16001",
+    "start": "next start --port 10102",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "clean": "rm -rf .next",
