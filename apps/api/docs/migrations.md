@@ -730,6 +730,23 @@ The down step first renames the constraints and indexes back, then the two
 tables and `search_norm`, and then restores the `00028` and `00031` function
 bodies. It drops nothing and does not touch rows.
 
+## 00037 runtime role grants
+
+`00037_runtime_role_grants.sql` re-applies every runtime grant for the
+application role named by `falak.app_role`: `USAGE` on the schemas `receipts`,
+`inventory`, `identity`, `entitlements`, `provisioning`, `branding`, `metering`
+and `people`, `SELECT`, `INSERT`, `UPDATE`, `DELETE` on their tables and
+`USAGE, SELECT` on their sequences, with the matching default privileges. It
+also grants the runtime role what 00032 left out: `public.outbox_events`, its
+`outbox_events_id_seq` sequence, and read access to `goose_db_version`. The
+grants are idempotent, so one `migrate up` with `APP_DB_ROLE` set to a new
+runtime role leaves that role complete. The migration must run with
+`APP_DB_ROLE` set to the runtime role; without it the grants go to `falak`. The
+demo runtime role is `falak_app`, a login role that owns no table, while
+migrations keep running as the owner `falak`. Its Down revokes only the outbox
+table and sequence grants, because the other grants are also made by 00030,
+00034 and 00035, whose own Down steps revoke them.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

@@ -11,6 +11,7 @@
 # Host layout:
 #   /srv/demo/falak/docker-compose.yml  this file
 #   /srv/demo/falak/env/demo.env        API env, chmod 600, outside the mount
+#   /srv/demo/falak/env/runtime.env     DATABASE_URL for the runtime role falak_app, chmod 600
 #   /srv/demo/falak/current -> releases/<sha>
 #   /srv/demo/falak/current/api/{falak-api,falak-migrate,falak-identity,falak-receipts,falak-inventory}
 #
@@ -64,7 +65,9 @@ services:
     command: ["/app/api/falak-migrate", "up"]
     restart: "no"
     environment:
-      APP_DB_ROLE: "falak"
+      # Migrations run as the owner `falak` (DATABASE_URL in env/demo.env) and grant
+      # the runtime role below (00030, 00034, 00035, 00037).
+      APP_DB_ROLE: "falak_app"
       # Migration 00019 backfills existing rows with tenant #1 (Fryto)'s organization id.
       # Non-secret; the same id is documented in apps/api/docs/migrations.md.
       DEFAULT_ORG_ID: "461c9ad2-afef-4f6c-810c-0a828a51c23f"
@@ -107,6 +110,12 @@ services:
       # come from env/demo.env. Compose interpolates from the project .env (which
       # the gate does not provide), so listing them here would override the real
       # values with defaults.
+    env_file:
+      # runtime.env overrides DATABASE_URL with the non-owner role falak_app
+      # (Falak ADR-045 D4): row-level security applies and the API can never
+      # alter a table. migrate keeps demo.env only, so it runs as the owner.
+      - ./env/demo.env
+      - ./env/runtime.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -152,6 +161,12 @@ services:
       PORT: "16000"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
+    env_file:
+      # runtime.env overrides DATABASE_URL with the non-owner role falak_app
+      # (Falak ADR-045 D4): row-level security applies and the API can never
+      # alter a table. migrate keeps demo.env only, so it runs as the owner.
+      - ./env/demo.env
+      - ./env/runtime.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -187,6 +202,12 @@ services:
       TRUST_PRIVATE_PROXIES: "true"
       IDENTITY_MODE: "http"
       IDENTITY_URL: "http://identity:16000"
+    env_file:
+      # runtime.env overrides DATABASE_URL with the non-owner role falak_app
+      # (Falak ADR-045 D4): row-level security applies and the API can never
+      # alter a table. migrate keeps demo.env only, so it runs as the owner.
+      - ./env/demo.env
+      - ./env/runtime.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -223,6 +244,12 @@ services:
       TRUST_PRIVATE_PROXIES: "true"
       IDENTITY_MODE: "http"
       IDENTITY_URL: "http://identity:16000"
+    env_file:
+      # runtime.env overrides DATABASE_URL with the non-owner role falak_app
+      # (Falak ADR-045 D4): row-level security applies and the API can never
+      # alter a table. migrate keeps demo.env only, so it runs as the owner.
+      - ./env/demo.env
+      - ./env/runtime.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
