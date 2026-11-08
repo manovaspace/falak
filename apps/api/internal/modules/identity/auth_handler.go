@@ -202,10 +202,10 @@ func (h AuthHandler) refresh(c fiber.Ctx) error {
 // as a cookie or returned. Revocation is best-effort: a gateway failure is
 // logged and the logout still completes. The cookie is cleared either way.
 //
-// Fallback: gateways before orbit-api-gateway v0.7.2 have no revoke route and
+// Fallback: gateways without the revoke route (added in manovaspace/orbit-api-gateway#77) have none and
 // answer 404 or 405. revokeRefreshToken then rotates through token/refresh,
 // which also revokes the presented token. This fallback exists only for those
-// older gateways and can be removed once every environment runs v0.7.2 or later.
+// older gateways and can be removed once every environment runs a gateway release that includes it.
 func (h AuthHandler) logout(c fiber.Ctx) error {
 	if token := c.Cookies(refreshCookie); token != "" {
 		h.revokeRefreshToken(c, token)
@@ -216,7 +216,7 @@ func (h AuthHandler) logout(c fiber.Ctx) error {
 
 // revokeRefreshToken asks the gateway to revoke the refresh token and drops the
 // response body. A 404 or 405 means the gateway predates the revoke route
-// (orbit-api-gateway before v0.7.2): the token is rotated through
+// (manovaspace/orbit-api-gateway#77): the token is rotated through
 // token/refresh instead, and the new pair is discarded. Any other status or a
 // transport error is logged and never triggers rotation, because rotation
 // issues a fresh pair. Logs never include the token.
