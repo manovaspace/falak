@@ -146,8 +146,8 @@ describe("MenuSheet footer logout and SystemVersion", () => {
       "SystemVersion must use placement='inline'",
     );
     assert.ok(
-      fileContent.includes('packageVersion="0.1.0"'),
-      "SystemVersion must specify packageVersion='0.1.0'",
+      fileContent.includes("packageVersion={webPackage.version}"),
+      "SystemVersion must specify packageVersion={webPackage.version}",
     );
   });
 
