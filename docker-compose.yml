@@ -21,6 +21,7 @@ services:
       BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
       BUS_NATS_URL: ${BUS_NATS_URL:-}
       DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
+      DEFAULT_PLAN: ${DEFAULT_PLAN:-pilot}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
@@ -62,6 +63,7 @@ services:
       BUS_TRANSPORT: ${BUS_TRANSPORT:-inproc}
       BUS_NATS_URL: ${BUS_NATS_URL:-}
       DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
+      DEFAULT_PLAN: ${DEFAULT_PLAN:-pilot}
   # Optional receipts-only process. It is not started by default: enable it with
   # `docker compose --profile split up`. In the split profile receipts resolves
   # roles and display names from the identity service over its internal API.

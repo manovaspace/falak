@@ -121,6 +121,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
 		Modules:  moduleLister(dependencies.Entitlements),
+		Plan:     planLister(dependencies.Entitlements),
 		Branding: brandingProvider(dependencies.Branding),
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
@@ -284,5 +285,27 @@ func moduleLister(ent entitlements.Entitlements) identity.ModuleLister {
 	}
 	return func(ctx context.Context, orgID uuid.UUID) ([]string, error) {
 		return entitlements.EnabledNames(ctx, ent, orgID)
+	}
+}
+
+// sessionPlanReader is the optional part of the entitlement strategy that
+// reads the organization's plan. The Postgres store has it; a strategy without
+// plans, such as AllEnabled, answers plan: null.
+type sessionPlanReader interface {
+	SessionPlan(ctx context.Context, orgID uuid.UUID) (*entitlements.PlanSummary, error)
+}
+
+// planLister adapts the entitlement plan reader to the identity session response.
+func planLister(ent entitlements.Entitlements) identity.PlanLister {
+	reader, ok := ent.(sessionPlanReader)
+	if !ok {
+		return nil
+	}
+	return func(ctx context.Context, orgID uuid.UUID) (*identity.SessionPlan, error) {
+		plan, err := reader.SessionPlan(ctx, orgID)
+		if err != nil || plan == nil {
+			return nil, err
+		}
+		return &identity.SessionPlan{Key: plan.Key, NameFA: plan.NameFa, NameEN: plan.NameEn}, nil
 	}
 }

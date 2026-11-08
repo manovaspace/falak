@@ -20,13 +20,19 @@ Orbit Auth becomes usable in Falak without an operator.
 
   1. the five system roles and their permissions through
      `identity.SyncOrganizationRolesTx`;
-  2. the default modules from `DEFAULT_MODULES` into
-     `entitlements.org_modules` with `ON CONFLICT DO NOTHING`;
-  3. the `provisioning.orgs` row with `ON CONFLICT DO NOTHING`.
+  2. the subscription to `DEFAULT_PLAN` (status `active`, `changed_by`
+     `provisioning`, `reason` `auth.org.created`) with `ON CONFLICT DO NOTHING`.
+     An unknown or inactive default plan fails the whole transaction, so the
+     event is retried and no organization is provisioned without a plan;
+  3. the default modules from `DEFAULT_MODULES` that the organization's plan
+     allows into `entitlements.org_modules` with `ON CONFLICT DO NOTHING`;
+  4. the `provisioning.orgs` row with `ON CONFLICT DO NOTHING`.
 
   Every step is idempotent, so replaying the same envelope leaves the same
-  state. The first successful insert writes one `org.provisioned` audit row;
-  a replay writes none.
+  state. A replay never overwrites an operator's subscription, and the modules
+  are intersected with the plan the organization is subscribed to, so a replay
+  after a plan change follows that plan. The first successful insert writes one
+  `org.provisioned` audit row; a replay writes none.
 - `GrantFirstOwner(ctx, orgID, subject)` is the first-administrator bootstrap
   (falak#142). Orbit Auth makes the creator of an organization its first
   `owner` member and says so in `auth.membership.added` (`role: owner`). The
@@ -89,7 +95,8 @@ server stops.
 | --- | --- | --- |
 | `BUS_TRANSPORT` | `inproc` | Message transport: `inproc` or `nats`. `inproc` leaves events disabled. |
 | `BUS_NATS_URL` | empty | NATS URL; required when `BUS_TRANSPORT=nats`. |
-| `DEFAULT_MODULES` | `inventory,finance` | Comma list of modules a newly provisioned organization receives. An unknown name fails start-up. |
+| `DEFAULT_MODULES` | `inventory,finance` | Comma list of modules a newly provisioned organization receives, limited to the modules its plan allows. An unknown name fails start-up. |
+| `DEFAULT_PLAN` | `pilot` | Plan key a newly provisioned organization is subscribed to. A malformed key fails start-up; a missing or inactive plan fails each provisioning attempt. |
 
 `BUS_REDIS_URL` and the other transport settings belong to the message bus and
 are not read by this module.

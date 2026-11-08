@@ -238,3 +238,45 @@ func TestPeopleIsASubscriptionOfItsOwn(t *testing.T) {
 		t.Fatalf("account without a role got %d, want 403", denied.StatusCode)
 	}
 }
+
+// The session names the organization's plan, so the web app can show it. A
+// plan change shows up on the next session call.
+func TestSessionReturnsThePlanOfTheOrganization(t *testing.T) {
+	server, store := newEntitlementModeServer(t)
+	ctx := context.Background()
+	orgID := testutil.OrgID
+
+	readPlan := func() map[string]any {
+		t.Helper()
+		session := server.requestAs(t, server.token, http.MethodGet, "/api/v1/auth/session", "", "")
+		defer func() { _ = session.Body.Close() }()
+		if session.StatusCode != fiber.StatusOK {
+			body, _ := io.ReadAll(session.Body)
+			t.Fatalf("session status = %d, want 200; body = %s", session.StatusCode, body)
+		}
+		var body struct {
+			Plan map[string]any `json:"plan"`
+		}
+		if err := json.NewDecoder(session.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		return body.Plan
+	}
+
+	plan := readPlan()
+	if plan["key"] != "pilot" || plan["name_en"] != "Pilot" || plan["name_fa"] != "آزمایشی" {
+		t.Fatalf("session plan = %v, want pilot with its names", plan)
+	}
+
+	if _, err := store.UpsertPlan(ctx, entitlements.Plan{
+		Key: "lite", NameFa: "سبک", NameEn: "Lite", Modules: []entitlements.Module{entitlements.ModuleInventory}, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetSubscription(ctx, orgID, "lite", entitlements.SubscriptionActive, "operator:test", "downgrade"); err != nil {
+		t.Fatal(err)
+	}
+	if plan := readPlan(); plan["key"] != "lite" || plan["name_en"] != "Lite" {
+		t.Fatalf("session plan after the move = %v, want lite", plan)
+	}
+}

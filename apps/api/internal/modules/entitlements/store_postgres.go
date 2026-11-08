@@ -58,10 +58,11 @@ func (s *PostgresStore) Enabled(ctx context.Context, orgID uuid.UUID, module Mod
 	return true, nil
 }
 
-// Enable turns a module on and clears any expiry. It is idempotent. When the
-// organization has a subscription, the module must be in its plan; otherwise
-// ErrModuleNotInPlan is returned and nothing is written. The entitlement and its
-// audit row commit together.
+// Enable turns a module on and clears any expiry. It is idempotent. The
+// module must be in the organization's plan: ErrModuleNotInPlan is returned when
+// it is not, and ErrNoSubscription when the organization has no subscription.
+// Nothing is written on either error. The entitlement and its audit row commit
+// together.
 func (s *PostgresStore) Enable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
 	return s.withOrgTx(ctx, orgID, func(orgCtx context.Context, tx *sql.Tx) error {
 		if err := requireModuleInPlanTx(orgCtx, tx, orgID, module); err != nil {
