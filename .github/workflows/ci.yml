@@ -44,14 +44,12 @@ jobs:
           migrations-glob: internal/platform/migrations/*.sql
 
   go-integration:
-    # Database-backed integration suite. Service containers need a
-    # GitHub-hosted Linux runner, so this job deliberately does not consult
-    # vars.CI_RUNNER (the same rule the release workflow follows).
-    #
-    # GitHub-hosted minutes are metered, so this job runs only on manual
-    # dispatch. Release PRs still get database coverage from release-check.yml.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # Database-backed integration suite, on every push and pull request.
+    # Service containers run on the self-hosted pool too: the runners are Linux
+    # with Docker (orbit-infra docs/ci-runner.md). The container port is
+    # published on a random host port, read back from job.services, because
+    # two runners share one VM.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:
       postgres:
@@ -60,7 +58,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: test
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -80,4 +78,4 @@ jobs:
           tier: release
           working-directory: apps/api
         env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/test?sslmode=disable
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test?sslmode=disable

@@ -65,7 +65,8 @@ Land the conflicting change on `main` and let the bot rebuild the pull request.
 calls `manovaspace/ci/.github/workflows/release-check.yml@v1` with `working-directory: apps/api`, the
 release tier: a GitHub-hosted runner starts PostgreSQL and Redis service containers plus NATS, and
 the Go tests run against them. A skipped test fails the job unless the skip is listed in
-`.github/allowed-skips.txt`. This is the only place the database tests run.
+`.github/allowed-skips.txt`. The `go-integration` job in `ci.yml` runs the same database suite on
+every push and pull request, on the self-hosted runner pool.
 
 The same pull request also runs `.github/workflows/ci.yml`: the TypeScript gate (`lint`, `typecheck`,
 `selfcheck`, `test`, `build`) and the Go gate for `apps/api`, including squawk migration linting.
