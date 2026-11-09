@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.0](https://github.com/manovaspace/falak/compare/v0.14.0...v0.15.0) (2026-11-09)
+
+
+### Features
+
+* **api:** module catalog, owner toggles and upgrade requests ([86ef124](https://github.com/manovaspace/falak/commit/86ef1248aec79827a7a0c2b73ad70570ab5ff473))
+* **api:** module catalog, owner toggles and upgrade requests ([370cd8b](https://github.com/manovaspace/falak/commit/370cd8b52314a05b99d52c2f986ff6d810d4312c)), closes [#180](https://github.com/manovaspace/falak/issues/180)
+* **web:** module manifests, new routes and the shell ([8039b5e](https://github.com/manovaspace/falak/commit/8039b5e4e70e1c9801d10f11e98ef38407c0bd30))
+* **web:** new shell, workspace home and review fixes ([89d0c82](https://github.com/manovaspace/falak/commit/89d0c828d131cfd0ed2ebe47c3d0c9a35a91370a))
+* **web:** new shell, workspace home and review fixes ([422a6e2](https://github.com/manovaspace/falak/commit/422a6e21cf91c06d35f9718f2953988331f0f336))
+
+
+### Bug Fixes
+
+* **api:** module switching is an owner permission; document the module routes ([b9d9e2f](https://github.com/manovaspace/falak/commit/b9d9e2f59d41f090add6a3f0ffcd94bd885e757e)), closes [#180](https://github.com/manovaspace/falak/issues/180)
+
+
+### Code Refactoring
+
+* **api:** move the launcher handler out of entitlements ([9c39024](https://github.com/manovaspace/falak/commit/9c390244e5879d0651388c1f3f834cb3373c311a)), closes [#180](https://github.com/manovaspace/falak/issues/180)
+
 ## [0.14.0](https://github.com/manovaspace/falak/compare/v0.13.0...v0.14.0) (2026-11-09)
 
 
