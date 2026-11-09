@@ -1,4 +1,4 @@
-package entitlements_test
+package launcher_test
 
 import (
 	"bytes"
@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -84,7 +85,7 @@ const (
 
 // newModuleHarness serves the module routes behind the real authenticator, with
 // signed tokens for an owner (holds settings.modules.manage) and a staff member.
-func newModuleHarness(t *testing.T, store entitlements.ModuleStore) moduleHarness {
+func newModuleHarness(t *testing.T, store launcher.ModuleStore) moduleHarness {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -113,7 +114,7 @@ func newModuleHarness(t *testing.T, store entitlements.ModuleStore) moduleHarnes
 		Evaluator: evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	entitlements.Handler{Store: store, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
+	launcher.Handler{Store: store, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
 
 	tokens := map[string]string{}
 	for _, subject := range []string{ownerSubject, staffSubject} {

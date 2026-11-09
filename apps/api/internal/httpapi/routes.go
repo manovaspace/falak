@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
@@ -233,9 +234,9 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 // launcher is not behind a module guard, so it answers even when every module
 // is off. The store is optional; the route table check passes none.
 func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
-	store, _ := dependencies.Entitlements.(entitlements.ModuleStore)
+	store, _ := dependencies.Entitlements.(launcher.ModuleStore)
 	v1 := app.Group("/api/v1")
-	entitlements.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+	launcher.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 // peopleRoutePrefixes are the paths the People handler registers.

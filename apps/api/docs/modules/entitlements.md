@@ -55,6 +55,10 @@ ADR-061: the tenant web opens on a launcher that lists every catalog module.
 off. Like `/api/v1/people`, it is registered only in the all-in-one process
 (`cmd/all`).
 
+The HTTP handler lives in `internal/modules/launcher`, which imports identity
+for sign-in and permissions. `internal/modules/entitlements` never imports
+identity (lint rule `entitlements-boundary`).
+
 `catalog.go` is the source of the names, descriptions and icon keys, in display
 order. The web maps `icon` to its icon set.
 

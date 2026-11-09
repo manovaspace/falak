@@ -1,4 +1,4 @@
-package entitlements
+package launcher
 
 import (
 	"context"
@@ -7,21 +7,22 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-// ModuleStore is the storage the module launcher routes use. PostgresStore
-// implements it.
+// ModuleStore is the storage the module launcher routes use. The entitlements
+// PostgresStore implements it.
 type ModuleStore interface {
-	ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]ModuleStatus, error)
-	Enable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error
-	Disable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error
-	CreateModuleRequest(ctx context.Context, orgID uuid.UUID, module Module, requestedBy, note string) (ModuleRequest, error)
-	CancelModuleRequest(ctx context.Context, orgID uuid.UUID, module Module, requestID uuid.UUID, actor string) (ModuleRequest, error)
+	ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error)
+	Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	CreateModuleRequest(ctx context.Context, orgID uuid.UUID, module entitlements.Module, requestedBy, note string) (entitlements.ModuleRequest, error)
+	CancelModuleRequest(ctx context.Context, orgID uuid.UUID, module entitlements.Module, requestID uuid.UUID, actor string) (entitlements.ModuleRequest, error)
 }
 
-var _ ModuleStore = (*PostgresStore)(nil)
+var _ ModuleStore = (*entitlements.PostgresStore)(nil)
 
 // Handler serves the tenant module launcher. Every route requires a signed-in
 // member of the active organization; the switch and request routes also
@@ -68,7 +69,7 @@ type moduleRequestDTO struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func itemFor(status ModuleStatus) moduleItem {
+func itemFor(status entitlements.ModuleStatus) moduleItem {
 	item := moduleItem{
 		Key:           string(status.Key),
 		NameFA:        status.NameFA,
@@ -110,7 +111,7 @@ func (h Handler) setEnabled(enable bool) fiber.Handler {
 		if h.Store == nil {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
 		}
-		module, err := ParseModule(c.Params("key"))
+		module, err := entitlements.ParseModule(c.Params("key"))
 		if err != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
 		}
@@ -140,7 +141,7 @@ func (h Handler) requestModule(c fiber.Ctx) error {
 	if h.Store == nil {
 		return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
 	}
-	module, err := ParseModule(c.Params("key"))
+	module, err := entitlements.ParseModule(c.Params("key"))
 	if err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
 	}
@@ -155,10 +156,10 @@ func (h Handler) requestModule(c fiber.Ctx) error {
 	orgID := tenancy.MustOrg(c.Context())
 	request, err := h.Store.CreateModuleRequest(c.Context(), orgID, module, identity.Subject(c), body.Note)
 	if err != nil {
-		if errors.Is(err, ErrRequestNoteTooLong) {
+		if errors.Is(err, entitlements.ErrRequestNoteTooLong) {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "note_too_long"})
 		}
-		if errors.Is(err, ErrInvalidRequest) {
+		if errors.Is(err, entitlements.ErrInvalidRequest) {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_module_request"})
 		}
 		if conflict := moduleConflictError(err); conflict != "" {
@@ -180,7 +181,7 @@ func (h Handler) cancelRequest(c fiber.Ctx) error {
 	if h.Store == nil {
 		return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
 	}
-	module, err := ParseModule(c.Params("key"))
+	module, err := entitlements.ParseModule(c.Params("key"))
 	if err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
 	}
@@ -190,7 +191,7 @@ func (h Handler) cancelRequest(c fiber.Ctx) error {
 	}
 	orgID := tenancy.MustOrg(c.Context())
 	if _, err := h.Store.CancelModuleRequest(c.Context(), orgID, module, requestID, identity.Subject(c)); err != nil {
-		if errors.Is(err, ErrRequestNotFound) {
+		if errors.Is(err, entitlements.ErrRequestNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "request_not_found"})
 		}
 		return fiber.NewError(fiber.StatusInternalServerError, "unable to cancel module request")
@@ -199,7 +200,7 @@ func (h Handler) cancelRequest(c fiber.Ctx) error {
 }
 
 // entryFor reads the launcher entry of one module after a change.
-func (h Handler) entryFor(ctx context.Context, orgID uuid.UUID, module Module) (moduleItem, error) {
+func (h Handler) entryFor(ctx context.Context, orgID uuid.UUID, module entitlements.Module) (moduleItem, error) {
 	statuses, err := h.Store.ModuleStatuses(ctx, orgID)
 	if err != nil {
 		return moduleItem{}, fiber.NewError(fiber.StatusInternalServerError, "unable to load modules")
@@ -216,13 +217,13 @@ func (h Handler) entryFor(ctx context.Context, orgID uuid.UUID, module Module) (
 // the error is not a conflict.
 func moduleConflictError(err error) string {
 	switch {
-	case errors.Is(err, ErrModuleNotInPlan):
+	case errors.Is(err, entitlements.ErrModuleNotInPlan):
 		return "module_not_in_plan"
-	case errors.Is(err, ErrNoSubscription):
+	case errors.Is(err, entitlements.ErrNoSubscription):
 		return "no_subscription"
-	case errors.Is(err, ErrModuleInPlan):
+	case errors.Is(err, entitlements.ErrModuleInPlan):
 		return "module_in_plan"
-	case errors.Is(err, ErrRequestExists):
+	case errors.Is(err, entitlements.ErrRequestExists):
 		return "request_exists"
 	default:
 		return ""
