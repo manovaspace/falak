@@ -481,6 +481,79 @@ export type AccessToken = {
     expires_at: string;
 };
 
+export type Member = {
+    subject: string;
+    /**
+     * Falak display name; empty when the member has none.
+     */
+    display_name: string;
+    tier: 'owner' | 'admin' | 'member';
+    status: string;
+    /**
+     * Orbit membership creation time.
+     */
+    joined_at: string;
+    roles: Array<MemberRole>;
+};
+
+export type MemberRole = {
+    key: string;
+    name: string;
+    /**
+     * Absent for an organization-wide grant.
+     */
+    scope?: {
+        type: 'location';
+        id: string;
+    };
+};
+
+export type MemberPage = PageBase & {
+    items: Array<Member>;
+};
+
+export type MemberInvite = {
+    id: string;
+    email?: string;
+    phone?: string;
+    tier?: 'owner' | 'admin' | 'member';
+    status: string;
+    inviter_id?: string;
+    expires_at?: string;
+    accepted_at?: string;
+    created_at?: string;
+};
+
+/**
+ * Exactly one of email or phone is required.
+ */
+export type MemberInviteInput = {
+    email?: string;
+    phone?: string;
+    tier: 'owner' | 'admin' | 'member';
+};
+
+export type MemberInviteCreated = {
+    invite: MemberInvite;
+    /**
+     * The invitation token
+     */
+    token?: string;
+    /**
+     * /invite/<token>, present with token.
+     */
+    invite_path?: string;
+};
+
+export type MemberTierInput = {
+    tier: 'owner' | 'admin' | 'member';
+};
+
+export type MemberStatusResult = {
+    subject: string;
+    status: string;
+};
+
 /**
  * Orbit Auth organization list, forwarded unchanged.
  */
@@ -3167,6 +3240,287 @@ export type ReplaceRoleAssignmentResponses = {
 };
 
 export type ReplaceRoleAssignmentResponse = ReplaceRoleAssignmentResponses[keyof ReplaceRoleAssignmentResponses];
+
+export type ListMembersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+    };
+    url: '/api/v1/members';
+};
+
+export type ListMembersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMembersError = ListMembersErrors[keyof ListMembersErrors];
+
+export type ListMembersResponses = {
+    /**
+     * Page of members.
+     */
+    200: MemberPage;
+};
+
+export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponses];
+
+export type ListMemberInvitesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/members/invites';
+};
+
+export type ListMemberInvitesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMemberInvitesError = ListMemberInvitesErrors[keyof ListMemberInvitesErrors];
+
+export type ListMemberInvitesResponses = {
+    /**
+     * Invitations of the active organization.
+     */
+    200: {
+        invites: Array<MemberInvite>;
+    };
+};
+
+export type ListMemberInvitesResponse = ListMemberInvitesResponses[keyof ListMemberInvitesResponses];
+
+export type CreateMemberInviteData = {
+    body: MemberInviteInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/members/invites';
+};
+
+export type CreateMemberInviteErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateMemberInviteError = CreateMemberInviteErrors[keyof CreateMemberInviteErrors];
+
+export type CreateMemberInviteResponses = {
+    /**
+     * Invitation created.
+     */
+    201: MemberInviteCreated;
+};
+
+export type CreateMemberInviteResponse = CreateMemberInviteResponses[keyof CreateMemberInviteResponses];
+
+export type RevokeMemberInviteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/members/invites/{id}';
+};
+
+export type RevokeMemberInviteErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RevokeMemberInviteError = RevokeMemberInviteErrors[keyof RevokeMemberInviteErrors];
+
+export type RevokeMemberInviteResponses = {
+    /**
+     * Invitation revoked.
+     */
+    200: {
+        id: string;
+        status: 'revoked';
+    };
+};
+
+export type RevokeMemberInviteResponse = RevokeMemberInviteResponses[keyof RevokeMemberInviteResponses];
+
+export type RemoveMemberData = {
+    body?: never;
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/members/{subject}';
+};
+
+export type RemoveMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RemoveMemberError = RemoveMemberErrors[keyof RemoveMemberErrors];
+
+export type RemoveMemberResponses = {
+    /**
+     * Membership removed.
+     */
+    200: MemberStatusResult;
+};
+
+export type RemoveMemberResponse = RemoveMemberResponses[keyof RemoveMemberResponses];
+
+export type SetMemberTierData = {
+    body: MemberTierInput;
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/members/{subject}/tier';
+};
+
+export type SetMemberTierErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SetMemberTierError = SetMemberTierErrors[keyof SetMemberTierErrors];
+
+export type SetMemberTierResponses = {
+    /**
+     * Tier changed.
+     */
+    200: {
+        subject: string;
+        tier: 'owner' | 'admin' | 'member';
+        status: string;
+    };
+};
+
+export type SetMemberTierResponse = SetMemberTierResponses[keyof SetMemberTierResponses];
+
+export type SuspendMemberData = {
+    body?: never;
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/members/{subject}/suspend';
+};
+
+export type SuspendMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SuspendMemberError = SuspendMemberErrors[keyof SuspendMemberErrors];
+
+export type SuspendMemberResponses = {
+    /**
+     * Membership suspended.
+     */
+    200: MemberStatusResult;
+};
+
+export type SuspendMemberResponse = SuspendMemberResponses[keyof SuspendMemberResponses];
 
 export type ListIamPermissionsData = {
     body?: never;

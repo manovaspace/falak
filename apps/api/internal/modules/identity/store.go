@@ -33,6 +33,12 @@ type AccessStore interface {
 	CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error)
 	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error
 	ListAuditEntries(ctx context.Context, query AuditQuery) ([]IAMAuditEntry, int, error)
+
+	// Organization member list reads. Each takes the organization from ctx and
+	// reads only identity tables; the Orbit memberships come from the gateway.
+	MemberNames(ctx context.Context, subjects []string) (map[string]string, error)
+	MemberGrants(ctx context.Context, subjects []string) (map[string][]AssignmentEntry, error)
+	MatchMemberSubjects(ctx context.Context, subjects []string, term string) (map[string]bool, error)
 }
 
 // RoleDefinition is one role as the IAM API returns it. System roles are seeded
