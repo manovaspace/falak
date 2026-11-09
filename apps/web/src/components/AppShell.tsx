@@ -293,34 +293,18 @@ export default function AppShell({
               <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
                 {t("navModules")}
               </div>
-              {railModules.flatMap(({ manifest, sections }) => {
+              {railModules.map(({ manifest, sections }) => {
                 const first = sections[0]?.path ?? manifest.basePath;
-                if (location.module?.key !== manifest.key) {
-                  return [
-                    <RailLink
-                      key={manifest.key}
-                      href={first}
-                      label={t(manifest.labelKey)}
-                      icon={manifest.icon}
-                      active={false}
-                    />,
-                  ];
-                }
-                return sections.map((section) => {
-                  const overview = section.path === manifest.basePath;
-                  return (
-                    <RailLink
-                      key={`${manifest.key}:${section.key}`}
-                      href={section.path}
-                      label={t(section.labelKey)}
-                      icon={overview ? manifest.icon : undefined}
-                      indent={!overview}
-                      active={
-                        activeSection === `${manifest.key}:${section.key}`
-                      }
-                    />
-                  );
-                });
+                const active = location.module?.key === manifest.key;
+                return (
+                  <RailLink
+                    key={manifest.key}
+                    href={first}
+                    label={t(manifest.labelKey)}
+                    icon={manifest.icon}
+                    active={active}
+                  />
+                );
               })}
             </nav>
           )}
