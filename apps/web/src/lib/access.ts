@@ -37,8 +37,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   ...MODULE_REGISTRY.flatMap((manifest) =>
     manifest.sections.map((section) => ({
       path: section.scope ?? section.path,
-      // A page-gated section stays open here: its page renders its own copy.
-      permission: section.pageGated ? null : section.permission,
+      permission: section.permission,
     })),
   ),
   { path: "/", permission: null },

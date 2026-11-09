@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { formatPhone } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { User } from "../lib/store";
+import Icon from "./Icon";
 import { TextField, ToneBadge } from "./ui";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
@@ -61,7 +62,11 @@ export default function ProfilePage({
     <div className="page">
       <section className="profile-card">
         <span className="avatar profile-card__avatar">
-          {localized(user, locale).slice(0, 1)}
+          {nameSet ? (
+            localized(user, locale).slice(0, 1)
+          ) : (
+            <Icon name="user" className="size-5" />
+          )}
         </span>
         <dl className="profile-card__facts">
           <div>

@@ -48,7 +48,6 @@ export function ReceiptRow({
     locale === "fa"
       ? `${t("recordPayment")} برای ${target} — ${t("receiptRemaining")} ${amount} ${t("toman")}`
       : `${t("recordPayment")} for ${target} — ${amount} ${t("toman")} ${t("receiptRemaining")}`;
-  const label = `${target}, ${badge.label}, ${formatReceiptDate(receipt.purchaseAt, locale)}`;
 
   return (
     <>
@@ -57,7 +56,6 @@ export function ReceiptRow({
         data-row-id={receipt.id}
         aria-haspopup="dialog"
         aria-expanded={selected}
-        aria-label={label}
         className="hidden md:grid w-full grid-cols-[2.5rem_minmax(0,1fr)_10rem_9rem_7rem_7rem_2.5rem] items-center gap-3 border-b border-border px-4 py-3 text-start transition-colors last:border-b-0 hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 cursor-pointer"
         onClick={() => onOpen(receipt)}
       >

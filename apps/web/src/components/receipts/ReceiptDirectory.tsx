@@ -59,9 +59,21 @@ export function ReceiptDirectory({
       {initialLoading ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="hidden md:block">
-            <TableRowsSkeleton
-              widths={["w-10", "w-3/5", "w-20", "w-24", "w-20", "w-28", "w-6"]}
-            />
+            <table role="presentation" className="w-full">
+              <tbody>
+                <TableRowsSkeleton
+                  widths={[
+                    "w-10",
+                    "w-3/5",
+                    "w-20",
+                    "w-24",
+                    "w-20",
+                    "w-28",
+                    "w-6",
+                  ]}
+                />
+              </tbody>
+            </table>
           </div>
           <div className="md:hidden">
             <MobileRowsSkeleton />

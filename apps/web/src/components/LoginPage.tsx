@@ -6,7 +6,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Input,
   Label,
   MsisdnInput,
@@ -102,9 +101,9 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
 
         <Card className="w-full border-border bg-card shadow-sm">
           <CardHeader className="space-y-1">
-            <CardTitle className="text-xl font-bold tracking-tight">
+            <h1 className="text-xl font-bold tracking-tight">
               {t("loginTitle")}
-            </CardTitle>
+            </h1>
             <CardDescription className="text-sm text-muted-foreground">
               {t("loginSubtitle")}
             </CardDescription>

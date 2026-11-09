@@ -9,11 +9,11 @@ describe("workspace home", () => {
     "utf8",
   );
 
-  it("renders one card per catalog module in a 1, 2, 3 column grid", () => {
+  it("renders one card per catalog module in a 1, 2, 4 column grid", () => {
     assert.ok(source.includes("MODULE_REGISTRY.map"));
     assert.ok(
       source.includes(
-        "m-0 grid list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-3",
+        "m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-4",
       ),
     );
   });

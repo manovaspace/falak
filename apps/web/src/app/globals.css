@@ -392,10 +392,11 @@ html[dir="rtl"] .management-row--action > svg {
   height: 1.55rem;
 }
 
+/* Brand fills take the kit primary foreground on every line of the card. */
 .action-card--brand,
 .action-card--green {
-  color: var(--brand);
-  background-color: var(--brand-soft);
+  color: var(--primary-foreground);
+  background-color: var(--primary);
 }
 
 .action-card--blue {
@@ -460,6 +461,15 @@ html[dir="rtl"] .management-row--action > svg {
   inset-inline-end: 1.2rem;
   width: 1.1rem;
   color: var(--faint);
+}
+
+/* Brand fills take the kit primary foreground on every line of the card. */
+.action-card--brand .action-card__copy,
+.action-card--brand .action-card__copy small,
+.action-card--brand .action-card__count-value,
+.action-card--brand .action-card__count-label,
+.action-card--brand .action-card__arrow {
+  color: var(--primary-foreground);
 }
 
 .section-block {

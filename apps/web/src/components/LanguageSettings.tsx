@@ -16,12 +16,11 @@ export default function LanguageSettings() {
         aria-label={t("language")}
         options={[
           { value: "fa", label: t("languagePersian") },
-          { value: "en", label: t("languageEnglishBeta") },
+          { value: "en", label: t("languageEnglish") },
         ]}
         value={locale}
         onChange={(value) => setLocale(value === "en" ? "en" : "fa")}
       />
-      <p className="text-xs text-muted-foreground">{t("languageHint")}</p>
     </section>
   );
 }

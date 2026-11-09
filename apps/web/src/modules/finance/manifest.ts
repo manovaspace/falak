@@ -19,7 +19,6 @@ const finance: ModuleManifest = {
       path: "/finance/receipts",
       labelKey: "receipts",
       permission: "receipts.read",
-      pageGated: true,
     },
   ],
 };

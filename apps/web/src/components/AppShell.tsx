@@ -6,17 +6,14 @@ import {
   Breadcrumb,
   buttonVariants,
   cn,
-  type IconProps,
-  type NavItemConfig,
   NavRail,
-  NavTree,
   ShellHeader,
 } from "@manovaspace/ui";
 import { MobileTopBar } from "@manovaspace/ui/experimental";
 import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import webPackage from "../../package.json";
 import {
@@ -33,6 +30,7 @@ import {
 import { tenantDisplayName } from "../lib/branding/document";
 import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
 import { useBrandingImages } from "../lib/data/branding";
+import { hasDisplayName } from "../lib/display-name";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";
@@ -50,6 +48,7 @@ import {
   stockAlerts,
   type User,
 } from "../lib/store";
+import { systemVersionLabels } from "../lib/system-version";
 import { useOnline } from "../lib/use-online";
 import AlertsSheet from "./AlertsSheet";
 import Icon, { type IconName } from "./Icon";
@@ -76,54 +75,39 @@ export type AppShellProps = {
   children: ReactNode;
 };
 
-/** Kit navigation takes an icon component, so each icon the rail uses gets one at module scope. */
-const RAIL_ICON_CLASS = "size-5 shrink-0";
-const RailHomeIcon = ({ className }: IconProps) => (
-  <Icon name="home" className={cn(RAIL_ICON_CLASS, className)} />
-);
-const RailBoxIcon = ({ className }: IconProps) => (
-  <Icon name="box" className={cn(RAIL_ICON_CLASS, className)} />
-);
-const RailReceiptIcon = ({ className }: IconProps) => (
-  <Icon name="receipt" className={cn(RAIL_ICON_CLASS, className)} />
-);
-const RailUsersIcon = ({ className }: IconProps) => (
-  <Icon name="users" className={cn(RAIL_ICON_CLASS, className)} />
-);
-const RailSettingsIcon = ({ className }: IconProps) => (
-  <Icon name="settings" className={cn(RAIL_ICON_CLASS, className)} />
-);
-
-const RAIL_ICONS: Partial<Record<IconName, ComponentType<IconProps>>> = {
-  home: RailHomeIcon,
-  box: RailBoxIcon,
-  receipt: RailReceiptIcon,
-  users: RailUsersIcon,
-  settings: RailSettingsIcon,
-};
-
-/** Link adapter for the kit navigation, so entries route through Next. */
-function NavLink({
+/** A rail entry: kit rail styling, a Next link, and an icon from the app's set. */
+function RailLink({
   href,
-  className,
-  children,
-  onClick,
-  "aria-current": ariaCurrent,
+  label,
+  icon,
+  active,
+  indent = false,
 }: {
   href: string;
-  className?: string;
-  children: ReactNode;
-  onClick?: () => void;
-  "aria-current"?: "page" | undefined;
+  label: string;
+  icon?: IconName;
+  active: boolean;
+  indent?: boolean;
 }) {
   return (
     <Link
       href={href}
-      className={className}
-      onClick={onClick}
-      aria-current={ariaCurrent}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex w-full min-w-0 items-center gap-2.5 rounded-e-md border-s-4 border-transparent py-2 text-start text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        indent ? "pe-3 ps-9" : "px-3",
+        active
+          ? "border-primary bg-primary/15 text-foreground"
+          : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+      )}
     >
-      {children}
+      {icon && (
+        <Icon
+          name={icon}
+          className={cn("size-5 shrink-0", active && "text-primary")}
+        />
+      )}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>
   );
 }
@@ -174,6 +158,11 @@ export default function AppShell({
       : [];
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
   const initial = user.name[locale].trim().charAt(0);
+  const named = hasDisplayName(user.name);
+  const activeSection =
+    location.module && location.section
+      ? `${location.module.key}:${location.section.key}`
+      : null;
 
   const bellButton = store.balancesVisible ? (
     <button
@@ -194,14 +183,6 @@ export default function AppShell({
     </button>
   ) : null;
 
-  const railItems: NavItemConfig[] = [
-    {
-      key: "workspace",
-      href: "/",
-      label: t("workspace"),
-      icon: RailHomeIcon,
-    },
-  ];
   const railModules = navigation.modules;
   const tenantTitle = (
     <span className="block truncate">
@@ -289,89 +270,74 @@ export default function AppShell({
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               persianDigits={locale === "fa"}
               packageVersion={webPackage.version}
+              labels={systemVersionLabels(t)}
               className="[&_button]:min-h-11"
             />
           </div>
         }
       >
-        <div className="space-y-1">
-          <NavTree items={railItems} currentPath={path} asLink={NavLink} />
-        </div>
+        <nav aria-label={t("workspace")} className="space-y-1">
+          <RailLink
+            href="/"
+            label={t("workspace")}
+            icon="home"
+            active={path === "/"}
+          />
+        </nav>
 
         {railModules.length > 0 && (
-          <div className="mt-4 space-y-1">
-            <div className={RAIL_GROUP_CLASS}>{t("navModules")}</div>
-            {railModules.map(({ manifest, sections }) => {
-              const current = location.module?.key === manifest.key;
-              const overview = sections.find(
-                (section) => section.path === manifest.basePath,
-              );
-              const rest = sections.filter((section) => section !== overview);
+          <nav aria-label={t("navModules")} className="mt-4 space-y-1">
+            <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
+              {t("navModules")}
+            </div>
+            {railModules.flatMap(({ manifest, sections }) => {
               const first = sections[0]?.path ?? manifest.basePath;
-              if (!current) {
-                return (
-                  <NavTree
+              if (location.module?.key !== manifest.key) {
+                return [
+                  <RailLink
                     key={manifest.key}
-                    items={[
-                      {
-                        key: manifest.key,
-                        href: first,
-                        label: t(manifest.labelKey),
-                        icon: RAIL_ICONS[manifest.icon],
-                      },
-                    ]}
-                    currentPath={path}
-                    asLink={NavLink}
+                    href={first}
+                    label={t(manifest.labelKey)}
+                    icon={manifest.icon}
+                    active={false}
+                  />,
+                ];
+              }
+              return sections.map((section) => {
+                const overview = section.path === manifest.basePath;
+                return (
+                  <RailLink
+                    key={`${manifest.key}:${section.key}`}
+                    href={section.path}
+                    label={t(section.labelKey)}
+                    icon={overview ? manifest.icon : undefined}
+                    indent={!overview}
+                    active={activeSection === `${manifest.key}:${section.key}`}
                   />
                 );
-              }
-              // The overview sits at the module's base path, which prefixes every
-              // section, so it is matched exactly; the sections match by prefix.
-              return (
-                <div key={manifest.key} className="space-y-1">
-                  {overview && (
-                    <NavTree
-                      items={[
-                        {
-                          key: overview.key,
-                          href: overview.path,
-                          label: t(manifest.labelKey),
-                          icon: RAIL_ICONS[manifest.icon],
-                        },
-                      ]}
-                      currentPath={path === overview.path ? path : undefined}
-                      asLink={NavLink}
-                    />
-                  )}
-                  <NavTree
-                    items={rest.map((section) => ({
-                      key: section.key,
-                      href: section.path,
-                      label: t(section.labelKey),
-                    }))}
-                    currentPath={path}
-                    asLink={NavLink}
-                    className="ps-9"
-                  />
-                </div>
-              );
+              });
             })}
-          </div>
+          </nav>
         )}
 
         {navigation.organization && (
-          <div className="mt-4 space-y-1">
-            <div className={RAIL_GROUP_CLASS}>{t("orgTitle")}</div>
-            <NavTree
-              items={navigation.organization.sections.map((section) => ({
-                key: section.key,
-                href: section.path,
-                label: t(section.labelKey),
-              }))}
-              currentPath={path}
-              asLink={NavLink}
-            />
-          </div>
+          <nav aria-label={t("orgTitle")} className="mt-4 space-y-1">
+            <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
+              {t("orgTitle")}
+            </div>
+            {navigation.organization.sections.map((section) => (
+              <RailLink
+                key={section.key}
+                href={section.path}
+                label={t(section.labelKey)}
+                icon={section.icon}
+                active={
+                  activeSection ===
+                  `${navigation.organization?.manifest.key}:${section.key}`
+                }
+              />
+            ))}
+          </nav>
         )}
       </NavRail>
 
@@ -384,6 +350,7 @@ export default function AppShell({
                 label: t(crumb.labelKey),
                 href: crumb.href,
               }))}
+              aria-label={t("breadcrumbNav")}
               className="px-4 pt-3 sm:px-6"
             />
           )}
@@ -466,7 +433,7 @@ export default function AppShell({
               >
                 <Avatar className="size-9">
                   <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                    {initial}
+                    {named ? initial : <Icon name="user" className="size-4" />}
                   </AvatarFallback>
                 </Avatar>
               </Link>

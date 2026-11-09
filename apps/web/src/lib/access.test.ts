@@ -96,9 +96,9 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/inventory/catalog/locations", allowed: [true, true, false, false] },
   { path: "/inventory/reports", allowed: [true, true, false, false] },
   { path: "/finance", allowed: [true, true, false, false] },
-  // Route rule is null by decision: the receipts page keeps its own
-  // `receipts.read` gate and copy. Navigation hides the tab instead.
-  { path: "/finance/receipts", allowed: [true, true, true, true] },
+  // Receipts need receipts.read on the route as well as in navigation; the
+  // access page is the shell's, not the receipts page's own copy.
+  { path: "/finance/receipts", allowed: [true, true, false, false] },
   { path: "/people", allowed: [true, true, false, false] },
   { path: "/people/staff", allowed: [true, true, false, false] },
   { path: "/people/payroll", allowed: [true, true, false, false] },
@@ -182,7 +182,7 @@ describe("access manifest prefix matching", () => {
         const rule = routeRuleFor(section.path);
         assert.equal(
           rule.permission,
-          section.pageGated ? null : section.permission,
+          section.permission,
           `${section.path} must carry its section permission`,
         );
       }

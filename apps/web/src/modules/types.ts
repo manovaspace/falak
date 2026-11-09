@@ -16,11 +16,8 @@ export type ModuleSection = {
   labelKey: MessageKey;
   /** Permission to see and open the section; null means every signed-in account. */
   permission: Permission | null;
-  /**
-   * The page renders its own permission copy, so the route stays open and only
-   * the navigation entry is gated (receipts).
-   */
-  pageGated?: boolean;
+  /** Icon the rail shows for the section; sections without one are text only. */
+  icon?: IconName;
 };
 
 export type ModuleManifest = {

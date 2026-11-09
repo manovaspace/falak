@@ -138,7 +138,6 @@ export function LocationList({
                 data-row-id={location.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${localized(location, locale)}, ${formatNumber(count, locale)} ${countLabel("item", count, t)}`}
                 className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenLocation(location.id)}
                 onKeyDown={(event) => {

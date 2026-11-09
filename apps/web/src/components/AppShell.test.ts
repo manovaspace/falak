@@ -197,7 +197,6 @@ describe("AppShell Component Contract", () => {
   it("uses the kit navigation, header and phone bars", () => {
     for (const component of [
       "NavRail",
-      "NavTree",
       "ShellHeader",
       "Breadcrumb",
       "MobileTopBar",
