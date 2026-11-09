@@ -296,18 +296,36 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 type sqlMovementBatchTx struct{ tx *sql.Tx }
 
 func (t sqlMovementBatchTx) lockItems(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	if err := lockItems(ctx, t.tx, ids); err != nil {
+	if len(ids) == 0 {
+		return make(map[uuid.UUID]string), nil
+	}
+	rows, err := t.tx.QueryContext(ctx, `SELECT i.id, i.storage_requirement
+FROM inventory.items i
+JOIN inventory.categories c ON c.id=i.category_id AND c.org_id=$2
+WHERE i.id = ANY($1) AND i.org_id=$2 AND i.is_active AND c.is_active
+ORDER BY i.id
+FOR UPDATE OF i`, ids, orgID(ctx))
+	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = rows.Close() }()
+
 	items := make(map[uuid.UUID]string, len(ids))
-	for _, id := range ids {
-		var requirement string
-		if err := t.tx.QueryRowContext(ctx, `SELECT storage_requirement FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id AND c.org_id=$2 WHERE i.id=$1 AND i.org_id=$2 AND i.is_active AND c.is_active FOR UPDATE OF i`, id, orgID(ctx)).Scan(&requirement); errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrNotFound
-		} else if err != nil {
+	for rows.Next() {
+		var (
+			id          uuid.UUID
+			requirement string
+		)
+		if err := rows.Scan(&id, &requirement); err != nil {
 			return nil, err
 		}
 		items[id] = requirement
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(items) != len(ids) {
+		return nil, ErrNotFound
 	}
 	return items, nil
 }
@@ -337,29 +355,28 @@ func (t sqlMovementBatchTx) location(ctx context.Context, locationID uuid.UUID) 
 }
 
 func lockLocations(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
-	for _, id := range ids {
-		var locked uuid.UUID
-		err := tx.QueryRowContext(ctx, `SELECT id FROM inventory.locations WHERE id=$1 AND org_id=$2 FOR UPDATE`, id, orgID(ctx)).Scan(&locked)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
+	if len(ids) == 0 {
+		return nil
 	}
-	return nil
-}
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM inventory.locations WHERE id = ANY($1) AND org_id=$2 ORDER BY id FOR UPDATE`, ids, orgID(ctx))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
 
-func lockItems(ctx context.Context, tx *sql.Tx, ids []uuid.UUID) error {
-	for _, id := range ids {
+	var count int
+	for rows.Next() {
 		var locked uuid.UUID
-		err := tx.QueryRowContext(ctx, `SELECT id FROM inventory.items WHERE id=$1 AND org_id=$2 FOR UPDATE`, id, orgID(ctx)).Scan(&locked)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
+		if err := rows.Scan(&locked); err != nil {
 			return err
 		}
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if count < len(ids) {
+		return ErrNotFound
 	}
 	return nil
 }

@@ -13,25 +13,94 @@ import (
 
 // ErrorResponse represents a Goldstein-style standardized API error envelope.
 type ErrorResponse struct {
-	StatusCode int    `json:"statusCode"`
-	Error      string `json:"error"`
-	Message    string `json:"message"`
-	RequestID  string `json:"requestId"`
-	Timestamp  string `json:"timestamp"`
+	StatusCode int            `json:"statusCode"`
+	Error      string         `json:"error"`
+	Message    string         `json:"message"`
+	RequestID  string         `json:"requestId"`
+	Timestamp  string         `json:"timestamp"`
+	Module     string         `json:"module,omitempty"`
+	Details    map[string]any `json:"details,omitempty"`
 }
 
 // internalErrorMessage is the only message clients see for an unexpected error.
 // The real cause is logged server-side and never returned.
 const internalErrorMessage = "internal server error"
 
-// ErrorHandler is the global Go Fiber error handler middleware.
-func ErrorHandler(c fiber.Ctx, err error) error {
+// resolveRequestID returns the request ID from locals or request header, or generates a new one.
+// It ensures the correlation ID is stored on c.Locals and the response header X-Request-ID is set.
+func resolveRequestID(c fiber.Ctx) string {
 	reqID, _ := c.Locals("requestId").(string)
 	if reqID == "" {
+		reqID = c.Get("X-Request-ID")
+	}
+	if reqID == "" {
 		reqID = uuid.New().String()
-		c.Set("X-Request-ID", reqID)
+	}
+	c.Locals("requestId", reqID)
+	c.Set("X-Request-ID", reqID)
+	return reqID
+}
+
+// RespondError renders a standardized ErrorResponse envelope.
+func RespondError(c fiber.Ctx, status int, errorCode string, message string, extra ...fiber.Map) error {
+	reqID := resolveRequestID(c)
+
+	resp := ErrorResponse{
+		StatusCode: status,
+		Error:      errorCode,
+		Message:    message,
+		RequestID:  reqID,
+		Timestamp:  time.Now().Format(time.RFC3339),
 	}
 
+	if len(extra) > 0 {
+		var details map[string]any
+		for _, m := range extra {
+			for k, v := range m {
+				if k == "module" {
+					if modStr, ok := v.(string); ok {
+						resp.Module = modStr
+					} else if v != nil {
+						resp.Module = fmt.Sprint(v)
+					}
+					continue
+				}
+				if k == "details" {
+					if dMap, ok := v.(map[string]any); ok {
+						for dk, dv := range dMap {
+							if details == nil {
+								details = make(map[string]any)
+							}
+							details[dk] = dv
+						}
+						continue
+					}
+					if fMap, ok := v.(fiber.Map); ok {
+						for dk, dv := range fMap {
+							if details == nil {
+								details = make(map[string]any)
+							}
+							details[dk] = dv
+						}
+						continue
+					}
+				}
+				if details == nil {
+					details = make(map[string]any)
+				}
+				details[k] = v
+			}
+		}
+		if len(details) > 0 {
+			resp.Details = details
+		}
+	}
+
+	return c.Status(status).JSON(resp)
+}
+
+// ErrorHandler is the global Go Fiber error handler middleware.
+func ErrorHandler(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	message := internalErrorMessage
 	var fiberErr *fiber.Error
@@ -45,6 +114,7 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 			message = "Cannot " + c.Method() + " " + html.EscapeString(string(c.RequestCtx().URI().PathOriginal()))
 		}
 	} else {
+		reqID := resolveRequestID(c)
 		orbit.Logger().ErrorContext(c.Context(), "unhandled request error",
 			"correlation_id", reqID,
 			"error.type", fmt.Sprintf("%T", err),
@@ -54,11 +124,5 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		)
 	}
 
-	return c.Status(code).JSON(ErrorResponse{
-		StatusCode: code,
-		Error:      "API_ERROR",
-		Message:    message,
-		RequestID:  reqID,
-		Timestamp:  time.Now().Format(time.RFC3339),
-	})
+	return RespondError(c, code, "API_ERROR", message)
 }
