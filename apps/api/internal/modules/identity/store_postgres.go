@@ -147,10 +147,23 @@ const assignmentSource = ` FROM identity.access_subjects u WHERE u.org_id=$1 AND
 		AND ($4::text = '' OR ($4='pending' AND NOT EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=ANY($5::text[])))
 		OR ($4='assigned' AND EXISTS (SELECT 1 FROM identity.role_assignments f WHERE f.org_id=$1 AND f.subject=u.subject_id AND f.role_key=ANY($5::text[]))))`
 
+// ListAssignments reads one page of accounts inside an organization-bound read
+// transaction, so the forced row-level security policy applies to the runtime role.
 func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query AssignmentQuery) ([]RoleAssignment, int, error) {
+	var items []RoleAssignment
+	var total int
+	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		var err error
+		items, total, err = listAssignmentsTx(ctx, tx, query)
+		return err
+	})
+	return items, total, err
+}
+
+func listAssignmentsTx(ctx context.Context, tx *sql.Tx, query AssignmentQuery) ([]RoleAssignment, int, error) {
 	args := []any{orgID(ctx), query.Pattern, query.Role, query.AccessState, systemRoleKeys()}
 	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+assignmentSource, args...).Scan(&total); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*)`+assignmentSource, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	// Page accounts first, then join every system role assigned to those accounts.
@@ -163,7 +176,7 @@ func (s *PostgresAccessStore) ListAssignments(ctx context.Context, query Assignm
 		LEFT JOIN (SELECT DISTINCT subject, role_key FROM identity.role_assignments WHERE org_id=$1 AND role_key=ANY($5::text[])) r ON r.subject=u.subject_id
 		ORDER BY u.pending DESC,u.last_seen_at DESC,u.subject_id,r.role_key`
 	args = append(args, query.PageSize, query.Offset)
-	rows, err := s.db.QueryContext(ctx, listQuery, args...)
+	rows, err := tx.QueryContext(ctx, listQuery, args...)
 	if err != nil {
 		return nil, 0, err
 	}
