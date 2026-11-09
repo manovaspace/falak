@@ -22,7 +22,7 @@ describe("LoginPage modern component architecture", () => {
   it("wraps login panel with @manovaspace/ui Card components", () => {
     assert.ok(fileContent.includes("<Card"), "Must use Card");
     assert.ok(fileContent.includes("<CardHeader"), "Must use CardHeader");
-    assert.ok(fileContent.includes("<CardTitle"), "Must use CardTitle");
+    assert.ok(fileContent.includes("<h1"), "The welcome heading must be an h1");
     assert.ok(
       fileContent.includes("<CardDescription"),
       "Must use CardDescription",

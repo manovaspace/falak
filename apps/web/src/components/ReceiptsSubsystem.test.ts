@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NAV_ITEMS, navItemsFor } from "../lib/access";
+import { navigationFor } from "../lib/access";
 import { operationsForRole } from "../lib/operations";
 import { RECEIPT_CATEGORIES } from "../lib/store";
 
@@ -58,20 +58,18 @@ describe("Receipts Subsystem", () => {
     assert.equal(staffOps.includes("adjust"), false);
   });
 
-  it("configures navbar with receipts as 4th item for admin and hides for staff", () => {
-    assert.equal(NAV_ITEMS[3]?.key, "receipts");
-    assert.equal(NAV_ITEMS[3]?.icon, "receipt");
+  it("shows the finance module with receipts to admin and hides it from staff", () => {
+    const enabled = new Set(["inventory", "finance"]);
+    const financeFor = (permissions: ReadonlySet<string>) =>
+      navigationFor(permissions, enabled).modules.find(
+        (group) => group.manifest.key === "finance",
+      );
 
-    const adminNav = navItemsFor(adminPermissions);
+    const adminFinance = financeFor(new Set(adminPermissions));
     assert.equal(
-      adminNav.some((item) => item.key === "receipts"),
+      adminFinance?.sections.some((section) => section.key === "receipts"),
       true,
     );
-
-    const staffNav = navItemsFor(staffPermissions);
-    assert.equal(
-      staffNav.some((item) => item.key === "receipts"),
-      false,
-    );
+    assert.equal(financeFor(new Set(staffPermissions)), undefined);
   });
 });

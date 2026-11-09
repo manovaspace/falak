@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MODULE_REGISTRY } from "../modules/registry";
 import {
   canAccess,
   canUseModule,
-  NAV_ITEMS,
-  navItemsFor,
+  moduleEnabled,
+  navigationFor,
   ROUTE_RULES,
   routeModuleFor,
   routeRuleFor,
@@ -75,6 +76,8 @@ const ROLES: readonly SessionRole[] = [
 
 const permissionsFor = (role: SessionRole) => new Set(ROLE_PERMISSIONS[role]);
 
+const ALL_MODULES = new Set(["inventory", "finance", "people"]);
+
 type RouteExpectation = {
   path: string;
   // Listed in the same order as ROLES.
@@ -83,23 +86,28 @@ type RouteExpectation = {
 
 const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/", allowed: [true, true, true, true] },
-  { path: "/inventory", allowed: [true, true, true, false] },
-  { path: "/catalog", allowed: [true, true, false, false] },
-  { path: "/team", allowed: [true, true, false, false] },
+  { path: "/me", allowed: [true, true, true, true] },
+  { path: "/inventory", allowed: [true, true, true, true] },
+  { path: "/inventory/items", allowed: [true, true, true, false] },
+  { path: "/inventory/locations", allowed: [true, true, true, false] },
+  { path: "/inventory/history", allowed: [true, true, true, true] },
+  { path: "/inventory/history/items", allowed: [true, true, true, true] },
+  { path: "/inventory/catalog/items", allowed: [true, true, false, false] },
+  { path: "/inventory/catalog/locations", allowed: [true, true, false, false] },
+  { path: "/inventory/reports", allowed: [true, true, false, false] },
+  { path: "/finance", allowed: [true, true, false, false] },
+  // Receipts need receipts.read on the route as well as in navigation; the
+  // access page is the shell's, not the receipts page's own copy.
+  { path: "/finance/receipts", allowed: [true, true, false, false] },
   { path: "/people", allowed: [true, true, false, false] },
-  { path: "/reports", allowed: [true, true, false, false] },
-  { path: "/settings", allowed: [true, true, true, true] },
-  { path: "/settings/roles", allowed: [true, true, false, false] },
-  { path: "/settings/users", allowed: [true, true, false, false] },
-  { path: "/settings/activity", allowed: [true, true, false, false] },
-  {
-    path: "/settings/brand",
-    allowed: [true, true, false, false],
-  },
-  { path: "/activity", allowed: [true, true, true, true] },
-  // Route rule is null by decision: the receipts page keeps its own
-  // `receipts.read` gate and copy. Navigation hides the tab instead.
-  { path: "/receipts", allowed: [true, true, true, true] },
+  { path: "/people/staff", allowed: [true, true, false, false] },
+  { path: "/people/payroll", allowed: [true, true, false, false] },
+  { path: "/people/kpi", allowed: [true, true, false, false] },
+  { path: "/org/members", allowed: [true, true, false, false] },
+  { path: "/org/roles", allowed: [true, true, false, false] },
+  { path: "/org/audit", allowed: [true, true, false, false] },
+  { path: "/org/brand", allowed: [true, true, false, false] },
+  { path: "/org/plan", allowed: [true, true, true, true] },
   { path: "/not-a-route", allowed: [true, true, true, true] },
 ];
 
@@ -119,24 +127,32 @@ describe("access manifest route matrix", () => {
 
 describe("access manifest prefix matching", () => {
   it("uses the longest segment-aware prefix", () => {
-    assert.equal(routeRuleFor("/catalog/items").path, "/catalog");
-    assert.equal(routeRuleFor("/people/config").path, "/people");
-    assert.equal(routeRuleFor("/activity/items").path, "/activity");
+    assert.equal(
+      routeRuleFor("/inventory/catalog/items").path,
+      "/inventory/catalog",
+    );
+    assert.equal(
+      routeRuleFor("/inventory/history/abc").path,
+      "/inventory/history",
+    );
     assert.equal(routeRuleFor("/inventory/").path, "/inventory");
-    assert.equal(routeRuleFor("/settings").path, "/settings");
-    assert.equal(routeRuleFor("/settings/roles").path, "/settings/roles");
-    assert.equal(routeRuleFor("/settings/users").path, "/settings/users");
-    assert.equal(routeRuleFor("/settings/activity").path, "/settings/activity");
+    assert.equal(routeRuleFor("/people/staff/abc").path, "/people/staff");
+    assert.equal(routeRuleFor("/org/members/").path, "/org/members");
+    assert.equal(routeRuleFor("/org/audit").path, "/org/audit");
   });
 
   it("never matches a prefix inside another segment", () => {
     assert.equal(routeRuleFor("/teams").permission, null);
     assert.equal(routeRuleFor("/inventoryx").permission, null);
+    assert.equal(routeRuleFor("/orgs").path, "");
   });
 
   it("normalizes query strings and trailing slashes", () => {
-    assert.equal(canAccess("/inventory?filter=low", new Set<string>()), false);
-    assert.equal(canAccess("/inventory/", new Set<string>()), false);
+    assert.equal(
+      canAccess("/inventory/items?filter=low", new Set<string>()),
+      false,
+    );
+    assert.equal(canAccess("/inventory/items/", new Set<string>()), false);
   });
 
   it("applies the same decision to nested routes", () => {
@@ -144,10 +160,13 @@ describe("access manifest prefix matching", () => {
     const supervisor = permissionsFor("supervisor");
     assert.equal(canAccess("/inventory/locations", staff), false);
     assert.equal(canAccess("/inventory/locations", supervisor), true);
-    assert.equal(canAccess("/catalog/items", supervisor), false);
-    assert.equal(canAccess("/catalog/items", permissionsFor("admin")), true);
-    assert.equal(canAccess("/people/config", staff), false);
-    assert.equal(canAccess("/activity/items", staff), true);
+    assert.equal(canAccess("/inventory/catalog/items", supervisor), false);
+    assert.equal(
+      canAccess("/inventory/catalog/items", permissionsFor("admin")),
+      true,
+    );
+    assert.equal(canAccess("/people/staff/abc", staff), false);
+    assert.equal(canAccess("/inventory/history/items", staff), true);
   });
 
   it("keeps the root and unknown paths open for every role", () => {
@@ -157,142 +176,106 @@ describe("access manifest prefix matching", () => {
     }
   });
 
-  it("declares a rule for every protected destination", () => {
-    const paths = ROUTE_RULES.map((rule) => rule.path);
-    assert.deepEqual(paths, [
-      "/inventory",
-      "/catalog",
-      "/team",
-      "/people",
-      "/reports",
-      "/settings/brand",
-      "/settings",
-      "/settings/roles",
-      "/settings/users",
-      "/settings/activity",
-      "/",
-      "/activity",
-      "/receipts",
-    ]);
+  it("derives a rule for every section of every manifest", () => {
+    for (const manifest of MODULE_REGISTRY) {
+      for (const section of manifest.sections) {
+        const rule = routeRuleFor(section.path);
+        assert.equal(
+          rule.permission,
+          section.permission,
+          `${section.path} must carry its section permission`,
+        );
+      }
+    }
+    assert.ok(ROUTE_RULES.some((rule) => rule.path === "/me"));
   });
 });
 
 describe("access manifest navigation", () => {
-  it("orders the rail and mobile destinations", () => {
+  it("lists product modules in catalog order and the organization area last", () => {
+    const nav = navigationFor(permissionsFor("admin"), ALL_MODULES);
     assert.deepEqual(
-      NAV_ITEMS.map((item) => item.key),
-      [
-        "home",
-        "balance",
-        "operations",
-        "receipts",
-        "history",
-        "reports",
-        "catalog",
-        "team",
-        "people",
-        "settings",
-        "brand",
-      ],
+      nav.modules.map((group) => group.manifest.key),
+      ["inventory", "finance", "people"],
+    );
+    assert.deepEqual(
+      nav.organization?.sections.map((section) => section.key),
+      ["members", "roles", "audit", "brand", "plan"],
     );
   });
 
-  it("uses the session permissions for every entry", () => {
-    assert.equal(
-      navItemsFor(new Set()).some((item) => item.key === "home"),
-      true,
-    );
-    assert.equal(
-      navItemsFor(new Set()).some((item) => item.key === "balance"),
-      false,
-    );
-    assert.equal(
-      navItemsFor(new Set(["inventory.balance.read"])).some(
-        (item) => item.key === "balance",
-      ),
-      true,
-    );
-    assert.equal(
-      navItemsFor(new Set(["inventory.catalog.read"])).some(
-        (item) => item.key === "catalog",
-      ),
-      false,
-    );
+  it("returns the expected sections for staff, supervisor and admin", () => {
+    const sectionKeys = (role: SessionRole) => {
+      const nav = navigationFor(permissionsFor(role), ALL_MODULES);
+      return {
+        modules: nav.modules.map((group) => [
+          group.manifest.key,
+          group.sections.map((section) => section.key),
+        ]),
+        organization:
+          nav.organization?.sections.map((section) => section.key) ?? [],
+      };
+    };
+
+    assert.deepEqual(sectionKeys("staff"), {
+      modules: [["inventory", ["overview", "history"]]],
+      organization: ["plan"],
+    });
+    assert.deepEqual(sectionKeys("supervisor"), {
+      modules: [["inventory", ["overview", "items", "locations", "history"]]],
+      organization: ["plan"],
+    });
+    assert.deepEqual(sectionKeys("admin"), {
+      modules: [
+        [
+          "inventory",
+          ["overview", "items", "locations", "history", "catalog", "reports"],
+        ],
+        ["finance", ["overview", "receipts"]],
+        ["people", ["overview", "staff", "payroll", "kpi"]],
+      ],
+      organization: ["members", "roles", "audit", "brand", "plan"],
+    });
   });
 
   it("hides receipts from roles the receipts page denies", () => {
     for (const role of ["supervisor", "staff"] as const) {
-      assert.equal(
-        navItemsFor(permissionsFor(role)).some(
-          (item) => item.key === "receipts",
-        ),
-        false,
-        `${role} must not see the receipts tab`,
-      );
+      const finance = navigationFor(
+        permissionsFor(role),
+        ALL_MODULES,
+      ).modules.find((group) => group.manifest.key === "finance");
+      assert.equal(finance, undefined, `${role} must not see finance`);
     }
     for (const role of ["developer", "admin"] as const) {
+      const finance = navigationFor(
+        permissionsFor(role),
+        ALL_MODULES,
+      ).modules.find((group) => group.manifest.key === "finance");
       assert.equal(
-        navItemsFor(permissionsFor(role)).some(
-          (item) => item.key === "receipts",
-        ),
+        finance?.sections.some((section) => section.key === "receipts"),
         true,
-        `${role} must see the receipts tab`,
+        `${role} must see the receipts section`,
       );
     }
   });
 
-  it("returns the expected item set for staff, supervisor and admin", () => {
-    assert.deepEqual(
-      navItemsFor(permissionsFor("staff")).map((item) => item.key),
-      ["home", "operations", "history", "settings"],
-    );
-    assert.deepEqual(
-      navItemsFor(permissionsFor("supervisor")).map((item) => item.key),
-      ["home", "balance", "operations", "history", "settings"],
-    );
-    assert.deepEqual(
-      navItemsFor(permissionsFor("admin")).map((item) => item.key),
-      [
-        "home",
-        "balance",
-        "operations",
-        "receipts",
-        "history",
-        "reports",
-        "catalog",
-        "team",
-        "people",
-        "settings",
-        "brand",
-      ],
-    );
-  });
-
-  it("gates the brand screen and its nav entry on settings.branding.manage", () => {
+  it("gates the brand page and its navigation entry on settings.branding.manage", () => {
     for (const role of ["staff", "supervisor"] as const) {
-      assert.equal(canAccess("/settings/brand", permissionsFor(role)), false);
-      assert.equal(
-        navItemsFor(permissionsFor(role)).some((item) => item.key === "brand"),
-        false,
-      );
+      assert.equal(canAccess("/org/brand", permissionsFor(role)), false);
+      const keys =
+        navigationFor(permissionsFor(role)).organization?.sections.map(
+          (section) => section.key,
+        ) ?? [];
+      assert.equal(keys.includes("brand"), false);
     }
     for (const role of ["developer", "admin"] as const) {
-      assert.equal(canAccess("/settings/brand", permissionsFor(role)), true);
-      assert.equal(
-        navItemsFor(permissionsFor(role)).some((item) => item.key === "brand"),
-        true,
-      );
+      assert.equal(canAccess("/org/brand", permissionsFor(role)), true);
+      const keys =
+        navigationFor(permissionsFor(role)).organization?.sections.map(
+          (section) => section.key,
+        ) ?? [];
+      assert.equal(keys.includes("brand"), true);
     }
-  });
-
-  it("keeps management entries out of the mobile bar", () => {
-    const mobile = navItemsFor(permissionsFor("admin")).filter(
-      (item) => item.section !== "management",
-    );
-    assert.deepEqual(
-      mobile.map((item) => item.key),
-      ["home", "balance", "operations", "receipts", "history"],
-    );
   });
 });
 
@@ -301,26 +284,33 @@ describe("module-gated navigation", () => {
   const inventoryOnly = new Set(["inventory"]);
   const admin = permissionsFor("admin");
 
-  it("hides inventory entries when the inventory module is off", () => {
-    const keys = navItemsFor(admin, financeOnly).map((item) => item.key);
-    assert.equal(keys.includes("balance"), false);
-    assert.equal(keys.includes("catalog"), false);
-    assert.equal(keys.includes("history"), false);
-    assert.equal(keys.includes("operations"), true);
-    assert.equal(keys.includes("receipts"), true);
+  it("hides inventory when the inventory module is off", () => {
+    const keys = navigationFor(admin, financeOnly).modules.map(
+      (group) => group.manifest.key,
+    );
+    assert.deepEqual(keys, ["finance"]);
   });
 
-  it("hides finance entries when the finance module is off", () => {
-    const keys = navItemsFor(admin, inventoryOnly).map((item) => item.key);
-    assert.equal(keys.includes("receipts"), false);
-    assert.equal(keys.includes("balance"), true);
-    assert.equal(keys.includes("catalog"), true);
-    assert.equal(keys.includes("history"), true);
+  it("hides finance when the finance module is off", () => {
+    const keys = navigationFor(admin, inventoryOnly).modules.map(
+      (group) => group.manifest.key,
+    );
+    assert.deepEqual(keys, ["inventory"]);
   });
 
-  it("keeps module-free destinations in every organization", () => {
-    const keys = navItemsFor(admin, new Set()).map((item) => item.key);
-    assert.deepEqual(keys, ["home", "reports", "team", "settings", "brand"]);
+  it("keeps the organization area in every organization", () => {
+    const nav = navigationFor(admin, new Set());
+    assert.deepEqual(nav.modules, []);
+    assert.deepEqual(
+      nav.organization?.sections.map((section) => section.key),
+      ["members", "roles", "audit", "brand", "plan"],
+    );
+  });
+
+  it("treats the organization area as always enabled", () => {
+    const org = MODULE_REGISTRY.find((manifest) => manifest.key === "org");
+    assert.ok(org);
+    assert.equal(moduleEnabled(org, new Set()), true);
   });
 });
 
@@ -328,39 +318,40 @@ describe("module-gated routes", () => {
   it("maps each product route to its module", () => {
     assert.equal(routeModuleFor("/inventory"), "inventory");
     assert.equal(routeModuleFor("/inventory/locations"), "inventory");
-    assert.equal(routeModuleFor("/catalog/items"), "inventory");
-    assert.equal(routeModuleFor("/activity/items"), "inventory");
-    assert.equal(routeModuleFor("/receipts"), "finance");
-    assert.equal(routeModuleFor("/receipts/abc"), "finance");
+    assert.equal(routeModuleFor("/inventory/catalog/items"), "inventory");
+    assert.equal(routeModuleFor("/inventory/history/items"), "inventory");
+    assert.equal(routeModuleFor("/finance/receipts"), "finance");
     assert.equal(routeModuleFor("/people"), "people");
-    assert.equal(routeModuleFor("/people/config"), "people");
+    assert.equal(routeModuleFor("/people/staff/abc"), "people");
   });
 
   it("leaves shared routes open to every module set", () => {
-    for (const path of ["/", "/settings", "/team", "/reports"]) {
+    for (const path of ["/", "/me", "/org/members", "/org/plan"]) {
       assert.equal(routeModuleFor(path), null);
       assert.equal(canUseModule(path, new Set()), true, path);
     }
   });
 
   it("hides People unless the organization subscribed to it", () => {
-    const admin = permissionsFor("admin");
     assert.equal(
       canUseModule("/people", new Set(["inventory", "finance"])),
       false,
     );
     assert.equal(canUseModule("/people", new Set(["people"])), true);
-    const withoutPeople = navItemsFor(admin, new Set(["inventory", "finance"]));
+    const withoutPeople = navigationFor(
+      permissionsFor("admin"),
+      new Set(["inventory", "finance"]),
+    );
     assert.equal(
-      withoutPeople.some((item) => item.key === "people"),
+      withoutPeople.modules.some((group) => group.manifest.key === "people"),
       false,
     );
-    const withPeople = navItemsFor(
-      admin,
+    const withPeople = navigationFor(
+      permissionsFor("admin"),
       new Set(["inventory", "finance", "people"]),
     );
     assert.equal(
-      withPeople.some((item) => item.key === "people"),
+      withPeople.modules.some((group) => group.manifest.key === "people"),
       true,
     );
   });
@@ -371,9 +362,15 @@ describe("module-gated routes", () => {
   });
 
   it("refuses a route when its module is disabled", () => {
-    assert.equal(canUseModule("/inventory", new Set(["finance"])), false);
-    assert.equal(canUseModule("/receipts", new Set(["inventory"])), false);
-    assert.equal(canUseModule("/receipts", new Set(["finance"])), true);
-    assert.equal(canUseModule("/inventory", new Set(["inventory"])), true);
+    assert.equal(canUseModule("/inventory/items", new Set(["finance"])), false);
+    assert.equal(
+      canUseModule("/finance/receipts", new Set(["inventory"])),
+      false,
+    );
+    assert.equal(canUseModule("/finance/receipts", new Set(["finance"])), true);
+    assert.equal(
+      canUseModule("/inventory/items", new Set(["inventory"])),
+      true,
+    );
   });
 });

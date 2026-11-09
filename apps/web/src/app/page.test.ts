@@ -41,22 +41,22 @@ describe("Falak App Integration: AppVersionToast & onLogout", () => {
       "layout.tsx must conditionally mount AdjustWizard and MovementWizard",
     );
     assert.ok(
-      fileContent.includes("onAction={handleAction}"),
-      "layout.tsx must pass working handleAction callback to AppShell",
+      fileContent.includes("openAction: handleAction"),
+      "layout.tsx must expose handleAction as the openAction of OperationsContext",
     );
   });
 
   it("HomePage routes action card clicks via useOperations context", () => {
-    const pageFilePath = path.resolve(__dirname, "./(ops)/page.tsx");
+    const pageFilePath = path.resolve(__dirname, "./(ops)/inventory/page.tsx");
     const pageContent = fs.readFileSync(pageFilePath, "utf-8");
 
     assert.ok(
       pageContent.includes("useOperations"),
-      "page.tsx must import and consume useOperations",
+      "inventory/page.tsx must import and consume useOperations",
     );
     assert.ok(
       pageContent.includes("onAction={openAction}"),
-      "page.tsx must wire HomePage onAction to openAction",
+      "inventory/page.tsx must wire HomePage onAction to openAction",
     );
   });
 });

@@ -392,10 +392,11 @@ html[dir="rtl"] .management-row--action > svg {
   height: 1.55rem;
 }
 
+/* Brand fills take the kit primary foreground on every line of the card. */
 .action-card--brand,
 .action-card--green {
-  color: var(--brand);
-  background-color: var(--brand-soft);
+  color: var(--primary-foreground);
+  background-color: var(--primary);
 }
 
 .action-card--blue {
@@ -460,6 +461,15 @@ html[dir="rtl"] .management-row--action > svg {
   inset-inline-end: 1.2rem;
   width: 1.1rem;
   color: var(--faint);
+}
+
+/* Brand fills take the kit primary foreground on every line of the card. */
+.action-card--brand .action-card__copy,
+.action-card--brand .action-card__copy small,
+.action-card--brand .action-card__count-value,
+.action-card--brand .action-card__count-label,
+.action-card--brand .action-card__arrow {
+  color: var(--primary-foreground);
 }
 
 .section-block {
@@ -688,87 +698,6 @@ html[dir="rtl"] .management-row--action > svg {
   text-align: end;
 }
 
-.main-nav {
-  position: fixed;
-  z-index: 30;
-  bottom: max(1.1rem, calc(0.5rem + env(safe-area-inset-bottom)));
-  left: 50%;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  width: min(calc(100% - 2rem), 27.5rem);
-  padding: 0.35rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 1.35rem;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  box-shadow: 0 14px 40px -10px rgb(0 0 0 / 12%);
-  backdrop-filter: blur(18px);
-  transform: translateX(-50%);
-}
-
-.main-nav__item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 2.75rem;
-  height: 3.25rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  padding: 0.3rem 0.2rem;
-  border-radius: 1rem;
-  color: var(--muted-foreground);
-  background: transparent;
-  font-size: 0.68rem;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    color 160ms ease,
-    background-color 160ms ease;
-}
-
-.main-nav__item:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.main-nav__item svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-}
-
-.main-nav__item span {
-  display: block;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-}
-
-.main-nav__item.is-active {
-  color: var(--brand-dark);
-  background: var(--brand-soft);
-}
-
-/* ShellHeader renders its own menu trigger as a 36px icon and hides it from
-   `md` up. The rail only starts at `lg`, so keep that trigger through tablet
-   widths and give it the 44px touch target the product requires. */
-.app-shell-header [data-slot="button"][aria-controls="app-menu"] {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-}
-
-@media (min-width: 48rem) and (max-width: 63.999rem) {
-  .app-shell-header [data-slot="button"][aria-controls="app-menu"] {
-    display: inline-flex;
-  }
-}
-
 /* Touch targets. Below the rail breakpoint (lg = 64rem) every action reaches
    44x44; from lg up the desktop density stays exactly as designed. */
 @media (max-width: 63.999rem) {
@@ -922,178 +851,6 @@ html[dir="rtl"] .management-row--action > svg {
   margin-top: 0.15rem;
   color: var(--muted-foreground);
   font-size: 0.76rem;
-}
-
-.menu-identity {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-  text-align: start;
-  transition: border-color 160ms ease;
-}
-
-.menu-identity:hover {
-  border-color: var(--line-strong);
-}
-
-.menu-identity__avatar {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand-dark);
-  font-size: 1.05rem;
-  font-weight: 800;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 25%, transparent);
-}
-
-.menu-identity__copy {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.menu-identity__copy strong {
-  overflow: hidden;
-  font-size: 0.98rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-identity__copy small {
-  margin-top: 0.1rem;
-  color: var(--muted-foreground);
-  font-size: 0.78rem;
-}
-
-.menu-list {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.75rem;
-}
-
-.menu-row {
-  display: flex;
-  width: 100%;
-  min-height: 3rem;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: var(--radius-sm);
-  text-align: start;
-  transition: background-color 160ms ease;
-}
-
-.menu-row:hover,
-.menu-row:focus-visible {
-  background: var(--surface-soft);
-}
-
-.menu-row__icon {
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 0.65rem;
-  background: var(--brand-soft);
-  color: var(--brand-dark);
-}
-
-.menu-row__label {
-  flex: 1;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.menu-row__chevron {
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 auto;
-  color: var(--muted-foreground);
-}
-
-[dir="rtl"] .menu-row__chevron {
-  transform: scaleX(-1);
-}
-
-.menu-row__chevron--group {
-  transform: rotate(90deg);
-  transition: transform 200ms ease;
-}
-
-.menu-row[aria-expanded="true"] .menu-row__chevron--group {
-  transform: rotate(-90deg);
-}
-
-.menu-sublist-wrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 220ms ease;
-}
-
-.menu-sublist-wrap[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-
-.menu-sublist {
-  display: grid;
-  gap: 0.1rem;
-  min-height: 0;
-  overflow: hidden;
-  margin-inline-start: 1.9rem;
-  padding-inline-start: 0.75rem;
-  border-inline-start: 1px solid var(--line);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .menu-sublist-wrap,
-  .menu-row__chevron--group {
-    transition: none;
-  }
-}
-
-.menu-subrow {
-  position: relative;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: var(--radius-sm);
-  text-align: start;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--muted-foreground);
-}
-
-.menu-subrow:hover,
-.menu-subrow:focus-visible,
-.menu-subrow[aria-current="page"] {
-  background: var(--surface-soft);
-  color: var(--ink);
-}
-
-.menu-subrow[aria-current="page"] {
-  font-weight: 700;
-  background: transparent;
-}
-
-/* Marks the current section on the group's guide line. */
-.menu-subrow[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  inset-block: 0.5rem;
-  inset-inline-start: calc(-0.75rem - 1px);
-  width: 2px;
-  border-radius: 2px;
-  background: var(--brand-dark);
 }
 
 .sheet-separator {
@@ -2697,38 +2454,6 @@ body.dialog-open {
 
   .section-block {
     margin-top: 2.2rem;
-  }
-
-  .main-nav {
-    right: 0.75rem;
-    bottom: max(0.7rem, calc(0.35rem + env(safe-area-inset-bottom)));
-    left: 0.75rem;
-    width: auto;
-    transform: none;
-    padding: 0.25rem 0.2rem;
-    gap: 0.15rem;
-  }
-
-  .main-nav__item {
-    height: 3.25rem;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.25rem 0.2rem;
-    font-size: 0.62rem;
-  }
-
-  .main-nav__item svg {
-    width: 1.15rem;
-    height: 1.15rem;
-  }
-
-  .main-nav__item span {
-    display: block;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
   }
 
   .location-grid {

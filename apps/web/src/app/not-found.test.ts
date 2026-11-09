@@ -65,8 +65,8 @@ describe("Branded 404 page", () => {
     );
     assert.match(
       fileContent,
-      /<Link href="\/activity">\s*رفتن به تاریخچه\s*<\/Link>/,
-      'not-found.tsx must link "رفتن به تاریخچه" to "/activity"',
+      /<Link href="\/inventory\/history">\s*رفتن به تاریخچه\s*<\/Link>/,
+      'not-found.tsx must link "رفتن به تاریخچه" to "/inventory/history"',
     );
   });
 

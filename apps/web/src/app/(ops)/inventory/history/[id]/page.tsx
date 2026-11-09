@@ -1,0 +1,79 @@
+"use client";
+
+import { Button } from "@manovaspace/ui";
+import { useRouter } from "next/navigation";
+import { use } from "react";
+import { InlineLoadError } from "../../../../../components/InlineLoadError";
+import { TransactionPage } from "../../../../../components/TransactionPage";
+import { useCurrentUser } from "../../../../../lib/auth";
+import { useLedgerPage } from "../../../../../lib/data/ledger";
+import { useI18n } from "../../../../../lib/i18n";
+import { useStore } from "../../../../../lib/store";
+
+// A transaction is one batch of rows; the API returns at most 100 per page.
+const TRANSACTION_ROWS_LIMIT = 100;
+
+export default function TransactionRoute({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+  const { store } = useStore();
+  const activeUser = useCurrentUser();
+  const { t } = useI18n();
+  const ledger = useLedgerPage(
+    { transaction_id: id },
+    TRANSACTION_ROWS_LIMIT,
+    Boolean(activeUser),
+  );
+  if (!activeUser || ledger.isLoading) return null;
+
+  if (ledger.isError) {
+    return (
+      <div className="page space-y-3">
+        <InlineLoadError
+          message={t("historyLoadFailed")}
+          onRetry={ledger.retry}
+        />
+        <Button
+          variant="secondary"
+          onClick={() => router.replace("/inventory/history")}
+        >
+          {t("back")}
+        </Button>
+      </div>
+    );
+  }
+
+  const transaction = ledger.transactions.find((entry) => entry.id === id);
+  // Staff only see their own movements in History; the API enforces this too.
+  const visible =
+    transaction &&
+    (activeUser.role !== "staff" || transaction.userId === activeUser.id);
+
+  if (!visible) {
+    return (
+      <div className="page space-y-3">
+        <p role="alert" className="font-medium text-destructive">
+          {t("transactionNotFound")}
+        </p>
+        <Button
+          variant="secondary"
+          onClick={() => router.replace("/inventory/history")}
+        >
+          {t("back")}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <TransactionPage
+      store={store}
+      transaction={transaction}
+      onBack={() => router.back()}
+    />
+  );
+}

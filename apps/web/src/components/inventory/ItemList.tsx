@@ -168,7 +168,6 @@ export function ItemList({
                 data-row-id={item.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${localized(item, locale)}, ${formatNumber(itemBalance(stock, item.id), locale)} ${t(item.unit)}`}
                 className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenItem(item.id)}
                 onKeyDown={(event) => {

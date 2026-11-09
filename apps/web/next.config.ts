@@ -32,6 +32,81 @@ const nextConfig: NextConfig = {
       ? "standalone"
       : undefined,
   outputFileTracingRoot: monorepoRoot,
+  // Pages moved into the module structure. Temporary (307) redirects keep old
+  // bookmarks working while the new routes settle. Specific sources come first,
+  // and the `:id` patterns exclude the names that now have pages of their own.
+  async redirects() {
+    return [
+      {
+        source: "/activity",
+        destination: "/inventory/history",
+        permanent: false,
+      },
+      {
+        source: "/activity/items",
+        destination: "/inventory/history/items",
+        permanent: false,
+      },
+      {
+        source: "/activity/:id((?!items$)[^/]+)",
+        destination: "/inventory/history/:id",
+        permanent: false,
+      },
+      {
+        source: "/catalog",
+        destination: "/inventory/catalog/items",
+        permanent: false,
+      },
+      {
+        source: "/catalog/:kind",
+        destination: "/inventory/catalog/:kind",
+        permanent: false,
+      },
+      {
+        source: "/receipts",
+        destination: "/finance/receipts",
+        permanent: false,
+      },
+      {
+        source: "/reports",
+        destination: "/inventory/reports",
+        permanent: false,
+      },
+      { source: "/team", destination: "/org/members", permanent: false },
+      { source: "/settings", destination: "/me", permanent: false },
+      {
+        source: "/settings/users",
+        destination: "/org/members",
+        permanent: false,
+      },
+      {
+        source: "/settings/roles",
+        destination: "/org/roles",
+        permanent: false,
+      },
+      {
+        source: "/settings/activity",
+        destination: "/org/audit",
+        permanent: false,
+      },
+      {
+        source: "/settings/brand",
+        destination: "/org/brand",
+        permanent: false,
+      },
+      { source: "/profile", destination: "/me", permanent: false },
+      {
+        source: "/people/config",
+        destination: "/people/kpi",
+        permanent: false,
+      },
+      {
+        source: "/people/:id((?!staff$|payroll$|kpi$|config$)[^/]+)",
+        destination: "/people/staff/:id",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     const apiOrigin = (
       process.env.API_INTERNAL_URL || "http://localhost:10101"

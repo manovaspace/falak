@@ -15,6 +15,7 @@ import {
 } from "./auth-client";
 import { allModulesSet, type ModuleName } from "./modules";
 import { useOrgDirectory } from "./org-directory";
+import type { SessionPlan } from "./plan";
 import { sessionUser } from "./session-user";
 import type { User } from "./store";
 
@@ -44,6 +45,12 @@ export function usePermissions(): ReadonlySet<string> {
 export function useSessionBranding() {
   const { session } = useAuthState();
   return session?.branding ?? null;
+}
+
+/** The organization's subscribed plan; null when none or not signed in. */
+export function useSessionPlan(): SessionPlan | null {
+  const { session } = useAuthState();
+  return session?.plan ?? null;
 }
 
 /**

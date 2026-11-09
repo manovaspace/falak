@@ -45,7 +45,7 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the People link, filter trigger, toggle, add action and fields", () => {
-    const source = read("app/(ops)/people/page.tsx");
+    const source = read("app/(ops)/people/staff/page.tsx");
     // EntityFilterBar renders the «فیلترها» sheet trigger itself, so the
     // shared button-group rule on its container is the only hook available.
     assert.ok(
