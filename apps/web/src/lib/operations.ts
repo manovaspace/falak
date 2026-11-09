@@ -49,7 +49,7 @@ export function operationsForRole(
 export const OPERATION_PARAM = "action";
 
 export function transactionHref(id: string): string {
-  return `/activity/${encodeURIComponent(id)}`;
+  return `/inventory/history/${encodeURIComponent(id)}`;
 }
 
 // Staff never get the adjust or receipt wizards, even when the URL asks for one.

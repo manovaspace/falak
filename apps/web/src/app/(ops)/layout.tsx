@@ -22,6 +22,7 @@ import NotAllowed from "../../components/NotAllowed";
 import NotTenantMember from "../../components/NotTenantMember";
 import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
+import { ShellOrgProvider } from "../../components/shell-org";
 import {
   AdjustWizard,
   MovementWizard,
@@ -168,7 +169,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }, [router]);
 
   const handleOpenInventory = (filter: InventoryFilter) => {
-    router.push(`/inventory?filter=${filter}`);
+    router.push(`/inventory/items?filter=${filter}`);
   };
 
   const handleAction = useCallback(
@@ -278,7 +279,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         orgs={orgs}
         onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
-        onAction={handleAction}
         onLogout={handleLogout}
       >
         <ModuleUnavailable module={routeModuleFor(pathname)} />
@@ -297,7 +297,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         orgs={orgs}
         onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
-        onAction={handleAction}
         onLogout={handleLogout}
       >
         <NotAllowed />
@@ -317,10 +316,9 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         orgs={orgs}
         onSwitchOrg={handleSwitchOrg}
         onOpenInventory={handleOpenInventory}
-        onAction={handleAction}
         onLogout={handleLogout}
       >
-        {pathname === "/" ? (
+        {pathname === "/inventory" ? (
           <HomePage
             pending
             store={store}
@@ -329,6 +327,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
             onViewActivity={noop}
             onOpenTransaction={noop}
           />
+        ) : pathname === "/" ? (
+          children
         ) : (
           <ListPageSkeleton rows={8} />
         )}
@@ -349,53 +349,58 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }
 
   return (
-    <OperationsContext.Provider
-      value={{
-        openAction: handleAction,
-        closeAction,
-        activeAction,
-      }}
+    <ShellOrgProvider
+      org={sessionOrg}
+      orgs={orgs}
+      onSwitchOrg={handleSwitchOrg}
     >
-      <AppVersionToast locale={locale} />
-      <AppShell
-        user={user}
-        store={store}
-        modules={modules}
-        org={sessionOrg}
-        orgs={orgs}
-        onSwitchOrg={handleSwitchOrg}
-        onOpenInventory={handleOpenInventory}
-        onAction={handleAction}
-        onLogout={handleLogout}
+      <OperationsContext.Provider
+        value={{
+          openAction: handleAction,
+          closeAction,
+          activeAction,
+        }}
       >
-        {children}
-      </AppShell>
-      {activeAction &&
-        (activeAction === "adjust" ? (
-          <AdjustWizard
-            store={store}
-            user={user}
-            onSubmit={setActualBalance}
-            onClose={closeAction}
-          />
-        ) : activeAction === "receipt" ? (
-          <ReceiptWizard
-            userId={user.id}
-            onSubmit={async (draft) => {
-              await createReceipt(draft);
-            }}
-            onClose={closeAction}
-          />
-        ) : (
-          <MovementWizard
-            type={activeAction}
-            store={store}
-            user={user}
-            onSubmit={addTransaction}
-            onClose={closeAction}
-          />
-        ))}
-    </OperationsContext.Provider>
+        <AppVersionToast locale={locale} />
+        <AppShell
+          user={user}
+          store={store}
+          modules={modules}
+          org={sessionOrg}
+          orgs={orgs}
+          onSwitchOrg={handleSwitchOrg}
+          onOpenInventory={handleOpenInventory}
+          onLogout={handleLogout}
+        >
+          {children}
+        </AppShell>
+        {activeAction &&
+          (activeAction === "adjust" ? (
+            <AdjustWizard
+              store={store}
+              user={user}
+              onSubmit={setActualBalance}
+              onClose={closeAction}
+            />
+          ) : activeAction === "receipt" ? (
+            <ReceiptWizard
+              userId={user.id}
+              onSubmit={async (draft) => {
+                await createReceipt(draft);
+              }}
+              onClose={closeAction}
+            />
+          ) : (
+            <MovementWizard
+              type={activeAction}
+              store={store}
+              user={user}
+              onSubmit={addTransaction}
+              onClose={closeAction}
+            />
+          ))}
+      </OperationsContext.Provider>
+    </ShellOrgProvider>
   );
 }
 

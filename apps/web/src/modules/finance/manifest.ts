@@ -1,0 +1,27 @@
+import type { ModuleManifest } from "../types";
+
+const finance: ModuleManifest = {
+  key: "finance",
+  entitlement: "finance",
+  icon: "receipt",
+  labelKey: "orgModuleFinance",
+  descriptionKey: "moduleFinanceDescription",
+  basePath: "/finance",
+  sections: [
+    {
+      key: "overview",
+      path: "/finance",
+      labelKey: "overview",
+      permission: "receipts.read",
+    },
+    {
+      key: "receipts",
+      path: "/finance/receipts",
+      labelKey: "receipts",
+      permission: "receipts.read",
+      pageGated: true,
+    },
+  ],
+};
+
+export default finance;

@@ -20,6 +20,7 @@ import {
   rememberOrgId,
   resolveActiveOrg,
 } from "./orgs";
+import { parseSessionPlan, type SessionPlan } from "./plan";
 import { resetHostTenant, resolveHostTenant } from "./tenant/host-tenant";
 
 export type SessionRole = "developer" | "admin" | "supervisor" | "staff";
@@ -32,6 +33,8 @@ export type Session = {
   permissions: string[];
   /** Product modules the active organization enabled. */
   modules: ModuleName[];
+  /** Plan the active organization is subscribed to; absent or null when none. */
+  plan?: SessionPlan | null;
   /** Active organization; null when the account must still choose one. */
   org: Org | null;
   /** Organizations the account may switch between. */
@@ -206,6 +209,7 @@ async function readSession(token: string): Promise<Session> {
     roles?: string[];
     permissions?: string[];
     modules?: string[];
+    plan?: unknown;
     org?: unknown;
     org_id?: string;
     org_name?: string;
@@ -221,6 +225,7 @@ async function readSession(token: string): Promise<Session> {
     ),
     permissions: body.permissions ?? [],
     modules: modulesFromSession(body.modules),
+    plan: parseSessionPlan(body.plan),
     org: parseSessionOrg(body),
     orgs: [],
     orgsLoaded: false,

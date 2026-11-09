@@ -2,29 +2,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import AppShell, { type AppShellProps, type Page } from "./AppShell";
+import AppShell, { type AppShellProps } from "./AppShell";
 
 describe("AppShell Component Contract", () => {
   const filePath = path.resolve(__dirname, "./AppShell.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 
-  it("exports AppShell function and supports expected Page union", () => {
+  it("exports the AppShell component", () => {
     assert.equal(typeof AppShell, "function");
-
-    const samplePages: Page[] = [
-      "home",
-      "inventory",
-      "activity",
-      "receipts",
-      "settings",
-      "profile",
-      "catalog",
-      "team",
-      "reports",
-      "brand",
-    ];
-
-    assert.equal(samplePages.length, 10);
   });
 
   it("imports SystemVersion from @manovaspace/versioning", () => {
@@ -45,14 +30,6 @@ describe("AppShell Component Contract", () => {
       onLogout: () => {},
     };
     assert.equal(typeof testProps.onLogout, "function");
-  });
-
-  it("passes onLogout callback to MenuSheet", () => {
-    assert.ok(
-      fileContent.includes("<MenuSheet") &&
-        fileContent.includes("onLogout={onLogout}"),
-      "Must forward onLogout prop to MenuSheet component",
-    );
   });
 
   it("renders logout button in NavRail footer with semantic tokens and logout icon", () => {
@@ -97,7 +74,7 @@ describe("AppShell Component Contract", () => {
     );
   });
 
-  it("renders unified ShellHeader with the tenant display name", () => {
+  it("renders the desktop ShellHeader with the tenant display name", () => {
     assert.ok(
       fileContent.includes("<ShellHeader") &&
         fileContent.includes("label={tenantName}"),
@@ -108,25 +85,28 @@ describe("AppShell Component Contract", () => {
       "The tenant name must fall back to the product name",
     );
     assert.equal(
-      fileContent.includes('activePage === "home" ? t("appTagline")'),
+      fileContent.includes('t("appTagline")}'),
       false,
-      "ShellHeader must not have fragmented label override on home page",
+      "The rail brand must not show the inventory tagline under the tenant name",
     );
   });
 
-  it("accepts a title override so the denial never claims the route page", () => {
+  it("takes page titles from the manifests and accepts a title override", () => {
     assert.ok(
       /title\?:\s*string/.test(fileContent),
       "AppShellProps must expose an optional title override",
     );
     assert.ok(
-      fileContent.includes("title ??") &&
-        fileContent.includes("title={pageTitle}"),
-      "ShellHeader must render the override when provided",
+      fileContent.includes("title ?? t(pageLabelKey(path))"),
+      "Page titles must come from the manifest labels unless overridden",
+    );
+    assert.ok(
+      fileContent.includes("title={pageTitle}"),
+      "ShellHeader must render the title it was given",
     );
   });
 
-  it("renders a reserved-height offline status banner", () => {
+  it("renders a zero-height offline status region with the localized banner", () => {
     assert.ok(
       fileContent.includes("useOnline"),
       "AppShell must read connectivity from useOnline",
@@ -139,28 +119,49 @@ describe("AppShell Component Contract", () => {
       fileContent.includes('t("offlineBanner")'),
       "The offline banner must use the localized copy",
     );
+    assert.equal(
+      fileContent.includes("h-8 shrink-0"),
+      false,
+      "The reserved 32px row under the header was the empty band and must not return",
+    );
   });
 
-  it("switches the rail and bottom bar at lg, not md", () => {
+  it("switches the rail and the phone bars at lg, not md", () => {
     assert.ok(
-      fileContent.includes("flex flex-col lg:flex-row"),
+      fileContent.includes(
+        "flex min-h-screen flex-col bg-background text-foreground lg:flex-row",
+      ),
       "The shell row must only split beside the rail at lg",
     );
     assert.ok(
-      fileContent.includes('className="md:hidden lg:flex"'),
-      "The rail must stay hidden through tablet widths and appear at lg",
+      fileContent.includes(
+        'className="md:hidden lg:flex w-62 [&_a]:min-h-11 [&_button]:min-h-11"',
+      ),
+      "The rail must stay hidden through tablet widths and appear at lg at 248px",
     );
     assert.ok(
-      fileContent.includes('className="size-8 lg:hidden"'),
-      "The header brand mark must stay visible until the rail appears",
+      fileContent.includes(
+        'className="sticky top-0 z-20 hidden backdrop-blur-md lg:block"',
+      ),
+      "The desktop page header must be hidden below lg",
     );
     assert.ok(
-      fileContent.includes("pb-24 lg:pb-8"),
-      "Content must keep bottom-bar padding until lg",
+      fileContent.includes('className="lg:hidden"'),
+      "The phone top bar must hide itself from lg up",
     );
     assert.ok(
-      fileContent.includes('<div className="lg:hidden">'),
-      "The bottom navigation must stay visible until lg",
+      fileContent.includes('contentClassName="h-15"'),
+      "The phone top bar must be 60px tall",
+    );
+    assert.ok(
+      fileContent.includes(
+        "pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0",
+      ),
+      "Content must start below the fixed phone top bar until lg",
+    );
+    assert.ok(
+      fileContent.includes("lg:pb-8"),
+      "Content must keep dock padding until lg",
     );
     assert.equal(
       fileContent.includes("md:flex-row"),
@@ -188,12 +189,40 @@ describe("AppShell Component Contract", () => {
       "Language and logout rows must reach the 44px target",
     );
     assert.ok(
-      fileContent.includes('menuSheetId="app-menu"'),
-      "The shell menu trigger needs the hook the 44px/tablet CSS targets",
+      fileContent.includes('"min-h-11 min-w-11"'),
+      "The phone back button must reach the 44px target",
     );
   });
 
-  it("contains zero raw inline style attributes or hardcoded hex colors", () => {
+  it("uses the kit navigation, header and phone bars", () => {
+    for (const component of [
+      "NavRail",
+      "NavTree",
+      "ShellHeader",
+      "Breadcrumb",
+      "MobileTopBar",
+    ]) {
+      assert.ok(
+        fileContent.includes(`${component}`),
+        `AppShell must use the kit ${component}`,
+      );
+    }
+    assert.ok(
+      fileContent.includes('from "@manovaspace/ui/experimental"'),
+      "MobileTopBar is an experimental kit export",
+    );
+    assert.ok(fileContent.includes("<MainNav"), "The phone dock is MainNav");
+  });
+
+  it("uses the session modules and never calls the modules endpoint", () => {
+    assert.equal(
+      fileContent.includes("/api/v1/modules"),
+      false,
+      "The shell reads enabled modules from the session only",
+    );
+  });
+
+  it("contains zero raw inline style attributes, hardcoded hex colors or Persian literals", () => {
     assert.equal(
       /style\s*=\s*\{\{/.test(fileContent),
       false,
@@ -203,6 +232,11 @@ describe("AppShell Component Contract", () => {
       /#[0-9a-fA-F]{3,8}\b/.test(fileContent),
       false,
       "Must not contain hardcoded hex colors",
+    );
+    assert.equal(
+      /[؀-ۿ]/.test(fileContent),
+      false,
+      "Shell copy belongs in lib/i18n.tsx",
     );
   });
 });

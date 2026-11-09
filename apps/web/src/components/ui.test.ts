@@ -51,7 +51,7 @@ describe("search fields", () => {
     "components/wizards/ReceiptWizard.tsx",
     "components/wizards/WizardComponents.tsx",
     "components/SearchableSelect.tsx",
-    "app/(ops)/activity/items/page.tsx",
+    "app/(ops)/inventory/history/items/page.tsx",
   ];
   const root = path.resolve(__dirname, "..");
 

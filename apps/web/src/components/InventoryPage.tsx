@@ -39,14 +39,18 @@ export default function InventoryPage({
   catalog,
   list,
   onListChange,
+  tab,
+  onTabChange,
 }: {
   store: Store;
   catalog: CatalogActions;
   list: InventoryListState;
   onListChange: (next: InventoryListState) => void;
+  /** Items and locations are separate routes, so the route owns the tab. */
+  tab: InventoryTab;
+  onTabChange: (next: InventoryTab) => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
-  const [tab, setTab] = useState<InventoryTab>("items");
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
   const lastOpenedRowId = useRef<string | null>(null);
@@ -161,14 +165,8 @@ export default function InventoryPage({
   const locationsEmptyState = inventoryLocationsEmptyState(t);
 
   const handleTabChange = (value: string) => {
-    setTab(value as InventoryTab);
     setSearchInput("");
-    onListChange({
-      ...list,
-      q: "",
-      page: 1,
-      status: DEFAULT_INVENTORY_STATUS,
-    });
+    onTabChange(value as InventoryTab);
   };
 
   const handlePageChange = (page: number) => {

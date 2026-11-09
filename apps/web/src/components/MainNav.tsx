@@ -1,147 +1,112 @@
 "use client";
 
+import {
+  cn,
+  MobileBottomTabBar,
+  type MobileBottomTabItem,
+  type MobileBottomTabLinkProps,
+} from "@manovaspace/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  NAV_ITEMS,
-  type NavItem,
-  type NavItemKey,
-  navItemsFor,
-} from "../lib/access";
-import { useI18n } from "../lib/i18n";
+import { navigationFor, normalizePath } from "../lib/access";
+import { type MessageKey, useI18n } from "../lib/i18n";
+import { locatePage } from "../lib/navigation";
 import Icon, { type IconName } from "./Icon";
 
-export type { NavItemKey };
-export { NAV_ITEMS };
+/** Product modules the phone dock shows; more are reached from the Workspace. */
+export const DOCK_MODULE_LIMIT = 3;
 
-export type MainTab = "home" | "inventory" | "activity" | "receipts";
-
-export type MainNavProps = {
-  activeTab?: MainTab | null;
-  operationsOpen: boolean;
-  permissions: ReadonlySet<string>;
-  /** Enabled product modules; omitted means every module. */
-  modules?: ReadonlySet<string>;
-  /** False when the role and modules leave no operation to run. */
-  operationsAvailable?: boolean;
-  onNavigate?: (tab: MainTab) => void;
-  onOpenOperations: () => void;
+export type DockItem = {
+  id: string;
+  href: string;
+  labelKey: MessageKey;
+  icon: IconName;
 };
 
-function tabFor(item: NavItem): MainTab | null {
-  switch (item.key) {
-    case "home":
-      return "home";
-    case "balance":
-      return "inventory";
-    case "receipts":
-      return "receipts";
-    case "history":
-      return "activity";
-    default:
-      return null;
-  }
-}
-
-function isActive(
-  item: NavItem,
-  activeTab: MainTab | null | undefined,
-  pathname: string,
-): boolean {
-  const tab = tabFor(item);
-  if (activeTab !== undefined) return activeTab !== null && activeTab === tab;
-  if (!item.path) return false;
-  if (item.path === "/") return pathname === "/";
-  return pathname === item.path || pathname.startsWith(`${item.path}/`);
-}
-
-export default function MainNav({
-  activeTab,
-  operationsOpen,
-  permissions,
-  modules,
-  operationsAvailable = true,
-  onNavigate,
-  onOpenOperations,
-}: MainNavProps) {
-  const { t } = useI18n();
-  const pathname = usePathname();
-  // Management destinations live in the menu sheet; the mobile bar keeps the
-  // primary destinations and the operations action.
-  const items = navItemsFor(permissions, modules).filter(
-    (item) =>
-      item.section !== "management" &&
-      (item.key !== "operations" || operationsAvailable),
+/**
+ * The phone dock: the Workspace, then the enabled product modules in catalog
+ * order (at most three), then Me. The organization area is reached from the
+ * Workspace, so it never takes a dock slot.
+ */
+export function dockItemsFor(
+  permissions: ReadonlySet<string>,
+  modules?: ReadonlySet<string>,
+): DockItem[] {
+  const moduleItems = navigationFor(permissions, modules).modules.flatMap(
+    ({ manifest, sections }) => {
+      const first = sections[0];
+      return first
+        ? [
+            {
+              id: manifest.key,
+              href: first.path,
+              labelKey: manifest.labelKey,
+              icon: manifest.icon,
+            },
+          ]
+        : [];
+    },
   );
-
-  return (
-    <nav className="main-nav" aria-label={t("mainNavigation")}>
-      {items.map((item) => {
-        const active = isActive(item, activeTab, pathname);
-        const tab = tabFor(item);
-
-        if (item.section === "operations") {
-          return (
-            <button
-              key={item.key}
-              type="button"
-              className={
-                operationsOpen ? "main-nav__item is-active" : "main-nav__item"
-              }
-              aria-haspopup="dialog"
-              aria-expanded={operationsOpen}
-              onClick={onOpenOperations}
-            >
-              <Icon name={item.icon} />
-              <span>{t(item.labelKey)}</span>
-            </button>
-          );
-        }
-
-        return (
-          <NavTab
-            key={item.key}
-            href={item.path ?? "/"}
-            icon={item.icon}
-            label={t(item.labelKey)}
-            active={active}
-            onClick={(e) => {
-              if (onNavigate && tab) {
-                e?.preventDefault();
-                onNavigate(tab);
-              }
-            }}
-          />
-        );
-      })}
-    </nav>
-  );
+  return [
+    { id: "workspace", href: "/", labelKey: "workspace", icon: "home" },
+    ...moduleItems.slice(0, DOCK_MODULE_LIMIT),
+    { id: "me", href: "/me", labelKey: "me", icon: "user" },
+  ];
 }
 
-function NavTab({
+/** The dock item the pathname belongs to; pages without one count as the Workspace. */
+export function activeDockId(pathname: string, items: readonly DockItem[]) {
+  const path = normalizePath(pathname);
+  if (path === "/me") return "me";
+  const { module } = locatePage(path);
+  const moduleItem = module
+    ? items.find((item) => item.id === module.key)
+    : undefined;
+  return moduleItem?.id ?? "workspace";
+}
+
+function DockLink({
   href,
-  icon,
-  label,
-  active,
-  onClick,
-}: {
-  href: string;
-  icon: IconName;
-  label: string;
-  active: boolean;
-  onClick?: (e?: React.MouseEvent) => void;
-}) {
-  const className = active ? "main-nav__item is-active" : "main-nav__item";
-
+  className,
+  children,
+  "aria-current": ariaCurrent,
+}: MobileBottomTabLinkProps) {
   return (
     <Link
       href={href}
-      className={className}
-      aria-current={active ? "page" : undefined}
-      onClick={onClick}
+      className={cn(className, ariaCurrent ? "text-primary" : undefined)}
+      aria-current={ariaCurrent}
     >
-      <Icon name={icon} />
-      <span>{label}</span>
+      {children}
     </Link>
+  );
+}
+
+export default function MainNav({
+  permissions,
+  modules,
+}: {
+  permissions: ReadonlySet<string>;
+  /** Enabled product modules; omitted means every module. */
+  modules?: ReadonlySet<string>;
+}) {
+  const pathname = usePathname();
+  const { t } = useI18n();
+  const items = dockItemsFor(permissions, modules);
+  const tabs: MobileBottomTabItem[] = items.map((item) => ({
+    id: item.id,
+    href: item.href,
+    label: t(item.labelKey),
+    icon: <Icon name={item.icon} className="size-5" />,
+  }));
+
+  return (
+    <MobileBottomTabBar
+      aria-label={t("mainNavigation")}
+      items={tabs}
+      activeId={activeDockId(pathname, items)}
+      linkComponent={DockLink}
+      className="inset-x-4 bottom-4 min-h-16 rounded-2xl border border-border bg-card shadow-md lg:hidden [&_[data-slot=mobile-tab-indicator]]:bg-primary"
+    />
   );
 }

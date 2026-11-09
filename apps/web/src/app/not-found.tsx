@@ -39,7 +39,7 @@ export default function NotFound() {
             <Link href="/">بازگشت به خانه</Link>
           </Button>
           <Button asChild variant="secondary" className="min-h-11">
-            <Link href="/activity">رفتن به تاریخچه</Link>
+            <Link href="/inventory/history">رفتن به تاریخچه</Link>
           </Button>
         </div>
       </div>

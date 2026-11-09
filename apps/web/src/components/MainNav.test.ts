@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { NAV_ITEMS, type NavItemKey, navItemsFor } from "../lib/access";
+import { activeDockId, DOCK_MODULE_LIMIT, dockItemsFor } from "./MainNav";
 
 const staffPermissions = new Set([
   "inventory.catalog.read",
@@ -25,94 +25,114 @@ const adminPermissions = new Set([
   "movements.read.all",
   "receipts.read",
   "receipts.write",
-  "receipts.export",
-  "receipts.payments.record",
-  "users.staff.manage",
   "reports.read",
+  "users.staff.manage",
+  "people.manage",
+  "iam.roles.read",
+  "iam.audit.read",
   "settings.branding.manage",
 ]);
+const ALL_MODULES = new Set(["inventory", "finance", "people"]);
 
-describe("MainNav item ordering", () => {
-  it("defines navigation items in display order", () => {
-    const expectedKeys: NavItemKey[] = [
-      "home",
-      "balance",
-      "operations",
-      "receipts",
-      "history",
-      "reports",
-      "catalog",
-      "team",
-      "people",
-      "settings",
-      "brand",
-    ];
+describe("phone dock items", () => {
+  it("shows the Workspace, the enabled modules in catalog order, then Me", () => {
     assert.deepEqual(
-      NAV_ITEMS.map((item) => item.key),
-      expectedKeys,
+      dockItemsFor(adminPermissions, ALL_MODULES).map((item) => item.id),
+      ["workspace", "inventory", "finance", "people", "me"],
     );
   });
 
-  it("assigns appropriate icons to each destination", () => {
-    const iconMap = Object.fromEntries(
-      NAV_ITEMS.map((item) => [item.key, item.icon]),
-    );
-    assert.equal(iconMap.home, "home");
-    assert.equal(iconMap.balance, "box");
-    assert.equal(iconMap.operations, "plus");
-    assert.equal(iconMap.receipts, "receipt");
-    assert.equal(iconMap.history, "history");
-    assert.equal(iconMap.reports, "chart");
-    assert.equal(iconMap.catalog, "list");
-    assert.equal(iconMap.team, "users");
-    assert.equal(iconMap.people, "users");
-    assert.equal(iconMap.settings, "settings");
-    assert.equal(iconMap.brand, "swatch");
+  it("caps the module slots at three", () => {
+    assert.equal(DOCK_MODULE_LIMIT, 3);
+    const items = dockItemsFor(adminPermissions, ALL_MODULES);
+    assert.equal(items.length - 2, DOCK_MODULE_LIMIT);
   });
 
-  it("derives the mobile bar from permissions, not a role string", () => {
-    const mobileKeys = (permissions: ReadonlySet<string>) =>
-      navItemsFor(permissions)
-        .filter((item) => item.section !== "management")
-        .map((item) => item.key);
-
-    assert.deepEqual(mobileKeys(staffPermissions), [
-      "home",
-      "operations",
-      "history",
-    ]);
-    assert.deepEqual(mobileKeys(supervisorPermissions), [
-      "home",
-      "balance",
-      "operations",
-      "history",
-    ]);
-    assert.deepEqual(mobileKeys(adminPermissions), [
-      "home",
-      "balance",
-      "operations",
-      "receipts",
-      "history",
-    ]);
-  });
-
-  it("hides entries the account cannot open", () => {
-    assert.equal(
-      navItemsFor(staffPermissions).some((item) => item.key === "balance"),
-      false,
+  it("derives the dock from permissions, not a role string", () => {
+    assert.deepEqual(
+      dockItemsFor(staffPermissions, ALL_MODULES).map((item) => item.id),
+      ["workspace", "inventory", "me"],
     );
-    assert.equal(
-      navItemsFor(staffPermissions).some((item) => item.key === "receipts"),
-      false,
-    );
-    assert.equal(
-      navItemsFor(supervisorPermissions).some((item) => item.key === "catalog"),
-      false,
+    assert.deepEqual(
+      dockItemsFor(supervisorPermissions, ALL_MODULES).map((item) => item.id),
+      ["workspace", "inventory", "me"],
     );
   });
 
-  it("accounts for safe-area-inset-bottom in mobile bottom nav styles", () => {
-    const css = readFileSync(resolve(__dirname, "../app/globals.css"), "utf8");
-    assert.match(css, /\.main-nav[\s\S]*?env\(safe-area-inset-bottom\)/);
+  it("drops a module the organization has switched off", () => {
+    assert.deepEqual(
+      dockItemsFor(adminPermissions, new Set(["inventory", "people"])).map(
+        (item) => item.id,
+      ),
+      ["workspace", "inventory", "people", "me"],
+    );
+  });
+
+  it("opens each module at its first page the account may see", () => {
+    const hrefs = Object.fromEntries(
+      dockItemsFor(adminPermissions, ALL_MODULES).map((item) => [
+        item.id,
+        item.href,
+      ]),
+    );
+    assert.deepEqual(hrefs, {
+      workspace: "/",
+      inventory: "/inventory",
+      finance: "/finance",
+      people: "/people",
+      me: "/me",
+    });
+  });
+});
+
+describe("phone dock active item", () => {
+  const items = dockItemsFor(adminPermissions, ALL_MODULES);
+
+  it("marks the module a page belongs to", () => {
+    assert.equal(activeDockId("/inventory/items", items), "inventory");
+    assert.equal(activeDockId("/inventory/history/abc", items), "inventory");
+    assert.equal(activeDockId("/finance/receipts", items), "finance");
+    assert.equal(activeDockId("/people/staff/abc", items), "people");
+  });
+
+  it("marks Me and the Workspace, and counts organization pages as the Workspace", () => {
+    assert.equal(activeDockId("/me", items), "me");
+    assert.equal(activeDockId("/", items), "workspace");
+    assert.equal(activeDockId("/org/members", items), "workspace");
+    assert.equal(activeDockId("/unknown", items), "workspace");
+  });
+
+  it("falls back to the Workspace for a module without a dock slot", () => {
+    const withoutPeople = dockItemsFor(
+      adminPermissions,
+      new Set(["inventory"]),
+    );
+    assert.equal(activeDockId("/people/staff", withoutPeople), "workspace");
+  });
+});
+
+describe("MainNav component", () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "./MainNav.tsx"),
+    "utf8",
+  );
+
+  it("renders the kit bottom tab bar as a floating dock below lg", () => {
+    assert.ok(source.includes("MobileBottomTabBar"));
+    assert.ok(source.includes("lg:hidden"));
+    assert.ok(source.includes('t("mainNavigation")'));
+    assert.ok(source.includes("inset-x-4 bottom-4"));
+  });
+
+  it("colours only the current dock item with the brand colour", () => {
+    assert.ok(source.includes('ariaCurrent ? "text-primary"'));
+    assert.ok(
+      source.includes("[&_[data-slot=mobile-tab-indicator]]:bg-primary"),
+    );
+  });
+
+  it("uses no inline styles or hard-coded hex colours", () => {
+    assert.equal(/style\s*=\s*\{\{/.test(source), false);
+    assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(source), false);
   });
 });
