@@ -13,7 +13,7 @@
     },
     "apps/web": {
       "name": "@falak/web",
-      "version": "0.1.0",
+      "version": "0.15.0",
       "dependencies": {
         "@falak/core": "workspace:*",
         "@falak/people": "workspace:*",
