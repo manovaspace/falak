@@ -1391,6 +1391,147 @@
         ],
         "type": "object"
       },
+      "ModuleEntry": {
+        "properties": {
+          "description_en": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string"
+          },
+          "icon": {
+            "description": "Key the web maps to its icon set",
+            "enum": [
+              "box",
+              "receipt",
+              "people"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "request": {
+            "description": "The open upgrade request, or null",
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "created_at"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "enabled is in plan and switched on; available is in plan and switched off; not_in_plan is outside the plan",
+            "enum": [
+              "enabled",
+              "available",
+              "not_in_plan"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_fa",
+          "name_en",
+          "description_fa",
+          "description_en",
+          "icon",
+          "state",
+          "request"
+        ],
+        "type": "object"
+      },
+      "ModuleLauncher": {
+        "properties": {
+          "can_manage": {
+            "description": "True when the caller holds settings.modules.manage",
+            "type": "boolean"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules",
+          "can_manage"
+        ],
+        "type": "object"
+      },
+      "ModuleRequest": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "description": "A new request is always open",
+            "enum": [
+              "open"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "module",
+          "status",
+          "note",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ModuleRequestInput": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "MovementBatch": {
         "properties": {
           "action": {
@@ -5068,6 +5209,220 @@
         },
         "security": [],
         "summary": "Return API build and contract metadata from the versioned route."
+      }
+    },
+    "/api/v1/modules": {
+      "get": {
+        "description": "Any signed-in member reads the launcher. A module is enabled when the plan allows it and its switch is on, available when the plan allows it and the switch is off, and not_in_plan otherwise. request is the open upgrade request, or null. can_manage is true when the caller holds settings.modules.manage.\n",
+        "operationId": "listModules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleLauncher"
+                }
+              }
+            },
+            "description": "The launcher entries in display order."
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The module catalog is unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List every module with its state for the active organization"
+      }
+    },
+    "/api/v1/modules/{key}/disable": {
+      "post": {
+        "description": "Requires settings.modules.manage. The module's data is kept; only access to it is switched off.\n",
+        "operationId": "disableModule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleEntry"
+                }
+              }
+            },
+            "description": "The module's launcher entry after the change."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown module"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Turn a module off for the active organization"
+      }
+    },
+    "/api/v1/modules/{key}/enable": {
+      "post": {
+        "description": "Requires settings.modules.manage. A module the plan does not allow is refused with module_not_in_plan; an organization without a subscription is refused with no_subscription.\n",
+        "operationId": "enableModule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleEntry"
+                }
+              }
+            },
+            "description": "The module's launcher entry after the change."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown module"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "module_not_in_plan or no_subscription"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Turn a module on for the active organization"
+      }
+    },
+    "/api/v1/modules/{key}/requests": {
+      "post": {
+        "description": "Requires settings.modules.manage. Only a module the plan does not allow can be requested (module_in_plan otherwise), and an organization has one open request per module (request_exists otherwise). Approving a request does not change the plan by itself.\n",
+        "operationId": "requestModule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRequestInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleRequest"
+                }
+              }
+            },
+            "description": "The recorded request."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body or note longer than 500 characters"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown module"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "module_in_plan or request_exists"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Ask staff to add a module outside the plan"
+      }
+    },
+    "/api/v1/modules/{key}/requests/{id}": {
+      "delete": {
+        "description": "Requires settings.modules.manage. Only an open request can be cancelled.",
+        "operationId": "cancelModuleRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The request is cancelled."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "No open request with that id for the module"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Cancel the organization's open request for a module"
       }
     },
     "/api/v1/movements": {

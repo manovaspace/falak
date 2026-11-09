@@ -759,6 +759,52 @@ export type Reason = ReasonInput & {
     created_at: string;
 };
 
+export type ModuleEntry = {
+    key: 'inventory' | 'finance' | 'people';
+    name_fa: string;
+    name_en: string;
+    description_fa: string;
+    description_en: string;
+    /**
+     * Key the web maps to its icon set
+     */
+    icon: 'box' | 'receipt' | 'people';
+    /**
+     * enabled is in plan and switched on; available is in plan and switched off; not_in_plan is outside the plan
+     */
+    state: 'enabled' | 'available' | 'not_in_plan';
+    /**
+     * The open upgrade request, or null
+     */
+    request: {
+        id: string;
+        created_at: string;
+    } | null;
+};
+
+export type ModuleLauncher = {
+    modules: Array<ModuleEntry>;
+    /**
+     * True when the caller holds settings.modules.manage
+     */
+    can_manage: boolean;
+};
+
+export type ModuleRequestInput = {
+    note?: string;
+};
+
+export type ModuleRequest = {
+    id: string;
+    module: 'inventory' | 'finance' | 'people';
+    /**
+     * A new request is always open
+     */
+    status: 'open';
+    note: string;
+    created_at: string;
+};
+
 /**
  * One-based page number; defaults to 1.
  */
@@ -3863,3 +3909,169 @@ export type ListIamAuditResponses = {
 };
 
 export type ListIamAuditResponse = ListIamAuditResponses[keyof ListIamAuditResponses];
+
+export type ListModulesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/modules';
+};
+
+export type ListModulesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListModulesError = ListModulesErrors[keyof ListModulesErrors];
+
+export type ListModulesResponses = {
+    /**
+     * The launcher entries in display order.
+     */
+    200: ModuleLauncher;
+};
+
+export type ListModulesResponse = ListModulesResponses[keyof ListModulesResponses];
+
+export type EnableModuleData = {
+    body?: never;
+    path: {
+        key: 'inventory' | 'finance' | 'people';
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/enable';
+};
+
+export type EnableModuleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type EnableModuleError = EnableModuleErrors[keyof EnableModuleErrors];
+
+export type EnableModuleResponses = {
+    /**
+     * The module's launcher entry after the change.
+     */
+    200: ModuleEntry;
+};
+
+export type EnableModuleResponse = EnableModuleResponses[keyof EnableModuleResponses];
+
+export type DisableModuleData = {
+    body?: never;
+    path: {
+        key: 'inventory' | 'finance' | 'people';
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/disable';
+};
+
+export type DisableModuleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DisableModuleError = DisableModuleErrors[keyof DisableModuleErrors];
+
+export type DisableModuleResponses = {
+    /**
+     * The module's launcher entry after the change.
+     */
+    200: ModuleEntry;
+};
+
+export type DisableModuleResponse = DisableModuleResponses[keyof DisableModuleResponses];
+
+export type RequestModuleData = {
+    body?: ModuleRequestInput;
+    path: {
+        key: 'inventory' | 'finance' | 'people';
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/requests';
+};
+
+export type RequestModuleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RequestModuleError = RequestModuleErrors[keyof RequestModuleErrors];
+
+export type RequestModuleResponses = {
+    /**
+     * The recorded request.
+     */
+    201: ModuleRequest;
+};
+
+export type RequestModuleResponse = RequestModuleResponses[keyof RequestModuleResponses];
+
+export type CancelModuleRequestData = {
+    body?: never;
+    path: {
+        key: 'inventory' | 'finance' | 'people';
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/requests/{id}';
+};
+
+export type CancelModuleRequestErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CancelModuleRequestError = CancelModuleRequestErrors[keyof CancelModuleRequestErrors];
+
+export type CancelModuleRequestResponses = {
+    /**
+     * The request is cancelled.
+     */
+    204: void;
+};
+
+export type CancelModuleRequestResponse = CancelModuleRequestResponses[keyof CancelModuleRequestResponses];

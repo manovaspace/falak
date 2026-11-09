@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
@@ -73,6 +74,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterBranding(app, dependencies)
 	RegisterTenantEntry(app, dependencies)
 	RegisterPeople(app, dependencies)
+	RegisterModules(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -225,6 +227,16 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	)
 	v1 := app.Group("/api/v1")
 	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterModules mounts the module launcher: the catalog with each module's
+// state for the organization, the owner switches and the upgrade requests. The
+// launcher is not behind a module guard, so it answers even when every module
+// is off. The store is optional; the route table check passes none.
+func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
+	store, _ := dependencies.Entitlements.(launcher.ModuleStore)
+	v1 := app.Group("/api/v1")
+	launcher.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 // peopleRoutePrefixes are the paths the People handler registers.
