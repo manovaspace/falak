@@ -40,6 +40,10 @@ const (
 	// Branding is tenant configuration: any member reads it, while changing
 	// the display name, palette or images is an administrative setting.
 	PermSettingsBrandingManage = authorization.Permission("settings.branding.manage")
+	// Module switches decide which product areas an organization runs. A holder
+	// turns on or off any module its plan allows, and asks for an upgrade for the
+	// rest.
+	PermSettingsModulesManage = authorization.Permission("settings.modules.manage")
 	// Role administration is its own IAM surface: reading the catalog and
 	// roles is separate from creating roles and from assigning them.
 	PermIAMRolesRead         = authorization.Permission("iam.roles.read")
@@ -79,6 +83,7 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermReportsRead, Description: "Read reports"},
 	{Key: PermPeopleManage, Description: "Read and change payroll and KPI records"},
 	{Key: PermSettingsBrandingManage, Description: "Change the organization's branding"},
+	{Key: PermSettingsModulesManage, Description: "Turn modules on or off and request plan upgrades"},
 	{Key: PermIAMRolesRead, Description: "Read the permission catalog, roles and assignments"},
 	{Key: PermIAMRolesManage, Description: "Create, edit and delete custom roles"},
 	{Key: PermIAMAssignmentsManage, Description: "Assign and revoke roles"},
@@ -103,6 +108,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermReportsRead,
 	PermPeopleManage,
 	PermSettingsBrandingManage,
+	PermSettingsModulesManage,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
@@ -134,6 +140,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermReportsRead,
 			PermPeopleManage,
 			PermSettingsBrandingManage,
+			PermSettingsModulesManage,
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,

@@ -73,6 +73,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterBranding(app, dependencies)
 	RegisterTenantEntry(app, dependencies)
 	RegisterPeople(app, dependencies)
+	RegisterModules(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -221,6 +222,16 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	)
 	v1 := app.Group("/api/v1")
 	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterModules mounts the module launcher: the catalog with each module's
+// state for the organization, the owner switches and the upgrade requests. The
+// launcher is not behind a module guard, so it answers even when every module
+// is off. The store is optional; the route table check passes none.
+func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
+	store, _ := dependencies.Entitlements.(entitlements.ModuleStore)
+	v1 := app.Group("/api/v1")
+	entitlements.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 // peopleRoutePrefixes are the paths the People handler registers.

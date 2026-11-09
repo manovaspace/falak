@@ -24,6 +24,19 @@ type BrandingOrgBranding struct {
 	UpdatedAt         time.Time
 }
 
+type EntitlementsModuleRequest struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	Module         string
+	RequestedBy    string
+	Note           string
+	Status         string
+	ResolvedBy     sql.NullString
+	ResolutionNote string
+	CreatedAt      time.Time
+	ResolvedAt     sql.NullTime
+}
+
 type EntitlementsOrgSubscription struct {
 	OrgID     uuid.UUID
 	PlanKey   string

@@ -1399,6 +1399,114 @@ paths:
               schema: { $ref: "#/components/schemas/IamAuditPage" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid cursor, action or subject filter }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
+  # Module launcher (ADR-061): the catalog, the owner switches and upgrade requests.
+  /api/v1/modules:
+    get:
+      operationId: listModules
+      summary: List every module with its state for the active organization
+      description: >
+        Any signed-in member reads the launcher. A module is enabled when the plan
+        allows it and its switch is on, available when the plan allows it and the
+        switch is off, and not_in_plan otherwise. request is the open upgrade
+        request, or null. can_manage is true when the caller holds
+        settings.modules.manage.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The launcher entries in display order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleLauncher" }
+        "503": { $ref: "#/components/responses/ApiError", description: The module catalog is unavailable }
+  /api/v1/modules/{key}/enable:
+    post:
+      operationId: enableModule
+      summary: Turn a module on for the active organization
+      description: >
+        Requires settings.modules.manage. A module the plan does not allow is
+        refused with module_not_in_plan; an organization without a subscription is
+        refused with no_subscription.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [inventory, finance, people] }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The module's launcher entry after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleEntry" }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown module }
+        "409": { $ref: "#/components/responses/ApiError", description: module_not_in_plan or no_subscription }
+  /api/v1/modules/{key}/disable:
+    post:
+      operationId: disableModule
+      summary: Turn a module off for the active organization
+      description: >
+        Requires settings.modules.manage. The module's data is kept; only access
+        to it is switched off.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [inventory, finance, people] }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The module's launcher entry after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleEntry" }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown module }
+  /api/v1/modules/{key}/requests:
+    post:
+      operationId: requestModule
+      summary: Ask staff to add a module outside the plan
+      description: >
+        Requires settings.modules.manage. Only a module the plan does not allow can
+        be requested (module_in_plan otherwise), and an organization has one open
+        request per module (request_exists otherwise). Approving a request does not
+        change the plan by itself.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [inventory, finance, people] }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ModuleRequestInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: The recorded request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleRequest" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid body or note longer than 500 characters }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown module }
+        "409": { $ref: "#/components/responses/ApiError", description: module_in_plan or request_exists }
+  /api/v1/modules/{key}/requests/{id}:
+    delete:
+      operationId: cancelModuleRequest
+      summary: Cancel the organization's open request for a module
+      description: Requires settings.modules.manage. Only an open request can be cancelled.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [inventory, finance, people] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: The request is cancelled. }
+        "404": { $ref: "#/components/responses/ApiError", description: No open request with that id for the module }
 components:
   securitySchemes:
     bearerAuth:
@@ -2161,3 +2269,42 @@ components:
             id: { type: string, format: uuid }
             is_active: { type: boolean }
             created_at: { type: string, format: date-time }
+    ModuleEntry:
+      type: object
+      required: [key, name_fa, name_en, description_fa, description_en, icon, state, request]
+      properties:
+        key: { type: string, enum: [inventory, finance, people] }
+        name_fa: { type: string }
+        name_en: { type: string }
+        description_fa: { type: string }
+        description_en: { type: string }
+        icon: { type: string, enum: [box, receipt, people], description: Key the web maps to its icon set }
+        state: { type: string, enum: [enabled, available, not_in_plan], description: enabled is in plan and switched on; available is in plan and switched off; not_in_plan is outside the plan }
+        request:
+          type: [object, "null"]
+          description: The open upgrade request, or null
+          required: [id, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+    ModuleLauncher:
+      type: object
+      required: [modules, can_manage]
+      properties:
+        modules:
+          type: array
+          items: { $ref: "#/components/schemas/ModuleEntry" }
+        can_manage: { type: boolean, description: True when the caller holds settings.modules.manage }
+    ModuleRequestInput:
+      type: object
+      properties:
+        note: { type: string, maxLength: 500 }
+    ModuleRequest:
+      type: object
+      required: [id, module, status, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        module: { type: string, enum: [inventory, finance, people] }
+        status: { type: string, enum: [open], description: A new request is always open }
+        note: { type: string, maxLength: 500 }
+        created_at: { type: string, format: date-time }

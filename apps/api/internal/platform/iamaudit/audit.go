@@ -32,6 +32,14 @@ const (
 // ActionSubscriptionChanged names a plan subscription change for an organization.
 const ActionSubscriptionChanged = "subscription.changed"
 
+// Module request actions: an organization asks for a module its plan does not
+// allow, cancels its own open request, or staff resolve it in the console.
+const (
+	ActionModuleRequested        = "module.requested"
+	ActionModuleRequestCancelled = "module.request_cancelled"
+	ActionModuleRequestResolved  = "module.request_resolved"
+)
+
 // Actors that are not a signed-in subject. An operator command records
 // operator:<unix user>; an Orbit lifecycle event records system:auth-event.
 const (
