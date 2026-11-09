@@ -86,17 +86,26 @@ func TestOwnerRoleIsAdminSuperset(t *testing.T) {
 			t.Errorf("owner is missing admin permission %s", permission)
 		}
 	}
-	if _, ok := ownerPermissions[PermUsersAdminsManage]; !ok {
-		t.Errorf("owner is missing %s", PermUsersAdminsManage)
+	// Owner-only permissions: users.admins.manage grants the Admin role, and
+	// settings.modules.manage changes the modules the organization pays for
+	// (ADR-061).
+	ownerOnly := map[authorization.Permission]bool{
+		PermUsersAdminsManage:     true,
+		PermSettingsModulesManage: true,
 	}
-	if _, ok := adminPermissions[PermUsersAdminsManage]; ok {
-		t.Errorf("admin must not hold %s", PermUsersAdminsManage)
+	for permission := range ownerOnly {
+		if _, ok := ownerPermissions[permission]; !ok {
+			t.Errorf("owner is missing %s", permission)
+		}
+		if _, ok := adminPermissions[permission]; ok {
+			t.Errorf("admin must not hold %s", permission)
+		}
 	}
 	for permission := range ownerPermissions {
 		if _, ok := adminPermissions[permission]; ok {
 			continue
 		}
-		if permission != PermUsersAdminsManage {
+		if !ownerOnly[permission] {
 			t.Errorf("owner has unexpected permission %s", permission)
 		}
 	}

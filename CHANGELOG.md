@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.14.0](https://github.com/manovaspace/falak/compare/v0.13.0...v0.14.0) (2026-11-09)
+
+
+### Features
+
+* **api:** member directory and member administration ([9a3a47d](https://github.com/manovaspace/falak/commit/9a3a47da3729125ef209bce07fa8b36a7d7eb366))
+* **api:** member directory and member administration ([a3bdaeb](https://github.com/manovaspace/falak/commit/a3bdaeb16a53d673334d57a47d33a76447b100d4)), closes [#181](https://github.com/manovaspace/falak/issues/181)
+* **api:** plan catalog and tenant subscriptions ([07a8cfc](https://github.com/manovaspace/falak/commit/07a8cfc4c2f0a45cd574b121d291eb9ce619fcd8))
+* **api:** plan catalog and tenant subscriptions ([2ccc14c](https://github.com/manovaspace/falak/commit/2ccc14c555955672f9e5dadd54a3eb786c9cb327))
+* **api:** plan commands, a default plan on provisioning and the plan in the session ([9654ca1](https://github.com/manovaspace/falak/commit/9654ca1e5457da8261fe5c0959ead72d26e91d8d))
+* **api:** plan commands, a default plan on provisioning and the plan in the session ([90bb4cb](https://github.com/manovaspace/falak/commit/90bb4cbf254856b0eed5ca71b5929190b88cda0d)), closes [#178](https://github.com/manovaspace/falak/issues/178)
+
+
+### Bug Fixes
+
+* **api:** bigint plan limits and a rollback-only role in the RLS test ([64dc3f3](https://github.com/manovaspace/falak/commit/64dc3f36ebff6c660c2ba85ab8f3e4cfa65a28b8)), closes [#178](https://github.com/manovaspace/falak/issues/178)
+* **web:** drop the false "stored only in this browser" People warning ([b9acc09](https://github.com/manovaspace/falak/commit/b9acc090662cb66aa8877d60c2cd9dd08fe0f55f))
+* **web:** drop the false "stored only in this browser" People warning ([d566fec](https://github.com/manovaspace/falak/commit/d566fecd494f7330e93f6cf5c8611b5ebf6d75b5)), closes [#195](https://github.com/manovaspace/falak/issues/195)
+* **web:** show the released version instead of a hard-coded 0.1.0 ([c447b1f](https://github.com/manovaspace/falak/commit/c447b1f2f0db73b366435f4832b7312043b93487))
+* **web:** show the released version instead of a hard-coded 0.1.0 ([2fbacb4](https://github.com/manovaspace/falak/commit/2fbacb4b414bcc4f98a1a5a6c5bd3f137f6659c4)), closes [#196](https://github.com/manovaspace/falak/issues/196)
+
+
+### Code Refactoring
+
+* **web:** move to @manovaspace/ui 1.3 and use the kit search input ([5360351](https://github.com/manovaspace/falak/commit/5360351c4ef53aedfd69b7f336378e6d9151cc02))
+* **web:** move to @manovaspace/ui 1.3 and use the kit search input ([3833a6e](https://github.com/manovaspace/falak/commit/3833a6eb39e7263ef24683d92397c5e0297b4ff4)), closes [#184](https://github.com/manovaspace/falak/issues/184)
+
 ## [0.13.0](https://github.com/manovaspace/falak/compare/v0.12.0...v0.13.0) (2026-11-08)
 
 

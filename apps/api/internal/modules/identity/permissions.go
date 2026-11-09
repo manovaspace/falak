@@ -108,7 +108,6 @@ var adminRolePermissions = []authorization.Permission{
 	PermReportsRead,
 	PermPeopleManage,
 	PermSettingsBrandingManage,
-	PermSettingsModulesManage,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
@@ -150,9 +149,10 @@ var systemRoleDefs = []authorization.RoleDef{
 	{
 		Key:    string(RoleOwner),
 		System: true,
-		// Owner is Admin plus the one permission that distinguishes it:
-		// users.admins.manage, which grants and revokes the Admin role.
-		Permissions: withPermission(adminRolePermissions, PermUsersAdminsManage),
+		// Owner is Admin plus users.admins.manage, which grants and revokes the
+		// Admin role, and settings.modules.manage, which changes the modules the
+		// organization runs and pays for (ADR-061).
+		Permissions: withPermission(withPermission(adminRolePermissions, PermUsersAdminsManage), PermSettingsModulesManage),
 	},
 	{
 		Key:         string(RoleAdmin),
