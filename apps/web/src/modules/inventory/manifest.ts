@@ -25,6 +25,7 @@ const inventory: ModuleManifest = {
       path: "/inventory/locations",
       labelKey: "locations",
       permission: "inventory.balance.read",
+      hidden: true,
     },
     {
       key: "history",
