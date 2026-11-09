@@ -227,10 +227,7 @@ describe("access manifest navigation", () => {
     });
     assert.deepEqual(sectionKeys("admin"), {
       modules: [
-        [
-          "inventory",
-          ["overview", "items", "history", "catalog", "reports"],
-        ],
+        ["inventory", ["overview", "items", "history", "catalog", "reports"]],
         ["finance", ["overview", "receipts"]],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],

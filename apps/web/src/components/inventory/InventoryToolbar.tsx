@@ -1,7 +1,7 @@
 "use client";
 
 import type { ItemStatusCounts } from "@falak/core/api/generated";
-import { Tabs, TabsList, TabsTrigger } from "@manovaspace/ui";
+import { cn } from "@manovaspace/ui";
 import { useI18n } from "../../lib/i18n";
 import {
   DEFAULT_INVENTORY_STATUS,
@@ -14,6 +14,7 @@ import {
   withInventoryLocationSort,
   withInventoryStatus,
 } from "../../lib/inventory-list";
+import Icon from "../Icon";
 import ListToolbar, { FilterGroup, type SortOption } from "../ListToolbar";
 
 export function InventoryToolbar({
@@ -75,30 +76,45 @@ export function InventoryToolbar({
   return (
     <div className="space-y-3">
       {stockVisible && (
-        <Tabs
-          value={tab}
-          onValueChange={onTabChange}
-          className="w-full sm:w-auto"
-        >
-          <TabsList className="touch-target-tabs grid w-full grid-cols-2 sm:w-auto">
-            {/* The lists render inside EntityBrowser, not TabsContent, so
-                Radix must not point aria-controls at a missing panel. */}
-            <TabsTrigger
-              value="items"
+        <div className="flex items-center justify-between gap-2">
+          <fieldset
+            aria-label={t("inventory")}
+            className="touch-target-tabs inline-flex items-center rounded-lg border border-border/60 bg-muted/40 p-0.5 text-xs m-0"
+          >
+            <button
+              type="button"
               aria-controls={undefined}
-              className="text-xs text-muted-foreground"
+              onClick={() => onTabChange("items")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors cursor-pointer min-h-9",
+                tab === "items"
+                  ? "bg-background text-foreground font-semibold shadow-xs"
+                  : "hover:text-foreground",
+              )}
             >
-              {t("items")}
-            </TabsTrigger>
-            <TabsTrigger
-              value="locations"
+              <Icon name="box" className="size-3.5" />
+              <span className="text-xs text-muted-foreground">
+                {t("items")}
+              </span>
+            </button>
+            <button
+              type="button"
               aria-controls={undefined}
-              className="text-xs text-muted-foreground"
+              onClick={() => onTabChange("locations")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors cursor-pointer min-h-9",
+                tab === "locations"
+                  ? "bg-background text-foreground font-semibold shadow-xs"
+                  : "hover:text-foreground",
+              )}
             >
-              {t("locations")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+              <Icon name="location" className="size-3.5" />
+              <span className="text-xs text-muted-foreground">
+                {t("locations")}
+              </span>
+            </button>
+          </fieldset>
+        </div>
       )}
 
       {tab === "items" ? (

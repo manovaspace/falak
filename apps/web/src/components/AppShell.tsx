@@ -197,149 +197,155 @@ export default function AppShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
-      {/* Desktop rail (hidden through tablet, visible from lg). */}
-      <NavRail
-        className="md:hidden lg:flex w-62 [&_a]:min-h-11 [&_button]:min-h-11"
-        brand={
-          <div className="flex min-w-0 items-center gap-3 px-1 py-1">
-            <TenantLogo
-              logoUrl={brandingImages.logo}
-              displayName={branding?.display_name}
-              className="size-9 shrink-0"
-            />
-            <div className="min-w-0">
-              <span className="block truncate text-base font-bold tracking-tight text-sidebar-foreground">
-                {tenantName}
-              </span>
-              {planLabel && (
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {planLabel}
+      {/* Desktop rail (hidden through tablet, visible from lg, hidden on workspace entrance). */}
+      {!onWorkspace && (
+        <NavRail
+          className="md:hidden lg:flex w-62 [&_a]:min-h-11 [&_button]:min-h-11"
+          brand={
+            <div className="flex min-w-0 items-center gap-3 px-1 py-1">
+              <TenantLogo
+                logoUrl={brandingImages.logo}
+                displayName={branding?.display_name}
+                className="size-9 shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="block truncate text-base font-bold tracking-tight text-sidebar-foreground">
+                  {tenantName}
                 </span>
-              )}
-            </div>
-          </div>
-        }
-        footer={
-          <div className="space-y-1.5 border-t border-sidebar-border pt-2">
-            <Link
-              href="/me"
-              className={cn(
-                "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg p-2 text-start transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-                onMe
-                  ? "bg-primary/10 font-medium text-primary"
-                  : "text-sidebar-foreground hover:bg-muted",
-              )}
-              aria-current={onMe ? "page" : undefined}
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                <Icon name="user" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold">
-                  {user.name[locale]}
-                </div>
-                <div className="truncate text-[10px] text-muted-foreground capitalize">
-                  {t(user.role)}
-                </div>
+                {planLabel && (
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {planLabel}
+                  </span>
+                )}
               </div>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Icon name="language" />
-              <span>
-                {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
-              </span>
-            </button>
-            {onLogout && (
+            </div>
+          }
+          footer={
+            <div className="space-y-1.5 border-t border-sidebar-border pt-2">
+              <Link
+                href="/me"
+                className={cn(
+                  "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg p-2 text-start transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+                  onMe
+                    ? "bg-primary/10 font-medium text-primary"
+                    : "text-sidebar-foreground hover:bg-muted",
+                )}
+                aria-current={onMe ? "page" : undefined}
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  <Icon name="user" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold">
+                    {user.name[locale]}
+                  </div>
+                  <div className="truncate text-[10px] text-muted-foreground capitalize">
+                    {t(user.role)}
+                  </div>
+                </div>
+              </Link>
               <button
                 type="button"
-                onClick={onLogout}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-xs text-destructive transition-colors hover:bg-destructive/10"
+                onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                <Icon name="logout" />
-                <span>{t("logout")}</span>
+                <Icon name="language" />
+                <span>
+                  {locale === "fa"
+                    ? t("languageEnglish")
+                    : t("languagePersian")}
+                </span>
               </button>
-            )}
-            <SystemVersion
-              placement="rail"
-              fetchOnOpen
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              persianDigits={locale === "fa"}
-              packageVersion={webPackage.version}
-              labels={systemVersionLabels(t)}
-              className="[&_button]:min-h-11"
-            />
-          </div>
-        }
-      >
-        <nav aria-label={t("workspace")} className="space-y-1">
-          <RailLink
-            href="/"
-            label={t("workspace")}
-            icon="home"
-            active={path === "/"}
-          />
-        </nav>
-
-        {railModules.length > 0 && (
-          <nav aria-label={t("navModules")} className="mt-4 space-y-1">
-            <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
-              {t("navModules")}
-            </div>
-            {railModules.flatMap(({ manifest, sections }) => {
-              const first = sections[0]?.path ?? manifest.basePath;
-              if (location.module?.key !== manifest.key) {
-                return [
-                  <RailLink
-                    key={manifest.key}
-                    href={first}
-                    label={t(manifest.labelKey)}
-                    icon={manifest.icon}
-                    active={false}
-                  />,
-                ];
-              }
-              return sections.map((section) => {
-                const overview = section.path === manifest.basePath;
-                return (
-                  <RailLink
-                    key={`${manifest.key}:${section.key}`}
-                    href={section.path}
-                    label={t(section.labelKey)}
-                    icon={overview ? manifest.icon : undefined}
-                    indent={!overview}
-                    active={activeSection === `${manifest.key}:${section.key}`}
-                  />
-                );
-              });
-            })}
-          </nav>
-        )}
-
-        {navigation.organization && (
-          <nav aria-label={t("orgTitle")} className="mt-4 space-y-1">
-            <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
-              {t("orgTitle")}
-            </div>
-            {navigation.organization.sections.map((section) => (
-              <RailLink
-                key={section.key}
-                href={section.path}
-                label={t(section.labelKey)}
-                icon={section.icon}
-                active={
-                  activeSection ===
-                  `${navigation.organization?.manifest.key}:${section.key}`
-                }
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-xs text-destructive transition-colors hover:bg-destructive/10"
+                >
+                  <Icon name="logout" />
+                  <span>{t("logout")}</span>
+                </button>
+              )}
+              <SystemVersion
+                placement="rail"
+                fetchOnOpen
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                persianDigits={locale === "fa"}
+                packageVersion={webPackage.version}
+                labels={systemVersionLabels(t)}
+                className="[&_button]:min-h-11"
               />
-            ))}
+            </div>
+          }
+        >
+          <nav aria-label={t("workspace")} className="space-y-1">
+            <RailLink
+              href="/"
+              label={t("workspace")}
+              icon="home"
+              active={path === "/"}
+            />
           </nav>
-        )}
-      </NavRail>
+
+          {railModules.length > 0 && (
+            <nav aria-label={t("navModules")} className="mt-4 space-y-1">
+              <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
+                {t("navModules")}
+              </div>
+              {railModules.flatMap(({ manifest, sections }) => {
+                const first = sections[0]?.path ?? manifest.basePath;
+                if (location.module?.key !== manifest.key) {
+                  return [
+                    <RailLink
+                      key={manifest.key}
+                      href={first}
+                      label={t(manifest.labelKey)}
+                      icon={manifest.icon}
+                      active={false}
+                    />,
+                  ];
+                }
+                return sections.map((section) => {
+                  const overview = section.path === manifest.basePath;
+                  return (
+                    <RailLink
+                      key={`${manifest.key}:${section.key}`}
+                      href={section.path}
+                      label={t(section.labelKey)}
+                      icon={overview ? manifest.icon : undefined}
+                      indent={!overview}
+                      active={
+                        activeSection === `${manifest.key}:${section.key}`
+                      }
+                    />
+                  );
+                });
+              })}
+            </nav>
+          )}
+
+          {navigation.organization && (
+            <nav aria-label={t("orgTitle")} className="mt-4 space-y-1">
+              <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
+                {t("orgTitle")}
+              </div>
+              {navigation.organization.sections.map((section) => (
+                <RailLink
+                  key={section.key}
+                  href={section.path}
+                  label={t(section.labelKey)}
+                  icon={section.icon}
+                  active={
+                    activeSection ===
+                    `${navigation.organization?.manifest.key}:${section.key}`
+                  }
+                />
+              ))}
+            </nav>
+          )}
+        </NavRail>
+      )}
 
       {/* Content column: the fixed phone bars reserve their height here. */}
       <div className="flex min-w-0 flex-1 flex-col pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0">
@@ -442,7 +448,7 @@ export default function AppShell({
         }
       />
 
-      <MainNav permissions={permissions} modules={modules} />
+      {!onWorkspace && <MainNav permissions={permissions} modules={modules} />}
 
       {alertsOpen && (
         <AlertsSheet
