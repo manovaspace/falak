@@ -140,21 +140,19 @@ func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, n
 	if err != nil {
 		return fmt.Errorf("assign default plan: %w", err)
 	}
-	result, err := tx.ExecContext(orgCtx, `
+	var wasInserted bool
+	err = tx.QueryRowContext(orgCtx, `
 		INSERT INTO provisioning.orgs (org_id, source, name, slug)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (org_id) DO UPDATE
 		SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE provisioning.orgs.name END,
-		    slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE provisioning.orgs.slug END`,
-		orgID, eventSource, name, slug)
+		    slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE provisioning.orgs.slug END
+		RETURNING (xmax = 0)`,
+		orgID, eventSource, name, slug).Scan(&wasInserted)
 	if err != nil {
 		return fmt.Errorf("insert provisioning row: %w", err)
 	}
-	inserted, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("read provisioning row count: %w", err)
-	}
-	if inserted > 0 {
+	if wasInserted {
 		auditPayload := map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)}
 		if name != "" {
 			auditPayload["name"] = name
