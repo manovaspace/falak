@@ -409,7 +409,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Created item, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid item }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError)" }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate SKU or inactive category }
   /api/v1/items/{id}:
     parameters:
@@ -426,6 +426,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "200": { description: Updated item, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid item }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError)" }
         "404": { $ref: "#/components/responses/ApiError", description: Item not found }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate SKU or inactive category }
   /api/v1/items/{id}/active:
@@ -442,6 +443,7 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Active state changed }
+        "403": { $ref: "#/components/responses/ApiError", description: "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError)" }
   /api/v1/item-location-settings:
     get:
       operationId: listItemLocationSettings
@@ -795,6 +797,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid metadata }
+        "403": { $ref: "#/components/responses/ApiError", description: "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)" }
         "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
   /api/v1/receipts/export.csv:
@@ -1246,6 +1249,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError)" }
         "409": { $ref: "#/components/responses/ApiError", description: At least one Falak admin must remain; the last owner cannot be demoted }
   /api/v1/members:
     get:
@@ -1580,7 +1584,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/IamAssignment" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid subject or scope }
-        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required, or escalation }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)" }
         "404": { $ref: "#/components/responses/ApiError", description: Role or location not found in this organization }
   /api/v1/iam/assignments/{id}:
     parameters:
@@ -1623,6 +1627,25 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid cursor, action or subject filter }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
   # Module launcher (ADR-061): the catalog, the owner switches and upgrade requests.
+  /api/v1/plan:
+    get:
+      operationId: getPlan
+      summary: Read the organization's plan and the usage of every meter
+      description: >
+        Any signed-in member reads the plan. limit is the plan's cap on the meter,
+        or null when the plan leaves it unlimited; used is the current usage. A
+        limit lowered below the current usage still reports that usage: reads never
+        fail on limits, and only the writes that add a counted record are refused.
+        plan is null when the organization has no subscription; every meter is then
+        unlimited.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The plan and the meters, in display order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanStatus" }
+        "503": { $ref: "#/components/responses/ApiError", description: The plan is unavailable }
   /api/v1/modules:
     get:
       operationId: listModules
@@ -3047,3 +3070,31 @@ components:
         after: { type: [object, "null"], additionalProperties: true }
         reason: { type: string }
         created_at: { type: string, format: date-time }
+    PlanMeter:
+      type: object
+      required: [meter, limit, used]
+      properties:
+        meter: { type: string, enum: [seats, active_items, receipts_per_month, storage_bytes] }
+        limit: { type: [integer, "null"], minimum: 0, description: The plan's cap on the meter; null when the plan leaves it unlimited }
+        used: { type: integer, minimum: 0, description: The usage of the meter now; it can exceed a limit lowered after the usage was recorded }
+    PlanStatus:
+      type: object
+      required: [plan, meters]
+      properties:
+        plan:
+          description: The plan the organization is subscribed to, or null when it has no subscription
+          anyOf:
+            - { $ref: "#/components/schemas/SessionPlan" }
+            - { type: "null" }
+        meters:
+          type: array
+          items: { $ref: "#/components/schemas/PlanMeter" }
+    PlanLimitError:
+      type: object
+      description: "The 403 body of a write refused by a plan limit (error plan_limit_reached). Nothing was written. Fields are in the order the API writes them."
+      required: [error, meter, limit, used]
+      properties:
+        error: { type: string, enum: [plan_limit_reached] }
+        meter: { type: string, enum: [seats, active_items, receipts_per_month, storage_bytes] }
+        limit: { type: integer, minimum: 0, description: The plan's cap on the meter }
+        used: { type: integer, minimum: 0, description: The usage of the meter before the refused write }

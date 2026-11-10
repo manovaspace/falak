@@ -56,6 +56,16 @@ FROM entitlements.org_subscriptions
 WHERE org_id = $1
 FOR SHARE;
 
+-- name: GetOrgSubscriptionForUpdate :one
+-- Locks the subscription row for the rest of the transaction. A write checked
+-- against a plan limit takes it before it counts, so the checked writes of one
+-- organization run one at a time and each counts the rows the earlier ones
+-- committed (planlimits.Limits.AdmitTx).
+SELECT org_id, plan_key, status, started_at, ends_at, changed_by, reason, updated_at
+FROM entitlements.org_subscriptions
+WHERE org_id = $1
+FOR UPDATE;
+
 -- name: ListEnabledOrgModules :many
 SELECT module
 FROM entitlements.org_modules

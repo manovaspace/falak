@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	orbit "github.com/manovaspace/orbit-observability"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -586,6 +587,10 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		Subject: subject, Roles: roles, ScopeType: scopeType, ScopeID: scopeID,
 		ActorSubject: Subject(c), CanManageAdmins: canManageAdmins,
 	}); err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
 		switch {
 		case errors.Is(err, ErrAssignmentTargetIsAdmin):
 			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")

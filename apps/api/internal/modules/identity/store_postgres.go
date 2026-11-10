@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -18,10 +19,20 @@ import (
 type PostgresAccessStore struct {
 	db      *sql.DB
 	queries *sqlcgen.Queries
+	// limits refuses a grant that takes a seat the plan has no room for. nil
+	// admits every grant; the production wiring always sets it (WithLimits).
+	limits planlimits.Limits
 }
 
 func NewPostgresAccessStore(db *sql.DB) *PostgresAccessStore {
 	return &PostgresAccessStore{db: db, queries: sqlcgen.New(db)}
+}
+
+// WithLimits sets the plan limit port the role grants check. It returns the
+// store so the wiring reads in one expression.
+func (s *PostgresAccessStore) WithLimits(limits planlimits.Limits) *PostgresAccessStore {
+	s.limits = limits
+	return s
 }
 
 func orgID(ctx context.Context) uuid.UUID { return tenancy.MustOrg(ctx) }
@@ -231,6 +242,11 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	}
 	if hasOrgWideOwnerEntry(before) && !replacementKeepsOrgWideOwner(input) {
 		if err := ensureLastOwnerRemainsTx(ctx, tx, org, input.Subject); err != nil {
+			return err
+		}
+	}
+	if len(input.Roles) > 0 {
+		if err := s.admitNewSeatTx(ctx, tx, org, input.Subject); err != nil {
 			return err
 		}
 	}

@@ -106,6 +106,9 @@ type Store interface {
 	ListReceipts(ctx context.Context, query ReceiptListQuery) ([]Receipt, error)
 	Receipt(ctx context.Context, id string) (Receipt, *string, error)
 	InsertReceipt(ctx context.Context, insert ReceiptInsert) error
+	// AdmitStorage refuses an upload of size bytes over the plan's storage limit
+	// before the file is written (planlimits.Limits.Admit).
+	AdmitStorage(ctx context.Context, size int64) error
 	UpdateReceipt(ctx context.Context, update ReceiptUpdate) error
 	ExportReceipts(ctx context.Context, where string, args []any) (io.ReadCloser, error)
 

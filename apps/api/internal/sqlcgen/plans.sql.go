@@ -60,6 +60,33 @@ func (q *Queries) GetOrgSubscriptionForShare(ctx context.Context, orgID uuid.UUI
 	return i, err
 }
 
+const getOrgSubscriptionForUpdate = `-- name: GetOrgSubscriptionForUpdate :one
+SELECT org_id, plan_key, status, started_at, ends_at, changed_by, reason, updated_at
+FROM entitlements.org_subscriptions
+WHERE org_id = $1
+FOR UPDATE
+`
+
+// Locks the subscription row for the rest of the transaction. A write checked
+// against a plan limit takes it before it counts, so the checked writes of one
+// organization run one at a time and each counts the rows the earlier ones
+// committed (planlimits.Limits.AdmitTx).
+func (q *Queries) GetOrgSubscriptionForUpdate(ctx context.Context, orgID uuid.UUID) (EntitlementsOrgSubscription, error) {
+	row := q.db.QueryRowContext(ctx, getOrgSubscriptionForUpdate, orgID)
+	var i EntitlementsOrgSubscription
+	err := row.Scan(
+		&i.OrgID,
+		&i.PlanKey,
+		&i.Status,
+		&i.StartedAt,
+		&i.EndsAt,
+		&i.ChangedBy,
+		&i.Reason,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getPlan = `-- name: GetPlan :one
 SELECT key, name_fa, name_en, CAST(COALESCE(array_to_string(modules, ','), '') AS text) AS modules_csv, limit_seats, limit_active_items,
        limit_receipts_per_month, limit_storage_bytes, active, created_at, updated_at

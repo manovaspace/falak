@@ -232,6 +232,9 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 		}
 		return AssignmentEntry{}, err
 	}
+	if err := s.admitNewSeatTx(ctx, tx, org, input.Subject); err != nil {
+		return AssignmentEntry{}, err
+	}
 
 	id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
 		OrgID: org, Subject: input.Subject, RoleKey: input.Role,

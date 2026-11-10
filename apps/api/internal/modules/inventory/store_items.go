@@ -70,6 +70,9 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 	if exists {
 		_, err = tx.ExecContext(ctx, `UPDATE inventory.items SET category_id=$2,sku=$3,name_fa=$4,name_en=$5,unit=$6,min_threshold=$7,warn_threshold=$8,storage_requirement=$9,image_slug=$10,glyph=$11,color=$12,extras=$14,updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
 	} else {
+		if err := s.admitActiveItemTx(ctx, tx, org); err != nil {
+			return models.Item{}, err
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.items(id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,storage_requirement,image_slug,glyph,color,is_active,org_id,extras) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13,$14)`, id, input.CategoryID, input.SKU, input.NameFA, input.NameFA, input.Unit, input.MinThreshold, input.WarnThreshold, input.StorageRequirement, input.ImageSlug, input.Glyph, color, org, extras)
 		if err == nil {
 			payload := metering.ItemsActivePayload{
@@ -226,6 +229,9 @@ func (s *PostgresStore) SetItemActive(ctx context.Context, id uuid.UUID, active 
 	}
 
 	if !currentActive {
+		if err := s.admitActiveItemTx(ctx, tx, org); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE inventory.items SET is_active=TRUE,updated_at=now() WHERE id=$1 AND org_id=$2`, id, org); err != nil {
 			return err
 		}

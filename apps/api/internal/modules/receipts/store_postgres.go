@@ -17,6 +17,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	messagebus "github.com/manovaspace/orbit-message-bus"
@@ -29,10 +30,20 @@ type PostgresStore struct {
 	db       *sql.DB
 	queries  *sqlcgen.Queries
 	identity Identity
+	// limits refuses a receipt or a stored file the plan has no room for. nil
+	// admits every write; the production wiring always sets it (WithLimits).
+	limits planlimits.Limits
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
+}
+
+// WithLimits sets the plan limit port the receipt writes check. It returns the
+// store so the wiring reads in one expression.
+func (s *PostgresStore) WithLimits(limits planlimits.Limits) *PostgresStore {
+	s.limits = limits
+	return s
 }
 
 // receiptPaidLateral derives the paid Rial total once per receipt so listing,
@@ -208,6 +219,11 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	}
 	extras, err := encodeReceiptExtras(input.Extras)
 	if err != nil {
+		return err
+	}
+	// The plan check runs before the write and counts under the subscription
+	// lock, so the receipt and the file it stores are admitted or refused together.
+	if err := s.admitReceiptTx(ctx, tx, orgID, input.FileSize); err != nil {
 		return err
 	}
 	queries := s.queries.WithTx(tx)

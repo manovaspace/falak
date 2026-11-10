@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -48,7 +49,11 @@ type RouteDependencies struct {
 	// Entitlements answers the module check that runs before every inventory
 	// and receipts permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
-	Entitlements  entitlements.Entitlements
+	Entitlements entitlements.Entitlements
+	// PlanUsages counts each plan meter for the plan route (GET /api/v1/plan).
+	// It is set by the all-in-one process; the route answers without it only
+	// in the route-table check.
+	PlanUsages    planlimits.Usages
 	ReceiptMax    int64
 	AuthGateway   string
 	HTTPClient    *http.Client
@@ -245,8 +250,12 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 // is off. The store is optional; the route table check passes none.
 func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
 	store, _ := dependencies.Entitlements.(launcher.ModuleStore)
+	plans, _ := dependencies.Entitlements.(launcher.PlanStore)
 	v1 := app.Group("/api/v1")
-	launcher.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+	launcher.Handler{
+		Store: store, Plans: plans, Usages: dependencies.PlanUsages,
+		Auth: dependencies.Authenticator,
+	}.RegisterRoutes(v1)
 }
 
 // RegisterStaff mounts the staff platform console API under /api/v1/staff.

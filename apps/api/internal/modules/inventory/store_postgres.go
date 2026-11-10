@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -22,10 +23,20 @@ type PostgresStore struct {
 	db       *sql.DB
 	queries  *sqlcgen.Queries
 	identity Identity
+	// limits refuses a write the organization's plan has no room for. nil
+	// admits every write; the production wiring always sets it (WithLimits).
+	limits planlimits.Limits
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
+}
+
+// WithLimits sets the plan limit port the item writes check. It returns the
+// store so the wiring reads in one expression.
+func (s *PostgresStore) WithLimits(limits planlimits.Limits) *PostgresStore {
+	s.limits = limits
+	return s
 }
 
 // orgID is the request's organization. Every inventory read and write is

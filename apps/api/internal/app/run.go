@@ -137,6 +137,10 @@ func Run(mode Mode) error {
 	// split shape resolves them through the identity service's internal HTTP API
 	// instead. Either way the route checks go through an authorization.Checker:
 	// the in-process RBAC engine or the identity service's Check endpoint.
+	// The plan limits are read from the shared database in every mode. Each
+	// write that a limit can refuse receives this port, and the owning module
+	// supplies the usage count (PlanUsages).
+	limits := entitlements.NewPostgresStore(db)
 	var accessStore identity.AccessStore
 	var checker authorization.Authorizer
 	var identityModule moduleIdentity
@@ -145,7 +149,7 @@ func Run(mode Mode) error {
 		checker = httpClient
 		identityModule = httpClient
 	} else {
-		accessStore = identity.NewPostgresAccessStore(db)
+		accessStore = identity.NewPostgresAccessStore(db).WithLimits(limits)
 		// System roles are code, but their definitions live per organization in
 		// the identity schema. The sync is idempotent and runs before the first
 		// request can check a permission.
@@ -232,8 +236,8 @@ func Run(mode Mode) error {
 	// Build the inventory store in every process shape: the identity service
 	// also validates location-scoped role assignments through it, without
 	// reading inventory tables itself.
-	inventoryStore := inventory.NewPostgresStore(db, identityModule)
 	entitlementsStore := entitlements.NewPostgresStore(db)
+	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore)
 	var staffAuth *staff.StaffAuthenticator
 	if cfg.StaffJWKSURL != "" {
 		staffAuth = &staff.StaffAuthenticator{
@@ -250,13 +254,14 @@ func Run(mode Mode) error {
 
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
-		ReceiptStore:          receipts.NewPostgresStore(db, identityModule),
+		ReceiptStore:          receipts.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore),
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db),
 		Entitlements:          entitlementsStore,
+		PlanUsages:            PlanUsages(),
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,
