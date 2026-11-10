@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.16.0](https://github.com/manovaspace/falak/compare/v0.15.0...v0.16.0) (2026-11-10)
+
+
+### Features
+
+* **api:** enforce plan limits across launcher, identity, inventory and receipts ([0659d3a](https://github.com/manovaspace/falak/commit/0659d3ab55ce986638fc3aee91aaca1d07aff6eb))
+* **api:** enforce plan limits across launcher, identity, inventory and receipts ([408834f](https://github.com/manovaspace/falak/commit/408834f2ace27245b1eadc690f90af68042a0fcd))
+* **console:** implement platform staff administration console and API ([9aa7765](https://github.com/manovaspace/falak/commit/9aa77650c064393eeb343c70b017f23d47b5d89c))
+* **console:** implement platform staff administration console and API ([a66659a](https://github.com/manovaspace/falak/commit/a66659a77419aa5a595cd0dd2cc008578a753434))
+* **identity:** add public and signed invitation proxy endpoints and hash routing ([d0dc6f3](https://github.com/manovaspace/falak/commit/d0dc6f34264091f51ba0d5ca47eb111a51a89d5d))
+* **identity:** add public and signed invitation proxy endpoints and hash routing ([1e38a8e](https://github.com/manovaspace/falak/commit/1e38a8e3c0a51ffa4492745616d1a833bacfbcf3))
+* **web:** implement organization members management and invite interface ([21af459](https://github.com/manovaspace/falak/commit/21af4593b588ad4a3472bdf2287a212611bb84f8))
+* **web:** implement organization members management and invite interface ([a56b28b](https://github.com/manovaspace/falak/commit/a56b28bf2ea39a4d9ed4ea581ddf5b37a9227da8))
+* **web:** module navbars and stocks catalog cleanup ([b59a2e7](https://github.com/manovaspace/falak/commit/b59a2e78c78902e3211661ca58c27847d68bfe0d))
+* **web:** remove entrance navbar, add module navbar, and clean up catalog tabs ([80b46d2](https://github.com/manovaspace/falak/commit/80b46d255b8586f9cf8ff901994d28640028f449))
+
+
+### Bug Fixes
+
+* **api:** format staff dto with gofmt ([fa9419a](https://github.com/manovaspace/falak/commit/fa9419ad0965747ff8eb1249469736c39dcc5c3c))
+* **api:** handle close errors in deferred cleanup for linter compliance ([351507b](https://github.com/manovaspace/falak/commit/351507baf7d7520de8123a9ddd4f99644e4e88ca))
+* **api:** optimize movement batch queries, add db security indexes, and standardize error envelopes ([cec2144](https://github.com/manovaspace/falak/commit/cec214496192491b54c9dee217c0bd9821fbf1eb))
+* **provisioning:** detect insert via xmax to avoid duplicate audit rows on replay ([027191d](https://github.com/manovaspace/falak/commit/027191d7d5d0442e6989d1d68911057da1674a5f))
+* **web:** resolve @manovaspace/ui 1.3.0 in lockfile ([a989edc](https://github.com/manovaspace/falak/commit/a989edc307a6ff470bb997f113eac190eea19907))
+
+
+### Code Refactoring
+
+* **web:** consolidate inventory navigation to 5 visible sections ([6197508](https://github.com/manovaspace/falak/commit/61975086f11a2ab02e1678b8159d6f2d91d5fee2))
+* **web:** streamline module navbar and clean up rail module links ([80a5c49](https://github.com/manovaspace/falak/commit/80a5c49dc517d23452b24dc6434f4f4f700a2057))
+
 ## [0.15.0](https://github.com/manovaspace/falak/compare/v0.14.0...v0.15.0) (2026-11-09)
 
 
