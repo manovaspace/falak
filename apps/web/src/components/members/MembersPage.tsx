@@ -1,0 +1,430 @@
+"use client";
+
+import type { Member, RoleAssignment } from "@falak/core/api/generated";
+import {
+  Button,
+  EmptyState,
+  EntityBrowser,
+  FieldMessage,
+  Pagination,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
+import { useEffect, useState } from "react";
+import { OpsApiError } from "../../lib/api";
+import { useAuthState, usePermissions } from "../../lib/auth";
+import { countLabel } from "../../lib/count-label";
+import {
+  ACCOUNT_ROLE_OPTIONS,
+  type AccountRole,
+} from "../../lib/data/accounts";
+import { useIamRoles } from "../../lib/data/iam";
+import {
+  useMemberPage,
+  useMemberScan,
+  useRemoveMember,
+  useSelfMember,
+  useSetMemberTier,
+  useSuspendMember,
+} from "../../lib/data/members";
+import { formatNumber } from "../../lib/format";
+import { useI18n } from "../../lib/i18n";
+import {
+  DEFAULT_MEMBER_FILTER,
+  filterMembers,
+  invitableTiers,
+  MEMBER_PAGE_SIZE,
+  type MemberFilter,
+  type MemberOperation,
+  type MemberTier,
+  memberErrorKey,
+  memberFilterCount,
+  memberListPlan,
+  memberRowActions,
+  memberTierLabelKey,
+  paginateMembers,
+} from "../../lib/members";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import AdaptiveEntityTable from "../AdaptiveEntityTable";
+import { useDialog } from "../Dialog";
+import { InlineLoadError } from "../InlineLoadError";
+import ListToolbar, { FilterGroup } from "../ListToolbar";
+import NotAllowed from "../NotAllowed";
+import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
+import { InviteMemberDialog } from "./InviteMemberDialog";
+import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
+import { MemberCard, MemberTableRow, memberLabel } from "./MemberListItems";
+import { PendingInvites } from "./PendingInvites";
+
+type Notice = { tone: "success" | "error"; text: string };
+
+/** The editor's account shape. Its legacy base roles are the member's role keys that name one. */
+function roleAssignmentFor(member: Member): RoleAssignment {
+  const accountRoles: readonly string[] = ACCOUNT_ROLE_OPTIONS;
+  return {
+    subject: member.subject,
+    display_name: member.display_name,
+    roles: member.roles
+      .map((role) => role.key)
+      .filter((key): key is AccountRole => accountRoles.includes(key)),
+    first_seen_at: member.joined_at,
+    last_seen_at: member.joined_at,
+  };
+}
+
+/**
+ * Members of the organization: search, tier and status filters, paging, the
+ * invite flow, pending invitations and the row actions the caller's tier allows.
+ */
+export function MembersPage() {
+  const { locale, localizeDigits, t } = useI18n();
+  const permissions = usePermissions();
+  const { session } = useAuthState();
+  const { confirm } = useDialog();
+  const canRead = permissions.has("users.staff.manage");
+  const canReadRoles = permissions.has("iam.roles.read");
+  const self = session?.subject ?? null;
+
+  // The caller's own tier decides which actions are offered. It is read from
+  // the caller's row; until it arrives, nothing that needs a tier is offered.
+  const selfMember = useSelfMember(canRead ? self : null);
+  const callerTier: MemberTier | null = selfMember.data?.tier ?? null;
+  const tiers = invitableTiers(callerTier);
+  const canInvite = tiers.length > 0;
+
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<MemberFilter>(DEFAULT_MEMBER_FILTER);
+  const [page, setPage] = useState(1);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [actionMember, setActionMember] = useState<Member | null>(null);
+  const [roleMember, setRoleMember] = useState<Member | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const plan = memberListPlan({ search: debouncedSearch, page, filter });
+  const pageQuery = useMemberPage(
+    canRead && plan.mode === "page" ? plan.query : null,
+  );
+  const scanQuery = useMemberScan(
+    canRead && plan.mode === "scan" ? plan.q : null,
+  );
+  const scanning = plan.mode === "scan";
+  const active = scanning ? scanQuery : pageQuery;
+
+  const locations = useLocationOptions(canReadRoles);
+  const roles = useIamRoles(canReadRoles);
+  const setTier = useSetMemberTier();
+  const suspend = useSuspendMember();
+  const remove = useRemoveMember();
+
+  // A scan returns every match, so this view pages it locally; a server page
+  // carries its own total.
+  const scanned = scanning
+    ? paginateMembers(filterMembers(scanQuery.data ?? [], filter), page)
+    : null;
+  const items = scanned ? scanned.items : (pageQuery.data?.items ?? []);
+  const total = scanned ? scanned.total : (pageQuery.data?.total ?? 0);
+  const pageCount = Math.max(1, Math.ceil(total / MEMBER_PAGE_SIZE));
+  const shownPage = scanned ? scanned.page : Math.min(page, pageCount);
+
+  useEffect(() => {
+    if (active.isSuccess && page > pageCount) setPage(pageCount);
+  }, [active.isSuccess, page, pageCount]);
+
+  if (!canRead) return <NotAllowed />;
+  if (active.error instanceof OpsApiError && active.error.status === 403) {
+    return <NotAllowed />;
+  }
+
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+  const changeFilter = (next: MemberFilter) => {
+    setFilter(next);
+    setPage(1);
+  };
+  const clearAll = () => {
+    setSearch("");
+    changeFilter(DEFAULT_MEMBER_FILTER);
+  };
+
+  const perform = async (
+    run: () => Promise<unknown>,
+    operation: Extract<MemberOperation, "tier" | "suspend" | "remove">,
+  ) => {
+    try {
+      await run();
+      setNotice({ tone: "success", text: t("memberSavedNotice") });
+    } catch (cause) {
+      setNotice({
+        tone: "error",
+        text: t(
+          memberErrorKey(cause, {
+            action: operation,
+            online: navigator.onLine,
+          }),
+        ),
+      });
+    }
+  };
+
+  const runAction = async (member: Member, action: MemberAction) => {
+    setNotice(null);
+    if (action.kind === "roles") {
+      setRoleMember(member);
+      return;
+    }
+    const name = memberLabel(member, locale, localizeDigits);
+    if (action.kind === "tier") {
+      const confirmed = await confirm({
+        title: t("memberTierChangeTitle"),
+        body: t("memberTierChangeBody")
+          .replace("{name}", name)
+          .replace("{tier}", t(memberTierLabelKey(action.tier))),
+        confirmLabel: t("memberTierChangeConfirm"),
+      });
+      if (!confirmed) return;
+      await perform(
+        () =>
+          setTier.mutateAsync({ subject: member.subject, tier: action.tier }),
+        "tier",
+      );
+      return;
+    }
+    if (action.kind === "suspend") {
+      const confirmed = await confirm({
+        title: t("memberSuspendTitle"),
+        body: t("memberSuspendBody"),
+        confirmLabel: t("memberSuspendConfirm"),
+        tone: "warning",
+      });
+      if (!confirmed) return;
+      await perform(() => suspend.mutateAsync(member.subject), "suspend");
+      return;
+    }
+    const confirmed = await confirm({
+      title: t("memberRemoveTitle"),
+      body: t("memberRemoveBody").replace("{name}", name),
+      confirmLabel: t("memberRemoveConfirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    await perform(() => remove.mutateAsync(member.subject), "remove");
+  };
+
+  const tierFilterOptions: { value: MemberFilter["tier"]; label: string }[] = [
+    { value: "all", label: t("all") },
+    ...(["owner", "admin", "member"] as const).map((tier) => ({
+      value: tier,
+      label: t(memberTierLabelKey(tier)),
+    })),
+  ];
+  const statusFilterOptions: {
+    value: MemberFilter["status"];
+    label: string;
+  }[] = [
+    { value: "all", label: t("all") },
+    { value: "active", label: t("active") },
+    { value: "suspended", label: t("memberStatusSuspended") },
+  ];
+
+  const countText = `${formatNumber(total, locale)} ${countLabel("member", total, t)}`;
+  const listState = {
+    isLoading: active.isPending,
+    isError: false,
+    isEmpty: items.length === 0,
+    hasActiveFilters:
+      Boolean(debouncedSearch.trim()) || memberFilterCount(filter) > 0,
+    loadErrorMessage: t("memberErrorFailed"),
+    emptyMessage: t("membersEmpty"),
+    emptyFilteredMessage: t("membersEmptyFiltered"),
+    clearFiltersLabel: t("clearAllFilters"),
+    onClearFilters: clearAll,
+    emptyContent: (
+      <EmptyState
+        title={t("membersEmpty")}
+        description={t("membersEmptyHint")}
+        action={
+          canInvite ? (
+            <Button
+              type="button"
+              className="touch-target"
+              onClick={() => setInviteOpen(true)}
+            >
+              {t("inviteMember")}
+            </Button>
+          ) : undefined
+        }
+      />
+    ),
+    loadingRows: 4,
+  };
+
+  const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
+
+  return (
+    <div className="page !pt-1 !pb-4">
+      <EntityBrowser
+        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
+        title={t("sectionMembers")}
+        description={t("membersDescription")}
+        primaryAction={
+          canInvite ? (
+            <Button
+              type="button"
+              className="touch-target"
+              onClick={() => setInviteOpen(true)}
+            >
+              {t("inviteMember")}
+            </Button>
+          ) : undefined
+        }
+        toolbar={
+          <ListToolbar
+            id="members"
+            search={{
+              value: search,
+              onChange: changeSearch,
+              placeholder: t("membersSearchPlaceholder"),
+            }}
+            filter={{
+              activeCount: memberFilterCount(filter),
+              onReset: () => changeFilter(DEFAULT_MEMBER_FILTER),
+              resultCount: active.isPending ? undefined : total,
+              children: (
+                <>
+                  <FilterGroup
+                    label={t("memberFilterTier")}
+                    options={tierFilterOptions}
+                    value={filter.tier}
+                    onChange={(tier) => changeFilter({ ...filter, tier })}
+                  />
+                  <FilterGroup
+                    label={t("status")}
+                    options={statusFilterOptions}
+                    value={filter.status}
+                    onChange={(status) => changeFilter({ ...filter, status })}
+                  />
+                </>
+              ),
+            }}
+          />
+        }
+        resultMeta={<span>{countText}</span>}
+        footer={
+          total > MEMBER_PAGE_SIZE ? (
+            <Pagination
+              page={shownPage}
+              pageSize={MEMBER_PAGE_SIZE}
+              total={total}
+              onChange={setPage}
+              locale={locale}
+              aria-label={t("sectionMembers")}
+            />
+          ) : null
+        }
+      >
+        {notice &&
+          (notice.tone === "success" ? (
+            <div role="status">
+              <FieldMessage variant="success">{notice.text}</FieldMessage>
+            </div>
+          ) : (
+            <div role="alert">
+              <FieldMessage>{notice.text}</FieldMessage>
+            </div>
+          ))}
+        {active.isError ? (
+          <InlineLoadError
+            message={t(
+              memberErrorKey(active.error, {
+                action: "list",
+                online: navigator.onLine,
+              }),
+            )}
+            onRetry={() => void active.refetch()}
+          />
+        ) : (
+          <AdaptiveEntityTable
+            colSpan={5}
+            state={listState}
+            header={
+              <TableHeader>
+                <TableRow className="border-b border-border bg-muted/30">
+                  <TableHead className={headCell}>{t("iamUserName")}</TableHead>
+                  <TableHead className={headCell}>
+                    {t("memberFilterTier")}
+                  </TableHead>
+                  <TableHead className={headCell}>{t("memberRoles")}</TableHead>
+                  <TableHead className={headCell}>{t("status")}</TableHead>
+                  <TableHead className={`${headCell} text-end`}>
+                    <span className="sr-only">{t("memberActions")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+            }
+            mobile={
+              <ul className="m-0 grid list-none divide-y divide-border p-0">
+                {items.map((member) => (
+                  <MemberCard
+                    key={member.subject}
+                    member={member}
+                    onActions={(chosen) => setActionMember(chosen)}
+                  />
+                ))}
+              </ul>
+            }
+          >
+            {items.map((member) => (
+              <MemberTableRow
+                key={member.subject}
+                member={member}
+                onActions={(chosen) => setActionMember(chosen)}
+              />
+            ))}
+          </AdaptiveEntityTable>
+        )}
+      </EntityBrowser>
+
+      {canInvite && <PendingInvites canManage={canInvite} />}
+
+      {inviteOpen && (
+        <InviteMemberDialog
+          tiers={tiers}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
+
+      {actionMember && (
+        <MemberActionsSheet
+          member={actionMember}
+          actions={memberRowActions({
+            caller: callerTier,
+            target: actionMember,
+            self,
+          })}
+          onAction={(action) => {
+            const chosen = actionMember;
+            setActionMember(null);
+            void runAction(chosen, action);
+          }}
+          onClose={() => setActionMember(null)}
+        />
+      )}
+
+      {roleMember && (
+        <AccountAccessSheet
+          key={roleMember.subject}
+          account={roleAssignmentFor(roleMember)}
+          roles={roles.data ?? []}
+          locations={locations.locations}
+          onClose={() => setRoleMember(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default MembersPage;

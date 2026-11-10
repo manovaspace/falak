@@ -1,7 +1,7 @@
 "use client";
 
-import UsersPage from "../../../../components/settings/UsersPage";
+import { MembersPage } from "../../../../components/members/MembersPage";
 
-export default function SettingsUsersRoute() {
-  return <UsersPage />;
+export default function OrgMembersRoute() {
+  return <MembersPage />;
 }

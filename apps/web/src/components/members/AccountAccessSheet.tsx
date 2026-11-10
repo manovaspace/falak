@@ -3,7 +3,6 @@
 import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   Button,
-  EntityBrowser,
   FieldMessage,
   Input,
   Label,
@@ -13,21 +12,12 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { opsApi } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
-import { countLabel } from "../../lib/count-label";
-import {
-  isAdminRole,
-  useAccounts,
-  useUpdateAccountName,
-} from "../../lib/data/accounts";
+import { isAdminRole, useUpdateAccountName } from "../../lib/data/accounts";
 import {
   type AssignmentScopeChoice,
   assignmentInput,
@@ -38,25 +28,23 @@ import {
   useCreateIamAssignment,
   useDeleteIamAssignment,
   useIamAssignments,
-  useIamRoles,
 } from "../../lib/data/iam";
 import { inventoryKeys } from "../../lib/data/inventory";
 import { displayName } from "../../lib/display-name";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
-import { normalizeSearchText } from "../../lib/search-text";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar from "../ListToolbar";
-import NotAllowed from "../NotAllowed";
 import ResponsiveSheet from "../Sheet";
-import { EmptyPanel, ToneBadge } from "../ui";
+import { EmptyPanel } from "../ui";
 
-type LocationOption = { id: string; name: Record<"fa" | "en", string> };
+/**
+ * The Falak role editor for one member: name, role grants and their scope.
+ * Moved from the old Settings → Users screen; Members opens it from a row.
+ */
+export type LocationOption = { id: string; name: Record<"fa" | "en", string> };
 
 /** Location names for the scope picker; the picker still works while it loads. */
-function useLocationOptions(enabled: boolean) {
+export function useLocationOptions(enabled: boolean) {
   const query = useQuery({
     queryKey: [...inventoryKeys.locations, "scope-options"],
     queryFn: () => opsApi.listLocations({ page: 1, page_size: 100 }),
@@ -143,7 +131,7 @@ function ScopePicker({
   );
 }
 
-function AccountAccessSheet({
+export function AccountAccessSheet({
   account,
   roles,
   locations,
@@ -418,185 +406,3 @@ function AccountAccessSheet({
     </ResponsiveSheet>
   );
 }
-
-/** Settings → Users: accounts, their roles, and the scope each grant applies to. */
-export function UsersPage() {
-  const { locale, t } = useI18n();
-  const permissions = usePermissions();
-  const canRead = permissions.has("users.staff.manage");
-  const canReadRoles = permissions.has("iam.roles.read");
-  const accounts = useAccounts(canRead);
-  const roles = useIamRoles(canReadRoles);
-  const locations = useLocationOptions(canReadRoles);
-  const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<RoleAssignment | null>(null);
-
-  const normalizedQuery = normalizeSearchText(query);
-  const items = useMemo(() => {
-    const all = accounts.data?.items ?? [];
-    if (!normalizedQuery) return all;
-    return all.filter((account) =>
-      normalizeSearchText(
-        `${account.display_name ?? ""} ${account.subject}`,
-      ).includes(normalizedQuery),
-    );
-  }, [accounts.data, normalizedQuery]);
-
-  if (!canRead) return <NotAllowed />;
-
-  const countText = `${formatNumber(items.length, locale)} ${countLabel(
-    "row",
-    items.length,
-    t,
-  )}`;
-
-  const tableState = {
-    isLoading: accounts.isPending,
-    isError: accounts.isError,
-    isEmpty: items.length === 0,
-    hasActiveFilters: Boolean(normalizedQuery),
-    loadErrorMessage: t("iamUsersLoadFailed"),
-    emptyMessage: t("iamUsersEmpty"),
-    emptyFilteredMessage: t("iamUsersNoMatch"),
-    clearFiltersLabel: t("clearFilter"),
-    onClearFilters: () => setQuery(""),
-    emptyContent: <EmptyPanel title={t("iamUsersEmpty")} />,
-    loadingRows: 4,
-  };
-
-  return (
-    <div className="page !pt-1 !pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
-        title={t("iamUsersTitle")}
-        description={`${t("iamUsersHint")} · ${countText}`}
-        toolbar={
-          <ListToolbar
-            id="iam-users"
-            search={{
-              value: query,
-              onChange: setQuery,
-              placeholder: t("iamUserSearchPlaceholder"),
-            }}
-          />
-        }
-      >
-        <AdaptiveEntityTable
-          colSpan={3}
-          state={tableState}
-          header={
-            <TableHeader>
-              <TableRow className="border-b border-border bg-muted/30">
-                <TableHead className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-                  {t("iamUserName")}
-                </TableHead>
-                <TableHead className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-                  {t("iamBaseRoles")}
-                </TableHead>
-                <TableHead className="px-4 py-2.5 text-end text-xs font-semibold text-muted-foreground">
-                  {t("status")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-          }
-          mobile={
-            <ul className="m-0 grid list-none divide-y divide-border p-0">
-              {items.map((account) => {
-                const named = displayName(account.display_name)[locale];
-                return (
-                  <li key={account.subject} className="grid gap-2 p-4">
-                    <div className="min-w-0">
-                      <strong className="block truncate">{named}</strong>
-                      <span
-                        dir="ltr"
-                        className="block truncate text-[11px] text-muted-foreground"
-                      >
-                        {account.subject}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {account.roles.length === 0 ? (
-                          <ToneBadge tone="warning">
-                            {t("accountAwaitingRole")}
-                          </ToneBadge>
-                        ) : (
-                          account.roles.map((role) => (
-                            <ToneBadge key={role}>{t(role)}</ToneBadge>
-                          ))
-                        )}
-                      </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="touch-target px-3 text-xs"
-                        onClick={() => setEditing(account)}
-                      >
-                        {t("iamUserManage")}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          }
-        >
-          {items.map((account) => {
-            const named = displayName(account.display_name)[locale];
-            return (
-              <TableRow
-                key={account.subject}
-                className="border-b border-border last:border-b-0"
-              >
-                <TableCell className="px-4 py-3">
-                  <strong className="block truncate text-sm">{named}</strong>
-                  <span
-                    dir="ltr"
-                    className="block truncate text-[11px] text-muted-foreground"
-                  >
-                    {account.subject}
-                  </span>
-                </TableCell>
-                <TableCell className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {account.roles.length === 0 ? (
-                      <ToneBadge tone="warning">
-                        {t("accountAwaitingRole")}
-                      </ToneBadge>
-                    ) : (
-                      account.roles.map((role) => (
-                        <ToneBadge key={role}>{t(role)}</ToneBadge>
-                      ))
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell className="px-4 py-3 text-end">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="touch-target px-3 text-xs"
-                    onClick={() => setEditing(account)}
-                  >
-                    {t("iamUserManage")}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </AdaptiveEntityTable>
-      </EntityBrowser>
-
-      {editing && (
-        <AccountAccessSheet
-          key={editing.subject}
-          account={editing}
-          roles={roles.data ?? []}
-          locations={locations.locations}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </div>
-  );
-}
-
-export default UsersPage;
