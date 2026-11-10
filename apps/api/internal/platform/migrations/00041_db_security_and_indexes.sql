@@ -7,7 +7,7 @@ SET statement_timeout = '60s';
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE metering.processed_events ENABLE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE metering.processed_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE metering.processed_events NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON metering.processed_events;
 CREATE POLICY tenant_isolation ON metering.processed_events
     USING (org_id = current_setting('app.org_id')::uuid)

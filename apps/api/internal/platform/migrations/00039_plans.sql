@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS entitlements.org_subscriptions (
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE entitlements.org_subscriptions ENABLE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE entitlements.org_subscriptions FORCE ROW LEVEL SECURITY;
+ALTER TABLE entitlements.org_subscriptions NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON entitlements.org_subscriptions;
 CREATE POLICY tenant_isolation ON entitlements.org_subscriptions
   USING (org_id = current_setting('app.org_id')::uuid)
@@ -114,7 +114,6 @@ RETURNS TABLE (
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, entitlements
-SET row_security = off
 AS $$
   SELECT org_id, plan_key, status, started_at, ends_at, updated_at
   FROM entitlements.org_subscriptions

@@ -34,7 +34,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS module_requests_one_open
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE entitlements.module_requests ENABLE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE entitlements.module_requests FORCE ROW LEVEL SECURITY;
+ALTER TABLE entitlements.module_requests NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON entitlements.module_requests;
 CREATE POLICY tenant_isolation ON entitlements.module_requests
   USING (org_id = current_setting('app.org_id')::uuid)
@@ -78,7 +78,6 @@ RETURNS TABLE (
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, entitlements
-SET row_security = off
 AS $$
   SELECT id, org_id, module, requested_by, note, status, resolved_by, resolution_note, created_at, resolved_at
   FROM entitlements.module_requests

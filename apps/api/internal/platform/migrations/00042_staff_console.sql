@@ -8,6 +8,8 @@ SET statement_timeout = '60s';
 
 -- 1. IAM audit reason
 ALTER TABLE identity.iam_audit ADD COLUMN IF NOT EXISTS reason text NOT NULL DEFAULT '';
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.iam_audit NO FORCE ROW LEVEL SECURITY;
 
 -- 2. Tenant name and slug in provisioning
 ALTER TABLE provisioning.orgs ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT '';
@@ -15,6 +17,13 @@ ALTER TABLE provisioning.orgs ADD COLUMN IF NOT EXISTS slug text NOT NULL DEFAUL
 
 -- squawk-ignore require-concurrent-index-creation -- goose runs migrations in a transaction where CONCURRENTLY is not allowed
 CREATE INDEX IF NOT EXISTS orgs_slug_idx ON provisioning.orgs (slug) WHERE slug <> '';
+
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE provisioning.orgs NO FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON provisioning.orgs;
+CREATE POLICY tenant_isolation ON provisioning.orgs
+  USING (current_setting('app.org_id', true) IS NULL OR org_id = current_setting('app.org_id', true)::uuid)
+  WITH CHECK (current_setting('app.org_id', true) IS NULL OR org_id = current_setting('app.org_id', true)::uuid);
 
 -- 3. Entitlement limit overrides
 CREATE TABLE IF NOT EXISTS entitlements.org_limit_overrides (
@@ -31,7 +40,7 @@ CREATE TABLE IF NOT EXISTS entitlements.org_limit_overrides (
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE entitlements.org_limit_overrides ENABLE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE entitlements.org_limit_overrides FORCE ROW LEVEL SECURITY;
+ALTER TABLE entitlements.org_limit_overrides NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON entitlements.org_limit_overrides;
 CREATE POLICY tenant_isolation ON entitlements.org_limit_overrides
   USING (org_id = current_setting('app.org_id')::uuid)
@@ -69,7 +78,6 @@ RETURNS TABLE (
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, entitlements
-SET row_security = off
 AS $$
   SELECT org_id, limit_seats, limit_active_items, limit_receipts_per_month, limit_storage_bytes, changed_by, reason, updated_at
   FROM entitlements.org_limit_overrides
@@ -101,7 +109,6 @@ RETURNS TABLE (
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, identity
-SET row_security = off
 AS $$
   SELECT id, org_id, actor_subject, action, target_type, target_id, before, after, reason, created_at
   FROM identity.iam_audit
@@ -127,7 +134,17 @@ DROP FUNCTION IF EXISTS entitlements.list_org_limit_overrides();
 -- squawk-ignore ban-drop-table -- rollback drops only the table added by this migration
 DROP TABLE IF EXISTS entitlements.org_limit_overrides;
 
+DROP POLICY IF EXISTS tenant_isolation ON provisioning.orgs;
+CREATE POLICY tenant_isolation ON provisioning.orgs
+  USING (org_id = current_setting('app.org_id')::uuid)
+  WITH CHECK (org_id = current_setting('app.org_id')::uuid);
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE provisioning.orgs FORCE ROW LEVEL SECURITY;
+
 DROP INDEX IF EXISTS provisioning.orgs_slug_idx;
 ALTER TABLE provisioning.orgs DROP COLUMN IF EXISTS slug;
 ALTER TABLE provisioning.orgs DROP COLUMN IF EXISTS name;
+
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.iam_audit FORCE ROW LEVEL SECURITY;
 ALTER TABLE identity.iam_audit DROP COLUMN IF EXISTS reason;
