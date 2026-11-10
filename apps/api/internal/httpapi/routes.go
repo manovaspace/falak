@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
@@ -58,6 +59,9 @@ type RouteDependencies struct {
 	// registers that group.
 	IdentityInternalToken string
 	Version               versioning.VersionIdentity
+	StaffStore            staff.Store
+	StaffAudit            staff.AuditReader
+	StaffAuthenticator    *staff.StaffAuthenticator
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -75,6 +79,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterTenantEntry(app, dependencies)
 	RegisterPeople(app, dependencies)
 	RegisterModules(app, dependencies)
+	RegisterStaff(app, dependencies)
 }
 
 // RegisterHealth serves the liveness and readiness probes. Readiness checks the
@@ -237,6 +242,16 @@ func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
 	store, _ := dependencies.Entitlements.(launcher.ModuleStore)
 	v1 := app.Group("/api/v1")
 	launcher.Handler{Store: store, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterStaff mounts the staff platform console API under /api/v1/staff.
+func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	staffGroup := v1.Group("/staff", staff.StaffAuth(dependencies.StaffAuthenticator))
+	staff.Handler{
+		Store: dependencies.StaffStore,
+		Audit: dependencies.StaffAudit,
+	}.RegisterRoutes(staffGroup)
 }
 
 // peopleRoutePrefixes are the paths the People handler registers.

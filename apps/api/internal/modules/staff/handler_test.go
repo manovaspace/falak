@@ -1,0 +1,473 @@
+package staff_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+)
+
+type mockStore struct {
+	orgs          map[uuid.UUID]provisioning.OrgRecord
+	subscriptions map[uuid.UUID]entitlements.Subscription
+	limits        map[uuid.UUID]entitlements.Limits
+	overrides     map[uuid.UUID]entitlements.LimitOverrides
+	plans         map[string]entitlements.Plan
+	modules       map[uuid.UUID]map[entitlements.Module]bool
+	requests      map[uuid.UUID]entitlements.ModuleRequest
+}
+
+func newMockStore() *mockStore {
+	return &mockStore{
+		orgs:          make(map[uuid.UUID]provisioning.OrgRecord),
+		subscriptions: make(map[uuid.UUID]entitlements.Subscription),
+		limits:        make(map[uuid.UUID]entitlements.Limits),
+		overrides:     make(map[uuid.UUID]entitlements.LimitOverrides),
+		plans: map[string]entitlements.Plan{
+			"free": {
+				Key:     "free",
+				NameFa:  "رایگان",
+				NameEn:  "Free",
+				Modules: []entitlements.Module{entitlements.ModuleInventory},
+				Active:  true,
+			},
+			"pro": {
+				Key:     "pro",
+				NameFa:  "حرفه‌ای",
+				NameEn:  "Pro",
+				Modules: []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance, entitlements.ModulePeople},
+				Active:  true,
+			},
+		},
+		modules:  make(map[uuid.UUID]map[entitlements.Module]bool),
+		requests: make(map[uuid.UUID]entitlements.ModuleRequest),
+	}
+}
+
+func (m *mockStore) GetOrg(ctx context.Context, orgID uuid.UUID) (provisioning.OrgRecord, error) {
+	org, ok := m.orgs[orgID]
+	if !ok {
+		return provisioning.OrgRecord{}, fmt.Errorf("org %s not found", orgID)
+	}
+	return org, nil
+}
+
+func (m *mockStore) ListOrgs(ctx context.Context, search string, limit, offset int) ([]provisioning.OrgRecord, int64, error) {
+	var res []provisioning.OrgRecord
+	for _, o := range m.orgs {
+		res = append(res, o)
+	}
+	return res, int64(len(res)), nil
+}
+
+func (m *mockStore) GetSubscription(ctx context.Context, orgID uuid.UUID) (*entitlements.Subscription, error) {
+	sub, ok := m.subscriptions[orgID]
+	if !ok {
+		return &entitlements.Subscription{
+			OrgID:   orgID,
+			PlanKey: "free",
+			Status:  "active",
+		}, nil
+	}
+	return &sub, nil
+}
+
+func (m *mockStore) SetSubscription(ctx context.Context, orgID uuid.UUID, planKey, status, actor, reason string) (entitlements.Subscription, error) {
+	sub := entitlements.Subscription{
+		OrgID:     orgID,
+		PlanKey:   planKey,
+		Status:    status,
+		ChangedBy: actor,
+		Reason:    reason,
+		UpdatedAt: time.Now(),
+	}
+	m.subscriptions[orgID] = sub
+	return sub, nil
+}
+
+func (m *mockStore) ListPlans(ctx context.Context) ([]entitlements.Plan, error) {
+	var list []entitlements.Plan
+	for _, p := range m.plans {
+		list = append(list, p)
+	}
+	return list, nil
+}
+
+func (m *mockStore) GetPlan(ctx context.Context, key string) (entitlements.Plan, error) {
+	p, ok := m.plans[key]
+	if !ok {
+		return entitlements.Plan{}, fmt.Errorf("plan %s not found", key)
+	}
+	return p, nil
+}
+
+func (m *mockStore) EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error) {
+	if ov, ok := m.overrides[orgID]; ok {
+		return ov.Limits, nil
+	}
+	return entitlements.Limits{}, nil
+}
+
+func (m *mockStore) GetLimitOverrides(ctx context.Context, orgID uuid.UUID) (entitlements.LimitOverrides, bool, error) {
+	ov, ok := m.overrides[orgID]
+	return ov, ok, nil
+}
+
+func (m *mockStore) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, limits entitlements.Limits, actor, reason string) (entitlements.LimitOverrides, error) {
+	if err := entitlements.ValidateLimits(limits); err != nil {
+		return entitlements.LimitOverrides{}, err
+	}
+	ov := entitlements.LimitOverrides{
+		OrgID:     orgID,
+		Limits:    limits,
+		ChangedBy: actor,
+		Reason:    reason,
+		UpdatedAt: time.Now(),
+	}
+	m.overrides[orgID] = ov
+	return ov, nil
+}
+
+func (m *mockStore) Usage(ctx context.Context, orgID uuid.UUID) (entitlements.Usage, error) {
+	return entitlements.Usage{Seats: 2, ActiveItems: 50}, nil
+}
+
+func (m *mockStore) ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error) {
+	sub, _ := m.GetSubscription(ctx, orgID)
+	plan := m.plans[sub.PlanKey]
+	mods := []entitlements.Module{entitlements.ModuleInventory, entitlements.ModuleFinance, entitlements.ModulePeople}
+	var res []entitlements.ModuleStatus
+	orgMods := m.modules[orgID]
+	if orgMods == nil {
+		orgMods = make(map[entitlements.Module]bool)
+	}
+	for _, mod := range mods {
+		inPlan := false
+		for _, pm := range plan.Modules {
+			if pm == mod {
+				inPlan = true
+				break
+			}
+		}
+		state := entitlements.StateNotInPlan
+		if inPlan {
+			if orgMods[mod] {
+				state = entitlements.StateEnabled
+			} else {
+				state = entitlements.StateAvailable
+			}
+		}
+		res = append(res, entitlements.ModuleStatus{
+			Key:   mod,
+			State: state,
+		})
+	}
+	return res, nil
+}
+
+func (m *mockStore) Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
+	sub, _ := m.GetSubscription(ctx, orgID)
+	plan := m.plans[sub.PlanKey]
+	inPlan := false
+	for _, pm := range plan.Modules {
+		if pm == module {
+			inPlan = true
+			break
+		}
+	}
+	if !inPlan {
+		return entitlements.ErrModuleNotInPlan
+	}
+	if m.modules[orgID] == nil {
+		m.modules[orgID] = make(map[entitlements.Module]bool)
+	}
+	m.modules[orgID][module] = true
+	return nil
+}
+
+func (m *mockStore) Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
+	if m.modules[orgID] != nil {
+		m.modules[orgID][module] = false
+	}
+	return nil
+}
+
+func (m *mockStore) ListModuleRequests(ctx context.Context) ([]entitlements.ModuleRequest, error) {
+	var list []entitlements.ModuleRequest
+	for _, r := range m.requests {
+		list = append(list, r)
+	}
+	return list, nil
+}
+
+func (m *mockStore) ResolveModuleRequest(ctx context.Context, orgID uuid.UUID, requestID uuid.UUID, approved bool, actor, note string) (entitlements.ModuleRequest, error) {
+	req, ok := m.requests[requestID]
+	if !ok {
+		return entitlements.ModuleRequest{}, entitlements.ErrRequestNotFound
+	}
+	if req.Status != entitlements.RequestOpen {
+		return entitlements.ModuleRequest{}, errors.New("request already resolved")
+	}
+	status := entitlements.RequestDeclined
+	if approved {
+		status = entitlements.RequestApproved
+	}
+	now := time.Now()
+	req.Status = status
+	req.ResolvedBy = actor
+	req.ResolutionNote = note
+	req.ResolvedAt = &now
+	m.requests[requestID] = req
+	return req, nil
+}
+
+type mockAuditReader struct {
+	items []staff.AuditItemDTO
+}
+
+func (a *mockAuditReader) ListAudit(ctx context.Context, targetOrg *uuid.UUID, filterAction string, cursorBefore *time.Time, limit int) ([]staff.AuditItemDTO, error) {
+	return a.items, nil
+}
+
+func setupTestApp(store staff.Store, audit staff.AuditReader) *fiber.App {
+	app := fiber.New()
+	// Mock auth context injector
+	app.Use(func(c fiber.Ctx) error {
+		ctx := staff.WithStaffSubject(c.Context(), "staff:test-admin")
+		c.SetContext(ctx)
+		return c.Next()
+	})
+	handler := staff.Handler{
+		Store: store,
+		Audit: audit,
+	}
+	v1 := app.Group("/api/v1/staff")
+	handler.RegisterRoutes(v1)
+	return app
+}
+
+func TestStaffHandler(t *testing.T) {
+	store := newMockStore()
+	audit := &mockAuditReader{
+		items: []staff.AuditItemDTO{
+			{
+				ID:           uuid.New(),
+				ActorSubject: "staff:test-admin",
+				Action:       "limits.overridden",
+				Reason:       "customer upgrade request",
+				CreatedAt:    time.Now(),
+			},
+		},
+	}
+	app := setupTestApp(store, audit)
+
+	testOrgID := uuid.New()
+	store.orgs[testOrgID] = provisioning.OrgRecord{
+		OrgID:         testOrgID,
+		Name:          "Acme Corp",
+		Slug:          "acme",
+		ProvisionedAt: time.Now(),
+	}
+
+	t.Run("list tenants", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+	})
+
+	t.Run("get tenant detail", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/staff/tenants/%s", testOrgID), nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+
+		var detail staff.TenantDetailDTO
+		if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+			t.Fatal(err)
+		}
+		if detail.Slug != "acme" {
+			t.Fatalf("slug = %q, want acme", detail.Slug)
+		}
+	})
+
+	t.Run("get unknown tenant returns 404", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/staff/tenants/%s", uuid.New()), nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", resp.StatusCode)
+		}
+	})
+
+	t.Run("subscription update requires reason >= 3 chars", func(t *testing.T) {
+		payload := []byte(`{"plan_key":"pro","status":"active","reason":"no"}`)
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/staff/tenants/%s/subscription", testOrgID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+
+		// Valid reason
+		payload = []byte(`{"plan_key":"pro","status":"active","reason":"upgraded by sales contract"}`)
+		req = httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/staff/tenants/%s/subscription", testOrgID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+	})
+
+	t.Run("limits update requires reason >= 3 chars", func(t *testing.T) {
+		payload := []byte(`{"limits":{"seats":10},"reason":"ab"}`)
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/staff/tenants/%s/limits", testOrgID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+
+		// Valid reason
+		payload = []byte(`{"limits":{"seats":10},"reason":"temporary expansion"}`)
+		req = httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/staff/tenants/%s/limits", testOrgID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+	})
+
+	t.Run("toggle module outside plan returns 409", func(t *testing.T) {
+		// Change org plan back to free
+		store.subscriptions[testOrgID] = entitlements.Subscription{
+			OrgID:   testOrgID,
+			PlanKey: "free",
+			Status:  "active",
+		}
+
+		payload := []byte(`{"enabled":true,"reason":"force enable finance"}`)
+		req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/tenants/%s/modules/finance/toggle", testOrgID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusConflict {
+			t.Fatalf("status = %d, want 409", resp.StatusCode)
+		}
+	})
+
+	t.Run("module requests resolve", func(t *testing.T) {
+		reqID := uuid.New()
+		store.requests[reqID] = entitlements.ModuleRequest{
+			ID:          reqID,
+			OrgID:       testOrgID,
+			Module:      entitlements.ModuleFinance,
+			RequestedBy: "tenant:owner",
+			Note:        "need finance module",
+			Status:      entitlements.RequestOpen,
+			CreatedAt:   time.Now(),
+		}
+
+		// List requests
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/requests", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+
+		// Resolve request without reason returns 400
+		payload := []byte(`{"status":"approved","reason":""}`)
+		req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/requests/%s/resolve", reqID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+
+		// Resolve request with valid reason
+		payload = []byte(`{"status":"approved","resolution_note":"Approved by board","reason":"signed contract"}`)
+		req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/requests/%s/resolve", reqID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+
+		// Resolve again returns 409 already resolved
+		req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/requests/%s/resolve", reqID), bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusConflict {
+			t.Fatalf("status = %d, want 409", resp.StatusCode)
+		}
+	})
+
+	t.Run("list plans", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/plans", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+	})
+
+	t.Run("list audit", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/audit", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+	})
+}

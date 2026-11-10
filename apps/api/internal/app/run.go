@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -232,6 +233,21 @@ func Run(mode Mode) error {
 	// also validates location-scoped role assignments through it, without
 	// reading inventory tables itself.
 	inventoryStore := inventory.NewPostgresStore(db, identityModule)
+	entitlementsStore := entitlements.NewPostgresStore(db)
+	var staffAuth *staff.StaffAuthenticator
+	if cfg.StaffJWKSURL != "" {
+		staffAuth = &staff.StaffAuthenticator{
+			Verifier: staff.NewRemoteJWKSVerifier(cfg.StaffJWKSURL, 5*time.Minute),
+			Issuer:   cfg.StaffIssuer,
+			Audience: cfg.StaffAudience,
+		}
+	}
+	staffStore := &staff.StoreAdapter{
+		Provisioning: provisioningStore,
+		Entitlements: entitlementsStore,
+	}
+	staffAudit := staff.NewPostgresAuditReader(db)
+
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
 		ReceiptStore:          receipts.NewPostgresStore(db, identityModule),
@@ -240,7 +256,7 @@ func Run(mode Mode) error {
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db),
-		Entitlements:          entitlements.NewPostgresStore(db),
+		Entitlements:          entitlementsStore,
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,
@@ -249,6 +265,9 @@ func Run(mode Mode) error {
 		Authenticator:         authenticator,
 		IdentityInternalToken: cfg.IdentityInternalToken,
 		Version:               version,
+		StaffStore:            staffStore,
+		StaffAudit:            staffAudit,
+		StaffAuthenticator:    staffAuth,
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,

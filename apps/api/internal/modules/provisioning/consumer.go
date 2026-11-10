@@ -13,10 +13,12 @@ import (
 	"github.com/manovaspace/orbit-message-bus/transport"
 )
 
-// The four Orbit Auth lifecycle subjects this product consumes from the
+// The Orbit Auth lifecycle subjects this product consumes from the
 // catalog. The version travels in envelope metadata.version.
 const (
 	SubjectOrgCreated          = "auth.org.created"
+	SubjectOrgRenamed          = "auth.org.renamed"
+	SubjectOrgUpdated          = "auth.org.updated"
 	SubjectMembershipAdded     = "auth.membership.added"
 	SubjectMembershipRemoved   = "auth.membership.removed"
 	SubjectMembershipSuspended = "auth.membership.suspended"
@@ -39,6 +41,8 @@ type EventStore interface {
 	Provisioner
 	AssignmentRemover
 	FirstOwnerGranter
+	ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
+	UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
 }
 
 // Consumer subscribes to the Orbit Auth organization and membership events and
@@ -89,6 +93,8 @@ func (c *Consumer) Start(ctx context.Context) error {
 		handle  messagebus.Handler
 	}{
 		{SubjectOrgCreated, c.handleOrgCreated},
+		{SubjectOrgRenamed, c.handleOrgUpdated},
+		{SubjectOrgUpdated, c.handleOrgUpdated},
 		{SubjectMembershipAdded, c.handleMembershipAdded},
 		{SubjectMembershipRemoved, c.handleMembershipRemoved},
 		{SubjectMembershipSuspended, c.handleMembershipSuspended},
@@ -139,6 +145,13 @@ func (c *Consumer) idempotent(handler messagebus.Handler) messagebus.Handler {
 type orgCreatedPayload struct {
 	OrgID string `json:"org_id"`
 	Name  string `json:"name"`
+	Slug  string `json:"slug"`
+}
+
+type orgUpdatedPayload struct {
+	OrgID string `json:"org_id"`
+	Name  string `json:"name"`
+	Slug  string `json:"slug"`
 }
 
 type membershipPayload struct {
@@ -160,13 +173,39 @@ func (c *Consumer) handleOrgCreated(ctx context.Context, env messagebus.Envelope
 	if !ok {
 		return nil
 	}
-	if err := c.store.ProvisionOrg(ctx, orgID); err != nil {
+	name := strings.TrimSpace(payload.Name)
+	slug := strings.TrimSpace(payload.Slug)
+	if err := c.store.ProvisionOrgWithMetadata(ctx, orgID, name, slug); err != nil {
 		return fmt.Errorf("provision organization %s: %w", orgID, err)
 	}
 	c.logger.Info("provisioned organization from Orbit Auth",
 		"action", "provision_org",
 		"org_id", orgID.String(),
-		"org_name", payload.Name,
+		"org_name", name,
+		"org_slug", slug,
+		"envelope_id", env.ID)
+	return nil
+}
+
+func (c *Consumer) handleOrgUpdated(ctx context.Context, env messagebus.Envelope) error {
+	payload, ok := decodePayload[orgUpdatedPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	orgID, ok := c.validOrgID(env, payload.OrgID)
+	if !ok {
+		return nil
+	}
+	name := strings.TrimSpace(payload.Name)
+	slug := strings.TrimSpace(payload.Slug)
+	if err := c.store.UpdateOrgMetadata(ctx, orgID, name, slug); err != nil {
+		return fmt.Errorf("update organization metadata %s: %w", orgID, err)
+	}
+	c.logger.Info("updated organization metadata from Orbit Auth",
+		"action", "org_updated",
+		"org_id", orgID.String(),
+		"org_name", name,
+		"org_slug", slug,
 		"envelope_id", env.ID)
 	return nil
 }

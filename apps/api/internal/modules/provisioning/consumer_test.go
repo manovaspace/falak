@@ -14,13 +14,27 @@ import (
 )
 
 type fakeEventStore struct {
-	provisioned  []uuid.UUID
-	removals     []removalCall
-	provisionErr error
-	removeErr    error
-	ownerCalls   []removalCall
-	ownerGranted bool
-	ownerErr     error
+	provisioned    []uuid.UUID
+	provisionCalls []provisionCall
+	updateCalls    []updateMetadataCall
+	removals       []removalCall
+	provisionErr   error
+	removeErr      error
+	ownerCalls     []removalCall
+	ownerGranted   bool
+	ownerErr       error
+}
+
+type provisionCall struct {
+	orgID uuid.UUID
+	name  string
+	slug  string
+}
+
+type updateMetadataCall struct {
+	orgID uuid.UUID
+	name  string
+	slug  string
 }
 
 type removalCall struct {
@@ -29,10 +43,20 @@ type removalCall struct {
 }
 
 func (f *fakeEventStore) ProvisionOrg(_ context.Context, orgID uuid.UUID) error {
+	return f.ProvisionOrgWithMetadata(context.Background(), orgID, "", "")
+}
+
+func (f *fakeEventStore) ProvisionOrgWithMetadata(_ context.Context, orgID uuid.UUID, name, slug string) error {
 	if f.provisionErr != nil {
 		return f.provisionErr
 	}
 	f.provisioned = append(f.provisioned, orgID)
+	f.provisionCalls = append(f.provisionCalls, provisionCall{orgID: orgID, name: name, slug: slug})
+	return nil
+}
+
+func (f *fakeEventStore) UpdateOrgMetadata(_ context.Context, orgID uuid.UUID, name, slug string) error {
+	f.updateCalls = append(f.updateCalls, updateMetadataCall{orgID: orgID, name: name, slug: slug})
 	return nil
 }
 
@@ -299,5 +323,47 @@ func TestFirstOwnerErrorsAreReturnedForRetry(t *testing.T) {
 	})
 	if err := consumer.handleMembershipAdded(context.Background(), env); err == nil {
 		t.Fatal("a failed owner grant was acknowledged instead of retried")
+	}
+}
+
+func TestOrgCreatedPersistsNameAndSlug(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{
+		OrgID: orgID.String(),
+		Name:  "Test Organization",
+		Slug:  "test-org",
+	})
+	if err := consumer.handleOrgCreated(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.provisionCalls) != 1 {
+		t.Fatalf("provision calls count = %d, want 1", len(store.provisionCalls))
+	}
+	call := store.provisionCalls[0]
+	if call.orgID != orgID || call.name != "Test Organization" || call.slug != "test-org" {
+		t.Fatalf("call = %+v, want org=%s name='Test Organization' slug='test-org'", call, orgID)
+	}
+}
+
+func TestOrgUpdatedUpdatesNameAndSlug(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+	env := testEnvelope(t, SubjectOrgRenamed, orgUpdatedPayload{
+		OrgID: orgID.String(),
+		Name:  "New Org Name",
+		Slug:  "new-slug",
+	})
+	if err := consumer.handleOrgUpdated(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.updateCalls) != 1 {
+		t.Fatalf("update calls count = %d, want 1", len(store.updateCalls))
+	}
+	call := store.updateCalls[0]
+	if call.orgID != orgID || call.name != "New Org Name" || call.slug != "new-slug" {
+		t.Fatalf("call = %+v, want org=%s name='New Org Name' slug='new-slug'", call, orgID)
 	}
 }

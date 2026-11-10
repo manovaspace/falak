@@ -1643,6 +1643,230 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: The request is cancelled. }
         "404": { $ref: "#/components/responses/ApiError", description: No open request with that id for the module }
+  /api/v1/staff/tenants:
+    get:
+      operationId: listStaffTenants
+      summary: List tenants with pagination and search
+      parameters:
+        - name: search
+          in: query
+          description: Search term matching tenant name or slug
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Alias for search query
+          schema: { type: string }
+        - name: status
+          in: query
+          description: Filter by subscription status
+          schema: { type: string, enum: [active, trial, suspended] }
+        - name: plan
+          in: query
+          description: Filter by plan key
+          schema: { type: string }
+        - name: page
+          in: query
+          description: One-based page number
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          description: Page size, up to 100
+          schema: { type: integer, default: 50, maximum: 100 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: List of tenants
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTenantListResponse" }
+  /api/v1/staff/tenants/{id}:
+    get:
+      operationId: getStaffTenant
+      summary: Get complete details for a single tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tenant details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTenantDetail" }
+        "404": { $ref: "#/components/responses/ApiError", description: Tenant not found }
+  /api/v1/staff/tenants/{id}/subscription:
+    put:
+      operationId: updateStaffTenantSubscription
+      summary: Update tenant subscription plan or status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffUpdateSubscriptionRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Subscription updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffSubscription" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or invalid payload }
+        "404": { $ref: "#/components/responses/ApiError", description: Tenant not found }
+  /api/v1/staff/tenants/{id}/limits:
+    put:
+      operationId: updateStaffTenantLimits
+      summary: Update or clear custom limit overrides for a tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffUpdateLimitsRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Limit overrides updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffLimitOverrides" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or negative limits }
+        "404": { $ref: "#/components/responses/ApiError", description: Tenant not found }
+  /api/v1/staff/tenants/{id}/modules/{key}/toggle:
+    post:
+      operationId: toggleStaffTenantModule
+      summary: Emergency enable or disable a module for a tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffToggleModuleRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Module toggled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffToggleModuleResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required }
+        "404": { $ref: "#/components/responses/ApiError", description: Tenant or module not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Module not in plan }
+  /api/v1/staff/requests:
+    get:
+      operationId: listStaffModuleRequests
+      summary: List module upgrade requests across all tenants
+      parameters:
+        - name: status
+          in: query
+          description: Filter by status
+          schema: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: List of module requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/StaffModuleRequestItem" }
+  /api/v1/staff/requests/{id}/resolve:
+    post:
+      operationId: resolveStaffModuleRequest
+      summary: Approve or decline a tenant module upgrade request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffResolveRequestRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Resolved module request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffModuleRequestItem" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or invalid status }
+        "404": { $ref: "#/components/responses/ApiError", description: Request not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Request already resolved }
+  /api/v1/staff/plans:
+    get:
+      operationId: listStaffPlans
+      summary: List all plans from the catalog
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: List of catalog plans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/StaffPlan" }
+  /api/v1/staff/audit:
+    get:
+      operationId: listStaffAudit
+      summary: List IAM audit entries with optional org and action filters
+      parameters:
+        - name: org_id
+          in: query
+          description: Filter by organization UUID
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          description: Filter by IAM action name
+          schema: { type: string }
+        - name: before
+          in: query
+          description: Pagination cursor; return entries before this timestamp
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          description: Page size, up to 100
+          schema: { type: integer, default: 50, maximum: 100 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: List of audit entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/StaffAuditItem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -2512,4 +2736,176 @@ components:
         module: { type: string, enum: [inventory, finance, people] }
         status: { type: string, enum: [open], description: A new request is always open }
         note: { type: string, maxLength: 500 }
+        created_at: { type: string, format: date-time }
+    StaffLimits:
+      type: object
+      properties:
+        seats: { type: [integer, "null"], minimum: 0 }
+        active_items: { type: [integer, "null"], minimum: 0 }
+        receipts_per_month: { type: [integer, "null"], minimum: 0 }
+        storage_bytes: { type: [integer, "null"], minimum: 0 }
+    StaffLimitOverrides:
+      type: object
+      required: [org_id, limits, changed_by, reason, updated_at]
+      properties:
+        org_id: { type: string, format: uuid }
+        limits: { $ref: "#/components/schemas/StaffLimits" }
+        changed_by: { type: string }
+        reason: { type: string }
+        updated_at: { type: string, format: date-time }
+    StaffSubscription:
+      type: object
+      required: [plan_key, status, started_at, changed_by, reason, updated_at]
+      properties:
+        plan_key: { type: string }
+        status: { type: string }
+        started_at: { type: string, format: date-time }
+        ends_at: { type: [string, "null"], format: date-time }
+        changed_by: { type: string }
+        reason: { type: string }
+        updated_at: { type: string, format: date-time }
+    StaffTenantSummary:
+      type: object
+      required: [org_id, name, slug, plan_key, plan_name_fa, plan_name_en, status, active_modules, provisioned_at]
+      properties:
+        org_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        plan_key: { type: string }
+        plan_name_fa: { type: string }
+        plan_name_en: { type: string }
+        status: { type: string }
+        active_modules: { type: array, items: { type: string } }
+        provisioned_at: { type: string, format: date-time }
+    StaffTenantListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StaffTenantSummary" }
+        total: { type: integer }
+    StaffTenantModule:
+      type: object
+      required: [key, name_fa, name_en, description_fa, description_en, icon, state]
+      properties:
+        key: { type: string }
+        name_fa: { type: string }
+        name_en: { type: string }
+        description_fa: { type: string }
+        description_en: { type: string }
+        icon: { type: string }
+        state: { type: string }
+    StaffOpenRequest:
+      type: object
+      required: [id, module, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        module: { type: string }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+    StaffUsage:
+      type: object
+      required: [seats, active_items, receipts_per_month, storage_bytes, updated_at]
+      properties:
+        seats: { type: integer }
+        active_items: { type: integer }
+        receipts_per_month: { type: integer }
+        storage_bytes: { type: integer }
+        updated_at: { type: string, format: date-time }
+    StaffTenantDetail:
+      type: object
+      required: [org_id, name, slug, provisioned_at, subscription, effective_limits, usage, modules, open_requests]
+      properties:
+        org_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        provisioned_at: { type: string, format: date-time }
+        subscription: { $ref: "#/components/schemas/StaffSubscription" }
+        effective_limits: { $ref: "#/components/schemas/StaffLimits" }
+        overrides:
+          allOf:
+            - $ref: "#/components/schemas/StaffLimits"
+          nullable: true
+        usage: { $ref: "#/components/schemas/StaffUsage" }
+        modules:
+          type: array
+          items: { $ref: "#/components/schemas/StaffTenantModule" }
+        open_requests:
+          type: array
+          items: { $ref: "#/components/schemas/StaffOpenRequest" }
+    StaffUpdateSubscriptionRequest:
+      type: object
+      required: [plan_key, status, reason]
+      properties:
+        plan_key: { type: string }
+        status: { type: string }
+        ends_at: { type: [string, "null"], format: date-time }
+        reason: { type: string, minLength: 3 }
+    StaffUpdateLimitsRequest:
+      type: object
+      required: [limits, reason]
+      properties:
+        limits: { $ref: "#/components/schemas/StaffLimits" }
+        reason: { type: string, minLength: 3 }
+    StaffToggleModuleRequest:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3 }
+    StaffToggleModuleResponse:
+      type: object
+      required: [success, module, enabled]
+      properties:
+        success: { type: boolean }
+        module: { type: string }
+        enabled: { type: boolean }
+    StaffModuleRequestItem:
+      type: object
+      required: [id, org_id, org_name, org_slug, module, requested_by, note, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        org_name: { type: string }
+        org_slug: { type: string }
+        module: { type: string }
+        requested_by: { type: string }
+        note: { type: string }
+        status: { type: string }
+        resolved_by: { type: [string, "null"] }
+        resolution_note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+    StaffResolveRequestRequest:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [approved, declined] }
+        resolution_note: { type: string }
+        reason: { type: string, minLength: 3 }
+    StaffPlan:
+      type: object
+      required: [key, name_fa, name_en, description_fa, description_en, modules, limits]
+      properties:
+        key: { type: string }
+        name_fa: { type: string }
+        name_en: { type: string }
+        description_fa: { type: string }
+        description_en: { type: string }
+        modules: { type: array, items: { type: string } }
+        limits: { $ref: "#/components/schemas/StaffLimits" }
+    StaffAuditItem:
+      type: object
+      required: [id, org_id, actor_subject, action, target_type, target_id, before, after, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        actor_subject: { type: string }
+        action: { type: string }
+        target_type: { type: string }
+        target_id: { type: string }
+        before: { type: [object, "null"], additionalProperties: true }
+        after: { type: [object, "null"], additionalProperties: true }
+        reason: { type: string }
         created_at: { type: string, format: date-time }

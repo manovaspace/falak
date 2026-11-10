@@ -32,6 +32,9 @@ const (
 // ActionSubscriptionChanged names a plan subscription change for an organization.
 const ActionSubscriptionChanged = "subscription.changed"
 
+// ActionLimitsOverridden names a meter limits override for an organization.
+const ActionLimitsOverridden = "limits.overridden"
+
 // Module request actions: an organization asks for a module its plan does not
 // allow, cancels its own open request, or staff resolve it in the console.
 const (
@@ -56,6 +59,7 @@ type Entry struct {
 	TargetID     string
 	Before       any
 	After        any
+	Reason       string
 }
 
 // InsertTx writes one audit row inside the caller's transaction, so an access
@@ -70,9 +74,9 @@ func InsertTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, entry Entry) err
 		return fmt.Errorf("encode audit after value: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.iam_audit (org_id, actor_subject, action, target_type, target_id, before, after)
-		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
-		orgID, entry.ActorSubject, entry.Action, entry.TargetType, entry.TargetID, before, after,
+		INSERT INTO identity.iam_audit (org_id, actor_subject, action, target_type, target_id, before, after, reason)
+		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)`,
+		orgID, entry.ActorSubject, entry.Action, entry.TargetType, entry.TargetID, before, after, entry.Reason,
 	); err != nil {
 		return fmt.Errorf("write audit row: %w", err)
 	}

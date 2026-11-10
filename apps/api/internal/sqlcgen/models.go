@@ -37,6 +37,17 @@ type EntitlementsModuleRequest struct {
 	ResolvedAt     sql.NullTime
 }
 
+type EntitlementsOrgLimitOverride struct {
+	OrgID                 uuid.UUID
+	LimitSeats            sql.NullInt64
+	LimitActiveItems      sql.NullInt64
+	LimitReceiptsPerMonth sql.NullInt64
+	LimitStorageBytes     sql.NullInt64
+	ChangedBy             string
+	Reason                string
+	UpdatedAt             time.Time
+}
+
 type EntitlementsOrgSubscription struct {
 	OrgID     uuid.UUID
 	PlanKey   string
@@ -59,6 +70,8 @@ type ProvisioningOrg struct {
 	OrgID         uuid.UUID
 	ProvisionedAt time.Time
 	Source        string
+	Name          string
+	Slug          string
 }
 
 type ReceiptsOrgFieldConfig struct {

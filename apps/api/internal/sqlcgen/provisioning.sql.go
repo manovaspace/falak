@@ -11,6 +11,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const countOrgs = `-- name: CountOrgs :one
+SELECT count(*)
+FROM provisioning.orgs
+WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%')
+`
+
+func (q *Queries) CountOrgs(ctx context.Context, dollar_1 string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOrgs, dollar_1)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getProvisioned = `-- name: GetProvisioned :one
 SELECT EXISTS(
   SELECT 1 FROM provisioning.orgs WHERE org_id = $1
@@ -24,24 +37,52 @@ func (q *Queries) GetProvisioned(ctx context.Context, orgID uuid.UUID) (bool, er
 	return exists, err
 }
 
+const getProvisionedOrg = `-- name: GetProvisionedOrg :one
+SELECT org_id, provisioned_at, source, name, slug
+FROM provisioning.orgs
+WHERE org_id = $1
+`
+
+func (q *Queries) GetProvisionedOrg(ctx context.Context, orgID uuid.UUID) (ProvisioningOrg, error) {
+	row := q.db.QueryRowContext(ctx, getProvisionedOrg, orgID)
+	var i ProvisioningOrg
+	err := row.Scan(
+		&i.OrgID,
+		&i.ProvisionedAt,
+		&i.Source,
+		&i.Name,
+		&i.Slug,
+	)
+	return i, err
+}
+
 const insertProvisionedOrg = `-- name: InsertProvisionedOrg :exec
-INSERT INTO provisioning.orgs (org_id, source)
-VALUES ($1, $2)
-ON CONFLICT (org_id) DO NOTHING
+INSERT INTO provisioning.orgs (org_id, source, name, slug)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (org_id) DO UPDATE
+SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE provisioning.orgs.name END,
+    slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE provisioning.orgs.slug END
 `
 
 type InsertProvisionedOrgParams struct {
 	OrgID  uuid.UUID
 	Source string
+	Name   string
+	Slug   string
 }
 
 func (q *Queries) InsertProvisionedOrg(ctx context.Context, arg InsertProvisionedOrgParams) error {
-	_, err := q.db.ExecContext(ctx, insertProvisionedOrg, arg.OrgID, arg.Source)
+	_, err := q.db.ExecContext(ctx, insertProvisionedOrg,
+		arg.OrgID,
+		arg.Source,
+		arg.Name,
+		arg.Slug,
+	)
 	return err
 }
 
 const listProvisionedOrgs = `-- name: ListProvisionedOrgs :many
-SELECT org_id, provisioned_at, source
+SELECT org_id, provisioned_at, source, name, slug
 FROM provisioning.orgs
 ORDER BY org_id
 `
@@ -55,7 +96,13 @@ func (q *Queries) ListProvisionedOrgs(ctx context.Context) ([]ProvisioningOrg, e
 	var items []ProvisioningOrg
 	for rows.Next() {
 		var i ProvisioningOrg
-		if err := rows.Scan(&i.OrgID, &i.ProvisionedAt, &i.Source); err != nil {
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ProvisionedAt,
+			&i.Source,
+			&i.Name,
+			&i.Slug,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -67,4 +114,64 @@ func (q *Queries) ListProvisionedOrgs(ctx context.Context) ([]ProvisioningOrg, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const searchOrgs = `-- name: SearchOrgs :many
+SELECT org_id, provisioned_at, source, name, slug
+FROM provisioning.orgs
+WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%')
+ORDER BY provisioned_at DESC, org_id
+LIMIT $2 OFFSET $3
+`
+
+type SearchOrgsParams struct {
+	Column1 string
+	Limit   int32
+	Offset  int32
+}
+
+func (q *Queries) SearchOrgs(ctx context.Context, arg SearchOrgsParams) ([]ProvisioningOrg, error) {
+	rows, err := q.db.QueryContext(ctx, searchOrgs, arg.Column1, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProvisioningOrg
+	for rows.Next() {
+		var i ProvisioningOrg
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ProvisionedAt,
+			&i.Source,
+			&i.Name,
+			&i.Slug,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateOrgMetadata = `-- name: UpdateOrgMetadata :exec
+UPDATE provisioning.orgs
+SET name = $2, slug = $3
+WHERE org_id = $1
+`
+
+type UpdateOrgMetadataParams struct {
+	OrgID uuid.UUID
+	Name  string
+	Slug  string
+}
+
+func (q *Queries) UpdateOrgMetadata(ctx context.Context, arg UpdateOrgMetadataParams) error {
+	_, err := q.db.ExecContext(ctx, updateOrgMetadata, arg.OrgID, arg.Name, arg.Slug)
+	return err
 }

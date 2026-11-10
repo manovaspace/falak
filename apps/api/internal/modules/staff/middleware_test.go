@@ -1,0 +1,171 @@
+package staff_test
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+)
+
+func generateTestRSAKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate rsa key: %v", err)
+	}
+	return key
+}
+
+func signStaffToken(t *testing.T, key *rsa.PrivateKey, claims staff.StaffClaims) string {
+	t.Helper()
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	token.Header["kid"] = "test-key"
+	signed, err := token.SignedString(key)
+	if err != nil {
+		t.Fatalf("sign token: %v", err)
+	}
+	return signed
+}
+
+func TestStaffAuthMiddleware(t *testing.T) {
+	key := generateTestRSAKey(t)
+	verifier := &staff.StaticKeyVerifier{Key: &key.PublicKey}
+	authenticator := &staff.StaffAuthenticator{
+		Verifier: verifier,
+		Issuer:   "https://auth.example.com",
+		Audience: "falak-console",
+	}
+
+	app := fiber.New()
+	var capturedStaff string
+	app.Get("/staff/test", staff.StaffAuth(authenticator), func(c fiber.Ctx) error {
+		capturedStaff, _ = staff.StaffSubjectFrom(c.Context())
+		return c.SendString("ok")
+	})
+
+	t.Run("no token returns 401", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", resp.StatusCode)
+		}
+	})
+
+	t.Run("tenant token with org claim returns 401", func(t *testing.T) {
+		token := signStaffToken(t, key, staff.StaffClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   "user-1",
+				Issuer:    "https://auth.example.com",
+				Audience:  jwt.ClaimStrings{"falak-console"},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+			RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+			Org:         "461c9ad2-afef-4f6c-810c-0a828a51c23f",
+		})
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", resp.StatusCode)
+		}
+	})
+
+	t.Run("token without staff role returns 403", func(t *testing.T) {
+		token := signStaffToken(t, key, staff.StaffClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   "user-2",
+				Issuer:    "https://auth.example.com",
+				Audience:  jwt.ClaimStrings{"falak-console"},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+			RealmAccess: staff.RealmAccess{Roles: []string{"user"}},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", resp.StatusCode)
+		}
+	})
+
+	t.Run("expired token returns 401", func(t *testing.T) {
+		token := signStaffToken(t, key, staff.StaffClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   "user-3",
+				Issuer:    "https://auth.example.com",
+				Audience:  jwt.ClaimStrings{"falak-console"},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Hour)),
+			},
+			RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", resp.StatusCode)
+		}
+	})
+
+	t.Run("wrong audience returns 401", func(t *testing.T) {
+		token := signStaffToken(t, key, staff.StaffClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   "user-4",
+				Issuer:    "https://auth.example.com",
+				Audience:  jwt.ClaimStrings{"other-audience"},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+			RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", resp.StatusCode)
+		}
+	})
+
+	t.Run("valid staff token returns 200 and sets staff actor", func(t *testing.T) {
+		token := signStaffToken(t, key, staff.StaffClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   "alice-staff",
+				Issuer:    "https://auth.example.com",
+				Audience:  jwt.ClaimStrings{"falak-console"},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+			RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/staff/test", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		if capturedStaff != "staff:alice-staff" {
+			t.Fatalf("captured staff = %q, want 'staff:alice-staff'", capturedStaff)
+		}
+	})
+}

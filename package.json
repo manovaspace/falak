@@ -6,6 +6,7 @@
     "dev": "concurrently -k -n \"api,web\" -c \"magenta,cyan\" \"bun run dev:api\" \"bun run dev:web\"",
     "dev:api": "bun --env-file=apps/api/.env run -- go -C apps/api run ./cmd/server",
     "dev:web": "bun --filter @falak/web dev",
+    "dev:console": "bun --filter @falak/console dev",
     "selfcheck": "bun --filter @falak/core selfcheck",
     "build": "bun run --filter '*' build",
     "start": "bun --filter @falak/web start",
@@ -13,7 +14,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "clean": "bun run --filter '*' clean && rm -rf node_modules",
-    "test": "bun test apps/web/src",
+    "test": "bun test apps/web/src apps/console/src",
     "api:codegen": "openapi-ts"
   },
   "devDependencies": {

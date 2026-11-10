@@ -19,6 +19,8 @@
       "!packages/core/src/api/generated",
       "!apps/web/src/app/tokens.css",
       "!apps/web/src/lib/tokens.generated.ts",
+      "!apps/console/src/app/tokens.css",
+      "!apps/console/src/lib/tokens.generated.ts",
       "!**/*.md",
       "!**/*.mdx",
       "!**/*.yaml",

@@ -214,6 +214,7 @@ func (s *PostgresStore) ResolveModuleRequest(ctx context.Context, orgID uuid.UUI
 			Action:       iamaudit.ActionModuleRequestResolved,
 			TargetType:   "module",
 			TargetID:     row.Module,
+			Reason:       note,
 			After:        map[string]any{"request_id": requestID.String(), "status": status, "resolution_note": note},
 		}); err != nil {
 			return err

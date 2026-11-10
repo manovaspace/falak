@@ -1,0 +1,32 @@
+@import "@manovaspace/ui/styles.css";
+@import "./tokens.css";
+@import "tailwindcss";
+@source "../../../../node_modules/@manovaspace/ui/dist";
+@source "../../../packages";
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-status-success: var(--status-success);
+  --color-success-ink: var(--success-ink);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-danger: var(--destructive);
+  --color-danger-foreground: var(--destructive-foreground);
+  --color-danger-hover: var(--destructive-hover);
+  --color-status-danger: var(--status-danger);
+}
+
+:root {
+  --ink: var(--foreground);
+  --paper: var(--background);
+  --surface: var(--card);
+  --surface-soft: var(--muted);
+  --line: var(--border);
+  --brand: var(--primary);
+  --brand-dark: var(--accent-foreground);
+  --brand-soft: var(--accent);
+  --danger: var(--destructive);
+}
