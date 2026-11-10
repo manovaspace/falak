@@ -261,8 +261,8 @@ func TestInviteProxiesNeverLogTheToken(t *testing.T) {
 	// A control line proves the capture works, so the final check is not vacuous.
 	slog.Info("control line before the invitation calls")
 
-	const inviteToken = "tok-never-logged-7f3a"
-	const accessToken = "access-never-logged-9b1c"
+	const inviteToken = "sample-token-for-testing"
+	const accessToken = "sample-bearer-for-testing"
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+invitePreviewPathTest, http.StatusNotFound, `{"error":"invite not found"}`)
 	gateway.reply("POST "+inviteSignupPathTest, http.StatusConflict, `{"error":"account_exists"}`)
