@@ -120,8 +120,9 @@ func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*receipts.Inventor
 	}, nil
 }
 
-// RegisterIdentity mounts Orbit sign-in, profile and the role-administration
-// routes. The identity service owns these routes; split modes do not call it.
+// RegisterIdentity mounts Orbit sign-in, profile, the role-administration and the
+// member and invitation proxies. The identity service owns these routes; split
+// modes do not call it.
 func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	identity.AuthHandler{
@@ -145,6 +146,10 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Store: dependencies.AccessStore,
 	}.Register(v1, dependencies.Authenticator)
+	identity.InvitesHandler{
+		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
+		Authenticator: dependencies.Authenticator,
+	}.Register(v1)
 }
 
 // locationValidator adapts the inventory store to the identity module's

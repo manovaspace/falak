@@ -226,6 +226,67 @@
       }
     },
     "schemas": {
+      "AcceptedInviteEnvelope": {
+        "properties": {
+          "invite": {
+            "description": "The invitation as Orbit Auth returns it. The phone field is present only for a phone invitation.",
+            "properties": {
+              "accepted_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inviter_id": {
+                "type": "string"
+              },
+              "org_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "phone": {
+                "description": "E.164 number, present only for a phone invitation.",
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "owner",
+                  "admin",
+                  "member"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "org_id",
+              "status",
+              "expires_at",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "invite"
+        ],
+        "type": "object"
+      },
       "AccessToken": {
         "properties": {
           "access_token": {
@@ -835,6 +896,106 @@
         ],
         "type": "object"
       },
+      "InviteAcceptRequest": {
+        "properties": {
+          "token": {
+            "description": "The invitation token. It travels in this body only and is never logged.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "InvitePreview": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "org_name": {
+            "type": "string"
+          },
+          "org_slug": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "org_name",
+          "org_slug",
+          "role",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "InvitePreviewRequest": {
+        "properties": {
+          "token": {
+            "description": "The invitation token. It travels in this body only and is never logged.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "InviteSignupAccepted": {
+        "properties": {
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "org_id"
+        ],
+        "type": "object"
+      },
+      "InviteSignupRequest": {
+        "properties": {
+          "display_name": {
+            "description": "The display name of the new account.",
+            "type": "string"
+          },
+          "password": {
+            "description": "At least 8 characters. A shorter password is a 400.",
+            "minLength": 8,
+            "type": "string"
+          },
+          "token": {
+            "description": "The invitation token. It travels in this body only and is never logged.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "type": "object"
+      },
       "Item": {
         "allOf": [
           {
@@ -1266,7 +1427,8 @@
             "$ref": "#/components/schemas/MemberInvite"
           },
           "invite_path": {
-            "description": "/invite/<token>, present with token.",
+            "description": "/invite#<token>, present with token. The token is the URL fragment: it is never sent to a server.",
+            "example": "/invite#example-invite-token",
             "type": "string"
           },
           "token": {
@@ -4940,6 +5102,62 @@
         "summary": "Replace the organization's optional inventory field allowlist (requires inventory.catalog.manage)"
       }
     },
+    "/api/v1/invites/accept": {
+      "post": {
+        "description": "Proxies the gateway's invitation accept with the caller's bearer token, forwarded unchanged. Requires a verified access token but no active organization, so an account invited to its first organization can accept. The invitation must be pending, unexpired and addressed to the account. Any other case, including an invitation addressed to another account, gets the same generic 404.\n",
+        "operationId": "acceptInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedInviteEnvelope"
+                }
+              }
+            },
+            "description": "Invitation accepted."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid JSON, or the token is missing"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Access token is missing or invalid"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invitation not found, expired, no longer pending, or addressed to another account"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth reports a conflict with the account or the invitation"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Rate limit exceeded"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Accept an organization invitation as the signed-in person"
+      }
+    },
     "/api/v1/item-location-settings": {
       "get": {
         "operationId": "listItemLocationSettings",
@@ -5500,7 +5718,7 @@
         "summary": "List the invitations of the active organization"
       },
       "post": {
-        "description": "Proxies Orbit Auth's invitation create with the phone or role fields. Orbit Auth may refuse phone or tier until its change ships; its error is returned. When the gateway returns an invitation token, it is returned as token with invite_path /invite/<token>; the web builds the full link from its own origin. The token is never logged.",
+        "description": "Proxies Orbit Auth's invitation create with the phone or role fields. Orbit Auth may refuse phone or tier until its change ships; its error is returned. When the gateway returns an invitation token, it is returned as token with invite_path /invite#<token>. The token sits in the URL fragment, so browsers never send it to a server and access logs never record it; the web builds the full link from its own origin. The token is never logged.",
         "operationId": "createMemberInvite",
         "requestBody": {
           "content": {
@@ -6330,6 +6548,120 @@
           }
         },
         "summary": "Replace the organization's payroll and KPI records"
+      }
+    },
+    "/api/v1/public/invites/accept": {
+      "post": {
+        "description": "Public proxy of the gateway's invitation sign-up. It creates the account for a phone invitation, sets its password and display name, and joins the organization with the invited tier. The account's mobile number is the invited number. The answer does not sign the person in and carries no phone number: the person signs in with the invited number and the password. An account that already uses the number gets 409 account_exists; that person signs in and calls POST /api/v1/invites/accept instead. The token travels in the JSON body only.\n",
+        "operationId": "acceptPublicInviteWithSignup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteSignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteSignupAccepted"
+                }
+              }
+            },
+            "description": "Account created and the organization joined."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid JSON, the token or password is missing, or the password is shorter than 8 characters"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invite sign-up is disabled"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invitation not found, expired or no longer pending"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "An account already uses the invited number; the body is {\"error\":\"account_exists\"}"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Rate limit exceeded"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Accept a phone invitation by creating the account"
+      }
+    },
+    "/api/v1/public/invites/preview": {
+      "post": {
+        "description": "Public proxy of the gateway's invitation preview. The token travels in the JSON body, never in the URL. The answer carries the organization, its tier and the expiry, and never the recipient's phone number or email address. An unknown, expired or no longer pending token gets the same 404. The answer is never cached.\n",
+        "operationId": "previewPublicInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            },
+            "description": "Invitation found and pending.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid JSON, or the token is missing"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invitation not found, expired or no longer pending"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Rate limit exceeded"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Preview an invitation before anyone signs in"
       }
     },
     "/api/v1/public/tenants/{slug}": {
