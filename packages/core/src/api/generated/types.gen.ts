@@ -540,9 +540,72 @@ export type MemberInviteCreated = {
      */
     token?: string;
     /**
-     * /invite/<token>, present with token.
+     * /invite#<token>, present with token. The token is the URL fragment: it is never sent to a server.
      */
     invite_path?: string;
+};
+
+export type InvitePreviewRequest = {
+    /**
+     * The invitation token. It travels in this body only and is never logged.
+     */
+    token: string;
+};
+
+export type InvitePreview = {
+    org_id: string;
+    org_name: string;
+    org_slug: string;
+    role: 'owner' | 'admin' | 'member';
+    expires_at: string;
+};
+
+export type InviteSignupRequest = {
+    /**
+     * The invitation token. It travels in this body only and is never logged.
+     */
+    token: string;
+    /**
+     * At least 8 characters. A shorter password is a 400.
+     */
+    password: string;
+    /**
+     * The display name of the new account.
+     */
+    display_name?: string;
+};
+
+export type InviteSignupAccepted = {
+    user_id: string;
+    org_id: string;
+};
+
+export type InviteAcceptRequest = {
+    /**
+     * The invitation token. It travels in this body only and is never logged.
+     */
+    token: string;
+};
+
+export type AcceptedInviteEnvelope = {
+    /**
+     * The invitation as Orbit Auth returns it. The phone field is present only for a phone invitation.
+     */
+    invite: {
+        id: string;
+        org_id: string;
+        email?: string;
+        /**
+         * E.164 number, present only for a phone invitation.
+         */
+        phone?: string;
+        role?: 'owner' | 'admin' | 'member';
+        status: string;
+        inviter_id?: string;
+        expires_at: string;
+        accepted_at?: string;
+        created_at: string;
+    };
 };
 
 export type MemberTierInput = {
@@ -3718,6 +3781,145 @@ export type SuspendMemberResponses = {
 };
 
 export type SuspendMemberResponse = SuspendMemberResponses[keyof SuspendMemberResponses];
+
+export type PreviewPublicInviteData = {
+    body: InvitePreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/invites/preview';
+};
+
+export type PreviewPublicInviteErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PreviewPublicInviteError = PreviewPublicInviteErrors[keyof PreviewPublicInviteErrors];
+
+export type PreviewPublicInviteResponses = {
+    /**
+     * Invitation found and pending.
+     */
+    200: InvitePreview;
+};
+
+export type PreviewPublicInviteResponse = PreviewPublicInviteResponses[keyof PreviewPublicInviteResponses];
+
+export type AcceptPublicInviteWithSignupData = {
+    body: InviteSignupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/invites/accept';
+};
+
+export type AcceptPublicInviteWithSignupErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AcceptPublicInviteWithSignupError = AcceptPublicInviteWithSignupErrors[keyof AcceptPublicInviteWithSignupErrors];
+
+export type AcceptPublicInviteWithSignupResponses = {
+    /**
+     * Account created and the organization joined.
+     */
+    201: InviteSignupAccepted;
+};
+
+export type AcceptPublicInviteWithSignupResponse = AcceptPublicInviteWithSignupResponses[keyof AcceptPublicInviteWithSignupResponses];
+
+export type AcceptInviteData = {
+    body: InviteAcceptRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invites/accept';
+};
+
+export type AcceptInviteErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AcceptInviteError = AcceptInviteErrors[keyof AcceptInviteErrors];
+
+export type AcceptInviteResponses = {
+    /**
+     * Invitation accepted.
+     */
+    200: AcceptedInviteEnvelope;
+};
+
+export type AcceptInviteResponse = AcceptInviteResponses[keyof AcceptInviteResponses];
 
 export type ListIamPermissionsData = {
     body?: never;

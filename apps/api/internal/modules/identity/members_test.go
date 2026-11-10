@@ -480,8 +480,8 @@ func TestCreateInviteReturnsTokenAndInvitePath(t *testing.T) {
 	if err := json.Unmarshal(raw, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response["token"] != "tok-secret-123" || response["invite_path"] != "/invite/tok-secret-123" {
-		t.Fatalf("token = %v invite_path = %v, want the token and /invite/<token>", response["token"], response["invite_path"])
+	if response["token"] != "tok-secret-123" || response["invite_path"] != "/invite#tok-secret-123" {
+		t.Fatalf("token = %v invite_path = %v, want the token and /invite#<token>", response["token"], response["invite_path"])
 	}
 	if _, ok := response["invite_url"]; ok {
 		t.Fatalf("invite_url returned: %s", raw)
@@ -499,6 +499,26 @@ func TestCreateInviteReturnsTokenAndInvitePath(t *testing.T) {
 	}
 	if sent["email"] != "new@example.test" || sent["role"] != "member" || sent["phone"] != "" {
 		t.Fatalf("gateway invite body = %v", sent)
+	}
+}
+
+func TestCreateInviteEscapesTheTokenInTheFragment(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, `{"invite":{"id":"inv-3","email":"e@example.test","role":"member","status":"pending"},"token":"a/b#c?d"}`)
+	fixture := memberApp(t, server.URL, joinFixtureStore())
+
+	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"e@example.test","tier":"member"}`, nil)
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d body %s, want 201", status, raw)
+	}
+	var response map[string]any
+	if err := json.Unmarshal(raw, &response); err != nil {
+		t.Fatal(err)
+	}
+	// The fragment starts at the only "#": every reserved character of the token
+	// is escaped, so none of them can split the path or end the fragment early.
+	if response["invite_path"] != "/invite#a%2Fb%23c%3Fd" {
+		t.Fatalf("invite_path = %v, want /invite#a%%2Fb%%23c%%3Fd", response["invite_path"])
 	}
 }
 

@@ -196,7 +196,9 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 }
 
 // createInviteResponse carries the invitation and its token. invite_path is the
-// path of the acceptance page; the web builds the full URL from its own origin.
+// acceptance page with the token in the fragment (/invite#<token>): browsers
+// never send a fragment to a server, so access logs never record the token. The
+// web builds the full URL from its own origin.
 type createInviteResponse struct {
 	Invite     MemberInvite `json:"invite"`
 	Token      string       `json:"token,omitempty"`
@@ -249,7 +251,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
 	if token != "" {
 		response.Token = token
-		response.InvitePath = "/invite/" + url.PathEscape(token)
+		response.InvitePath = "/invite#" + url.PathEscape(token)
 	}
 	return c.Status(fiber.StatusCreated).JSON(response)
 }
