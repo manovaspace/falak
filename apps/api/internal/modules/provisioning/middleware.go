@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -26,9 +27,7 @@ func RequireProvisioned(port ProvisionedPort) fiber.Handler {
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to check organization provisioning")
 		}
 		if !provisioned {
-			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"error": "org_not_provisioned",
-			})
+			return middleware.RespondError(c, fiber.StatusForbidden, "org_not_provisioned", "organization is not provisioned")
 		}
 		return c.Next()
 	}

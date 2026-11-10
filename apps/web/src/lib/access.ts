@@ -127,7 +127,8 @@ export function visibleSections(
 ): readonly ModuleSection[] {
   return manifest.sections.filter(
     (section) =>
-      section.permission === null || permissions.has(section.permission),
+      !section.hidden &&
+      (section.permission === null || permissions.has(section.permission)),
   );
 }
 

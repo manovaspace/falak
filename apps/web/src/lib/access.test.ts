@@ -222,15 +222,12 @@ describe("access manifest navigation", () => {
       organization: ["plan"],
     });
     assert.deepEqual(sectionKeys("supervisor"), {
-      modules: [["inventory", ["overview", "items", "locations", "history"]]],
+      modules: [["inventory", ["overview", "items", "history"]]],
       organization: ["plan"],
     });
     assert.deepEqual(sectionKeys("admin"), {
       modules: [
-        [
-          "inventory",
-          ["overview", "items", "locations", "history", "catalog", "reports"],
-        ],
+        ["inventory", ["overview", "items", "history", "catalog", "reports"]],
         ["finance", ["overview", "receipts"]],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],

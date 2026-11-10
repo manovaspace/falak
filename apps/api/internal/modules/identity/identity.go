@@ -222,9 +222,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 				return fiber.NewError(fiber.StatusInternalServerError, "unable to check organization provisioning")
 			}
 			if !provisioned {
-				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-					"error": "org_not_provisioned",
-				})
+				return middleware.RespondError(c, fiber.StatusForbidden, "org_not_provisioned", "organization is not provisioned")
 			}
 		}
 		// Role and assignment reads are cached for this request only.

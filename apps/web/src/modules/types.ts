@@ -18,6 +18,8 @@ export type ModuleSection = {
   permission: Permission | null;
   /** Icon the rail shows for the section; sections without one are text only. */
   icon?: IconName;
+  /** Hidden from navigation menus; accessible via sub-views or direct URL. */
+  hidden?: boolean;
 };
 
 export type ModuleManifest = {

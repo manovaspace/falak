@@ -2,6 +2,7 @@ package entitlements
 
 import (
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -26,10 +27,7 @@ func RequireModule(entitlements Entitlements, module Module) fiber.Handler {
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to check module entitlement")
 		}
 		if !enabled {
-			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"error":  "module_not_enabled",
-				"module": string(module),
-			})
+			return middleware.RespondError(c, fiber.StatusForbidden, "module_not_enabled", "module is not enabled for this organization", fiber.Map{"module": string(module)})
 		}
 		return c.Next()
 	}
