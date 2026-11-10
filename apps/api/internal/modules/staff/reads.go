@@ -38,7 +38,7 @@ func (r *PostgresAuditReader) ListAudit(ctx context.Context, targetOrg *uuid.UUI
 	if err != nil {
 		return nil, fmt.Errorf("list iam audit: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []AuditItemDTO
 	for rows.Next() {

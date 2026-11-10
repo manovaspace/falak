@@ -210,7 +210,7 @@ func (s *PostgresStore) Usage(ctx context.Context, orgID uuid.UUID) (Usage, erro
 	if err != nil {
 		return Usage{}, fmt.Errorf("query usage: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var usage Usage
 	for rows.Next() {
@@ -247,7 +247,7 @@ func (s *PostgresStore) ListLimitOverrides(ctx context.Context) ([]LimitOverride
 	if err != nil {
 		return nil, fmt.Errorf("list limit overrides: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []LimitOverrides
 	for rows.Next() {

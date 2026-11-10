@@ -48,7 +48,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("query orgs: %v", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	type orgRow struct {
 		orgID uuid.UUID
