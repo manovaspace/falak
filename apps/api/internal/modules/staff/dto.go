@@ -84,16 +84,16 @@ type OpenRequestDTO struct {
 
 // TenantDetailDTO provides full information on a single tenant.
 type TenantDetailDTO struct {
-	OrgID           uuid.UUID         `json:"org_id"`
-	Name            string            `json:"name"`
-	Slug            string            `json:"slug"`
-	ProvisionedAt   time.Time         `json:"provisioned_at"`
-	Subscription    SubscriptionDTO   `json:"subscription"`
-	EffectiveLimits LimitsDTO         `json:"effective_limits"`
-	Overrides       *LimitsDTO        `json:"overrides,omitempty"`
+	OrgID           uuid.UUID          `json:"org_id"`
+	Name            string             `json:"name"`
+	Slug            string             `json:"slug"`
+	ProvisionedAt   time.Time          `json:"provisioned_at"`
+	Subscription    SubscriptionDTO    `json:"subscription"`
+	EffectiveLimits LimitsDTO          `json:"effective_limits"`
+	Overrides       *LimitsDTO         `json:"overrides,omitempty"`
 	Usage           entitlements.Usage `json:"usage"`
-	Modules         []ModuleStatusDTO `json:"modules"`
-	OpenRequests    []OpenRequestDTO  `json:"open_requests"`
+	Modules         []ModuleStatusDTO  `json:"modules"`
+	OpenRequests    []OpenRequestDTO   `json:"open_requests"`
 }
 
 // UpdateSubscriptionRequest is the payload for changing a tenant's subscription.
