@@ -1,0 +1,468 @@
+package staff
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+)
+
+// Store aggregates the store operations the staff handler needs.
+type Store interface {
+	// Provisioning
+	GetOrg(ctx context.Context, orgID uuid.UUID) (provisioning.OrgRecord, error)
+	ListOrgs(ctx context.Context, search string, limit, offset int) ([]provisioning.OrgRecord, int64, error)
+
+	// Entitlements & Subscriptions
+	GetSubscription(ctx context.Context, orgID uuid.UUID) (*entitlements.Subscription, error)
+	SetSubscription(ctx context.Context, orgID uuid.UUID, planKey, status, actor, reason string) (entitlements.Subscription, error)
+	ListPlans(ctx context.Context) ([]entitlements.Plan, error)
+	GetPlan(ctx context.Context, key string) (entitlements.Plan, error)
+	EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error)
+	GetLimitOverrides(ctx context.Context, orgID uuid.UUID) (entitlements.LimitOverrides, bool, error)
+	SetLimitOverrides(ctx context.Context, orgID uuid.UUID, limits entitlements.Limits, actor, reason string) (entitlements.LimitOverrides, error)
+	Usage(ctx context.Context, orgID uuid.UUID) (entitlements.Usage, error)
+	ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error)
+	Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	ListModuleRequests(ctx context.Context) ([]entitlements.ModuleRequest, error)
+	ResolveModuleRequest(ctx context.Context, orgID uuid.UUID, requestID uuid.UUID, approved bool, actor, note string) (entitlements.ModuleRequest, error)
+}
+
+// Handler serves all staff platform operations.
+type Handler struct {
+	Store Store
+	Audit AuditReader
+}
+
+// RegisterRoutes mounts staff API endpoints onto the router.
+func (h Handler) RegisterRoutes(router fiber.Router) {
+	router.Get("/tenants", h.listTenants)
+	router.Get("/tenants/:id", h.getTenant)
+	router.Put("/tenants/:id/subscription", h.updateSubscription)
+	router.Put("/tenants/:id/limits", h.updateLimits)
+	router.Post("/tenants/:id/modules/:key/toggle", h.toggleModule)
+	router.Get("/requests", h.listRequests)
+	router.Post("/requests/:id/resolve", h.resolveRequest)
+	router.Get("/plans", h.listPlans)
+	router.Get("/audit", h.listAudit)
+}
+
+func (h Handler) listTenants(c fiber.Ctx) error {
+	search := c.Query("search")
+	if search == "" {
+		search = c.Query("q")
+	}
+	statusFilter := c.Query("status")
+	planFilter := c.Query("plan")
+	page, _ := strconv.Atoi(c.Query("page", "1"))
+	pageSize, _ := strconv.Atoi(c.Query("page_size", "50"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 50
+	}
+	offset := (page - 1) * pageSize
+
+	orgs, total, err := h.Store.ListOrgs(c.Context(), search, pageSize, offset)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+	}
+
+	items := make([]TenantSummaryDTO, 0, len(orgs))
+	for _, o := range orgs {
+		sub, err := h.Store.GetSubscription(c.Context(), o.OrgID)
+		if err != nil {
+			continue
+		}
+		if statusFilter != "" && !strings.EqualFold(sub.Status, statusFilter) {
+			continue
+		}
+		if planFilter != "" && !strings.EqualFold(sub.PlanKey, planFilter) {
+			continue
+		}
+		plan, _ := h.Store.GetPlan(c.Context(), sub.PlanKey)
+		statuses, _ := h.Store.ModuleStatuses(c.Context(), o.OrgID)
+		var activeModules []string
+		for _, st := range statuses {
+			if st.State == entitlements.StateEnabled {
+				activeModules = append(activeModules, string(st.Key))
+			}
+		}
+
+		items = append(items, TenantSummaryDTO{
+			OrgID:         o.OrgID,
+			Name:          o.Name,
+			Slug:          o.Slug,
+			PlanKey:       sub.PlanKey,
+			PlanNameFA:    plan.NameFa,
+			PlanNameEN:    plan.NameEn,
+			Status:        sub.Status,
+			ActiveModules: activeModules,
+			ProvisionedAt: o.ProvisionedAt,
+		})
+	}
+
+	return c.JSON(TenantListResponse{
+		Items: items,
+		Total: total,
+	})
+}
+
+func (h Handler) getTenant(c fiber.Ctx) error {
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+	}
+
+	detail, err := h.buildTenantDetail(c.Context(), orgID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return respondError(c, fiber.StatusNotFound, "tenant_not_found", "tenant does not exist")
+		}
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load tenant")
+	}
+	return c.JSON(detail)
+}
+
+func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (TenantDetailDTO, error) {
+	org, err := h.Store.GetOrg(ctx, orgID)
+	if err != nil {
+		return TenantDetailDTO{}, err
+	}
+	sub, err := h.Store.GetSubscription(ctx, orgID)
+	if err != nil {
+		return TenantDetailDTO{}, err
+	}
+	effectiveLimits, err := h.Store.EffectiveLimits(ctx, orgID)
+	if err != nil {
+		return TenantDetailDTO{}, err
+	}
+	overrides, hasOverrides, err := h.Store.GetLimitOverrides(ctx, orgID)
+	if err != nil {
+		return TenantDetailDTO{}, err
+	}
+	var overridesDTO *LimitsDTO
+	if hasOverrides {
+		d := FromDomainLimits(overrides.Limits)
+		overridesDTO = &d
+	}
+	usage, _ := h.Store.Usage(ctx, orgID)
+	statuses, _ := h.Store.ModuleStatuses(ctx, orgID)
+	var moduleDTOs []ModuleStatusDTO
+	var openRequests []OpenRequestDTO
+
+	for _, st := range statuses {
+		moduleDTOs = append(moduleDTOs, ModuleStatusDTO{
+			Key:           string(st.Key),
+			NameFA:        st.NameFA,
+			NameEN:        st.NameEN,
+			DescriptionFA: st.DescriptionFA,
+			DescriptionEN: st.DescriptionEN,
+			Icon:          st.Icon,
+			State:         st.State,
+		})
+		if st.Request != nil {
+			openRequests = append(openRequests, OpenRequestDTO{
+				ID:        st.Request.ID,
+				Module:    string(st.Key),
+				CreatedAt: st.Request.CreatedAt,
+			})
+		}
+	}
+
+	return TenantDetailDTO{
+		OrgID:         org.OrgID,
+		Name:          org.Name,
+		Slug:          org.Slug,
+		ProvisionedAt: org.ProvisionedAt,
+		Subscription: SubscriptionDTO{
+			PlanKey:   sub.PlanKey,
+			Status:    sub.Status,
+			StartedAt: sub.StartedAt,
+			EndsAt:    sub.EndsAt,
+			ChangedBy: sub.ChangedBy,
+			Reason:    sub.Reason,
+			UpdatedAt: sub.UpdatedAt,
+		},
+		EffectiveLimits: FromDomainLimits(effectiveLimits),
+		Overrides:       overridesDTO,
+		Usage:           usage,
+		Modules:         moduleDTOs,
+		OpenRequests:    openRequests,
+	}, nil
+}
+
+func (h Handler) updateSubscription(c fiber.Ctx) error {
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req UpdateSubscriptionRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+	}
+
+	if _, err := h.Store.SetSubscription(c.Context(), orgID, req.PlanKey, req.Status, actor, reason); err != nil {
+		if errors.Is(err, entitlements.ErrPlanNotFound) {
+			return respondError(c, fiber.StatusNotFound, "plan_not_found", "plan does not exist")
+		}
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to update subscription")
+	}
+
+	detail, err := h.buildTenantDetail(c.Context(), orgID)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+	}
+	return c.JSON(detail)
+}
+
+func (h Handler) updateLimits(c fiber.Ctx) error {
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req UpdateLimitsRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+	}
+
+	limits := req.Limits.ToDomainLimits()
+	if _, err := h.Store.SetLimitOverrides(c.Context(), orgID, limits, actor, reason); err != nil {
+		if errors.Is(err, entitlements.ErrInvalidLimits) {
+			return respondError(c, fiber.StatusBadRequest, "invalid_limits", "limit cannot be negative")
+		}
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to update limits")
+	}
+
+	detail, err := h.buildTenantDetail(c.Context(), orgID)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+	}
+	return c.JSON(detail)
+}
+
+func (h Handler) toggleModule(c fiber.Ctx) error {
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+	}
+	moduleKey := c.Params("key")
+	module, err := entitlements.ParseModule(moduleKey)
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_module", "unknown module key")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req ToggleModuleRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+	}
+	_, err = entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+	}
+
+	// Verify plan allows the module before enabling
+	sub, err := h.Store.GetSubscription(c.Context(), orgID)
+	if err != nil {
+		return respondError(c, fiber.StatusNotFound, "tenant_not_found", "tenant does not exist")
+	}
+	plan, err := h.Store.GetPlan(c.Context(), sub.PlanKey)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load plan")
+	}
+	inPlan := false
+	for _, m := range plan.Modules {
+		if m == module {
+			inPlan = true
+			break
+		}
+	}
+
+	if req.Enabled {
+		if !inPlan {
+			return respondError(c, fiber.StatusConflict, "module_not_in_plan", "module is not allowed by the tenant's current plan; update plan first")
+		}
+		if err := h.Store.Enable(c.Context(), orgID, module, actor); err != nil {
+			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to enable module")
+		}
+	} else {
+		if err := h.Store.Disable(c.Context(), orgID, module, actor); err != nil {
+			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to disable module")
+		}
+	}
+
+	detail, err := h.buildTenantDetail(c.Context(), orgID)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+	}
+	return c.JSON(detail)
+}
+
+func (h Handler) listRequests(c fiber.Ctx) error {
+	statusFilter := c.Query("status")
+	requests, err := h.Store.ListModuleRequests(c.Context())
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list requests")
+	}
+
+	items := make([]ModuleRequestItemDTO, 0, len(requests))
+	for _, r := range requests {
+		if statusFilter != "" && !strings.EqualFold(r.Status, statusFilter) {
+			continue
+		}
+		org, _ := h.Store.GetOrg(c.Context(), r.OrgID)
+		items = append(items, ModuleRequestItemDTO{
+			ID:             r.ID,
+			OrgID:          r.OrgID,
+			OrgName:        org.Name,
+			OrgSlug:        org.Slug,
+			Module:         string(r.Module),
+			RequestedBy:    r.RequestedBy,
+			Note:           r.Note,
+			Status:         r.Status,
+			ResolvedBy:     r.ResolvedBy,
+			ResolutionNote: r.ResolutionNote,
+			CreatedAt:      r.CreatedAt,
+			ResolvedAt:     r.ResolvedAt,
+		})
+	}
+	return c.JSON(fiber.Map{
+		"items": items,
+		"total": len(items),
+	})
+}
+
+func (h Handler) resolveRequest(c fiber.Ctx) error {
+	reqID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid request UUID")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req ResolveRequestRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+	}
+	status := strings.ToLower(strings.TrimSpace(req.Status))
+	if status != "approved" && status != "declined" {
+		return respondError(c, fiber.StatusBadRequest, "invalid_status", "status must be 'approved' or 'declined'")
+	}
+	_, err = entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+	}
+
+	// Find request
+	requests, err := h.Store.ListModuleRequests(c.Context())
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list requests")
+	}
+	var target *entitlements.ModuleRequest
+	for _, r := range requests {
+		if r.ID == reqID {
+			target = &r
+			break
+		}
+	}
+	if target == nil {
+		return respondError(c, fiber.StatusNotFound, "request_not_found", "module request not found")
+	}
+	if target.Status != "open" {
+		return respondError(c, fiber.StatusConflict, "request_already_resolved", "module request has already been resolved")
+	}
+
+	note := strings.TrimSpace(req.ResolutionNote)
+	if note == "" {
+		note = req.Reason
+	}
+	resolved, err := h.Store.ResolveModuleRequest(c.Context(), target.OrgID, reqID, status == "approved", actor, note)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to resolve request")
+	}
+
+	org, _ := h.Store.GetOrg(c.Context(), target.OrgID)
+	return c.JSON(ModuleRequestItemDTO{
+		ID:             resolved.ID,
+		OrgID:          resolved.OrgID,
+		OrgName:        org.Name,
+		OrgSlug:        org.Slug,
+		Module:         string(resolved.Module),
+		RequestedBy:    resolved.RequestedBy,
+		Note:           resolved.Note,
+		Status:         resolved.Status,
+		ResolvedBy:     resolved.ResolvedBy,
+		ResolutionNote: resolved.ResolutionNote,
+		CreatedAt:      resolved.CreatedAt,
+		ResolvedAt:     resolved.ResolvedAt,
+	})
+}
+
+func (h Handler) listPlans(c fiber.Ctx) error {
+	plans, err := h.Store.ListPlans(c.Context())
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list plans")
+	}
+	return c.JSON(fiber.Map{"items": plans})
+}
+
+func (h Handler) listAudit(c fiber.Ctx) error {
+	var targetOrg *uuid.UUID
+	if orgStr := c.Query("org_id"); orgStr != "" {
+		if parsed, err := uuid.Parse(orgStr); err == nil {
+			targetOrg = &parsed
+		}
+	}
+	action := c.Query("action")
+	var before *time.Time
+	if beforeStr := c.Query("before"); beforeStr != "" {
+		if parsed, err := time.Parse(time.RFC3339, beforeStr); err == nil {
+			before = &parsed
+		}
+	}
+	limit, _ := strconv.Atoi(c.Query("limit", "50"))
+
+	items, err := h.Audit.ListAudit(c.Context(), targetOrg, action, before, limit)
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list audit records")
+	}
+	return c.JSON(fiber.Map{"items": items})
+}
+
+func respondError(c fiber.Ctx, status int, errorCode string, message string) error {
+	reqID, _ := c.Locals("requestId").(string)
+	if reqID == "" {
+		reqID = c.Get("X-Request-ID")
+	}
+	if reqID == "" {
+		reqID = uuid.New().String()
+	}
+	c.Set("X-Request-ID", reqID)
+	return c.Status(status).JSON(fiber.Map{
+		"statusCode": status,
+		"error":      errorCode,
+		"message":    message,
+		"requestId":  reqID,
+		"timestamp":  time.Now().Format(time.RFC3339),
+	})
+}

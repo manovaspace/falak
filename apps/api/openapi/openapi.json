@@ -2733,6 +2733,583 @@
         ],
         "type": "object"
       },
+      "StaffAuditItem": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_subject": {
+            "type": "string"
+          },
+          "after": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "before": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "actor_subject",
+          "action",
+          "target_type",
+          "target_id",
+          "before",
+          "after",
+          "reason",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffLimitOverrides": {
+        "properties": {
+          "changed_by": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "limits",
+          "changed_by",
+          "reason",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "StaffLimits": {
+        "properties": {
+          "active_items": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "receipts_per_month": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "seats": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "storage_bytes": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StaffModuleRequestItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "org_name": {
+            "type": "string"
+          },
+          "org_slug": {
+            "type": "string"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "org_name",
+          "org_slug",
+          "module",
+          "requested_by",
+          "note",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffOpenRequest": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "module",
+          "note",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffPlan": {
+        "properties": {
+          "description_en": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_fa",
+          "name_en",
+          "description_fa",
+          "description_en",
+          "modules",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "StaffResolveRequestRequest": {
+        "properties": {
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          },
+          "resolution_note": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "declined"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffSubscription": {
+        "properties": {
+          "changed_by": {
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_key",
+          "status",
+          "started_at",
+          "changed_by",
+          "reason",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "StaffTenantDetail": {
+        "properties": {
+          "effective_limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/StaffTenantModule"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open_requests": {
+            "items": {
+              "$ref": "#/components/schemas/StaffOpenRequest"
+            },
+            "type": "array"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "overrides": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffLimits"
+              }
+            ],
+            "nullable": true
+          },
+          "provisioned_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/StaffSubscription"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/StaffUsage"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "slug",
+          "provisioned_at",
+          "subscription",
+          "effective_limits",
+          "usage",
+          "modules",
+          "open_requests"
+        ],
+        "type": "object"
+      },
+      "StaffTenantListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffTenantSummary"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "StaffTenantModule": {
+        "properties": {
+          "description_en": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_fa",
+          "name_en",
+          "description_fa",
+          "description_en",
+          "icon",
+          "state"
+        ],
+        "type": "object"
+      },
+      "StaffTenantSummary": {
+        "properties": {
+          "active_modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "plan_key": {
+            "type": "string"
+          },
+          "plan_name_en": {
+            "type": "string"
+          },
+          "plan_name_fa": {
+            "type": "string"
+          },
+          "provisioned_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "slug",
+          "plan_key",
+          "plan_name_fa",
+          "plan_name_en",
+          "status",
+          "active_modules",
+          "provisioned_at"
+        ],
+        "type": "object"
+      },
+      "StaffToggleModuleRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffToggleModuleResponse": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "module": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "module",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "StaffUpdateLimitsRequest": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "limits",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffUpdateSubscriptionRequest": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_key": {
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_key",
+          "status",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffUsage": {
+        "properties": {
+          "active_items": {
+            "type": "integer"
+          },
+          "receipts_per_month": {
+            "type": "integer"
+          },
+          "seats": {
+            "type": "integer"
+          },
+          "storage_bytes": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seats",
+          "active_items",
+          "receipts_per_month",
+          "storage_bytes",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "StockMovement": {
         "properties": {
           "batch_id": {
@@ -6675,6 +7252,481 @@
           }
         },
         "summary": "Switch the active organization for the current session"
+      }
+    },
+    "/api/v1/staff/audit": {
+      "get": {
+        "operationId": "listStaffAudit",
+        "parameters": [
+          {
+            "description": "Filter by organization UUID",
+            "in": "query",
+            "name": "org_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by IAM action name",
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Pagination cursor; return entries before this timestamp",
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, up to 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/StaffAuditItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "List of audit entries"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List IAM audit entries with optional org and action filters"
+      }
+    },
+    "/api/v1/staff/plans": {
+      "get": {
+        "operationId": "listStaffPlans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/StaffPlan"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "List of catalog plans"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List all plans from the catalog"
+      }
+    },
+    "/api/v1/staff/requests": {
+      "get": {
+        "operationId": "listStaffModuleRequests",
+        "parameters": [
+          {
+            "description": "Filter by status",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/StaffModuleRequestItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "List of module requests"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List module upgrade requests across all tenants"
+      }
+    },
+    "/api/v1/staff/requests/{id}/resolve": {
+      "post": {
+        "operationId": "resolveStaffModuleRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffResolveRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffModuleRequestItem"
+                }
+              }
+            },
+            "description": "Resolved module request"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or invalid status"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Request not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Request already resolved"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Approve or decline a tenant module upgrade request"
+      }
+    },
+    "/api/v1/staff/tenants": {
+      "get": {
+        "operationId": "listStaffTenants",
+        "parameters": [
+          {
+            "description": "Search term matching tenant name or slug",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Alias for search query",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by subscription status",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "active",
+                "trial",
+                "suspended"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by plan key",
+            "in": "query",
+            "name": "plan",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "One-based page number",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, up to 100",
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTenantListResponse"
+                }
+              }
+            },
+            "description": "List of tenants"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List tenants with pagination and search"
+      }
+    },
+    "/api/v1/staff/tenants/{id}": {
+      "get": {
+        "operationId": "getStaffTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTenantDetail"
+                }
+              }
+            },
+            "description": "Tenant details"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tenant not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get complete details for a single tenant"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/limits": {
+      "put": {
+        "operationId": "updateStaffTenantLimits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateLimitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffLimitOverrides"
+                }
+              }
+            },
+            "description": "Limit overrides updated"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or negative limits"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tenant not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update or clear custom limit overrides for a tenant"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/modules/{key}/toggle": {
+      "post": {
+        "operationId": "toggleStaffTenantModule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffToggleModuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffToggleModuleResponse"
+                }
+              }
+            },
+            "description": "Module toggled"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tenant or module not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Module not in plan"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Emergency enable or disable a module for a tenant"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/subscription": {
+      "put": {
+        "operationId": "updateStaffTenantSubscription",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateSubscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSubscription"
+                }
+              }
+            },
+            "description": "Subscription updated"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or invalid payload"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tenant not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update tenant subscription plan or status"
       }
     },
     "/healthz": {

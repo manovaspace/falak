@@ -805,6 +805,157 @@ export type ModuleRequest = {
     created_at: string;
 };
 
+export type StaffLimits = {
+    seats?: number | null;
+    active_items?: number | null;
+    receipts_per_month?: number | null;
+    storage_bytes?: number | null;
+};
+
+export type StaffLimitOverrides = {
+    org_id: string;
+    limits: StaffLimits;
+    changed_by: string;
+    reason: string;
+    updated_at: string;
+};
+
+export type StaffSubscription = {
+    plan_key: string;
+    status: string;
+    started_at: string;
+    ends_at?: string | null;
+    changed_by: string;
+    reason: string;
+    updated_at: string;
+};
+
+export type StaffTenantSummary = {
+    org_id: string;
+    name: string;
+    slug: string;
+    plan_key: string;
+    plan_name_fa: string;
+    plan_name_en: string;
+    status: string;
+    active_modules: Array<string>;
+    provisioned_at: string;
+};
+
+export type StaffTenantListResponse = {
+    items: Array<StaffTenantSummary>;
+    total: number;
+};
+
+export type StaffTenantModule = {
+    key: string;
+    name_fa: string;
+    name_en: string;
+    description_fa: string;
+    description_en: string;
+    icon: string;
+    state: string;
+};
+
+export type StaffOpenRequest = {
+    id: string;
+    module: string;
+    note: string;
+    created_at: string;
+};
+
+export type StaffUsage = {
+    seats: number;
+    active_items: number;
+    receipts_per_month: number;
+    storage_bytes: number;
+    updated_at: string;
+};
+
+export type StaffTenantDetail = {
+    org_id: string;
+    name: string;
+    slug: string;
+    provisioned_at: string;
+    subscription: StaffSubscription;
+    effective_limits: StaffLimits;
+    overrides?: StaffLimits;
+    usage: StaffUsage;
+    modules: Array<StaffTenantModule>;
+    open_requests: Array<StaffOpenRequest>;
+};
+
+export type StaffUpdateSubscriptionRequest = {
+    plan_key: string;
+    status: string;
+    ends_at?: string | null;
+    reason: string;
+};
+
+export type StaffUpdateLimitsRequest = {
+    limits: StaffLimits;
+    reason: string;
+};
+
+export type StaffToggleModuleRequest = {
+    enabled: boolean;
+    reason: string;
+};
+
+export type StaffToggleModuleResponse = {
+    success: boolean;
+    module: string;
+    enabled: boolean;
+};
+
+export type StaffModuleRequestItem = {
+    id: string;
+    org_id: string;
+    org_name: string;
+    org_slug: string;
+    module: string;
+    requested_by: string;
+    note: string;
+    status: string;
+    resolved_by?: string | null;
+    resolution_note?: string | null;
+    created_at: string;
+    resolved_at?: string | null;
+};
+
+export type StaffResolveRequestRequest = {
+    status: 'approved' | 'declined';
+    resolution_note?: string;
+    reason: string;
+};
+
+export type StaffPlan = {
+    key: string;
+    name_fa: string;
+    name_en: string;
+    description_fa: string;
+    description_en: string;
+    modules: Array<string>;
+    limits: StaffLimits;
+};
+
+export type StaffAuditItem = {
+    id: string;
+    org_id: string;
+    actor_subject: string;
+    action: string;
+    target_type: string;
+    target_id: string;
+    before: {
+        [key: string]: unknown;
+    } | null;
+    after: {
+        [key: string]: unknown;
+    } | null;
+    reason: string;
+    created_at: string;
+};
+
 /**
  * One-based page number; defaults to 1.
  */
@@ -4075,3 +4226,336 @@ export type CancelModuleRequestResponses = {
 };
 
 export type CancelModuleRequestResponse = CancelModuleRequestResponses[keyof CancelModuleRequestResponses];
+
+export type ListStaffTenantsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Search term matching tenant name or slug
+         */
+        search?: string;
+        /**
+         * Alias for search query
+         */
+        q?: string;
+        /**
+         * Filter by subscription status
+         */
+        status?: 'active' | 'trial' | 'suspended';
+        /**
+         * Filter by plan key
+         */
+        plan?: string;
+        /**
+         * One-based page number
+         */
+        page?: number;
+        /**
+         * Page size, up to 100
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/staff/tenants';
+};
+
+export type ListStaffTenantsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListStaffTenantsError = ListStaffTenantsErrors[keyof ListStaffTenantsErrors];
+
+export type ListStaffTenantsResponses = {
+    /**
+     * List of tenants
+     */
+    200: StaffTenantListResponse;
+};
+
+export type ListStaffTenantsResponse = ListStaffTenantsResponses[keyof ListStaffTenantsResponses];
+
+export type GetStaffTenantData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}';
+};
+
+export type GetStaffTenantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetStaffTenantError = GetStaffTenantErrors[keyof GetStaffTenantErrors];
+
+export type GetStaffTenantResponses = {
+    /**
+     * Tenant details
+     */
+    200: StaffTenantDetail;
+};
+
+export type GetStaffTenantResponse = GetStaffTenantResponses[keyof GetStaffTenantResponses];
+
+export type UpdateStaffTenantSubscriptionData = {
+    body: StaffUpdateSubscriptionRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/subscription';
+};
+
+export type UpdateStaffTenantSubscriptionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStaffTenantSubscriptionError = UpdateStaffTenantSubscriptionErrors[keyof UpdateStaffTenantSubscriptionErrors];
+
+export type UpdateStaffTenantSubscriptionResponses = {
+    /**
+     * Subscription updated
+     */
+    200: StaffSubscription;
+};
+
+export type UpdateStaffTenantSubscriptionResponse = UpdateStaffTenantSubscriptionResponses[keyof UpdateStaffTenantSubscriptionResponses];
+
+export type UpdateStaffTenantLimitsData = {
+    body: StaffUpdateLimitsRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/limits';
+};
+
+export type UpdateStaffTenantLimitsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStaffTenantLimitsError = UpdateStaffTenantLimitsErrors[keyof UpdateStaffTenantLimitsErrors];
+
+export type UpdateStaffTenantLimitsResponses = {
+    /**
+     * Limit overrides updated
+     */
+    200: StaffLimitOverrides;
+};
+
+export type UpdateStaffTenantLimitsResponse = UpdateStaffTenantLimitsResponses[keyof UpdateStaffTenantLimitsResponses];
+
+export type ToggleStaffTenantModuleData = {
+    body: StaffToggleModuleRequest;
+    path: {
+        id: string;
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/modules/{key}/toggle';
+};
+
+export type ToggleStaffTenantModuleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ToggleStaffTenantModuleError = ToggleStaffTenantModuleErrors[keyof ToggleStaffTenantModuleErrors];
+
+export type ToggleStaffTenantModuleResponses = {
+    /**
+     * Module toggled
+     */
+    200: StaffToggleModuleResponse;
+};
+
+export type ToggleStaffTenantModuleResponse = ToggleStaffTenantModuleResponses[keyof ToggleStaffTenantModuleResponses];
+
+export type ListStaffModuleRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by status
+         */
+        status?: string;
+    };
+    url: '/api/v1/staff/requests';
+};
+
+export type ListStaffModuleRequestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListStaffModuleRequestsError = ListStaffModuleRequestsErrors[keyof ListStaffModuleRequestsErrors];
+
+export type ListStaffModuleRequestsResponses = {
+    /**
+     * List of module requests
+     */
+    200: {
+        items: Array<StaffModuleRequestItem>;
+    };
+};
+
+export type ListStaffModuleRequestsResponse = ListStaffModuleRequestsResponses[keyof ListStaffModuleRequestsResponses];
+
+export type ResolveStaffModuleRequestData = {
+    body: StaffResolveRequestRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/requests/{id}/resolve';
+};
+
+export type ResolveStaffModuleRequestErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ResolveStaffModuleRequestError = ResolveStaffModuleRequestErrors[keyof ResolveStaffModuleRequestErrors];
+
+export type ResolveStaffModuleRequestResponses = {
+    /**
+     * Resolved module request
+     */
+    200: StaffModuleRequestItem;
+};
+
+export type ResolveStaffModuleRequestResponse = ResolveStaffModuleRequestResponses[keyof ResolveStaffModuleRequestResponses];
+
+export type ListStaffPlansData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/staff/plans';
+};
+
+export type ListStaffPlansErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListStaffPlansError = ListStaffPlansErrors[keyof ListStaffPlansErrors];
+
+export type ListStaffPlansResponses = {
+    /**
+     * List of catalog plans
+     */
+    200: {
+        items: Array<StaffPlan>;
+    };
+};
+
+export type ListStaffPlansResponse = ListStaffPlansResponses[keyof ListStaffPlansResponses];
+
+export type ListStaffAuditData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by organization UUID
+         */
+        org_id?: string;
+        /**
+         * Filter by IAM action name
+         */
+        action?: string;
+        /**
+         * Pagination cursor; return entries before this timestamp
+         */
+        before?: string;
+        /**
+         * Page size, up to 100
+         */
+        limit?: number;
+    };
+    url: '/api/v1/staff/audit';
+};
+
+export type ListStaffAuditErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListStaffAuditError = ListStaffAuditErrors[keyof ListStaffAuditErrors];
+
+export type ListStaffAuditResponses = {
+    /**
+     * List of audit entries
+     */
+    200: {
+        items: Array<StaffAuditItem>;
+    };
+};
+
+export type ListStaffAuditResponse = ListStaffAuditResponses[keyof ListStaffAuditResponses];

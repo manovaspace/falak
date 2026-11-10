@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
@@ -99,6 +101,15 @@ func (s *Store) Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error) 
 	return provisioned, nil
 }
 
+// OrgRecord is one provisioned tenant organization.
+type OrgRecord struct {
+	OrgID         uuid.UUID `json:"org_id"`
+	ProvisionedAt time.Time `json:"provisioned_at"`
+	Source        string    `json:"source"`
+	Name          string    `json:"name"`
+	Slug          string    `json:"slug"`
+}
+
 // ProvisionOrg writes the five system roles, the default subscription, the
 // default entitlements and the provisioning row in one transaction. The
 // subscription and the entitlements are inserted only when absent, and the
@@ -106,6 +117,12 @@ func (s *Store) Provisioned(ctx context.Context, orgID uuid.UUID) (bool, error) 
 // leaves the same state. An unknown or inactive default plan fails the whole
 // transaction.
 func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
+	return s.ProvisionOrgWithMetadata(ctx, orgID, "", "")
+}
+
+// ProvisionOrgWithMetadata provisions an organization while preserving its
+// human-readable display name and slug.
+func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error {
 	if orgID == uuid.Nil {
 		return errors.New("organization id is required")
 	}
@@ -124,9 +141,12 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 		return fmt.Errorf("assign default plan: %w", err)
 	}
 	result, err := tx.ExecContext(orgCtx, `
-		INSERT INTO provisioning.orgs (org_id, source)
-		VALUES ($1, $2)
-		ON CONFLICT (org_id) DO NOTHING`, orgID, eventSource)
+		INSERT INTO provisioning.orgs (org_id, source, name, slug)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (org_id) DO UPDATE
+		SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE provisioning.orgs.name END,
+		    slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE provisioning.orgs.slug END`,
+		orgID, eventSource, name, slug)
 	if err != nil {
 		return fmt.Errorf("insert provisioning row: %w", err)
 	}
@@ -135,12 +155,19 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 		return fmt.Errorf("read provisioning row count: %w", err)
 	}
 	if inserted > 0 {
+		auditPayload := map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)}
+		if name != "" {
+			auditPayload["name"] = name
+		}
+		if slug != "" {
+			auditPayload["slug"] = slug
+		}
 		if err := identity.InsertAuditTx(orgCtx, tx, orgID, identity.AuditEntry{
 			ActorSubject: identity.AuditActorSystemAuthEvent,
 			Action:       identity.AuditActionOrgProvisioned,
 			TargetType:   "org",
 			TargetID:     orgID.String(),
-			After:        map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)},
+			After:        auditPayload,
 		}); err != nil {
 			return fmt.Errorf("audit organization provisioning: %w", err)
 		}
@@ -150,6 +177,70 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 	}
 	s.cache(orgID)
 	return nil
+}
+
+// UpdateOrgMetadata updates an organization's display name and vanity slug.
+func (s *Store) UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error {
+	if orgID == uuid.Nil {
+		return errors.New("organization id is required")
+	}
+	return s.queries.UpdateOrgMetadata(ctx, sqlcgen.UpdateOrgMetadataParams{
+		OrgID: orgID,
+		Name:  name,
+		Slug:  slug,
+	})
+}
+
+// GetOrg loads an organization's provisioning metadata.
+func (s *Store) GetOrg(ctx context.Context, orgID uuid.UUID) (OrgRecord, error) {
+	row, err := s.queries.GetProvisionedOrg(ctx, orgID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return OrgRecord{}, errors.New("organization not found")
+		}
+		return OrgRecord{}, err
+	}
+	return OrgRecord{
+		OrgID:         row.OrgID,
+		ProvisionedAt: row.ProvisionedAt,
+		Source:        row.Source,
+		Name:          row.Name,
+		Slug:          row.Slug,
+	}, nil
+}
+
+// ListOrgs searches provisioning.orgs across all tenants without RLS.
+func (s *Store) ListOrgs(ctx context.Context, search string, limit, offset int) ([]OrgRecord, int64, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	search = strings.TrimSpace(search)
+	rows, err := s.queries.SearchOrgs(ctx, sqlcgen.SearchOrgsParams{
+		Column1: search,
+		Limit:   int32(limit),
+		Offset:  int32(offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("search orgs: %w", err)
+	}
+	total, err := s.queries.CountOrgs(ctx, search)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count orgs: %w", err)
+	}
+	records := make([]OrgRecord, 0, len(rows))
+	for _, r := range rows {
+		records = append(records, OrgRecord{
+			OrgID:         r.OrgID,
+			ProvisionedAt: r.ProvisionedAt,
+			Source:        r.Source,
+			Name:          r.Name,
+			Slug:          r.Slug,
+		})
+	}
+	return records, total, nil
 }
 
 // GrantFirstOwner provisions the organization if it is not provisioned yet

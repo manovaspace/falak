@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./domain/*": "./src/domain/*.ts",
     "./api/client": "./src/api/client.ts",
-    "./api/generated": "./src/api/generated/index.ts"
+    "./api/generated": "./src/api/generated/index.ts",
+    "./api/generated/*": "./src/api/generated/*.ts",
+    "./api/generated/client": "./src/api/generated/client.gen.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

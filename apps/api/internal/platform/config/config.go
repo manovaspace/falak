@@ -49,6 +49,9 @@ type Config struct {
 	// DBMaxIdleConns is DB_MAX_IDLE_CONNS: idle connections kept in the pool,
 	// 0 to DBMaxOpenConns, default 5 capped at DBMaxOpenConns.
 	DBMaxIdleConns int
+	StaffJWKSURL   string
+	StaffIssuer    string
+	StaffAudience  string
 	// BusTransport is BUS_TRANSPORT: inproc or nats. The provisioning consumer
 	// does not start on inproc.
 	BusTransport string
@@ -131,6 +134,14 @@ func load(requireObjectStorage bool) (Config, error) {
 	cfg.JWTVerifier, err = orbittoken.NewRemoteVerifier(jwksURL, 5*time.Minute)
 	if err != nil {
 		return Config{}, fmt.Errorf("create Orbit JWT verifier: %w", err)
+	}
+	cfg.StaffJWKSURL = strings.TrimSpace(os.Getenv("STAFF_JWKS_URL"))
+	cfg.StaffIssuer = strings.TrimSpace(os.Getenv("STAFF_ISSUER"))
+	cfg.StaffAudience = strings.TrimSpace(os.Getenv("STAFF_AUDIENCE"))
+	if cfg.StaffJWKSURL != "" {
+		if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(cfg.StaffJWKSURL), "https://") {
+			return Config{}, fmt.Errorf("STAFF_JWKS_URL must use HTTPS in production")
+		}
 	}
 	cfg.ReceiptMaxBytes = 10 << 20
 	if value := strings.TrimSpace(os.Getenv("RECEIPT_MAX_BYTES")); value != "" {

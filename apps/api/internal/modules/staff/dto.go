@@ -1,0 +1,154 @@
+package staff
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+)
+
+// TenantSummaryDTO is one row in the staff tenant browser.
+type TenantSummaryDTO struct {
+	OrgID         uuid.UUID `json:"org_id"`
+	Name          string    `json:"name"`
+	Slug          string    `json:"slug"`
+	PlanKey       string    `json:"plan_key"`
+	PlanNameFA    string    `json:"plan_name_fa"`
+	PlanNameEN    string    `json:"plan_name_en"`
+	Status        string    `json:"status"`
+	ActiveModules []string  `json:"active_modules"`
+	ProvisionedAt time.Time `json:"provisioned_at"`
+}
+
+// TenantListResponse contains tenant summaries and pagination totals.
+type TenantListResponse struct {
+	Items []TenantSummaryDTO `json:"items"`
+	Total int64              `json:"total"`
+}
+
+// SubscriptionDTO describes the organization's plan subscription.
+type SubscriptionDTO struct {
+	PlanKey   string     `json:"plan_key"`
+	Status    string     `json:"status"`
+	StartedAt time.Time  `json:"started_at"`
+	EndsAt    *time.Time `json:"ends_at"`
+	ChangedBy string     `json:"changed_by"`
+	Reason    string     `json:"reason"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+// LimitsDTO is the 4 billable meters limits representation.
+type LimitsDTO struct {
+	Seats            *int64 `json:"seats"`
+	ActiveItems      *int64 `json:"active_items"`
+	ReceiptsPerMonth *int64 `json:"receipts_per_month"`
+	StorageBytes     *int64 `json:"storage_bytes"`
+}
+
+func FromDomainLimits(l entitlements.Limits) LimitsDTO {
+	return LimitsDTO{
+		Seats:            l.Seats,
+		ActiveItems:      l.ActiveItems,
+		ReceiptsPerMonth: l.ReceiptsPerMonth,
+		StorageBytes:     l.StorageBytes,
+	}
+}
+
+func (l LimitsDTO) ToDomainLimits() entitlements.Limits {
+	return entitlements.Limits{
+		Seats:            l.Seats,
+		ActiveItems:      l.ActiveItems,
+		ReceiptsPerMonth: l.ReceiptsPerMonth,
+		StorageBytes:     l.StorageBytes,
+	}
+}
+
+// ModuleStatusDTO is one launcher module status for the tenant.
+type ModuleStatusDTO struct {
+	Key           string `json:"key"`
+	NameFA        string `json:"name_fa"`
+	NameEN        string `json:"name_en"`
+	DescriptionFA string `json:"description_fa"`
+	DescriptionEN string `json:"description_en"`
+	Icon          string `json:"icon"`
+	State         string `json:"state"`
+}
+
+// OpenRequestDTO describes an open upgrade request on a tenant.
+type OpenRequestDTO struct {
+	ID        uuid.UUID `json:"id"`
+	Module    string    `json:"module"`
+	Note      string    `json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TenantDetailDTO provides full information on a single tenant.
+type TenantDetailDTO struct {
+	OrgID           uuid.UUID         `json:"org_id"`
+	Name            string            `json:"name"`
+	Slug            string            `json:"slug"`
+	ProvisionedAt   time.Time         `json:"provisioned_at"`
+	Subscription    SubscriptionDTO   `json:"subscription"`
+	EffectiveLimits LimitsDTO         `json:"effective_limits"`
+	Overrides       *LimitsDTO        `json:"overrides,omitempty"`
+	Usage           entitlements.Usage `json:"usage"`
+	Modules         []ModuleStatusDTO `json:"modules"`
+	OpenRequests    []OpenRequestDTO  `json:"open_requests"`
+}
+
+// UpdateSubscriptionRequest is the payload for changing a tenant's subscription.
+type UpdateSubscriptionRequest struct {
+	PlanKey string     `json:"plan_key"`
+	Status  string     `json:"status"`
+	EndsAt  *time.Time `json:"ends_at,omitempty"`
+	Reason  string     `json:"reason"`
+}
+
+// UpdateLimitsRequest is the payload for overriding a tenant's limits.
+type UpdateLimitsRequest struct {
+	Limits LimitsDTO `json:"limits"`
+	Reason string    `json:"reason"`
+}
+
+// ToggleModuleRequest is the payload for staff emergency module switch.
+type ToggleModuleRequest struct {
+	Enabled bool   `json:"enabled"`
+	Reason  string `json:"reason"`
+}
+
+// ModuleRequestItemDTO is one row in the staff module requests inbox.
+type ModuleRequestItemDTO struct {
+	ID             uuid.UUID  `json:"id"`
+	OrgID          uuid.UUID  `json:"org_id"`
+	OrgName        string     `json:"org_name"`
+	OrgSlug        string     `json:"org_slug"`
+	Module         string     `json:"module"`
+	RequestedBy    string     `json:"requested_by"`
+	Note           string     `json:"note"`
+	Status         string     `json:"status"`
+	ResolvedBy     string     `json:"resolved_by,omitempty"`
+	ResolutionNote string     `json:"resolution_note,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ResolvedAt     *time.Time `json:"resolved_at,omitempty"`
+}
+
+// ResolveRequestRequest is the payload for resolving a module upgrade request.
+type ResolveRequestRequest struct {
+	Status         string `json:"status"` // "approved" or "declined"
+	ResolutionNote string `json:"resolution_note"`
+	Reason         string `json:"reason"`
+}
+
+// AuditItemDTO is one row of the staff platform audit timeline.
+type AuditItemDTO struct {
+	ID           uuid.UUID `json:"id"`
+	OrgID        uuid.UUID `json:"org_id"`
+	ActorSubject string    `json:"actor_subject"`
+	Action       string    `json:"action"`
+	TargetType   string    `json:"target_type"`
+	TargetID     string    `json:"target_id"`
+	Before       any       `json:"before"`
+	After        any       `json:"after"`
+	Reason       string    `json:"reason"`
+	CreatedAt    time.Time `json:"created_at"`
+}
