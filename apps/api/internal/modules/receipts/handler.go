@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
@@ -227,6 +228,10 @@ func (h Handler) create(c fiber.Ctx) error {
 		DueOn: dueOn, InitialPayment: initialPayment, Extras: extras, Lines: lines,
 	})
 	if err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
 		switch err {
 		case errReceiptStorageUnavailable, errReceiptUpload:
 			return fiber.NewError(503, err.Error())

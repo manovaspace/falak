@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -253,6 +254,10 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 		ActorSubject: Subject(c),
 	})
 	if err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
 		if errors.Is(err, ErrRoleNotFound) {
 			return fiber.NewError(fiber.StatusNotFound, "role_not_found")
 		}

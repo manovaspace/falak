@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -24,18 +25,31 @@ type ModuleStore interface {
 
 var _ ModuleStore = (*entitlements.PostgresStore)(nil)
 
-// Handler serves the tenant module launcher. Every route requires a signed-in
-// member of the active organization; the switch and request routes also
-// require settings.modules.manage.
+// PlanStore reads the organization's plan and its meters for the plan route.
+// The entitlements PostgresStore implements it.
+type PlanStore interface {
+	PlanStatus(ctx context.Context, orgID uuid.UUID, usages planlimits.Usages) (entitlements.PlanStatus, error)
+}
+
+var _ PlanStore = (*entitlements.PostgresStore)(nil)
+
+// Handler serves the tenant module launcher and the plan route. Every route
+// requires a signed-in member of the active organization; the switch and
+// request routes also require settings.modules.manage.
 type Handler struct {
 	Store ModuleStore
-	Auth  identity.Authenticator
+	// Plans reads the plan. Usages holds the counter of each meter the plan
+	// route reports.
+	Plans  PlanStore
+	Usages planlimits.Usages
+	Auth   identity.Authenticator
 }
 
 // RegisterRoutes mounts the module routes on the versioned API group. The
 // module guard is not applied here: the launcher must answer even when every
 // module is off.
 func (h Handler) RegisterRoutes(api fiber.Router) {
+	api.Get("/plan", h.Auth.Middleware(""), h.plan)
 	api.Get("/modules", h.Auth.Middleware(""), h.list)
 	api.Post("/modules/:key/enable", h.Auth.Middleware(identity.PermSettingsModulesManage), h.setEnabled(true))
 	api.Post("/modules/:key/disable", h.Auth.Middleware(identity.PermSettingsModulesManage), h.setEnabled(false))
@@ -58,6 +72,27 @@ type moduleItem struct {
 type openRequestDTO struct {
 	ID        string    `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// planDTO is the plan the organization is subscribed to.
+type planDTO struct {
+	Key    string `json:"key"`
+	NameFA string `json:"name_fa"`
+	NameEN string `json:"name_en"`
+}
+
+// meterDTO is one meter. limit is null when the plan leaves the meter unlimited.
+type meterDTO struct {
+	Meter string `json:"meter"`
+	Limit *int64 `json:"limit"`
+	Used  int64  `json:"used"`
+}
+
+// planResponse is the plan route body. plan is null when the organization has
+// no subscription.
+type planResponse struct {
+	Plan   *planDTO   `json:"plan"`
+	Meters []meterDTO `json:"meters"`
 }
 
 // moduleRequestDTO is the request the POST route returns.
@@ -83,6 +118,27 @@ func itemFor(status entitlements.ModuleStatus) moduleItem {
 		item.Request = &openRequestDTO{ID: status.Request.ID.String(), CreatedAt: status.Request.CreatedAt}
 	}
 	return item
+}
+
+// plan reports the organization's plan and the usage of every meter. It never
+// refuses anything: a limit lowered below the current usage still reports it.
+func (h Handler) plan(c fiber.Ctx) error {
+	if h.Plans == nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "plan is unavailable")
+	}
+	orgID := tenancy.MustOrg(c.Context())
+	status, err := h.Plans.PlanStatus(c.Context(), orgID, h.Usages)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "unable to load plan")
+	}
+	body := planResponse{Meters: make([]meterDTO, 0, len(status.Meters))}
+	if status.Plan != nil {
+		body.Plan = &planDTO{Key: status.Plan.Key, NameFA: status.Plan.NameFa, NameEN: status.Plan.NameEn}
+	}
+	for _, meter := range status.Meters {
+		body.Meters = append(body.Meters, meterDTO{Meter: string(meter.Meter), Limit: meter.Limit, Used: meter.Used})
+	}
+	return c.JSON(body)
 }
 
 func (h Handler) list(c fiber.Ctx) error {

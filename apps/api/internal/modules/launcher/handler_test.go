@@ -87,6 +87,13 @@ const (
 // signed tokens for an owner (holds settings.modules.manage) and a staff member.
 func newModuleHarness(t *testing.T, store launcher.ModuleStore) moduleHarness {
 	t.Helper()
+	return newHandlerHarness(t, launcher.Handler{Store: store})
+}
+
+// newHandlerHarness serves the launcher handler the test builds, behind the real
+// authenticator. Auth is filled in here; the test sets the stores it needs.
+func newHandlerHarness(t *testing.T, handler launcher.Handler) moduleHarness {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +121,8 @@ func newModuleHarness(t *testing.T, store launcher.ModuleStore) moduleHarness {
 		Evaluator: evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	launcher.Handler{Store: store, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
+	handler.Auth = auth
+	handler.RegisterRoutes(app.Group("/api/v1"))
 
 	tokens := map[string]string{}
 	for _, subject := range []string{ownerSubject, staffSubject} {

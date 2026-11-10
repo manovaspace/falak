@@ -1019,6 +1019,42 @@ export type StaffAuditItem = {
     created_at: string;
 };
 
+export type PlanMeter = {
+    meter: 'seats' | 'active_items' | 'receipts_per_month' | 'storage_bytes';
+    /**
+     * The plan's cap on the meter; null when the plan leaves it unlimited
+     */
+    limit: number | null;
+    /**
+     * The usage of the meter now; it can exceed a limit lowered after the usage was recorded
+     */
+    used: number;
+};
+
+export type PlanStatus = {
+    /**
+     * The plan the organization is subscribed to, or null when it has no subscription
+     */
+    plan: SessionPlan | null;
+    meters: Array<PlanMeter>;
+};
+
+/**
+ * The 403 body of a write refused by a plan limit (error plan_limit_reached). Nothing was written. Fields are in the order the API writes them.
+ */
+export type PlanLimitError = {
+    error: 'plan_limit_reached';
+    meter: 'seats' | 'active_items' | 'receipts_per_month' | 'storage_bytes';
+    /**
+     * The plan's cap on the meter
+     */
+    limit: number;
+    /**
+     * The usage of the meter before the refused write
+     */
+    used: number;
+};
+
 /**
  * One-based page number; defaults to 1.
  */
@@ -1978,6 +2014,10 @@ export type UpdateItemErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -2010,6 +2050,10 @@ export type SetItemActiveData = {
 };
 
 export type SetItemActiveErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -2754,6 +2798,10 @@ export type CreateReceiptErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     413: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -3480,6 +3528,10 @@ export type ReplaceRoleAssignmentData = {
 };
 
 export type ReplaceRoleAssignmentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4262,6 +4314,35 @@ export type ListIamAuditResponses = {
 };
 
 export type ListIamAuditResponse = ListIamAuditResponses[keyof ListIamAuditResponses];
+
+export type GetPlanData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan';
+};
+
+export type GetPlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPlanError = GetPlanErrors[keyof GetPlanErrors];
+
+export type GetPlanResponses = {
+    /**
+     * The plan and the meters, in display order.
+     */
+    200: PlanStatus;
+};
+
+export type GetPlanResponse = GetPlanResponses[keyof GetPlanResponses];
 
 export type ListModulesData = {
     body?: never;

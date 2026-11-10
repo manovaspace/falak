@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
@@ -143,6 +144,11 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 	if hasFile {
 		name := cleanFilename(input.OriginalFilename)
 		size := int64(len(input.Contents))
+		// The storage limit is checked before the object is written, so a
+		// refused upload leaves nothing behind.
+		if err := a.store.AdmitStorage(ctx, size); err != nil {
+			return Receipt{}, err
+		}
 		storedKey, filename, mediaType, fileSize = &objectKey, &name, &input.MediaType, &size
 		uploaded = true
 		if err := a.objects.Put(ctx, objectKey, bytes.NewReader(input.Contents), size, input.MediaType); err != nil {
@@ -158,6 +164,9 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
 		Extras: input.Extras, Lines: input.Lines,
 	}); err != nil {
+		if errors.Is(err, planlimits.ErrLimitReached) {
+			return Receipt{}, err
+		}
 		return Receipt{}, errReceiptMetadata
 	}
 	persisted = true

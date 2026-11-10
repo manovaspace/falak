@@ -2008,6 +2008,101 @@
         ],
         "type": "object"
       },
+      "PlanLimitError": {
+        "description": "The 403 body of a write refused by a plan limit (error plan_limit_reached). Nothing was written. Fields are in the order the API writes them.",
+        "properties": {
+          "error": {
+            "enum": [
+              "plan_limit_reached"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "description": "The plan's cap on the meter",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "meter": {
+            "enum": [
+              "seats",
+              "active_items",
+              "receipts_per_month",
+              "storage_bytes"
+            ],
+            "type": "string"
+          },
+          "used": {
+            "description": "The usage of the meter before the refused write",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "error",
+          "meter",
+          "limit",
+          "used"
+        ],
+        "type": "object"
+      },
+      "PlanMeter": {
+        "properties": {
+          "limit": {
+            "description": "The plan's cap on the meter; null when the plan leaves it unlimited",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "meter": {
+            "enum": [
+              "seats",
+              "active_items",
+              "receipts_per_month",
+              "storage_bytes"
+            ],
+            "type": "string"
+          },
+          "used": {
+            "description": "The usage of the meter now; it can exceed a limit lowered after the usage was recorded",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "meter",
+          "limit",
+          "used"
+        ],
+        "type": "object"
+      },
+      "PlanStatus": {
+        "properties": {
+          "meters": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMeter"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan the organization is subscribed to, or null when it has no subscription"
+          }
+        },
+        "required": [
+          "plan",
+          "meters"
+        ],
+        "type": "object"
+      },
       "PublicTenant": {
         "properties": {
           "branding": {
@@ -3814,6 +3909,10 @@
             },
             "description": "Role assignment updated."
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError)"
+          },
           "409": {
             "$ref": "#/components/responses/ApiError",
             "description": "At least one Falak admin must remain; the last owner cannot be demoted"
@@ -4750,8 +4849,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.assignments.manage is required",
-            "or escalation": null
+            "description": "iam.assignments.manage is required, or escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -5299,7 +5397,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError)"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -5351,6 +5449,10 @@
             "$ref": "#/components/responses/ApiError",
             "description": "Invalid item"
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError)"
+          },
           "404": {
             "$ref": "#/components/responses/ApiError",
             "description": "Item not found"
@@ -5393,6 +5495,10 @@
         "responses": {
           "204": {
             "description": "Active state changed"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -6550,6 +6656,32 @@
         "summary": "Replace the organization's payroll and KPI records"
       }
     },
+    "/api/v1/plan": {
+      "get": {
+        "description": "Any signed-in member reads the plan. limit is the plan's cap on the meter, or null when the plan leaves it unlimited; used is the current usage. A limit lowered below the current usage still reports that usage: reads never fail on limits, and only the writes that add a counted record are refused. plan is null when the organization has no subscription; every meter is then unlimited.\n",
+        "operationId": "getPlan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStatus"
+                }
+              }
+            },
+            "description": "The plan and the meters, in display order."
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The plan is unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the organization's plan and the usage of every meter"
+      }
+    },
     "/api/v1/public/invites/accept": {
       "post": {
         "description": "Public proxy of the gateway's invitation sign-up. It creates the account for a phone invitation, sets its password and display name, and joins the organization with the invited tier. The account's mobile number is the invited number. The answer does not sign the person in and carries no phone number: the person signs in with the invited number and the password. An account that already uses the number gets 409 account_exists; that person signs in and calls POST /api/v1/invites/accept instead. The token travels in the JSON body only.\n",
@@ -7200,6 +7332,10 @@
           "400": {
             "$ref": "#/components/responses/ApiError",
             "description": "Invalid metadata"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)"
           },
           "413": {
             "$ref": "#/components/responses/ApiError",

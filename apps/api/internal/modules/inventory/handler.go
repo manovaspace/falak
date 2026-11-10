@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -761,6 +762,10 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	}
 	item, err := h.store.SaveItem(c.Context(), id, input)
 	if err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
 		return inventoryError(err)
 	}
 	status := fiber.StatusOK
@@ -815,6 +820,10 @@ func (h *Handler) SetItemActive(c fiber.Ctx) error {
 		return fiber.NewError(400, "invalid active state")
 	}
 	if err := h.store.SetItemActive(c.Context(), id, input.Active); err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
 		return inventoryError(err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
