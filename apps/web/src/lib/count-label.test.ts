@@ -21,6 +21,7 @@ describe("countLabel", () => {
       operation: "گردش",
       row: "ردیف",
       icon: "آیکون",
+      member: "عضو",
     };
 
     for (const kind of Object.keys(expected) as CountKind[]) {
@@ -41,6 +42,7 @@ describe("countLabel", () => {
       operation: "operation",
       row: "row",
       icon: "icon",
+      member: "member",
     };
     const many: Record<CountKind, string> = {
       item: "items",
@@ -51,6 +53,7 @@ describe("countLabel", () => {
       operation: "operations",
       row: "rows",
       icon: "icons",
+      member: "members",
     };
 
     for (const kind of Object.keys(one) as CountKind[]) {

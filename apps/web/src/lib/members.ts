@@ -1,0 +1,318 @@
+import { OpsApiError } from "@falak/core";
+import type { Member, MemberInvite } from "@falak/core/api/generated";
+import type { MessageKey } from "./i18n";
+
+/** Organization tiers, least to most privileged. */
+export type MemberTier = Member["tier"];
+
+export const MEMBER_TIERS: readonly MemberTier[] = ["member", "admin", "owner"];
+
+/** Rows per page in the members list. */
+export const MEMBER_PAGE_SIZE = 20;
+
+/** The API caps `page_size` at 100, so full scans read in pages of that size. */
+export const MEMBER_SCAN_PAGE_SIZE = 100;
+
+/** Longest search the API accepts, counted in characters. */
+export const MEMBER_SEARCH_MAX = 200;
+
+/** Longest email the invite form accepts. */
+const INVITE_EMAIL_MAX = 320;
+
+export type MemberFilter = {
+  tier: "all" | MemberTier;
+  status: "all" | "active" | "suspended";
+};
+
+export const DEFAULT_MEMBER_FILTER: MemberFilter = {
+  tier: "all",
+  status: "all",
+};
+
+/** How many filter groups are narrowed; `all` does not count. */
+export function memberFilterCount(filter: MemberFilter): number {
+  return (filter.tier === "all" ? 0 : 1) + (filter.status === "all" ? 0 : 1);
+}
+
+/** Tiers a caller may invite with. Admin and owner are offered only to an owner. */
+export function invitableTiers(caller: MemberTier | null): MemberTier[] {
+  if (caller === "owner") return [...MEMBER_TIERS];
+  if (caller === "admin") return ["member"];
+  return [];
+}
+
+/** Tiers a caller may move a member to. Only an owner changes tiers. */
+export function tierChangeOptions(
+  caller: MemberTier | null,
+  target: MemberTier,
+): MemberTier[] {
+  if (caller !== "owner") return [];
+  return MEMBER_TIERS.filter((tier) => tier !== target);
+}
+
+/** Whether the caller may suspend or remove a member of this tier. Admins act on plain members only. */
+export function canManageMember(
+  caller: MemberTier | null,
+  target: MemberTier,
+): boolean {
+  if (caller === "owner") return true;
+  return caller === "admin" && target === "member";
+}
+
+export type MemberRowActions = {
+  tierOptions: MemberTier[];
+  suspend: boolean;
+  remove: boolean;
+};
+
+/**
+ * The row actions a caller gets. Nobody changes their own tier, suspends or
+ * removes themselves here. A suspended member gets no suspend action, because
+ * the API has no reactivate call.
+ */
+export function memberRowActions(input: {
+  caller: MemberTier | null;
+  target: Member;
+  self: string | null;
+}): MemberRowActions {
+  const { caller, target, self } = input;
+  if (self !== null && target.subject === self) {
+    return { tierOptions: [], suspend: false, remove: false };
+  }
+  const manage = canManageMember(caller, target.tier);
+  return {
+    tierOptions: tierChangeOptions(caller, target.tier),
+    suspend: manage && target.status === "active",
+    remove: manage,
+  };
+}
+
+const INVITE_PATH_PREFIX = "/invite/";
+
+/**
+ * The full acceptance link: the API's `invite_path` joined to the origin the
+ * page is served from. Null when the API sent no usable invite path.
+ */
+export function inviteLinkFor(
+  origin: string,
+  invitePath: string | null | undefined,
+): string | null {
+  const path = invitePath?.trim() ?? "";
+  if (
+    !path.startsWith(INVITE_PATH_PREFIX) ||
+    path.length === INVITE_PATH_PREFIX.length
+  ) {
+    return null;
+  }
+  try {
+    return new URL(path, origin).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** What the members screen was doing when a request failed. */
+export type MemberOperation =
+  | "list"
+  | "invite"
+  | "resend"
+  | "revoke"
+  | "tier"
+  | "suspend"
+  | "remove";
+
+export type MemberErrorContext = {
+  action: MemberOperation;
+  /** Read when the failure happens, so a request that died offline gets offline copy. */
+  online: boolean;
+};
+
+function lastOwnerKey(action: MemberOperation): MessageKey {
+  if (action === "tier") return "memberErrorLastOwnerTier";
+  if (action === "suspend") return "memberErrorLastOwnerSuspend";
+  return "lastOwner";
+}
+
+/**
+ * Localized copy for a failed members request. The gateway's English reason is
+ * matched, never shown. A 403 that names the owner is "not owner", a 409 that
+ * names the last owner gets its own copy, and expiry, already-invited and rate
+ * limits each get a message. An unknown refusal says so, instead of a generic
+ * failure.
+ */
+export function memberErrorKey(
+  error: unknown,
+  context: MemberErrorContext,
+): MessageKey {
+  if (!(error instanceof OpsApiError)) {
+    if (error instanceof TypeError) {
+      return context.online ? "networkError" : "offlineError";
+    }
+    return "memberErrorFailed";
+  }
+  const { status } = error;
+  const reason = error.message.trim().toLowerCase();
+  if (status === 0) return context.online ? "networkError" : "offlineError";
+  if (status === 401) return "memberErrorSession";
+  if (status === 429) return "memberErrorRateLimited";
+  if (status >= 500) return "memberErrorUnavailable";
+  if (status === 410 || /expired/.test(reason)) return "memberErrorExpired";
+  if (status === 403) {
+    return /owner/.test(reason)
+      ? "memberErrorNotOwner"
+      : "memberErrorForbidden";
+  }
+  if (status === 404) return "memberErrorNotFound";
+  if (status === 409) {
+    if (/last[\s_-]*owner/.test(reason)) return lastOwnerKey(context.action);
+    if (
+      context.action === "invite" ||
+      context.action === "resend" ||
+      /already|exists|invited|duplicate/.test(reason)
+    ) {
+      return "memberErrorAlreadyInvited";
+    }
+    return "memberErrorConflict";
+  }
+  if (status === 400) {
+    if (/phone|email|contact|mobile/.test(reason)) {
+      return "memberErrorContact";
+    }
+    if (/tier|role/.test(reason)) return "memberErrorTier";
+    return "memberErrorInvalid";
+  }
+  return "memberErrorRejected";
+}
+
+/** One server page request. The search is left out when it is empty. */
+export type MemberPageQuery = { q?: string; page: number; page_size: number };
+
+export type MemberListPlan =
+  | { mode: "page"; query: MemberPageQuery }
+  | { mode: "scan"; q: string };
+
+/** Trims a search and caps it at the API's limit, counting characters. */
+export function memberSearchText(raw: string): string {
+  return Array.from(raw.trim()).slice(0, MEMBER_SEARCH_MAX).join("");
+}
+
+/**
+ * How the list is fetched. The API filters by search only. Without a tier or
+ * status filter it pages the search itself. With one, the caller reads every
+ * page of the search and filters and pages the result locally, so the counts
+ * and the pages stay right.
+ */
+export function memberListPlan(input: {
+  search: string;
+  page: number;
+  filter: MemberFilter;
+}): MemberListPlan {
+  const q = memberSearchText(input.search);
+  if (input.filter.tier !== "all" || input.filter.status !== "all") {
+    return { mode: "scan", q };
+  }
+  return {
+    mode: "page",
+    query: {
+      ...(q ? { q } : {}),
+      page: Math.max(1, input.page),
+      page_size: MEMBER_PAGE_SIZE,
+    },
+  };
+}
+
+/** Members that match the tier and status filters, in the API's order. */
+export function filterMembers(
+  members: readonly Member[],
+  filter: MemberFilter,
+): Member[] {
+  return members.filter(
+    (member) =>
+      (filter.tier === "all" || member.tier === filter.tier) &&
+      (filter.status === "all" || member.status === filter.status),
+  );
+}
+
+export type MemberPageSlice = {
+  items: Member[];
+  page: number;
+  pageCount: number;
+  total: number;
+};
+
+/** One page of a locally held list. The page number is clamped to the last page. */
+export function paginateMembers(
+  members: readonly Member[],
+  page: number,
+  pageSize: number = MEMBER_PAGE_SIZE,
+): MemberPageSlice {
+  const total = members.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(1, page), pageCount);
+  const start = (current - 1) * pageSize;
+  return {
+    items: members.slice(start, start + pageSize),
+    page: current,
+    pageCount,
+    total,
+  };
+}
+
+const TERMINAL_INVITE_STATUSES = new Set([
+  "accepted",
+  "cancelled",
+  "canceled",
+  "declined",
+  "expired",
+  "revoked",
+  "used",
+]);
+
+/**
+ * Invitations still waiting to be accepted. The API does not document its
+ * status words, so the finished states are excluded rather than matching one
+ * word for "pending".
+ */
+export function isPendingInvite(invite: MemberInvite): boolean {
+  if (invite.accepted_at) return false;
+  return !TERMINAL_INVITE_STATUSES.has(invite.status.trim().toLowerCase());
+}
+
+/** The phone or email an invite was sent to; empty when neither is set. */
+export function inviteContact(invite: MemberInvite): string {
+  return invite.phone || invite.email || "";
+}
+
+/** A stored +98 mobile reads as people type it (09…); any other contact is returned as it is. */
+export function contactForDisplay(contact: string): string {
+  return /^\+989\d{9}$/.test(contact) ? `0${contact.slice(3)}` : contact;
+}
+
+/** A resend keeps the invite's tier; members are the default when the API sends none. */
+export function inviteTier(invite: MemberInvite): MemberTier {
+  return invite.tier ?? "member";
+}
+
+/** The first eight characters of a subject, without its dashes. */
+export function shortSubjectId(subject: string): string {
+  return subject.replace(/-/g, "").slice(0, 8);
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isValidInviteEmail(value: string): boolean {
+  const address = value.trim();
+  return address.length <= INVITE_EMAIL_MAX && EMAIL_PATTERN.test(address);
+}
+
+export function memberTierLabelKey(tier: MemberTier): MessageKey {
+  if (tier === "owner") return "memberTierOwner";
+  if (tier === "admin") return "memberTierAdmin";
+  return "memberTierMember";
+}
+
+export function memberStatusLabelKey(status: string): MessageKey {
+  if (status === "active") return "active";
+  if (status === "suspended") return "memberStatusSuspended";
+  return "memberStatusUnknown";
+}

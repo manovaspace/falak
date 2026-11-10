@@ -1,0 +1,180 @@
+"use client";
+
+import type {
+  MemberInvite,
+  MemberInviteInput,
+} from "@falak/core/api/generated";
+import { Button, FieldMessage, Skeleton } from "@manovaspace/ui";
+import { useMemo, useState } from "react";
+import {
+  useCreateMemberInvite,
+  useMemberInvites,
+  useRevokeMemberInvite,
+} from "../../lib/data/members";
+import { useI18n } from "../../lib/i18n";
+import {
+  contactForDisplay,
+  inviteContact,
+  inviteLinkFor,
+  inviteTier,
+  isPendingInvite,
+  memberErrorKey,
+  memberTierLabelKey,
+} from "../../lib/members";
+import { useDialog } from "../Dialog";
+import { InlineLoadError } from "../InlineLoadError";
+import { InviteLinkDialog } from "./InviteMemberDialog";
+
+/**
+ * Invitations still waiting, with resend (which rotates the link) and revoke.
+ * Shown to owners and admins only, since the list is theirs to manage.
+ */
+export function PendingInvites({ canManage }: { canManage: boolean }) {
+  const { localizeDigits, t } = useI18n();
+  const { confirm } = useDialog();
+  const invites = useMemberInvites(canManage);
+  const resend = useCreateMemberInvite();
+  const revoke = useRevokeMemberInvite();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{
+    contact: string;
+    link: string | null;
+  } | null>(null);
+  const pending = useMemo(
+    () => (invites.data ?? []).filter(isPendingInvite),
+    [invites.data],
+  );
+  const busy = resend.isPending || revoke.isPending;
+
+  if (!canManage) return null;
+
+  const resendInvite = async (invite: MemberInvite) => {
+    setNotice(null);
+    const tier = inviteTier(invite);
+    const input: MemberInviteInput = invite.phone
+      ? { phone: invite.phone, tier }
+      : { email: invite.email ?? "", tier };
+    try {
+      const created = await resend.mutateAsync(input);
+      setIssued({
+        contact: inviteContact(invite),
+        link: inviteLinkFor(window.location.origin, created.invite_path),
+      });
+    } catch (cause) {
+      setNotice(
+        t(
+          memberErrorKey(cause, {
+            action: "resend",
+            online: navigator.onLine,
+          }),
+        ),
+      );
+    }
+  };
+
+  const revokeInvite = async (invite: MemberInvite) => {
+    setNotice(null);
+    const confirmed = await confirm({
+      title: t("inviteRevokeTitle"),
+      body: t("inviteRevokeBody").replace(
+        "{contact}",
+        localizeDigits(contactForDisplay(inviteContact(invite))),
+      ),
+      confirmLabel: t("inviteRevokeConfirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await revoke.mutateAsync(invite.id);
+    } catch (cause) {
+      setNotice(
+        t(
+          memberErrorKey(cause, {
+            action: "revoke",
+            online: navigator.onLine,
+          }),
+        ),
+      );
+    }
+  };
+
+  return (
+    <section aria-labelledby="pending-invites-title" className="grid gap-3">
+      <h2
+        id="pending-invites-title"
+        className="m-0 text-sm font-bold text-foreground"
+      >
+        {t("pendingInvitesTitle")}
+      </h2>
+      {invites.isPending ? (
+        <div className="grid gap-2" aria-busy="true">
+          <Skeleton className="h-16 rounded-xl" />
+          <Skeleton className="h-16 rounded-xl" />
+        </div>
+      ) : invites.isError ? (
+        <InlineLoadError
+          message={t(
+            memberErrorKey(invites.error, {
+              action: "list",
+              online: navigator.onLine,
+            }),
+          )}
+          onRetry={() => void invites.refetch()}
+        />
+      ) : pending.length === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("pendingInvitesEmpty")}
+        </p>
+      ) : (
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {pending.map((invite) => (
+            <li
+              key={invite.id}
+              className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:flex sm:items-center sm:justify-between"
+            >
+              <div className="grid min-w-0 gap-0.5">
+                <span
+                  dir="ltr"
+                  className="truncate text-sm font-semibold text-foreground"
+                >
+                  {localizeDigits(contactForDisplay(inviteContact(invite)))}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {t(memberTierLabelKey(inviteTier(invite)))}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="touch-target px-3 text-xs"
+                  disabled={busy}
+                  onClick={() => void resendInvite(invite)}
+                >
+                  {t("inviteResend")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="touch-target px-3 text-xs text-destructive"
+                  disabled={busy}
+                  onClick={() => void revokeInvite(invite)}
+                >
+                  {t("inviteRevoke")}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {notice && <FieldMessage>{notice}</FieldMessage>}
+      {issued && (
+        <InviteLinkDialog
+          contact={issued.contact}
+          link={issued.link}
+          onClose={() => setIssued(null)}
+        />
+      )}
+    </section>
+  );
+}

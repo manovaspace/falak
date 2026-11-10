@@ -36,11 +36,34 @@ describe("touch targets below the lg breakpoint", () => {
     assert.ok(text.includes("padding-block"));
   });
 
-  it("raises the Settings user access action and sheet controls", () => {
-    const source = read("components/settings/UsersPage.tsx");
+  it("raises the member row actions and the role editor sheet controls", () => {
+    const rows = read("components/members/MemberListItems.tsx");
     assert.ok(
-      (source.match(/touch-target/g) ?? []).length >= 3,
-      "The manage action, name save and grant actions need the shared touch class",
+      (rows.match(/touch-target/g) ?? []).length >= 2,
+      "The card and row actions need the shared touch class",
+    );
+    const editor = read("components/members/AccountAccessSheet.tsx");
+    assert.ok(
+      (editor.match(/touch-target/g) ?? []).length >= 3,
+      "The name save and grant actions need the shared touch class",
+    );
+  });
+
+  it("raises the members invite, action sheet and pending invite controls", () => {
+    const invite = read("components/members/InviteMemberDialog.tsx");
+    assert.ok(
+      invite.includes("touch-target"),
+      "The copy and share actions need the shared touch class",
+    );
+    const actions = read("components/members/MemberActionsSheet.tsx");
+    assert.ok(
+      (actions.match(/touch-target/g) ?? []).length >= 4,
+      "Each member action in the sheet needs the shared touch class",
+    );
+    const pending = read("components/members/PendingInvites.tsx");
+    assert.ok(
+      (pending.match(/touch-target/g) ?? []).length >= 2,
+      "Resend and revoke need the shared touch class",
     );
   });
 

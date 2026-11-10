@@ -24,12 +24,19 @@ import type {
   ListItemLocationSettingsData,
   ListItemsData,
   ListLocationsData,
+  ListMembersData,
   ListMovementOperatorsData,
   ListMovementsData,
   ListReceiptsData,
   ListRoleAssignmentsData,
   Location,
   LocationInput,
+  MemberInvite,
+  MemberInviteCreated,
+  MemberInviteInput,
+  MemberPage,
+  MemberStatusResult,
+  MemberTierInput,
   MovementBatch,
   MovementBatchInput,
   MovementOperatorPage,
@@ -40,9 +47,11 @@ import type {
   ReceiptPage,
   ReceiptPayment,
   RecordReceiptPaymentInput,
+  RevokeMemberInviteResponses,
   RoleAssignment,
   RoleAssignmentPage,
   RoleAssignmentResult,
+  SetMemberTierResponses,
   StockMovement,
   ThresholdInput,
   VoidReceiptPaymentInput,
@@ -53,6 +62,7 @@ import {
   createIamRole,
   createItem,
   createLocation,
+  createMemberInvite,
   createMovementBatch,
   createReceipt,
   deleteBrandingIcon,
@@ -73,17 +83,23 @@ import {
   listItemLocationSettings,
   listItems,
   listLocations,
+  listMemberInvites,
+  listMembers,
   listMovementOperators,
   listMovements,
   listReceipts,
   listRoleAssignments,
   putPeopleDocument,
   recordReceiptPayment,
+  removeMember,
   replaceRoleAssignment,
+  revokeMemberInvite,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
   setLocationActive,
+  setMemberTier,
+  suspendMember,
   updateAccountDisplayName,
   updateBranding,
   updateCategory,
@@ -467,6 +483,53 @@ export class OpsApiClient {
   /** The permission catalog an administrator can build roles from. */
   listIamPermissions(): Promise<IamPermission[]> {
     return this.read(listIamPermissions({ client: this.sdkClient }));
+  }
+
+  /** One page of the organization's members. `q` searches names and subjects; the API caps `page_size` at 100. */
+  listMembers(query: ListMembersData["query"]): Promise<MemberPage> {
+    return this.read(listMembers({ client: this.sdkClient, query }));
+  }
+
+  /** Every invitation of the active organization, in any state. */
+  async listMemberInvites(): Promise<MemberInvite[]> {
+    const body = await this.read(listMemberInvites({ client: this.sdkClient }));
+    return body.invites;
+  }
+
+  /** Invites by phone or email. The token comes back only in this response. */
+  createMemberInvite(body: MemberInviteInput): Promise<MemberInviteCreated> {
+    return this.read(createMemberInvite({ client: this.sdkClient, body }));
+  }
+
+  /** Revokes one pending invitation. */
+  revokeMemberInvite(id: string): Promise<RevokeMemberInviteResponses[200]> {
+    return this.read(
+      revokeMemberInvite({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Changes one member's organization tier. */
+  setMemberTier(
+    subject: string,
+    body: MemberTierInput,
+  ): Promise<SetMemberTierResponses[200]> {
+    return this.read(
+      setMemberTier({ client: this.sdkClient, path: { subject }, body }),
+    );
+  }
+
+  /** Suspends one membership without deleting it. */
+  suspendMember(subject: string): Promise<MemberStatusResult> {
+    return this.read(
+      suspendMember({ client: this.sdkClient, path: { subject } }),
+    );
+  }
+
+  /** Deletes one membership. */
+  removeMember(subject: string): Promise<MemberStatusResult> {
+    return this.read(
+      removeMember({ client: this.sdkClient, path: { subject } }),
+    );
   }
 
   /** Every role in the caller's organization, system roles included. */
