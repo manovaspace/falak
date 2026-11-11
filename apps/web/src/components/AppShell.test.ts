@@ -37,6 +37,10 @@ describe("AppShell Component Contract", () => {
       fileContent.includes('<Icon name="menu"'),
       "Must include hamburger menu icon trigger for AppDrawer",
     );
+    assert.ok(
+      fileContent.includes("pointer-events-auto relative z-20"),
+      "The mobile title wrapper must have pointer-events-auto and relative z-20 to be clickable inside MobileTopBar",
+    );
   });
 
   it("renders the desktop ShellHeader with the tenant display name", () => {
