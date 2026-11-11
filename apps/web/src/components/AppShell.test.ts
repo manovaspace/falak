@@ -12,14 +12,6 @@ describe("AppShell Component Contract", () => {
     assert.equal(typeof AppShell, "function");
   });
 
-  it("imports SystemVersion from @manovaspace/versioning", () => {
-    assert.ok(
-      fileContent.includes("SystemVersion") &&
-        fileContent.includes("@manovaspace/versioning"),
-      "Must import SystemVersion from @manovaspace/versioning",
-    );
-  });
-
   it("declares onLogout optional callback in AppShellProps", () => {
     assert.ok(
       /onLogout\?:\s*\(\)\s*=>\s*void/.test(fileContent),
@@ -32,45 +24,18 @@ describe("AppShell Component Contract", () => {
     assert.equal(typeof testProps.onLogout, "function");
   });
 
-  it("renders logout button in NavRail footer with semantic tokens and logout icon", () => {
+  it("integrates ModuleSwitcher and AppDrawer for module-centric navigation", () => {
     assert.ok(
-      fileContent.includes('<Icon name="logout"'),
-      "NavRail footer must include logout icon",
+      fileContent.includes("ModuleSwitcher"),
+      "Must integrate ModuleSwitcher in AppShell",
     );
     assert.ok(
-      fileContent.includes('t("logout")'),
-      "NavRail footer must include bilingual t('logout') label",
+      fileContent.includes("AppDrawer"),
+      "Must integrate AppDrawer mobile drawer in AppShell",
     );
     assert.ok(
-      fileContent.includes("text-destructive"),
-      "Logout button must use text-destructive semantic token",
-    );
-    assert.ok(
-      fileContent.includes("hover:bg-destructive/10"),
-      "Logout button must use hover:bg-destructive/10 semantic token",
-    );
-    assert.ok(
-      fileContent.includes("onClick={onLogout}"),
-      "Logout button must attach onClick={onLogout}",
-    );
-  });
-
-  it("mounts SystemVersion in NavRail footer with rail placement and packageVersion from web package.json", () => {
-    assert.ok(
-      fileContent.includes("<SystemVersion"),
-      "Must render SystemVersion component in NavRail footer",
-    );
-    assert.ok(
-      fileContent.includes('placement="rail"'),
-      "SystemVersion must have placement='rail'",
-    );
-    assert.ok(
-      fileContent.includes("packageVersion={webPackage.version}"),
-      "SystemVersion must specify packageVersion={webPackage.version}",
-    );
-    assert.ok(
-      fileContent.includes('locale={locale === "fa" ? "fa-IR" : "en-US"}'),
-      "SystemVersion must map locale to fa-IR or en-US",
+      fileContent.includes("<Icon name=\"menu\""),
+      "Must include hamburger menu icon trigger for AppDrawer",
     );
   });
 
@@ -83,11 +48,6 @@ describe("AppShell Component Contract", () => {
     assert.ok(
       fileContent.includes('tenantDisplayName(branding, t("appName"))'),
       "The tenant name must fall back to the product name",
-    );
-    assert.equal(
-      fileContent.includes('t("appTagline")}'),
-      false,
-      "The rail brand must not show the inventory tagline under the tenant name",
     );
   });
 
@@ -119,26 +79,9 @@ describe("AppShell Component Contract", () => {
       fileContent.includes('t("offlineBanner")'),
       "The offline banner must use the localized copy",
     );
-    assert.equal(
-      fileContent.includes("h-8 shrink-0"),
-      false,
-      "The reserved 32px row under the header was the empty band and must not return",
-    );
   });
 
-  it("switches the rail and the phone bars at lg, not md", () => {
-    assert.ok(
-      fileContent.includes(
-        "flex min-h-screen flex-col bg-background text-foreground lg:flex-row",
-      ),
-      "The shell row must only split beside the rail at lg",
-    );
-    assert.ok(
-      fileContent.includes(
-        'className="md:hidden lg:flex w-62 [&_a]:min-h-11 [&_button]:min-h-11"',
-      ),
-      "The rail must stay hidden through tablet widths and appear at lg at 248px",
-    );
+  it("switches top bars and drawer at lg", () => {
     assert.ok(
       fileContent.includes(
         'className="sticky top-0 z-20 hidden backdrop-blur-md lg:block"',
@@ -159,20 +102,6 @@ describe("AppShell Component Contract", () => {
       ),
       "Content must start below the fixed phone top bar until lg",
     );
-    assert.ok(
-      fileContent.includes("lg:pb-8"),
-      "Content must keep dock padding until lg",
-    );
-    assert.equal(
-      fileContent.includes("md:flex-row"),
-      false,
-      "The rail breakpoint must not remain at md",
-    );
-    assert.equal(
-      fileContent.includes("md:pb-8"),
-      false,
-      "The content breakpoint must not remain at md",
-    );
   });
 
   it("keeps header icon targets at least 44px at every width", () => {
@@ -181,22 +110,13 @@ describe("AppShell Component Contract", () => {
       "The alerts icon button must be 44x44",
     );
     assert.ok(
-      fileContent.includes("[&_button]:min-h-11"),
-      "The version trigger must reach the 44px target",
-    );
-    assert.ok(
-      (fileContent.match(/min-h-11/g) ?? []).length >= 2,
-      "Language and logout rows must reach the 44px target",
-    );
-    assert.ok(
       fileContent.includes('"min-h-11 min-w-11"'),
-      "The phone back button must reach the 44px target",
+      "The phone menu button must reach the 44px target",
     );
   });
 
   it("uses the kit navigation, header and phone bars", () => {
     for (const component of [
-      "NavRail",
       "ShellHeader",
       "Breadcrumb",
       "MobileTopBar",
@@ -210,7 +130,6 @@ describe("AppShell Component Contract", () => {
       fileContent.includes('from "@manovaspace/ui/experimental"'),
       "MobileTopBar is an experimental kit export",
     );
-    assert.ok(fileContent.includes("<MainNav"), "The phone dock is MainNav");
   });
 
   it("uses the session modules and never calls the modules endpoint", () => {

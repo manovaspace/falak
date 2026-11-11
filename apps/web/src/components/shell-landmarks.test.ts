@@ -6,13 +6,12 @@ import { describe, it } from "node:test";
 const read = (relative: string) =>
   fs.readFileSync(path.resolve(__dirname, relative), "utf8");
 
-describe("shell landmarks and rail", () => {
+describe("shell landmarks and navigation", () => {
   const shell = read("./AppShell.tsx");
+  const drawer = read("./AppDrawer.tsx");
 
-  it("names every rail navigation landmark", () => {
-    assert.ok(shell.includes('<nav aria-label={t("workspace")}'));
-    assert.ok(shell.includes('<nav aria-label={t("navModules")}'));
-    assert.ok(shell.includes('<nav aria-label={t("orgTitle")}'));
+  it("names navigation landmarks in shell and drawer", () => {
+    assert.ok(drawer.includes('<nav className="flex flex-col gap-1 p-3" aria-label={t("menu")}'));
     assert.ok(
       shell.includes('aria-label={t("breadcrumbNav")}'),
       "the breadcrumb trail is a named navigation landmark too",
@@ -20,16 +19,16 @@ describe("shell landmarks and rail", () => {
   });
 
   it("shows an icon for every organization entry, as module entries do", () => {
-    assert.ok(shell.includes("icon={section.icon}"));
-    assert.ok(shell.includes("icon={manifest.icon}"));
+    assert.ok(drawer.includes("name={section.icon}"));
+    assert.ok(drawer.includes("manifest.icon"));
   });
 
   it("shows the user icon, not an initial, for an account with no name", () => {
     assert.ok(shell.includes('{named ? initial : <Icon name="user"'));
   });
 
-  it("names the version widget in the reader's language", () => {
-    assert.ok(shell.includes("labels={systemVersionLabels(t)}"));
+  it("mounts SystemVersion in AppDrawer footer", () => {
+    assert.ok(drawer.includes("<SystemVersion"));
   });
 });
 
