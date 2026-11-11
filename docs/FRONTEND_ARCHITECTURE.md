@@ -55,9 +55,11 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 
 | Component / Path | Responsibility |
 | :--- | :--- |
-| `components/HomePage.tsx` | Dashboard action grid (`receive`, `transfer`, `consume`, `waste`, `adjust`) and recent activity preview. |
+| `components/HomePage.tsx` | Operations dashboard with compact action row (`receive`, `transfer`, `consume`, `waste`) and `ModuleHomeGrid` section map. |
+| `components/ModuleNavbar.tsx` | Responsive module navigation bar: fixed full-width bottom bar (`h-14`) on phone, compact sticky top bar (`h-10`) on desktop. |
+| `components/ModuleHomeGrid.tsx` | Module overview section map grid displaying 48px icon tiles in tinted rounded squares. |
 | `components/ActivityPage.tsx` | Comprehensive audit ledger with date filtering, user filtering, category chips, pagination, a full-screen filters sheet, and a link to the item picker page. |
-| `components/InventoryPage.tsx` | Tabbed balance browser (`items` vs `locations`) with search and threshold warning badges. Roles without `inventory.balance.read` get the item catalog only — no quantities, status badges, stock filters, locations tab or alert count — and read a location's balances inside the movement wizard instead. |
+| `components/InventoryPage.tsx` | Route-driven balance browser (`items` vs `locations`) with dense single control row, removable filter chips, location filtering, and threshold warning badges. Roles without `inventory.balance.read` get the item catalog only — no quantities, status badges, stock filters, or alert count — and read a location's balances inside the movement wizard instead. |
 | `components/CatalogPage.tsx` | Catalog admin for items, locations, categories and the fixed waste reasons. Editing requires `inventory.catalog.manage`, which is admin-level; the waste reasons are read-only. |
 | `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |
 | `components/TeamPage.tsx` | Read-only operator roster with a profile panel (role, phone, status, recent changes). Role assignment happens in Settings, where the API is authoritative. |
@@ -124,3 +126,87 @@ Rules:
 - Skeletons use the `falak-skeleton` class (sweep, static under `prefers-reduced-motion`) and must match the final layout's heights and widths.
 - Refreshes that keep previous rows (filter or sort changes) show a small spinner next to the result count after 300 ms, not a skeleton.
 - Route `loading.tsx` covers route transitions only; data loading is handled in the page.
+
+---
+
+## 6. Module Navigation Architecture
+
+Module navigation operates across three distinct viewport-adaptive layers without horizontal overflow scrolling:
+
+### Manifest `pinned` Slots
+- Each module manifest (`modules/*/manifest.ts`) defines sections.
+- Sections support an optional `pinned` property (`pinned?: number`, slots 1..5) with a maximum of 5 pinned sections per module, strictly validated by `manifests.test.ts`.
+- Bar visibility rule: If the number of visible pinned sections is fewer than 3, the module navigation bar is hidden (the `ModuleHomeGrid` covers navigation).
+
+### Phone Navigation (`< lg`)
+- Full-width, edge-to-edge bottom bar (`ModuleNavbar`) fixed to the bottom of the viewport (`fixed inset-x-0 bottom-0 z-30`).
+- Sizing and safe area: `h-14` plus `env(safe-area-inset-bottom)`. Content containers in `AppShell` use matching bottom padding (`pb-20 lg:pb-0`) to prevent occlusion.
+- Layout: Equal-width grid slots (`grid grid-flow-col auto-cols-fr`), 22px icon (`size-[22px]`) positioned directly over an 11px label (`text-[11px]`).
+- Active state: Primary text color and a 2px top active indicator pill (`h-0.5 rounded-full bg-primary`), with `aria-current="page"`.
+- Touch target: Minimum 44px touch target preserved by full slot height.
+
+### Desktop Navigation (`>= lg`)
+- Compact top bar (`h-10`) sticky under the shell header (`sticky top-0 z-10 hidden lg:block`).
+- Renders pinned sections only as compact inline navigation links without horizontal overflow scrolling (`overflow-x-auto` eliminated).
+- Active state indicated via `aria-current="page"`.
+
+### Module Home (`ModuleHomeGrid`)
+- Overview routes (`/inventory`, `/finance`, `/people`) display a section map rendered by `ModuleHomeGrid`.
+- Tile anatomy: 48px icon tiles (`size-14 sm:size-16` container with `size-7 sm:size-8` icon) enclosed in soft tinted rounded squares (`bg-primary/10 rounded-2xl text-primary`), with the section name underneath.
+- Responsive grid: 3 columns on phone (`grid-cols-3`), 4 columns on tablet (`sm:grid-cols-4`), and 5-6 columns on desktop (`lg:grid-cols-5 xl:grid-cols-6`), with 16px gap (`gap-4`).
+- Separator hygiene: Zero card borders or outer shadows around tiles.
+- Inventory overview includes a compact top action row for operations (`receive`, `transfer`, `consume`, `waste`) as icon buttons, replacing previous multi-card summary layouts.
+
+---
+
+## 7. Dense List System & Spacing Tokens
+
+The dense list system establishes consistent spacing tokens, minimal separator usage, and standardized row anatomy across entity listings.
+
+### Spacing Tokens
+- **Container padding:** Page top padding is 8px (`pt-2` / `!pt-2`) on phone and 16px (`sm:pt-4` / `sm:!pt-4`) on desktop. Top spacing compounds from outer containers are eliminated.
+- **Section and control gaps:** 8px (`gap-2` / `space-y-2`) between controls, filters, and list containers. All section spacings adhere strictly to multiples of 4px/8px.
+- **Single control row:** Controls collapse into a single horizontal row (`flex items-center gap-2`):
+  - Search input with `flex-1` expands to fill available space.
+  - Sort button and filter sheet button follow search.
+  - Add button placement: On desktop, rendered as a standard labeled button (`Button size="sm"`) at the end of the control row; on phone, rendered as a 40px icon button in the header region to preserve control row width.
+- **Removable filter chips:** Active filters (e.g. status filter, location filter) render as removable chips under the search row only when active (`list.status !== "all" || list.location`), with 1-click dismiss (`Icon name="close"`). Active chips do not occupy space when filters are at default values.
+
+### Separator Audit Rules
+To eliminate visual clutter and card-in-card stacking:
+- **One separator per boundary:** The list container has exactly one outer border (`border border-border rounded-xl`).
+- **Hairline dividers between rows:** Adjacent rows are separated only by a 1px hairline divider (`divide-y divide-border` on mobile container; `border-b border-border` on table rows).
+- **No card-in-card:** Individual row card borders and row shadows are eliminated. Rows use subtle hover fills (`hover:bg-muted/50`) without elevation changes.
+
+### Row Anatomy
+List rows adapt between mobile touch cards and desktop table rows while sharing semantic hierarchy:
+
+#### Phone Row (`min-h-[64px]`)
+- Container: Full width button (`role="button"`), minimum height ~64px (`min-h-[64px]`), 12px horizontal padding (`px-3`), 8px vertical padding (`py-2`).
+- Leading visual: 48px avatar/icon tile (`ItemAvatar size={48}`), followed by a 12px gap (`gap-3`) to text.
+- Title and metadata: Semibold 14px name (`font-semibold text-sm truncate`), 12px muted sub-line (`text-xs text-muted-foreground`) pairing category with an inline status indicator.
+- Status indicator: Coloured dot status badge (`StockStatusBadge variant="dot"` with status dot + label) replacing heavy pill badges.
+- Trailing value: Bold 16px tabular amount (`text-base font-bold tabular-nums`) and 11px muted unit (`text-[11px] text-muted-foreground`) at inline end.
+- Chevrons: Trailing chevron icons are eliminated; the entire row serves as an accessible tap target with inset focus outlines (`focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2`).
+
+#### Desktop Row (`h-[52px]`)
+- Container: Table row with fixed 52px height (`h-[52px]`), hairline bottom border (`border-b border-border`), and hover highlight (`hover:bg-muted/50`).
+- Table header: Text-muted 12px (`text-xs font-medium text-muted-foreground`), height 40px (`h-10`), bottom hairline only, with no background fill (`hover:bg-transparent`).
+- Leading visual & Column 1 (Item): 40px avatar/icon tile (`ItemAvatar size={40}`), item name (`font-semibold text-sm`), with category displayed directly under the name in 12px muted text (`text-xs text-muted-foreground`).
+- Column 2 (Stock): Right-aligned tabular stock balance (`text-end text-xs font-semibold tabular-nums`) with unit.
+- Column 3 (Status): Inline `StockStatusBadge`.
+- Trailing columns: No trailing chevron column.
+
+---
+
+## 8. Follow-Up Density Sweeps
+
+The dense list system introduced in Task 5 currently covers the inventory Items list (`ItemList.tsx`) and Locations list (`LocationList.tsx`). Two major lists in `@falak/web` use dedicated markup primitives and are tracked as follow-up density sweeps:
+
+1. **History (`ActivityPage.tsx`):**
+   - Currently uses a custom ledger table with a sunken table header (`bg-surface-sunken/40`), 5 desktop columns (date, filter type, summary, movement, operator), and custom mobile cards.
+   - Follow-up work will align `ActivityPage` with the hairline separator rules, single outer border, and density tokens.
+
+2. **Catalog (`CatalogPage.tsx`):**
+   - Currently uses tabbed entity navigation across kinds (`items`, `locations`, `categories`, `reasons`), `EntityPagination`, and distinct status pill badges.
+   - Follow-up work will adopt the 52px desktop table row, 64px phone row, and dot badge variants.
