@@ -281,6 +281,103 @@ describe("InventoryPage server list", () => {
     );
   });
 
+  it("enforces redesigned phone row container and anatomy without chevrons", () => {
+    const itemList = readInventory("inventory/ItemList.tsx");
+    const locationList = readInventory("inventory/LocationList.tsx");
+
+    assert.ok(
+      itemList.includes(
+        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+      ) &&
+        locationList.includes(
+          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+        ),
+      "Mobile list must render single flat container with divide-y hairline dividers",
+    );
+
+    assert.ok(
+      itemList.includes("<ItemAvatar item={item} size={48} />") &&
+        itemList.includes("min-h-[64px]"),
+      "Item phone row must use 48px avatar and ~64px min-height",
+    );
+    assert.ok(
+      locationList.includes("size-12 rounded-xl") &&
+        locationList.includes("min-h-[64px]"),
+      "Location phone row must use 48px icon tile and ~64px min-height",
+    );
+
+    assert.ok(
+      !itemList.includes('<Icon name="chevron" />'),
+      "ItemList must have chevron icon completely removed",
+    );
+    assert.ok(
+      !locationList.includes('<Icon name="chevron" />'),
+      "LocationList must have chevron icon completely removed",
+    );
+
+    assert.ok(
+      itemList.includes('variant="dot"') &&
+        itemList.includes("tabular-nums text-foreground"),
+      "Item mobile row renders status dot in sub-line and tabular amount at end",
+    );
+  });
+
+  it("enforces 52px desktop table rows, 40px avatar, and adjusted column counts without chevron column", () => {
+    const itemList = readInventory("inventory/ItemList.tsx");
+    const locationList = readInventory("inventory/LocationList.tsx");
+
+    assert.ok(
+      itemList.includes("colSpan={stockVisible ? 3 : 1}"),
+      "ItemList colSpan must be 3 when stockVisible, 1 otherwise",
+    );
+    assert.ok(
+      locationList.includes("colSpan={2}"),
+      "LocationList colSpan must be 2",
+    );
+
+    assert.ok(
+      itemList.includes("h-[52px]") &&
+        itemList.includes("<ItemAvatar item={item} size={40} />"),
+      "ItemList desktop row must be 52px tall with 40px avatar",
+    );
+    assert.ok(
+      locationList.includes("h-[52px]") &&
+        locationList.includes("size-10 rounded-lg"),
+      "LocationList desktop row must be 52px tall with 40px icon tile",
+    );
+
+    assert.ok(
+      itemList.includes("localized(category, locale)") &&
+        !itemList.includes('{t("category")}'),
+      "Category is rendered under name instead of in a separate table header column",
+    );
+  });
+
+  it("supports avatar 40/48 sizes and status badge dot variant", () => {
+    const itemAvatar = fs.readFileSync(
+      path.resolve(__dirname, "./ItemAvatar.tsx"),
+      "utf-8",
+    );
+    const statusBadge = fs.readFileSync(
+      path.resolve(__dirname, "./inventory/StockStatusBadge.tsx"),
+      "utf-8",
+    );
+
+    assert.ok(
+      itemAvatar.includes(
+        'size === 48 ? "size-12 rounded-xl" : "size-10 rounded-lg"',
+      ),
+      "ItemAvatar must toggle between 48px rounded-xl and 40px rounded-lg",
+    );
+    assert.ok(
+      statusBadge.includes('variant === "dot"') &&
+        statusBadge.includes("bg-emerald-500") &&
+        statusBadge.includes("bg-amber-500") &&
+        statusBadge.includes("bg-destructive"),
+      "StockStatusBadge must support dot variant with token dot colors",
+    );
+  });
+
   it("pages 20 rows at a time over a 23-item store", () => {
     const store = createTestStore();
     const total = store.items.length;

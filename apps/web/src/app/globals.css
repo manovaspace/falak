@@ -1037,11 +1037,6 @@ html[dir="rtl"] .management-row--action > svg {
   background: var(--brand-dark);
 }
 
-.inventory-list .entity-card,
-.location-list .entity-card {
-  grid-template-columns: auto 1fr auto auto;
-}
-
 /* The item card carries a fifth child (the stock badge), so the chevron wraps
    onto a second row. Grid line -1 is the inline end in either direction, which
    keeps the chevron at the row's end in both RTL and LTR. */
@@ -1050,28 +1045,9 @@ html[dir="rtl"] .management-row--action > svg {
   justify-self: end;
 }
 
-.inventory-list .entity-card > .item-avatar {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.8rem;
-  font-size: 0.64rem;
-}
-
-.inventory-list .balance-value {
-  justify-self: center;
-  text-align: center;
-}
-
-.inventory-list .balance-value strong {
-  font-size: 1.45rem;
-}
-
 .location-row__icon {
   display: grid;
-  width: 2.6rem;
-  height: 2.6rem;
   place-items: center;
-  border-radius: 0.8rem;
   color: var(--brand);
   background: var(--brand-soft);
 }
@@ -1098,10 +1074,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .item-avatar {
   display: grid;
-  width: 3.4rem;
-  height: 3.4rem;
   place-items: center;
-  border-radius: 1rem;
   color: #385041;
   background: #e4eadf;
   font-size: 0.72rem;
