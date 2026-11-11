@@ -63,6 +63,14 @@ describe("ModuleSwitcher component contract and architecture", () => {
       "Must mark active module with aria-current",
     );
   });
+
+  it("ensures trigger button asserts pointer-events-auto and relative z-20", () => {
+    assert.ok(
+      content.includes("pointer-events-auto") &&
+        content.includes("relative z-20"),
+      "Trigger button must explicitly declare pointer-events-auto and relative z-20 for top bar accessibility",
+    );
+  });
 });
 
 describe("ModuleSwitcher rendering and accessibility", () => {

@@ -46,7 +46,7 @@ export default function ModuleSwitcher({
           aria-expanded={open}
           aria-label={t("navModules")}
           className={cn(
-            "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors",
+            "pointer-events-auto relative z-20 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors",
             "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm sm:px-3",
             className,
           )}
