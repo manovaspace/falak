@@ -111,9 +111,9 @@ describe("touch targets below the lg breakpoint", () => {
     assert.equal((source.match(/touch-target/g) ?? []).length, 2);
   });
 
-  it("raises the Home view-all text action", () => {
+  it("raises the Home quick actions to 44px min-height", () => {
     const source = read("components/HomePage.tsx");
-    assert.ok(source.includes('className="touch-target-text"'));
+    assert.ok(source.includes("min-h-11 touch-target"));
   });
 
   it("keeps Activity search on the shared ListToolbar", () => {
