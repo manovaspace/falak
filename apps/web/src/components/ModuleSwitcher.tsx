@@ -39,7 +39,7 @@ export default function ModuleSwitcher({
   const activeIcon = currentModule ? currentModule.icon : "home";
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal={true}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -67,7 +67,10 @@ export default function ModuleSwitcher({
 
       <PopoverContent
         align="start"
-        className="w-64 p-1.5 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-1"
+        className={cn(
+          "w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain",
+          "p-1.5 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-1",
+        )}
       >
         <DirectionProvider direction={direction}>
           {/* Workspace Home Link */}
@@ -76,7 +79,7 @@ export default function ModuleSwitcher({
             onClick={() => setOpen(false)}
             aria-current={!currentModule ? "page" : undefined}
             className={cn(
-              "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm",
+              "flex min-h-11 items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:min-h-10 sm:text-sm",
               !currentModule
                 ? "bg-primary/10 text-primary font-semibold"
                 : "text-foreground hover:bg-muted",
@@ -111,7 +114,7 @@ export default function ModuleSwitcher({
                   onClick={() => setOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm",
+                    "flex min-h-11 items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:min-h-10 sm:text-sm",
                     active
                       ? "bg-primary/10 text-primary font-semibold"
                       : "text-foreground hover:bg-muted",
@@ -152,7 +155,7 @@ export default function ModuleSwitcher({
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm",
+                      "flex min-h-11 items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:min-h-10 sm:text-sm",
                       active
                         ? "bg-primary/10 text-primary font-semibold"
                         : "text-foreground hover:bg-muted",

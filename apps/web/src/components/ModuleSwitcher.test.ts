@@ -71,6 +71,32 @@ describe("ModuleSwitcher component contract and architecture", () => {
       "Trigger button must explicitly declare pointer-events-auto and relative z-20 for top bar accessibility",
     );
   });
+
+  it("contains scroll within popover content and enforces viewport height bounds", () => {
+    assert.ok(
+      content.includes("overscroll-contain"),
+      "PopoverContent must declare overscroll-contain to prevent scroll chaining to the underlying page",
+    );
+    assert.ok(
+      content.includes("overflow-y-auto"),
+      "PopoverContent must establish a scroll container with overflow-y-auto",
+    );
+    assert.ok(
+      content.includes("max-h-[calc(100dvh-5rem)]"),
+      "PopoverContent must constrain max-height against dynamic viewport height",
+    );
+    assert.ok(
+      content.includes("modal={true}"),
+      "Popover must be modal to trap outside touch/scroll events",
+    );
+  });
+
+  it("enforces minimum 44px touch targets on mobile for all items", () => {
+    assert.ok(
+      content.includes("min-h-11"),
+      "Navigation items must enforce min-h-11 (44px) on touch viewports",
+    );
+  });
 });
 
 describe("ModuleSwitcher rendering and accessibility", () => {
