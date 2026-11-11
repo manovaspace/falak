@@ -389,4 +389,23 @@ describe("InventoryPage server list", () => {
     const second = pageSlice(2, size, total);
     assert.deepEqual(second, { from: 21, to: 23, lastPage: 2 });
   });
+
+  it("wires location filter to InventoryToolbar", () => {
+    const pageContent = readInventory("InventoryPage.tsx");
+    const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
+
+    assert.ok(
+      pageContent.includes("locations={store.locations}"),
+      "InventoryPage must pass locations to InventoryToolbar",
+    );
+    assert.ok(
+      toolbarContent.includes("withInventoryLocationFilter"),
+      "InventoryToolbar must wire withInventoryLocationFilter",
+    );
+    assert.ok(
+      toolbarContent.includes("localized(loc, locale)") ||
+        toolbarContent.includes("localized(locations.find"),
+      "InventoryToolbar must localize location names",
+    );
+  });
 });

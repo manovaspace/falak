@@ -124,6 +124,10 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	locationID, err := queryID(c, "location_id")
+	if err != nil {
+		return err
+	}
 	active, err := queryActive(c)
 	if err != nil {
 		return err
@@ -136,7 +140,7 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, IsActive: active, Status: status, Sort: sort})
+	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort})
 	if err != nil {
 		return inventoryError(err)
 	}

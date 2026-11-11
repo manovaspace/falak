@@ -246,7 +246,8 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 	  (search_norm(i.sku) % search_norm($2) AND similarity(search_norm(i.sku), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
-	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)`
+	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
+	AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.org_id=$1 AND sm.item_id=i.id AND sm.location_id=$6))`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
@@ -280,12 +281,12 @@ func (s *PostgresStore) itemStatusCounts(ctx context.Context, filter ItemFilters
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
 		COUNT(*) FILTER (WHERE `+itemOutPredicate+`),
 		COUNT(*) FILTER (WHERE `+itemLowPredicate+`)
-		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive).Scan(&counts.All, &counts.Out, &counts.Low)
+		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, "", filter.LocationID).Scan(&counts.All, &counts.Out, &counts.Low)
 	return counts, err
 }
 
 func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status)
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status, filter.LocationID)
 	if err != nil {
 		return ItemPage{}, err
 	}

@@ -223,6 +223,7 @@ export function inventoryItemsQuery(
     ...(state.status !== DEFAULT_INVENTORY_STATUS
       ? { status: state.status }
       : {}),
+    ...(state.location ? { location_id: state.location } : {}),
   };
 }
 

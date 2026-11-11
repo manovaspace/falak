@@ -224,6 +224,7 @@ export default function InventoryPage({
             list={list}
             onListChange={onListChange}
             filterCounts={filterCounts}
+            locations={store.locations}
             canManageCatalog={store.canManageCatalog}
             onAddItem={() => setAddingItem(true)}
           />

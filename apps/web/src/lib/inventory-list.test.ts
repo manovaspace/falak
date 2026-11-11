@@ -214,6 +214,20 @@ describe("inventory API query builders", () => {
     );
   });
 
+  it("includes location_id in /items query when location is present", () => {
+    assert.deepEqual(
+      inventoryItemsQuery({ ...state, location: "loc-uuid-123" }),
+      {
+        page: 2,
+        page_size: 10,
+        q: "tomato",
+        status: "out",
+        sort: "stock_asc",
+        location_id: "loc-uuid-123",
+      },
+    );
+  });
+
   it("sends q, sort, page and page_size to /locations, never status", () => {
     const query = inventoryLocationsQuery(state);
     assert.deepEqual(query, {

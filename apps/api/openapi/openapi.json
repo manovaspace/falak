@@ -5349,6 +5349,9 @@
           },
           {
             "$ref": "#/components/parameters/ItemStatus"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
           }
         ],
         "responses": {

@@ -15,6 +15,8 @@ import {
   withInventoryLocationSort,
   withInventoryStatus,
 } from "../../lib/inventory-list";
+import { localized } from "../../lib/inventory-view";
+import type { NamedEntity } from "../../lib/store";
 import Icon from "../Icon";
 import ListToolbar, { FilterGroup, type SortOption } from "../ListToolbar";
 
@@ -26,6 +28,7 @@ export function InventoryToolbar({
   list,
   onListChange,
   filterCounts,
+  locations,
   canManageCatalog,
   onAddItem,
 }: {
@@ -36,10 +39,11 @@ export function InventoryToolbar({
   list: InventoryListState;
   onListChange: (next: InventoryListState) => void;
   filterCounts: ItemStatusCounts;
+  locations?: readonly NamedEntity[];
   canManageCatalog?: boolean;
   onAddItem?: () => void;
 }) {
-  const { t, localizeDigits } = useI18n();
+  const { t, locale, localizeDigits } = useI18n();
 
   const handleFilterChange = (status: InventoryStatus) => {
     onListChange(withInventoryStatus(list, status));
@@ -108,15 +112,38 @@ export function InventoryToolbar({
                           page: 1,
                         }),
                       children: (
-                        <FilterGroup
-                          label={t("status")}
-                          options={filters.map((entry) => ({
-                            value: entry.id,
-                            label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
-                          }))}
-                          value={list.status}
-                          onChange={handleFilterChange}
-                        />
+                        <>
+                          <FilterGroup
+                            label={t("status")}
+                            options={filters.map((entry) => ({
+                              value: entry.id,
+                              label: `${entry.label} (${localizeDigits(String(filterCounts[entry.id]))})`,
+                            }))}
+                            value={list.status}
+                            onChange={handleFilterChange}
+                          />
+                          {locations && locations.length > 0 && (
+                            <FilterGroup
+                              label={t("location")}
+                              options={[
+                                { value: "", label: t("all") },
+                                ...locations.map((loc) => ({
+                                  value: loc.id,
+                                  label: localized(loc, locale),
+                                })),
+                              ]}
+                              value={list.location ?? ""}
+                              onChange={(locId) =>
+                                onListChange(
+                                  withInventoryLocationFilter(
+                                    list,
+                                    locId || undefined,
+                                  ),
+                                )
+                              }
+                            />
+                          )}
+                        </>
                       ),
                     }
                   : undefined
@@ -179,7 +206,14 @@ export function InventoryToolbar({
           )}
           {list.location && (
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground">
-              <span>{list.location}</span>
+              <span>
+                {locations?.find((l) => l.id === list.location)
+                  ? localized(
+                      locations.find((l) => l.id === list.location)!,
+                      locale,
+                    )
+                  : list.location}
+              </span>
               <button
                 type="button"
                 aria-label={t("clearFilter")}
