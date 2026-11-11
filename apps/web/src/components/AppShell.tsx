@@ -6,16 +6,13 @@ import {
   Breadcrumb,
   buttonVariants,
   cn,
-  NavRail,
   ShellHeader,
 } from "@manovaspace/ui";
 import { MobileTopBar } from "@manovaspace/ui/experimental";
-import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
-import webPackage from "../../package.json";
 import {
   moduleEnabled,
   navigationFor,
@@ -34,12 +31,7 @@ import { hasDisplayName } from "../lib/display-name";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";
-import {
-  breadcrumbsFor,
-  locatePage,
-  pageLabelKey,
-  parentHref,
-} from "../lib/navigation";
+import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
 import type { Org } from "../lib/orgs";
 import { planName } from "../lib/plan";
 import {
@@ -48,12 +40,12 @@ import {
   stockAlerts,
   type User,
 } from "../lib/store";
-import { systemVersionLabels } from "../lib/system-version";
 import { useOnline } from "../lib/use-online";
 import AlertsSheet from "./AlertsSheet";
-import Icon, { type IconName } from "./Icon";
-import MainNav from "./MainNav";
-import ModuleSectionTabs from "./ModuleSectionTabs";
+import AppDrawer from "./AppDrawer";
+import Icon from "./Icon";
+import ModuleNavbar from "./ModuleNavbar";
+import ModuleSwitcher from "./ModuleSwitcher";
 import TenantLogo from "./TenantLogo";
 import WorkspaceSwitcher from "./workspace-switcher";
 
@@ -75,46 +67,6 @@ export type AppShellProps = {
   children: ReactNode;
 };
 
-/** A rail entry: kit rail styling, a Next link, and an icon from the app's set. */
-function RailLink({
-  href,
-  label,
-  icon,
-  active,
-  indent = false,
-}: {
-  href: string;
-  label: string;
-  icon?: IconName;
-  active: boolean;
-  indent?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex w-full min-w-0 items-center gap-2.5 rounded-e-md border-s-4 border-transparent py-2 text-start text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        indent ? "pe-3 ps-9" : "px-3",
-        active
-          ? "border-primary bg-primary/15 text-foreground"
-          : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-      )}
-    >
-      {icon && (
-        <Icon
-          name={icon}
-          className={cn("size-5 shrink-0", active && "text-primary")}
-        />
-      )}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-    </Link>
-  );
-}
-
-const RAIL_GROUP_CLASS =
-  "px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground";
-
 export default function AppShell({
   title,
   user,
@@ -129,7 +81,7 @@ export default function AppShell({
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
   const permissions = usePermissions();
   const branding = useSessionBranding();
   const plan = useSessionPlan();
@@ -139,6 +91,7 @@ export default function AppShell({
   useTenantDocumentIdentity(tenantName, t("appTagline"), brandingImages.icon);
   const online = useOnline();
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const closeAlerts = useCallback(() => setAlertsOpen(false), []);
 
   const alerts = stockAlerts(store);
@@ -150,7 +103,6 @@ export default function AppShell({
     location.module === null || moduleEnabled(location.module, modules);
   const pageTitle = title ?? t(pageLabelKey(path));
   const onWorkspace = path === "/";
-  const onMe = path === "/me";
   const navigation = navigationFor(permissions, modules);
   const sectionTabs =
     location.module && moduleOn
@@ -159,10 +111,6 @@ export default function AppShell({
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
   const initial = user.name[locale].trim().charAt(0);
   const named = hasDisplayName(user.name);
-  const activeSection =
-    location.module && location.section
-      ? `${location.module.key}:${location.section.key}`
-      : null;
 
   const bellButton = store.balancesVisible ? (
     <button
@@ -183,7 +131,6 @@ export default function AppShell({
     </button>
   ) : null;
 
-  const railModules = navigation.modules;
   const tenantTitle = (
     <span className="block truncate">
       {tenantName}
@@ -196,142 +143,8 @@ export default function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
-      {/* Desktop rail (hidden through tablet, visible from lg, hidden on workspace entrance). */}
-      {!onWorkspace && (
-        <NavRail
-          className="md:hidden lg:flex w-62 [&_a]:min-h-11 [&_button]:min-h-11"
-          brand={
-            <div className="flex min-w-0 items-center gap-3 px-1 py-1">
-              <TenantLogo
-                logoUrl={brandingImages.logo}
-                displayName={branding?.display_name}
-                className="size-9 shrink-0"
-              />
-              <div className="min-w-0">
-                <span className="block truncate text-base font-bold tracking-tight text-sidebar-foreground">
-                  {tenantName}
-                </span>
-                {planLabel && (
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {planLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-          }
-          footer={
-            <div className="space-y-1.5 border-t border-sidebar-border pt-2">
-              <Link
-                href="/me"
-                className={cn(
-                  "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg p-2 text-start transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-                  onMe
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "text-sidebar-foreground hover:bg-muted",
-                )}
-                aria-current={onMe ? "page" : undefined}
-              >
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  <Icon name="user" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold">
-                    {user.name[locale]}
-                  </div>
-                  <div className="truncate text-[10px] text-muted-foreground capitalize">
-                    {t(user.role)}
-                  </div>
-                </div>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <Icon name="language" />
-                <span>
-                  {locale === "fa"
-                    ? t("languageEnglish")
-                    : t("languagePersian")}
-                </span>
-              </button>
-              {onLogout && (
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-xs text-destructive transition-colors hover:bg-destructive/10"
-                >
-                  <Icon name="logout" />
-                  <span>{t("logout")}</span>
-                </button>
-              )}
-              <SystemVersion
-                placement="rail"
-                fetchOnOpen
-                locale={locale === "fa" ? "fa-IR" : "en-US"}
-                persianDigits={locale === "fa"}
-                packageVersion={webPackage.version}
-                labels={systemVersionLabels(t)}
-                className="[&_button]:min-h-11"
-              />
-            </div>
-          }
-        >
-          <nav aria-label={t("workspace")} className="space-y-1">
-            <RailLink
-              href="/"
-              label={t("workspace")}
-              icon="home"
-              active={path === "/"}
-            />
-          </nav>
-
-          {railModules.length > 0 && (
-            <nav aria-label={t("navModules")} className="mt-4 space-y-1">
-              <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
-                {t("navModules")}
-              </div>
-              {railModules.map(({ manifest, sections }) => {
-                const first = sections[0]?.path ?? manifest.basePath;
-                const active = location.module?.key === manifest.key;
-                return (
-                  <RailLink
-                    key={manifest.key}
-                    href={first}
-                    label={t(manifest.labelKey)}
-                    icon={manifest.icon}
-                    active={active}
-                  />
-                );
-              })}
-            </nav>
-          )}
-
-          {navigation.organization && (
-            <nav aria-label={t("orgTitle")} className="mt-4 space-y-1">
-              <div aria-hidden="true" className={RAIL_GROUP_CLASS}>
-                {t("orgTitle")}
-              </div>
-              {navigation.organization.sections.map((section) => (
-                <RailLink
-                  key={section.key}
-                  href={section.path}
-                  label={t(section.labelKey)}
-                  icon={section.icon}
-                  active={
-                    activeSection ===
-                    `${navigation.organization?.manifest.key}:${section.key}`
-                  }
-                />
-              ))}
-            </nav>
-          )}
-        </NavRail>
-      )}
-
-      {/* Content column: the fixed phone bars reserve their height here. */}
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      {/* Content column */}
       <div className="flex min-w-0 flex-1 flex-col pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0">
         <div className="sticky top-0 z-20 hidden backdrop-blur-md lg:block">
           {crumbs && (
@@ -350,6 +163,13 @@ export default function AppShell({
             label={tenantName}
             headerActions={
               <div className="flex items-center gap-1.5 sm:gap-2">
+                {!onWorkspace && (
+                  <ModuleSwitcher
+                    currentModule={location.module}
+                    modules={navigation.modules}
+                    organization={navigation.organization}
+                  />
+                )}
                 <WorkspaceSwitcher
                   org={org}
                   orgs={orgs}
@@ -357,14 +177,28 @@ export default function AppShell({
                   onSwitch={onSwitchOrg}
                 />
                 {bellButton}
+                <Link
+                  href="/me"
+                  aria-label={t("me")}
+                  className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Avatar className="size-9">
+                    <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                      {named ? (
+                        initial
+                      ) : (
+                        <Icon name="user" className="size-4" />
+                      )}
+                    </AvatarFallback>
+                  </Avatar>
+                </Link>
               </div>
             }
             className="app-shell-header"
           />
         </div>
 
-        {/* Connectivity status. The region stays in place with no height while
-            online; the banner only takes space while the device is offline. */}
+        {/* Connectivity status */}
         <div role="status" aria-live="polite" className="shrink-0">
           {!online && (
             <div className="flex items-center justify-center gap-2 border-b border-status-warning/30 bg-status-warning/10 px-4 py-2 text-xs font-medium text-status-warning">
@@ -374,20 +208,21 @@ export default function AppShell({
           )}
         </div>
 
+        {/* Module-scoped navigation bar */}
         {location.module && sectionTabs.length > 0 && (
-          <ModuleSectionTabs
-            label={t(location.module.labelKey)}
+          <ModuleNavbar
+            module={location.module}
             sections={sectionTabs}
             activeKey={location.section?.key ?? null}
           />
         )}
 
-        <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-8">
+        <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-8">
           {children}
         </main>
       </div>
 
-      {/* Phone top bar: the Workspace shows the tenant, other pages a back button. */}
+      {/* Phone top bar */}
       <MobileTopBar
         className="lg:hidden"
         contentClassName="h-15"
@@ -399,40 +234,60 @@ export default function AppShell({
               className="size-9"
             />
           ) : (
-            <Link
-              href={parentHref(path, moduleOn)}
-              aria-label={t("back")}
+            <button
+              type="button"
+              aria-label={t("menu")}
+              onClick={() => setDrawerOpen(true)}
               className={cn(
                 buttonVariants({ variant: "ghost", size: "icon" }),
                 "min-h-11 min-w-11",
               )}
             >
-              <Icon name="back" className="size-5 rtl:-scale-x-100" />
-            </Link>
+              <Icon name="menu" className="size-5" />
+            </button>
           )
         }
-        title={onWorkspace ? tenantTitle : pageTitle}
-        end={
+        title={
           onWorkspace ? (
-            <div className="flex items-center gap-1">
-              {bellButton}
-              <Link
-                href="/me"
-                aria-label={t("me")}
-                className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Avatar className="size-9">
-                  <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                    {named ? initial : <Icon name="user" className="size-4" />}
-                  </AvatarFallback>
-                </Avatar>
-              </Link>
+            tenantTitle
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <ModuleSwitcher
+                currentModule={location.module}
+                modules={navigation.modules}
+                organization={navigation.organization}
+              />
             </div>
-          ) : undefined
+          )
+        }
+        end={
+          <div className="flex items-center gap-1">
+            {bellButton}
+            <Link
+              href="/me"
+              aria-label={t("me")}
+              className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Avatar className="size-9">
+                <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                  {named ? initial : <Icon name="user" className="size-4" />}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
+          </div>
         }
       />
 
-      {!onWorkspace && <MainNav permissions={permissions} modules={modules} />}
+      {/* Mobile drawer opened by hamburger */}
+      <AppDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        user={user}
+        currentModule={location.module}
+        modules={navigation.modules}
+        organization={navigation.organization}
+        onLogout={onLogout}
+      />
 
       {alertsOpen && (
         <AlertsSheet
