@@ -19,6 +19,7 @@ import {
   parseInventoryListState,
   serializeInventoryListState,
   withInventoryItemSort,
+  withInventoryLocationFilter,
   withInventoryLocationSort,
   withInventorySearch,
   withInventoryStatus,
@@ -58,6 +59,33 @@ describe("inventory list URL state", () => {
       "page=3&size=10&q=tomato&sort=stock_desc&location_sort=items_desc&status=low",
     );
     assert.deepEqual(parseInventoryListState(serialized), state);
+  });
+
+  it("round-trips location parameter when present", () => {
+    const state: InventoryListState = {
+      q: "tomato",
+      page: 2,
+      size: 20,
+      itemSort: "name_asc",
+      locationSort: "name_asc",
+      status: "all",
+      location: "warehouse-1",
+    };
+    const serialized = serializeInventoryListState(state);
+    assert.equal(serialized, "page=2&q=tomato&location=warehouse-1");
+    assert.deepEqual(parseInventoryListState(serialized), state);
+  });
+
+  it("parses location parameter with trimming and ignores empty", () => {
+    assert.equal(
+      parseInventoryListState("?location=%20cold-room%20").location,
+      "cold-room",
+    );
+    assert.equal(parseInventoryListState("?location=").location, undefined);
+    assert.equal(
+      parseInventoryListState("?location=%20%20").location,
+      undefined,
+    );
   });
 
   it("keeps page and size from the shared list contract", () => {
@@ -186,6 +214,20 @@ describe("inventory API query builders", () => {
     );
   });
 
+  it("includes location_id in /items query when location is present", () => {
+    assert.deepEqual(
+      inventoryItemsQuery({ ...state, location: "loc-uuid-123" }),
+      {
+        page: 2,
+        page_size: 10,
+        q: "tomato",
+        status: "out",
+        sort: "stock_asc",
+        location_id: "loc-uuid-123",
+      },
+    );
+  });
+
   it("sends q, sort, page and page_size to /locations, never status", () => {
     const query = inventoryLocationsQuery(state);
     assert.deepEqual(query, {
@@ -210,6 +252,22 @@ describe("inventory API query builders", () => {
     assert.equal(withInventoryStatus(state, "low").page, 1);
     assert.equal(withInventoryItemSort(state, "name_desc").page, 1);
     assert.equal(withInventoryLocationSort(state, "name_asc").page, 1);
+    assert.equal(withInventoryLocationFilter(state, "loc-1").page, 1);
+  });
+
+  it("sets, trims, and clears location filter while resetting page to 1", () => {
+    const withLoc = withInventoryLocationFilter(state, "  storage-room  ");
+    assert.equal(withLoc.location, "storage-room");
+    assert.equal(withLoc.page, 1);
+    assert.equal(withLoc.q, state.q);
+
+    const clearedUndefined = withInventoryLocationFilter(withLoc, undefined);
+    assert.equal(clearedUndefined.location, undefined);
+    assert.equal(clearedUndefined.page, 1);
+
+    const clearedBlank = withInventoryLocationFilter(withLoc, "   ");
+    assert.equal(clearedBlank.location, undefined);
+    assert.equal(clearedBlank.page, 1);
   });
 
   it("keeps the other controls when one control changes", () => {

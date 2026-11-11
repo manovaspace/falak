@@ -390,6 +390,7 @@ paths:
         - $ref: "#/components/parameters/IsActive"
         - $ref: "#/components/parameters/ItemSort"
         - $ref: "#/components/parameters/ItemStatus"
+        - $ref: "#/components/parameters/LocationId"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":

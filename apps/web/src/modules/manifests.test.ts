@@ -87,4 +87,52 @@ describe("module manifests", () => {
       assert.equal(overview?.path, manifest.basePath, manifest.key);
     }
   });
+
+  it("allows at most 5 pinned sections per module with unique positive integers (1..5)", () => {
+    for (const manifest of MODULE_REGISTRY) {
+      const pinnedSections = manifest.sections.filter(
+        (section) => section.pinned !== undefined,
+      );
+      assert.ok(
+        pinnedSections.length <= 5,
+        `${manifest.key} has ${pinnedSections.length} pinned sections (must be <= 5)`,
+      );
+      const slots = pinnedSections.map((section) => section.pinned as number);
+      assert.equal(
+        new Set(slots).size,
+        slots.length,
+        `${manifest.key} has duplicate pinned slot numbers: ${slots.join(", ")}`,
+      );
+      for (const slot of slots) {
+        assert.ok(
+          Number.isInteger(slot) && slot >= 1 && slot <= 5,
+          `${manifest.key} pinned slot must be an integer between 1 and 5, got ${slot}`,
+        );
+      }
+    }
+  });
+
+  it("ensures pinned sections are not hidden", () => {
+    for (const { manifest, section } of allSections) {
+      if (section.pinned !== undefined) {
+        assert.notEqual(
+          section.hidden,
+          true,
+          `${manifest.key}.${section.key} is pinned but marked hidden`,
+        );
+      }
+    }
+  });
+
+  it("ensures the inventory locations section is not hidden", () => {
+    const inventory = MODULE_REGISTRY.find((m) => m.key === "inventory");
+    assert.ok(inventory, "inventory manifest must exist");
+    const locations = inventory.sections.find((s) => s.key === "locations");
+    assert.ok(locations, "inventory locations section must exist");
+    assert.notEqual(
+      locations.hidden,
+      true,
+      "inventory locations section must not be hidden",
+    );
+  });
 });

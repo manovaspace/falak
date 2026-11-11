@@ -23,7 +23,6 @@ import {
   stockStatus,
 } from "../../lib/store";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
 import { StockStatusBadge } from "./StockStatusBadge";
@@ -88,7 +87,7 @@ export function ItemList({
       }
       renderItems={(rows) => (
         <AdaptiveEntityTable
-          colSpan={stockVisible ? 5 : 3}
+          colSpan={stockVisible ? 3 : 1}
           state={{
             isLoading: false,
             isError: false,
@@ -98,31 +97,25 @@ export function ItemList({
           }}
           header={
             <TableHeader>
-              <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                <TableHead className="py-2.5 px-4 text-xs font-semibold">
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
                   {t("item")}
                 </TableHead>
-                <TableHead className="py-2.5 px-4 text-xs font-semibold">
-                  {t("category")}
-                </TableHead>
                 {stockVisible && (
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                  <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-end">
                     {t("totalStock")}
                   </TableHead>
                 )}
                 {stockVisible && (
-                  <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                  <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
                     {t("status")}
                   </TableHead>
                 )}
-                <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
-                  <span className="sr-only">›</span>
-                </TableHead>
               </TableRow>
             </TableHeader>
           }
           mobile={
-            <div className="entity-list inventory-list">
+            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
               {rows.map((item) => {
                 const category = stock.categories.find(
                   (c) => c.id === item.categoryId,
@@ -132,26 +125,41 @@ export function ItemList({
                     type="button"
                     key={item.id}
                     data-row-id={item.id}
-                    className="entity-card"
+                    className="w-full min-h-[64px] px-3 py-2 flex items-center justify-between text-start transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                     onClick={() => onOpenItem(item.id)}
                   >
-                    <ItemAvatar item={item} />
-                    <span className="entity-card__copy">
-                      <strong>{localized(item, locale)}</strong>
-                      {category && <small>{localized(category, locale)}</small>}
-                    </span>
-                    {stockVisible && (
-                      <>
-                        <span className="balance-value">
-                          <strong>
-                            {formatNumber(itemBalance(stock, item.id), locale)}
-                          </strong>
-                          <small>{t(item.unit)}</small>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ItemAvatar item={item} size={48} />
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {localized(item, locale)}
                         </span>
-                        <StockStatusBadge status={stockStatus(stock, item)} />
-                      </>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                          {category && (
+                            <span className="truncate">
+                              {localized(category, locale)}
+                            </span>
+                          )}
+                          {category && stockVisible && <span>·</span>}
+                          {stockVisible && (
+                            <StockStatusBadge
+                              status={stockStatus(stock, item)}
+                              variant="dot"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {stockVisible && (
+                      <div className="flex flex-col items-end shrink-0 ms-3 text-end">
+                        <span className="text-base font-bold tabular-nums text-foreground">
+                          {formatNumber(itemBalance(stock, item.id), locale)}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {t(item.unit)}
+                        </span>
+                      </div>
                     )}
-                    <Icon name="chevron" />
                   </button>
                 );
               })}
@@ -168,7 +176,7 @@ export function ItemList({
                 data-row-id={item.id}
                 tabIndex={0}
                 role="button"
-                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenItem(item.id)}
                 onKeyDown={(event) => {
                   if (!rowKeyActivates(event)) return;
@@ -176,19 +184,23 @@ export function ItemList({
                   onOpenItem(item.id);
                 }}
               >
-                <TableCell className="py-3 px-4">
-                  <div className="flex items-center gap-3">
-                    <ItemAvatar item={item} />
-                    <span className="font-semibold text-sm text-foreground">
-                      {localized(item, locale)}
-                    </span>
+                <TableCell className="py-2.5 px-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <ItemAvatar item={item} size={40} />
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-semibold text-sm text-foreground truncate">
+                        {localized(item, locale)}
+                      </span>
+                      {category && (
+                        <span className="text-xs text-muted-foreground truncate">
+                          {localized(category, locale)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
-                <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                  {category ? localized(category, locale) : "—"}
-                </TableCell>
                 {stockVisible && (
-                  <TableCell className="py-3 px-4 text-xs font-semibold tabular-nums text-foreground">
+                  <TableCell className="py-2.5 px-3 text-end text-xs font-semibold tabular-nums text-foreground">
                     {formatNumber(itemBalance(stock, item.id), locale)}{" "}
                     <span className="font-normal text-muted-foreground">
                       {t(item.unit)}
@@ -196,13 +208,10 @@ export function ItemList({
                   </TableCell>
                 )}
                 {stockVisible && (
-                  <TableCell className="py-3 px-4">
+                  <TableCell className="py-2.5 px-3">
                     <StockStatusBadge status={stockStatus(stock, item)} />
                   </TableCell>
                 )}
-                <TableCell className="py-3 px-4 text-end text-muted-foreground">
-                  <Icon name="chevron" />
-                </TableCell>
               </TableRow>
             );
           })}

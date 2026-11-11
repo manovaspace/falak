@@ -235,19 +235,146 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("drops the dangling aria-controls Radix adds to tab triggers", () => {
+  it("removes segmented tab buttons and dangling aria-controls from toolbar", () => {
     const controls = content.match(/aria-controls=\{undefined\}/g) ?? [];
     assert.equal(
       controls.length,
-      2,
-      "Items and locations triggers must not point at panels that are never rendered",
+      0,
+      "Items and locations tab triggers must be removed from toolbar",
+    );
+    assert.ok(
+      !content.includes('onClick={() => onTabChange("locations")}'),
+      "Segmented tab switching buttons must be removed",
     );
   });
 
-  it("uses AA muted foreground for inactive tab labels", () => {
+  it("enforces single control row with search, sort, filter, and desktop add button", () => {
     assert.ok(
-      content.includes('className="text-xs text-muted-foreground"'),
-      "Tab triggers must use text-muted-foreground instead of the DS foreground/60",
+      content.includes("<ListToolbar"),
+      "Toolbar renders search, sort, and filter through ListToolbar",
+    );
+    assert.ok(
+      content.includes('className="hidden sm:inline-flex touch-target gap-1.5'),
+      "Desktop Add button is rendered at the end of the control row",
+    );
+    assert.ok(
+      content.includes('className="sm:hidden size-10 rounded-full'),
+      "Mobile Add button is rendered as a 40px icon button in the header region",
+    );
+  });
+
+  it("renders removable filter chip under search field when status filter or location is active", () => {
+    assert.ok(
+      content.includes('onListChange({ ...list, status: "all", page: 1 })'),
+      "Status chip has a clear button resetting status to all and page to 1",
+    );
+    assert.ok(
+      content.includes("withInventoryLocationFilter(list, undefined)"),
+      "Location chip has a clear button resetting location filter and page to 1",
+    );
+  });
+
+  it("applies tightened page top padding for dense lists", () => {
+    assert.ok(
+      content.includes('className="page !pt-2 sm:!pt-4 !pb-4"'),
+      "Page container top padding is 8px (pt-2) on mobile and 16px (sm:pt-4) on desktop",
+    );
+  });
+
+  it("enforces redesigned phone row container and anatomy without chevrons", () => {
+    const itemList = readInventory("inventory/ItemList.tsx");
+    const locationList = readInventory("inventory/LocationList.tsx");
+
+    assert.ok(
+      itemList.includes(
+        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+      ) &&
+        locationList.includes(
+          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+        ),
+      "Mobile list must render single flat container with divide-y hairline dividers",
+    );
+
+    assert.ok(
+      itemList.includes("<ItemAvatar item={item} size={48} />") &&
+        itemList.includes("min-h-[64px]"),
+      "Item phone row must use 48px avatar and ~64px min-height",
+    );
+    assert.ok(
+      locationList.includes("size-12 rounded-xl") &&
+        locationList.includes("min-h-[64px]"),
+      "Location phone row must use 48px icon tile and ~64px min-height",
+    );
+
+    assert.ok(
+      !itemList.includes('<Icon name="chevron" />'),
+      "ItemList must have chevron icon completely removed",
+    );
+    assert.ok(
+      !locationList.includes('<Icon name="chevron" />'),
+      "LocationList must have chevron icon completely removed",
+    );
+
+    assert.ok(
+      itemList.includes('variant="dot"') &&
+        itemList.includes("tabular-nums text-foreground"),
+      "Item mobile row renders status dot in sub-line and tabular amount at end",
+    );
+  });
+
+  it("enforces 52px desktop table rows, 40px avatar, and adjusted column counts without chevron column", () => {
+    const itemList = readInventory("inventory/ItemList.tsx");
+    const locationList = readInventory("inventory/LocationList.tsx");
+
+    assert.ok(
+      itemList.includes("colSpan={stockVisible ? 3 : 1}"),
+      "ItemList colSpan must be 3 when stockVisible, 1 otherwise",
+    );
+    assert.ok(
+      locationList.includes("colSpan={2}"),
+      "LocationList colSpan must be 2",
+    );
+
+    assert.ok(
+      itemList.includes("h-[52px]") &&
+        itemList.includes("<ItemAvatar item={item} size={40} />"),
+      "ItemList desktop row must be 52px tall with 40px avatar",
+    );
+    assert.ok(
+      locationList.includes("h-[52px]") &&
+        locationList.includes("size-10 rounded-lg"),
+      "LocationList desktop row must be 52px tall with 40px icon tile",
+    );
+
+    assert.ok(
+      itemList.includes("localized(category, locale)") &&
+        !itemList.includes('{t("category")}'),
+      "Category is rendered under name instead of in a separate table header column",
+    );
+  });
+
+  it("supports avatar 40/48 sizes and status badge dot variant", () => {
+    const itemAvatar = fs.readFileSync(
+      path.resolve(__dirname, "./ItemAvatar.tsx"),
+      "utf-8",
+    );
+    const statusBadge = fs.readFileSync(
+      path.resolve(__dirname, "./inventory/StockStatusBadge.tsx"),
+      "utf-8",
+    );
+
+    assert.ok(
+      itemAvatar.includes(
+        'size === 48 ? "size-12 rounded-xl" : "size-10 rounded-lg"',
+      ),
+      "ItemAvatar must toggle between 48px rounded-xl and 40px rounded-lg",
+    );
+    assert.ok(
+      statusBadge.includes('variant === "dot"') &&
+        statusBadge.includes("bg-emerald-500") &&
+        statusBadge.includes("bg-amber-500") &&
+        statusBadge.includes("bg-destructive"),
+      "StockStatusBadge must support dot variant with token dot colors",
     );
   });
 
@@ -261,5 +388,24 @@ describe("InventoryPage server list", () => {
 
     const second = pageSlice(2, size, total);
     assert.deepEqual(second, { from: 21, to: 23, lastPage: 2 });
+  });
+
+  it("wires location filter to InventoryToolbar", () => {
+    const pageContent = readInventory("InventoryPage.tsx");
+    const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
+
+    assert.ok(
+      pageContent.includes("locations={store.locations}"),
+      "InventoryPage must pass locations to InventoryToolbar",
+    );
+    assert.ok(
+      toolbarContent.includes("withInventoryLocationFilter"),
+      "InventoryToolbar must wire withInventoryLocationFilter",
+    );
+    assert.ok(
+      toolbarContent.includes("localized(loc, locale)") ||
+        toolbarContent.includes("localized(locations.find"),
+      "InventoryToolbar must localize location names",
+    );
   });
 });

@@ -78,7 +78,7 @@ export function LocationList({
       }
       renderItems={(rows) => (
         <AdaptiveEntityTable
-          colSpan={3}
+          colSpan={2}
           state={{
             isLoading: false,
             isError: false,
@@ -88,21 +88,18 @@ export function LocationList({
           }}
           header={
             <TableHeader>
-              <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                <TableHead className="py-2.5 px-4 text-xs font-semibold">
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
                   {t("location")}
                 </TableHead>
-                <TableHead className="py-2.5 px-4 text-xs font-semibold">
+                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-end">
                   {t("items")}
-                </TableHead>
-                <TableHead className="py-2.5 px-4 text-xs font-semibold w-10 text-end">
-                  <span className="sr-only">›</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
           }
           mobile={
-            <div className="entity-list location-list">
+            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
               {rows.map((location) => {
                 const count = itemCount(location.id);
                 return (
@@ -110,20 +107,23 @@ export function LocationList({
                     type="button"
                     key={location.id}
                     data-row-id={location.id}
-                    className="entity-card"
+                    className="w-full min-h-[64px] px-3 py-2 flex items-center justify-between text-start transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                     onClick={() => onOpenLocation(location.id)}
                   >
-                    <span className="location-row__icon">
-                      <Icon name="location" />
-                    </span>
-                    <span className="entity-card__copy">
-                      <strong>{localized(location, locale)}</strong>
-                      <small>
-                        {formatNumber(count, locale)}{" "}
-                        {countLabel("item", count, t)}
-                      </small>
-                    </span>
-                    <Icon name="chevron" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="location-row__icon size-12 rounded-xl shrink-0 flex items-center justify-center bg-primary/10 text-primary">
+                        <Icon name="location" />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {localized(location, locale)}
+                        </span>
+                        <span className="text-xs text-muted-foreground truncate">
+                          {formatNumber(count, locale)}{" "}
+                          {countLabel("item", count, t)}
+                        </span>
+                      </div>
+                    </div>
                   </button>
                 );
               })}
@@ -138,7 +138,7 @@ export function LocationList({
                 data-row-id={location.id}
                 tabIndex={0}
                 role="button"
-                className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                 onClick={() => onOpenLocation(location.id)}
                 onKeyDown={(event) => {
                   if (!rowKeyActivates(event)) return;
@@ -146,21 +146,18 @@ export function LocationList({
                   onOpenLocation(location.id);
                 }}
               >
-                <TableCell className="py-3 px-4">
-                  <div className="flex items-center gap-3">
-                    <span className="location-row__icon text-muted-foreground">
+                <TableCell className="py-2.5 px-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
                       <Icon name="location" />
-                    </span>
-                    <span className="font-semibold text-sm text-foreground">
+                    </div>
+                    <span className="font-semibold text-sm text-foreground truncate">
                       {localized(location, locale)}
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums">
+                <TableCell className="py-2.5 px-3 text-end text-xs text-muted-foreground tabular-nums">
                   {formatNumber(count, locale)} {countLabel("item", count, t)}
-                </TableCell>
-                <TableCell className="py-3 px-4 text-end text-muted-foreground">
-                  <Icon name="chevron" />
                 </TableCell>
               </TableRow>
             );

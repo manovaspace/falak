@@ -34,14 +34,6 @@ function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
     [router, tab],
   );
 
-  // Items and locations are separate routes; a tab switch starts from a clean URL.
-  const openTab = useCallback(
-    (next: InventoryTab) => {
-      router.push(`/inventory/${next}`, { scroll: false });
-    },
-    [router],
-  );
-
   return (
     <InventoryPage
       store={store}
@@ -49,7 +41,6 @@ function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
       list={list}
       onListChange={writeList}
       tab={tab}
-      onTabChange={openTab}
     />
   );
 }

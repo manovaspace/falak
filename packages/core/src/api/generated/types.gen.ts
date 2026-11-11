@@ -1938,6 +1938,10 @@ export type ListItemsData = {
          * Item-level stock filter: out when the total across active locations is at or below zero, low when it is positive and at or below the item's own min_threshold. Per-location item_location_settings overrides apply only to the balances endpoint. "all" and an absent value return every item.
          */
         status?: 'all' | 'low' | 'out';
+        /**
+         * Filter by location UUID.
+         */
+        location_id?: string;
     };
     url: '/api/v1/items';
 };

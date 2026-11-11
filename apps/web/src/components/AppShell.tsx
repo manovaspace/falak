@@ -108,6 +108,10 @@ export default function AppShell({
     location.module && moduleOn
       ? visibleSections(location.module, permissions)
       : [];
+  const hasMobileModuleBar =
+    location.module !== null &&
+    moduleOn &&
+    sectionTabs.filter((s) => s.pinned !== undefined).length >= 3;
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
   const initial = user.name[locale].trim().charAt(0);
   const named = hasDisplayName(user.name);
@@ -217,7 +221,14 @@ export default function AppShell({
           />
         )}
 
-        <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-8">
+        <main
+          className={cn(
+            "app-content flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:pb-8",
+            hasMobileModuleBar
+              ? "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
+              : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]",
+          )}
+        >
           {children}
         </main>
       </div>

@@ -227,12 +227,12 @@ const itemMinThreshold = `i.min_threshold`
 const itemLowPredicate = itemTotalStock + ` > 0 AND ` + itemTotalStock + ` <= ` + itemMinThreshold
 const itemOutPredicate = itemTotalStock + ` <= 0`
 
-// itemStatusPredicate binds the status filter as $5. Item-level status is
+// itemStatusPredicate binds the status filter as $6. Item-level status is
 // derived from the whole catalog row, so a filtered page is not a filtered
 // page-local list.
-const itemStatusPredicate = ` AND ($5::text = '' OR $5 = 'all'
-	OR ($5 = 'out' AND ` + itemOutPredicate + `)
-	OR ($5 = 'low' AND ` + itemLowPredicate + `))`
+const itemStatusPredicate = ` AND ($6::text = '' OR $6 = 'all'
+	OR ($6 = 'out' AND ` + itemOutPredicate + `)
+	OR ($6 = 'low' AND ` + itemLowPredicate + `))`
 
 // itemListSource is shared by the page and its status counts so the chip
 // numbers count exactly the rows the list can show.
@@ -246,7 +246,8 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 	  (search_norm(i.sku) % search_norm($2) AND similarity(search_norm(i.sku), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
-	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)`
+	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
+	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.org_id=$1 AND sm.item_id=i.id AND sm.location_id=$5))`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
@@ -280,12 +281,12 @@ func (s *PostgresStore) itemStatusCounts(ctx context.Context, filter ItemFilters
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
 		COUNT(*) FILTER (WHERE `+itemOutPredicate+`),
 		COUNT(*) FILTER (WHERE `+itemLowPredicate+`)
-		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive).Scan(&counts.All, &counts.Out, &counts.Low)
+		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID).Scan(&counts.All, &counts.Out, &counts.Low)
 	return counts, err
 }
 
 func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.Status)
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, filter.Status)
 	if err != nil {
 		return ItemPage{}, err
 	}

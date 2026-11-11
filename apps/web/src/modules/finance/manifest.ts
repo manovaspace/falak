@@ -13,12 +13,16 @@ const finance: ModuleManifest = {
       path: "/finance",
       labelKey: "overview",
       permission: "receipts.read",
+      icon: "home",
+      pinned: 1,
     },
     {
       key: "receipts",
       path: "/finance/receipts",
       labelKey: "receipts",
       permission: "receipts.read",
+      icon: "receipt",
+      pinned: 2,
     },
   ],
 };

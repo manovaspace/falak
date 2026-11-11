@@ -66,6 +66,7 @@ type LocationFilters struct {
 type ItemFilters struct {
 	Q          string
 	CategoryID *uuid.UUID
+	LocationID *uuid.UUID
 	IsActive   *bool
 	// Status filters on the item-level stock classification: out is a total at
 	// or below zero, low is a positive total at or below the item's own
