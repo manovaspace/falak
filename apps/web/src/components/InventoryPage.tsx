@@ -40,7 +40,6 @@ export default function InventoryPage({
   list,
   onListChange,
   tab,
-  onTabChange,
 }: {
   store: Store;
   catalog: CatalogActions;
@@ -48,7 +47,6 @@ export default function InventoryPage({
   onListChange: (next: InventoryListState) => void;
   /** Items and locations are separate routes, so the route owns the tab. */
   tab: InventoryTab;
-  onTabChange: (next: InventoryTab) => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const [view, setView] = useState<InventoryView>({ kind: "list" });
@@ -164,11 +162,6 @@ export default function InventoryPage({
   const itemsEmptyState = inventoryItemsEmptyState(t);
   const locationsEmptyState = inventoryLocationsEmptyState(t);
 
-  const handleTabChange = (value: string) => {
-    setSearchInput("");
-    onTabChange(value as InventoryTab);
-  };
-
   const handlePageChange = (page: number) => {
     onListChange({ ...list, page });
   };
@@ -194,9 +187,9 @@ export default function InventoryPage({
   );
 
   return (
-    <div className="page !pt-1 !pb-4">
+    <div className="page !pt-2 sm:!pt-4 !pb-4">
       <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
+        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
         title={t("inventory")}
         description={
           tab === "items" && stockVisible
@@ -211,25 +204,28 @@ export default function InventoryPage({
         primaryAction={
           tab === "items" && store.canManageCatalog ? (
             <Button
-              size="sm"
-              className="touch-target gap-1.5 cursor-pointer text-xs font-semibold"
+              type="button"
+              size="icon"
+              className="sm:hidden size-10 rounded-full cursor-pointer shrink-0"
               onClick={() => setAddingItem(true)}
+              aria-label={t("addItem")}
             >
-              <Icon name="plus" />
-              <span>{t("addItem")}</span>
+              <Icon name="plus" className="size-5" />
+              <span className="sr-only">{t("addItem")}</span>
             </Button>
           ) : null
         }
         toolbar={
           <InventoryToolbar
             tab={tab}
-            onTabChange={handleTabChange}
             stockVisible={stockVisible}
             searchInput={searchInput}
             onSearchChange={setSearchInput}
             list={list}
             onListChange={onListChange}
             filterCounts={filterCounts}
+            canManageCatalog={store.canManageCatalog}
+            onAddItem={() => setAddingItem(true)}
           />
         }
       >

@@ -66,6 +66,7 @@ export interface InventoryListState {
   itemSort: InventoryItemSort;
   locationSort: InventoryLocationSort;
   status: InventoryStatus;
+  location?: string;
 }
 
 export const DEFAULT_INVENTORY_ITEM_SORT: InventoryItemSort = "name_asc";
@@ -112,6 +113,8 @@ export function parseInventoryListState(
   const rawLocationSort = params.get("location_sort");
   const rawStatus = params.get("status");
   const rawFilter = params.get("filter");
+  const rawLocation = params.get("location");
+  const trimmedLocation = rawLocation?.trim();
 
   return {
     q: (params.get("q") ?? "").trim(),
@@ -128,6 +131,7 @@ export function parseInventoryListState(
       : isInventoryStatus(rawFilter)
         ? rawFilter
         : DEFAULT_INVENTORY_STATUS,
+    ...(trimmedLocation ? { location: trimmedLocation } : {}),
   };
 }
 
@@ -147,6 +151,9 @@ export function serializeInventoryListState(state: InventoryListState): string {
   }
   if (state.status !== DEFAULT_INVENTORY_STATUS) {
     params.set("status", state.status);
+  }
+  if (state.location?.trim()) {
+    params.set("location", state.location.trim());
   }
   return params.toString();
 }
@@ -181,6 +188,19 @@ export function withInventoryLocationSort(
   locationSort: InventoryLocationSort,
 ): InventoryListState {
   return { ...state, locationSort, page: 1 };
+}
+
+/** A new location filter always restarts at page 1. */
+export function withInventoryLocationFilter(
+  state: InventoryListState,
+  location?: string,
+): InventoryListState {
+  const trimmed = location?.trim();
+  if (!trimmed) {
+    const { location: _removed, ...rest } = state;
+    return { ...rest, page: 1 };
+  }
+  return { ...state, location: trimmed, page: 1 };
 }
 
 /** Server parameters for `/items`, taken from the generated contract. */

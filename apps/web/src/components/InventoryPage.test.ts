@@ -235,19 +235,49 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("drops the dangling aria-controls Radix adds to tab triggers", () => {
+  it("removes segmented tab buttons and dangling aria-controls from toolbar", () => {
     const controls = content.match(/aria-controls=\{undefined\}/g) ?? [];
     assert.equal(
       controls.length,
-      2,
-      "Items and locations triggers must not point at panels that are never rendered",
+      0,
+      "Items and locations tab triggers must be removed from toolbar",
+    );
+    assert.ok(
+      !content.includes('onClick={() => onTabChange("locations")}'),
+      "Segmented tab switching buttons must be removed",
     );
   });
 
-  it("uses AA muted foreground for inactive tab labels", () => {
+  it("enforces single control row with search, sort, filter, and desktop add button", () => {
     assert.ok(
-      content.includes('className="text-xs text-muted-foreground"'),
-      "Tab triggers must use text-muted-foreground instead of the DS foreground/60",
+      content.includes("<ListToolbar"),
+      "Toolbar renders search, sort, and filter through ListToolbar",
+    );
+    assert.ok(
+      content.includes('className="hidden sm:inline-flex touch-target gap-1.5'),
+      "Desktop Add button is rendered at the end of the control row",
+    );
+    assert.ok(
+      content.includes('className="sm:hidden size-10 rounded-full'),
+      "Mobile Add button is rendered as a 40px icon button in the header region",
+    );
+  });
+
+  it("renders removable filter chip under search field when status filter or location is active", () => {
+    assert.ok(
+      content.includes('onListChange({ ...list, status: "all", page: 1 })'),
+      "Status chip has a clear button resetting status to all and page to 1",
+    );
+    assert.ok(
+      content.includes("withInventoryLocationFilter(list, undefined)"),
+      "Location chip has a clear button resetting location filter and page to 1",
+    );
+  });
+
+  it("applies tightened page top padding for dense lists", () => {
+    assert.ok(
+      content.includes('className="page !pt-2 sm:!pt-4 !pb-4"'),
+      "Page container top padding is 8px (pt-2) on mobile and 16px (sm:pt-4) on desktop",
     );
   });
 
