@@ -20,6 +20,8 @@ export type ModuleSection = {
   icon?: IconName;
   /** Hidden from navigation menus; accessible via sub-views or direct URL. */
   hidden?: boolean;
+  /** Pinned slot index (1-5) for pinned navigation in the module rail. */
+  pinned?: number;
 };
 
 export type ModuleManifest = {
