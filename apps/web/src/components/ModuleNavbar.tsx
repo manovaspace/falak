@@ -26,26 +26,30 @@ export default function ModuleNavbar({
 }: ModuleNavbarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const path = normalizePath(pathname);
+  const path = normalizePath(pathname ?? "/");
 
-  if (sections.length === 0) {
+  const pinnedSections = sections
+    .filter((s) => s.pinned !== undefined)
+    .sort((a, b) => (a.pinned ?? 0) - (b.pinned ?? 0));
+
+  if (pinnedSections.length < 3) {
     return null;
   }
 
+  const isSectionActive = (section: ModuleSection) =>
+    section.key === activeKey ||
+    (section.scope ? pathWithin(path, section.scope) : path === section.path);
+
   return (
-    <nav
-      aria-label={t(module.labelKey)}
-      className="sticky top-0 z-10 w-full border-b border-border/50 bg-background/95 backdrop-blur-md"
-    >
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6">
-        {/* Module Section Links */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1.5 scrollbar-none sm:gap-2">
-          {sections.map((section) => {
-            const active =
-              section.key === activeKey ||
-              (section.scope
-                ? pathWithin(path, section.scope)
-                : path === section.path);
+    <>
+      {/* Phone bottom bar */}
+      <nav
+        aria-label={t(module.labelKey)}
+        className="fixed inset-x-0 bottom-0 z-30 w-full border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
+      >
+        <div className="grid grid-flow-col auto-cols-fr h-14">
+          {pinnedSections.map((section) => {
+            const active = isSectionActive(section);
 
             return (
               <Link
@@ -53,30 +57,73 @@ export default function ModuleNavbar({
                 href={section.path}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                  "relative flex flex-col items-center justify-center min-w-0 h-14 px-1 text-center transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   active
-                    ? "bg-primary/10 text-primary font-semibold shadow-2xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "text-primary font-semibold"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {section.icon && (
-                  <Icon name={section.icon} className="size-4 shrink-0" />
+                {active && (
+                  <span
+                    className="absolute inset-x-2 top-0 h-0.5 rounded-full bg-primary"
+                    aria-hidden="true"
+                  />
                 )}
-                <span>{t(section.labelKey)}</span>
+                <Icon
+                  name={section.icon ?? "box"}
+                  className="size-[22px] shrink-0"
+                />
+                <span className="mt-0.5 max-w-full truncate text-[11px] leading-tight">
+                  {t(section.labelKey)}
+                </span>
               </Link>
             );
           })}
         </div>
+      </nav>
 
-        {/* Optional trailing actions in the module bar */}
-        {(actions || bellButton) && (
-          <div className="hidden items-center gap-1.5 sm:flex">
-            {actions}
-            {bellButton}
+      {/* Desktop compact top bar */}
+      <nav
+        aria-label={t(module.labelKey)}
+        className="sticky top-0 z-10 hidden w-full border-b border-border/50 bg-background/95 backdrop-blur-md lg:block"
+      >
+        <div className="mx-auto flex h-10 max-w-7xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {pinnedSections.map((section) => {
+              const active = isSectionActive(section);
+
+              return (
+                <Link
+                  key={section.key}
+                  href={section.path}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                    active
+                      ? "bg-primary/10 text-primary font-semibold shadow-2xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    name={section.icon ?? "box"}
+                    className="size-4 shrink-0"
+                  />
+                  <span>{t(section.labelKey)}</span>
+                </Link>
+              );
+            })}
           </div>
-        )}
-      </div>
-    </nav>
+
+          {(actions || bellButton) && (
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {actions}
+              {bellButton}
+            </div>
+          )}
+        </div>
+      </nav>
+    </>
   );
 }
