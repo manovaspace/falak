@@ -22,7 +22,7 @@
 - Create: `clients/manova/falak/apps/web/src/components/ModuleSwitcher.tsx`
 - Create: `clients/manova/falak/apps/web/src/components/ModuleSwitcher.test.ts`
 
-- [ ] **Step 1: Write unit tests for `ModuleSwitcher`**
+- [x] **Step 1: Write unit tests for `ModuleSwitcher`**
   Assert that:
   - Renders current module's icon and label with chevron.
   - Opens accessible popover on trigger click.
@@ -30,17 +30,17 @@
   - Highlights active module with `aria-current="true"` or active styles.
   - Supports keyboard interaction (`Esc` closes, `Tab` traverses).
 
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 2: Run test to verify failure**
   Run: `bun --cwd clients/manova/falak test apps/web/src/components/ModuleSwitcher.test.ts`
 
-- [ ] **Step 3: Implement `ModuleSwitcher.tsx`**
+- [x] **Step 3: Implement `ModuleSwitcher.tsx`**
   Build component using `@manovaspace/ui` popover primitives or accessible Radix popover, localized labels via `useI18n()`, and semantic design tokens.
 
-- [ ] **Step 4: Run test to verify pass**
+- [x] **Step 4: Run test to verify pass**
   Run: `bun --cwd clients/manova/falak test apps/web/src/components/ModuleSwitcher.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   ```bash
   git -C clients/manova/falak add apps/web/src/components/ModuleSwitcher.tsx apps/web/src/components/ModuleSwitcher.test.ts
   git -C clients/manova/falak commit -m "feat(web): add ModuleSwitcher header component and tests"
@@ -54,7 +54,7 @@
 - Create: `clients/manova/falak/apps/web/src/components/AppDrawer.tsx`
 - Create: `clients/manova/falak/apps/web/src/components/AppDrawer.test.ts`
 
-- [ ] **Step 1: Write unit tests for `AppDrawer`**
+- [x] **Step 1: Write unit tests for `AppDrawer`**
   Assert that:
   - Renders accessible Sheet with tenant branding header and close button.
   - Renders Workspace Home link.
@@ -62,17 +62,17 @@
   - Lists Organization settings links when user has access.
   - Displays `SystemVersion` and logout action in footer.
 
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 2: Run test to verify failure**
   Run: `bun --cwd clients/manova/falak test apps/web/src/components/AppDrawer.test.ts`
 
-- [ ] **Step 3: Implement `AppDrawer.tsx`**
+- [x] **Step 3: Implement `AppDrawer.tsx`**
   Build on `@manovaspace/ui` Sheet component with RTL support and accessible names.
 
-- [ ] **Step 4: Run test to verify pass**
+- [x] **Step 4: Run test to verify pass**
   Run: `bun --cwd clients/manova/falak test apps/web/src/components/AppDrawer.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   ```bash
   git -C clients/manova/falak add apps/web/src/components/AppDrawer.tsx apps/web/src/components/AppDrawer.test.ts
   git -C clients/manova/falak commit -m "feat(web): add AppDrawer mobile drawer component and tests"
@@ -85,19 +85,19 @@
 **Files:**
 - Modify: `clients/manova/falak/apps/web/src/components/AppShell.tsx`
 
-- [ ] **Step 1: Update AppShell Desktop & Mobile Structure**
+- [x] **Step 1: Update AppShell Desktop & Mobile Structure**
   - Integrate `ModuleSwitcher` into desktop `ShellHeader` and mobile `MobileTopBar`.
   - Add hamburger trigger `[ ☰ ]` on mobile top bar opening `AppDrawer`.
   - Inside modules (`!onWorkspace`), do NOT render the 248px multi-module `NavRail`. Let the module content and `ModuleNavbar` expand to full width.
   - Inside modules, do NOT render the mobile bottom dock `MainNav`.
 
-- [ ] **Step 2: Update `shell-landmarks.test.ts` and `AppShell.test.ts`**
+- [x] **Step 2: Update `shell-landmarks.test.ts` and `AppShell.test.ts`**
   Update navigation landmark assertions to reflect the module-centric shell and presence of `ModuleSwitcher`.
 
-- [ ] **Step 3: Run tests to verify pass**
+- [x] **Step 3: Run tests to verify pass**
   Run: `bun --cwd clients/manova/falak test apps/web/src/components/AppShell.test.ts apps/web/src/components/shell-landmarks.test.ts`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
   ```bash
   git -C clients/manova/falak add apps/web/src/components/AppShell.tsx apps/web/src/components/shell-landmarks.test.ts apps/web/src/components/AppShell.test.ts
   git -C clients/manova/falak commit -m "refactor(web): switch AppShell to module-centric layout with ModuleSwitcher and AppDrawer"
@@ -110,16 +110,16 @@
 **Files:**
 - Modify: `clients/manova/falak/apps/web/src/components/ModuleNavbar.tsx`
 
-- [ ] **Step 1: Polish styling of `ModuleNavbar.tsx`**
+- [x] **Step 1: Polish styling of `ModuleNavbar.tsx`**
   - Ensure full width alignment with content container (`max-w-7xl` or fluid depending on viewport).
   - Clean touch targets ($\ge 44\text{ px}$) and accessible focus states.
   - Subtle bottom border and sticky backdrop blur.
 
-- [ ] **Step 2: Run all web tests**
+- [x] **Step 2: Run all web tests**
   Run: `bun --cwd clients/manova/falak test apps/web/src`
   Expected: All 894+ tests pass.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
   ```bash
   git -C clients/manova/falak add apps/web/src/components/ModuleNavbar.tsx
   git -C clients/manova/falak commit -m "feat(web): polish ModuleNavbar styling and responsive touch targets"
@@ -129,9 +129,9 @@
 
 ### Task 5: Full Verification & Integration Check
 
-- [ ] **Step 1: Run complete unit and lint suite**
+- [x] **Step 1: Run complete unit and lint suite**
   Run: `bun --cwd clients/manova/falak run typecheck`
   Run: `bun --cwd clients/manova/falak test apps/web/src`
 
-- [ ] **Step 2: Visual check on Desktop & Mobile**
+- [x] **Step 2: Visual check on Desktop & Mobile**
   Verify `/` (Workspace entrance) and `/inventory` (Stocks module) at 390px and 1440px.
