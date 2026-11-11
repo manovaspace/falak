@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DirectionProvider, NavMobileSheet, cn } from "@manovaspace/ui";
+import { Button, cn, DirectionProvider, NavMobileSheet } from "@manovaspace/ui";
 import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import webPackage from "../../package.json";
@@ -57,7 +57,10 @@ export default function AppDrawer({
                 {t(user.role)}
               </div>
             </div>
-            <Icon name="chevron" className="size-4 opacity-40 rtl:-scale-x-100" />
+            <Icon
+              name="chevron"
+              className="size-4 opacity-40 rtl:-scale-x-100"
+            />
           </Link>
         }
         footer={
@@ -136,7 +139,10 @@ export default function AppDrawer({
                     <span className="truncate">{t(manifest.labelKey)}</span>
                   </div>
                   {active && (
-                    <Icon name="check" className="size-4 shrink-0 text-primary" />
+                    <Icon
+                      name="check"
+                      className="size-4 shrink-0 text-primary"
+                    />
                   )}
                 </Link>
               );

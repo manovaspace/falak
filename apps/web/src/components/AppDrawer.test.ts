@@ -15,10 +15,7 @@ describe("AppDrawer component contract and architecture", () => {
         content.includes("export function AppDrawer"),
       "Must export AppDrawer component",
     );
-    assert.ok(
-      content.includes("AppDrawerProps"),
-      "Must define AppDrawerProps",
-    );
+    assert.ok(content.includes("AppDrawerProps"), "Must define AppDrawerProps");
   });
 
   it("uses @manovaspace/ui NavMobileSheet primitive", () => {
@@ -30,13 +27,19 @@ describe("AppDrawer component contract and architecture", () => {
 
   it("contains zero raw hex colors or inline styles", () => {
     assert.ok(!content.includes("style="), "Must not use inline style=");
-    assert.ok(!/#[0-9a-fA-F]{3,6}/.test(content), "Must not use raw hex colors");
+    assert.ok(
+      !/#[0-9a-fA-F]{3,6}/.test(content),
+      "Must not use raw hex colors",
+    );
   });
 
   it("structures links for workspace home, modules, org, version, and logout", () => {
     assert.ok(content.includes('href="/"'), "Must link to workspace home");
     assert.ok(content.includes("modules.map"), "Must list enabled modules");
-    assert.ok(content.includes("organization"), "Must render organization section if present");
+    assert.ok(
+      content.includes("organization"),
+      "Must render organization section if present",
+    );
     assert.ok(content.includes("SystemVersion"), "Must embed SystemVersion");
     assert.ok(content.includes("onLogout"), "Must handle logout action");
   });

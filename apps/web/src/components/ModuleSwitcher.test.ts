@@ -5,8 +5,8 @@ import { describe, it } from "node:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider, messages } from "../lib/i18n";
-import inventory from "../modules/inventory/manifest";
 import finance from "../modules/finance/manifest";
+import inventory from "../modules/inventory/manifest";
 import org from "../modules/org/manifest";
 import ModuleSwitcher from "./ModuleSwitcher";
 
@@ -45,14 +45,23 @@ describe("ModuleSwitcher component contract and architecture", () => {
 
   it("contains zero raw hex colors or inline styles", () => {
     assert.ok(!content.includes("style="), "Must not use inline style=");
-    assert.ok(!/#[0-9a-fA-F]{3,6}/.test(content), "Must not use raw hex colors");
+    assert.ok(
+      !/#[0-9a-fA-F]{3,6}/.test(content),
+      "Must not use raw hex colors",
+    );
   });
 
   it("structures links for workspace, modules, and organization", () => {
     assert.ok(content.includes('href="/"'), "Must have workspace home link");
     assert.ok(content.includes("modules.map"), "Must map over enabled modules");
-    assert.ok(content.includes("organization &&"), "Must handle organization link if provided");
-    assert.ok(content.includes('aria-current'), "Must mark active module with aria-current");
+    assert.ok(
+      content.includes("organization &&"),
+      "Must handle organization link if provided",
+    );
+    assert.ok(
+      content.includes("aria-current"),
+      "Must mark active module with aria-current",
+    );
   });
 });
 
@@ -76,7 +85,11 @@ describe("ModuleSwitcher rendering and accessibility", () => {
       new RegExp(messages.fa[inventory.labelKey]),
       "Trigger must include active module name",
     );
-    assert.match(html, /popover/i, "Trigger must support popover accessibility");
+    assert.match(
+      html,
+      /popover/i,
+      "Trigger must support popover accessibility",
+    );
   });
 
   it("falls back to workspace label when no currentModule is active", () => {

@@ -31,11 +31,7 @@ import { hasDisplayName } from "../lib/display-name";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";
-import {
-  breadcrumbsFor,
-  locatePage,
-  pageLabelKey,
-} from "../lib/navigation";
+import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
 import type { Org } from "../lib/orgs";
 import { planName } from "../lib/plan";
 import {
@@ -188,7 +184,11 @@ export default function AppShell({
                 >
                   <Avatar className="size-9">
                     <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                      {named ? initial : <Icon name="user" className="size-4" />}
+                      {named ? (
+                        initial
+                      ) : (
+                        <Icon name="user" className="size-4" />
+                      )}
                     </AvatarFallback>
                   </Avatar>
                 </Link>

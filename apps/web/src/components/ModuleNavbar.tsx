@@ -35,11 +35,11 @@ export default function ModuleNavbar({
   return (
     <nav
       aria-label={t(module.labelKey)}
-      className="sticky top-0 z-20 w-full border-b border-border/40 bg-background/95 backdrop-blur-md"
+      className="sticky top-0 z-10 w-full border-b border-border/50 bg-background/95 backdrop-blur-md"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Module Section Links */}
-        <div className="flex items-center gap-1 overflow-x-auto py-1 sm:gap-1.5 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto py-1.5 scrollbar-none sm:gap-2">
           {sections.map((section) => {
             const active =
               section.key === activeKey ||
@@ -53,10 +53,10 @@ export default function ModuleNavbar({
                 href={section.path}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
+                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                   active
-                    ? "bg-primary/10 text-primary font-semibold"
+                    ? "bg-primary/10 text-primary font-semibold shadow-2xs"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

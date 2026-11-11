@@ -34,7 +34,7 @@ describe("AppShell Component Contract", () => {
       "Must integrate AppDrawer mobile drawer in AppShell",
     );
     assert.ok(
-      fileContent.includes("<Icon name=\"menu\""),
+      fileContent.includes('<Icon name="menu"'),
       "Must include hamburger menu icon trigger for AppDrawer",
     );
   });
@@ -116,11 +116,7 @@ describe("AppShell Component Contract", () => {
   });
 
   it("uses the kit navigation, header and phone bars", () => {
-    for (const component of [
-      "ShellHeader",
-      "Breadcrumb",
-      "MobileTopBar",
-    ]) {
+    for (const component of ["ShellHeader", "Breadcrumb", "MobileTopBar"]) {
       assert.ok(
         fileContent.includes(`${component}`),
         `AppShell must use the kit ${component}`,

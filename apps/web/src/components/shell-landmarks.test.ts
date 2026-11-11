@@ -11,7 +11,11 @@ describe("shell landmarks and navigation", () => {
   const drawer = read("./AppDrawer.tsx");
 
   it("names navigation landmarks in shell and drawer", () => {
-    assert.ok(drawer.includes('<nav className="flex flex-col gap-1 p-3" aria-label={t("menu")}'));
+    assert.ok(
+      drawer.includes(
+        '<nav className="flex flex-col gap-1 p-3" aria-label={t("menu")}',
+      ),
+    );
     assert.ok(
       shell.includes('aria-label={t("breadcrumbNav")}'),
       "the breadcrumb trail is a named navigation landmark too",

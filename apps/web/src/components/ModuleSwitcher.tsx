@@ -1,11 +1,11 @@
 "use client";
 
 import {
+  cn,
   DirectionProvider,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  cn,
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -124,7 +124,10 @@ export default function ModuleSwitcher({
                     <span className="truncate">{t(manifest.labelKey)}</span>
                   </div>
                   {active && (
-                    <Icon name="check" className="size-4 shrink-0 text-primary" />
+                    <Icon
+                      name="check"
+                      className="size-4 shrink-0 text-primary"
+                    />
                   )}
                 </Link>
               );
@@ -141,7 +144,8 @@ export default function ModuleSwitcher({
               {(() => {
                 const active = currentModule?.key === organization.manifest.key;
                 const target =
-                  organization.sections[0]?.path ?? organization.manifest.basePath;
+                  organization.sections[0]?.path ??
+                  organization.manifest.basePath;
                 return (
                   <Link
                     href={target}
