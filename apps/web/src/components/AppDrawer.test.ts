@@ -33,9 +33,40 @@ describe("AppDrawer component contract and architecture", () => {
     );
   });
 
-  it("structures links for workspace home, modules, org, version, and logout", () => {
-    assert.ok(content.includes('href="/"'), "Must link to workspace home");
-    assert.ok(content.includes("modules.map"), "Must list enabled modules");
+  it("does not list every module or workspace home link directly in drawer", () => {
+    assert.ok(
+      !content.includes('href="/"'),
+      "Must not have direct workspace home link in drawer body",
+    );
+    assert.ok(
+      !content.includes("modules.map"),
+      "Must not map over all modules in drawer body",
+    );
+  });
+
+  it("structures launcher row that calls onOpenLauncher and displays modules count", () => {
+    assert.ok(
+      content.includes("onOpenLauncher"),
+      "Must bind onOpenLauncher to launcher button",
+    );
+    assert.ok(
+      content.includes("allModules"),
+      "Must use allModules i18n label",
+    );
+    assert.ok(
+      content.includes("modules.length"),
+      "Must display module count",
+    );
+  });
+
+  it("renders current module sections when present", () => {
+    assert.ok(
+      content.includes("sections.map"),
+      "Must map over module visible sections",
+    );
+  });
+
+  it("structures links for org, version, and logout", () => {
     assert.ok(
       content.includes("organization"),
       "Must render organization section if present",
