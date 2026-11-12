@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.17.0](https://github.com/manovaspace/falak/compare/v0.16.0...v0.17.0) (2026-11-12)
+
+
+### Features
+
+* **web:** add AppDrawer mobile drawer component and tests ([b75fd3b](https://github.com/manovaspace/falak/commit/b75fd3be3d93373ad3fc53bad56985559315ead8))
+* **web:** add ModuleHomeGrid and update module overview routes ([338dcdd](https://github.com/manovaspace/falak/commit/338dcddfe9495118e4e2b73d37c82918bdce4f46))
+* **web:** add ModuleLauncher component and localization keys ([ab425f3](https://github.com/manovaspace/falak/commit/ab425f366061ff9e0a6ff024bdf0ffaea4cadd42))
+* **web:** add ModuleSwitcher component and tests ([ee4aaac](https://github.com/manovaspace/falak/commit/ee4aaacbc4220aa8349f4047969e478c0c675239))
+* **web:** add pinned module navigation slots and unhide locations ([405790b](https://github.com/manovaspace/falak/commit/405790b3b6e45b5f296e701d4c569334126c7241))
+* **web:** implement module launcher and borderless mobile lists ([8d6fcf9](https://github.com/manovaspace/falak/commit/8d6fcf983b165724e5cd3a0dec2159ae576ae84a))
+* **web:** make mobile list rows borderless with hairline dividers ([e33f113](https://github.com/manovaspace/falak/commit/e33f1130ac90e8dc9bd6d7e6763564e996b5c3fe))
+* **web:** module home grid, responsive module navbar, and dense list rows ([28438aa](https://github.com/manovaspace/falak/commit/28438aa9fc98bafd41d51750409a5bfb2a1144d9))
+* **web:** module-centric navigation with ModuleSwitcher and AppDrawer ([f6f2a33](https://github.com/manovaspace/falak/commit/f6f2a33d90907eb7d9e9e20a7251ac6f3f09a043))
+* **web:** polish ModuleNavbar styling and format code ([f38466f](https://github.com/manovaspace/falak/commit/f38466f8e9ad1d54e2c8bf1ea54d78a160dd4c12))
+* **web:** redesign item and location rows for dense phone and desktop lists ([23272e1](https://github.com/manovaspace/falak/commit/23272e179c023f70fd971b6c75d02c1368b53130))
+* **web:** rewrite AppDrawer with current module header and launcher row ([c0b4d5f](https://github.com/manovaspace/falak/commit/c0b4d5fa8cdc3844d26dea26c062c5758ce9a886))
+* **web:** rewrite ModuleNavbar into phone bottom bar and desktop top bar ([63ed4e2](https://github.com/manovaspace/falak/commit/63ed4e2a7d948b276c50c2de51a5943f81dde3f3))
+* **web:** streamline items page chrome, collapse toolbar and add location url state ([872e9d8](https://github.com/manovaspace/falak/commit/872e9d8311d6341b61bbd93ebb55e04dac67c756))
+* **web:** wire ModuleLauncher in shell, replace ModuleSwitcher, and cleanup dead code ([88b0b04](https://github.com/manovaspace/falak/commit/88b0b045d5b00a2c13b0ff99a866f8502a8766e6))
+* wire location filter in items API and filter sheet ([e97bb7c](https://github.com/manovaspace/falak/commit/e97bb7c9138e9cbc85729ab5b95239b4b73afa66))
+
+
+### Bug Fixes
+
+* **api:** align postgres parameter indexing between itemListSource and itemStatusPredicate ([6ecedc8](https://github.com/manovaspace/falak/commit/6ecedc823862eaa5b35bbcbe1d9d8b5a967fe0ee))
+* use NO FORCE RLS and safe policies for cross-tenant readers ([1c160c8](https://github.com/manovaspace/falak/commit/1c160c871223533cea65536996c2fe26828d0f7c))
+* use NO FORCE RLS and safe policies for cross-tenant readers ([c89f9c9](https://github.com/manovaspace/falak/commit/c89f9c924b6511b1d11c998dd456f17db311db06))
+* **web:** enable pointer events and elevation for mobile header dropdown ([a2ecfb2](https://github.com/manovaspace/falak/commit/a2ecfb2b9cbfa5f322a81791d19d5e33bb29229d))
+* **web:** enable pointer events and elevation for mobile header dropdown ([08a5f93](https://github.com/manovaspace/falak/commit/08a5f93f339059671420424f57f35f4e70dcacfc))
+* **web:** isolate scroll within module switcher and constrain viewport height ([2705311](https://github.com/manovaspace/falak/commit/2705311d210ffe2f4828fe739511c94e14423536))
+* **web:** isolate scroll within module switcher and constrain viewport height ([cd7120e](https://github.com/manovaspace/falak/commit/cd7120e475b5c1b682b9ddb664f457e9e11f5044))
+
+
+### Code Refactoring
+
+* **web:** switch AppShell to module-centric layout with ModuleSwitcher and AppDrawer ([21018b8](https://github.com/manovaspace/falak/commit/21018b84d5cd6ed6793125fcd5fe547cf1833eec))
+
 ## [0.16.0](https://github.com/manovaspace/falak/compare/v0.15.0...v0.16.0) (2026-11-10)
 
 
