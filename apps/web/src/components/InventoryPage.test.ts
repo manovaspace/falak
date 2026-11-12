@@ -287,10 +287,10 @@ describe("InventoryPage server list", () => {
 
     assert.ok(
       itemList.includes(
-        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
       ) &&
         locationList.includes(
-          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border"',
+          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
         ),
       "Mobile list must render single flat container with divide-y hairline dividers",
     );
