@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Button,
-  cn,
-  DirectionProvider,
-  NavMobileSheet,
-} from "@manovaspace/ui";
+import { Button, DirectionProvider, NavMobileSheet } from "@manovaspace/ui";
 import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -44,14 +39,15 @@ export default function AppDrawer({
   const { t, locale, localizeDigits } = useI18n();
   const direction = locale === "fa" ? "rtl" : "ltr";
   const initial = user.name[locale]?.trim().charAt(0);
+  const manifest = currentModule;
 
-  const headerTitle = currentModule ? (
+  const headerTitle = manifest ? (
     <div className="flex items-center gap-2.5 min-w-0">
       <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-        <Icon name={currentModule.icon} className="size-4" />
+        <Icon name={manifest.icon} className="size-4" />
       </span>
       <span className="truncate text-base font-semibold text-foreground">
-        {t(currentModule.labelKey)}
+        {t(manifest.labelKey)}
       </span>
     </div>
   ) : (

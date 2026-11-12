@@ -49,14 +49,8 @@ describe("AppDrawer component contract and architecture", () => {
       content.includes("onOpenLauncher"),
       "Must bind onOpenLauncher to launcher button",
     );
-    assert.ok(
-      content.includes("allModules"),
-      "Must use allModules i18n label",
-    );
-    assert.ok(
-      content.includes("modules.length"),
-      "Must display module count",
-    );
+    assert.ok(content.includes("allModules"), "Must use allModules i18n label");
+    assert.ok(content.includes("modules.length"), "Must display module count");
   });
 
   it("renders current module sections when present", () => {
