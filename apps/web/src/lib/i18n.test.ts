@@ -22,7 +22,7 @@ const SMOKE_FILES = [
   "components/MainNav.tsx",
   "components/ModuleSectionTabs.tsx",
   "components/ModuleNavbar.tsx",
-  "components/ModuleSwitcher.tsx",
+  "components/ModuleLauncher.tsx",
   "components/AppDrawer.tsx",
   "components/LanguageSettings.tsx",
   "modules/workspace/WorkspacePage.tsx",

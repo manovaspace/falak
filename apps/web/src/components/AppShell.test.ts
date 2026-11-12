@@ -24,10 +24,10 @@ describe("AppShell Component Contract", () => {
     assert.equal(typeof testProps.onLogout, "function");
   });
 
-  it("integrates ModuleSwitcher and AppDrawer for module-centric navigation", () => {
+  it("integrates ModuleLauncher and AppDrawer for module-centric navigation", () => {
     assert.ok(
-      fileContent.includes("ModuleSwitcher"),
-      "Must integrate ModuleSwitcher in AppShell",
+      fileContent.includes("ModuleLauncher"),
+      "Must integrate ModuleLauncher in AppShell",
     );
     assert.ok(
       fileContent.includes("AppDrawer"),
@@ -35,11 +35,11 @@ describe("AppShell Component Contract", () => {
     );
     assert.ok(
       fileContent.includes('<Icon name="menu"'),
-      "Must include hamburger menu icon trigger for AppDrawer",
+      "Must include hamburger menu icon trigger for AppDrawer on all mobile screens",
     );
     assert.ok(
-      fileContent.includes("pointer-events-auto relative z-20"),
-      "The mobile title wrapper must have pointer-events-auto and relative z-20 to be clickable inside MobileTopBar",
+      fileContent.includes('<Icon name="apps"'),
+      "Must include apps grid icon trigger for ModuleLauncher in desktop header",
     );
   });
 

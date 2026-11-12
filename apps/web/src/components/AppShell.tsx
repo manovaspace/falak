@@ -44,8 +44,8 @@ import { useOnline } from "../lib/use-online";
 import AlertsSheet from "./AlertsSheet";
 import AppDrawer from "./AppDrawer";
 import Icon from "./Icon";
+import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
-import ModuleSwitcher from "./ModuleSwitcher";
 import TenantLogo from "./TenantLogo";
 import WorkspaceSwitcher from "./workspace-switcher";
 
@@ -92,6 +92,7 @@ export default function AppShell({
   const online = useOnline();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [launcherOpen, setLauncherOpen] = useState(false);
   const closeAlerts = useCallback(() => setAlertsOpen(false), []);
 
   const alerts = stockAlerts(store);
@@ -102,7 +103,6 @@ export default function AppShell({
   const moduleOn =
     location.module === null || moduleEnabled(location.module, modules);
   const pageTitle = title ?? t(pageLabelKey(path));
-  const onWorkspace = path === "/";
   const navigation = navigationFor(permissions, modules);
   const sectionTabs =
     location.module && moduleOn
@@ -167,13 +167,17 @@ export default function AppShell({
             label={tenantName}
             headerActions={
               <div className="flex items-center gap-1.5 sm:gap-2">
-                {!onWorkspace && (
-                  <ModuleSwitcher
-                    currentModule={location.module}
-                    modules={navigation.modules}
-                    organization={navigation.organization}
-                  />
-                )}
+                <button
+                  type="button"
+                  aria-label={t("allModules")}
+                  onClick={() => setLauncherOpen(true)}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "size-11 rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  )}
+                >
+                  <Icon name="apps" className="size-5" />
+                </button>
                 <WorkspaceSwitcher
                   org={org}
                   orgs={orgs}
@@ -238,38 +242,22 @@ export default function AppShell({
         className="lg:hidden"
         contentClassName="h-15"
         start={
-          onWorkspace ? (
-            <TenantLogo
-              logoUrl={brandingImages.logo}
-              displayName={branding?.display_name}
-              className="size-9"
-            />
-          ) : (
-            <button
-              type="button"
-              aria-label={t("menu")}
-              onClick={() => setDrawerOpen(true)}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "icon" }),
-                "min-h-11 min-w-11",
-              )}
-            >
-              <Icon name="menu" className="size-5" />
-            </button>
-          )
+          <button
+            type="button"
+            aria-label={t("menu")}
+            onClick={() => setDrawerOpen(true)}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon" }),
+              "min-h-11 min-w-11",
+            )}
+          >
+            <Icon name="menu" className="size-5" />
+          </button>
         }
         title={
-          onWorkspace ? (
-            tenantTitle
-          ) : (
-            <div className="pointer-events-auto relative z-20 flex items-center gap-1.5">
-              <ModuleSwitcher
-                currentModule={location.module}
-                modules={navigation.modules}
-                organization={navigation.organization}
-              />
-            </div>
-          )
+          <span className="truncate text-base font-semibold text-foreground">
+            {location.module ? t(location.module.labelKey) : tenantTitle}
+          </span>
         }
         end={
           <div className="flex items-center gap-1">
@@ -296,8 +284,29 @@ export default function AppShell({
         user={user}
         currentModule={location.module}
         modules={navigation.modules}
+        sections={sectionTabs}
+        onOpenLauncher={() => setLauncherOpen(true)}
+        tenant={{
+          name: tenantName,
+          logo: (
+            <TenantLogo
+              logoUrl={brandingImages.logo}
+              displayName={branding?.display_name}
+              className="size-7"
+            />
+          ),
+        }}
         organization={navigation.organization}
         onLogout={onLogout}
+      />
+
+      {/* Module launcher opened from drawer or desktop header */}
+      <ModuleLauncher
+        open={launcherOpen}
+        onOpenChange={setLauncherOpen}
+        currentModule={location.module}
+        modules={navigation.modules}
+        organization={navigation.organization}
       />
 
       {alertsOpen && (
