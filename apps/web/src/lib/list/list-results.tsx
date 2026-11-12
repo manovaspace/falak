@@ -214,7 +214,7 @@ export function ListResults<T, TSort extends string>({
         renderItems ? (
           renderItems(items)
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-hidden rounded-xl border border-border bg-card max-md:border-0 max-md:rounded-none">
             {items.map((item, index) => (
               <Fragment key={index}>{renderItem?.(item, index)}</Fragment>
             ))}

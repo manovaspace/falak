@@ -57,7 +57,7 @@ export function ReceiptDirectory({
   return (
     <>
       {initialLoading ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-xl border border-border bg-card max-md:border-0 max-md:rounded-none">
           <div className="hidden md:block">
             <table role="presentation" className="w-full">
               <tbody>

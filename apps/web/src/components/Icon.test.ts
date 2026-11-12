@@ -18,5 +18,11 @@ describe("Icon", () => {
     );
     assert.match(markup, /data-icon="receipt"/);
     assert.match(markup, /<path/);
+
+    const appsMarkup = renderToStaticMarkup(
+      createElement(Icon, { name: "apps" }),
+    );
+    assert.match(appsMarkup, /data-icon="apps"/);
+    assert.match(appsMarkup, /<rect/);
   });
 });

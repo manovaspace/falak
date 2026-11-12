@@ -59,7 +59,8 @@ export type IconName =
   | "logout"
   | "swatch"
   | "lock"
-  | "tag";
+  | "tag"
+  | "apps";
 
 // Names with an @manovaspace/ui icon render the shared Lucide glyph.
 const shared: Partial<
@@ -148,6 +149,14 @@ const paths: Partial<Record<IconName, ReactNode>> = {
   ),
   sort: (
     <path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5" />
+  ),
+  apps: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
   ),
 };
 

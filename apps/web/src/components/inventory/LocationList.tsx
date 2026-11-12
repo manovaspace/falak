@@ -99,7 +99,7 @@ export function LocationList({
             </TableHeader>
           }
           mobile={
-            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
+            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none">
               {rows.map((location) => {
                 const count = itemCount(location.id);
                 return (

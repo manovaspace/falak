@@ -400,7 +400,7 @@ export default function CatalogPage({
           }}
         />
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">
           <AdaptiveEntityTable
             colSpan={catalog === "items" ? 5 : 4}
             state={queryState}
