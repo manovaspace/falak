@@ -7,7 +7,7 @@ import type {
 } from "../../lib/data/receipts";
 import { useI18n } from "../../lib/i18n";
 import { RECEIPT_CATEGORIES, type ReceiptCategory } from "../../lib/store";
-import ListToolbar, { FilterGroup } from "../ListToolbar";
+import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
 
 export function ReceiptsToolbar({
   query,
@@ -31,6 +31,30 @@ export function ReceiptsToolbar({
   clearFilters: () => void;
 }) {
   const { locale, t } = useI18n();
+
+  const chips: ListToolbarChip[] = [];
+  if (categoryFilter && categoryFilter !== "all") {
+    const cat = RECEIPT_CATEGORIES.find((c) => c.id === categoryFilter);
+    chips.push({
+      id: "category",
+      label: cat ? cat.name[locale] : categoryFilter,
+      onRemove: () => setCategory("all"),
+    });
+  }
+  if (statusFilter !== "all") {
+    const statusLabels: Record<ReceiptStatusFilter, string> = {
+      all: t("allStatuses"),
+      unpaid: t("receiptStatusUnpaid"),
+      partial: t("receiptStatusPartial"),
+      paid: t("receiptStatusPaid"),
+      overdue: t("receiptStatusOverdue"),
+    };
+    chips.push({
+      id: "status",
+      label: statusLabels[statusFilter],
+      onRemove: () => setStatus("all"),
+    });
+  }
 
   return (
     <ListToolbar
@@ -85,6 +109,8 @@ export function ReceiptsToolbar({
           </>
         ),
       }}
+      chips={chips.length > 0 ? chips : undefined}
+      onClearChips={chips.length > 1 ? clearFilters : undefined}
     />
   );
 }

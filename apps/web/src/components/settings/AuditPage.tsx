@@ -23,7 +23,7 @@ import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup } from "../ListToolbar";
+import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { EmptyPanel, ToneBadge } from "../ui";
 
@@ -155,6 +155,16 @@ export function AuditPage() {
     </TableHeader>
   );
 
+  const auditChips: ListToolbarChip[] = [];
+  if (action) {
+    const actOption = actionOptions.find((o) => o.value === action);
+    auditChips.push({
+      id: "action",
+      label: `${t("iamAuditAction")}: ${actOption ? actOption.label : action}`,
+      onRemove: () => setAction(""),
+    });
+  }
+
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
@@ -170,10 +180,9 @@ export function AuditPage() {
               placeholder: t("iamAuditSubjectPlaceholder"),
             }}
             filter={{
-              activeCount: (action ? 1 : 0) + (query.trim() ? 1 : 0),
+              activeCount: action ? 1 : 0,
               onReset: () => {
                 setAction("");
-                setQuery("");
               },
               resultCount: status === "ready" ? total : undefined,
               children: (
@@ -185,6 +194,10 @@ export function AuditPage() {
                 />
               ),
             }}
+            chips={auditChips.length > 0 ? auditChips : undefined}
+            onClearChips={
+              auditChips.length > 1 ? () => setAction("") : undefined
+            }
           />
         }
       >

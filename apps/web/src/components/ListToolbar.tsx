@@ -18,6 +18,12 @@ export type SortOption<T extends string = string> = {
   label: string;
 };
 
+export type ListToolbarChip = {
+  id: string;
+  label: string;
+  onRemove: () => void;
+};
+
 type ListToolbarProps<T extends string> = {
   id: string;
   search: {
@@ -42,6 +48,10 @@ type ListToolbarProps<T extends string> = {
     resultCount?: number;
     children: ReactNode;
   };
+  /** Active filter chips rendered below the toolbar row. */
+  chips?: ListToolbarChip[];
+  /** Optional handler to clear all chips when more than one chip is present. */
+  onClearChips?: () => void;
   className?: string;
 };
 
@@ -49,8 +59,8 @@ const toolButton =
   "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
- * Standard list toolbar: sort (start) · search (fill) · filter (end).
- * Sort opens a bottom sheet and filter a full-screen one, so the pattern stays
+ * Standard list toolbar: filter (start) · search (fill) · sort (end).
+ * Filter opens a full-screen sheet and sort a bottom one, so the pattern stays
  * one row on phones.
  */
 export default function ListToolbar<T extends string>({
@@ -58,6 +68,8 @@ export default function ListToolbar<T extends string>({
   search,
   sort,
   filter,
+  chips,
+  onClearChips,
   className = "",
 }: ListToolbarProps<T>) {
   const { t, localizeDigits } = useI18n();
@@ -124,58 +136,91 @@ export default function ListToolbar<T extends string>({
   };
 
   return (
-    <div
-      className={`flex touch-target-field items-center gap-2 ${className}`.trim()}
-    >
-      {sort && (
-        <button
-          type="button"
-          className={toolButton}
-          aria-label={t("sortBy")}
-          aria-haspopup="dialog"
-          title={t("sortBy")}
-          onClick={() => setSheet("sort")}
-        >
-          <Icon name="sort" className="size-5" />
-        </button>
-      )}
+    <div className={`space-y-2 ${className}`.trim()}>
+      <div className="flex touch-target-field items-center gap-2">
+        {filter && (
+          <button
+            type="button"
+            className={toolButton}
+            aria-label={t("filters")}
+            aria-haspopup="dialog"
+            title={t("filters")}
+            onClick={() => setSheet("filter")}
+          >
+            <Icon name="filter" className="size-5" />
+            {filter.activeCount > 0 && (
+              <span className="absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground tabular-nums">
+                {localizeDigits(String(filter.activeCount))}
+              </span>
+            )}
+          </button>
+        )}
 
-      <div className="min-w-0 flex-1">
-        <fieldset
-          disabled={search.disabled}
-          className="m-0 min-w-0 border-0 p-0"
-        >
-          <EntitySearchField
-            id={`${id}-search`}
-            label={search.placeholder}
-            placeholder={search.placeholder}
-            value={search.value}
-            onValueChange={search.onChange}
-            onClear={() => search.onChange("")}
-            clearLabel={t("clearFilter")}
-          />
-        </fieldset>
-        {search.note ? (
-          <p className="mt-1 text-xs text-muted-foreground">{search.note}</p>
-        ) : null}
+        <div className="min-w-0 flex-1">
+          <fieldset
+            disabled={search.disabled}
+            className="m-0 min-w-0 border-0 p-0"
+          >
+            <EntitySearchField
+              id={`${id}-search`}
+              label={search.placeholder}
+              placeholder={search.placeholder}
+              value={search.value}
+              onValueChange={search.onChange}
+              onClear={() => search.onChange("")}
+              clearLabel={t("clearFilter")}
+            />
+          </fieldset>
+          {search.note ? (
+            <p className="mt-1 text-xs text-muted-foreground">{search.note}</p>
+          ) : null}
+        </div>
+
+        {sort && (
+          <button
+            type="button"
+            className={toolButton}
+            aria-label={t("sortBy")}
+            aria-haspopup="dialog"
+            title={t("sortBy")}
+            onClick={() => setSheet("sort")}
+          >
+            <Icon name="sort" className="size-5" />
+          </button>
+        )}
       </div>
 
-      {filter && (
-        <button
-          type="button"
-          className={toolButton}
-          aria-label={t("filters")}
-          aria-haspopup="dialog"
-          title={t("filters")}
-          onClick={() => setSheet("filter")}
-        >
-          <Icon name="filter" className="size-5" />
-          {filter.activeCount > 0 && (
-            <span className="absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground tabular-nums">
-              {localizeDigits(String(filter.activeCount))}
+      {chips && chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {chips.map((chip) => (
+            <span
+              key={chip.id}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground"
+            >
+              <span>{chip.label}</span>
+              <button
+                type="button"
+                aria-label={t("clearFilter")}
+                className="cursor-pointer rounded-full p-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+                onClick={chip.onRemove}
+              >
+                <Icon
+                  name="close"
+                  className="size-3 text-muted-foreground hover:text-foreground"
+                />
+              </button>
             </span>
+          ))}
+          {onClearChips && chips.length > 1 && (
+            <button
+              type="button"
+              className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={onClearChips}
+            >
+              {t("clearAllFilters")}
+            </button>
           )}
-        </button>
+        </div>
       )}
 
       {sort && (

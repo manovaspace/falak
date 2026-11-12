@@ -124,12 +124,13 @@ export default function ReceiptsPage({
           }
           primaryAction={
             <Button
-              size="sm"
-              className="min-h-11 touch-target gap-1.5 text-xs rounded-lg bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary/90"
+              type="button"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
               onClick={onOpenReceiptWizard}
+              aria-label={t("addReceipt")}
             >
-              <Icon name="plus" />
-              <span>{t("addReceipt")}</span>
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">{t("addReceipt")}</span>
             </Button>
           }
           toolbar={<ReceiptsToolbar {...receiptsQuery} />}

@@ -553,6 +553,16 @@ export default function ActivityPage({
                 />
               ),
             }}
+            chips={
+              filterChips.length > 0
+                ? filterChips.map((chip) => ({
+                    id: chip.key,
+                    label: chip.label,
+                    onRemove: chip.onRemove,
+                  }))
+                : undefined
+            }
+            onClearChips={filterChips.length > 1 ? handleResetAll : undefined}
           />
         }
       >

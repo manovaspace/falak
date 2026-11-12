@@ -349,12 +349,13 @@ export function RolesPage() {
         primaryAction={
           canManage ? (
             <Button
-              size="sm"
-              className="touch-target cursor-pointer gap-1.5 text-xs font-semibold"
+              type="button"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setEditing({ mode: "create" })}
+              aria-label={t("iamRoleNew")}
             >
-              <Icon name="plus" />
-              <span>{t("iamRoleNew")}</span>
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">{t("iamRoleNew")}</span>
             </Button>
           ) : null
         }

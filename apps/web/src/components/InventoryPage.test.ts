@@ -248,18 +248,18 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("enforces single control row with search, sort, filter, and desktop add button", () => {
+  it("enforces single control row with search, sort, filter, and single responsive header add button", () => {
     assert.ok(
       content.includes("<ListToolbar"),
       "Toolbar renders search, sort, and filter through ListToolbar",
     );
     assert.ok(
-      content.includes('className="hidden sm:inline-flex touch-target gap-1.5'),
-      "Desktop Add button is rendered at the end of the control row",
+      content.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
+      "Header primaryAction renders a single responsive add button",
     );
     assert.ok(
-      content.includes('className="sm:hidden size-10 rounded-full'),
-      "Mobile Add button is rendered as a 40px icon button in the header region",
+      content.includes("sr-only sm:not-sr-only"),
+      "Add button label is sr-only below sm",
     );
   });
 
