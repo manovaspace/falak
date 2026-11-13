@@ -65,4 +65,11 @@ describe("Sheet modal semantics and focus lifecycle", () => {
       "All sheet variants must delegate Escape and outside clicks to Radix",
     );
   });
+
+  it("slides drawer from the logical trailing edge (left in Persian, right in LTR)", () => {
+    assert.ok(
+      content.includes('side={locale === "fa" ? "left" : "right"}'),
+      "Drawer variant must slide in from left in Persian RTL and right in LTR",
+    );
+  });
 });

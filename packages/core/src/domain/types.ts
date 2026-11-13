@@ -148,6 +148,54 @@ export interface Movement {
   createdAt: string;
 }
 
+/**
+ * Discriminated union representing the valid typed payloads for all inventory
+ * movement transactions (receive, transfer, waste, consume, adjust).
+ * Enforces required invariants and location references per movement type (ADR / SM-5).
+ */
+export type MovementPayload =
+  | {
+      type: "receive" | "intake";
+      itemId: string;
+      qty: number;
+      toLocationId: string;
+      unitPrice?: number;
+    }
+  | {
+      type: "transfer";
+      itemId: string;
+      qty: number;
+      fromLocationId: string;
+      toLocationId: string;
+    }
+  | {
+      type: "waste";
+      itemId: string;
+      qty: number;
+      fromLocationId: string;
+      reasonCode: WasteReasonCode;
+      notes?: string;
+    }
+  | {
+      type: "consume" | "usage" | "issue";
+      itemId: string;
+      qty: number;
+      fromLocationId: string;
+      usagePurpose?: UsagePurposeCode;
+    }
+  | {
+      type: "adjust";
+      itemId: string;
+      locationId: string;
+      physicalCount: number;
+    };
+
+/**
+ * Exported alias for `MovementPayload` used by consumer APIs when submitting
+ * inventory movement transactions.
+ */
+export type MovementInput = MovementPayload;
+
 export type SeedProfile = "story" | "qa";
 
 export interface OpsMeta {

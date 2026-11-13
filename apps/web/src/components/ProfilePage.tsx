@@ -115,7 +115,7 @@ export default function ProfilePage({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-8 px-3 text-xs"
+                    className="min-h-11 touch-target px-3 text-xs"
                     onClick={startEditingName}
                   >
                     {t("edit")}

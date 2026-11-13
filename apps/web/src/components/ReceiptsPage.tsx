@@ -125,7 +125,7 @@ export default function ReceiptsPage({
           primaryAction={
             <Button
               size="sm"
-              className="h-8 gap-1.5 text-xs rounded-lg bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary/90"
+              className="min-h-11 touch-target gap-1.5 text-xs rounded-lg bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary/90"
               onClick={onOpenReceiptWizard}
             >
               <Icon name="plus" />

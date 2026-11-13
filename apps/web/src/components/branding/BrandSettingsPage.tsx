@@ -117,6 +117,8 @@ function AssetField({
     try {
       await remove();
       setLocalUrl(null);
+    } catch {
+      // Handled via removeErrorKey from mutation state
     } finally {
       setRemoving(false);
     }

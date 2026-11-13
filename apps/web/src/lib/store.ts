@@ -1,5 +1,5 @@
 import { balanceKey, parseBalanceKey } from "@falak/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useCurrentUser, useModules, usePermissions } from "./auth";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
 import { useReceiptActions } from "./data/receipts";
@@ -178,42 +178,8 @@ export interface CatalogActions {
   setActive: (kind: CatalogKind, id: string, active: boolean) => Promise<void>;
 }
 
-/**
- * Parts of the store that still live in the browser: people.
- * Inventory and receipts come from the API and are never persisted locally.
- */
-export type LocalStore = Pick<Store, "users">;
-
-// Accounts are not seeded: the browser list starts empty and only receives the
-// signed-in account (plus any locally added people). Bumping the version drops
-// the stored copy that older builds filled with demo users.
-const LOCAL_STORE_VERSION = 1;
-const KEY = `falak-store-v${LOCAL_STORE_VERSION}`;
-
-const EMPTY_LOCAL: LocalStore = { users: [] };
-
-function loadLocal(): LocalStore {
-  if (typeof window === "undefined") return EMPTY_LOCAL;
-  try {
-    const stored = localStorage.getItem(KEY);
-    if (!stored) return EMPTY_LOCAL;
-    const parsed = JSON.parse(stored) as Partial<Store>;
-    return { users: parsed.users ?? EMPTY_LOCAL.users };
-  } catch {
-    return EMPTY_LOCAL;
-  }
-}
-
-function saveLocal(local: LocalStore) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(local));
-  } catch {}
-}
-
 export function useStore(enabled = true) {
   const account = useCurrentUser();
-  const [local, setLocalState] = useState<LocalStore>(loadLocal);
   const permissions = usePermissions();
   const modules = useModules();
   const inventory = useInventoryData(
@@ -224,13 +190,10 @@ export function useStore(enabled = true) {
   const receiptActions = useReceiptActions();
   const { data } = inventory;
 
-  useEffect(() => {
-    if (typeof window !== "undefined") setLocalState(loadLocal());
-  }, []);
-
-  const store = useMemo<Store>(
-    () => ({
-      users: [...local.users, ...data.operators(local.users)],
+  const store = useMemo<Store>(() => {
+    const knownUsers = account ? [account] : [];
+    return {
+      users: [...knownUsers, ...data.operators(knownUsers)],
       balancesVisible: inventory.canReadBalances && modules.has("inventory"),
       canManageCatalog: permissions.has("inventory.catalog.manage"),
       items: data.items,
@@ -238,17 +201,8 @@ export function useStore(enabled = true) {
       locations: data.locations,
       reasons: data.reasons,
       balances: data.balances,
-    }),
-    [local, data, inventory.canReadBalances, permissions, modules],
-  );
-
-  const update = useCallback((updater: (current: LocalStore) => LocalStore) => {
-    setLocalState((current) => {
-      const next = updater(current);
-      saveLocal(next);
-      return next;
-    });
-  }, []);
+    };
+  }, [account, data, inventory.canReadBalances, permissions, modules]);
 
   const setActualBalance = useCallback(
     (requestId: string, itemId: string, locationId: string, actual: number) =>
@@ -260,7 +214,6 @@ export function useStore(enabled = true) {
     store,
     status: inventory.status,
     refetch: inventory.refetch,
-    update,
     addTransaction: actions.recordTransaction,
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,

@@ -196,4 +196,32 @@ describe("touch targets below the lg breakpoint", () => {
     const receipt = read("components/wizards/ReceiptWizard.tsx");
     assert.ok(receipt.includes("<PriceInput"));
   });
+
+  it("raises DatePicker, Receipts, Timeline, Profile controls, and filter chips to 44px", () => {
+    const datePicker = read("components/DatePicker.tsx");
+    assert.ok(
+      datePicker.includes("touch-target"),
+      "DatePicker must apply touch-target to trigger and clear button",
+    );
+    const receipts = read("components/ReceiptsPage.tsx");
+    assert.ok(
+      receipts.includes("min-h-11"),
+      "ReceiptsPage add receipt button must meet 44px touch target",
+    );
+    const timeline = read("components/ReceiptPaymentsTimeline.tsx");
+    assert.ok(
+      timeline.includes("min-h-11 touch-target"),
+      "ReceiptPaymentsTimeline retry button must meet 44px touch target",
+    );
+    const profile = read("components/ProfilePage.tsx");
+    assert.ok(
+      profile.includes("min-h-11 touch-target"),
+      "Profile edit button must meet 44px touch target",
+    );
+    const toolbar = read("components/ListToolbar.tsx");
+    assert.ok(
+      toolbar.includes("min-h-11 touch-target"),
+      "Filter chips must meet 44px touch target",
+    );
+  });
 });

@@ -169,64 +169,9 @@ export function createEmployee(
   };
 }
 
-const ahmad: Employee = {
-  id: "emp-ahmad-salari",
-  name: "Ahmad Salari",
-  nameFa: "احمد سالاری",
-  position: "Counter Staff",
-  positionFa: "کانتر دار",
-  level: 1,
-  baseWageToman: 7_288_050,
-  allowances: {
-    food: 2_200_000,
-    housing: 3_000_000,
-    seniority: 500_000,
-    overtime: 0,
-    night: 0,
-    holiday: 0,
-    child: 0,
-    marriage: 0,
-  },
-  deductions: { insurance: 1_562_500, other: 0 },
-  active: true,
-};
-
-export function createDefaultPeopleState(
-  period = new Date().toISOString().slice(0, 7),
-): PeopleState {
-  const scores: Record<string, 0 | 0.5 | 1> = {};
-  const attendance = DEFAULT_CATEGORIES[0]!;
-  for (const metric of attendance.metrics) scores[metric.id] = 1;
-  const quality = DEFAULT_CATEGORIES[1]!;
-  quality.metrics.forEach((metric, index) => {
-    scores[metric.id] = index < 4 ? 1 : 0;
-  });
-  const responsibility = DEFAULT_CATEGORIES[2]!;
-  responsibility.metrics.forEach((metric, index) => {
-    scores[metric.id] = index < 3 ? 0.5 : 0;
-  });
-  const teamwork = DEFAULT_CATEGORIES[3]!;
-  teamwork.metrics.forEach((metric, index) => {
-    scores[metric.id] = index < 3 ? 1 : 0;
-  });
-  scores[DEFAULT_CATEGORIES[4]!.metrics[0]!.id] = 0.5;
-  scores[DEFAULT_CATEGORIES[5]!.metrics[0]!.id] = 0;
-
-  return {
-    schemaVersion: 1,
-    employees: [ahmad],
-    categories: DEFAULT_CATEGORIES.map((category) => ({
-      ...category,
-      metrics: category.metrics.map((metric) => ({ ...metric })),
-    })),
-    evaluations: [{ employeeId: ahmad.id, period, scores }],
-  };
-}
-
 /**
  * The state a new organization starts from: the standard KPI categories and no
- * employees or evaluations. The demo employee in createDefaultPeopleState is
- * Fryto sample data and must not appear in another organization.
+ * employees or evaluations.
  */
 export function createInitialPeopleState(): PeopleState {
   return {

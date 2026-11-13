@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import { QueryClient } from "@tanstack/react-query";
+import { opsApi } from "../api";
 import { messages } from "../i18n";
 import {
   accountKeys,
+  accountNameMutationOptions,
   accountRoleErrorKey,
   accountRolePolicy,
   accountRolesMutationOptions,
@@ -46,6 +48,53 @@ describe("OpsApiClient.updateAccountRoles", () => {
 });
 
 describe("accountRolesMutationOptions", () => {
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  it("calls opsApi.updateAccountRoles and returns the result", async () => {
+    const client = new QueryClient();
+    const expected = {
+      subject: "sub-1",
+      roles: ["supervisor", "staff"] as const,
+    };
+    const spy = mock.method(opsApi, "updateAccountRoles", async () => expected);
+
+    const options = accountRolesMutationOptions(client);
+    const result = await options.mutationFn({
+      subject: "sub-1",
+      roles: ["supervisor", "staff"],
+    });
+
+    assert.deepEqual(result, expected);
+    assert.equal(spy.mock.calls.length, 1);
+    assert.deepEqual(spy.mock.calls[0]?.arguments, [
+      "sub-1",
+      ["supervisor", "staff"],
+    ]);
+  });
+
+  it("propagates errors when updateAccountRoles fails", async () => {
+    const client = new QueryClient();
+    const failure = new OpsApiError(
+      "cannot assign admin or developer role",
+      403,
+    );
+    mock.method(opsApi, "updateAccountRoles", async () => {
+      throw failure;
+    });
+
+    const options = accountRolesMutationOptions(client);
+    await assert.rejects(
+      () =>
+        options.mutationFn({
+          subject: "sub-1",
+          roles: ["admin"],
+        }),
+      failure,
+    );
+  });
+
   it("invalidates the accounts list after a role change", async () => {
     const client = new QueryClient();
     client.setQueryData(accountKeys.list, {
@@ -59,6 +108,72 @@ describe("accountRolesMutationOptions", () => {
     await options.onSuccess();
 
     assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
+  });
+});
+
+describe("accountNameMutationOptions", () => {
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  it("calls opsApi.updateAccountDisplayName and returns the result", async () => {
+    const client = new QueryClient();
+    const expected = { subject: "sub-1", display_name: "Sara Rad" };
+    const spy = mock.method(
+      opsApi,
+      "updateAccountDisplayName",
+      async () => expected,
+    );
+
+    const options = accountNameMutationOptions(client);
+    const result = await options.mutationFn({
+      subject: "sub-1",
+      name: "Sara Rad",
+    });
+
+    assert.deepEqual(result, expected);
+    assert.equal(spy.mock.calls.length, 1);
+    assert.deepEqual(spy.mock.calls[0]?.arguments, ["sub-1", "Sara Rad"]);
+  });
+
+  it("propagates errors when updateAccountDisplayName fails", async () => {
+    const client = new QueryClient();
+    const failure = new OpsApiError("rename forbidden", 403);
+    mock.method(opsApi, "updateAccountDisplayName", async () => {
+      throw failure;
+    });
+
+    const options = accountNameMutationOptions(client);
+    await assert.rejects(
+      () => options.mutationFn({ subject: "sub-1", name: "Sara Rad" }),
+      failure,
+    );
+  });
+
+  it("invalidates specific related caches without purging unrelated queries", async () => {
+    const client = new QueryClient();
+    client.setQueryData(accountKeys.list, { items: [] });
+    client.setQueryData(["receipts", "list"], { items: [] });
+    client.setQueryData(["inventory", "movements"], { items: [] });
+    client.setQueryData(["inventory", "categories"], { items: [] });
+
+    const options = accountNameMutationOptions(client);
+    await options.onSuccess();
+
+    assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
+    assert.equal(
+      client.getQueryState(["receipts", "list"])?.isInvalidated,
+      true,
+    );
+    assert.equal(
+      client.getQueryState(["inventory", "movements"])?.isInvalidated,
+      true,
+    );
+    // Unrelated query must NOT be invalidated:
+    assert.equal(
+      client.getQueryState(["inventory", "categories"])?.isInvalidated,
+      false,
+    );
   });
 });
 

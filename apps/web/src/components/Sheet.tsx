@@ -52,7 +52,7 @@ export default function ResponsiveSheet({
   variant = "modal",
   open = true,
 }: ResponsiveSheetProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Callers open and close this component through `open`, with no Radix trigger
   // for Radix to restore focus to, so remember the element that had focus.
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -92,7 +92,7 @@ export default function ResponsiveSheet({
     return (
       <SheetRoot open={open} onOpenChange={onOpenChange}>
         <SheetContent
-          side="right"
+          side={locale === "fa" ? "left" : "right"}
           showCloseButton={false}
           aria-modal="true"
           onOpenAutoFocus={onOpenAutoFocus}

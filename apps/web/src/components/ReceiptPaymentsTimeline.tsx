@@ -58,7 +58,7 @@ export function ReceiptPaymentsTimeline({
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 px-3 text-[11px]"
+              className="h-7 min-h-11 touch-target px-3 text-[11px]"
               onClick={onRetry}
             >
               {t("retry")}

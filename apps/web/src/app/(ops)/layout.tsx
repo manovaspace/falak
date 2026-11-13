@@ -133,7 +133,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     store,
     status,
     refetch,
-    update,
     addTransaction,
     setActualBalance,
     createReceipt,
@@ -148,17 +147,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (gate === "anonymous") router.replace("/login");
   }, [gate, router]);
-
-  // Interim: screens still read people from the local demo store. Keep the
-  // signed-in account in it until those screens load users from the API.
-  useEffect(() => {
-    if (!user) return;
-    update((current) =>
-      current.users.some((candidate) => candidate.id === user.id)
-        ? current
-        : { ...current, users: [...current.users, user] },
-    );
-  }, [user, update]);
 
   const handleLogout = useCallback(() => {
     void signOut();
