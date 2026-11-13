@@ -162,6 +162,8 @@ export const messages = {
     profileNameRequired: "نامتو وارد کن.",
     profileNameSaveFailed: "ذخیره نشد؛ یه دفه دیگه امتحان کن.",
     profileNameMissing: "نام تنظیم نشده",
+    profileNameSaved: "نام ذخیره شد",
+    editName: "ویرایش نام",
     accounts: "حساب‌های کاربری",
     accountsHint: "نام هر حساب توی فاکتورها، گردش‌ها و سوابق نشون داده میشه.",
     accountAwaitingRole: "منتظر نقش",
@@ -1066,6 +1068,8 @@ export const messages = {
     profileNameRequired: "Enter your name.",
     profileNameSaveFailed: "Could not save. Try again.",
     profileNameMissing: "Name not set",
+    profileNameSaved: "Name saved",
+    editName: "Edit name",
     accounts: "Accounts",
     accountsHint:
       "Each account's name appears on receipts, movements and history.",
