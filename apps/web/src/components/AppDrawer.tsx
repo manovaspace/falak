@@ -31,7 +31,6 @@ export default function AppDrawer({
   currentModule,
   modules,
   sections,
-  onOpenLauncher,
   tenant,
   organization,
   onLogout,
@@ -147,14 +146,11 @@ export default function AppDrawer({
             <div className="my-2 border-t border-border" />
           )}
 
-          {/* All modules launcher row */}
-          <button
-            type="button"
-            onClick={() => {
-              onOpenChange(false);
-              onOpenLauncher();
-            }}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted min-h-11 cursor-pointer text-start"
+          {/* All modules row */}
+          <Link
+            href="/"
+            onClick={() => onOpenChange(false)}
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted min-h-11 text-start"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -165,7 +161,18 @@ export default function AppDrawer({
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
               {localizeDigits(String(modules.length))}
             </span>
-          </button>
+          </Link>
+
+          <Link
+            href="/me"
+            onClick={() => onOpenChange(false)}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted min-h-11 text-start"
+          >
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+              <Icon name="user" className="size-4" />
+            </span>
+            <span className="truncate font-medium">{t("me")}</span>
+          </Link>
 
           {/* Organization group if available */}
           {organization && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, SearchInput } from "@manovaspace/ui";
+import { Button, Checkbox, Row, RowList, SearchInput } from "@manovaspace/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ItemPickerSkeleton } from "../../../../../components/loading/Skeletons";
@@ -131,39 +131,48 @@ function ItemPickerContent() {
       ) : (
         <fieldset
           aria-labelledby="item-picker-title"
-          className="flex flex-col divide-y divide-border border-0 p-0"
+          className="m-0 border-0 p-0"
         >
-          {visibleItems.map((item) => {
-            const category = store.categories.find(
-              (entry) => entry.id === item.categoryId,
-            );
-            const checked = selected.includes(item.id);
-            const checkboxId = `activity-item-${item.id}`;
-            return (
-              <div
-                key={item.id}
-                className="flex min-h-11 items-center gap-3 py-2"
-              >
-                <Checkbox
-                  id={checkboxId}
-                  checked={checked}
-                  onCheckedChange={() =>
-                    setDraft(toggleSelection(selected, item.id))
+          <RowList variant="flush">
+            {visibleItems.map((item) => {
+              const category = store.categories.find(
+                (entry) => entry.id === item.categoryId,
+              );
+              const checked = selected.includes(item.id);
+              const checkboxId = `activity-item-${item.id}`;
+              return (
+                <Row
+                  key={item.id}
+                  selected={checked}
+                  className="cursor-pointer"
+                  onClick={() => setDraft(toggleSelection(selected, item.id))}
+                  leading={
+                    <Checkbox
+                      id={checkboxId}
+                      checked={checked}
+                      onCheckedChange={() =>
+                        setDraft(toggleSelection(selected, item.id))
+                      }
+                    />
                   }
-                />
-                <label htmlFor={checkboxId} className="min-w-0">
-                  <span className="block text-sm text-foreground">
-                    {item.name[locale]}
-                  </span>
-                  {category ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {category.name[locale]}
+                >
+                  <label
+                    htmlFor={checkboxId}
+                    className="min-w-0 flex-1 cursor-pointer"
+                  >
+                    <span className="block text-sm text-foreground">
+                      {item.name[locale]}
                     </span>
-                  ) : null}
-                </label>
-              </div>
-            );
-          })}
+                    {category ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {category.name[locale]}
+                      </span>
+                    ) : null}
+                  </label>
+                </Row>
+              );
+            })}
+          </RowList>
         </fieldset>
       )}
 

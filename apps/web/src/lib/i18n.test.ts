@@ -25,7 +25,7 @@ const SMOKE_FILES = [
   "components/ModuleLauncher.tsx",
   "components/AppDrawer.tsx",
   "components/LanguageSettings.tsx",
-  "modules/workspace/WorkspacePage.tsx",
+  "components/AllModulesPage.tsx",
   "components/ModuleUnavailable.tsx",
   "components/access-blocked.tsx",
   "components/org-picker.tsx",

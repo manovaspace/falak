@@ -498,30 +498,36 @@ html[dir="rtl"] .management-row--action > svg {
 
 .activity-list {
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .activity-row {
   display: flex;
   width: 100%;
-  min-height: 5.3rem;
+  min-height: 3.5rem;
   align-items: center;
   gap: 0.9rem;
-  padding: 0.9rem 1rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+  border: none;
+  border-block-end: 1px solid
+    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
   text-align: start;
   background: transparent;
   transition: background-color 160ms ease;
 }
 
 .activity-row:last-child {
-  border-bottom: 0;
+  border-block-end: 0;
 }
 
 .activity-row:hover {
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.activity-row:active {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 .activity-row__arrow {
@@ -632,17 +638,15 @@ html[dir="rtl"] .management-row--action > svg {
   font-weight: 650;
 }
 
-.transaction-lines {
+.transaction-lines:not(.ui-row-list) {
   display: grid;
   gap: 0.75rem;
 }
 
 .transaction-line {
   padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border-bottom: 1px solid var(--row-divider, var(--border));
+  background: transparent;
 }
 
 .transaction-line__head {
@@ -807,19 +811,26 @@ html[dir="rtl"] .management-row--action > svg {
   width: 100%;
   align-items: center;
   gap: 0.9rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  border: none;
+  border-block-end: 1px solid
+    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
+  border-radius: 0;
   text-align: start;
-  background: var(--surface);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease;
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+
+.sheet-option:last-child {
+  border-block-end: 0;
 }
 
 .sheet-option:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.sheet-option:active {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 .sheet-option__icon {
@@ -976,27 +987,34 @@ html[dir="rtl"] .management-row--action > svg {
 .entity-card {
   display: grid;
   width: 100%;
-  min-height: 5.25rem;
+  min-height: 3.5rem;
   grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 0.9rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: none;
+  border-block-end: 1px solid
+    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
+  border-radius: 0;
   text-align: start;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  transition: 160ms ease;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 160ms ease;
 }
 
 .entity-card:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  transform: none;
+}
+
+.entity-card:active {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 .entity-card.is-selected {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  box-shadow: none;
+  border-color: transparent;
 }
 
 .toolbar {
@@ -1527,22 +1545,30 @@ html[dir="rtl"] .period-picker__button svg {
 
 .management-list {
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .management-row {
   display: flex;
-  min-height: 4.8rem;
+  min-height: 3.5rem;
   align-items: center;
   gap: 0.8rem;
-  padding: 0.7rem 1rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+  border: none;
+  border-block-end: 1px solid
+    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
+  background: transparent;
+  transition: background-color 160ms ease;
 }
 
 .management-row:last-child {
-  border-bottom: 0;
+  border-block-end: 0;
+}
+
+.management-row:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
 .management-row > span:nth-child(2) {

@@ -1,7 +1,6 @@
 "use client";
 
-import { Skeleton, TableCell, TableRow } from "@manovaspace/ui";
-import Icon from "../Icon";
+import { Row, RowList, Skeleton, TableCell, TableRow } from "@manovaspace/ui";
 import { useLoadingLabel } from "./LoadingSpinner";
 
 /**
@@ -36,39 +35,44 @@ export function TableRowsSkeleton({
 export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <div className="divide-y divide-border">
+    <RowList variant="flush">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, row) => (
-        <div
+        <Row
           key={row}
-          className="flex items-center gap-3 p-3.5"
           aria-hidden="true"
+          leading={
+            <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
+          }
+          trailing={<Skeleton className="falak-skeleton h-3.5 w-14 rounded" />}
         >
-          <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
           <div className="flex-1 space-y-2">
             <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
             <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
           </div>
-          <Skeleton className="falak-skeleton h-3.5 w-14 rounded" />
-        </div>
+        </Row>
       ))}
-    </div>
+    </RowList>
   );
 }
 
 /** One home-screen activity row with the same wrapper, icon and chevron as ActivityRow. */
 export function ActivityRowSkeleton() {
   return (
-    <div className="activity-row" aria-hidden="true">
-      <span className="activity-row__icon">
-        <Skeleton className="falak-skeleton size-full rounded-xl" />
-      </span>
-      <span className="activity-row__copy">
+    <Row
+      aria-hidden="true"
+      chevron
+      leading={
+        <span className="activity-row__icon">
+          <Skeleton className="falak-skeleton size-full rounded-xl" />
+        </span>
+      }
+    >
+      <div className="min-w-0 space-y-1">
         <Skeleton className="falak-skeleton h-4 w-2/5 rounded" />
         <Skeleton className="falak-skeleton h-3 w-3/5 rounded" />
-      </span>
-      <Icon name="chevron" className="activity-row__arrow" />
-    </div>
+      </div>
+    </Row>
   );
 }
 
@@ -95,17 +99,21 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
         <Skeleton className="falak-skeleton h-11 min-w-0 flex-1 rounded-xl" />
         <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
       </div>
-      <div className="pt-2" aria-hidden="true">
+      <RowList variant="flush" className="pt-2" aria-hidden="true">
         {Array.from({ length: rows }, (_, row) => (
-          <div key={row} className="flex items-center gap-3 p-3.5">
-            <Skeleton className="falak-skeleton size-12 shrink-0 rounded-lg" />
+          <Row
+            key={row}
+            leading={
+              <Skeleton className="falak-skeleton size-12 shrink-0 rounded-lg" />
+            }
+          >
             <div className="flex-1 space-y-2">
               <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
               <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
             </div>
-          </div>
+          </Row>
         ))}
-      </div>
+      </RowList>
     </div>
   );
 }
@@ -127,14 +135,21 @@ export function ItemPickerSkeleton({ rows = 8 }: { rows?: number }) {
         <Skeleton className="falak-skeleton h-8 w-24 rounded-lg" />
         <Skeleton className="falak-skeleton h-8 w-24 rounded-lg" />
       </div>
-      <div className="space-y-2">
+      <RowList variant="inset">
         {Array.from({ length: rows }, (_, row) => (
-          <Skeleton
+          <Row
             key={row}
-            className="falak-skeleton h-11 w-full rounded-xl"
-          />
+            leading={
+              <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
+            }
+          >
+            <div className="flex-1 space-y-2">
+              <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
+              <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
+            </div>
+          </Row>
         ))}
-      </div>
+      </RowList>
     </div>
   );
 }

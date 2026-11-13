@@ -4,7 +4,7 @@ import type {
   MemberInvite,
   MemberInviteInput,
 } from "@falak/core/api/generated";
-import { Button, FieldMessage, Skeleton } from "@manovaspace/ui";
+import { Button, FieldMessage, Row, RowList, Skeleton } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
 import {
   useCreateMemberInvite,
@@ -107,10 +107,20 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
         {t("pendingInvitesTitle")}
       </h2>
       {invites.isPending ? (
-        <div className="grid gap-2" aria-busy="true">
-          <Skeleton className="h-16 rounded-xl" />
-          <Skeleton className="h-16 rounded-xl" />
-        </div>
+        <RowList variant="flush" aria-busy="true">
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+        </RowList>
       ) : invites.isError ? (
         <InlineLoadError
           message={t(
@@ -126,11 +136,32 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
           {t("pendingInvitesEmpty")}
         </p>
       ) : (
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <RowList variant="flush">
           {pending.map((invite) => (
-            <li
+            <Row
               key={invite.id}
-              className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:flex sm:items-center sm:justify-between"
+              trailing={
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="touch-target px-3 text-xs"
+                    disabled={busy}
+                    onClick={() => void resendInvite(invite)}
+                  >
+                    {t("inviteResend")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="touch-target px-3 text-xs text-destructive"
+                    disabled={busy}
+                    onClick={() => void revokeInvite(invite)}
+                  >
+                    {t("inviteRevoke")}
+                  </Button>
+                </div>
+              }
             >
               <div className="grid min-w-0 gap-0.5">
                 <span
@@ -143,29 +174,9 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
                   {t(memberTierLabelKey(inviteTier(invite)))}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="touch-target px-3 text-xs"
-                  disabled={busy}
-                  onClick={() => void resendInvite(invite)}
-                >
-                  {t("inviteResend")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="touch-target px-3 text-xs text-destructive"
-                  disabled={busy}
-                  onClick={() => void revokeInvite(invite)}
-                >
-                  {t("inviteRevoke")}
-                </Button>
-              </div>
-            </li>
+            </Row>
           ))}
-        </ul>
+        </RowList>
       )}
       {notice && <FieldMessage>{notice}</FieldMessage>}
       {issued && (

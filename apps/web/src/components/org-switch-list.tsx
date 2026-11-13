@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, Spinner } from "@manovaspace/ui";
+import { CheckIcon, Row, RowList, Spinner } from "@manovaspace/ui";
 import type { Org } from "../lib/orgs";
 
 type OrgSwitchListProps = {
@@ -24,40 +24,41 @@ export function OrgSwitchList({
   disabled = false,
 }: OrgSwitchListProps) {
   return (
-    <ul className="space-y-2">
+    <RowList variant="inset">
       {orgs.map((org) => {
         const active = activeOrgId === org.id;
         const pending = pendingOrgId === org.id;
+        const isDisabled = disabled || pendingOrgId !== null;
         return (
-          <li key={org.id}>
+          <Row
+            key={org.id}
+            asChild
+            selected={active}
+            trailing={
+              pending ? (
+                <Spinner className="size-5 shrink-0" />
+              ) : active ? (
+                <CheckIcon className="size-5 shrink-0" aria-hidden="true" />
+              ) : null
+            }
+          >
             <button
               type="button"
               onClick={() => onSelect(org.id)}
-              disabled={disabled || pendingOrgId !== null}
+              disabled={isDisabled}
               aria-current={active ? "true" : undefined}
               className={[
-                "flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-start transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                active
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border bg-card text-foreground hover:bg-muted",
-                disabled || pendingOrgId !== null
-                  ? "cursor-not-allowed opacity-70"
-                  : "",
+                "w-full text-start",
+                isDisabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
               ].join(" ")}
             >
               <span className="min-w-0">
                 <span className="block truncate font-medium">{org.name}</span>
               </span>
-              {pending ? (
-                <Spinner className="size-5 shrink-0" />
-              ) : active ? (
-                <CheckIcon className="size-5 shrink-0" aria-hidden="true" />
-              ) : null}
             </button>
-          </li>
+          </Row>
         );
       })}
-    </ul>
+    </RowList>
   );
 }

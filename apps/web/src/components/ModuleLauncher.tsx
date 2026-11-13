@@ -45,16 +45,7 @@ export function buildLauncherTiles({
 }): LauncherTile[] {
   const tiles: LauncherTile[] = [];
 
-  // 1. Workspace
-  tiles.push({
-    key: "workspace",
-    title: t("workspace"),
-    href: "/",
-    icon: "home",
-    active: !currentModule,
-  });
-
-  // 2. Permitted modules
+  // 1. Permitted modules
   for (const group of modules) {
     const target = group.sections[0]?.path ?? group.manifest.basePath;
     tiles.push({
@@ -66,7 +57,7 @@ export function buildLauncherTiles({
     });
   }
 
-  // 3. Organization
+  // 2. Organization
   if (organization) {
     const target =
       organization.sections[0]?.path ?? organization.manifest.basePath;

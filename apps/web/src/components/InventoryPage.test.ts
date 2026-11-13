@@ -213,12 +213,12 @@ describe("InventoryPage server list", () => {
       "Recent movements must navigate through transactionHref",
     );
     assert.ok(
-      movementRow.includes('className="activity-row__arrow"'),
-      "The linked row keeps the shared chevron affordance",
+      movementRow.includes("Row") &&
+        movementRow.includes("chevron={Boolean(href)}"),
+      "The linked row keeps the shared chevron affordance via Row",
     );
     assert.ok(
-      movementRow.includes("if (!href)") &&
-        movementRow.includes('<article className="activity-row">'),
+      movementRow.includes("asChild={Boolean(href)}"),
       "A row without an id must stay static instead of linking to /activity/",
     );
   });
@@ -248,18 +248,18 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("enforces single control row with search, sort, filter, and desktop add button", () => {
+  it("enforces single control row with search, sort, filter, and single responsive header add button", () => {
     assert.ok(
       content.includes("<ListToolbar"),
       "Toolbar renders search, sort, and filter through ListToolbar",
     );
     assert.ok(
-      content.includes('className="hidden sm:inline-flex touch-target gap-1.5'),
-      "Desktop Add button is rendered at the end of the control row",
+      content.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
+      "Header primaryAction renders a single responsive add button",
     );
     assert.ok(
-      content.includes('className="sm:hidden size-10 rounded-full'),
-      "Mobile Add button is rendered as a 40px icon button in the header region",
+      content.includes("sr-only sm:not-sr-only"),
+      "Add button label is sr-only below sm",
     );
   });
 
@@ -286,24 +286,22 @@ describe("InventoryPage server list", () => {
     const locationList = readInventory("inventory/LocationList.tsx");
 
     assert.ok(
-      itemList.includes(
-        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
-      ) &&
-        locationList.includes(
-          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
-        ),
-      "Mobile list must render single flat container with divide-y hairline dividers",
+      itemList.includes("RowList") &&
+        itemList.includes('variant="flush"') &&
+        locationList.includes("RowList") &&
+        locationList.includes('variant="flush"'),
+      "Mobile list must render RowList with flush variant",
     );
 
     assert.ok(
       itemList.includes("<ItemAvatar item={item} size={48} />") &&
-        itemList.includes("min-h-[64px]"),
-      "Item phone row must use 48px avatar and ~64px min-height",
+        itemList.includes("<Row"),
+      "Item phone row must use 48px avatar and Row surface",
     );
     assert.ok(
       locationList.includes("size-12 rounded-xl") &&
-        locationList.includes("min-h-[64px]"),
-      "Location phone row must use 48px icon tile and ~64px min-height",
+        locationList.includes("<Row"),
+      "Location phone row must use 48px icon tile and Row surface",
     );
 
     assert.ok(

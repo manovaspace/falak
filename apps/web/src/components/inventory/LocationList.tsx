@@ -1,6 +1,13 @@
 "use client";
 
-import { TableCell, TableHead, TableHeader, TableRow } from "@manovaspace/ui";
+import {
+  Row,
+  RowList,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
 import { countLabel } from "../../lib/count-label";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -99,35 +106,41 @@ export function LocationList({
             </TableHeader>
           }
           mobile={
-            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none">
+            <RowList variant="flush">
               {rows.map((location) => {
                 const count = itemCount(location.id);
                 return (
-                  <button
-                    type="button"
+                  <Row
                     key={location.id}
                     data-row-id={location.id}
-                    className="w-full min-h-[64px] px-3 py-2 flex items-center justify-between text-start transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                    role="button"
+                    tabIndex={0}
+                    className="cursor-pointer"
                     onClick={() => onOpenLocation(location.id)}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
+                    onKeyDown={(event) => {
+                      if (!rowKeyActivates(event)) return;
+                      event.preventDefault();
+                      onOpenLocation(location.id);
+                    }}
+                    leading={
                       <div className="location-row__icon size-12 rounded-xl shrink-0 flex items-center justify-center bg-primary/10 text-primary">
                         <Icon name="location" />
                       </div>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-sm text-foreground truncate">
-                          {localized(location, locale)}
-                        </span>
-                        <span className="text-xs text-muted-foreground truncate">
-                          {formatNumber(count, locale)}{" "}
-                          {countLabel("item", count, t)}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
+                    }
+                    trailing={
+                      <span className="text-xs text-muted-foreground tabular-nums shrink-0 ms-3">
+                        {formatNumber(count, locale)}{" "}
+                        {countLabel("item", count, t)}
+                      </span>
+                    }
+                  >
+                    <span className="font-semibold text-sm text-foreground truncate">
+                      {localized(location, locale)}
+                    </span>
+                  </Row>
                 );
               })}
-            </div>
+            </RowList>
           }
         >
           {rows.map((location) => {

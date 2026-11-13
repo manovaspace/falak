@@ -1,5 +1,6 @@
 "use client";
 
+import { RowList } from "@manovaspace/ui";
 import { useEffect, useRef } from "react";
 import { useLedgerPage } from "../../lib/data/ledger";
 import { formatNumber } from "../../lib/format";
@@ -130,7 +131,7 @@ export function ItemDetailPage({
         {isError ? (
           <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
         ) : movements.length ? (
-          <div className="activity-list">
+          <RowList variant="inset" className="activity-list">
             {movements.map((movement, index) => (
               <ItemMovementRow
                 key={`${movement.transaction.id}-${index}`}
@@ -139,7 +140,7 @@ export function ItemDetailPage({
                 movement={movement}
               />
             ))}
-          </div>
+          </RowList>
         ) : (
           <EmptyPanel title={t("noActivity")} />
         )}

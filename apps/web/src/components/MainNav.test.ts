@@ -35,27 +35,27 @@ const adminPermissions = new Set([
 const ALL_MODULES = new Set(["inventory", "finance", "people"]);
 
 describe("phone dock items", () => {
-  it("shows the Workspace, the enabled modules in catalog order, then Me", () => {
+  it("shows All Modules, then the enabled modules in catalog order", () => {
     assert.deepEqual(
       dockItemsFor(adminPermissions, ALL_MODULES).map((item) => item.id),
-      ["workspace", "inventory", "finance", "people", "me"],
+      ["allModules", "inventory", "finance", "people"],
     );
   });
 
   it("caps the module slots at three", () => {
     assert.equal(DOCK_MODULE_LIMIT, 3);
     const items = dockItemsFor(adminPermissions, ALL_MODULES);
-    assert.equal(items.length - 2, DOCK_MODULE_LIMIT);
+    assert.equal(items.length - 1, DOCK_MODULE_LIMIT);
   });
 
   it("derives the dock from permissions, not a role string", () => {
     assert.deepEqual(
       dockItemsFor(staffPermissions, ALL_MODULES).map((item) => item.id),
-      ["workspace", "inventory", "me"],
+      ["allModules", "inventory"],
     );
     assert.deepEqual(
       dockItemsFor(supervisorPermissions, ALL_MODULES).map((item) => item.id),
-      ["workspace", "inventory", "me"],
+      ["allModules", "inventory"],
     );
   });
 
@@ -64,7 +64,7 @@ describe("phone dock items", () => {
       dockItemsFor(adminPermissions, new Set(["inventory", "people"])).map(
         (item) => item.id,
       ),
-      ["workspace", "inventory", "people", "me"],
+      ["allModules", "inventory", "people"],
     );
   });
 
@@ -76,11 +76,10 @@ describe("phone dock items", () => {
       ]),
     );
     assert.deepEqual(hrefs, {
-      workspace: "/",
+      allModules: "/",
       inventory: "/inventory",
       finance: "/finance",
       people: "/people",
-      me: "/me",
     });
   });
 });
@@ -95,19 +94,19 @@ describe("phone dock active item", () => {
     assert.equal(activeDockId("/people/staff/abc", items), "people");
   });
 
-  it("marks Me and the Workspace, and counts organization pages as the Workspace", () => {
-    assert.equal(activeDockId("/me", items), "me");
-    assert.equal(activeDockId("/", items), "workspace");
-    assert.equal(activeDockId("/org/members", items), "workspace");
-    assert.equal(activeDockId("/unknown", items), "workspace");
+  it("marks All Modules, returns null for Me, and counts organization pages as All Modules", () => {
+    assert.equal(activeDockId("/me", items), null);
+    assert.equal(activeDockId("/", items), "allModules");
+    assert.equal(activeDockId("/org/members", items), "allModules");
+    assert.equal(activeDockId("/unknown", items), "allModules");
   });
 
-  it("falls back to the Workspace for a module without a dock slot", () => {
+  it("falls back to All Modules for a module without a dock slot", () => {
     const withoutPeople = dockItemsFor(
       adminPermissions,
       new Set(["inventory"]),
     );
-    assert.equal(activeDockId("/people/staff", withoutPeople), "workspace");
+    assert.equal(activeDockId("/people/staff", withoutPeople), "allModules");
   });
 });
 

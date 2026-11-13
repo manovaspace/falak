@@ -24,9 +24,9 @@ export type DockItem = {
 };
 
 /**
- * The phone dock: the Workspace, then the enabled product modules in catalog
- * order (at most three), then Me. The organization area is reached from the
- * Workspace, so it never takes a dock slot.
+ * The phone dock: All modules, then the enabled product modules in catalog
+ * order (at most three). The organization area is reached from All Modules,
+ * and Me is reached from the user menu.
  */
 export function dockItemsFor(
   permissions: ReadonlySet<string>,
@@ -48,21 +48,23 @@ export function dockItemsFor(
     },
   );
   return [
-    { id: "workspace", href: "/", labelKey: "workspace", icon: "home" },
+    { id: "allModules", href: "/", labelKey: "allModules", icon: "apps" },
     ...moduleItems.slice(0, DOCK_MODULE_LIMIT),
-    { id: "me", href: "/me", labelKey: "me", icon: "user" },
   ];
 }
 
-/** The dock item the pathname belongs to; pages without one count as the Workspace. */
-export function activeDockId(pathname: string, items: readonly DockItem[]) {
+/** The dock item the pathname belongs to; pages without one count as All Modules. */
+export function activeDockId(
+  pathname: string,
+  items: readonly DockItem[],
+): string | null {
   const path = normalizePath(pathname);
-  if (path === "/me") return "me";
+  if (path === "/me") return null;
   const { module } = locatePage(path);
   const moduleItem = module
     ? items.find((item) => item.id === module.key)
     : undefined;
-  return moduleItem?.id ?? "workspace";
+  return moduleItem?.id ?? "allModules";
 }
 
 function DockLink({
@@ -104,7 +106,7 @@ export default function MainNav({
     <MobileBottomTabBar
       aria-label={t("mainNavigation")}
       items={tabs}
-      activeId={activeDockId(pathname, items)}
+      activeId={activeDockId(pathname, items) ?? ""}
       linkComponent={DockLink}
       className="inset-x-4 bottom-4 min-h-16 rounded-2xl border border-border bg-card shadow-md lg:hidden [&_[data-slot=mobile-tab-indicator]]:bg-primary"
     />

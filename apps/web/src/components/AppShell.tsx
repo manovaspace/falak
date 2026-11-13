@@ -6,10 +6,12 @@ import {
   Breadcrumb,
   buttonVariants,
   cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   ShellHeader,
 } from "@manovaspace/ui";
 import { MobileTopBar } from "@manovaspace/ui/experimental";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
@@ -185,21 +187,56 @@ export default function AppShell({
                   onSwitch={onSwitchOrg}
                 />
                 {bellButton}
-                <Link
-                  href="/me"
-                  aria-label={t("me")}
-                  className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Avatar className="size-9">
-                    <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                      {named ? (
-                        initial
-                      ) : (
-                        <Icon name="user" className="size-4" />
-                      )}
-                    </AvatarFallback>
-                  </Avatar>
-                </Link>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t("me")}
+                      className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                    >
+                      <Avatar className="size-9">
+                        <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                          {named ? (
+                            initial
+                          ) : (
+                            <Icon name="user" className="size-4" />
+                          )}
+                        </AvatarFallback>
+                      </Avatar>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-56 p-1.5">
+                    <div className="px-3 py-2 border-b border-border mb-1">
+                      <div className="font-semibold text-sm truncate text-foreground">
+                        {user.name[locale]}
+                      </div>
+                      <div className="text-xs text-muted-foreground capitalize truncate">
+                        {t(user.role)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/me")}
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-muted text-foreground transition-colors cursor-pointer text-start"
+                    >
+                      <Icon
+                        name="user"
+                        className="size-4 text-muted-foreground"
+                      />
+                      <span>{t("me")}</span>
+                    </button>
+                    {onLogout && (
+                      <button
+                        type="button"
+                        onClick={onLogout}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-destructive/10 text-destructive transition-colors cursor-pointer text-start"
+                      >
+                        <Icon name="logout" className="size-4" />
+                        <span>{t("logout")}</span>
+                      </button>
+                    )}
+                  </PopoverContent>
+                </Popover>
               </div>
             }
             className="app-shell-header"
@@ -242,39 +279,37 @@ export default function AppShell({
         className="lg:hidden"
         contentClassName="h-15"
         start={
-          <button
-            type="button"
-            aria-label={t("menu")}
-            onClick={() => setDrawerOpen(true)}
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon" }),
-              "min-h-11 min-w-11",
-            )}
-          >
-            <Icon name="menu" className="size-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={t("menu")}
+              onClick={() => setDrawerOpen(true)}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon" }),
+                "min-h-11 min-w-11",
+              )}
+            >
+              <Icon name="menu" className="size-5" />
+            </button>
+            {location.module ? (
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon name={location.module.icon} className="size-4" />
+              </span>
+            ) : brandingImages.logo ? (
+              <TenantLogo
+                logoUrl={brandingImages.logo}
+                displayName={branding?.display_name}
+                className="size-8"
+              />
+            ) : null}
+          </div>
         }
         title={
           <span className="truncate text-base font-semibold text-foreground">
             {location.module ? t(location.module.labelKey) : tenantTitle}
           </span>
         }
-        end={
-          <div className="flex items-center gap-1">
-            {bellButton}
-            <Link
-              href="/me"
-              aria-label={t("me")}
-              className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Avatar className="size-9">
-                <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                  {named ? initial : <Icon name="user" className="size-4" />}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
-          </div>
-        }
+        end={<div className="flex items-center gap-1">{bellButton}</div>}
       />
 
       {/* Mobile drawer opened by hamburger */}

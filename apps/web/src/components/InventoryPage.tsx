@@ -205,13 +205,12 @@ export default function InventoryPage({
           tab === "items" && store.canManageCatalog ? (
             <Button
               type="button"
-              size="icon"
-              className="sm:hidden size-10 rounded-full cursor-pointer shrink-0"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setAddingItem(true)}
               aria-label={t("addItem")}
             >
-              <Icon name="plus" className="size-5" />
-              <span className="sr-only">{t("addItem")}</span>
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">{t("addItem")}</span>
             </Button>
           ) : null
         }
@@ -225,8 +224,6 @@ export default function InventoryPage({
             onListChange={onListChange}
             filterCounts={filterCounts}
             locations={store.locations}
-            canManageCatalog={store.canManageCatalog}
-            onAddItem={() => setAddingItem(true)}
           />
         }
       >

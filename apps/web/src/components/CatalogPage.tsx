@@ -5,6 +5,8 @@ import {
   Button,
   type EntityListQueryState,
   EntityPagination,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -31,7 +33,7 @@ import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import { ItemAvatar } from "./ItemAvatar";
-import ListToolbar, { FilterGroup } from "./ListToolbar";
+import ListToolbar, { FilterGroup, type ListToolbarChip } from "./ListToolbar";
 
 function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
   return entity.name[locale];
@@ -244,13 +246,22 @@ export default function CatalogPage({
     subtitle: string | null,
     active: boolean,
   ) => (
-    <button
-      type="button"
+    <Row
       key={id}
-      className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition-colors active:bg-surface-sunken/70 hover:bg-surface-sunken/50"
+      role="button"
+      tabIndex={0}
+      chevron
+      className="cursor-pointer"
       onClick={() => openEntity(id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openEntity(id);
+        }
+      }}
+      leading={leading}
+      trailing={<StatusBadge active={active} />}
     >
-      {leading}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-foreground">
           {title}
@@ -261,16 +272,11 @@ export default function CatalogPage({
           </span>
         )}
       </span>
-      <StatusBadge active={active} />
-      <Icon
-        name="chevron"
-        className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-      />
-    </button>
+    </Row>
   );
 
   const mobileList = (
-    <div className="divide-y divide-border">
+    <RowList variant="flush">
       {catalog === "items"
         ? (paginatedItems as Item[]).map((item) =>
             mobileRow(
@@ -290,7 +296,7 @@ export default function CatalogPage({
               entry.active !== false,
             ),
           )}
-    </div>
+    </RowList>
   );
 
   const saveEntry = async (entry: CatalogEntry, creating: boolean) => {
@@ -345,22 +351,42 @@ export default function CatalogPage({
     );
   }
 
+  const catalogChips: ListToolbarChip[] = [];
+  if (statusFilter !== "active") {
+    catalogChips.push({
+      id: "status",
+      label: t(STATUS_LABEL_KEY[statusFilter]),
+      onRemove: () => {
+        setPage(1);
+        navigate({ status: "active" }, "replace");
+      },
+    });
+  }
+
   return (
     <div className="page !pt-4 !pb-28 lg:!pt-8 lg:!pb-10">
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium tabular-nums text-muted-foreground">
-            {localizeDigits(String(totalMatching))}{" "}
-            {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
-          </p>
+          <div>
+            <h1 className="text-lg font-semibold sm:text-xl text-foreground">
+              {t(catalog)}
+            </h1>
+            <p className="text-xs sm:text-sm font-medium tabular-nums text-muted-foreground">
+              {localizeDigits(String(totalMatching))}{" "}
+              {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
+            </p>
+          </div>
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
-              size="sm"
-              className="h-10 touch-target shrink-0 gap-1.5 rounded-xl px-4 text-sm"
+              type="button"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target shrink-0 gap-1.5 cursor-pointer"
               onClick={() => setAddingEntry(true)}
+              aria-label={t(catalogTitleKeys[catalog])}
             >
-              <Icon name="plus" />
-              {t(catalogTitleKeys[catalog])}
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">
+                {t(catalogTitleKeys[catalog])}
+              </span>
             </Button>
           )}
         </header>
@@ -398,6 +424,8 @@ export default function CatalogPage({
               />
             ),
           }}
+          chips={catalogChips.length > 0 ? catalogChips : undefined}
+          onClearChips={catalogChips.length > 1 ? handleClearAll : undefined}
         />
 
         <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">

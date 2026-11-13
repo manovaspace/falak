@@ -8,6 +8,8 @@ import {
   FieldMessage,
   Input,
   Label,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -349,12 +351,13 @@ export function RolesPage() {
         primaryAction={
           canManage ? (
             <Button
-              size="sm"
-              className="touch-target cursor-pointer gap-1.5 text-xs font-semibold"
+              type="button"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setEditing({ mode: "create" })}
+              aria-label={t("iamRoleNew")}
             >
-              <Icon name="plus" />
-              <span>{t("iamRoleNew")}</span>
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">{t("iamRoleNew")}</span>
             </Button>
           ) : null
         }
@@ -396,34 +399,17 @@ export function RolesPage() {
             </TableHeader>
           }
           mobile={
-            <ul className="m-0 grid list-none divide-y divide-border p-0">
+            <RowList variant="flush">
               {items.map((role) => (
-                <li key={role.key} className="grid gap-2 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <strong className="block truncate">{role.name}</strong>
-                      <span
-                        dir="ltr"
-                        className="block truncate text-[11px] text-muted-foreground"
-                      >
-                        {role.key}
-                      </span>
-                    </div>
-                    <ToneBadge tone={role.system ? "neutral" : "success"}>
-                      {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
-                    </ToneBadge>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      {t("iamRolePermissions")}:{" "}
-                      {formatNumber(role.permissions.length, locale)}
-                    </span>
-                    {canManage && !role.system && (
-                      <div className="flex gap-2">
+                <Row
+                  key={role.key}
+                  trailing={
+                    canManage && !role.system ? (
+                      <div className="flex gap-1.5">
                         <Button
                           type="button"
                           variant="secondary"
-                          className="touch-target px-3 text-xs"
+                          className="touch-target px-2.5 text-xs"
                           onClick={() => setEditing({ mode: "edit", role })}
                         >
                           {t("edit")}
@@ -431,18 +417,37 @@ export function RolesPage() {
                         <Button
                           type="button"
                           variant="outline"
-                          className="touch-target px-3 text-xs text-destructive"
+                          className="touch-target px-2.5 text-xs text-destructive"
                           disabled={deleteRole.isPending}
                           onClick={() => void remove(role)}
                         >
                           {t("delete")}
                         </Button>
                       </div>
-                    )}
+                    ) : undefined
+                  }
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <strong className="block truncate">{role.name}</strong>
+                      <ToneBadge tone={role.system ? "neutral" : "success"}>
+                        {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
+                      </ToneBadge>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span dir="ltr" className="truncate text-[11px]">
+                        {role.key}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        {t("iamRolePermissions")}:{" "}
+                        {formatNumber(role.permissions.length, locale)}
+                      </span>
+                    </div>
                   </div>
-                </li>
+                </Row>
               ))}
-            </ul>
+            </RowList>
           }
         >
           {items.map((role) => (

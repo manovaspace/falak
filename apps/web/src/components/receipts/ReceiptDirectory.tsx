@@ -1,5 +1,6 @@
 "use client";
 
+import { RowList } from "@manovaspace/ui";
 import type { ReceiptListQuery } from "../../lib/data/receipts";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -95,14 +96,19 @@ export function ReceiptDirectory({
         onSizeChange={onSizeChange}
         onLoadMore={() => undefined}
         hasMore={false}
-        renderItem={(receipt) => (
-          <ReceiptRow
-            receipt={receipt}
-            selected={selectedReceiptId === receipt.id}
-            canRecord={canRecord}
-            onOpen={onOpen}
-            onQuickPayment={onQuickPayment}
-          />
+        renderItems={(items) => (
+          <RowList variant="flush">
+            {items.map((receipt) => (
+              <ReceiptRow
+                key={receipt.id}
+                receipt={receipt}
+                selected={selectedReceiptId === receipt.id}
+                canRecord={canRecord}
+                onOpen={onOpen}
+                onQuickPayment={onQuickPayment}
+              />
+            ))}
+          </RowList>
         )}
         emptyState={emptyState}
         errorState={

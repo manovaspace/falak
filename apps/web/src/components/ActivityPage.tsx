@@ -5,6 +5,8 @@ import {
   EntityBrowser,
   type EntityFilterChip,
   type EntityListQueryState,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -156,25 +158,42 @@ export function ActivityRow({
   const meta = actionMeta[transaction.type];
   const user = store.users.find((entry) => entry.id === transaction.userId);
   return (
-    <button type="button" className="activity-row" onClick={onOpen}>
-      <span className={`activity-row__icon action-card--${meta.tone}`}>
-        <Icon name={meta.icon} />
-      </span>
-      <span className="activity-row__copy">
-        <strong>{t(transaction.type)}</strong>
+    <Row
+      role="button"
+      tabIndex={0}
+      chevron
+      className="cursor-pointer"
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      leading={
+        <span className={`activity-row__icon action-card--${meta.tone}`}>
+          <Icon name={meta.icon} />
+        </span>
+      }
+      trailing={
+        detailed && transaction.flagged ? (
+          <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+        ) : undefined
+      }
+    >
+      <div className="min-w-0 space-y-0.5">
+        <strong className="block text-sm font-semibold">
+          {t(transaction.type)}
+        </strong>
         {detailed && (
           <ActivityItemSummary transaction={transaction} store={store} />
         )}
-        <small>
+        <small className="block text-xs text-muted-foreground">
           {user ? localized(user, locale) : "—"} ·{" "}
           {formatDate(transaction.createdAt, locale)}
         </small>
-      </span>
-      {detailed && transaction.flagged && (
-        <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
-      )}
-      <Icon name="chevron" className="activity-row__arrow" />
-    </button>
+      </div>
+    </Row>
   );
 }
 
@@ -199,35 +218,44 @@ export function ActivityCard({
   }`;
 
   return (
-    <button
-      type="button"
-      className="activity-row"
+    <Row
+      role="button"
+      tabIndex={0}
+      chevron
+      className="cursor-pointer"
       aria-label={label}
       onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      leading={
+        <span className={`activity-row__icon action-card--${meta.tone}`}>
+          <Icon name={meta.icon} />
+        </span>
+      }
     >
-      <span className={`activity-row__icon action-card--${meta.tone}`}>
-        <Icon name={meta.icon} />
-      </span>
-      <span className="activity-row__copy min-w-0">
-        <span className="flex flex-wrap items-center gap-1.5">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ToneBadge tone={actionToneMap[transaction.type]}>
             {t(transaction.type)}
           </ToneBadge>
           {transaction.flagged && (
             <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
           )}
-        </span>
+        </div>
         <ActivityItemSummary transaction={transaction} store={store} />
-        <small>
+        <small className="block text-xs text-muted-foreground">
           <TransactionMovementSummary transaction={transaction} store={store} />
         </small>
-        <small>
+        <small className="block text-xs text-muted-foreground">
           {user ? localized(user, locale) : "—"} ·{" "}
           {formatDate(transaction.createdAt, locale)}
         </small>
-      </span>
-      <Icon name="chevron" className="activity-row__arrow" />
-    </button>
+      </div>
+    </Row>
   );
 }
 
@@ -553,6 +581,16 @@ export default function ActivityPage({
                 />
               ),
             }}
+            chips={
+              filterChips.length > 0
+                ? filterChips.map((chip) => ({
+                    id: chip.key,
+                    label: chip.label,
+                    onRemove: chip.onRemove,
+                  }))
+                : undefined
+            }
+            onClearChips={filterChips.length > 1 ? handleResetAll : undefined}
           />
         }
       >
@@ -592,14 +630,16 @@ export default function ActivityPage({
               header={tableHeader}
               mobile={
                 <div className="activity-list">
-                  {items.map((tx) => (
-                    <ActivityCard
-                      key={tx.id}
-                      transaction={tx}
-                      store={store}
-                      onOpen={() => onOpenTransaction(tx.id)}
-                    />
-                  ))}
+                  <RowList variant="flush">
+                    {items.map((tx) => (
+                      <ActivityCard
+                        key={tx.id}
+                        transaction={tx}
+                        store={store}
+                        onOpen={() => onOpenTransaction(tx.id)}
+                      />
+                    ))}
+                  </RowList>
                 </div>
               }
             >

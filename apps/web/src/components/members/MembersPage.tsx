@@ -7,6 +7,7 @@ import {
   EntityBrowser,
   FieldMessage,
   Pagination,
+  RowList,
   TableHead,
   TableHeader,
   TableRow,
@@ -48,8 +49,9 @@ import {
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
+import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup } from "../ListToolbar";
+import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
@@ -262,6 +264,26 @@ export function MembersPage() {
     loadingRows: 4,
   };
 
+  const memberChips: ListToolbarChip[] = [];
+  if (filter.tier !== "all") {
+    const tierOption = tierFilterOptions.find((o) => o.value === filter.tier);
+    memberChips.push({
+      id: "tier",
+      label: `${t("memberFilterTier")}: ${tierOption ? tierOption.label : filter.tier}`,
+      onRemove: () => changeFilter({ ...filter, tier: "all" }),
+    });
+  }
+  if (filter.status !== "all") {
+    const statusOption = statusFilterOptions.find(
+      (o) => o.value === filter.status,
+    );
+    memberChips.push({
+      id: "status",
+      label: `${t("status")}: ${statusOption ? statusOption.label : filter.status}`,
+      onRemove: () => changeFilter({ ...filter, status: "all" }),
+    });
+  }
+
   const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
 
   return (
@@ -274,10 +296,14 @@ export function MembersPage() {
           canInvite ? (
             <Button
               type="button"
-              className="touch-target"
+              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setInviteOpen(true)}
+              aria-label={t("inviteMember")}
             >
-              {t("inviteMember")}
+              <Icon name="plus" className="size-5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">
+                {t("inviteMember")}
+              </span>
             </Button>
           ) : undefined
         }
@@ -310,6 +336,12 @@ export function MembersPage() {
                 </>
               ),
             }}
+            chips={memberChips.length > 0 ? memberChips : undefined}
+            onClearChips={
+              memberChips.length > 1
+                ? () => changeFilter(DEFAULT_MEMBER_FILTER)
+                : undefined
+            }
           />
         }
         resultMeta={<span>{countText}</span>}
@@ -366,7 +398,7 @@ export function MembersPage() {
               </TableHeader>
             }
             mobile={
-              <ul className="m-0 grid list-none divide-y divide-border p-0">
+              <RowList variant="flush">
                 {items.map((member) => (
                   <MemberCard
                     key={member.subject}
@@ -374,7 +406,7 @@ export function MembersPage() {
                     onActions={(chosen) => setActionMember(chosen)}
                   />
                 ))}
-              </ul>
+              </RowList>
             }
           >
             {items.map((member) => (

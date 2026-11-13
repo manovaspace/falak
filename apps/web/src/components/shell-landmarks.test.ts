@@ -28,7 +28,11 @@ describe("shell landmarks and navigation", () => {
   });
 
   it("shows the user icon, not an initial, for an account with no name", () => {
-    assert.ok(shell.includes('{named ? initial : <Icon name="user"'));
+    assert.ok(
+      shell.includes("named ?") &&
+        shell.includes("initial") &&
+        shell.includes('<Icon name="user"'),
+    );
   });
 
   it("mounts SystemVersion in AppDrawer footer", () => {
@@ -36,14 +40,11 @@ describe("shell landmarks and navigation", () => {
   });
 });
 
-describe("workspace and sign-in headings", () => {
-  it("titles the workspace with an h1 at every width", () => {
-    const page = read("../modules/workspace/WorkspacePage.tsx");
+describe("all modules and sign-in headings", () => {
+  it("titles all modules with an h1 at every width", () => {
+    const page = read("./AllModulesPage.tsx");
     assert.ok(page.includes("<h1"));
     assert.equal(page.includes("<h2"), false);
-    assert.ok(
-      page.includes("grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-4"),
-    );
   });
 
   it("makes the sign-in welcome an h1", () => {

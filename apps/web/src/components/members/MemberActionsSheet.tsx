@@ -1,6 +1,7 @@
 "use client";
 
 import type { Member } from "@falak/core/api/generated";
+import { Row, RowList } from "@manovaspace/ui";
 import { useI18n } from "../../lib/i18n";
 import {
   type MemberRowActions,
@@ -40,7 +41,7 @@ export function MemberActionsSheet({
       subtitle={member.subject}
       onClose={onClose}
     >
-      <div className="sheet-list">
+      <div className="sheet-list space-y-3">
         {actions.tierOptions.length > 0 && (
           <section aria-labelledby="member-tier-options" className="grid gap-2">
             <h3
@@ -49,43 +50,75 @@ export function MemberActionsSheet({
             >
               {t("memberActionChangeTier")}
             </h3>
-            {actions.tierOptions.map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                className="sheet-option touch-target justify-between font-semibold"
-                onClick={() => onAction({ kind: "tier", tier })}
-              >
-                {t(memberTierLabelKey(tier))}
-              </button>
-            ))}
+            <RowList variant="inset">
+              {actions.tierOptions.map((tier) => (
+                <Row
+                  key={tier}
+                  role="button"
+                  tabIndex={0}
+                  className="touch-target font-semibold cursor-pointer"
+                  onClick={() => onAction({ kind: "tier", tier })}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onAction({ kind: "tier", tier });
+                    }
+                  }}
+                >
+                  <span className="text-sm">{t(memberTierLabelKey(tier))}</span>
+                </Row>
+              ))}
+            </RowList>
           </section>
         )}
-        {actions.suspend && (
-          <button
-            type="button"
-            className="sheet-option touch-target font-semibold"
-            onClick={() => onAction({ kind: "suspend" })}
+        <RowList variant="inset">
+          {actions.suspend && (
+            <Row
+              role="button"
+              tabIndex={0}
+              className="touch-target font-semibold cursor-pointer"
+              onClick={() => onAction({ kind: "suspend" })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onAction({ kind: "suspend" });
+                }
+              }}
+            >
+              <span className="text-sm">{t("memberActionSuspend")}</span>
+            </Row>
+          )}
+          {actions.remove && (
+            <Row
+              role="button"
+              tabIndex={0}
+              className="touch-target font-semibold text-destructive cursor-pointer"
+              onClick={() => onAction({ kind: "remove" })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onAction({ kind: "remove" });
+                }
+              }}
+            >
+              <span className="text-sm">{t("memberActionRemove")}</span>
+            </Row>
+          )}
+          <Row
+            role="button"
+            tabIndex={0}
+            className="touch-target font-semibold cursor-pointer"
+            onClick={() => onAction({ kind: "roles" })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onAction({ kind: "roles" });
+              }
+            }}
           >
-            {t("memberActionSuspend")}
-          </button>
-        )}
-        {actions.remove && (
-          <button
-            type="button"
-            className="sheet-option touch-target font-semibold text-destructive"
-            onClick={() => onAction({ kind: "remove" })}
-          >
-            {t("memberActionRemove")}
-          </button>
-        )}
-        <button
-          type="button"
-          className="sheet-option touch-target font-semibold"
-          onClick={() => onAction({ kind: "roles" })}
-        >
-          {t("memberActionRoles")}
-        </button>
+            <span className="text-sm">{t("memberActionRoles")}</span>
+          </Row>
+        </RowList>
       </div>
     </ResponsiveSheet>
   );

@@ -3,6 +3,8 @@
 import type { IamAuditEntry } from "@falak/core/api/generated";
 import {
   EntityBrowser,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -23,7 +25,7 @@ import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup } from "../ListToolbar";
+import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { EmptyPanel, ToneBadge } from "../ui";
 
@@ -155,6 +157,16 @@ export function AuditPage() {
     </TableHeader>
   );
 
+  const auditChips: ListToolbarChip[] = [];
+  if (action) {
+    const actOption = actionOptions.find((o) => o.value === action);
+    auditChips.push({
+      id: "action",
+      label: `${t("iamAuditAction")}: ${actOption ? actOption.label : action}`,
+      onRemove: () => setAction(""),
+    });
+  }
+
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
@@ -170,10 +182,9 @@ export function AuditPage() {
               placeholder: t("iamAuditSubjectPlaceholder"),
             }}
             filter={{
-              activeCount: (action ? 1 : 0) + (query.trim() ? 1 : 0),
+              activeCount: action ? 1 : 0,
               onReset: () => {
                 setAction("");
-                setQuery("");
               },
               resultCount: status === "ready" ? total : undefined,
               children: (
@@ -185,6 +196,10 @@ export function AuditPage() {
                 />
               ),
             }}
+            chips={auditChips.length > 0 ? auditChips : undefined}
+            onClearChips={
+              auditChips.length > 1 ? () => setAction("") : undefined
+            }
           />
         }
       >
@@ -226,32 +241,36 @@ export function AuditPage() {
               }}
               header={tableHeader}
               mobile={
-                <ul className="m-0 grid list-none divide-y divide-border p-0">
+                <RowList variant="flush">
                   {rows.map((entry) => (
-                    <li key={entry.id} className="grid gap-2 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <AuditSummary entry={entry} />
+                    <Row
+                      key={entry.id}
+                      trailing={
                         <span className="text-xs tabular-nums text-muted-foreground">
                           {formatMoment(entry.created_at, locale)}
                         </span>
+                      }
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <AuditSummary entry={entry} />
+                        <div className="grid gap-0.5">
+                          <span
+                            dir="ltr"
+                            className="truncate text-xs text-foreground"
+                          >
+                            {entry.actor_subject}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="truncate text-[11px] text-muted-foreground"
+                          >
+                            {entry.target_type}: {entry.target_id}
+                          </span>
+                        </div>
                       </div>
-                      <div className="grid gap-1">
-                        <span
-                          dir="ltr"
-                          className="truncate text-xs text-foreground"
-                        >
-                          {entry.actor_subject}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="truncate text-[11px] text-muted-foreground"
-                        >
-                          {entry.target_type}: {entry.target_id}
-                        </span>
-                      </div>
-                    </li>
+                    </Row>
                   ))}
-                </ul>
+                </RowList>
               }
             >
               {rows.map((entry) => (

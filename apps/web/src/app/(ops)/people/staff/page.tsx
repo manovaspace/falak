@@ -16,6 +16,8 @@ import {
   EntitySearchField,
   Input,
   Label,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -160,26 +162,31 @@ export default function PeoplePage() {
         colSpan={4}
         state={listState}
         mobile={
-          <ul className="divide-y divide-border">
+          <RowList variant="flush">
             {employees.map((employee) => {
               const evaluation = evaluationFor(employee.id);
               const pay = state
                 ? calculatePay(employee, state.categories, evaluation)
                 : null;
               return (
-                <li key={employee.id} className="p-4">
+                <Row
+                  key={employee.id}
+                  asChild
+                  chevron
+                  className="cursor-pointer"
+                >
                   <Link
                     href={`/people/staff/${employee.id}`}
-                    className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">
+                    <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">
                           {locale === "fa"
                             ? employee.nameFa || employee.name
                             : employee.name}
                         </p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground truncate">
                           {locale === "fa"
                             ? employee.positionFa || employee.position
                             : employee.position}{" "}
@@ -194,15 +201,15 @@ export default function PeoplePage() {
                         <DataValue
                           value={pay.netPay}
                           locale={localeTag(locale)}
-                          className="font-semibold"
+                          className="font-semibold shrink-0"
                         />
                       ) : null}
                     </div>
                   </Link>
-                </li>
+                </Row>
               );
             })}
-          </ul>
+          </RowList>
         }
         header={
           <TableHeader>
