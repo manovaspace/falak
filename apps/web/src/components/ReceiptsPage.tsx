@@ -114,7 +114,7 @@ export default function ReceiptsPage({
       {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
       <div className="page !pt-1 !pb-4">
         <EntityBrowser
-          className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:justify-end [&>div:first-child]:items-center [&>div:first-child]:mb-1 [&>div:first-child>div:first-child]:sr-only"
+          className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
           title={t("receiptsTitle")}
           description={receiptCount}
           resultMeta={
@@ -125,7 +125,7 @@ export default function ReceiptsPage({
           primaryAction={
             <Button
               type="button"
-              className="min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+              className="min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
               onClick={onOpenReceiptWizard}
               aria-label={t("addReceipt")}
             >
