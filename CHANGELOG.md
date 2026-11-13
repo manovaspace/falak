@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.18.0](https://github.com/manovaspace/falak/compare/v0.17.0...v0.18.0) (2026-11-13)
+
+
+### Features
+
+* **web:** all-modules home and navigation cleanup ([2d111a2](https://github.com/manovaspace/falak/commit/2d111a25fd2d390754e172d0a4e6ee5d43b13d39))
+* **web:** full-width filter-search-sort toolbar and single create action ([f2de6c4](https://github.com/manovaspace/falak/commit/f2de6c4cab9ef7e1f7f0e3f5f4ff6e69f0843046))
+* **web:** integrate EditFieldSheet for profile display name ([29a864e](https://github.com/manovaspace/falak/commit/29a864ea1026eda9ede6c058ca036ccb659ac185))
+* **web:** migrate activity and reports lists to RowList and Row ([3941300](https://github.com/manovaspace/falak/commit/394130076bbe3acb447014f1e62a3156336a9270))
+* **web:** migrate catalog and people lists to RowList and Row ([856413b](https://github.com/manovaspace/falak/commit/856413bbf3cd08c9121de214fcfa16485d1a467b))
+* **web:** migrate inventory lists and detail rows to RowList and Row ([1d42a83](https://github.com/manovaspace/falak/commit/1d42a83316f4ebdd033533c2bf3a0d23f6d471ed))
+* **web:** migrate members and settings lists to RowList and Row ([7ce7c9f](https://github.com/manovaspace/falak/commit/7ce7c9f37133cc3e9d7efb75470487177abf80ad))
+* **web:** migrate pickers and sheets to RowList and Row ([7d14140](https://github.com/manovaspace/falak/commit/7d14140d77d38fd4b5705dfb15c06b24f702f0ba))
+* **web:** migrate receipts to RowList and Row ([a3174c4](https://github.com/manovaspace/falak/commit/a3174c49fd355bf1de29e8adb2fdc366b7784222))
+* **web:** migrate skeletons to RowList and Row ([9ae62ff](https://github.com/manovaspace/falak/commit/9ae62ff7b260413573217bb6fc2107bb368d2373))
+* **web:** redesign receipts list and detail presentation ([fd41fe0](https://github.com/manovaspace/falak/commit/fd41fe057e2f78538880455a5d8d99b05d2b4c23))
+* **web:** redesign receipts list and detail presentation ([b63db1d](https://github.com/manovaspace/falak/commit/b63db1dab3f4369efe08dc0e6ceb2293d7951f06))
+* **web:** row lists, all-modules navigation, and profile edit sheet ([995ff65](https://github.com/manovaspace/falak/commit/995ff65a6487b694180245e4ac30990b3a785d86))
+
+
+### Bug Fixes
+
+* **falak:** audit remediation for health checks, dead code, and state machines ([21c3247](https://github.com/manovaspace/falak/commit/21c3247bb922ebd95d1a0bf6256b0aa0b1c78626))
+* **falak:** audit remediation for health checks, dead code, and state machines ([497e67d](https://github.com/manovaspace/falak/commit/497e67d7a028eb8575a13e8a79ab9a7bf3260c2c))
+* **web:** preserve touch-target classes on profile and receipts actions ([c9692e7](https://github.com/manovaspace/falak/commit/c9692e7de15d48952522b32cf02f3b1b63b0e2fa))
+* **web:** receipts mobile rows, table alignment and detail sheet ([#242](https://github.com/manovaspace/falak/issues/242)) ([27670e5](https://github.com/manovaspace/falak/commit/27670e58d6d9c1d57d7e7a9933d12339467f1cff))
+
 ## [0.17.0](https://github.com/manovaspace/falak/compare/v0.16.0...v0.17.0) (2026-11-12)
 
 
