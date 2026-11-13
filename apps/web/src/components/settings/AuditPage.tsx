@@ -3,6 +3,8 @@
 import type { IamAuditEntry } from "@falak/core/api/generated";
 import {
   EntityBrowser,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -239,32 +241,36 @@ export function AuditPage() {
               }}
               header={tableHeader}
               mobile={
-                <ul className="m-0 grid list-none divide-y divide-border p-0">
+                <RowList variant="flush">
                   {rows.map((entry) => (
-                    <li key={entry.id} className="grid gap-2 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <AuditSummary entry={entry} />
+                    <Row
+                      key={entry.id}
+                      trailing={
                         <span className="text-xs tabular-nums text-muted-foreground">
                           {formatMoment(entry.created_at, locale)}
                         </span>
+                      }
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <AuditSummary entry={entry} />
+                        <div className="grid gap-0.5">
+                          <span
+                            dir="ltr"
+                            className="truncate text-xs text-foreground"
+                          >
+                            {entry.actor_subject}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="truncate text-[11px] text-muted-foreground"
+                          >
+                            {entry.target_type}: {entry.target_id}
+                          </span>
+                        </div>
                       </div>
-                      <div className="grid gap-1">
-                        <span
-                          dir="ltr"
-                          className="truncate text-xs text-foreground"
-                        >
-                          {entry.actor_subject}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="truncate text-[11px] text-muted-foreground"
-                        >
-                          {entry.target_type}: {entry.target_id}
-                        </span>
-                      </div>
-                    </li>
+                    </Row>
                   ))}
-                </ul>
+                </RowList>
               }
             >
               {rows.map((entry) => (

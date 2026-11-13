@@ -7,6 +7,7 @@ import {
   EntityBrowser,
   FieldMessage,
   Pagination,
+  RowList,
   TableHead,
   TableHeader,
   TableRow,
@@ -397,7 +398,7 @@ export function MembersPage() {
               </TableHeader>
             }
             mobile={
-              <ul className="m-0 grid list-none divide-y divide-border p-0">
+              <RowList variant="flush">
                 {items.map((member) => (
                   <MemberCard
                     key={member.subject}
@@ -405,7 +406,7 @@ export function MembersPage() {
                     onActions={(chosen) => setActionMember(chosen)}
                   />
                 ))}
-              </ul>
+              </RowList>
             }
           >
             {items.map((member) => (

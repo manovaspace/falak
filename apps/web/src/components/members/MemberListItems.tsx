@@ -1,7 +1,7 @@
 "use client";
 
 import type { Member } from "@falak/core/api/generated";
-import { Button, TableCell, TableRow } from "@manovaspace/ui";
+import { Button, Row, TableCell, TableRow } from "@manovaspace/ui";
 import {
   displayName,
   hasDisplayName,
@@ -99,16 +99,8 @@ export function MemberCard({
 }) {
   const { locale, localizeDigits, t } = useI18n();
   return (
-    <li className="grid gap-3 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <MemberName member={member} />
-        <MemberTierBadge tier={member.tier} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <MemberRoles member={member} />
-        <MemberStatusBadge status={member.status} />
-      </div>
-      <div className="flex justify-end">
+    <Row
+      trailing={
         <Button
           type="button"
           variant="secondary"
@@ -121,8 +113,19 @@ export function MemberCard({
         >
           {t("memberActions")}
         </Button>
+      }
+    >
+      <div className="min-w-0 space-y-1">
+        <div className="flex items-center gap-2">
+          <MemberName member={member} />
+          <MemberTierBadge tier={member.tier} />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <MemberRoles member={member} />
+          <MemberStatusBadge status={member.status} />
+        </div>
       </div>
-    </li>
+    </Row>
   );
 }
 
