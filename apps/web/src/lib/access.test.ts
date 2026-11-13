@@ -26,6 +26,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "receipts.write",
     "receipts.export",
     "receipts.payments.record",
+    "receipts.categories.manage",
     "users.staff.manage",
     "users.admins.manage",
     "system.manage",
@@ -48,6 +49,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "receipts.write",
     "receipts.export",
     "receipts.payments.record",
+    "receipts.categories.manage",
     "users.staff.manage",
     "reports.read",
     "people.manage",
@@ -99,6 +101,7 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   // Receipts need receipts.read on the route as well as in navigation; the
   // access page is the shell's, not the receipts page's own copy.
   { path: "/finance/receipts", allowed: [true, true, false, false] },
+  { path: "/finance/categories", allowed: [true, true, false, false] },
   { path: "/people", allowed: [true, true, false, false] },
   { path: "/people/staff", allowed: [true, true, false, false] },
   { path: "/people/payroll", allowed: [true, true, false, false] },
@@ -231,7 +234,7 @@ describe("access manifest navigation", () => {
           "inventory",
           ["overview", "items", "locations", "history", "catalog", "reports"],
         ],
-        ["finance", ["overview", "receipts"]],
+        ["finance", ["overview", "receipts", "categories"]],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],
       organization: ["members", "roles", "audit", "brand", "plan"],

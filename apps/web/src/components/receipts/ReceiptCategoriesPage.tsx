@@ -1,0 +1,137 @@
+"use client";
+
+import type { ReceiptCategory } from "@falak/core/api/generated";
+import { updateReceiptCategory } from "@falak/core/api/generated";
+import {
+  Badge,
+  Button,
+  RowList,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  RECEIPT_CATEGORIES_QUERY_KEY,
+  useReceiptCategories,
+} from "../../lib/data/receipt-categories";
+import { useI18n } from "../../lib/i18n";
+import Icon from "../Icon";
+import { ReceiptCategoryDialog } from "./ReceiptCategoryDialog";
+
+type AdminCategory = ReceiptCategory & { is_active?: boolean };
+
+export default function ReceiptCategoriesPage() {
+  const { t, locale } = useI18n();
+  const qc = useQueryClient();
+  const { data: rawCategories = [], isLoading } = useReceiptCategories();
+  const categories = rawCategories as AdminCategory[];
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<ReceiptCategory | undefined>();
+
+  async function toggleActive(cat: AdminCategory) {
+    const isActive = cat.is_active ?? true;
+    await updateReceiptCategory({
+      path: { id: cat.id },
+      body: { is_active: !isActive },
+      throwOnError: true,
+    });
+    await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("receiptCategories")}
+        </h2>
+        <Button
+          size="sm"
+          onClick={() => {
+            setEditing(undefined);
+            setDialogOpen(true);
+          }}
+        >
+          <Icon name="plus" className="size-4" />
+          {t("addReceiptCategory")}
+        </Button>
+      </div>
+
+      <RowList>
+        <TableHeader>
+          <TableHead>{t("name")}</TableHead>
+          <TableHead>{t("status")}</TableHead>
+          <TableHead />
+        </TableHeader>
+        {isLoading ? null : categories.length === 0 ? (
+          <TableRow>
+            <TableCell
+              colSpan={3}
+              className="py-8 text-center text-muted-foreground"
+            >
+              {t("receiptCategoriesEmpty")}
+            </TableCell>
+          </TableRow>
+        ) : (
+          categories.map((cat) => {
+            const isActive = cat.is_active ?? true;
+            return (
+              <TableRow key={cat.id}>
+                <TableCell className="font-medium">
+                  {locale === "fa" ? cat.name_fa : cat.name_en}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={isActive ? "default" : "secondary"}
+                    className={
+                      isActive
+                        ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
+                        : "text-[11px]"
+                    }
+                  >
+                    {isActive ? t("active") : t("inactive")}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(cat);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Icon name="edit" className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => toggleActive(cat)}
+                    >
+                      <Icon
+                        name={isActive ? "eye-off" : "eye"}
+                        className="size-4"
+                      />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })
+        )}
+      </RowList>
+
+      <ReceiptCategoryDialog
+        category={editing}
+        open={dialogOpen}
+        onClose={() => {
+          setDialogOpen(false);
+          setEditing(undefined);
+        }}
+      />
+    </div>
+  );
+}
