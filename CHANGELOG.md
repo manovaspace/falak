@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/manovaspace/falak/compare/v0.18.0...v0.19.0) (2026-11-13)
+
+
+### Features
+
+* **web:** add Storybook for Falak components ([33b0e5e](https://github.com/manovaspace/falak/commit/33b0e5e40abf1966611332c752adee43b2de78c6))
+* **web:** add Storybook for Falak components ([2e05c41](https://github.com/manovaspace/falak/commit/2e05c41539337dd0d2ef2357949e566b496c149f))
+
 ## [0.18.0](https://github.com/manovaspace/falak/compare/v0.17.0...v0.18.0) (2026-11-13)
 
 
