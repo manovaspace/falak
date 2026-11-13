@@ -69,11 +69,11 @@ export function ReceiptRow({
       aria-expanded={selected}
       chevron
       selected={selected}
-      className="cursor-pointer max-lg:[&_[data-slot=row-leading]]:hidden"
+      className="cursor-pointer"
       onClick={() => onOpen(receipt)}
       onKeyDown={onKeyDown}
       leading={
-        <div className="size-10 rounded-lg bg-muted/60 border border-border flex items-center justify-center shrink-0 text-muted-foreground">
+        <div className="size-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary">
           <Icon name="receipt" className="size-5" />
         </div>
       }
@@ -129,69 +129,46 @@ export function ReceiptRow({
         <div className="text-xs text-foreground truncate">{uploader}</div>
       </div>
 
-      {/* Mobile layout: stacked card; the title gets the full card width */}
+      {/* Mobile layout: title and meta on the start side, amount on the end side */}
       <div className="flex lg:hidden min-w-0 flex-1 items-center gap-3 text-start">
-        <div className="min-w-0 flex-1 space-y-2">
-          <p className="m-0 min-w-0 truncate text-sm font-semibold text-foreground">
-            {receipt.title || category?.name[locale] || t("receiptAction")}
+        <div className="min-w-0 flex-1">
+          <p className="m-0 truncate text-sm font-semibold text-foreground">
+            {target}
           </p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
+          <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+            <span className="truncate">
               {category ? category.name[locale] : t("receiptCategory")}
-            </Badge>
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[10px] py-0 px-1.5 font-semibold",
-                badge.className,
-              )}
-            >
-              {badge.label}
-            </Badge>
-          </div>
-          <div className="flex items-center gap-1 text-[10px] text-muted-foreground tabular-nums">
-            <CalendarIcon className="size-3 text-muted-foreground shrink-0" />
-            <span>{formatReceiptDate(receipt.purchaseAt, locale)}</span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="text-xs font-bold tabular-nums text-primary">
-                <PriceValue amount={receipt.amount} locale={locale} />{" "}
-                <span className="text-[10px] font-normal text-muted-foreground">
-                  {t("toman")}
-                </span>
-              </div>
-            </div>
-            <div className="w-full">
-              <ReceiptPaymentProgress
-                paid={receipt.paid}
-                total={receipt.amount}
-                locale={locale}
-                variant="compact"
-                hint={false}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-2 text-[10px] whitespace-nowrap">
-              <span
-                className={cn(
-                  "font-semibold tabular-nums",
-                  progressComplete ? "text-success-ink" : "text-foreground",
-                )}
-              >
-                {percentLabel}
-              </span>
-              {remainingAmount > 0 ? (
-                <span className="tabular-nums">
-                  <PriceValue amount={remainingAmount} locale={locale} />
-                  {` ${t("toman")} ${locale === "fa" ? "مانده" : "left"}`}
-                </span>
-              ) : (
-                <span className="font-semibold text-success-ink">
-                  {t("paidCompleteHint")}
-                </span>
-              )}
-            </div>
-          </div>
+            </span>
+            <span aria-hidden="true" className="shrink-0">
+              ·
+            </span>
+            <span className="shrink-0">
+              {formatReceiptDate(receipt.purchaseAt, locale)}
+            </span>
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end text-end">
+          <p className="m-0 text-sm font-bold tabular-nums text-foreground">
+            <PriceValue amount={receipt.amount} locale={locale} />{" "}
+            <span className="text-[11px] font-normal text-muted-foreground">
+              {t("toman")}
+            </span>
+          </p>
+          <p
+            className={cn(
+              "m-0 mt-0.5 text-[11px] tabular-nums",
+              progressComplete ? "text-success-ink" : "text-muted-foreground",
+            )}
+          >
+            {percentLabel}
+            {remainingAmount > 0 ? (
+              <>
+                {" · "}
+                <PriceValue amount={remainingAmount} locale={locale} />
+                {` ${t("toman")} ${locale === "fa" ? "مانده" : "left"}`}
+              </>
+            ) : null}
+          </p>
         </div>
         {canRecord && receipt.remaining > 0 && (
           <IconButton
