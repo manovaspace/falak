@@ -86,6 +86,7 @@ export function ReceiptDirectory({
 
       <ListResults
         mode="pages"
+        compactPager
         storageKey="receipts"
         pageSize={query.size}
         query={query}
@@ -97,7 +98,7 @@ export function ReceiptDirectory({
         onLoadMore={() => undefined}
         hasMore={false}
         renderItems={(items) => (
-          <RowList variant="flush">
+          <RowList variant="flush" className="[--page-gutter:0px]">
             {items.map((receipt) => (
               <ReceiptRow
                 key={receipt.id}

@@ -7,7 +7,7 @@ export function ReceiptListHeader() {
   const { locale, t } = useI18n();
 
   return (
-    <div className="hidden md:grid grid-cols-[2.5rem_minmax(0,1fr)_10rem_9rem_7rem_7rem_2.5rem] items-center gap-3 px-4 pb-2 text-xs font-semibold text-muted-foreground">
+    <div className="hidden lg:grid grid-cols-[2.5rem_minmax(0,1fr)_10rem_12rem_7rem_7rem_0.25rem] items-center gap-3 px-4 pb-2 text-xs font-semibold text-muted-foreground">
       <span aria-hidden="true" />
       <span>{t("receiptTitle")}</span>
       <span>{t("receiptCategory")}</span>

@@ -72,7 +72,7 @@ export function ReceiptDetailDialog({
           event.preventDefault();
           onClosed();
         }}
-        className="max-md:fixed max-md:inset-0 max-md:max-h-dvh max-md:h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:p-0 md:max-w-lg md:w-full md:max-h-[90vh] md:rounded-2xl md:p-0 bg-card text-foreground shadow-xl border border-border flex flex-col overflow-hidden"
+        className="max-md:fixed max-md:inset-0 max-md:start-0 max-md:end-0 max-md:top-0 max-md:translate-x-0 max-md:rtl:translate-x-0 max-md:translate-y-0 max-md:max-h-dvh max-md:h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:p-0 md:max-w-lg md:w-full md:max-h-[90vh] md:rounded-2xl md:p-0 bg-card text-foreground shadow-xl border border-border flex flex-col overflow-hidden"
       >
         {receipt && status && (
           <>

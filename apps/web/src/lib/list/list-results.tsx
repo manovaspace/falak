@@ -66,6 +66,8 @@ interface ListResultsBaseProps<T, TSort extends string> {
   error?: ListError;
   /** Optional full replacement for the shared error state. */
   errorState?: ReactNode;
+  /** Mobile-friendly pager: count and page sizes on one row, nav centred on its own row. Pages mode only. */
+  compactPager?: boolean;
 }
 
 /**
@@ -158,6 +160,7 @@ export function ListResults<T, TSort extends string>({
   labels,
   error,
   errorState,
+  compactPager = false,
 }: ListResultsProps<T, TSort>) {
   const i18n = useOptionalI18n();
   const isPersian = i18n?.locale === "fa";
@@ -238,10 +241,18 @@ export function ListResults<T, TSort extends string>({
       </p>
 
       {total > 0 ? (
-        <footer className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <footer
+          className={`flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between${compactPager ? " px-3 pb-3" : ""}`}
+        >
           {mode === "pages" ? (
             <>
-              <div className="flex flex-wrap items-center gap-3">
+              <div
+                className={
+                  compactPager
+                    ? "flex items-center justify-between gap-2"
+                    : "flex flex-wrap items-center gap-3"
+                }
+              >
                 <p className="text-sm text-muted-foreground">
                   {labels.showing(slice.from, slice.to, total)}
                 </p>
@@ -268,7 +279,11 @@ export function ListResults<T, TSort extends string>({
 
               <nav
                 aria-label={isPersian ? "صفحه‌بندی" : "Pagination"}
-                className="flex items-center justify-between gap-2 sm:justify-end"
+                className={
+                  compactPager
+                    ? "flex items-center justify-center gap-2"
+                    : "flex items-center justify-between gap-2 sm:justify-end"
+                }
               >
                 <Button
                   type="button"
