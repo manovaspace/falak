@@ -1,6 +1,13 @@
 "use client";
 
-import { TableCell, TableHead, TableHeader, TableRow } from "@manovaspace/ui";
+import {
+  Row,
+  RowList,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@manovaspace/ui";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -115,55 +122,61 @@ export function ItemList({
             </TableHeader>
           }
           mobile={
-            <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none">
+            <RowList variant="flush">
               {rows.map((item) => {
                 const category = stock.categories.find(
                   (c) => c.id === item.categoryId,
                 );
                 return (
-                  <button
-                    type="button"
+                  <Row
                     key={item.id}
                     data-row-id={item.id}
-                    className="w-full min-h-[64px] px-3 py-2 flex items-center justify-between text-start transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                    role="button"
+                    tabIndex={0}
+                    className="cursor-pointer"
                     onClick={() => onOpenItem(item.id)}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ItemAvatar item={item} size={48} />
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-sm text-foreground truncate">
-                          {localized(item, locale)}
-                        </span>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
-                          {category && (
-                            <span className="truncate">
-                              {localized(category, locale)}
-                            </span>
-                          )}
-                          {category && stockVisible && <span>·</span>}
-                          {stockVisible && (
-                            <StockStatusBadge
-                              status={stockStatus(stock, item)}
-                              variant="dot"
-                            />
-                          )}
+                    onKeyDown={(event) => {
+                      if (!rowKeyActivates(event)) return;
+                      event.preventDefault();
+                      onOpenItem(item.id);
+                    }}
+                    leading={<ItemAvatar item={item} size={48} />}
+                    trailing={
+                      stockVisible ? (
+                        <div className="flex flex-col items-end shrink-0 ms-3 text-end">
+                          <span className="text-base font-bold tabular-nums text-foreground">
+                            {formatNumber(itemBalance(stock, item.id), locale)}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {t(item.unit)}
+                          </span>
                         </div>
+                      ) : undefined
+                    }
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-semibold text-sm text-foreground truncate">
+                        {localized(item, locale)}
+                      </span>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                        {category && (
+                          <span className="truncate">
+                            {localized(category, locale)}
+                          </span>
+                        )}
+                        {category && stockVisible && <span>·</span>}
+                        {stockVisible && (
+                          <StockStatusBadge
+                            status={stockStatus(stock, item)}
+                            variant="dot"
+                          />
+                        )}
                       </div>
                     </div>
-                    {stockVisible && (
-                      <div className="flex flex-col items-end shrink-0 ms-3 text-end">
-                        <span className="text-base font-bold tabular-nums text-foreground">
-                          {formatNumber(itemBalance(stock, item.id), locale)}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {t(item.unit)}
-                        </span>
-                      </div>
-                    )}
-                  </button>
+                  </Row>
                 );
               })}
-            </div>
+            </RowList>
           }
         >
           {rows.map((item) => {

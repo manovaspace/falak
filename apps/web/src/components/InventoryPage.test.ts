@@ -213,12 +213,12 @@ describe("InventoryPage server list", () => {
       "Recent movements must navigate through transactionHref",
     );
     assert.ok(
-      movementRow.includes('className="activity-row__arrow"'),
-      "The linked row keeps the shared chevron affordance",
+      movementRow.includes("Row") &&
+        movementRow.includes("chevron={Boolean(href)}"),
+      "The linked row keeps the shared chevron affordance via Row",
     );
     assert.ok(
-      movementRow.includes("if (!href)") &&
-        movementRow.includes('<article className="activity-row">'),
+      movementRow.includes("asChild={Boolean(href)}"),
       "A row without an id must stay static instead of linking to /activity/",
     );
   });
@@ -286,24 +286,22 @@ describe("InventoryPage server list", () => {
     const locationList = readInventory("inventory/LocationList.tsx");
 
     assert.ok(
-      itemList.includes(
-        'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
-      ) &&
-        locationList.includes(
-          'className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border max-md:border-0 max-md:rounded-none"',
-        ),
-      "Mobile list must render single flat container with divide-y hairline dividers",
+      itemList.includes("RowList") &&
+        itemList.includes('variant="flush"') &&
+        locationList.includes("RowList") &&
+        locationList.includes('variant="flush"'),
+      "Mobile list must render RowList with flush variant",
     );
 
     assert.ok(
       itemList.includes("<ItemAvatar item={item} size={48} />") &&
-        itemList.includes("min-h-[64px]"),
-      "Item phone row must use 48px avatar and ~64px min-height",
+        itemList.includes("<Row"),
+      "Item phone row must use 48px avatar and Row surface",
     );
     assert.ok(
       locationList.includes("size-12 rounded-xl") &&
-        locationList.includes("min-h-[64px]"),
-      "Location phone row must use 48px icon tile and ~64px min-height",
+        locationList.includes("<Row"),
+      "Location phone row must use 48px icon tile and Row surface",
     );
 
     assert.ok(
