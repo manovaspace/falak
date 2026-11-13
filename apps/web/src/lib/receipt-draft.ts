@@ -20,7 +20,12 @@ export type ReceiptWizardDraft = {
   categoryId: string;
   title: string;
   purchaseDate: string;
-  paymentChoice: "paid" | "later";
+  /** Paid Toman digits; ignored while `paidAll` is set (the total is paid then). */
+  paidAmount: string;
+  /** "Paid in full" box: the paid amount follows the total. */
+  paidAll: boolean;
+  payerAccountId: string;
+  receiverId: string;
   dueOn: string;
   notes: string;
   /** Data URL of the attached photo; present only when it fits the budget. */
@@ -65,7 +70,10 @@ function parseDraft(value: unknown): ReceiptWizardDraft | null {
     categoryId: text(value.categoryId, ""),
     title: text(value.title, ""),
     purchaseDate: text(value.purchaseDate, ""),
-    paymentChoice: value.paymentChoice === "later" ? "later" : "paid",
+    paidAmount: text(value.paidAmount, ""),
+    paidAll: value.paidAll === true,
+    payerAccountId: text(value.payerAccountId, ""),
+    receiverId: text(value.receiverId, ""),
     dueOn: text(value.dueOn, ""),
     notes: text(value.notes, ""),
     ...(imageData
@@ -126,6 +134,9 @@ export function isEmptyReceiptDraft(draft: ReceiptWizardDraft): boolean {
     !draft.amount.trim() &&
     !draft.title.trim() &&
     !draft.notes.trim() &&
+    !draft.paidAmount.trim() &&
+    !draft.payerAccountId &&
+    !draft.receiverId &&
     !draft.dueOn &&
     !draft.imageData
   );

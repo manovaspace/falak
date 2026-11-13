@@ -1,0 +1,189 @@
+package receipts
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+)
+
+// Field limits for bank accounts. They match the varchar lengths in 00043.
+const (
+	maxBankHolderName    = 120
+	maxBankName          = 80
+	maxBankHolderSubject = 128
+	maxBankAccountRef    = 64
+	maxReferenceSearch   = 200
+)
+
+// bankAccountCreate is the POST body. Missing required fields arrive as "".
+type bankAccountCreate struct {
+	HolderName    string  `json:"holder_name"`
+	HolderSubject *string `json:"holder_subject"`
+	BankName      string  `json:"bank_name"`
+	AccountRef    *string `json:"account_ref"`
+}
+
+// bankAccountPatchRequest is the PATCH body. A nil field is left unchanged; an
+// empty optional string clears the stored value.
+type bankAccountPatchRequest struct {
+	HolderName    *string `json:"holder_name"`
+	HolderSubject *string `json:"holder_subject"`
+	BankName      *string `json:"bank_name"`
+	AccountRef    *string `json:"account_ref"`
+	IsActive      *bool   `json:"is_active"`
+}
+
+func (h Handler) listBankAccounts(c fiber.Ctx) error {
+	filter, err := referenceListFilter(c)
+	if err != nil {
+		return err
+	}
+	list, err := h.Store.BankAccounts(c.Context(), filter)
+	if err != nil {
+		return fiber.NewError(500, "unable to list bank accounts")
+	}
+	return c.JSON(list)
+}
+
+func (h Handler) createBankAccount(c fiber.Ctx) error {
+	var request bankAccountCreate
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(400, "invalid bank account body")
+	}
+	holderName, err := requiredText(request.HolderName, "holder_name", maxBankHolderName)
+	if err != nil {
+		return err
+	}
+	bankName, err := requiredText(request.BankName, "bank_name", maxBankName)
+	if err != nil {
+		return err
+	}
+	holderSubject, err := optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject)
+	if err != nil {
+		return err
+	}
+	accountRef, err := optionalText(request.AccountRef, "account_ref", maxBankAccountRef)
+	if err != nil {
+		return err
+	}
+	account, err := h.Store.InsertBankAccount(c.Context(), BankAccountInput{
+		HolderName: holderName, HolderSubject: holderSubject, BankName: bankName, AccountRef: accountRef,
+	})
+	if err != nil {
+		return fiber.NewError(500, "unable to create bank account")
+	}
+	return c.Status(fiber.StatusCreated).JSON(account)
+}
+
+func (h Handler) updateBankAccount(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return fiber.NewError(400, "invalid bank account ID")
+	}
+	var request bankAccountPatchRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return fiber.NewError(400, "invalid bank account body")
+	}
+	patch, err := bankAccountPatch(request)
+	if err != nil {
+		return err
+	}
+	account, err := h.Store.UpdateBankAccount(c.Context(), id, patch)
+	switch {
+	case err == nil:
+		return c.JSON(account)
+	case errors.Is(err, ErrBankAccountNotFound):
+		return fiber.NewError(404, "bank account not found")
+	default:
+		return fiber.NewError(500, "unable to update bank account")
+	}
+}
+
+func bankAccountPatch(request bankAccountPatchRequest) (BankAccountPatch, error) {
+	var patch BankAccountPatch
+	var err error
+	if request.HolderName != nil {
+		if patch.HolderName, err = requiredPointer(request.HolderName, "holder_name", maxBankHolderName); err != nil {
+			return BankAccountPatch{}, err
+		}
+	}
+	if request.BankName != nil {
+		if patch.BankName, err = requiredPointer(request.BankName, "bank_name", maxBankName); err != nil {
+			return BankAccountPatch{}, err
+		}
+	}
+	if request.HolderSubject != nil {
+		if patch.HolderSubject, err = optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject); err != nil {
+			return BankAccountPatch{}, err
+		}
+	}
+	if request.AccountRef != nil {
+		if patch.AccountRef, err = optionalText(request.AccountRef, "account_ref", maxBankAccountRef); err != nil {
+			return BankAccountPatch{}, err
+		}
+	}
+	patch.IsActive = request.IsActive
+	if patch.HolderName == nil && patch.BankName == nil && patch.HolderSubject == nil && patch.AccountRef == nil && patch.IsActive == nil {
+		return BankAccountPatch{}, fiber.NewError(400, "no bank account fields to update")
+	}
+	return patch, nil
+}
+
+// referenceListFilter reads q and include_inactive for the reference lists.
+func referenceListFilter(c fiber.Ctx) (ReferenceListFilter, error) {
+	search := strings.TrimSpace(c.Query("q"))
+	if utf8.RuneCountInString(search) > maxReferenceSearch {
+		return ReferenceListFilter{}, fiber.NewError(400, fmt.Sprintf("q must be at most %d characters", maxReferenceSearch))
+	}
+	includeInactive := false
+	if raw := strings.TrimSpace(c.Query("include_inactive")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return ReferenceListFilter{}, fiber.NewError(400, "include_inactive must be true or false")
+		}
+		includeInactive = parsed
+	}
+	return ReferenceListFilter{IncludeInactive: includeInactive, Search: search}, nil
+}
+
+// requiredText trims value and rejects a blank or over-long result.
+func requiredText(value, field string, limit int) (string, error) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return "", fiber.NewError(400, field+" is required")
+	}
+	if utf8.RuneCountInString(trimmed) > limit {
+		return "", fiber.NewError(400, fmt.Sprintf("%s must be at most %d characters", field, limit))
+	}
+	return trimmed, nil
+}
+
+// requiredPointer is requiredText for a PATCH field that may be absent.
+func requiredPointer(value *string, field string, limit int) (*string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	trimmed, err := requiredText(*value, field, limit)
+	if err != nil {
+		return nil, err
+	}
+	return &trimmed, nil
+}
+
+// optionalText trims an optional field. nil stays nil; a blank value comes back
+// as "", which the store writes as NULL.
+func optionalText(value *string, field string, limit int) (*string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if utf8.RuneCountInString(trimmed) > limit {
+		return nil, fiber.NewError(400, fmt.Sprintf("%s must be at most %d characters", field, limit))
+	}
+	return &trimmed, nil
+}

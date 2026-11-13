@@ -14,7 +14,6 @@ import { queryViewState } from "../../lib/query-state";
 import type { Receipt } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
 import { MobileRowsSkeleton, TableRowsSkeleton } from "../loading/Skeletons";
-import { ReceiptListHeader } from "./ReceiptListHeader";
 import { ReceiptRow } from "./ReceiptRow";
 
 export function ReceiptDirectory({
@@ -81,8 +80,6 @@ export function ReceiptDirectory({
           </div>
         </div>
       ) : null}
-
-      {receipts.length > 0 ? <ReceiptListHeader /> : null}
 
       <ListResults
         mode="pages"

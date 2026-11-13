@@ -48,7 +48,7 @@ describe("TextField", () => {
 describe("search fields", () => {
   const callSites = [
     "components/CatalogEntryDialog.tsx",
-    "components/wizards/ReceiptWizard.tsx",
+    "components/wizards/EntityPickerPage.tsx",
     "components/wizards/WizardComponents.tsx",
     "components/SearchableSelect.tsx",
     "app/(ops)/inventory/history/items/page.tsx",

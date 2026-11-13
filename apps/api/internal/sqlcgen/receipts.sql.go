@@ -14,6 +14,201 @@ import (
 	"github.com/google/uuid"
 )
 
+const getBankAccount = `-- name: GetBankAccount :one
+SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+FROM receipts.bank_accounts WHERE org_id=$1 AND id=$2
+`
+
+type GetBankAccountParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetBankAccountRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) GetBankAccount(ctx context.Context, arg GetBankAccountParams) (GetBankAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, getBankAccount, arg.OrgID, arg.ID)
+	var i GetBankAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.HolderName,
+		&i.HolderSubject,
+		&i.BankName,
+		&i.AccountRef,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getBankAccountForUpdate = `-- name: GetBankAccountForUpdate :one
+SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+FROM receipts.bank_accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
+`
+
+type GetBankAccountForUpdateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetBankAccountForUpdateRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) GetBankAccountForUpdate(ctx context.Context, arg GetBankAccountForUpdateParams) (GetBankAccountForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getBankAccountForUpdate, arg.OrgID, arg.ID)
+	var i GetBankAccountForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.HolderName,
+		&i.HolderSubject,
+		&i.BankName,
+		&i.AccountRef,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getReceiver = `-- name: GetReceiver :one
+SELECT id,name,description,phone,is_active,created_at,updated_at
+FROM receipts.receivers WHERE org_id=$1 AND id=$2
+`
+
+type GetReceiverParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetReceiverRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) GetReceiver(ctx context.Context, arg GetReceiverParams) (GetReceiverRow, error) {
+	row := q.db.QueryRowContext(ctx, getReceiver, arg.OrgID, arg.ID)
+	var i GetReceiverRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Phone,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getReceiverForUpdate = `-- name: GetReceiverForUpdate :one
+SELECT id,name,description,phone,is_active,created_at,updated_at
+FROM receipts.receivers WHERE org_id=$1 AND id=$2 FOR UPDATE
+`
+
+type GetReceiverForUpdateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetReceiverForUpdateRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) GetReceiverForUpdate(ctx context.Context, arg GetReceiverForUpdateParams) (GetReceiverForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getReceiverForUpdate, arg.OrgID, arg.ID)
+	var i GetReceiverForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Phone,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertBankAccount = `-- name: InsertBankAccount :one
+INSERT INTO receipts.bank_accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
+VALUES($1,$2,$3,$4,$5,$6,$7)
+RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+`
+
+type InsertBankAccountParams struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+}
+
+type InsertBankAccountRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) InsertBankAccount(ctx context.Context, arg InsertBankAccountParams) (InsertBankAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, insertBankAccount,
+		arg.ID,
+		arg.OrgID,
+		arg.HolderName,
+		arg.HolderSubject,
+		arg.BankName,
+		arg.AccountRef,
+		arg.IsActive,
+	)
+	var i InsertBankAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.HolderName,
+		&i.HolderSubject,
+		&i.BankName,
+		&i.AccountRef,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertInitialPayment = `-- name: InsertInitialPayment :exec
 INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL)
@@ -45,8 +240,8 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 }
 
 const insertReceipt = `-- name: InsertReceipt :exec
-INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras)
-VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,payer_account_id,receiver_id)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
 `
 
 type InsertReceiptParams struct {
@@ -67,6 +262,8 @@ type InsertReceiptParams struct {
 	ObjectKey        sql.NullString
 	DueOn            sql.NullTime
 	Extras           json.RawMessage
+	PayerAccountID   uuid.NullUUID
+	ReceiverID       uuid.NullUUID
 }
 
 func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) error {
@@ -88,8 +285,121 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 		arg.ObjectKey,
 		arg.DueOn,
 		arg.Extras,
+		arg.PayerAccountID,
+		arg.ReceiverID,
 	)
 	return err
+}
+
+const insertReceiver = `-- name: InsertReceiver :one
+INSERT INTO receipts.receivers(id,org_id,name,description,phone,is_active)
+VALUES($1,$2,$3,$4,$5,$6)
+RETURNING id,name,description,phone,is_active,created_at,updated_at
+`
+
+type InsertReceiverParams struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+}
+
+type InsertReceiverRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) (InsertReceiverRow, error) {
+	row := q.db.QueryRowContext(ctx, insertReceiver,
+		arg.ID,
+		arg.OrgID,
+		arg.Name,
+		arg.Description,
+		arg.Phone,
+		arg.IsActive,
+	)
+	var i InsertReceiverRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Phone,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listBankAccounts = `-- name: ListBankAccounts :many
+
+SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+FROM receipts.bank_accounts
+WHERE org_id=$1
+  AND ($2::boolean OR is_active)
+  AND ($3::text = '' OR search_norm(holder_name) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(bank_name) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(account_ref) LIKE '%' || search_norm($3::text) || '%')
+ORDER BY holder_name,id
+`
+
+type ListBankAccountsParams struct {
+	OrgID           uuid.UUID
+	IncludeInactive bool
+	Search          string
+}
+
+type ListBankAccountsRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// Bank accounts and receivers are organization reference lists. Search uses the
+// same search_norm normalisation as the receipt list; the store escapes LIKE
+// metacharacters before it binds the term.
+func (q *Queries) ListBankAccounts(ctx context.Context, arg ListBankAccountsParams) ([]ListBankAccountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listBankAccounts, arg.OrgID, arg.IncludeInactive, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBankAccountsRow
+	for rows.Next() {
+		var i ListBankAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HolderName,
+			&i.HolderSubject,
+			&i.BankName,
+			&i.AccountRef,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listReceiptCategories = `-- name: ListReceiptCategories :many
@@ -122,6 +432,63 @@ func (q *Queries) ListReceiptCategories(ctx context.Context, orgID uuid.UUID) ([
 			&i.NameFa,
 			&i.NameEn,
 			&i.SortOrder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReceivers = `-- name: ListReceivers :many
+SELECT id,name,description,phone,is_active,created_at,updated_at
+FROM receipts.receivers
+WHERE org_id=$1
+  AND ($2::boolean OR is_active)
+  AND ($3::text = '' OR search_norm(name) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(phone) LIKE '%' || search_norm($3::text) || '%')
+ORDER BY name,id
+`
+
+type ListReceiversParams struct {
+	OrgID           uuid.UUID
+	IncludeInactive bool
+	Search          string
+}
+
+type ListReceiversRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ListReceivers(ctx context.Context, arg ListReceiversParams) ([]ListReceiversRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReceivers, arg.OrgID, arg.IncludeInactive, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReceiversRow
+	for rows.Next() {
+		var i ListReceiversRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.Phone,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -170,5 +537,105 @@ func (q *Queries) ReceiptCategoryNames(ctx context.Context, arg ReceiptCategoryN
 	row := q.db.QueryRowContext(ctx, receiptCategoryNames, arg.OrgID, arg.ID)
 	var i ReceiptCategoryNamesRow
 	err := row.Scan(&i.NameFa, &i.NameEn)
+	return i, err
+}
+
+const updateBankAccount = `-- name: UpdateBankAccount :one
+UPDATE receipts.bank_accounts
+SET holder_name=$3,holder_subject=$4,bank_name=$5,account_ref=$6,is_active=$7,updated_at=now()
+WHERE org_id=$1 AND id=$2
+RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+`
+
+type UpdateBankAccountParams struct {
+	OrgID         uuid.UUID
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+}
+
+type UpdateBankAccountRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) (UpdateBankAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, updateBankAccount,
+		arg.OrgID,
+		arg.ID,
+		arg.HolderName,
+		arg.HolderSubject,
+		arg.BankName,
+		arg.AccountRef,
+		arg.IsActive,
+	)
+	var i UpdateBankAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.HolderName,
+		&i.HolderSubject,
+		&i.BankName,
+		&i.AccountRef,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateReceiver = `-- name: UpdateReceiver :one
+UPDATE receipts.receivers
+SET name=$3,description=$4,phone=$5,is_active=$6,updated_at=now()
+WHERE org_id=$1 AND id=$2
+RETURNING id,name,description,phone,is_active,created_at,updated_at
+`
+
+type UpdateReceiverParams struct {
+	OrgID       uuid.UUID
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+}
+
+type UpdateReceiverRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Phone       sql.NullString
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) UpdateReceiver(ctx context.Context, arg UpdateReceiverParams) (UpdateReceiverRow, error) {
+	row := q.db.QueryRowContext(ctx, updateReceiver,
+		arg.OrgID,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.Phone,
+		arg.IsActive,
+	)
+	var i UpdateReceiverRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Phone,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
 	return i, err
 }

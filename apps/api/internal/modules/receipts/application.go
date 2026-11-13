@@ -23,6 +23,7 @@ var (
 	errReceiptPaymentInvalid      = errors.New("paid_amount must be a positive whole Toman value")
 	errReceiptPaymentExceedsTotal = errors.New("paid_amount must not exceed the receipt amount")
 	errReceiptPaymentMethod       = errors.New("payment_method must be cash, card, transfer, cheque, or other")
+	errReceiptPayerRequired       = errors.New("payer account is required when a payment is recorded")
 )
 
 // CreatePaymentInput is the optional payment recorded with the receipt. The
@@ -54,8 +55,12 @@ type CreateReceiptInput struct {
 	Contents         []byte
 	DueOn            *string
 	InitialPayment   *CreatePaymentInput
-	Extras           map[string]any
-	Lines            []ReceiptLine
+	// PayerAccountID and ReceiverID are canonical UUID text or nil; the HTTP
+	// layer has already checked that each row is active and in the organization.
+	PayerAccountID *string
+	ReceiverID     *string
+	Extras         map[string]any
+	Lines          []ReceiptLine
 }
 
 // ReceiptCreationApplication coordinates private file upload, metadata insert,
@@ -111,6 +116,10 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 	}
 	var initialPayment *ReceiptPaymentInsert
 	if input.InitialPayment != nil {
+		// A recorded payment must name the bank account that paid it.
+		if input.PayerAccountID == nil {
+			return Receipt{}, errReceiptPayerRequired
+		}
 		payment := *input.InitialPayment
 		payment.EnteredAmount = strings.TrimSpace(payment.EnteredAmount)
 		paymentMinor, err := toMinorUnits(payment.EnteredAmount)
@@ -162,6 +171,7 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
+		PayerAccountID: input.PayerAccountID, ReceiverID: input.ReceiverID,
 		Extras: input.Extras, Lines: input.Lines,
 	}); err != nil {
 		if errors.Is(err, planlimits.ErrLimitReached) {

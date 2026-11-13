@@ -38,6 +38,15 @@
           "type": "boolean"
         }
       },
+      "IncludeInactive": {
+        "description": "Include inactive rows. Defaults to false, so the list shows only active rows.",
+        "in": "query",
+        "name": "include_inactive",
+        "schema": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
       "IsActive": {
         "description": "Filter by active state.",
         "in": "query",
@@ -312,6 +321,129 @@
         "required": [
           "active"
         ],
+        "type": "object"
+      },
+      "BankAccount": {
+        "properties": {
+          "account_ref": {
+            "IBAN or account number as free text": null,
+            "description": "Card",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holder_name": {
+            "description": "The person who owns the account",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "holder_subject": {
+            "description": "Identity subject when the holder has a system account; null otherwise",
+            "maxLength": 128,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "holder_name",
+          "holder_subject",
+          "bank_name",
+          "account_ref",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "BankAccountCreate": {
+        "properties": {
+          "account_ref": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "holder_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "holder_subject": {
+            "maxLength": 128,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "holder_name",
+          "bank_name"
+        ],
+        "type": "object"
+      },
+      "BankAccountPatch": {
+        "description": "Only the fields present change. An empty optional string clears the stored value.",
+        "minProperties": 1,
+        "properties": {
+          "account_ref": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "holder_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "holder_subject": {
+            "maxLength": 128,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Branding": {
@@ -2309,6 +2441,21 @@
             "description": "Paid Rial value derived from the unvoided ledger",
             "type": "string"
           },
+          "payer_account_id": {
+            "description": "Bank account that paid the receipt; null when none is named",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payer_account_name": {
+            "description": "Holder name and bank name of the payer account, joined by an em dash; null when none is named",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payments": {
             "description": "Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty",
             "items": {
@@ -2336,6 +2483,21 @@
               "pack",
               null
             ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receiver_id": {
+            "description": "Receiver the receipt was paid to; null when none is named",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receiver_name": {
+            "description": "Name of the receiver; null when none is named",
             "type": [
               "string",
               "null"
@@ -2382,6 +2544,10 @@
           "entered_amount",
           "amount_minor_units",
           "due_on",
+          "payer_account_id",
+          "payer_account_name",
+          "receiver_id",
+          "receiver_name",
           "paid_entered_amount",
           "paid_minor_units",
           "remaining_entered_amount",
@@ -2712,6 +2878,14 @@
               "null"
             ]
           },
+          "payer_account_id": {
+            "description": "Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "purchase_at": {
             "format": "date-time",
             "type": "string"
@@ -2737,8 +2911,126 @@
               "null"
             ]
           },
+          "receiver_id": {
+            "description": "Absent keeps the current receiver; null or an empty string clears it",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title": {
             "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Receiver": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "phone",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ReceiverCreate": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "description": "Digits",
+            "maxLength": 32,
+            "plus signs": null,
+            "spaces and dashes": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ReceiverPatch": {
+        "description": "Only the fields present change. An empty optional string clears the stored value.",
+        "minProperties": 1,
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
             "type": [
               "string",
               "null"
@@ -4304,6 +4596,125 @@
           }
         },
         "summary": "List current ledger-derived item balances by location"
+      }
+    },
+    "/api/v1/bank-accounts": {
+      "get": {
+        "operationId": "listBankAccounts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BankAccount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Bank accounts remain an unpaged array, ordered by holder name."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List bank accounts (requires receipts.read)"
+      },
+      "post": {
+        "operationId": "createBankAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccount"
+                }
+              }
+            },
+            "description": "Created bank account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid bank account"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a bank account (requires receipts.write)"
+      }
+    },
+    "/api/v1/bank-accounts/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateBankAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccount"
+                }
+              }
+            },
+            "description": "Updated bank account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid bank account or no fields to update"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Bank account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a bank account; only the fields sent change (requires receipts.write)"
       }
     },
     "/api/v1/branding": {
@@ -7267,12 +7678,18 @@
                     "type": "string"
                   },
                   "paid_amount": {
-                    "description": "Optional first payment as a positive Toman decimal; stored as exact Rial value",
+                    "description": "Optional first payment as a positive Toman decimal",
+                    "stored as exact Rial value; zero or omitted records no payment; requires payer_account_id": null,
                     "type": "string"
                   },
                   "paid_at": {
                     "description": "Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "payer_account_id": {
+                    "description": "Active bank account that paid; required when paid_amount is positive",
+                    "format": "uuid",
                     "type": "string"
                   },
                   "payment_method": {
@@ -7304,6 +7721,11 @@
                       "count",
                       "pack"
                     ],
+                    "type": "string"
+                  },
+                  "receiver_id": {
+                    "description": "Optional active receiver",
+                    "format": "uuid",
                     "type": "string"
                   },
                   "title": {
@@ -7664,6 +8086,125 @@
           }
         },
         "summary": "Void one recorded receipt payment (requires receipts.payments.record)"
+      }
+    },
+    "/api/v1/receivers": {
+      "get": {
+        "operationId": "listReceivers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Receiver"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Receivers remain an unpaged array, ordered by name."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List receivers (requires receipts.read)"
+      },
+      "post": {
+        "operationId": "createReceiver",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receiver"
+                }
+              }
+            },
+            "description": "Created receiver"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receiver"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a receiver (requires receipts.write)"
+      }
+    },
+    "/api/v1/receivers/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateReceiver",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receiver"
+                }
+              }
+            },
+            "description": "Updated receiver"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receiver or no fields to update"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receiver not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a receiver; only the fields sent change (requires receipts.write)"
       }
     },
     "/api/v1/session/org": {

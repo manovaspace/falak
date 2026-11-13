@@ -36,19 +36,11 @@ describe("Receipts Row migration to RowList and Row", () => {
     );
   });
 
-  it("ReceiptRow uses compact card elements and tokens", () => {
+  it("ReceiptRow keeps the document tile and the 44px quick-pay target", () => {
     const source = read("./ReceiptRow.tsx");
     assert.ok(
       source.includes('Icon name="receipt"'),
       "ReceiptRow must use document-icon tile in leading slot",
-    );
-    assert.ok(
-      source.includes('variant="compact"'),
-      "ReceiptRow must use compact variant of ReceiptPaymentProgress",
-    );
-    assert.ok(
-      source.includes("CalendarIcon"),
-      "ReceiptRow must render CalendarIcon with date",
     );
     assert.ok(
       source.includes("size-11 shrink-0 rounded-xl"),
@@ -58,5 +50,39 @@ describe("Receipts Row migration to RowList and Row", () => {
       source.includes("event.stopPropagation()"),
       "ReceiptRow quick-pay must stop event propagation",
     );
+  });
+
+  it("ReceiptRow shows only title, total and paid", () => {
+    const source = read("./ReceiptRow.tsx");
+    for (const removed of [
+      "CalendarIcon",
+      "formatReceiptDate",
+      "ReceiptPaymentProgress",
+      "RECEIPT_ROW_STATUS_CLASSES",
+      "Badge",
+      "progressPercent",
+      "displayName",
+      "receipt.notes",
+      "uploader",
+    ]) {
+      assert.equal(
+        source.includes(removed),
+        false,
+        `ReceiptRow must not render ${removed}`,
+      );
+    }
+    assert.ok(
+      source.includes("receiptPaid") && source.includes("receipt.paid"),
+      "ReceiptRow must show the paid amount",
+    );
+    assert.ok(
+      source.includes("receipt.amount") && source.includes("receipt.title"),
+      "ReceiptRow must show the title and total",
+    );
+  });
+
+  it("ReceiptDirectory no longer renders the column header for removed fields", () => {
+    const directory = read("./ReceiptDirectory.tsx");
+    assert.equal(directory.includes("ReceiptListHeader"), false);
   });
 });

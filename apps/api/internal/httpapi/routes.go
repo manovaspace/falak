@@ -321,6 +321,8 @@ var inventoryRoutePrefixes = []string{
 var receiptsRoutePrefixes = []string{
 	"/api/v1/receipt-categories",
 	"/api/v1/receipts",
+	"/api/v1/bank-accounts",
+	"/api/v1/receivers",
 }
 
 // moduleLister adapts the entitlement port to the identity session response.

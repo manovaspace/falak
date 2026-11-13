@@ -84,8 +84,10 @@ func TestReceiptsSchemaAdoptionAndRollback(t *testing.T) {
 	// The store is organization-scoped, so apply the org_id expand migrations
 	// before reading through it. The fixture rows above are backfilled with the
 	// default organization by 00019. Apply the current schema too: the store
-	// reads the extras column introduced by 00033.
-	if err := goose.UpTo(db, ".", 33); err != nil {
+	// reads the extras column introduced by 00033, and the payer and receiver
+	// names it joins from the reference lists (00043) and the receipt columns
+	// that point at them (00044).
+	if err := goose.UpTo(db, ".", 44); err != nil {
 		t.Fatalf("apply org_id migrations: %v", err)
 	}
 
