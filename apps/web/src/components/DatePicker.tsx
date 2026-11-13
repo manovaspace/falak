@@ -132,10 +132,13 @@ export default function DatePicker({
             variant="outline"
             disabled={disabled}
             className={`${
+              // touch-target applies min-height: 2.75rem (44px) on mobile viewports (<64rem)
+              // to satisfy the mobile touch target requirement, while preserving the compact
+              // 30px (h-7.5) height on desktop viewports.
               size === "sm"
                 ? "min-w-[6.5rem] h-7.5 px-2.5 text-xs rounded-md gap-1.5"
                 : "min-w-[8.5rem] h-9 px-3 rounded-lg gap-2"
-            } justify-start text-start font-normal border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring ${
+            } touch-target justify-start text-start font-normal border-border bg-card text-foreground hover:bg-surface-sunken focus-visible:ring-1 focus-visible:ring-ring ${
               !value ? "text-muted-foreground" : ""
             }`}
             aria-label={label || placeholder || t("date")}
@@ -175,7 +178,7 @@ export default function DatePicker({
           onClick={onClear}
           className={`inline-flex ${
             size === "sm" ? "size-5" : "size-6"
-          } items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-sunken transition-colors`}
+          } touch-target items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-sunken transition-colors`}
           title={t("clearDate")}
           aria-label={t("clearDate")}
         >

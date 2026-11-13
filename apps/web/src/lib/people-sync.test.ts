@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { createInitialPeopleState, type PeopleState } from "@falak/people";
 import {
   type PeopleApi,
+  type PeopleStoreState,
   PeopleSync,
+  type PeopleSyncState,
   type PeopleSyncStatus,
 } from "./people-sync";
 
@@ -40,12 +42,14 @@ class FakeApi implements PeopleApi {
 
 function setup(api = new FakeApi()) {
   const statuses: PeopleSyncStatus[] = [];
+  const syncStates: PeopleSyncState[] = [];
   const remote: PeopleState[] = [];
   const sync = new PeopleSync(api, {
     onStatus: (status) => statuses.push(status),
+    onSync: (state) => syncStates.push(state),
     onRemoteState: (state) => remote.push(state),
   });
-  return { api, sync, statuses, remote };
+  return { api, sync, statuses, syncStates, remote };
 }
 
 const withEmployee = (name: string): PeopleState => ({
@@ -171,5 +175,162 @@ describe("people sync", () => {
     await sync.flush();
     assert.equal(statuses.at(-1), "saved");
     assert.equal((api.state as PeopleState).employees[0]?.name, "b");
+  });
+
+  it("emits rich discriminated sync states via onSync for saves", async () => {
+    const { sync, syncStates } = setup();
+    await sync.load();
+    const stateA = withEmployee("alice");
+    sync.save(stateA);
+    assert.deepEqual(syncStates.at(-1), {
+      state: "saving",
+      pendingState: stateA,
+    });
+    await sync.flush();
+    assert.deepEqual(syncStates.at(-1), { state: "saved" });
+  });
+
+  it("emits conflict sync state with reloadedState via onSync and allows subsequent saves to succeed", async () => {
+    const { api, sync, syncStates } = setup();
+    await sync.load();
+    api.version = 5;
+    const remoteDoc = withEmployee("remote-manager");
+    api.state = remoteDoc;
+
+    sync.save(withEmployee("local-draft"));
+    await sync.flush();
+
+    const last = syncStates.at(-1);
+    assert.equal(last?.state, "conflict");
+    if (last?.state === "conflict") {
+      assert.equal(last.reloadedState.employees[0]?.name, "remote-manager");
+    }
+
+    // Subsequent save uses the new version and succeeds
+    sync.save(withEmployee("local-draft-updated"));
+    await sync.flush();
+    assert.equal(syncStates.at(-1)?.state, "saved");
+    assert.equal(api.version, 6);
+    assert.equal(
+      (api.state as PeopleState).employees[0]?.name,
+      "local-draft-updated",
+    );
+  });
+
+  it("drains save queued during conflict reload using the new version", async () => {
+    const api = new FakeApi();
+    let syncInstance: PeopleSync;
+    const syncStates: PeopleSyncState[] = [];
+    let isReloading = false;
+    const originalGet = api.getPeopleDocument.bind(api);
+    api.getPeopleDocument = async () => {
+      const result = await originalGet();
+      if (isReloading) {
+        // User makes an edit while reload is in-flight
+        syncInstance.save(withEmployee("queued-while-reloading"));
+      }
+      return result;
+    };
+
+    syncInstance = new PeopleSync(api, {
+      onSync: (state) => syncStates.push(state),
+    });
+
+    await syncInstance.load();
+    api.version = 5;
+    api.state = withEmployee("remote-manager");
+    isReloading = true;
+
+    syncInstance.save(withEmployee("stale-draft"));
+    await syncInstance.flush();
+
+    assert.equal(
+      (api.state as PeopleState).employees[0]?.name,
+      "queued-while-reloading",
+    );
+    assert.equal(api.version, 6);
+    assert.equal(syncStates.at(-1)?.state, "saved");
+  });
+
+  it("drains save queued in onRemoteState hook after conflict using the new version", async () => {
+    const api = new FakeApi();
+    let syncInstance: PeopleSync;
+    const syncStates: PeopleSyncState[] = [];
+    syncInstance = new PeopleSync(api, {
+      onRemoteState: () => {
+        syncInstance.save(withEmployee("queued-in-remote-hook"));
+      },
+      onSync: (state) => syncStates.push(state),
+    });
+
+    await syncInstance.load();
+    api.version = 5;
+    api.state = withEmployee("remote-manager");
+
+    syncInstance.save(withEmployee("stale-draft"));
+    await syncInstance.flush();
+
+    assert.equal(
+      (api.state as PeopleState).employees[0]?.name,
+      "queued-in-remote-hook",
+    );
+    assert.equal(api.version, 6);
+    assert.equal(syncStates.at(-1)?.state, "saved");
+  });
+
+  it("emits error sync state with message via onSync", async () => {
+    const { api, sync, syncStates } = setup();
+    await sync.load();
+    api.failNext = new Error("network partition");
+
+    sync.save(withEmployee("draft"));
+    await sync.flush();
+
+    const last = syncStates.at(-1);
+    assert.equal(last?.state, "error");
+    if (last?.state === "error") {
+      assert.equal(last.message, "network partition");
+    }
+  });
+
+  it("discriminates PeopleStoreState exhaustively by status", () => {
+    const unauthorized: PeopleStoreState = { status: "unauthorized" };
+    const loading: PeopleStoreState = { status: "loading" };
+    let retried = false;
+    const failed: PeopleStoreState = {
+      status: "load_failed",
+      error: new Error("boom"),
+      retry: () => {
+        retried = true;
+      },
+    };
+    const readyState: PeopleStoreState = {
+      status: "ready",
+      data: createInitialPeopleState(),
+      sync: { state: "idle" },
+    };
+
+    function describeState(s: PeopleStoreState): string {
+      switch (s.status) {
+        case "unauthorized":
+          return "unauthorized";
+        case "loading":
+          return "loading";
+        case "load_failed":
+          s.retry();
+          return `failed: ${s.error instanceof Error ? s.error.message : ""}`;
+        case "ready":
+          return `ready: ${s.data.categories.length} categories, sync: ${s.sync.state}`;
+      }
+    }
+
+    assert.equal(describeState(unauthorized), "unauthorized");
+    assert.equal(describeState(loading), "loading");
+    assert.equal(describeState(failed), "failed: boom");
+    assert.equal(retried, true);
+    assert.match(
+      describeState(readyState),
+      /^ready: \d+ categories, sync: idle$/,
+    );
   });
 });

@@ -87,6 +87,12 @@ const messages = {
     modules_details: "وضعیت ماژول‌های سیستم",
     open_requests_details: "درخواست‌های باز ارتقا",
     total_count: "تعداد کل",
+    retry: "تلاش دوباره",
+    home: "بازگشت به خانه",
+    error_title: "خطایی در پردازش اطلاعات رخ داد",
+    error_desc:
+      "سیستم با یک خطای غیرمنتظره در کنسول مدیریت مواجه شد. لطفاً دوباره تلاش کنید یا به صفحه اصلی بازگردید.",
+    error_digest: "کد رهگیری",
   },
   en: {
     app_title: "Falak Console",
@@ -155,6 +161,12 @@ const messages = {
     modules_details: "Module Matrix",
     open_requests_details: "Open Upgrade Requests",
     total_count: "Total",
+    retry: "Try again",
+    home: "Return home",
+    error_title: "An unexpected error occurred",
+    error_desc:
+      "The staff console encountered an unexpected issue. Please try again or return home.",
+    error_digest: "Tracking code",
   },
 } as const;
 

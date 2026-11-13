@@ -25,10 +25,28 @@ export type PeopleSyncStatus =
   /** Someone else saved first: their version was loaded and local edits dropped. */
   | "conflict";
 
+export type PeopleSyncState =
+  | { state: "idle" }
+  | { state: "saving"; pendingState: PeopleState }
+  | { state: "saved" }
+  | { state: "error"; message: string }
+  | { state: "conflict"; reloadedState: PeopleState };
+
+export type PeopleStoreState =
+  | { status: "unauthorized" }
+  | { status: "loading" }
+  | { status: "load_failed"; error: unknown; retry: () => void }
+  | {
+      status: "ready";
+      data: PeopleState;
+      sync: PeopleSyncState;
+    };
+
 export type PeopleSyncHooks = {
-  onStatus: (status: PeopleSyncStatus) => void;
+  onStatus?: (status: PeopleSyncStatus) => void;
+  onSync?: (sync: PeopleSyncState) => void;
   /** The records the API holds replaced the local ones (after a conflict). */
-  onRemoteState: (state: PeopleState) => void;
+  onRemoteState?: (state: PeopleState) => void;
 };
 
 function isConflict(error: unknown): boolean {
@@ -56,6 +74,11 @@ export class PeopleSync {
     private readonly api: PeopleApi,
     private readonly hooks: PeopleSyncHooks,
   ) {}
+
+  private notifySync(sync: PeopleSyncState): void {
+    this.hooks.onSync?.(sync);
+    this.hooks.onStatus?.(sync.state);
+  }
 
   /**
    * Load the records. When the API holds none, start from the standard KPI
@@ -88,7 +111,7 @@ export class PeopleSync {
   /** Queue the latest state for saving. Earlier unsent states are dropped. */
   save(state: PeopleState): void {
     this.pending = state;
-    this.hooks.onStatus("saving");
+    this.notifySync({ state: "saving", pendingState: state });
     this.running ??= this.drain().finally(() => {
       this.running = null;
     });
@@ -118,21 +141,33 @@ export class PeopleSync {
           state: state as unknown as Record<string, unknown>,
         });
         this.version = saved.version;
-        if (!this.pending) this.hooks.onStatus("saved");
+        if (!this.pending) this.notifySync({ state: "saved" });
       } catch (error) {
         if (isConflict(error)) {
+          // A 409 conflict indicates remote version has advanced past local state.
+          // Discard local mutations based on the stale version and reload the
+          // authoritative remote state to replace local state.
           this.pending = null;
           try {
-            this.hooks.onRemoteState(await this.reload());
-            this.hooks.onStatus("conflict");
-          } catch {
-            this.hooks.onStatus("error");
+            const reloaded = await this.reload();
+            this.hooks.onRemoteState?.(reloaded);
+            this.notifySync({ state: "conflict", reloadedState: reloaded });
+            // If a new save was queued during reload, continue draining with new version
+            if (this.pending) continue;
+          } catch (reloadError) {
+            const message =
+              reloadError instanceof Error
+                ? reloadError.message
+                : String(reloadError);
+            this.notifySync({ state: "error", message });
           }
           return;
         }
-        this.hooks.onStatus("error");
+        const message = error instanceof Error ? error.message : String(error);
+        this.notifySync({ state: "error", message });
         // Keep going only if a newer state arrived while this one failed.
         if (!this.pending) return;
+        this.notifySync({ state: "saving", pendingState: this.pending });
       }
     }
   }

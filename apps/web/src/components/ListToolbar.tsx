@@ -334,7 +334,7 @@ export function FilterMultiGroup<T extends string>({
 }
 
 function chipClass(selected: boolean) {
-  return `min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+  return `min-h-11 touch-target rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
     selected
       ? "border-transparent bg-primary text-primary-foreground"
       : "border-border bg-card text-muted-foreground hover:text-foreground"

@@ -276,7 +276,7 @@ export function TenantDirectory() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 px-3 text-xs"
+                        className="min-h-11 px-3 text-xs"
                       >
                         {t("manage")}
                       </Button>
@@ -345,7 +345,7 @@ export function TenantDirectory() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 px-3 text-xs"
+                      className="min-h-11 px-3 text-xs"
                     >
                       {t("manage")}
                     </Button>
