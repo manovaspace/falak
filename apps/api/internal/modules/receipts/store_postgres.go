@@ -144,6 +144,14 @@ func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string
 	return row.NameFa, row.NameEn, nil
 }
 
+func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error) {
+	return ReceiptCategory{}, errors.New("not implemented")
+}
+
+func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error) {
+	return ReceiptCategory{}, errors.New("not implemented")
+}
+
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {
 	where, args = scopeReceiptWhere(where, args, tenancy.MustOrg(ctx))
 	var total int

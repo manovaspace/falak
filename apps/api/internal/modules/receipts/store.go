@@ -18,6 +18,25 @@ type ReceiptCategory struct {
 	SortOrder int    `json:"sort_order"`
 }
 
+// ReceiptCategoryInsert is a validated new category to create for an org.
+type ReceiptCategoryInsert struct {
+	ID        string
+	Slug      string
+	NameFA    string
+	NameEN    string
+	SortOrder int
+}
+
+// ReceiptCategoryUpdate is a partial update for an existing category.
+// SetActive distinguishes "leave alone" from an explicit toggle.
+type ReceiptCategoryUpdate struct {
+	ID        uuid.UUID
+	NameFA    *string
+	NameEN    *string
+	SetActive bool
+	Active    bool
+}
+
 // ReceiptListQuery is one page of the receipt list. The HTTP layer builds the
 // filter, rank, and order fragments from its query string; the store owns every
 // statement that runs.
@@ -112,6 +131,8 @@ type Store interface {
 	Categories(ctx context.Context) ([]ReceiptCategory, error)
 	CategoryActive(ctx context.Context, id uuid.UUID) (bool, error)
 	CategoryNames(ctx context.Context, id uuid.UUID) (nameFA, nameEN string, err error)
+	InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error)
+	UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error)
 
 	CountReceipts(ctx context.Context, where string, args []any) (int, error)
 	ListReceipts(ctx context.Context, query ReceiptListQuery) ([]Receipt, error)
