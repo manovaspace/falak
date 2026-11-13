@@ -1,12 +1,15 @@
 "use client";
 
+import {
+  categoryName,
+  useReceiptCategories,
+} from "../../lib/data/receipt-categories";
 import type {
   ReceiptListQuery,
   ReceiptSortKey,
   ReceiptStatusFilter,
 } from "../../lib/data/receipts";
 import { useI18n } from "../../lib/i18n";
-import { RECEIPT_CATEGORIES, type ReceiptCategory } from "../../lib/store";
 import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
 
 export function ReceiptsToolbar({
@@ -31,13 +34,13 @@ export function ReceiptsToolbar({
   clearFilters: () => void;
 }) {
   const { locale, t } = useI18n();
+  const { data: categories = [] } = useReceiptCategories();
 
   const chips: ListToolbarChip[] = [];
   if (categoryFilter && categoryFilter !== "all") {
-    const cat = RECEIPT_CATEGORIES.find((c) => c.id === categoryFilter);
     chips.push({
       id: "category",
-      label: cat ? cat.name[locale] : categoryFilter,
+      label: categoryName(categories, categoryFilter, locale),
       onRemove: () => setCategory("all"),
     });
   }
@@ -86,9 +89,9 @@ export function ReceiptsToolbar({
               label={t("receiptCategory")}
               options={[
                 { value: "all", label: t("allCategories") },
-                ...RECEIPT_CATEGORIES.map((cat: ReceiptCategory) => ({
+                ...categories.map((cat) => ({
                   value: cat.id,
-                  label: cat.name[locale],
+                  label: locale === "fa" ? cat.name_fa : cat.name_en,
                 })),
               ]}
               value={categoryFilter ?? "all"}

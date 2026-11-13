@@ -77,10 +77,7 @@ export type Transaction = {
   flagged?: boolean;
 };
 
-export {
-  RECEIPT_CATEGORIES,
-  type ReceiptCategory,
-} from "./receipt-categories";
+export type { ReceiptCategory } from "./data/receipt-categories";
 
 export type ReceiptStatus = "unpaid" | "partial" | "paid";
 

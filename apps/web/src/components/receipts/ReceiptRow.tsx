@@ -2,9 +2,10 @@
 
 import { Row } from "@manovaspace/ui";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useReceiptCategories } from "../../lib/data/receipt-categories";
 import { useI18n } from "../../lib/i18n";
 import { formatPrice } from "../../lib/price-format";
-import { RECEIPT_CATEGORIES, type Receipt } from "../../lib/store";
+import type { Receipt } from "../../lib/store";
 import Icon from "../Icon";
 import { PriceValue } from "../PriceValue";
 import { IconButton } from "../ui";
@@ -24,10 +25,18 @@ export function ReceiptRow({
   onQuickPayment: (receipt: Receipt) => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
-  const category = RECEIPT_CATEGORIES.find(
-    (entry) => entry.id === receipt.categoryId,
-  );
-  const target = receipt.title || category?.name[locale] || t("receiptAction");
+  const { data: categories = [] } = useReceiptCategories();
+  const category = categories.find((entry) => entry.id === receipt.categoryId);
+  const categoryLabel = category
+    ? locale === "fa"
+      ? category.name_fa
+      : category.name_en
+    : receipt.categoryNameFA && receipt.categoryNameEN
+      ? locale === "fa"
+        ? receipt.categoryNameFA
+        : receipt.categoryNameEN
+      : undefined;
+  const target = receipt.title || categoryLabel || t("receiptAction");
   const remaining = localizeDigits(
     formatPrice(String(Math.round(receipt.remaining)), locale),
   );

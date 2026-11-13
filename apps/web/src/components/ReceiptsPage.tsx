@@ -3,16 +3,16 @@
 import { Button, EntityBrowser } from "@manovaspace/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
+import {
+  categoryName,
+  useReceiptCategories,
+} from "../lib/data/receipt-categories";
 import { type PaymentInput, useReceiptDetail } from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
 import { asReceiptId, type ReceiptId } from "../lib/list";
 import { receiptCountText, receiptListLabels } from "../lib/receipt-list-copy";
-import {
-  RECEIPT_CATEGORIES,
-  type Receipt,
-  type ReceiptPayment,
-} from "../lib/store";
+import type { Receipt, ReceiptPayment } from "../lib/store";
 import Icon from "./Icon";
 import { PaymentSheet } from "./PaymentSheet";
 import { ReceiptDetailDialog } from "./receipts/ReceiptDetailDialog";
@@ -42,6 +42,7 @@ export default function ReceiptsPage({
 }: ReceiptsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const permissions = usePermissions();
+  const { data: categories = [] } = useReceiptCategories();
   const receiptsQuery = useReceiptsQuery();
   const { query, list } = receiptsQuery;
   const receipts = list.items;
@@ -77,10 +78,8 @@ export default function ReceiptsPage({
   const detail = useReceiptDetail(selectedReceiptId ?? undefined);
   const selectedReceipt = detail.receipt ?? selectedRow;
   const canRecord = permissions.has("receipts.payments.record");
-  const selectedCategory = selectedReceipt
-    ? RECEIPT_CATEGORIES.find(
-        (category) => category.id === selectedReceipt.categoryId,
-      )
+  const selectedCategoryName = selectedReceipt
+    ? categoryName(categories, selectedReceipt.categoryId, locale)
     : undefined;
 
   const openReceipt = useCallback((receipt: Receipt) => {
@@ -156,7 +155,7 @@ export default function ReceiptsPage({
       <ReceiptDetailDialog
         receipt={selectedReceipt}
         open={Boolean(selectedReceipt)}
-        categoryName={selectedCategory?.name[locale]}
+        categoryName={selectedCategoryName}
         uploaderName={
           selectedReceipt
             ? displayName(selectedReceipt.uploaderName)[locale]
