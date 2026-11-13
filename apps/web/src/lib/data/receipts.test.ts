@@ -97,6 +97,18 @@ describe("receiptListParams", () => {
     );
   });
 
+  it("omits category_id when category filter is not set or blank", () => {
+    assert.equal(
+      receiptListParams({ ...emptyQuery, filters: {} }).category_id,
+      undefined,
+    );
+    assert.equal(
+      receiptListParams({ ...emptyQuery, filters: { category: "   " } })
+        .category_id,
+      undefined,
+    );
+  });
+
   it("does not debounce q a second time", () => {
     const original = globalThis.setTimeout;
     let timers = 0;

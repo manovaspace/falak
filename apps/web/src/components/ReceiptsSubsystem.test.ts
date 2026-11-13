@@ -11,6 +11,7 @@ const adminPermissions = new Set([
   "inventory.catalog.manage",
   "inventory.balance.read",
   "receipts.read",
+  "receipts.categories.manage",
   "users.staff.manage",
   "reports.read",
 ]);
@@ -75,6 +76,20 @@ describe("Receipts Subsystem", () => {
     assert.equal(
       adminFinance?.sections.some((section) => section.key === "receipts"),
       true,
+    );
+    assert.equal(
+      adminFinance?.sections.some((section) => section.key === "categories"),
+      true,
+    );
+
+    const readOnlyFinance = financeFor(new Set(["receipts.read"]));
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "receipts"),
+      true,
+    );
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "categories"),
+      false,
     );
     assert.equal(financeFor(new Set(staffPermissions)), undefined);
   });
