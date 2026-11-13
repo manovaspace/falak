@@ -1,5 +1,6 @@
 "use client";
 
+import { Row, RowList } from "@manovaspace/ui";
 import { useI18n } from "../lib/i18n";
 import { type InventoryFilter, type Store, stockAlerts } from "../lib/store";
 import Icon, { type IconName } from "./Icon";
@@ -49,33 +50,43 @@ export default function AlertsSheet({
       onClose={onClose}
     >
       {groups.length ? (
-        <div className="sheet-list">
+        <RowList variant="inset">
           {groups.map((group) => {
             const items = alerts[group.filter];
             return (
-              <button
+              <Row
                 key={group.filter}
-                type="button"
-                className="sheet-option"
+                role="button"
+                tabIndex={0}
+                chevron
+                className="cursor-pointer"
                 onClick={() => onOpenInventory(group.filter)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onOpenInventory(group.filter);
+                  }
+                }}
+                leading={
+                  <span
+                    className={`sheet-option__icon action-card--${group.tone}`}
+                  >
+                    <Icon name={group.icon} />
+                  </span>
+                }
               >
-                <span
-                  className={`sheet-option__icon action-card--${group.tone}`}
-                >
-                  <Icon name={group.icon} />
-                </span>
-                <span className="sheet-option__copy">
-                  <strong>
+                <div className="min-w-0 space-y-0.5">
+                  <strong className="block truncate text-sm font-semibold">
                     {t(group.title)} · {localizeDigits(String(items.length))}
                   </strong>
-                  <small>
+                  <small className="block truncate text-xs text-muted-foreground">
                     {items.map((item) => item.name[locale]).join(separator)}
                   </small>
-                </span>
-              </button>
+                </div>
+              </Row>
             );
           })}
-        </div>
+        </RowList>
       ) : (
         <EmptyPanel title={t("noAlerts")} />
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, SearchInput } from "@manovaspace/ui";
+import { Button, Row, SearchInput } from "@manovaspace/ui";
 import { useCallback, useState } from "react";
 import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
@@ -121,38 +121,54 @@ export function ItemSelectCard({
     (entry) => entry.id === item.categoryId,
   )!;
   return (
-    <button
-      type="button"
-      className={
-        selected
-          ? "entity-card selectable is-selected"
-          : "entity-card selectable"
-      }
+    <Row
+      role="button"
+      tabIndex={0}
+      selected={selected}
       aria-pressed={selected}
+      className="cursor-pointer"
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+      leading={<ItemAvatar item={item} />}
+      trailing={
+        <div className="flex items-center gap-3">
+          {source && balanceVisible && (
+            <span className="balance-value text-end">
+              <strong className="block text-sm">
+                {formatNumber(itemBalance(store, item.id, source), locale)}
+              </strong>
+              <small className="block text-xs text-muted-foreground">
+                {t(item.unit)}
+              </small>
+            </span>
+          )}
+          {selected && (
+            <span className="text-primary flex items-center justify-center">
+              <Icon name="check" className="size-4" />
+            </span>
+          )}
+        </div>
+      }
     >
-      <ItemAvatar item={item} />
-      <span className="entity-card__copy">
-        <strong>{localized(item, locale)}</strong>
-        <small>{localized(category, locale)}</small>
+      <div className="min-w-0 space-y-0.5">
+        <strong className="block truncate text-sm font-semibold">
+          {localized(item, locale)}
+        </strong>
+        <small className="block truncate text-xs text-muted-foreground">
+          {localized(category, locale)}
+        </small>
         {counted && (
-          <small className="font-semibold text-success-ink">
+          <small className="block text-xs font-semibold text-success-ink">
             {t("counted")}
           </small>
         )}
-      </span>
-      {source && balanceVisible && (
-        <span className="balance-value">
-          <strong>
-            {formatNumber(itemBalance(store, item.id, source), locale)}
-          </strong>
-          <small>{t(item.unit)}</small>
-        </span>
-      )}
-      <span className="selection-check">
-        <Icon name="check" />
-      </span>
-    </button>
+      </div>
+    </Row>
   );
 }
 

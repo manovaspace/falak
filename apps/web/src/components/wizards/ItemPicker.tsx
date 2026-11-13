@@ -1,6 +1,6 @@
 "use client";
 
-import { EntityPagination } from "@manovaspace/ui";
+import { EntityPagination, RowList } from "@manovaspace/ui";
 import { Fragment, type ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -143,20 +143,22 @@ export function ItemPicker<T extends PickerRow>({
           ),
         }}
       />
-      <div className="entity-list selection-list">
-        {pageView.rows.map((row, index) => (
-          <Fragment key={row.id}>
-            {startsNoStock(row, pageView.rows[index - 1]) && (
-              <p className="pt-2 text-xs font-semibold text-muted-foreground">
-                {t("noStockItems")}
-              </p>
-            )}
-            {renderItem(row)}
-          </Fragment>
-        ))}
-        {!matching.length &&
-          (emptyState ?? <EmptyPanel title={t("noResults")} />)}
-      </div>
+      {pageView.rows.length > 0 ? (
+        <RowList variant="inset" className="selection-list">
+          {pageView.rows.map((row, index) => (
+            <Fragment key={row.id}>
+              {startsNoStock(row, pageView.rows[index - 1]) && (
+                <li className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground list-none">
+                  {t("noStockItems")}
+                </li>
+              )}
+              {renderItem(row)}
+            </Fragment>
+          ))}
+        </RowList>
+      ) : (
+        (emptyState ?? <EmptyPanel title={t("noResults")} />)
+      )}
       {pageView.totalPages > 1 && (
         <EntityPagination
           page={pageView.page}
