@@ -1,7 +1,7 @@
 "use client";
 
 import { calculatePay } from "@falak/people";
-import { Card, CardContent, DataValue, Input, Label } from "@manovaspace/ui";
+import { DataValue, Input, Label, Row, RowList } from "@manovaspace/ui";
 import {
   localeTag,
   useCanManagePeople,
@@ -42,33 +42,28 @@ export default function PeoplePayrollPage() {
           onChange={(event) => setPeriod(event.target.value)}
         />
       </div>
-      <Card>
-        <CardContent className="p-0">
-          {rows.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              {t("peopleEmpty")}
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {rows.map(({ employee, pay }) => (
-                <li
-                  key={employee.id}
-                  className="flex items-center justify-between gap-3 p-4"
-                >
-                  <span className="min-w-0 truncate text-sm font-medium">
-                    {locale === "fa"
-                      ? employee.nameFa || employee.name
-                      : employee.name}
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold">
-                    <DataValue value={pay.netPay} locale={localeTag(locale)} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      {rows.length === 0 ? (
+        <p className="p-4 text-sm text-muted-foreground">{t("peopleEmpty")}</p>
+      ) : (
+        <RowList variant="flush">
+          {rows.map(({ employee, pay }) => (
+            <Row
+              key={employee.id}
+              trailing={
+                <span className="shrink-0 text-sm font-semibold">
+                  <DataValue value={pay.netPay} locale={localeTag(locale)} />
+                </span>
+              }
+            >
+              <span className="min-w-0 truncate text-sm font-medium">
+                {locale === "fa"
+                  ? employee.nameFa || employee.name
+                  : employee.name}
+              </span>
+            </Row>
+          ))}
+        </RowList>
+      )}
     </div>
   );
 }

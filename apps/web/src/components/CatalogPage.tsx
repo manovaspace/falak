@@ -5,6 +5,8 @@ import {
   Button,
   type EntityListQueryState,
   EntityPagination,
+  Row,
+  RowList,
   TableCell,
   TableHead,
   TableHeader,
@@ -244,13 +246,22 @@ export default function CatalogPage({
     subtitle: string | null,
     active: boolean,
   ) => (
-    <button
-      type="button"
+    <Row
       key={id}
-      className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition-colors active:bg-surface-sunken/70 hover:bg-surface-sunken/50"
+      role="button"
+      tabIndex={0}
+      chevron
+      className="cursor-pointer"
       onClick={() => openEntity(id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openEntity(id);
+        }
+      }}
+      leading={leading}
+      trailing={<StatusBadge active={active} />}
     >
-      {leading}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-foreground">
           {title}
@@ -261,16 +272,11 @@ export default function CatalogPage({
           </span>
         )}
       </span>
-      <StatusBadge active={active} />
-      <Icon
-        name="chevron"
-        className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-      />
-    </button>
+    </Row>
   );
 
   const mobileList = (
-    <div className="divide-y divide-border">
+    <RowList variant="flush">
       {catalog === "items"
         ? (paginatedItems as Item[]).map((item) =>
             mobileRow(
@@ -290,7 +296,7 @@ export default function CatalogPage({
               entry.active !== false,
             ),
           )}
-    </div>
+    </RowList>
   );
 
   const saveEntry = async (entry: CatalogEntry, creating: boolean) => {
