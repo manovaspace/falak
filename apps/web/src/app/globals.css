@@ -638,17 +638,15 @@ html[dir="rtl"] .management-row--action > svg {
   font-weight: 650;
 }
 
-.transaction-lines {
+.transaction-lines:not(.ui-row-list) {
   display: grid;
   gap: 0.75rem;
 }
 
 .transaction-line {
   padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border-bottom: 1px solid var(--row-divider, var(--border));
+  background: transparent;
 }
 
 .transaction-line__head {

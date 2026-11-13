@@ -1,5 +1,6 @@
 "use client";
 
+import { Row, RowList } from "@manovaspace/ui";
 import { formatNumber } from "../lib/format";
 import { type Locale, useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
@@ -118,60 +119,78 @@ export function TransactionPage({
           <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
         )}
       </section>
-      <div className="transaction-lines">
+      <RowList variant="inset" className="transaction-lines">
         {transaction.lines.map((line, index) => {
           const item = store.items.find((entry) => entry.id === line.itemId);
           const reason = store.reasons.find(
             (entry) => entry.id === line.reasonId,
           );
           return (
-            <article className="transaction-line" key={index}>
-              <div className="transaction-line__head">
-                {item && <ItemAvatar item={item} />}
-                <strong>{nameOf(item)}</strong>
+            <Row
+              key={index}
+              leading={item && <ItemAvatar item={item} />}
+              trailing={
                 <span className="transaction-line__quantity">
                   <strong>{formatNumber(line.quantity, locale)}</strong>
                   <small>{item && t(item.unit)}</small>
                 </span>
+              }
+            >
+              <div className="min-w-0 space-y-1.5">
+                <strong className="block text-sm font-semibold">
+                  {nameOf(item)}
+                </strong>
+                {(line.from || line.to || reason || line.description) && (
+                  <dl className="grid gap-1 text-xs">
+                    {line.from && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted-foreground">{t("source")}</dt>
+                        <dd className="font-medium text-foreground">
+                          {nameOf(
+                            store.locations.find(
+                              (entry) => entry.id === line.from,
+                            ),
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                    {line.to && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted-foreground">
+                          {t("destination")}
+                        </dt>
+                        <dd className="font-medium text-foreground">
+                          {nameOf(
+                            store.locations.find(
+                              (entry) => entry.id === line.to,
+                            ),
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                    {reason && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted-foreground">{t("reason")}</dt>
+                        <dd className="font-medium text-foreground">
+                          {nameOf(reason)}
+                        </dd>
+                      </div>
+                    )}
+                    {line.description && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted-foreground">{t("notes")}</dt>
+                        <dd className="font-medium text-foreground">
+                          {line.description}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
               </div>
-              <dl className="transaction-line__details">
-                {line.from && (
-                  <div>
-                    <dt>{t("source")}</dt>
-                    <dd>
-                      {nameOf(
-                        store.locations.find((entry) => entry.id === line.from),
-                      )}
-                    </dd>
-                  </div>
-                )}
-                {line.to && (
-                  <div>
-                    <dt>{t("destination")}</dt>
-                    <dd>
-                      {nameOf(
-                        store.locations.find((entry) => entry.id === line.to),
-                      )}
-                    </dd>
-                  </div>
-                )}
-                {reason && (
-                  <div>
-                    <dt>{t("reason")}</dt>
-                    <dd>{nameOf(reason)}</dd>
-                  </div>
-                )}
-                {line.description && (
-                  <div>
-                    <dt>{t("notes")}</dt>
-                    <dd>{line.description}</dd>
-                  </div>
-                )}
-              </dl>
-            </article>
+            </Row>
           );
         })}
-      </div>
+      </RowList>
     </div>
   );
 }

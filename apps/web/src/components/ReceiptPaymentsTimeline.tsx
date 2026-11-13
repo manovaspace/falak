@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, cn } from "@manovaspace/ui";
+import { Badge, Button, cn, Row, RowList } from "@manovaspace/ui";
 import { displayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
 import {
@@ -74,12 +74,26 @@ export function ReceiptPaymentsTimeline({
           </p>
         )
       ) : (
-        <ol className="m-0 list-none divide-y divide-border rounded-xl border border-border p-0">
+        <RowList variant="inset">
           {payments.map((payment) => {
             const voided = Boolean(payment.voidedAt);
             return (
-              <li key={payment.id} className="p-3">
-                <div className="flex items-start justify-between gap-3">
+              <Row
+                key={payment.id}
+                trailing={
+                  <span
+                    className={cn(
+                      "shrink-0 text-sm font-bold tabular-nums",
+                      voided
+                        ? "text-muted-foreground line-through"
+                        : "text-foreground",
+                    )}
+                  >
+                    <PriceValue amount={payment.amount} locale={locale} />
+                  </span>
+                }
+              >
+                <div className="min-w-0 space-y-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span
                       className={cn(
@@ -104,56 +118,46 @@ export function ReceiptPaymentsTimeline({
                       </Badge>
                     )}
                   </div>
-                  <span
-                    className={cn(
-                      "shrink-0 text-sm font-bold tabular-nums",
-                      voided
-                        ? "text-muted-foreground line-through"
-                        : "text-foreground",
+
+                  <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                    {payment.recordedByName && (
+                      <p className="m-0">
+                        {t("operator")}:{" "}
+                        {displayName(payment.recordedByName)[locale]}
+                      </p>
                     )}
-                  >
-                    <PriceValue amount={payment.amount} locale={locale} />
-                  </span>
-                </div>
+                    {payment.reference && (
+                      <p className="m-0">
+                        {t("paymentReference")}:{" "}
+                        <span className="tabular-nums">
+                          {localizeDigits(payment.reference)}
+                        </span>
+                      </p>
+                    )}
+                    {payment.note && (
+                      <p className="m-0 whitespace-pre-wrap">{payment.note}</p>
+                    )}
+                    {voided && (
+                      <p className="m-0 text-destructive">
+                        {t("voidedReason")}: {payment.voidReason || "—"}
+                      </p>
+                    )}
+                  </div>
 
-                <div className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
-                  {payment.recordedByName && (
-                    <p className="m-0">
-                      {t("operator")}:{" "}
-                      {displayName(payment.recordedByName)[locale]}
-                    </p>
-                  )}
-                  {payment.reference && (
-                    <p className="m-0">
-                      {t("paymentReference")}:{" "}
-                      <span className="tabular-nums">
-                        {localizeDigits(payment.reference)}
-                      </span>
-                    </p>
-                  )}
-                  {payment.note && (
-                    <p className="m-0 whitespace-pre-wrap">{payment.note}</p>
-                  )}
-                  {voided && (
-                    <p className="m-0 text-destructive">
-                      {t("voidedReason")}: {payment.voidReason || "—"}
-                    </p>
+                  {canVoid && !voided && (
+                    <button
+                      type="button"
+                      onClick={() => onVoid(payment)}
+                      className="mt-1 text-[11px] font-semibold text-destructive hover:underline cursor-pointer"
+                    >
+                      {t("voidPayment")}
+                    </button>
                   )}
                 </div>
-
-                {canVoid && !voided && (
-                  <button
-                    type="button"
-                    onClick={() => onVoid(payment)}
-                    className="mt-1.5 text-[11px] font-semibold text-destructive hover:underline cursor-pointer"
-                  >
-                    {t("voidPayment")}
-                  </button>
-                )}
-              </li>
+              </Row>
             );
           })}
-        </ol>
+        </RowList>
       )}
     </section>
   );
