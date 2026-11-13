@@ -585,7 +585,7 @@ export const messages = {
     totalReceipts: "کل فاکتورها",
     totalExpenses: "مجموع هزینه‌ها",
     averageReceipt: "میانگین هر فاکتور",
-    searchReceipts: "جستجو در فاکتورها (عنوان، توضیحات، فایل)...",
+    searchReceipts: "جستجو در فاکتورها...",
     allCategories: "همه دسته‌ها",
     filterByCategory: "دسته‌بندی",
     noReceiptsFound: "فاکتوری پیدا نشد.",

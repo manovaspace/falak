@@ -62,7 +62,7 @@ export function ReceiptPaymentProgress({
           />
         </div>
         {hint && (
-          <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-1 text-[10px] whitespace-nowrap text-muted-foreground">
             <span
               className={cn(
                 "font-semibold",

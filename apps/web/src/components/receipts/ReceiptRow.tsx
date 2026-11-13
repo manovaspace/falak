@@ -5,7 +5,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { displayName } from "../../lib/display-name";
 import { useI18n } from "../../lib/i18n";
 import { formatPrice } from "../../lib/price-format";
-import { formatReceiptDate } from "../../lib/receipt-payments";
+import { formatReceiptDate, progressPercent } from "../../lib/receipt-payments";
 import {
   RECEIPT_ROW_STATUS_CLASSES,
   receiptRowStatus,
@@ -39,6 +39,10 @@ export function ReceiptRow({
     className: RECEIPT_ROW_STATUS_CLASSES[status.tone],
   };
   const uploader = displayName(receipt.uploaderName)[locale];
+  // Mirrors ReceiptPaymentProgress so the mobile percentage line matches its bar.
+  const remainingAmount = Math.max(receipt.amount - receipt.paid, 0);
+  const progressComplete = receipt.amount > 0 && remainingAmount === 0;
+  const percentLabel = `${localizeDigits(String(progressPercent(receipt.paid, receipt.amount)))}${t("paidProgress")}`;
   const target = receipt.title || category?.name[locale] || t("receiptAction");
   const amount = localizeDigits(
     formatPrice(String(Math.round(receipt.remaining)), locale),
@@ -65,7 +69,7 @@ export function ReceiptRow({
       aria-expanded={selected}
       chevron
       selected={selected}
-      className="cursor-pointer"
+      className="cursor-pointer max-lg:[&_[data-slot=row-leading]]:hidden"
       onClick={() => onOpen(receipt)}
       onKeyDown={onKeyDown}
       leading={
@@ -75,7 +79,7 @@ export function ReceiptRow({
       }
     >
       {/* Desktop layout: aligned with ReceiptListHeader */}
-      <div className="hidden md:grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_10rem_9rem_7rem_7rem] items-center gap-3 text-start">
+      <div className="hidden lg:grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_10rem_12rem_7rem_7rem] items-center gap-3 text-start">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-foreground truncate">
             {receipt.title || category?.name[locale] || t("receiptAction")}
@@ -125,10 +129,10 @@ export function ReceiptRow({
         <div className="text-xs text-foreground truncate">{uploader}</div>
       </div>
 
-      {/* Mobile layout: unified compact card */}
-      <div className="flex md:hidden min-w-0 flex-1 items-center justify-between gap-3 text-start">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="m-0 truncate text-sm font-semibold text-foreground">
+      {/* Mobile layout: stacked card; the title gets the full card width */}
+      <div className="flex lg:hidden min-w-0 flex-1 items-center gap-3 text-start">
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="m-0 min-w-0 truncate text-sm font-semibold text-foreground">
             {receipt.title || category?.name[locale] || t("receiptAction")}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -149,20 +153,45 @@ export function ReceiptRow({
             <CalendarIcon className="size-3 text-muted-foreground shrink-0" />
             <span>{formatReceiptDate(receipt.purchaseAt, locale)}</span>
           </div>
-        </div>
-        <div className="shrink-0 w-32 text-end space-y-1">
-          <div className="text-xs font-bold tabular-nums text-primary">
-            <PriceValue amount={receipt.amount} locale={locale} />{" "}
-            <span className="text-[10px] font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-xs font-bold tabular-nums text-primary">
+                <PriceValue amount={receipt.amount} locale={locale} />{" "}
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {t("toman")}
+                </span>
+              </div>
+            </div>
+            <div className="w-full">
+              <ReceiptPaymentProgress
+                paid={receipt.paid}
+                total={receipt.amount}
+                locale={locale}
+                variant="compact"
+                hint={false}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[10px] whitespace-nowrap">
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  progressComplete ? "text-success-ink" : "text-foreground",
+                )}
+              >
+                {percentLabel}
+              </span>
+              {remainingAmount > 0 ? (
+                <span className="tabular-nums">
+                  <PriceValue amount={remainingAmount} locale={locale} />
+                  {` ${t("toman")} ${locale === "fa" ? "مانده" : "left"}`}
+                </span>
+              ) : (
+                <span className="font-semibold text-success-ink">
+                  {t("paidCompleteHint")}
+                </span>
+              )}
+            </div>
           </div>
-          <ReceiptPaymentProgress
-            paid={receipt.paid}
-            total={receipt.amount}
-            locale={locale}
-            variant="compact"
-          />
         </div>
         {canRecord && receipt.remaining > 0 && (
           <IconButton
