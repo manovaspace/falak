@@ -33,24 +33,21 @@ describe("AppDrawer component contract and architecture", () => {
     );
   });
 
-  it("does not list every module or workspace home link directly in drawer", () => {
-    assert.ok(
-      !content.includes('href="/"'),
-      "Must not have direct workspace home link in drawer body",
-    );
+  it("does not list every module directly in drawer body", () => {
     assert.ok(
       !content.includes("modules.map"),
       "Must not map over all modules in drawer body",
     );
   });
 
-  it("structures launcher row that calls onOpenLauncher and displays modules count", () => {
+  it("structures all modules row navigating to / and displays modules count", () => {
     assert.ok(
-      content.includes("onOpenLauncher"),
-      "Must bind onOpenLauncher to launcher button",
+      content.includes('href="/"'),
+      "All modules row must navigate to /",
     );
     assert.ok(content.includes("allModules"), "Must use allModules i18n label");
     assert.ok(content.includes("modules.length"), "Must display module count");
+    assert.ok(content.includes('href="/me"'), "Drawer must include me link");
   });
 
   it("renders current module sections when present", () => {

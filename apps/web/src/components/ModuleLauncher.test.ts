@@ -57,8 +57,7 @@ describe("ModuleLauncher component contract and architecture", () => {
     );
   });
 
-  it("structures links for workspace, modules, and organization", () => {
-    assert.ok(content.includes('href: "/"'), "Must have workspace home link");
+  it("structures links for modules and organization", () => {
     assert.ok(
       content.includes("visibleTiles.map"),
       "Must map over visible modules/tiles",
@@ -102,7 +101,7 @@ describe("ModuleLauncher tile building and filtering logic", () => {
 
   const t = (key: MessageKey) => messages.fa[key] ?? key;
 
-  it("renders tiles for workspace and each permitted module", () => {
+  it("renders tiles for each permitted module and organization", () => {
     const tiles = buildLauncherTiles({
       currentModule: inventory,
       modules: sampleModules,
@@ -110,12 +109,10 @@ describe("ModuleLauncher tile building and filtering logic", () => {
       t,
     });
 
-    assert.equal(tiles.length, 4);
-    assert.equal(tiles[0]?.href, "/");
-    assert.equal(tiles[0]?.icon, "home");
-    assert.equal(tiles[1]?.href, inventory.sections[0]?.path);
-    assert.equal(tiles[2]?.href, finance.sections[0]?.path);
-    assert.equal(tiles[3]?.href, org.sections[0]?.path);
+    assert.equal(tiles.length, 3);
+    assert.equal(tiles[0]?.href, inventory.sections[0]?.path);
+    assert.equal(tiles[1]?.href, finance.sections[0]?.path);
+    assert.equal(tiles[2]?.href, org.sections[0]?.path);
   });
 
   it("marks active module with active: true", () => {
@@ -130,16 +127,15 @@ describe("ModuleLauncher tile building and filtering logic", () => {
     assert.equal(activeTile?.key, inventory.key);
   });
 
-  it("marks workspace active when currentModule is null", () => {
+  it("marks no module active when currentModule is null", () => {
     const tiles = buildLauncherTiles({
       currentModule: null,
       modules: sampleModules,
       t,
     });
 
-    const workspaceTile = tiles.find((tile) => tile.key === "workspace");
-    assert.ok(workspaceTile);
-    assert.equal(workspaceTile?.active, true);
+    const activeTile = tiles.find((tile) => tile.active);
+    assert.equal(activeTile, undefined);
   });
 
   it("filters tiles by search query", () => {

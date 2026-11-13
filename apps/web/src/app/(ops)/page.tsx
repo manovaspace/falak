@@ -1,7 +1,7 @@
 "use client";
 
-import WorkspacePage from "../../modules/workspace/WorkspacePage";
+import AllModulesPage from "../../components/AllModulesPage";
 
-export default function WorkspaceRoute() {
-  return <WorkspacePage />;
+export default function HomeRoute() {
+  return <AllModulesPage />;
 }

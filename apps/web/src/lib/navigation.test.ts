@@ -8,8 +8,8 @@ import {
 } from "./navigation";
 
 describe("page titles", () => {
-  it("names the Workspace, Me and each module overview", () => {
-    assert.equal(pageLabelKey("/"), "workspace");
+  it("names All Modules, Me and each module overview", () => {
+    assert.equal(pageLabelKey("/"), "allModules");
     assert.equal(pageLabelKey("/me"), "me");
     assert.equal(pageLabelKey("/inventory"), "orgModuleInventory");
     assert.equal(pageLabelKey("/people"), "orgModulePeople");

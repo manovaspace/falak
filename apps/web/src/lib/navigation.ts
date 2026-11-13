@@ -39,10 +39,10 @@ export function locatePage(pathname: string): PageLocation {
   return { module, section, nested };
 }
 
-/** The label of the page's title: the module overview, the section, or the Workspace and Me roots. */
+/** The label of the page's title: the module overview, the section, or the All Modules and Me roots. */
 export function pageLabelKey(pathname: string): MessageKey {
   const path = normalizePath(pathname);
-  if (path === "/") return "workspace";
+  if (path === "/") return "allModules";
   if (path === "/me") return "me";
   const { module, section } = locatePage(path);
   if (module && path === module.basePath) return module.labelKey;
