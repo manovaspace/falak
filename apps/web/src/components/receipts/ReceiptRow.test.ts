@@ -85,4 +85,17 @@ describe("Receipts Row migration to RowList and Row", () => {
     const directory = read("./ReceiptDirectory.tsx");
     assert.equal(directory.includes("ReceiptListHeader"), false);
   });
+
+  it("ReceiptRow preserves denormalized historic category names", () => {
+    const source = read("./ReceiptRow.tsx");
+    assert.ok(
+      source.includes("historicName"),
+      "ReceiptRow must resolve historic category name",
+    );
+    assert.ok(
+      source.includes("receipt.categoryNameFA") &&
+        source.includes("receipt.categoryNameEN"),
+      "ReceiptRow must fall back to receipt.categoryNameFA and receipt.categoryNameEN",
+    );
+  });
 });

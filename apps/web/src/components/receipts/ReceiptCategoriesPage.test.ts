@@ -32,10 +32,18 @@ describe("ReceiptCategoriesPage and ReceiptCategoryDialog", () => {
       source.includes("deactivateCategory"),
       "must have aria-label for toggle button",
     );
+    assert.ok(
+      source.includes('className="text-end"'),
+      "actions table cell must use text-end for logical alignment",
+    );
+    assert.ok(
+      source.includes("actionError"),
+      "toggleActive must set actionError on failure",
+    );
     assert.ok(source.includes("ReceiptCategoryDialog"), "must render dialog");
   });
 
-  it("ReceiptCategoryDialog wraps form in ResponsiveSheet with text fields and actions", () => {
+  it("ReceiptCategoryDialog wraps form in ResponsiveSheet with text fields, actions, and conflict handling", () => {
     const source = read("./ReceiptCategoryDialog.tsx");
     assert.ok(source.includes("ResponsiveSheet"), "must use ResponsiveSheet");
     assert.ok(
@@ -52,6 +60,10 @@ describe("ReceiptCategoriesPage and ReceiptCategoryDialog", () => {
       "must call updateReceiptCategory",
     );
     assert.ok(source.includes("Spinner"), "must render Spinner during save");
+    assert.ok(
+      source.includes("categoryConflictError"),
+      "must handle 409 conflict and display categoryConflictError",
+    );
   });
 
   it("Finance manifest contains categories admin section", () => {

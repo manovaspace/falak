@@ -562,6 +562,7 @@ export const messages = {
     deactivateCategory: "غیرفعال کردن",
     activateCategory: "فعال کردن",
     receiptCategoriesEmpty: "هنوز هیچ دسته‌بندی تعریف نشده.",
+    categoryConflictError: "دسته‌بندی با این نام از قبل وجود دارد.",
     errorGeneric: "خطایی رخ داد؛ دوباره تلاش کنید.",
     receiptsTitle: "مدیریت و ثبت فاکتورها",
     receiptsSubtitle: "فاکتورهای خرید و هزینه و مدارک مالی شعبه",
@@ -1496,6 +1497,7 @@ export const messages = {
     deactivateCategory: "Deactivate",
     activateCategory: "Activate",
     receiptCategoriesEmpty: "No expense categories defined yet.",
+    categoryConflictError: "A category with this name already exists.",
     errorGeneric: "An error occurred. Please try again.",
     receiptsTitle: "Receipts & Expense Ledger",
     receiptsSubtitle:

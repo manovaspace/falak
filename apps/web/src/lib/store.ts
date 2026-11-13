@@ -104,6 +104,8 @@ export type Receipt = {
   id: string;
   title?: string;
   categoryId: string;
+  categoryNameFA?: string;
+  categoryNameEN?: string;
   amount: number;
   /** Calendar due date (YYYY-MM-DD); absent when the receipt has none. */
   dueOn?: string;

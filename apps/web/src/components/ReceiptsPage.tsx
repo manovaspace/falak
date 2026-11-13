@@ -3,10 +3,7 @@
 import { Button, EntityBrowser } from "@manovaspace/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
-import {
-  categoryName,
-  useReceiptCategories,
-} from "../lib/data/receipt-categories";
+import { useReceiptCategories } from "../lib/data/receipt-categories";
 import { type PaymentInput, useReceiptDetail } from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
@@ -78,8 +75,20 @@ export default function ReceiptsPage({
   const detail = useReceiptDetail(selectedReceiptId ?? undefined);
   const selectedReceipt = detail.receipt ?? selectedRow;
   const canRecord = permissions.has("receipts.payments.record");
+  const cat = selectedReceipt
+    ? categories.find((c) => c.id === selectedReceipt.categoryId)
+    : undefined;
+  const historicName = selectedReceipt
+    ? locale === "fa"
+      ? selectedReceipt.categoryNameFA
+      : selectedReceipt.categoryNameEN
+    : undefined;
   const selectedCategoryName = selectedReceipt
-    ? categoryName(categories, selectedReceipt.categoryId, locale)
+    ? cat
+      ? locale === "fa"
+        ? cat.name_fa
+        : cat.name_en
+      : historicName || selectedReceipt.categoryId
     : undefined;
 
   const openReceipt = useCallback((receipt: Receipt) => {

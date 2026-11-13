@@ -191,6 +191,12 @@ func TestCreateReceiptCategory(t *testing.T) {
 	if !found {
 		t.Fatalf("category %s not found in GET /receipt-categories list (%d items)", created.ID, len(list))
 	}
+
+	// Length > 100 characters returns 400 Bad Request
+	longCreate := server.request(t, http.MethodPost, "/api/v1/receipt-categories", `{"name_fa":"`+strings.Repeat("آ", 101)+`","name_en":"Valid"}`, "application/json")
+	if longCreate.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request for name_fa > 100 characters, got %d", longCreate.StatusCode)
+	}
 }
 
 func TestCreateReceiptCategoryForbidden(t *testing.T) {
@@ -256,6 +262,26 @@ func TestUpdateReceiptCategory(t *testing.T) {
 	updatedFa := decodeCategory(t, patchFaRes)
 	if updatedFa.NameFA != "دسته دوم" || updatedFa.NameEN != "Updated" {
 		t.Fatalf("unexpected updated category: %+v", updatedFa)
+	}
+
+	// Renaming to an already existing category name returns 409 Conflict.
+	otherBody := `{"name_fa":"دسته دیگر","name_en":"Other"}`
+	otherRes := server.request(t, http.MethodPost, "/api/v1/receipt-categories", otherBody, "application/json")
+	if otherRes.StatusCode != http.StatusCreated {
+		t.Fatalf("create second category failed: %d", otherRes.StatusCode)
+	}
+	other := decodeCategory(t, otherRes)
+
+	conflictPatch := server.request(t, http.MethodPatch, "/api/v1/receipt-categories/"+other.ID, `{"name_en":"Updated"}`, "application/json")
+	if conflictPatch.StatusCode != http.StatusConflict {
+		raw, _ := io.ReadAll(conflictPatch.Body)
+		t.Fatalf("expected 409 Conflict when renaming to existing name, got %d, body = %s", conflictPatch.StatusCode, raw)
+	}
+
+	// Length > 100 characters on update returns 400 Bad Request
+	longPatch := server.request(t, http.MethodPatch, "/api/v1/receipt-categories/"+other.ID, `{"name_en":"`+strings.Repeat("e", 101)+`"}`, "application/json")
+	if longPatch.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request for name > 100 characters, got %d", longPatch.StatusCode)
 	}
 
 	// Forbidden for non-manage user

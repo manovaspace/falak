@@ -14,6 +14,29 @@ import { useI18n } from "../../lib/i18n";
 import ResponsiveSheet from "../Sheet";
 import { TextField } from "../ui";
 
+function isConflictError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof err === "object") {
+    const e = err as Record<string, unknown>;
+    if (e.status === 409 || e.statusCode === 409 || e.status_code === 409) {
+      return true;
+    }
+    if (
+      typeof e.message === "string" &&
+      /conflict|already exists|duplicate/i.test(e.message)
+    ) {
+      return true;
+    }
+  }
+  if (
+    typeof err === "string" &&
+    /conflict|already exists|duplicate/i.test(err)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function ReceiptCategoryDialog({
   category,
   open,
@@ -62,8 +85,12 @@ export function ReceiptCategoryDialog({
         queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
       });
       onClose();
-    } catch {
-      setError("errorGeneric");
+    } catch (err) {
+      if (isConflictError(err)) {
+        setError("categoryConflictError");
+      } else {
+        setError("errorGeneric");
+      }
     } finally {
       setSaving(false);
     }
@@ -95,7 +122,11 @@ export function ReceiptCategoryDialog({
           onChange={(e) => setNameEN(e.target.value)}
           required
         />
-        {error && <p className="text-sm text-destructive">{t(error)}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {t(error)}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <Button
             type="button"

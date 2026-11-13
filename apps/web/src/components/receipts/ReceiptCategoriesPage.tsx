@@ -17,7 +17,7 @@ import {
   RECEIPT_CATEGORIES_QUERY_KEY,
   useReceiptCategoriesAdmin,
 } from "../../lib/data/receipt-categories";
-import { useI18n } from "../../lib/i18n";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import Icon from "../Icon";
 import { ReceiptCategoryDialog } from "./ReceiptCategoryDialog";
 
@@ -27,17 +27,25 @@ export default function ReceiptCategoriesPage() {
   const { data: categories = [], isLoading } = useReceiptCategoriesAdmin();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ReceiptCategory | undefined>();
+  const [actionError, setActionError] = useState<MessageKey | null>(null);
 
   async function toggleActive(cat: ReceiptCategory) {
-    await updateReceiptCategory({
-      path: { id: cat.id },
-      body: { is_active: !cat.is_active },
-      throwOnError: true,
-    });
-    await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
-    await qc.invalidateQueries({
-      queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
-    });
+    setActionError(null);
+    try {
+      await updateReceiptCategory({
+        path: { id: cat.id },
+        body: { is_active: !cat.is_active },
+        throwOnError: true,
+      });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY }),
+        qc.invalidateQueries({
+          queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+        }),
+      ]);
+    } catch {
+      setActionError("errorGeneric");
+    }
   }
 
   return (
@@ -57,6 +65,12 @@ export default function ReceiptCategoriesPage() {
           {t("addReceiptCategory")}
         </Button>
       </div>
+
+      {actionError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t(actionError)}
+        </p>
+      )}
 
       <RowList>
         <TableHeader>
@@ -93,7 +107,7 @@ export default function ReceiptCategoriesPage() {
                     {isActive ? t("active") : t("inactive")}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="text-end">
                   <div className="flex items-center justify-end gap-1">
                     <Button
                       variant="ghost"

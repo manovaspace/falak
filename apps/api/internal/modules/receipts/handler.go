@@ -147,6 +147,9 @@ func (h Handler) createCategory(c fiber.Ctx) error {
 	if req.NameFA == "" || req.NameEN == "" {
 		return fiber.NewError(400, "name_fa and name_en are required")
 	}
+	if len([]rune(req.NameFA)) > 100 || len([]rune(req.NameEN)) > 100 {
+		return fiber.NewError(400, "names must not exceed 100 characters")
+	}
 	slug := slugify(req.NameEN)
 	if slug == "" {
 		return fiber.NewError(400, "name_en must contain at least one alphanumeric character")
@@ -185,12 +188,18 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 		if v == "" {
 			return fiber.NewError(400, "name_fa must not be empty")
 		}
+		if len([]rune(v)) > 100 {
+			return fiber.NewError(400, "names must not exceed 100 characters")
+		}
 		update.NameFA = &v
 	}
 	if req.NameEN != nil {
 		v := strings.TrimSpace(*req.NameEN)
 		if v == "" {
 			return fiber.NewError(400, "name_en must not be empty")
+		}
+		if len([]rune(v)) > 100 {
+			return fiber.NewError(400, "names must not exceed 100 characters")
 		}
 		update.NameEN = &v
 	}
@@ -201,7 +210,10 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 	cat, err := h.Store.UpdateReceiptCategory(c.Context(), update)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return fiber.NewError(404, "category not found")
+			return fiber.NewError(404, "receipt category not found")
+		}
+		if isUniqueViolation(err) {
+			return fiber.NewError(409, "a category with this name already exists")
 		}
 		return fiber.NewError(500, "unable to update receipt category")
 	}

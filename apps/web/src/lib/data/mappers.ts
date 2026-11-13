@@ -338,6 +338,8 @@ export function receiptToUi(receipt: ApiReceipt & ApiReceiptParties): Receipt {
     id: receipt.id,
     title: receipt.title ?? undefined,
     categoryId: receipt.category_id,
+    categoryNameFA: receipt.category_name_fa,
+    categoryNameEN: receipt.category_name_en,
     amount: optionalNumber(receipt.entered_amount) ?? 0,
     dueOn: receipt.due_on ?? undefined,
     // Rows written before the payment ledger existed have no totals; default

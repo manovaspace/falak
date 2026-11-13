@@ -26,16 +26,14 @@ export function ReceiptRow({
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useReceiptCategories();
-  const category = categories.find((entry) => entry.id === receipt.categoryId);
-  const categoryLabel = category
+  const cat = categories.find((c) => c.id === receipt.categoryId);
+  const historicName =
+    locale === "fa" ? receipt.categoryNameFA : receipt.categoryNameEN;
+  const categoryLabel = cat
     ? locale === "fa"
-      ? category.name_fa
-      : category.name_en
-    : receipt.categoryNameFA && receipt.categoryNameEN
-      ? locale === "fa"
-        ? receipt.categoryNameFA
-        : receipt.categoryNameEN
-      : undefined;
+      ? cat.name_fa
+      : cat.name_en
+    : historicName || undefined;
   const target = receipt.title || categoryLabel || t("receiptAction");
   const remaining = localizeDigits(
     formatPrice(String(Math.round(receipt.remaining)), locale),
