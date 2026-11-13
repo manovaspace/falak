@@ -7,8 +7,8 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
-ALTER TABLE receipts.receipts ADD COLUMN payer_account_id uuid NULL;
-ALTER TABLE receipts.receipts ADD COLUMN receiver_id uuid NULL;
+ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS payer_account_id uuid NULL;
+ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS receiver_id uuid NULL;
 
 -- The foreign keys are added NOT VALID so the ADD takes no full-table validation
 -- scan under the lock; VALIDATE then checks the rows separately. Every row is
@@ -16,15 +16,17 @@ ALTER TABLE receipts.receipts ADD COLUMN receiver_id uuid NULL;
 -- ON DELETE RESTRICT keeps a referenced bank account or receiver from being
 -- deleted while a receipt still points at it.
 ALTER TABLE receipts.receipts
-  -- squawk-ignore adding-foreign-key-constraint -- the constraint is added NOT VALID and validated below; lock_timeout bounds the lock; goose wraps this migration in a transaction
+  -- squawk-ignore adding-foreign-key-constraint, prefer-robust-stmts -- the constraint is added NOT VALID and validated below; lock_timeout bounds the lock; goose wraps this migration in a transaction
   ADD CONSTRAINT receipts_org_payer_account_fkey FOREIGN KEY (org_id, payer_account_id)
     REFERENCES receipts.bank_accounts (org_id, id) ON DELETE RESTRICT NOT VALID;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.receipts VALIDATE CONSTRAINT receipts_org_payer_account_fkey;
 
 ALTER TABLE receipts.receipts
-  -- squawk-ignore adding-foreign-key-constraint -- the constraint is added NOT VALID and validated below; lock_timeout bounds the lock; goose wraps this migration in a transaction
+  -- squawk-ignore adding-foreign-key-constraint, prefer-robust-stmts -- the constraint is added NOT VALID and validated below; lock_timeout bounds the lock; goose wraps this migration in a transaction
   ADD CONSTRAINT receipts_org_receiver_fkey FOREIGN KEY (org_id, receiver_id)
     REFERENCES receipts.receivers (org_id, id) ON DELETE RESTRICT NOT VALID;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.receipts VALIDATE CONSTRAINT receipts_org_receiver_fkey;
 
 -- Partial indexes: only the receipts that name a payer or receiver are indexed,
@@ -41,9 +43,13 @@ CREATE INDEX IF NOT EXISTS receipts_receiver_id_idx
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- squawk-ignore require-concurrent-index-deletion -- rollback runs in a transaction; the index is partial and small
 DROP INDEX IF EXISTS receipts.receipts_receiver_id_idx;
+-- squawk-ignore require-concurrent-index-deletion -- rollback runs in a transaction; the index is partial and small
 DROP INDEX IF EXISTS receipts.receipts_payer_account_id_idx;
+-- squawk-ignore ban-drop-constraint -- rollback removes the reference the migration added
 ALTER TABLE receipts.receipts DROP CONSTRAINT IF EXISTS receipts_org_receiver_fkey;
+-- squawk-ignore ban-drop-constraint -- rollback removes the reference the migration added
 ALTER TABLE receipts.receipts DROP CONSTRAINT IF EXISTS receipts_org_payer_account_fkey;
 -- squawk-ignore ban-drop-column -- rolling back the migration removes the reference columns it added
 ALTER TABLE receipts.receipts DROP COLUMN IF EXISTS receiver_id;
