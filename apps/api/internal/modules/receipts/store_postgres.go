@@ -145,11 +145,72 @@ func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string
 }
 
 func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error) {
-	return ReceiptCategory{}, errors.New("not implemented")
+	org := tenancy.MustOrg(ctx)
+	var id uuid.UUID
+	var err error
+	if insert.ID == "" {
+		id = uuid.New()
+	} else {
+		id, err = uuid.Parse(insert.ID)
+		if err != nil {
+			return ReceiptCategory{}, err
+		}
+	}
+	maxOrder, err := s.queries.MaxReceiptCategorySortOrder(ctx, nullableOrg(org))
+	if err != nil {
+		return ReceiptCategory{}, err
+	}
+	sortOrder := maxOrder + 1
+	if insert.SortOrder > 0 {
+		sortOrder = int32(insert.SortOrder)
+	}
+	row, err := s.queries.InsertReceiptCategory(ctx, sqlcgen.InsertReceiptCategoryParams{
+		ID:        id,
+		OrgID:     nullableOrg(org),
+		Slug:      insert.Slug,
+		NameFa:    insert.NameFA,
+		NameEn:    insert.NameEN,
+		SortOrder: sortOrder,
+	})
+	if err != nil {
+		return ReceiptCategory{}, err
+	}
+	return ReceiptCategory{
+		ID:        row.ID.String(),
+		Slug:      row.Slug,
+		NameFA:    row.NameFa,
+		NameEN:    row.NameEn,
+		SortOrder: int(row.SortOrder),
+	}, nil
 }
 
 func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error) {
-	return ReceiptCategory{}, errors.New("not implemented")
+	org := tenancy.MustOrg(ctx)
+	if update.SetActive {
+		if err := s.queries.SetReceiptCategoryActive(ctx, sqlcgen.SetReceiptCategoryActiveParams{
+			ID:       update.ID,
+			OrgID:    nullableOrg(org),
+			IsActive: update.Active,
+		}); err != nil {
+			return ReceiptCategory{}, err
+		}
+	}
+	row, err := s.queries.UpdateReceiptCategoryNames(ctx, sqlcgen.UpdateReceiptCategoryNamesParams{
+		ID:     update.ID,
+		OrgID:  nullableOrg(org),
+		NameFa: nullString(update.NameFA),
+		NameEn: nullString(update.NameEN),
+	})
+	if err != nil {
+		return ReceiptCategory{}, err
+	}
+	return ReceiptCategory{
+		ID:        row.ID.String(),
+		Slug:      row.Slug,
+		NameFA:    row.NameFa,
+		NameEN:    row.NameEn,
+		SortOrder: int(row.SortOrder),
+	}, nil
 }
 
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {

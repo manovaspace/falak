@@ -78,3 +78,21 @@ UPDATE receipts.receivers
 SET name=$3,description=$4,phone=$5,is_active=$6,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,name,description,phone,is_active,created_at,updated_at;
+
+-- name: InsertReceiptCategory :one
+INSERT INTO receipts.receipt_categories (id, org_id, slug, name_fa, name_en, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, slug, name_fa, name_en, sort_order;
+
+-- name: MaxReceiptCategorySortOrder :one
+SELECT COALESCE(MAX(sort_order), 0)::int FROM receipts.receipt_categories WHERE org_id=$1;
+
+-- name: UpdateReceiptCategoryNames :one
+UPDATE receipts.receipt_categories
+SET name_fa=COALESCE(sqlc.narg('name_fa'), name_fa), name_en=COALESCE(sqlc.narg('name_en'), name_en)
+WHERE id=$1 AND org_id=$2
+RETURNING id, slug, name_fa, name_en, sort_order;
+
+-- name: SetReceiptCategoryActive :exec
+UPDATE receipts.receipt_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
+
