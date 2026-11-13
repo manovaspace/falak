@@ -69,7 +69,7 @@ export function ReceiptRow({
       aria-expanded={selected}
       chevron
       selected={selected}
-      className="cursor-pointer"
+      className="cursor-pointer [--ui-row-gutter:0.5rem]"
       onClick={() => onOpen(receipt)}
       onKeyDown={onKeyDown}
       leading={
