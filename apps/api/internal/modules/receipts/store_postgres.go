@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -56,7 +57,12 @@ const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_catego
 
 // Display names are resolved through the identity port, never by joining
 // identity tables. The empty string keeps the column positions stable.
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptPaidLateral
+// receiptReferenceJoins resolves the payer account and receiver names. Both
+// joins match on (org_id, id), so a row from another organization never names
+// a receipt. A receipt with no payer or receiver gets NULL names.
+const receiptReferenceJoins = ` LEFT JOIN receipts.bank_accounts pa ON pa.org_id=r.org_id AND pa.id=r.payer_account_id LEFT JOIN receipts.receivers rc ON rc.org_id=r.org_id AND rc.id=r.receiver_id`
+
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.payer_account_id::text,pa.holder_name||' — '||pa.bank_name,r.receiver_id::text,rc.name FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptReferenceJoins + receiptPaidLateral
 
 const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
 
@@ -217,6 +223,14 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	if err != nil {
 		return err
 	}
+	payerAccountID, err := nullableUUID(input.PayerAccountID)
+	if err != nil {
+		return err
+	}
+	receiverID, err := nullableUUID(input.ReceiverID)
+	if err != nil {
+		return err
+	}
 	extras, err := encodeReceiptExtras(input.Extras)
 	if err != nil {
 		return err
@@ -234,7 +248,7 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
-		Extras: extras,
+		Extras: extras, PayerAccountID: payerAccountID, ReceiverID: receiverID,
 	}); err != nil {
 		return err
 	}
@@ -298,17 +312,25 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 		unit = *update.QuantityUnit
 	}
 	args := []any{update.ID, update.Title, update.CategoryID, update.EnteredAmount, update.AmountMinorUnits, quantity, unit, update.Notes, update.PurchaseAt}
-	dueOnClause := ""
+	optionalSetClause := ""
 	if update.SetDueOn {
 		var dueOn any
 		if update.DueOn != nil {
 			dueOn = *update.DueOn
 		}
 		args = append(args, dueOn)
-		dueOnClause = fmt.Sprintf(",due_on=$%d", len(args))
+		optionalSetClause = fmt.Sprintf(",due_on=$%d", len(args))
+	}
+	if update.SetPayerAccount {
+		args = append(args, optionalUUIDArg(update.PayerAccountID))
+		optionalSetClause += fmt.Sprintf(",payer_account_id=$%d", len(args))
+	}
+	if update.SetReceiverID {
+		args = append(args, optionalUUIDArg(update.ReceiverID))
+		optionalSetClause += fmt.Sprintf(",receiver_id=$%d", len(args))
 	}
 	args = append(args, orgID)
-	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + dueOnClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
+	updateSQL := `UPDATE receipts.receipts SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
 	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
 		return err
 	}
@@ -638,10 +660,15 @@ func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, err
 	var item Receipt
 	var objectKey *string
 	var extras json.RawMessage
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras)
+	var payerID, payerName, receiverID, receiverName sql.NullString
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &payerID, &payerName, &receiverID, &receiverName)
 	if err != nil {
 		return item, objectKey, err
 	}
+	item.PayerAccountID = optionalStringPointer(payerID)
+	item.PayerAccountName = optionalStringPointer(payerName)
+	item.ReceiverID = optionalStringPointer(receiverID)
+	item.ReceiverName = optionalStringPointer(receiverName)
 	item.Extras, err = decodeReceiptExtras(extras)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
@@ -862,6 +889,27 @@ func nullString(value *string) sql.NullString {
 	return sql.NullString{String: *value, Valid: true}
 }
 
+// nullableUUID maps an absent or empty optional id to NULL and parses any other
+// value. The HTTP layer validates ids before the store sees them.
+func nullableUUID(value *string) (uuid.NullUUID, error) {
+	if value == nil || *value == "" {
+		return uuid.NullUUID{}, nil
+	}
+	parsed, err := uuid.Parse(*value)
+	if err != nil {
+		return uuid.NullUUID{}, err
+	}
+	return uuid.NullUUID{UUID: parsed, Valid: true}, nil
+}
+
+// optionalUUIDArg is the SQL argument for a nullable uuid column: nil binds NULL.
+func optionalUUIDArg(value *uuid.UUID) any {
+	if value == nil {
+		return nil
+	}
+	return value.String()
+}
+
 func nullInt64(value *int64) sql.NullInt64 {
 	if value == nil {
 		return sql.NullInt64{}
@@ -956,4 +1004,219 @@ func (s *receiptCSVStream) Read(p []byte) (int, error) {
 		return s.fail(err)
 	}
 	return s.buffer.Read(p)
+}
+
+// nullableText maps a nil or blank optional value to NULL. The HTTP layer
+// trims values first, so a blank string means the caller cleared the field.
+func nullableText(value *string) sql.NullString {
+	if value == nil || strings.TrimSpace(*value) == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: strings.TrimSpace(*value), Valid: true}
+}
+
+func optionalStringPointer(value sql.NullString) *string {
+	if !value.Valid {
+		return nil
+	}
+	text := value.String
+	return &text
+}
+
+func bankAccountFromColumns(id uuid.UUID, holder string, subject sql.NullString, bank string, ref sql.NullString, active bool, created, updated time.Time) BankAccount {
+	return BankAccount{
+		ID: id.String(), HolderName: holder, HolderSubject: optionalStringPointer(subject),
+		BankName: bank, AccountRef: optionalStringPointer(ref), IsActive: active,
+		CreatedAt: created, UpdatedAt: updated,
+	}
+}
+
+func receiverFromColumns(id uuid.UUID, name string, description, phone sql.NullString, active bool, created, updated time.Time) Receiver {
+	return Receiver{
+		ID: id.String(), Name: name, Description: optionalStringPointer(description),
+		Phone: optionalStringPointer(phone), IsActive: active, CreatedAt: created, UpdatedAt: updated,
+	}
+}
+
+func (s *PostgresStore) BankAccounts(ctx context.Context, filter ReferenceListFilter) ([]BankAccount, error) {
+	rows, err := s.queries.ListBankAccounts(ctx, sqlcgen.ListBankAccountsParams{
+		OrgID: tenancy.MustOrg(ctx), IncludeInactive: filter.IncludeInactive, Search: likeEscaped(filter.Search),
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := make([]BankAccount, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt))
+	}
+	return list, nil
+}
+
+func (s *PostgresStore) BankAccount(ctx context.Context, id uuid.UUID) (BankAccount, error) {
+	row, err := s.queries.GetBankAccount(ctx, sqlcgen.GetBankAccountParams{OrgID: tenancy.MustOrg(ctx), ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return BankAccount{}, ErrBankAccountNotFound
+	}
+	if err != nil {
+		return BankAccount{}, err
+	}
+	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+func (s *PostgresStore) InsertBankAccount(ctx context.Context, input BankAccountInput) (BankAccount, error) {
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return BankAccount{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	row, err := s.queries.WithTx(tx).InsertBankAccount(ctx, sqlcgen.InsertBankAccountParams{
+		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), HolderName: input.HolderName,
+		HolderSubject: nullableText(input.HolderSubject), BankName: input.BankName,
+		AccountRef: nullableText(input.AccountRef), IsActive: true,
+	})
+	if err != nil {
+		return BankAccount{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return BankAccount{}, err
+	}
+	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+// UpdateBankAccount reads the row under a lock, applies the set fields, and
+// writes the whole row back, so two partial updates cannot drop each other's
+// fields.
+func (s *PostgresStore) UpdateBankAccount(ctx context.Context, id uuid.UUID, patch BankAccountPatch) (BankAccount, error) {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return BankAccount{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := s.queries.WithTx(tx)
+	current, err := queries.GetBankAccountForUpdate(ctx, sqlcgen.GetBankAccountForUpdateParams{OrgID: orgID, ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return BankAccount{}, ErrBankAccountNotFound
+	}
+	if err != nil {
+		return BankAccount{}, err
+	}
+	params := sqlcgen.UpdateBankAccountParams{
+		OrgID: orgID, ID: id, HolderName: current.HolderName, HolderSubject: current.HolderSubject,
+		BankName: current.BankName, AccountRef: current.AccountRef, IsActive: current.IsActive,
+	}
+	if patch.HolderName != nil {
+		params.HolderName = *patch.HolderName
+	}
+	if patch.HolderSubject != nil {
+		params.HolderSubject = nullableText(patch.HolderSubject)
+	}
+	if patch.BankName != nil {
+		params.BankName = *patch.BankName
+	}
+	if patch.AccountRef != nil {
+		params.AccountRef = nullableText(patch.AccountRef)
+	}
+	if patch.IsActive != nil {
+		params.IsActive = *patch.IsActive
+	}
+	row, err := queries.UpdateBankAccount(ctx, params)
+	if err != nil {
+		return BankAccount{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return BankAccount{}, err
+	}
+	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+func (s *PostgresStore) Receivers(ctx context.Context, filter ReferenceListFilter) ([]Receiver, error) {
+	rows, err := s.queries.ListReceivers(ctx, sqlcgen.ListReceiversParams{
+		OrgID: tenancy.MustOrg(ctx), IncludeInactive: filter.IncludeInactive, Search: likeEscaped(filter.Search),
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Receiver, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt))
+	}
+	return list, nil
+}
+
+func (s *PostgresStore) Receiver(ctx context.Context, id uuid.UUID) (Receiver, error) {
+	row, err := s.queries.GetReceiver(ctx, sqlcgen.GetReceiverParams{OrgID: tenancy.MustOrg(ctx), ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Receiver{}, ErrReceiverNotFound
+	}
+	if err != nil {
+		return Receiver{}, err
+	}
+	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+func (s *PostgresStore) InsertReceiver(ctx context.Context, input ReceiverInput) (Receiver, error) {
+	isActive := true
+	if input.IsActive != nil {
+		isActive = *input.IsActive
+	}
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return Receiver{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	row, err := s.queries.WithTx(tx).InsertReceiver(ctx, sqlcgen.InsertReceiverParams{
+		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), Name: input.Name,
+		Description: nullableText(input.Description), Phone: nullableText(input.Phone), IsActive: isActive,
+	})
+	if err != nil {
+		return Receiver{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Receiver{}, err
+	}
+	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+// UpdateReceiver follows UpdateBankAccount: lock, merge the set fields, write
+// the whole row.
+func (s *PostgresStore) UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error) {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return Receiver{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := s.queries.WithTx(tx)
+	current, err := queries.GetReceiverForUpdate(ctx, sqlcgen.GetReceiverForUpdateParams{OrgID: orgID, ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Receiver{}, ErrReceiverNotFound
+	}
+	if err != nil {
+		return Receiver{}, err
+	}
+	params := sqlcgen.UpdateReceiverParams{
+		OrgID: orgID, ID: id, Name: current.Name, Description: current.Description,
+		Phone: current.Phone, IsActive: current.IsActive,
+	}
+	if patch.Name != nil {
+		params.Name = *patch.Name
+	}
+	if patch.Description != nil {
+		params.Description = nullableText(patch.Description)
+	}
+	if patch.Phone != nil {
+		params.Phone = nullableText(patch.Phone)
+	}
+	if patch.IsActive != nil {
+		params.IsActive = *patch.IsActive
+	}
+	row, err := queries.UpdateReceiver(ctx, params)
+	if err != nil {
+		return Receiver{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Receiver{}, err
+	}
+	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }

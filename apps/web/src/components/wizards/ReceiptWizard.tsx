@@ -3,16 +3,20 @@
 import {
   Badge,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   ProgressiveDialog,
-  SearchInput,
-  SelectableOptionCard,
 } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type BankAccount,
+  useBankAccounts,
+} from "../../lib/data/bank-accounts";
+import { type Receiver, useReceivers } from "../../lib/data/receivers";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -27,9 +31,17 @@ import {
   type ReceiptCategory,
   type ReceiptDraft,
 } from "../../lib/store";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import DatePicker from "../DatePicker";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
 import { PriceInput } from "../PriceInput";
+import {
+  type EntityPickerOption,
+  EntityPickerPage,
+  EntityPickerTrigger,
+} from "./EntityPickerPage";
+import { BankAccountCreateForm, ReceiverCreateForm } from "./ReceiptPartyForms";
 import { StepSection, SuccessContent } from "./StepContent";
 import { useSubmitState } from "./WizardComponents";
 
@@ -53,6 +65,11 @@ function getYesterdayString(): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Whole Toman from the digits PriceInput keeps; 0 when empty. */
+function digitsToNumber(value: string): number {
+  return Number.parseInt(value.replace(/\D/g, ""), 10) || 0;
+}
+
 const categoryIcons: Record<string, IconName> = {
   ingredients: "box",
   produce: "arrowIn",
@@ -70,6 +87,8 @@ export type ReceiptWizardProps = {
 };
 
 const DRAFT_WRITE_DELAY_MS = 400;
+/** Pause before a typed picker search is sent to the server. */
+const PICKER_SEARCH_DELAY_MS = 250;
 
 function readInitialDraft(userId: string): ReceiptWizardDraft | null {
   if (typeof window === "undefined") return null;
@@ -129,8 +148,17 @@ export function ReceiptWizard({
   const [purchaseDate, setPurchaseDate] = useState<string>(
     initialDraft?.purchaseDate || getTodayString(),
   );
-  const [paymentChoice, setPaymentChoice] = useState<"paid" | "later">(
-    initialDraft?.paymentChoice ?? "paid",
+  const [payerAccountId, setPayerAccountId] = useState<string>(
+    initialDraft?.payerAccountId ?? "",
+  );
+  const [receiverId, setReceiverId] = useState<string>(
+    initialDraft?.receiverId ?? "",
+  );
+  const [paidAmount, setPaidAmount] = useState<string>(
+    initialDraft?.paidAmount ?? "",
+  );
+  const [paidAll, setPaidAll] = useState<boolean>(
+    initialDraft?.paidAll ?? false,
   );
   const [dueOn, setDueOn] = useState<string>(initialDraft?.dueOn ?? "");
   const [file, setFile] = useState<File | null>(null);
@@ -141,7 +169,21 @@ export function ReceiptWizard({
   const [showFullPreview, setShowFullPreview] = useState(false);
   const [isCategoryPageOpen, setIsCategoryPageOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
+  const [isPayerPageOpen, setIsPayerPageOpen] = useState(false);
+  const [payerQuery, setPayerQuery] = useState("");
+  const [isAddingPayer, setIsAddingPayer] = useState(false);
+  const [isReceiverPageOpen, setIsReceiverPageOpen] = useState(false);
+  const [receiverQuery, setReceiverQuery] = useState("");
+  const [isAddingReceiver, setIsAddingReceiver] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // While "paid in full" is checked the paid amount is the total, so it
+  // follows every edit to the total. Editing Paid clears the box.
+  const parsedAmount = digitsToNumber(amount);
+  const paidDigits = paidAll ? amount : paidAmount;
+  const parsedPaid = digitsToNumber(paidDigits);
+  const paidExceedsTotal = parsedPaid > parsedAmount;
+  const showDueDate = parsedAmount > 0 && parsedPaid < parsedAmount;
 
   // One snapshot covers every field the operator can lose to an expired
   // session. A ref keeps the unmount flush on the latest values.
@@ -151,7 +193,10 @@ export function ReceiptWizard({
     categoryId,
     title,
     purchaseDate,
-    paymentChoice,
+    paidAmount,
+    paidAll,
+    payerAccountId,
+    receiverId,
     dueOn,
     notes,
     ...(imageData
@@ -197,7 +242,10 @@ export function ReceiptWizard({
     categoryId,
     title,
     purchaseDate,
-    paymentChoice,
+    paidAmount,
+    paidAll,
+    payerAccountId,
+    receiverId,
     dueOn,
     notes,
     imageData,
@@ -214,9 +262,32 @@ export function ReceiptWizard({
     };
   }, [userId]);
 
+  // Payer and receiver lists: the full list drives the field labels and the
+  // unfiltered page; a typed search asks the server for matching rows only.
+  const payerAll = useBankAccounts("");
+  const payerSearch = useDebouncedValue(
+    payerQuery,
+    PICKER_SEARCH_DELAY_MS,
+  ).trim();
+  const payerSearched = useBankAccounts(payerSearch, payerSearch !== "");
+  const payerList = payerSearch ? payerSearched : payerAll;
+  const receiverAll = useReceivers("");
+  const receiverSearch = useDebouncedValue(
+    receiverQuery,
+    PICKER_SEARCH_DELAY_MS,
+  ).trim();
+  const receiverSearched = useReceivers(receiverSearch, receiverSearch !== "");
+  const receiverList = receiverSearch ? receiverSearched : receiverAll;
+
   const selectedCategory =
     RECEIPT_CATEGORIES.find((cat) => cat.id === categoryId) ||
     RECEIPT_CATEGORIES[0];
+  const selectedPayer: BankAccount | undefined = payerAll.data?.find(
+    (account) => account.id === payerAccountId,
+  );
+  const selectedReceiver: Receiver | undefined = receiverAll.data?.find(
+    (receiver) => receiver.id === receiverId,
+  );
 
   const normalizedCategoryQuery = categoryQuery.trim().toLowerCase();
   const filteredCategories = RECEIPT_CATEGORIES.filter((cat) => {
@@ -227,6 +298,65 @@ export function ReceiptWizard({
       otherName.toLowerCase().includes(normalizedCategoryQuery)
     );
   });
+
+  const payerOptions: EntityPickerOption[] = (payerList.data ?? []).map(
+    (account) => ({
+      id: account.id,
+      label: account.holderName,
+      description: [
+        account.bankName,
+        account.accountRef
+          ? `${t("accountEndingIn")} ${localizeDigits(account.accountRef.slice(-4))}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      icon: "user",
+    }),
+  );
+  const receiverOptions: EntityPickerOption[] = (receiverList.data ?? []).map(
+    (receiver) => ({
+      id: receiver.id,
+      label: receiver.name,
+      description: [
+        receiver.description,
+        receiver.phone ? localizeDigits(receiver.phone) : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      icon: "users",
+    }),
+  );
+
+  // Only one picker page is open at a time; the add forms live inside them.
+  const isPageOpen =
+    isCategoryPageOpen || isPayerPageOpen || isReceiverPageOpen;
+  const pageKey = isCategoryPageOpen
+    ? "category"
+    : isPayerPageOpen
+      ? isAddingPayer
+        ? "payer-add"
+        : "payer"
+      : isReceiverPageOpen
+        ? isAddingReceiver
+          ? "receiver-add"
+          : "receiver"
+        : "form";
+
+  function closePages() {
+    setIsCategoryPageOpen(false);
+    setIsPayerPageOpen(false);
+    setIsAddingPayer(false);
+    setIsReceiverPageOpen(false);
+    setIsAddingReceiver(false);
+  }
+
+  // Back inside an add form returns to the list; back on a list closes the page.
+  function backFromPage() {
+    if (isAddingPayer) setIsAddingPayer(false);
+    else if (isAddingReceiver) setIsAddingReceiver(false);
+    else closePages();
+  }
 
   const handleFileProcess = (file: File) => {
     setErrorMessage(null);
@@ -280,9 +410,11 @@ export function ReceiptWizard({
     }
   };
 
-  const parsedAmount = Number.parseInt(amount.replace(/\D/g, ""), 10);
   const canSubmitStep2 = Boolean(
-    parsedAmount && parsedAmount > 0 && categoryId,
+    parsedAmount > 0 &&
+      categoryId &&
+      !paidExceedsTotal &&
+      (parsedPaid === 0 || payerAccountId),
   );
 
   const handleSubmit = async (e?: FormEvent) => {
@@ -295,9 +427,11 @@ export function ReceiptWizard({
         title: title.trim() || undefined,
         categoryId,
         amount: parsedAmount,
-        // "Paid now" records the whole amount as the first ledger entry.
-        ...(paymentChoice === "paid" ? { paidAmount: parsedAmount } : {}),
-        ...(paymentChoice === "later" && dueOn ? { dueOn } : {}),
+        // Only money actually paid becomes a ledger entry; zero stays unpaid.
+        ...(parsedPaid > 0 ? { paidAmount: parsedPaid } : {}),
+        ...(payerAccountId ? { payerAccountId } : {}),
+        ...(receiverId ? { receiverId } : {}),
+        ...(showDueDate && dueOn ? { dueOn } : {}),
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
         file: file ?? undefined,
@@ -314,7 +448,7 @@ export function ReceiptWizard({
     {
       id: "details",
       label: t("receiptDetails"),
-      parts: { total: 2, completed: isCategoryPageOpen ? 2 : 1 },
+      parts: { total: 2, completed: isPageOpen ? 2 : 1 },
     },
   ];
   const dialogLabels = {
@@ -323,10 +457,10 @@ export function ReceiptWizard({
     steps: t("wizardSteps"),
   };
   const primaryAction =
-    step === 1 && isCategoryPageOpen
+    step === 1 && isPageOpen
       ? {
           label: t("back"),
-          onClick: () => setIsCategoryPageOpen(false),
+          onClick: backFromPage,
         }
       : step === 0
         ? {
@@ -370,13 +504,9 @@ export function ReceiptWizard({
         steps={dialogSteps}
         stepIndex={step}
         progress="segments"
-        focusKey={`${step}-${isCategoryPageOpen ? "category" : "form"}`}
+        focusKey={`${step}-${pageKey}`}
         onBack={
-          isCategoryPageOpen
-            ? undefined
-            : step === 1
-              ? () => setStep(0)
-              : undefined
+          isPageOpen ? undefined : step === 1 ? () => setStep(0) : undefined
         }
         primaryAction={primaryAction}
         error={submitState.error}
@@ -583,48 +713,85 @@ export function ReceiptWizard({
           </StepSection>
         )}
 
-        {/* PAGE 2: FIELDS / CATEGORY */}
+        {/* PAGE 2: FIELDS, OR A PICKER PAGE OPENED FROM ONE OF THEM */}
         {step === 1 &&
           (isCategoryPageOpen ? (
-            <StepSection title={t("receiptCategory")}>
-              <SearchInput
-                className="search-field"
-                value={categoryQuery}
-                onChange={(event) => setCategoryQuery(event.target.value)}
-                placeholder={t("searchCategories")}
-                autoFocus
-              />
-              <div className="-mx-1 max-h-[55vh] space-y-2 overflow-y-auto px-1 py-1">
-                {filteredCategories.map((cat: ReceiptCategory) => {
-                  const isSelected = categoryId === cat.id;
-                  const iconName = categoryIcons[cat.slug] || "receipt";
-                  return (
-                    <SelectableOptionCard
-                      key={cat.id}
-                      name="receipt-category"
-                      value={cat.id}
-                      selected={isSelected}
-                      onSelect={() => {
-                        setCategoryId(cat.id);
-                        setIsCategoryPageOpen(false);
-                      }}
-                      label={cat.name[locale]}
-                      description={locale === "fa" ? cat.name.en : cat.name.fa}
-                      icon={
-                        <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                          <Icon name={iconName} className="size-4" />
-                        </div>
-                      }
-                    />
-                  );
-                })}
-              </div>
-              {filteredCategories.length === 0 && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  {t("noResults")}
-                </p>
-              )}
-            </StepSection>
+            <EntityPickerPage
+              name="receipt-category"
+              title={t("receiptCategory")}
+              searchPlaceholder={t("searchCategories")}
+              query={categoryQuery}
+              onQueryChange={setCategoryQuery}
+              options={filteredCategories.map((cat: ReceiptCategory) => ({
+                id: cat.id,
+                label: cat.name[locale],
+                description: locale === "fa" ? cat.name.en : cat.name.fa,
+                icon: categoryIcons[cat.slug] || "receipt",
+              }))}
+              selectedId={categoryId}
+              onSelect={(id) => {
+                if (id) setCategoryId(id);
+                closePages();
+              }}
+            />
+          ) : isPayerPageOpen ? (
+            <EntityPickerPage
+              name="receipt-payer"
+              title={t("payer")}
+              searchPlaceholder={t("searchBankAccounts")}
+              query={payerQuery}
+              onQueryChange={setPayerQuery}
+              options={payerOptions}
+              isLoading={payerList.isPending}
+              isError={payerList.isError}
+              selectedId={payerAccountId || null}
+              onSelect={(id) => {
+                setPayerAccountId(id ?? "");
+                closePages();
+              }}
+              noneOption={parsedPaid > 0 ? undefined : { label: t("noPayer") }}
+              addLabel={t("addBankAccount")}
+              onAdd={() => setIsAddingPayer(true)}
+              isAdding={isAddingPayer}
+              addForm={
+                <BankAccountCreateForm
+                  onCancel={() => setIsAddingPayer(false)}
+                  onCreated={(account) => {
+                    setPayerAccountId(account.id);
+                    closePages();
+                  }}
+                />
+              }
+            />
+          ) : isReceiverPageOpen ? (
+            <EntityPickerPage
+              name="receipt-receiver"
+              title={t("receiver")}
+              searchPlaceholder={t("searchReceivers")}
+              query={receiverQuery}
+              onQueryChange={setReceiverQuery}
+              options={receiverOptions}
+              isLoading={receiverList.isPending}
+              isError={receiverList.isError}
+              selectedId={receiverId || null}
+              onSelect={(id) => {
+                setReceiverId(id ?? "");
+                closePages();
+              }}
+              noneOption={{ label: t("noReceiver") }}
+              addLabel={t("addReceiver")}
+              onAdd={() => setIsAddingReceiver(true)}
+              isAdding={isAddingReceiver}
+              addForm={
+                <ReceiverCreateForm
+                  onCancel={() => setIsAddingReceiver(false)}
+                  onCreated={(receiver) => {
+                    setReceiverId(receiver.id);
+                    closePages();
+                  }}
+                />
+              }
+            />
           ) : (
             <StepSection
               title={t("receiptDetails")}
@@ -673,8 +840,49 @@ export function ReceiptWizard({
                 }}
                 className="space-y-4"
               >
-                {/* Category and Amount Grid */}
+                {/* Date and category */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">
+                        {t("receiptDate")}
+                      </span>
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setPurchaseDate(getTodayString())}
+                          className={[
+                            "min-h-11 px-1 hover:underline cursor-pointer",
+                            purchaseDate === getTodayString()
+                              ? "text-primary font-semibold"
+                              : "text-muted-foreground",
+                          ].join(" ")}
+                        >
+                          {t("today")}
+                        </button>
+                        <span className="text-muted-foreground/40">•</span>
+                        <button
+                          type="button"
+                          onClick={() => setPurchaseDate(getYesterdayString())}
+                          className={[
+                            "min-h-11 px-1 hover:underline cursor-pointer",
+                            purchaseDate === getYesterdayString()
+                              ? "text-primary font-semibold"
+                              : "text-muted-foreground",
+                          ].join(" ")}
+                        >
+                          {t("yesterday")}
+                        </button>
+                      </div>
+                    </div>
+                    <DatePicker
+                      placeholder={t("receiptDate")}
+                      value={purchaseDate}
+                      onValueChange={setPurchaseDate}
+                      className="w-full"
+                    />
+                  </div>
+
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="wizard-receipt-category"
@@ -683,112 +891,20 @@ export function ReceiptWizard({
                       <span>{t("receiptCategory")}</span>
                       <span className="text-destructive ms-1">*</span>
                     </label>
-
-                    {/* Category trigger opens the picker page inside this sheet */}
-                    <button
+                    <EntityPickerTrigger
                       id="wizard-receipt-category"
-                      type="button"
-                      aria-required="true"
+                      icon={
+                        categoryIcons[selectedCategory?.slug || ""] || "receipt"
+                      }
+                      label={selectedCategory?.name[locale]}
+                      placeholder={t("receiptCategory")}
+                      ariaRequired
                       onClick={() => {
                         setCategoryQuery("");
                         setIsCategoryPageOpen(true);
                       }}
-                      className="h-10 px-3 flex items-center justify-between rounded-lg border border-border bg-card text-foreground hover:border-primary/50 text-xs sm:text-sm font-medium transition-colors cursor-pointer text-start focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="size-5 rounded bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                          <Icon
-                            name={
-                              categoryIcons[selectedCategory?.slug || ""] ||
-                              "receipt"
-                            }
-                            className="size-3"
-                          />
-                        </div>
-                        <span className="truncate">
-                          {selectedCategory?.name[locale]}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 text-muted-foreground shrink-0">
-                        <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                          {t("change")}
-                        </span>
-                        <Icon name="chevron" className="size-4" />
-                      </div>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label
-                      htmlFor="wizard-receipt-amount"
-                      className="text-xs font-semibold text-foreground"
-                    >
-                      <span>{t("amount")}</span>
-                      <span className="text-destructive ms-1">*</span>
-                    </label>
-                    <PriceInput
-                      id="wizard-receipt-amount"
-                      value={amount}
-                      onValueChange={setAmount}
-                      unitLabel={t("toman")}
-                      locale={locale}
-                      placeholder={localizeDigits("0")}
-                      aria-required="true"
-                      className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                     />
                   </div>
-                </div>
-
-                {/* Payment choice: settled now, or later with an optional due date */}
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-foreground">
-                    {t("paymentStatus")}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {(
-                      [
-                        { value: "paid", label: t("receiptPaidNow") },
-                        { value: "later", label: t("receiptPayLater") },
-                      ] as const
-                    ).map((choice) => {
-                      const isSelected = paymentChoice === choice.value;
-                      return (
-                        <button
-                          key={choice.value}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => {
-                            setPaymentChoice(choice.value);
-                            if (choice.value === "paid") setDueOn("");
-                          }}
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                            isSelected
-                              ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                              : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {choice.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {paymentChoice === "later" && (
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <label
-                        htmlFor="wizard-receipt-due-date"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        {t("receiptDueDate")}
-                      </label>
-                      <input
-                        id="wizard-receipt-due-date"
-                        type="date"
-                        value={dueOn}
-                        onChange={(e) => setDueOn(e.target.value)}
-                        className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary"
-                      />
-                    </div>
-                  )}
                 </div>
 
                 {/* Title */}
@@ -809,53 +925,136 @@ export function ReceiptWizard({
                   />
                 </div>
 
-                {/* Purchase date */}
+                {/* Total and payer */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="wizard-receipt-date"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        {t("receiptDate")}
-                      </label>
-                      <div className="flex items-center gap-1.5 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => setPurchaseDate(getTodayString())}
-                          className={[
-                            "hover:underline cursor-pointer",
-                            purchaseDate === getTodayString()
-                              ? "text-primary font-semibold"
-                              : "text-muted-foreground",
-                          ].join(" ")}
-                        >
-                          {t("today")}
-                        </button>
-                        <span className="text-muted-foreground/40">•</span>
-                        <button
-                          type="button"
-                          onClick={() => setPurchaseDate(getYesterdayString())}
-                          className={[
-                            "hover:underline cursor-pointer",
-                            purchaseDate === getYesterdayString()
-                              ? "text-primary font-semibold"
-                              : "text-muted-foreground",
-                          ].join(" ")}
-                        >
-                          {t("yesterday")}
-                        </button>
-                      </div>
-                    </div>
-                    <input
-                      id="wizard-receipt-date"
-                      type="date"
-                      value={purchaseDate}
-                      onChange={(e) => setPurchaseDate(e.target.value)}
-                      className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary"
+                    <label
+                      htmlFor="wizard-receipt-amount"
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      <span>{t("amount")}</span>
+                      <span className="text-destructive ms-1">*</span>
+                    </label>
+                    <PriceInput
+                      id="wizard-receipt-amount"
+                      value={amount}
+                      onValueChange={setAmount}
+                      unitLabel={t("toman")}
+                      locale={locale}
+                      placeholder={localizeDigits("0")}
+                      aria-required="true"
+                      className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                     />
                   </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="wizard-receipt-payer"
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      {t("payer")}
+                    </label>
+                    <EntityPickerTrigger
+                      id="wizard-receipt-payer"
+                      icon="user"
+                      label={selectedPayer?.holderName}
+                      placeholder={t("selectPayer")}
+                      onClick={() => {
+                        setPayerQuery("");
+                        setIsPayerPageOpen(true);
+                      }}
+                    />
+                    {parsedPaid > 0 && !payerAccountId && (
+                      <p className="text-xs text-destructive">
+                        {t("receiptPayerRequired")}
+                      </p>
+                    )}
+                  </div>
                 </div>
+
+                {/* Receiver and paid amount */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="wizard-receipt-receiver"
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      {t("receiver")}
+                    </label>
+                    <EntityPickerTrigger
+                      id="wizard-receipt-receiver"
+                      icon="users"
+                      label={selectedReceiver?.name}
+                      placeholder={t("selectReceiver")}
+                      onClick={() => {
+                        setReceiverQuery("");
+                        setIsReceiverPageOpen(true);
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="wizard-receipt-paid"
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      {t("receiptPaid")}
+                    </label>
+                    <PriceInput
+                      id="wizard-receipt-paid"
+                      value={paidDigits}
+                      onValueChange={(digits) => {
+                        setPaidAll(false);
+                        setPaidAmount(digits);
+                      }}
+                      unitLabel={t("toman")}
+                      locale={locale}
+                      placeholder={localizeDigits("0")}
+                      aria-invalid={paidExceedsTotal || undefined}
+                      className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
+                    />
+                    {paidExceedsTotal && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {t("receiptPaidExceedsTotal")}
+                      </p>
+                    )}
+                    <div className="flex min-h-11 items-center gap-2">
+                      <Checkbox
+                        id="wizard-receipt-paid-all"
+                        checked={paidAll}
+                        onCheckedChange={(checked) => {
+                          const next = checked === true;
+                          // Unchecking keeps the figure on screen as the typed value.
+                          setPaidAmount(next ? amount : paidDigits);
+                          setPaidAll(next);
+                        }}
+                      />
+                      <label
+                        htmlFor="wizard-receipt-paid-all"
+                        className="text-xs font-medium text-foreground cursor-pointer"
+                      >
+                        {t("paidInFull")}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Due date only while money is still owed */}
+                {showDueDate && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold text-foreground">
+                      {t("receiptDueDate")}
+                    </span>
+                    <DatePicker
+                      placeholder={t("receiptDueDate")}
+                      value={dueOn}
+                      onValueChange={setDueOn}
+                      clearable
+                      onClear={() => setDueOn("")}
+                      className="w-full"
+                    />
+                  </div>
+                )}
 
                 {/* Notes */}
                 <div className="space-y-1.5">

@@ -24,13 +24,14 @@ import (
 func TestCreateReceiptWithInitialPayment(t *testing.T) {
 	server := newReceiptTestServer(t)
 	fields := map[string]string{
-		"title":          "advance payment",
-		"category_id":    "c1111111-1111-1111-1111-111111111111",
-		"amount":         "10000000",
-		"purchase_at":    "2026-10-10T06:00:00+03:30",
-		"due_on":         "2026-11-10",
-		"paid_amount":    "2000000",
-		"payment_method": "transfer",
+		"title":            "advance payment",
+		"category_id":      "c1111111-1111-1111-1111-111111111111",
+		"amount":           "10000000",
+		"purchase_at":      "2026-10-10T06:00:00+03:30",
+		"due_on":           "2026-11-10",
+		"paid_amount":      "2000000",
+		"payment_method":   "transfer",
+		"payer_account_id": insertPayerAccount(t, server),
 	}
 	response := server.upload(t, fields, "advance.pdf", []byte("%PDF-1.7\nadvance"))
 	if response.StatusCode != fiber.StatusCreated {
@@ -115,6 +116,7 @@ func TestCreateReceiptRollsBackWhenPaymentInsertFails(t *testing.T) {
 		"title": "rolled back", "category_id": "c1111111-1111-1111-1111-111111111111",
 		"amount": "10000000", "purchase_at": "2026-10-10T06:00:00+03:30",
 		"paid_amount": "2000000", "payment_method": "cash",
+		"payer_account_id": insertPayerAccount(t, server),
 	}
 	response := server.upload(t, fields, "rolled-back.pdf", []byte("%PDF-1.7\nrolled back"))
 	if response.StatusCode != fiber.StatusInternalServerError {
@@ -190,6 +192,7 @@ func TestCreateReceiptPaymentFieldsWithoutAmountAreIgnored(t *testing.T) {
 
 	fields["title"] = "explicit paid at"
 	fields["paid_amount"] = "1000000"
+	fields["payer_account_id"] = insertPayerAccount(t, server)
 	fields["payment_method"] = "card"
 	fields["paid_at"] = "2026-10-20T10:00:00Z"
 	response = server.upload(t, fields, "explicit-paid-at.pdf", []byte("%PDF-1.7\nexplicit paid at"))

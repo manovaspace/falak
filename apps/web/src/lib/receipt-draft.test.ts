@@ -34,7 +34,10 @@ const draft = (
   categoryId: "ingredients",
   title: "بازار",
   purchaseDate: "2026-11-01",
-  paymentChoice: "later",
+  paidAmount: "100000",
+  paidAll: false,
+  payerAccountId: "bank-1",
+  receiverId: "receiver-1",
   dueOn: "2026-11-08",
   notes: "سبزی و میوه",
   ...overrides,
@@ -72,7 +75,9 @@ describe("receipt draft storage", () => {
     );
     assert.equal(readReceiptDraft(storage, "bad"), null);
     assert.equal(readReceiptDraft(storage, "good")?.amount, "10");
-    assert.equal(readReceiptDraft(storage, "good")?.paymentChoice, "paid");
+    assert.equal(readReceiptDraft(storage, "good")?.paidAll, false);
+    assert.equal(readReceiptDraft(storage, "good")?.paidAmount, "");
+    assert.equal(readReceiptDraft(storage, "good")?.payerAccountId, "");
     assert.equal(readReceiptDraft(storage, "good")?.step, 0);
   });
 
@@ -117,13 +122,59 @@ describe("receipt draft storage", () => {
     assert.equal(huge.amount, "250000");
   });
 
-  it("treats a draft with no text and no photo as empty", () => {
+  it("keeps the payment fields and the paid-in-full box across a reload", () => {
+    const storage = memoryStorage();
+    writeReceiptDraft(
+      storage,
+      "u1",
+      draft({ paidAmount: "", paidAll: true, payerAccountId: "bank-9" }),
+    );
+    const restored = readReceiptDraft(storage, "u1");
+    assert.equal(restored?.paidAll, true);
+    assert.equal(restored?.payerAccountId, "bank-9");
+    assert.equal(restored?.receiverId, "receiver-1");
+  });
+
+  it("drops the retired pay-now/pay-later choice from stored drafts", () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      RECEIPT_DRAFT_STORAGE_KEY,
+      JSON.stringify({ u1: { amount: "10", paymentChoice: "later" } }),
+    );
+    const restored = readReceiptDraft(storage, "u1");
+    assert.equal(restored?.amount, "10");
+    assert.equal("paymentChoice" in (restored ?? {}), false);
+  });
+
+  it("treats a draft with no text, money or photo as empty", () => {
     assert.equal(
       isEmptyReceiptDraft(
-        draft({ amount: "", title: "", notes: "", dueOn: "" }),
+        draft({
+          amount: "",
+          title: "",
+          notes: "",
+          dueOn: "",
+          paidAmount: "",
+          payerAccountId: "",
+          receiverId: "",
+        }),
       ),
       true,
     );
     assert.equal(isEmptyReceiptDraft(draft({ amount: "" })), false);
+    assert.equal(
+      isEmptyReceiptDraft(
+        draft({
+          amount: "",
+          title: "",
+          notes: "",
+          dueOn: "",
+          paidAmount: "5",
+          payerAccountId: "",
+          receiverId: "",
+        }),
+      ),
+      false,
+    );
   });
 });

@@ -701,6 +701,92 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReceiptCategory" } }
+  /api/v1/bank-accounts:
+    get:
+      operationId: listBankAccounts
+      summary: List bank accounts (requires receipts.read)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Bank accounts remain an unpaged array, ordered by holder name.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BankAccount" } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
+    post:
+      operationId: createBankAccount
+      summary: Create a bank account (requires receipts.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BankAccountCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created bank account, content: { application/json: { schema: { $ref: "#/components/schemas/BankAccount" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid bank account }
+  /api/v1/bank-accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateBankAccount
+      summary: Update a bank account; only the fields sent change (requires receipts.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BankAccountPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated bank account, content: { application/json: { schema: { $ref: "#/components/schemas/BankAccount" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid bank account or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Bank account not found }
+  /api/v1/receivers:
+    get:
+      operationId: listReceivers
+      summary: List receivers (requires receipts.read)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Receivers remain an unpaged array, ordered by name.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Receiver" } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
+    post:
+      operationId: createReceiver
+      summary: Create a receiver (requires receipts.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiverCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created receiver, content: { application/json: { schema: { $ref: "#/components/schemas/Receiver" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid receiver }
+  /api/v1/receivers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateReceiver
+      summary: Update a receiver; only the fields sent change (requires receipts.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiverPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated receiver, content: { application/json: { schema: { $ref: "#/components/schemas/Receiver" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid receiver or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Receiver not found }
   /api/v1/receipts/field-config:
     get:
       operationId: getReceiptFieldConfig
@@ -786,7 +872,9 @@ paths:
                 due_on: { type: string, description: "Calendar due date as YYYY-MM-DD; empty or omitted means no due date" }
                 extras: { type: string, description: "JSON object of optional fields configured for the organization; unknown keys are rejected" }
                 lines: { type: string, description: "JSON array of receipt lines; requires receipt_lines_enabled for the organization" }
-                paid_amount: { type: string, description: Optional first payment as a positive Toman decimal; stored as exact Rial value }
+                payer_account_id: { type: string, format: uuid, description: "Active bank account that paid; required when paid_amount is positive" }
+                receiver_id: { type: string, format: uuid, description: Optional active receiver }
+                paid_amount: { type: string, description: Optional first payment as a positive Toman decimal, stored as exact Rial value; zero or omitted records no payment; requires payer_account_id }
                 payment_method: { type: string, enum: [cash, card, transfer, cheque, other], description: Method for paid_amount; defaults to cash and is ignored without paid_amount }
                 paid_at: { type: string, format: date-time, description: Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount }
                 file: { type: string, format: binary, description: "Optional photo. PDF, JPEG, or PNG; default limit 10 MiB" }
@@ -2000,6 +2088,11 @@ components:
       in: query
       description: Case-insensitive literal substring search, up to 200 characters.
       schema: { type: string, maxLength: 200 }
+    IncludeInactive:
+      name: include_inactive
+      in: query
+      description: Include inactive rows. Defaults to false, so the list shows only active rows.
+      schema: { type: boolean, default: false }
     ItemSort:
       name: sort
       in: query
@@ -2333,9 +2426,67 @@ components:
         name_fa: { type: string }
         name_en: { type: string }
         sort_order: { type: integer }
+    BankAccount:
+      type: object
+      required: [id, holder_name, holder_subject, bank_name, account_ref, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        holder_name: { type: string, maxLength: 120, description: The person who owns the account }
+        holder_subject: { type: [string, "null"], maxLength: 128, description: Identity subject when the holder has a system account; null otherwise }
+        bank_name: { type: string, maxLength: 80 }
+        account_ref: { type: [string, "null"], maxLength: 64, description: Card, IBAN or account number as free text }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    BankAccountCreate:
+      type: object
+      required: [holder_name, bank_name]
+      properties:
+        holder_name: { type: string, minLength: 1, maxLength: 120 }
+        holder_subject: { type: [string, "null"], maxLength: 128 }
+        bank_name: { type: string, minLength: 1, maxLength: 80 }
+        account_ref: { type: [string, "null"], maxLength: 64 }
+    BankAccountPatch:
+      type: object
+      minProperties: 1
+      description: Only the fields present change. An empty optional string clears the stored value.
+      properties:
+        holder_name: { type: string, minLength: 1, maxLength: 120 }
+        holder_subject: { type: [string, "null"], maxLength: 128 }
+        bank_name: { type: string, minLength: 1, maxLength: 80 }
+        account_ref: { type: [string, "null"], maxLength: 64 }
+        is_active: { type: boolean }
+    Receiver:
+      type: object
+      required: [id, name, description, phone, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 120 }
+        description: { type: [string, "null"], maxLength: 500 }
+        phone: { type: [string, "null"], maxLength: 32 }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReceiverCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: [string, "null"], maxLength: 500 }
+        phone: { type: [string, "null"], maxLength: 32, description: Digits, plus signs, spaces and dashes }
+        is_active: { type: boolean, default: true }
+    ReceiverPatch:
+      type: object
+      minProperties: 1
+      description: Only the fields present change. An empty optional string clears the stored value.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: [string, "null"], maxLength: 500 }
+        phone: { type: [string, "null"], maxLength: 32 }
+        is_active: { type: boolean }
     Receipt:
       type: object
-      required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
+      required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, payer_account_id, payer_account_name, receiver_id, receiver_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, "null"] }
@@ -2348,6 +2499,10 @@ components:
         entered_amount: { type: string }
         amount_minor_units: { type: string }
         due_on: { type: [string, "null"], description: "Calendar due date as YYYY-MM-DD, or null when the receipt has none" }
+        payer_account_id: { type: [string, "null"], format: uuid, description: "Bank account that paid the receipt; null when none is named" }
+        payer_account_name: { type: [string, "null"], description: "Holder name and bank name of the payer account, joined by an em dash; null when none is named" }
+        receiver_id: { type: [string, "null"], format: uuid, description: "Receiver the receipt was paid to; null when none is named" }
+        receiver_name: { type: [string, "null"], description: "Name of the receiver; null when none is named" }
         paid_entered_amount: { type: string, description: Paid Toman decimal derived from the unvoided ledger }
         paid_minor_units: { type: string, description: Paid Rial value derived from the unvoided ledger }
         remaining_entered_amount: { type: string, description: Remaining Toman decimal; never negative }
@@ -2433,6 +2588,8 @@ components:
         notes: { type: [string, "null"], maxLength: 10000 }
         purchase_at: { type: string, format: date-time }
         due_on: { type: [string, "null"], description: "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD" }
+        payer_account_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded" }
+        receiver_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current receiver; null or an empty string clears it" }
         extras: { type: object, additionalProperties: true, description: "Absent keeps the current extras; unknown keys are rejected" }
         lines: { type: array, items: { $ref: "#/components/schemas/ReceiptLineInput" }, description: "Absent keeps the current lines; requires receipt_lines_enabled" }
     IamPermission:

@@ -319,7 +319,21 @@ export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
   };
 }
 
-export function receiptToUi(receipt: ApiReceipt): Receipt {
+/** Payer and receiver fields the API adds to receipt responses and the upload form. */
+type ApiReceiptParties = {
+  payer_account_id?: string | null;
+  payer_account_name?: string | null;
+  receiver_id?: string | null;
+  receiver_name?: string | null;
+};
+
+/** Upload body with the payer and receiver fields the generated type does not list yet. */
+type ReceiptUploadBody = CreateReceiptData["body"] & {
+  payer_account_id?: string;
+  receiver_id?: string;
+};
+
+export function receiptToUi(receipt: ApiReceipt & ApiReceiptParties): Receipt {
   return {
     id: receipt.id,
     title: receipt.title ?? undefined,
@@ -339,6 +353,10 @@ export function receiptToUi(receipt: ApiReceipt): Receipt {
     purchaseAt: receipt.purchase_at,
     uploaderSubject: receipt.uploader_subject,
     uploaderName: receipt.uploader_name,
+    payerAccountId: receipt.payer_account_id ?? undefined,
+    payerAccountName: receipt.payer_account_name ?? undefined,
+    receiverId: receipt.receiver_id ?? undefined,
+    receiverName: receipt.receiver_name ?? undefined,
     originalFilename: receipt.original_filename ?? undefined,
     mediaType: receipt.media_type ?? undefined,
     fileSize: receipt.file_size ?? undefined,
@@ -347,9 +365,7 @@ export function receiptToUi(receipt: ApiReceipt): Receipt {
 }
 
 /** Multipart body for the receipt upload; amounts travel as exact decimal strings. */
-export function receiptDraftToBody(
-  draft: ReceiptDraft,
-): CreateReceiptData["body"] {
+export function receiptDraftToBody(draft: ReceiptDraft): ReceiptUploadBody {
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),
@@ -358,6 +374,8 @@ export function receiptDraftToBody(
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
     ...(draft.dueOn ? { due_on: draft.dueOn } : {}),
+    ...(draft.payerAccountId ? { payer_account_id: draft.payerAccountId } : {}),
+    ...(draft.receiverId ? { receiver_id: draft.receiverId } : {}),
     // A zero first payment means "unpaid", not a zero-amount ledger row.
     ...(draft.paidAmount !== undefined && draft.paidAmount > 0
       ? {

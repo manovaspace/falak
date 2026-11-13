@@ -261,6 +261,61 @@ describe("receipts", () => {
     assert.equal(receipt.quantityUnit, "kg");
   });
 
+  it("maps the payer and receiver, leaving them absent when unset", () => {
+    const base = {
+      id: "r1",
+      category_id: "c1",
+      entered_amount: "1000",
+      purchase_at: "2026-10-24T12:00:00Z",
+      uploader_subject: "sub",
+      uploader_name: "Sara",
+      created_at: "2026-10-24T12:00:00Z",
+    };
+    const withParties = receiptToUi({
+      ...base,
+      payer_account_id: "bank-1",
+      payer_account_name: "Ali Rezaei",
+      receiver_id: "rcv-1",
+      receiver_name: "Warehouse",
+    } as never);
+    assert.equal(withParties.payerAccountId, "bank-1");
+    assert.equal(withParties.payerAccountName, "Ali Rezaei");
+    assert.equal(withParties.receiverId, "rcv-1");
+    assert.equal(withParties.receiverName, "Warehouse");
+
+    const bare = receiptToUi({
+      ...base,
+      payer_account_id: null,
+      payer_account_name: null,
+      receiver_id: null,
+      receiver_name: null,
+    } as never);
+    assert.equal(bare.payerAccountId, undefined);
+    assert.equal(bare.receiverId, undefined);
+  });
+
+  it("sends payer and receiver only when chosen, and paid only when above zero", () => {
+    const base = {
+      categoryId: "c1",
+      amount: 1000,
+      purchaseAt: "2026-10-24T12:00:00.000Z",
+    };
+    const unpaid = receiptDraftToBody({ ...base, paidAmount: 0 });
+    assert.equal("paid_amount" in unpaid, false);
+    assert.equal("payer_account_id" in unpaid, false);
+    assert.equal("receiver_id" in unpaid, false);
+
+    const paid = receiptDraftToBody({
+      ...base,
+      paidAmount: 400,
+      payerAccountId: "bank-1",
+      receiverId: "rcv-1",
+    });
+    assert.equal(paid.paid_amount, "400");
+    assert.equal(paid.payer_account_id, "bank-1");
+    assert.equal(paid.receiver_id, "rcv-1");
+  });
+
   it("defaults payment totals on a receipt without the new columns", () => {
     // Rows generated before the payment ledger existed have no paid/remaining.
     const receipt = receiptToUi({

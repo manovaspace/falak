@@ -44,6 +44,12 @@ type Receipt struct {
 	EnteredAmount    string  `json:"entered_amount"`
 	AmountMinorUnits string  `json:"amount_minor_units"`
 	DueOn            *string `json:"due_on"`
+	// PayerAccountID and ReceiverID are null when the receipt names none. The
+	// names are resolved in the same query as the row.
+	PayerAccountID   *string `json:"payer_account_id"`
+	PayerAccountName *string `json:"payer_account_name"`
+	ReceiverID       *string `json:"receiver_id"`
+	ReceiverName     *string `json:"receiver_name"`
 
 	// Derived from the payment ledger on every read; never stored on receipts.
 	PaidEnteredAmount      string    `json:"paid_entered_amount"`
@@ -98,6 +104,13 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/receipts/:id/file", h.Auth.Middleware(identity.PermissionReceiptsRead), h.download)
 	api.Get("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsRead), h.get)
 	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
+	// Bank accounts and receivers are reference lists for receipts (00043).
+	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.listBankAccounts)
+	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.createBankAccount)
+	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.updateBankAccount)
+	api.Get("/receivers", h.Auth.Middleware(identity.PermissionReceiptsRead), h.listReceivers)
+	api.Post("/receivers", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.createReceiver)
+	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.updateReceiver)
 }
 
 func (h Handler) categories(c fiber.Ctx) error {
@@ -188,8 +201,10 @@ func (h Handler) create(c fiber.Ctx) error {
 		dueOn = &value
 	}
 	// No paid_amount means no payment, whatever payment_method or paid_at say.
+	// A paid_amount of zero is the same as no payment; any other value is a
+	// recorded payment and needs a payer below.
 	var initialPayment *CreatePaymentInput
-	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" {
+	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" && !isZeroAmount(paidAmount) {
 		paidMinor, err := toMinorUnits(paidAmount)
 		if err != nil {
 			return fiber.NewError(400, "paid_amount must be a positive whole Toman value")
@@ -208,6 +223,14 @@ func (h Handler) create(c fiber.Ctx) error {
 		}
 		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
 	}
+	payerAccountID, err := h.activePayerAccount(c, c.FormValue("payer_account_id"))
+	if err != nil {
+		return err
+	}
+	receiverID, err := h.activeReceiver(c, c.FormValue("receiver_id"))
+	if err != nil {
+		return err
+	}
 	extras, err := decodeExtrasForm(c.FormValue("extras"))
 	if err != nil {
 		return fiber.NewError(400, "extras must be a JSON object")
@@ -225,7 +248,9 @@ func (h Handler) create(c fiber.Ctx) error {
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
-		DueOn: dueOn, InitialPayment: initialPayment, Extras: extras, Lines: lines,
+		DueOn: dueOn, InitialPayment: initialPayment,
+		PayerAccountID: uuidText(payerAccountID), ReceiverID: uuidText(receiverID),
+		Extras: extras, Lines: lines,
 	})
 	if err != nil {
 		var limit *planlimits.LimitError
@@ -235,7 +260,7 @@ func (h Handler) create(c fiber.Ctx) error {
 		switch err {
 		case errReceiptStorageUnavailable, errReceiptUpload:
 			return fiber.NewError(503, err.Error())
-		case errReceiptTitleTooLong, errReceiptNotesTooLong, errReceiptDueOnInvalid, errReceiptPaymentInvalid, errReceiptPaymentExceedsTotal, errReceiptPaymentMethod:
+		case errReceiptTitleTooLong, errReceiptNotesTooLong, errReceiptDueOnInvalid, errReceiptPaymentInvalid, errReceiptPaymentExceedsTotal, errReceiptPaymentMethod, errReceiptPayerRequired:
 			return fiber.NewError(400, err.Error())
 		default:
 			return fiber.NewError(500, "unable to save receipt metadata")
@@ -557,6 +582,10 @@ func (h Handler) update(c fiber.Ctx) error {
 		DueOn  json.RawMessage `json:"due_on"`
 		Extras json.RawMessage `json:"extras"`
 		Lines  json.RawMessage `json:"lines"`
+		// payer_account_id and receiver_id are three-state like due_on: absent
+		// keeps the stored reference, null or "" clears it, a UUID sets it.
+		PayerAccountID json.RawMessage `json:"payer_account_id"`
+		ReceiverID     json.RawMessage `json:"receiver_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return fiber.NewError(400, "invalid receipt body")
@@ -657,11 +686,39 @@ func (h Handler) update(c fiber.Ctx) error {
 			return receiptFieldError(err)
 		}
 	}
+	setPayer := len(request.PayerAccountID) > 0
+	var payerAccountID *uuid.UUID
+	if setPayer {
+		raw, err := optionalJSONString(request.PayerAccountID)
+		if err != nil {
+			return fiber.NewError(400, "payer_account_id must be a UUID or null")
+		}
+		if payerAccountID, err = h.activePayerAccount(c, raw); err != nil {
+			return err
+		}
+		// Clearing the payer is refused while the receipt has recorded payments.
+		if payerAccountID == nil && isPositiveMinor(current.PaidMinorUnits) {
+			return fiber.NewError(400, errReceiptPayerRequired.Error())
+		}
+	}
+	setReceiver := len(request.ReceiverID) > 0
+	var receiverID *uuid.UUID
+	if setReceiver {
+		raw, err := optionalJSONString(request.ReceiverID)
+		if err != nil {
+			return fiber.NewError(400, "receiver_id must be a UUID or null")
+		}
+		if receiverID, err = h.activeReceiver(c, raw); err != nil {
+			return err
+		}
+	}
 	err = h.Store.UpdateReceipt(c.Context(), ReceiptUpdate{
 		ID: id, Title: title, CategoryID: categoryID,
 		EnteredAmount: amount, AmountMinorUnits: minor,
 		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
 		SetDueOn: setDueOn, DueOn: dueOn,
+		SetPayerAccount: setPayer, PayerAccountID: payerAccountID,
+		SetReceiverID: setReceiver, ReceiverID: receiverID,
 		SetExtras: setExtras, Extras: extras,
 		SetLines: setLines, Lines: lines,
 	})
@@ -798,6 +855,81 @@ func toMinorUnits(value string) (string, error) {
 		return "", fmt.Errorf("fractional rial")
 	}
 	return rat.Num().String(), nil
+}
+
+// isZeroAmount reports whether value is a well-formed decimal equal to zero.
+// toMinorUnits rejects zero (a payment must be positive); paid_amount treats it
+// as no payment instead.
+func isZeroAmount(value string) bool {
+	if !validDecimal(value, 16, 8) {
+		return false
+	}
+	rat, ok := new(big.Rat).SetString(value)
+	return ok && rat.Sign() == 0
+}
+
+// isPositiveMinor reports whether a Rial decimal string is greater than zero.
+func isPositiveMinor(value string) bool {
+	amount, ok := new(big.Int).SetString(strings.TrimSpace(value), 10)
+	return ok && amount.Sign() > 0
+}
+
+// optionalJSONString reads a JSON string or null. null reads as the empty
+// string, which callers treat as "clear".
+func optionalJSONString(raw json.RawMessage) (string, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return "", nil
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(value), nil
+}
+
+// uuidText returns the canonical text of an optional id, or nil.
+func uuidText(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	value := id.String()
+	return &value
+}
+
+// activePayerAccount parses an optional payer_account_id and checks that the
+// bank account exists, is active, and belongs to the caller's organization. A
+// blank value means no payer and returns nil without a store call.
+func (h Handler) activePayerAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, fiber.NewError(400, "invalid payer_account_id")
+	}
+	account, err := h.Store.BankAccount(c.Context(), id)
+	if err != nil || !account.IsActive {
+		return nil, fiber.NewError(400, "payer account is unavailable")
+	}
+	return &id, nil
+}
+
+// activeReceiver is activePayerAccount for receiver_id.
+func (h Handler) activeReceiver(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, fiber.NewError(400, "invalid receiver_id")
+	}
+	receiver, err := h.Store.Receiver(c.Context(), id)
+	if err != nil || !receiver.IsActive {
+		return nil, fiber.NewError(400, "receiver is unavailable")
+	}
+	return &id, nil
 }
 
 func validDecimal(value string, maxIntegerDigits, maxFractionDigits int) bool {

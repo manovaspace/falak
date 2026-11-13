@@ -2,6 +2,7 @@ package receipts
 
 import (
 	"context"
+	"errors"
 	"io"
 	"time"
 
@@ -47,8 +48,12 @@ type ReceiptInsert struct {
 	ObjectKey        *string
 	DueOn            *time.Time
 	InitialPayment   *ReceiptPaymentInsert
-	Extras           map[string]any
-	Lines            []ReceiptLine
+	// PayerAccountID and ReceiverID are canonical UUID text or nil. The HTTP
+	// layer has already checked that each row is active and in the organization.
+	PayerAccountID *string
+	ReceiverID     *string
+	Extras         map[string]any
+	Lines          []ReceiptLine
 }
 
 // ReceiptPaymentInsert is the optional payment recorded with a new receipt. It
@@ -74,10 +79,16 @@ type ReceiptUpdate struct {
 	PurchaseAt       time.Time
 	SetDueOn         bool
 	DueOn            *time.Time
-	Extras           map[string]any
-	SetExtras        bool
-	Lines            []ReceiptLine
-	SetLines         bool
+	// SetPayerAccount and SetReceiverID distinguish "leave alone" from "clear"
+	// (the field set with a nil value).
+	SetPayerAccount bool
+	PayerAccountID  *uuid.UUID
+	SetReceiverID   bool
+	ReceiverID      *uuid.UUID
+	Extras          map[string]any
+	SetExtras       bool
+	Lines           []ReceiptLine
+	SetLines        bool
 }
 
 // PaymentRecord is a validated payment the store records against one receipt.
@@ -119,4 +130,92 @@ type Store interface {
 	// receipt field allowlist and the receipt-line capability (ADR-053).
 	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
 	SaveFieldConfig(ctx context.Context, config OrgFieldConfig) (OrgFieldConfig, error)
+
+	// Bank accounts and receivers are organization reference lists. Every
+	// method is scoped to the organization in the context.
+	BankAccounts(ctx context.Context, filter ReferenceListFilter) ([]BankAccount, error)
+	BankAccount(ctx context.Context, id uuid.UUID) (BankAccount, error)
+	InsertBankAccount(ctx context.Context, input BankAccountInput) (BankAccount, error)
+	UpdateBankAccount(ctx context.Context, id uuid.UUID, patch BankAccountPatch) (BankAccount, error)
+
+	Receivers(ctx context.Context, filter ReferenceListFilter) ([]Receiver, error)
+	Receiver(ctx context.Context, id uuid.UUID) (Receiver, error)
+	InsertReceiver(ctx context.Context, input ReceiverInput) (Receiver, error)
+	UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error)
+}
+
+// ErrBankAccountNotFound and ErrReceiverNotFound report a reference row that
+// does not exist in the caller's organization. The HTTP layer maps both to 404.
+var (
+	ErrBankAccountNotFound = errors.New("bank account not found")
+	ErrReceiverNotFound    = errors.New("receiver not found")
+)
+
+// BankAccount is one organization bank account as the API returns it. A bank
+// account belongs to exactly one holder: HolderSubject is set only when that
+// holder has a system account.
+type BankAccount struct {
+	ID            string    `json:"id"`
+	HolderName    string    `json:"holder_name"`
+	HolderSubject *string   `json:"holder_subject"`
+	BankName      string    `json:"bank_name"`
+	AccountRef    *string   `json:"account_ref"`
+	IsActive      bool      `json:"is_active"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// Receiver is one organization receiver as the API returns it.
+type Receiver struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description *string   `json:"description"`
+	Phone       *string   `json:"phone"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ReferenceListFilter is the query shared by the bank account and receiver
+// lists. Search is the raw term; the store escapes and normalises it.
+type ReferenceListFilter struct {
+	IncludeInactive bool
+	Search          string
+}
+
+// BankAccountInput creates a bank account. A nil or empty optional field is
+// stored as NULL.
+type BankAccountInput struct {
+	HolderName    string
+	HolderSubject *string
+	BankName      string
+	AccountRef    *string
+}
+
+// BankAccountPatch changes the fields that are set. A nil field keeps its
+// stored value; an empty optional string clears it.
+type BankAccountPatch struct {
+	HolderName    *string
+	HolderSubject *string
+	BankName      *string
+	AccountRef    *string
+	IsActive      *bool
+}
+
+// ReceiverInput creates a receiver. A nil or empty optional field is stored as
+// NULL; IsActive defaults to true when the caller leaves it nil.
+type ReceiverInput struct {
+	Name        string
+	Description *string
+	Phone       *string
+	IsActive    *bool
+}
+
+// ReceiverPatch changes the fields that are set, with the same rules as
+// BankAccountPatch.
+type ReceiverPatch struct {
+	Name        *string
+	Description *string
+	Phone       *string
+	IsActive    *bool
 }

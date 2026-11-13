@@ -126,6 +126,12 @@ export type Receipt = {
   uploaderSubject: string;
   /** Current name of the uploader; empty when unset. */
   uploaderName: string;
+  /** Bank account that paid the receipt; absent when none was recorded. */
+  payerAccountId?: string;
+  payerAccountName?: string;
+  /** Receiver the receipt was paid to; absent when none was recorded. */
+  receiverId?: string;
+  receiverName?: string;
   /** Absent when the receipt was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
@@ -146,6 +152,10 @@ export type ReceiptDraft = {
   paymentMethod?: PaymentMethod;
   /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
   paidAt?: string;
+  /** Bank account that paid the receipt; required by the API when `paidAmount` is set. */
+  payerAccountId?: string;
+  /** Receiver the receipt was paid to; optional. */
+  receiverId?: string;
   quantity?: number;
   quantityUnit?: Receipt["quantityUnit"];
   notes?: string;
