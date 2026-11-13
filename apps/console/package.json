@@ -20,7 +20,7 @@
     "@manovaspace/ui": "^1.4.0",
     "@manovaspace/versioning": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
-    "next": "16.4.5",
+    "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.91.0",
