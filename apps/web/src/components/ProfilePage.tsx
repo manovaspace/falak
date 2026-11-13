@@ -53,7 +53,7 @@ export default function ProfilePage({
                 setSheetOpen(true);
                 setSavedNotice(null);
               }}
-              className="flex w-full min-h-11 items-center justify-between gap-3 text-start rounded-md hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring px-2 -mx-2 transition-colors cursor-pointer"
+              className="flex w-full min-h-11 touch-target items-center justify-between gap-3 text-start rounded-md hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring px-2 -mx-2 transition-colors cursor-pointer"
               aria-label={`${t("name")}, ${nameSet ? currentName : t("profileNameMissing")}`}
             >
               <dt className="text-sm text-muted-foreground">{t("name")}</dt>
