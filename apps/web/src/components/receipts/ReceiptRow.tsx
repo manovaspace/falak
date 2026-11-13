@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, cn, Row } from "@manovaspace/ui";
+import { Badge, CalendarIcon, cn, Row } from "@manovaspace/ui";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { displayName } from "../../lib/display-name";
 import { useI18n } from "../../lib/i18n";
@@ -11,8 +11,8 @@ import {
   receiptRowStatus,
 } from "../../lib/receipt-status";
 import { RECEIPT_CATEGORIES, type Receipt } from "../../lib/store";
+import Icon from "../Icon";
 import { PriceValue } from "../PriceValue";
-import { ReceiptFile } from "../ReceiptFile";
 import { ReceiptPaymentProgress } from "../ReceiptPaymentProgress";
 import { IconButton } from "../ui";
 
@@ -69,19 +69,15 @@ export function ReceiptRow({
       onClick={() => onOpen(receipt)}
       onKeyDown={onKeyDown}
       leading={
-        <div className="size-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center shrink-0">
-          <ReceiptFile
-            receipt={receipt}
-            alt={t("receiptDetails")}
-            className="size-full object-cover"
-          />
+        <div className="size-10 rounded-lg bg-muted/60 border border-border flex items-center justify-center shrink-0 text-muted-foreground">
+          <Icon name="receipt" className="size-5" />
         </div>
       }
     >
       {/* Desktop layout: aligned with ReceiptListHeader */}
       <div className="hidden md:grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_10rem_9rem_7rem_7rem] items-center gap-3 text-start">
         <div className="min-w-0">
-          <div className="font-semibold text-foreground truncate">
+          <div className="text-sm font-semibold text-foreground truncate">
             {receipt.title || category?.name[locale] || t("receiptAction")}
           </div>
           {receipt.notes && (
@@ -106,7 +102,7 @@ export function ReceiptRow({
         </div>
         <div className="text-end font-bold tabular-nums text-foreground">
           <div className="ms-auto flex w-full flex-col items-end gap-1">
-            <div>
+            <div className="text-primary font-bold">
               <PriceValue amount={receipt.amount} locale={locale} />{" "}
               <span className="text-[10px] font-normal text-muted-foreground">
                 {t("toman")}
@@ -117,23 +113,25 @@ export function ReceiptRow({
                 paid={receipt.paid}
                 total={receipt.amount}
                 locale={locale}
+                variant="compact"
               />
             </div>
           </div>
         </div>
-        <div className="text-xs text-muted-foreground tabular-nums">
-          {formatReceiptDate(receipt.purchaseAt, locale)}
+        <div className="text-xs text-muted-foreground tabular-nums flex items-center gap-1">
+          <CalendarIcon className="size-3.5 text-muted-foreground shrink-0" />
+          <span>{formatReceiptDate(receipt.purchaseAt, locale)}</span>
         </div>
         <div className="text-xs text-foreground truncate">{uploader}</div>
       </div>
 
-      {/* Mobile layout */}
+      {/* Mobile layout: unified compact card */}
       <div className="flex md:hidden min-w-0 flex-1 items-center justify-between gap-3 text-start">
-        <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-xs font-semibold text-foreground">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="m-0 truncate text-sm font-semibold text-foreground">
             {receipt.title || category?.name[locale] || t("receiptAction")}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
               {category ? category.name[locale] : t("receiptCategory")}
             </Badge>
@@ -146,25 +144,24 @@ export function ReceiptRow({
             >
               {badge.label}
             </Badge>
-            <span className="text-[10px] text-muted-foreground">
-              {formatReceiptDate(receipt.purchaseAt, locale)}
+          </div>
+          <div className="flex items-center gap-1 text-[10px] text-muted-foreground tabular-nums">
+            <CalendarIcon className="size-3 text-muted-foreground shrink-0" />
+            <span>{formatReceiptDate(receipt.purchaseAt, locale)}</span>
+          </div>
+        </div>
+        <div className="shrink-0 w-32 text-end space-y-1">
+          <div className="text-xs font-bold tabular-nums text-primary">
+            <PriceValue amount={receipt.amount} locale={locale} />{" "}
+            <span className="text-[10px] font-normal text-muted-foreground">
+              {t("toman")}
             </span>
           </div>
-          <p className="m-0 mt-0.5 truncate text-[10px] text-muted-foreground">
-            {t("uploadedBy")}: {uploader}
-          </p>
-        </div>
-        <div className="shrink-0 text-end">
-          <span className="block text-xs font-bold tabular-nums text-primary">
-            <PriceValue amount={receipt.amount} locale={locale} />
-          </span>
-          <span className="text-[10px] text-muted-foreground">
-            {t("toman")}
-          </span>
           <ReceiptPaymentProgress
             paid={receipt.paid}
             total={receipt.amount}
             locale={locale}
+            variant="compact"
           />
         </div>
         {canRecord && receipt.remaining > 0 && (

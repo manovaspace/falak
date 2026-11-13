@@ -35,4 +35,28 @@ describe("Receipts Row migration to RowList and Row", () => {
       "ReceiptRow must not use legacy mobile border-b border-border",
     );
   });
+
+  it("ReceiptRow uses compact card elements and tokens", () => {
+    const source = read("./ReceiptRow.tsx");
+    assert.ok(
+      source.includes('Icon name="receipt"'),
+      "ReceiptRow must use document-icon tile in leading slot",
+    );
+    assert.ok(
+      source.includes('variant="compact"'),
+      "ReceiptRow must use compact variant of ReceiptPaymentProgress",
+    );
+    assert.ok(
+      source.includes("CalendarIcon"),
+      "ReceiptRow must render CalendarIcon with date",
+    );
+    assert.ok(
+      source.includes("size-11 shrink-0 rounded-xl"),
+      "ReceiptRow must preserve 44px quick-pay touch target",
+    );
+    assert.ok(
+      source.includes("event.stopPropagation()"),
+      "ReceiptRow quick-pay must stop event propagation",
+    );
+  });
 });

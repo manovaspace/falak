@@ -12,12 +12,12 @@ const receipt = (
 });
 
 describe("receipt status copy", () => {
-  it("puts overdue before the payment status", () => {
-    assert.equal(
-      receiptRowStatus(receipt({ status: "partial", isOverdue: true }))
-        .labelKey,
-      "receiptStatusOverdue",
+  it("puts overdue before the payment status with danger tone", () => {
+    const overdueStatus = receiptRowStatus(
+      receipt({ status: "partial", isOverdue: true }),
     );
+    assert.equal(overdueStatus.labelKey, "receiptStatusOverdue");
+    assert.equal(overdueStatus.tone, "danger");
   });
 
   it("maps each payment status to its row label and tone", () => {

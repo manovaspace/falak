@@ -7,13 +7,27 @@ describe("ReceiptPaymentProgress completion meter", () => {
   const componentPath = path.resolve(__dirname, "./ReceiptPaymentProgress.tsx");
   const component = fs.readFileSync(componentPath, "utf-8");
 
-  it("labels the percentage above the bar and the hint below it", () => {
-    const label = component.indexOf("{label}");
-    const bar = component.indexOf('role="progressbar"');
-    const hint = component.indexOf("hint &&");
+  it("labels the percentage above the bar and the hint below it in default variant", () => {
+    const defaultBlock = component.slice(
+      component.indexOf('return (\n    <div className={cn("grid gap-2"'),
+    );
+    const label = defaultBlock.indexOf("{label}");
+    const bar = defaultBlock.indexOf('role="progressbar"');
+    const hint = defaultBlock.indexOf("hint &&");
     assert.ok(label !== -1 && bar !== -1 && hint !== -1, "markers missing");
     assert.ok(label < bar, "the percentage must render above the bar");
     assert.ok(bar < hint, "the outstanding-amount hint must render below it");
+  });
+
+  it("provides a compact variant with a thinner bar and single-line layout", () => {
+    assert.ok(
+      component.includes('variant === "compact"'),
+      "must support compact variant",
+    );
+    assert.ok(
+      component.includes("h-1.5"),
+      "compact variant must use thinner bar (h-1.5)",
+    );
   });
 
   it("exposes the meter to assistive technology", () => {
