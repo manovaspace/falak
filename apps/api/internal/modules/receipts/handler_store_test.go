@@ -13,6 +13,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/orbit-auth/authorization"
 )
 
 // fakeReceiptStore implements only the methods a test exercises. The embedded
@@ -34,7 +36,7 @@ type fakeReceiptStore struct {
 	listErr    error
 }
 
-func (s fakeReceiptStore) Categories(context.Context) ([]ReceiptCategory, error) {
+func (s fakeReceiptStore) Categories(context.Context, bool) ([]ReceiptCategory, error) {
 	return s.categories, s.categoriesErr
 }
 
@@ -90,6 +92,49 @@ func TestCategoriesStoreFailureIs500(t *testing.T) {
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", response.StatusCode)
+	}
+}
+
+func TestCategoriesIncludeInactiveWithoutPermissionIs403(t *testing.T) {
+	handler := Handler{Store: fakeReceiptStore{}}
+	app := fiber.New()
+	app.Get("/receipt-categories", handler.categories)
+
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories?include_inactive=true", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", response.StatusCode)
+	}
+}
+
+func TestCategoriesIncludeInactiveWithPermission(t *testing.T) {
+	handler := Handler{Store: fakeReceiptStore{categories: []ReceiptCategory{
+		{ID: "6f2f0f0e-0000-4000-8000-000000000001", Slug: "ingredients", NameFA: "مواد اولیه", NameEN: "Ingredients", SortOrder: 1, IsActive: true},
+		{ID: "6f2f0f0e-0000-4000-8000-000000000002", Slug: "old-tools", NameFA: "ابزار قدیم", NameEN: "Old Tools", SortOrder: 2, IsActive: false},
+	}}}
+	app := fiber.New()
+	app.Get("/receipt-categories", func(c fiber.Ctx) error {
+		c.Locals("principal", identity.Principal{Roles: []authorization.Role{identity.RoleAdmin}})
+		return handler.categories(c)
+	})
+
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories?include_inactive=true", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.StatusCode)
+	}
+	var categories []ReceiptCategory
+	if err := json.NewDecoder(response.Body).Decode(&categories); err != nil {
+		t.Fatal(err)
+	}
+	if len(categories) != 2 || categories[1].IsActive {
+		t.Fatalf("categories = %+v, want 2 categories with inactive included", categories)
 	}
 }
 
@@ -211,6 +256,7 @@ func TestCreateCategoryValidation(t *testing.T) {
 		`{}`,
 		`{"name_fa":"","name_en":"tools"}`,
 		`{"name_fa":"ابزار","name_en":"   "}`,
+		`{"name_fa":"ابزار","name_en":"!@#$%"}`,
 		`not-json`,
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/receipt-categories", strings.NewReader(payload))

@@ -694,6 +694,11 @@ paths:
     get:
       operationId: listReceiptCategories
       summary: List active predefined receipt categories
+      parameters:
+        - name: include_inactive
+          in: query
+          description: When true, return all categories including inactive ones (requires receipts.categories.manage).
+          schema: { type: boolean }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -701,6 +706,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReceiptCategory" } }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing receipts.categories.manage permission when include_inactive is true }
     post:
       operationId: createReceiptCategory
       summary: Create a new receipt category (requires receipts.categories.manage)
@@ -2457,13 +2463,14 @@ components:
         last_seen_at: { type: string, format: date-time }
     ReceiptCategory:
       type: object
-      required: [id, slug, name_fa, name_en, sort_order]
+      required: [id, slug, name_fa, name_en, sort_order, is_active]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
         sort_order: { type: integer }
+        is_active: { type: boolean }
     ReceiptCategoryInput:
       type: object
       required: [name_fa, name_en]

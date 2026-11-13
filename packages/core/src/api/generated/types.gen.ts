@@ -211,6 +211,7 @@ export type ReceiptCategory = {
     name_fa: string;
     name_en: string;
     sort_order: number;
+    is_active: boolean;
 };
 
 export type ReceiptCategoryInput = {
@@ -2711,11 +2712,20 @@ export type SetReasonActiveResponse = SetReasonActiveResponses[keyof SetReasonAc
 export type ListReceiptCategoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * When true, return all categories including inactive ones (requires receipts.categories.manage).
+         */
+        include_inactive?: boolean;
+    };
     url: '/api/v1/receipt-categories';
 };
 
 export type ListReceiptCategoriesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

@@ -58,6 +58,9 @@ export function ReceiptCategoryDialog({
         });
       }
       await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
+      await qc.invalidateQueries({
+        queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+      });
       onClose();
     } catch {
       setError("errorGeneric");
@@ -72,7 +75,13 @@ export function ReceiptCategoryDialog({
       onClose={onClose}
       title={isEditing ? t("editReceiptCategory") : t("addReceiptCategory")}
     >
-      <div className="flex flex-col gap-4 p-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSave();
+        }}
+        className="flex flex-col gap-4 p-4"
+      >
         <TextField
           label={t("receiptCategoryNameFA")}
           value={nameFA}
@@ -88,17 +97,22 @@ export function ReceiptCategoryDialog({
         />
         {error && <p className="text-sm text-destructive">{t(error)}</p>}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
             {t("cancel")}
           </Button>
           <Button
-            onClick={handleSave}
+            type="submit"
             disabled={saving || !nameFA.trim() || !nameEN.trim()}
           >
             {saving ? <Spinner className="size-4" /> : t("save")}
           </Button>
         </div>
-      </div>
+      </form>
     </ResponsiveSheet>
   );
 }

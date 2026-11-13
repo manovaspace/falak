@@ -20,12 +20,28 @@ describe("ReceiptCategoriesPage and ReceiptCategoryDialog", () => {
       source.includes("updateReceiptCategory"),
       "must call updateReceiptCategory",
     );
+    assert.ok(
+      source.includes("useReceiptCategoriesAdmin"),
+      "must use useReceiptCategoriesAdmin",
+    );
+    assert.ok(
+      source.includes("editReceiptCategory"),
+      "must have aria-label for edit button",
+    );
+    assert.ok(
+      source.includes("deactivateCategory"),
+      "must have aria-label for toggle button",
+    );
     assert.ok(source.includes("ReceiptCategoryDialog"), "must render dialog");
   });
 
   it("ReceiptCategoryDialog wraps form in ResponsiveSheet with text fields and actions", () => {
     const source = read("./ReceiptCategoryDialog.tsx");
     assert.ok(source.includes("ResponsiveSheet"), "must use ResponsiveSheet");
+    assert.ok(
+      source.includes("<form"),
+      "must wrap content in form for keyboard submission",
+    );
     assert.ok(source.includes("TextField"), "must use TextField");
     assert.ok(
       source.includes("createReceiptCategory"),

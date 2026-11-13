@@ -16,6 +16,7 @@ type ReceiptCategory struct {
 	NameFA    string `json:"name_fa"`
 	NameEN    string `json:"name_en"`
 	SortOrder int    `json:"sort_order"`
+	IsActive  bool   `json:"is_active"`
 }
 
 // ReceiptCategoryInsert is a validated new category to create for an org.
@@ -128,7 +129,9 @@ type PaymentRecord struct {
 // transaction boundaries live in the Postgres implementation, never in the
 // HTTP handlers.
 type Store interface {
-	Categories(ctx context.Context) ([]ReceiptCategory, error)
+	// Categories returns active categories. If includeInactive is true,
+	// returns all categories (requires the caller to check receipts.categories.manage).
+	Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error)
 	CategoryActive(ctx context.Context, id uuid.UUID) (bool, error)
 	CategoryNames(ctx context.Context, id uuid.UUID) (nameFA, nameEN string, err error)
 	InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error)

@@ -118,15 +118,40 @@ func (s *PostgresStore) applyPaymentNames(ctx context.Context, payments []Paymen
 	return nil
 }
 
-func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, error) {
-	rows, err := s.queries.ListReceiptCategories(ctx, nullableOrg(tenancy.MustOrg(ctx)))
+func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error) {
+	org := nullableOrg(tenancy.MustOrg(ctx))
+	if includeInactive {
+		rows, err := s.queries.ListAllReceiptCategories(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		list := make([]ReceiptCategory, 0, len(rows))
+		for _, row := range rows {
+			list = append(list, ReceiptCategory{
+				ID:        row.ID.String(),
+				Slug:      row.Slug,
+				NameFA:    row.NameFa,
+				NameEN:    row.NameEn,
+				SortOrder: int(row.SortOrder),
+				IsActive:  row.IsActive,
+			})
+		}
+		return list, nil
+	}
+
+	rows, err := s.queries.ListReceiptCategories(ctx, org)
 	if err != nil {
 		return nil, err
 	}
 	list := make([]ReceiptCategory, 0, len(rows))
 	for _, row := range rows {
 		list = append(list, ReceiptCategory{
-			ID: row.ID.String(), Slug: row.Slug, NameFA: row.NameFa, NameEN: row.NameEn, SortOrder: int(row.SortOrder),
+			ID:        row.ID.String(),
+			Slug:      row.Slug,
+			NameFA:    row.NameFa,
+			NameEN:    row.NameEn,
+			SortOrder: int(row.SortOrder),
+			IsActive:  true,
 		})
 	}
 	return list, nil
@@ -181,6 +206,7 @@ func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert Receip
 		NameFA:    row.NameFa,
 		NameEN:    row.NameEn,
 		SortOrder: int(row.SortOrder),
+		IsActive:  row.IsActive,
 	}, nil
 }
 
@@ -210,6 +236,7 @@ func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update Receip
 		NameFA:    row.NameFa,
 		NameEN:    row.NameEn,
 		SortOrder: int(row.SortOrder),
+		IsActive:  row.IsActive,
 	}, nil
 }
 

@@ -29,6 +29,7 @@ describe("Receipts Subsystem", () => {
         name_fa: "مواد اولیه",
         name_en: "Ingredients",
         sort_order: 1,
+        is_active: true,
       },
     ];
     assert.equal(categoryName(categories, "cat-1", "fa"), "مواد اولیه");

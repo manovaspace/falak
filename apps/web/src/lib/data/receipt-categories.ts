@@ -19,6 +19,20 @@ export function useReceiptCategories() {
   });
 }
 
+export function useReceiptCategoriesAdmin() {
+  return useQuery({
+    queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+    queryFn: async () => {
+      const { data } = await listReceiptCategories({
+        query: { include_inactive: true },
+        throwOnError: true,
+      });
+      return data ?? [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /** Resolve a category id to its localized name. Returns the id if not found. */
 export function categoryName(
   categories: ReceiptCategory[],

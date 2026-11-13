@@ -119,7 +119,13 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 }
 
 func (h Handler) categories(c fiber.Ctx) error {
-	list, err := h.Store.Categories(c.Context())
+	includeInactive := c.Query("include_inactive") == "true"
+	if includeInactive {
+		if !identity.HasPermission(c, identity.PermReceiptsCategoriesManage) {
+			return fiber.NewError(403, "insufficient permissions")
+		}
+	}
+	list, err := h.Store.Categories(c.Context(), includeInactive)
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipt categories")
 	}
@@ -142,6 +148,9 @@ func (h Handler) createCategory(c fiber.Ctx) error {
 		return fiber.NewError(400, "name_fa and name_en are required")
 	}
 	slug := slugify(req.NameEN)
+	if slug == "" {
+		return fiber.NewError(400, "name_en must contain at least one alphanumeric character")
+	}
 	id := uuid.New().String()
 	cat, err := h.Store.InsertReceiptCategory(c.Context(), ReceiptCategoryInsert{
 		ID: id, Slug: slug, NameFA: req.NameFA, NameEN: req.NameEN,
@@ -199,10 +208,11 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 	return c.JSON(cat)
 }
 
+var nonAlphanumericRe = regexp.MustCompile(`[^a-z0-9]+`)
+
 func slugify(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
-	re := regexp.MustCompile(`[^a-z0-9]+`)
-	s = re.ReplaceAllString(s, "-")
+	s = nonAlphanumericRe.ReplaceAllString(s, "-")
 	s = strings.Trim(s, "-")
 	if len(s) > 50 {
 		s = s[:50]

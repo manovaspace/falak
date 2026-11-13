@@ -294,7 +294,7 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 const insertReceiptCategory = `-- name: InsertReceiptCategory :one
 INSERT INTO receipts.receipt_categories (id, org_id, slug, name_fa, name_en, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, slug, name_fa, name_en, sort_order
+RETURNING id, slug, name_fa, name_en, sort_order, is_active
 `
 
 type InsertReceiptCategoryParams struct {
@@ -312,6 +312,7 @@ type InsertReceiptCategoryRow struct {
 	NameFa    string
 	NameEn    string
 	SortOrder int32
+	IsActive  bool
 }
 
 func (q *Queries) InsertReceiptCategory(ctx context.Context, arg InsertReceiptCategoryParams) (InsertReceiptCategoryRow, error) {
@@ -330,6 +331,7 @@ func (q *Queries) InsertReceiptCategory(ctx context.Context, arg InsertReceiptCa
 		&i.NameFa,
 		&i.NameEn,
 		&i.SortOrder,
+		&i.IsActive,
 	)
 	return i, err
 }
@@ -379,6 +381,50 @@ func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAllReceiptCategories = `-- name: ListAllReceiptCategories :many
+SELECT id, slug, name_fa, name_en, sort_order, is_active FROM receipts.receipt_categories
+WHERE org_id=$1 ORDER BY sort_order, slug
+`
+
+type ListAllReceiptCategoriesRow struct {
+	ID        uuid.UUID
+	Slug      string
+	NameFa    string
+	NameEn    string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) ListAllReceiptCategories(ctx context.Context, orgID uuid.UUID) ([]ListAllReceiptCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllReceiptCategories, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllReceiptCategoriesRow
+	for rows.Next() {
+		var i ListAllReceiptCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.NameFa,
+			&i.NameEn,
+			&i.SortOrder,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBankAccounts = `-- name: ListBankAccounts :many
@@ -665,7 +711,7 @@ const updateReceiptCategoryNames = `-- name: UpdateReceiptCategoryNames :one
 UPDATE receipts.receipt_categories
 SET name_fa=COALESCE($3, name_fa), name_en=COALESCE($4, name_en)
 WHERE id=$1 AND org_id=$2
-RETURNING id, slug, name_fa, name_en, sort_order
+RETURNING id, slug, name_fa, name_en, sort_order, is_active
 `
 
 type UpdateReceiptCategoryNamesParams struct {
@@ -681,6 +727,7 @@ type UpdateReceiptCategoryNamesRow struct {
 	NameFa    string
 	NameEn    string
 	SortOrder int32
+	IsActive  bool
 }
 
 func (q *Queries) UpdateReceiptCategoryNames(ctx context.Context, arg UpdateReceiptCategoryNamesParams) (UpdateReceiptCategoryNamesRow, error) {
@@ -697,6 +744,7 @@ func (q *Queries) UpdateReceiptCategoryNames(ctx context.Context, arg UpdateRece
 		&i.NameFa,
 		&i.NameEn,
 		&i.SortOrder,
+		&i.IsActive,
 	)
 	return i, err
 }

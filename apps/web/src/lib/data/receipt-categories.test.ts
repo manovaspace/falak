@@ -11,6 +11,13 @@ describe("receipt-categories data module", () => {
     assert.deepEqual(RECEIPT_CATEGORIES_QUERY_KEY, ["receipt-categories"]);
   });
 
+  it("defines admin query key", () => {
+    assert.deepEqual(
+      [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+      ["receipt-categories", "all"],
+    );
+  });
+
   it("resolves category names localized or falls back to id", () => {
     const categories: ReceiptCategory[] = [
       {
@@ -19,6 +26,7 @@ describe("receipt-categories data module", () => {
         name_fa: "مواد اولیه",
         name_en: "Ingredients",
         sort_order: 1,
+        is_active: true,
       },
       {
         id: "c2",
@@ -26,6 +34,7 @@ describe("receipt-categories data module", () => {
         name_fa: "میوه و سبزیجات",
         name_en: "Produce",
         sort_order: 2,
+        is_active: true,
       },
     ];
 

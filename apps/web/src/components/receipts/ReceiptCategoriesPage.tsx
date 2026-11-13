@@ -15,30 +15,29 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   RECEIPT_CATEGORIES_QUERY_KEY,
-  useReceiptCategories,
+  useReceiptCategoriesAdmin,
 } from "../../lib/data/receipt-categories";
 import { useI18n } from "../../lib/i18n";
 import Icon from "../Icon";
 import { ReceiptCategoryDialog } from "./ReceiptCategoryDialog";
 
-type AdminCategory = ReceiptCategory & { is_active?: boolean };
-
 export default function ReceiptCategoriesPage() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
-  const { data: rawCategories = [], isLoading } = useReceiptCategories();
-  const categories = rawCategories as AdminCategory[];
+  const { data: categories = [], isLoading } = useReceiptCategoriesAdmin();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ReceiptCategory | undefined>();
 
-  async function toggleActive(cat: AdminCategory) {
-    const isActive = cat.is_active ?? true;
+  async function toggleActive(cat: ReceiptCategory) {
     await updateReceiptCategory({
       path: { id: cat.id },
-      body: { is_active: !isActive },
+      body: { is_active: !cat.is_active },
       throwOnError: true,
     });
     await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
+    await qc.invalidateQueries({
+      queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+    });
   }
 
   return (
@@ -76,7 +75,7 @@ export default function ReceiptCategoriesPage() {
           </TableRow>
         ) : (
           categories.map((cat) => {
-            const isActive = cat.is_active ?? true;
+            const isActive = cat.is_active;
             return (
               <TableRow key={cat.id}>
                 <TableCell className="font-medium">
@@ -99,6 +98,7 @@ export default function ReceiptCategoriesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={t("editReceiptCategory")}
                       onClick={() => {
                         setEditing(cat);
                         setDialogOpen(true);
@@ -109,6 +109,11 @@ export default function ReceiptCategoriesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={
+                        isActive
+                          ? t("deactivateCategory")
+                          : t("activateCategory")
+                      }
                       onClick={() => toggleActive(cat)}
                     >
                       <Icon

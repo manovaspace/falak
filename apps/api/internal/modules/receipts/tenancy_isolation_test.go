@@ -65,7 +65,7 @@ func TestReceiptsAreScopedToOrganization(t *testing.T) {
 	}
 	paymentB := bDetail.Payments[0]
 
-	if categories, err := store.Categories(ctxA); err != nil {
+	if categories, err := store.Categories(ctxA, false); err != nil {
 		t.Fatalf("list organization A categories: %v", err)
 	} else {
 		for _, category := range categories {

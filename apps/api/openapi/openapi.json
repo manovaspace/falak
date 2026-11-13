@@ -2570,6 +2570,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "name_en": {
             "type": "string"
           },
@@ -2588,7 +2591,8 @@
           "slug",
           "name_fa",
           "name_en",
-          "sort_order"
+          "sort_order",
+          "is_active"
         ],
         "type": "object"
       },
@@ -7574,6 +7578,16 @@
     "/api/v1/receipt-categories": {
       "get": {
         "operationId": "listReceiptCategories",
+        "parameters": [
+          {
+            "description": "When true, return all categories including inactive ones (requires receipts.categories.manage).",
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -7587,6 +7601,10 @@
               }
             },
             "description": "Active receipt categories remain an unpaged array."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing receipts.categories.manage permission when include_inactive is true"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
