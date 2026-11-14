@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { navigationFor } from "../lib/access";
+import {
+  categoryName,
+  type ReceiptCategory,
+} from "../lib/data/receipt-categories";
 import { operationsForRole } from "../lib/operations";
-import { RECEIPT_CATEGORIES } from "../lib/store";
 
 const adminPermissions = new Set([
   "inventory.catalog.manage",
   "inventory.balance.read",
   "receipts.read",
+  "receipts.categories.manage",
   "users.staff.manage",
   "reports.read",
 ]);
@@ -18,17 +22,20 @@ const staffPermissions = new Set([
 ]);
 
 describe("Receipts Subsystem", () => {
-  it("defines standard predefined receipt categories", () => {
-    assert.equal(RECEIPT_CATEGORIES.length, 6);
-    const slugs = RECEIPT_CATEGORIES.map((c) => c.slug);
-    assert.deepEqual(slugs, [
-      "ingredients",
-      "produce",
-      "packaging",
-      "equipment",
-      "utilities",
-      "other",
-    ]);
+  it("resolves category names localized or falls back to id", () => {
+    const categories: ReceiptCategory[] = [
+      {
+        id: "cat-1",
+        slug: "ingredients",
+        name_fa: "مواد اولیه",
+        name_en: "Ingredients",
+        sort_order: 1,
+        is_active: true,
+      },
+    ];
+    assert.equal(categoryName(categories, "cat-1", "fa"), "مواد اولیه");
+    assert.equal(categoryName(categories, "cat-1", "en"), "Ingredients");
+    assert.equal(categoryName(categories, "missing-id", "fa"), "missing-id");
   });
 
   it("configures operations menu based on user role", () => {
@@ -69,6 +76,20 @@ describe("Receipts Subsystem", () => {
     assert.equal(
       adminFinance?.sections.some((section) => section.key === "receipts"),
       true,
+    );
+    assert.equal(
+      adminFinance?.sections.some((section) => section.key === "categories"),
+      true,
+    );
+
+    const readOnlyFinance = financeFor(new Set(["receipts.read"]));
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "receipts"),
+      true,
+    );
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "categories"),
+      false,
     );
     assert.equal(financeFor(new Set(staffPermissions)), undefined);
   });

@@ -29,11 +29,12 @@ const (
 	PermReceiptsExport         = authorization.Permission("receipts.export")
 	// Recording and voiding a payment moves money; it is narrower than editing
 	// receipt metadata so a future role can keep one without the other.
-	PermReceiptsPaymentsRecord = authorization.Permission("receipts.payments.record")
-	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
-	PermSystemManage           = authorization.Permission("system.manage")
-	PermReportsRead            = authorization.Permission("reports.read")
+	PermReceiptsPaymentsRecord   = authorization.Permission("receipts.payments.record")
+	PermReceiptsCategoriesManage = authorization.Permission("receipts.categories.manage")
+	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
+	PermSystemManage             = authorization.Permission("system.manage")
+	PermReportsRead              = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are one
 	// permission held by managers only. The People module is a subscription.
 	PermPeopleManage = authorization.Permission("people.manage")
@@ -77,6 +78,7 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermReceiptsWrite, Description: "Create and edit receipts"},
 	{Key: PermReceiptsExport, Description: "Export receipts"},
 	{Key: PermReceiptsPaymentsRecord, Description: "Record and void receipt payments"},
+	{Key: PermReceiptsCategoriesManage, Description: "Create and manage receipt categories"},
 	{Key: PermUsersStaffManage, Description: "Assign staff roles"},
 	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
 	{Key: PermSystemManage, Description: "Manage system settings"},
@@ -104,6 +106,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermReceiptsWrite,
 	PermReceiptsExport,
 	PermReceiptsPaymentsRecord,
+	PermReceiptsCategoriesManage,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -133,6 +136,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermReceiptsWrite,
 			PermReceiptsExport,
 			PermReceiptsPaymentsRecord,
+			PermReceiptsCategoriesManage,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,

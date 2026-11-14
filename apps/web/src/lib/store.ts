@@ -77,10 +77,7 @@ export type Transaction = {
   flagged?: boolean;
 };
 
-export {
-  RECEIPT_CATEGORIES,
-  type ReceiptCategory,
-} from "./receipt-categories";
+export type { ReceiptCategory } from "./data/receipt-categories";
 
 export type ReceiptStatus = "unpaid" | "partial" | "paid";
 
@@ -107,6 +104,8 @@ export type Receipt = {
   id: string;
   title?: string;
   categoryId: string;
+  categoryNameFA?: string;
+  categoryNameEN?: string;
   amount: number;
   /** Calendar due date (YYYY-MM-DD); absent when the receipt has none. */
   dueOn?: string;

@@ -242,6 +242,8 @@ describe("receipts", () => {
       id: "r1",
       title: null,
       category_id: "c1",
+      category_name_fa: "اجاره",
+      category_name_en: "Rent",
       entered_amount: "4500000",
       amount_minor_units: "45000000",
       quantity: "2.5",
@@ -259,6 +261,8 @@ describe("receipts", () => {
     assert.equal(receipt.title, undefined);
     assert.equal(receipt.notes, undefined);
     assert.equal(receipt.quantityUnit, "kg");
+    assert.equal(receipt.categoryNameFA, "اجاره");
+    assert.equal(receipt.categoryNameEN, "Rent");
   });
 
   it("maps the payer and receiver, leaving them absent when unset", () => {

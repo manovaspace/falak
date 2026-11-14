@@ -2570,6 +2570,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "name_en": {
             "type": "string"
           },
@@ -2588,8 +2591,42 @@
           "slug",
           "name_fa",
           "name_en",
-          "sort_order"
+          "sort_order",
+          "is_active"
         ],
+        "type": "object"
+      },
+      "ReceiptCategoryInput": {
+        "properties": {
+          "name_en": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_fa",
+          "name_en"
+        ],
+        "type": "object"
+      },
+      "ReceiptCategoryPatch": {
+        "properties": {
+          "is_active": {
+            "type": "boolean"
+          },
+          "name_en": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name_fa": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ReceiptFieldConfig": {
@@ -3020,9 +3057,6 @@
               "string",
               "null"
             ]
-          },
-          "is_active": {
-            "type": "boolean"
           },
           "name": {
             "maxLength": 120,
@@ -7544,6 +7578,16 @@
     "/api/v1/receipt-categories": {
       "get": {
         "operationId": "listReceiptCategories",
+        "parameters": [
+          {
+            "description": "When true, return all categories including inactive ones (requires receipts.categories.manage).",
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -7558,11 +7602,94 @@
             },
             "description": "Active receipt categories remain an unpaged array."
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing receipts.categories.manage permission when include_inactive is true"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
         "summary": "List active predefined receipt categories"
+      },
+      "post": {
+        "operationId": "createReceiptCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptCategory"
+                }
+              }
+            },
+            "description": "Category created."
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Slug conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a new receipt category (requires receipts.categories.manage)"
+      }
+    },
+    "/api/v1/receipt-categories/{id}": {
+      "patch": {
+        "operationId": "updateReceiptCategory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCategoryPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptCategory"
+                }
+              }
+            },
+            "description": "Category updated."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Category not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Rename or deactivate a receipt category (requires receipts.categories.manage)"
       }
     },
     "/api/v1/receipts": {

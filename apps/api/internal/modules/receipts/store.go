@@ -16,6 +16,26 @@ type ReceiptCategory struct {
 	NameFA    string `json:"name_fa"`
 	NameEN    string `json:"name_en"`
 	SortOrder int    `json:"sort_order"`
+	IsActive  bool   `json:"is_active"`
+}
+
+// ReceiptCategoryInsert is a validated new category to create for an org.
+type ReceiptCategoryInsert struct {
+	ID        string
+	Slug      string
+	NameFA    string
+	NameEN    string
+	SortOrder int
+}
+
+// ReceiptCategoryUpdate is a partial update for an existing category.
+// SetActive distinguishes "leave alone" from an explicit toggle.
+type ReceiptCategoryUpdate struct {
+	ID        uuid.UUID
+	NameFA    *string
+	NameEN    *string
+	SetActive bool
+	Active    bool
 }
 
 // ReceiptListQuery is one page of the receipt list. The HTTP layer builds the
@@ -109,9 +129,13 @@ type PaymentRecord struct {
 // transaction boundaries live in the Postgres implementation, never in the
 // HTTP handlers.
 type Store interface {
-	Categories(ctx context.Context) ([]ReceiptCategory, error)
+	// Categories returns active categories. If includeInactive is true,
+	// returns all categories (requires the caller to check receipts.categories.manage).
+	Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error)
 	CategoryActive(ctx context.Context, id uuid.UUID) (bool, error)
 	CategoryNames(ctx context.Context, id uuid.UUID) (nameFA, nameEN string, err error)
+	InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error)
+	UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error)
 
 	CountReceipts(ctx context.Context, where string, args []any) (int, error)
 	ListReceipts(ctx context.Context, query ReceiptListQuery) ([]Receipt, error)
@@ -144,11 +168,15 @@ type Store interface {
 	UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error)
 }
 
+// ErrReceiptCategoryNotFound reports a category that does not exist in the org.
+// ErrReceiptCategoryConflict reports a duplicate slug within the org.
 // ErrBankAccountNotFound and ErrReceiverNotFound report a reference row that
 // does not exist in the caller's organization. The HTTP layer maps both to 404.
 var (
-	ErrBankAccountNotFound = errors.New("bank account not found")
-	ErrReceiverNotFound    = errors.New("receiver not found")
+	ErrReceiptCategoryNotFound = errors.New("receipt category not found")
+	ErrReceiptCategoryConflict = errors.New("receipt category with this name already exists")
+	ErrBankAccountNotFound     = errors.New("bank account not found")
+	ErrReceiverNotFound        = errors.New("receiver not found")
 )
 
 // BankAccount is one organization bank account as the API returns it. A bank

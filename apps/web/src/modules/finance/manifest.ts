@@ -24,6 +24,13 @@ const finance: ModuleManifest = {
       icon: "receipt",
       pinned: 2,
     },
+    {
+      key: "categories",
+      path: "/finance/categories",
+      labelKey: "receiptCategories",
+      permission: "receipts.categories.manage",
+      icon: "list",
+    },
   ],
 };
 

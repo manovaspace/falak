@@ -35,6 +35,10 @@ function apiReceipt(
     entered_amount: "450000",
     amount_minor_units: "4500000",
     due_on: null,
+    payer_account_id: null,
+    payer_account_name: null,
+    receiver_id: null,
+    receiver_name: null,
     paid_entered_amount: "0",
     paid_minor_units: "0",
     remaining_entered_amount: "450000",
@@ -94,6 +98,18 @@ describe("receiptListParams", () => {
       receiptListParams({ ...emptyQuery, filters: { category: "cat-1" } })
         .category_id,
       "cat-1",
+    );
+  });
+
+  it("omits category_id when category filter is not set or blank", () => {
+    assert.equal(
+      receiptListParams({ ...emptyQuery, filters: {} }).category_id,
+      undefined,
+    );
+    assert.equal(
+      receiptListParams({ ...emptyQuery, filters: { category: "   " } })
+        .category_id,
+      undefined,
     );
   });
 

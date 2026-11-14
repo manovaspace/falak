@@ -694,6 +694,11 @@ paths:
     get:
       operationId: listReceiptCategories
       summary: List active predefined receipt categories
+      parameters:
+        - name: include_inactive
+          in: query
+          description: When true, return all categories including inactive ones (requires receipts.categories.manage).
+          schema: { type: boolean }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -701,6 +706,45 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReceiptCategory" } }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing receipts.categories.manage permission when include_inactive is true }
+    post:
+      operationId: createReceiptCategory
+      summary: Create a new receipt category (requires receipts.categories.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiptCategoryInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Category created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptCategory" }
+        "409": { $ref: "#/components/responses/ApiError", description: Slug conflict }
+  /api/v1/receipt-categories/{id}:
+    patch:
+      operationId: updateReceiptCategory
+      summary: Rename or deactivate a receipt category (requires receipts.categories.manage)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiptCategoryPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Category updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptCategory" }
+        "404": { $ref: "#/components/responses/ApiError", description: Category not found }
   /api/v1/bank-accounts:
     get:
       operationId: listBankAccounts
@@ -2419,13 +2463,26 @@ components:
         last_seen_at: { type: string, format: date-time }
     ReceiptCategory:
       type: object
-      required: [id, slug, name_fa, name_en, sort_order]
+      required: [id, slug, name_fa, name_en, sort_order, is_active]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
         sort_order: { type: integer }
+        is_active: { type: boolean }
+    ReceiptCategoryInput:
+      type: object
+      required: [name_fa, name_en]
+      properties:
+        name_fa: { type: string, maxLength: 100 }
+        name_en: { type: string, maxLength: 100 }
+    ReceiptCategoryPatch:
+      type: object
+      properties:
+        name_fa: { type: string, maxLength: 100 }
+        name_en: { type: string, maxLength: 100 }
+        is_active: { type: boolean }
     BankAccount:
       type: object
       required: [id, holder_name, holder_subject, bank_name, account_ref, is_active, created_at, updated_at]
@@ -2483,7 +2540,6 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         description: { type: [string, "null"], maxLength: 500 }
         phone: { type: [string, "null"], maxLength: 32 }
-        is_active: { type: boolean }
     Receipt:
       type: object
       required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, payer_account_id, payer_account_name, receiver_id, receiver_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]

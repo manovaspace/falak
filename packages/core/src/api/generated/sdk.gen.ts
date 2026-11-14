@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptFieldConfigData, GetReceiptFieldConfigErrors, GetReceiptFieldConfigResponses, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SaveReceiptFieldConfigData, SaveReceiptFieldConfigErrors, SaveReceiptFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
+import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, CreateBankAccountData, CreateBankAccountErrors, CreateBankAccountResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptCategoryData, CreateReceiptCategoryErrors, CreateReceiptCategoryResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, CreateReceiverData, CreateReceiverErrors, CreateReceiverResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptFieldConfigData, GetReceiptFieldConfigErrors, GetReceiptFieldConfigResponses, GetReceiptResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListBankAccountsData, ListBankAccountsErrors, ListBankAccountsResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListReceiversData, ListReceiversErrors, ListReceiversResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SaveReceiptFieldConfigData, SaveReceiptFieldConfigErrors, SaveReceiptFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBankAccountData, UpdateBankAccountErrors, UpdateBankAccountResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptCategoryData, UpdateReceiptCategoryErrors, UpdateReceiptCategoryResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, UpdateReceiverData, UpdateReceiverErrors, UpdateReceiverResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -441,6 +441,102 @@ export const listReceiptCategories = <ThrowOnError extends boolean = false>(opti
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/receipt-categories',
     ...options
+});
+
+/**
+ * Create a new receipt category (requires receipts.categories.manage)
+ */
+export const createReceiptCategory = <ThrowOnError extends boolean = false>(options: Options<CreateReceiptCategoryData, ThrowOnError>): RequestResult<CreateReceiptCategoryResponses, CreateReceiptCategoryErrors, ThrowOnError> => (options.client ?? client).post<CreateReceiptCategoryResponses, CreateReceiptCategoryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipt-categories',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rename or deactivate a receipt category (requires receipts.categories.manage)
+ */
+export const updateReceiptCategory = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiptCategoryData, ThrowOnError>): RequestResult<UpdateReceiptCategoryResponses, UpdateReceiptCategoryErrors, ThrowOnError> => (options.client ?? client).patch<UpdateReceiptCategoryResponses, UpdateReceiptCategoryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receipt-categories/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List bank accounts (requires receipts.read)
+ */
+export const listBankAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListBankAccountsData, ThrowOnError>): RequestResult<ListBankAccountsResponses, ListBankAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListBankAccountsResponses, ListBankAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bank-accounts',
+    ...options
+});
+
+/**
+ * Create a bank account (requires receipts.write)
+ */
+export const createBankAccount = <ThrowOnError extends boolean = false>(options: Options<CreateBankAccountData, ThrowOnError>): RequestResult<CreateBankAccountResponses, CreateBankAccountErrors, ThrowOnError> => (options.client ?? client).post<CreateBankAccountResponses, CreateBankAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bank-accounts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update a bank account; only the fields sent change (requires receipts.write)
+ */
+export const updateBankAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateBankAccountData, ThrowOnError>): RequestResult<UpdateBankAccountResponses, UpdateBankAccountErrors, ThrowOnError> => (options.client ?? client).patch<UpdateBankAccountResponses, UpdateBankAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bank-accounts/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List receivers (requires receipts.read)
+ */
+export const listReceivers = <ThrowOnError extends boolean = false>(options?: Options<ListReceiversData, ThrowOnError>): RequestResult<ListReceiversResponses, ListReceiversErrors, ThrowOnError> => (options?.client ?? client).get<ListReceiversResponses, ListReceiversErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receivers',
+    ...options
+});
+
+/**
+ * Create a receiver (requires receipts.write)
+ */
+export const createReceiver = <ThrowOnError extends boolean = false>(options: Options<CreateReceiverData, ThrowOnError>): RequestResult<CreateReceiverResponses, CreateReceiverErrors, ThrowOnError> => (options.client ?? client).post<CreateReceiverResponses, CreateReceiverErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receivers',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update a receiver; only the fields sent change (requires receipts.write)
+ */
+export const updateReceiver = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiverData, ThrowOnError>): RequestResult<UpdateReceiverResponses, UpdateReceiverErrors, ThrowOnError> => (options.client ?? client).patch<UpdateReceiverResponses, UpdateReceiverErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/receivers/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

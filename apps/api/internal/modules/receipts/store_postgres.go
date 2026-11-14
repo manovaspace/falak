@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -118,15 +119,40 @@ func (s *PostgresStore) applyPaymentNames(ctx context.Context, payments []Paymen
 	return nil
 }
 
-func (s *PostgresStore) Categories(ctx context.Context) ([]ReceiptCategory, error) {
-	rows, err := s.queries.ListReceiptCategories(ctx, nullableOrg(tenancy.MustOrg(ctx)))
+func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error) {
+	org := nullableOrg(tenancy.MustOrg(ctx))
+	if includeInactive {
+		rows, err := s.queries.ListAllReceiptCategories(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		list := make([]ReceiptCategory, 0, len(rows))
+		for _, row := range rows {
+			list = append(list, ReceiptCategory{
+				ID:        row.ID.String(),
+				Slug:      row.Slug,
+				NameFA:    row.NameFa,
+				NameEN:    row.NameEn,
+				SortOrder: int(row.SortOrder),
+				IsActive:  row.IsActive,
+			})
+		}
+		return list, nil
+	}
+
+	rows, err := s.queries.ListReceiptCategories(ctx, org)
 	if err != nil {
 		return nil, err
 	}
 	list := make([]ReceiptCategory, 0, len(rows))
 	for _, row := range rows {
 		list = append(list, ReceiptCategory{
-			ID: row.ID.String(), Slug: row.Slug, NameFA: row.NameFa, NameEN: row.NameEn, SortOrder: int(row.SortOrder),
+			ID:        row.ID.String(),
+			Slug:      row.Slug,
+			NameFA:    row.NameFa,
+			NameEN:    row.NameEn,
+			SortOrder: int(row.SortOrder),
+			IsActive:  true,
 		})
 	}
 	return list, nil
@@ -142,6 +168,94 @@ func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string
 		return "", "", err
 	}
 	return row.NameFa, row.NameEn, nil
+}
+
+func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error) {
+	org := tenancy.MustOrg(ctx)
+	var id uuid.UUID
+	var err error
+	if insert.ID == "" {
+		id = uuid.New()
+	} else {
+		id, err = uuid.Parse(insert.ID)
+		if err != nil {
+			return ReceiptCategory{}, err
+		}
+	}
+	maxOrder, err := s.queries.MaxReceiptCategorySortOrder(ctx, nullableOrg(org))
+	if err != nil {
+		return ReceiptCategory{}, err
+	}
+	sortOrder := maxOrder + 1
+	if insert.SortOrder > 0 {
+		sortOrder = int32(insert.SortOrder)
+	}
+	row, err := s.queries.InsertReceiptCategory(ctx, sqlcgen.InsertReceiptCategoryParams{
+		ID:        id,
+		OrgID:     nullableOrg(org),
+		Slug:      insert.Slug,
+		NameFa:    insert.NameFA,
+		NameEn:    insert.NameEN,
+		SortOrder: sortOrder,
+	})
+	if err != nil {
+		if isUniqueViolation(err) {
+			return ReceiptCategory{}, ErrReceiptCategoryConflict
+		}
+		return ReceiptCategory{}, err
+	}
+	return ReceiptCategory{
+		ID:        row.ID.String(),
+		Slug:      row.Slug,
+		NameFA:    row.NameFa,
+		NameEN:    row.NameEn,
+		SortOrder: int(row.SortOrder),
+		IsActive:  row.IsActive,
+	}, nil
+}
+
+func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error) {
+	org := tenancy.MustOrg(ctx)
+	if update.SetActive {
+		if err := s.queries.SetReceiptCategoryActive(ctx, sqlcgen.SetReceiptCategoryActiveParams{
+			ID:       update.ID,
+			OrgID:    nullableOrg(org),
+			IsActive: update.Active,
+		}); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ReceiptCategory{}, ErrReceiptCategoryNotFound
+			}
+			return ReceiptCategory{}, err
+		}
+	}
+	row, err := s.queries.UpdateReceiptCategoryNames(ctx, sqlcgen.UpdateReceiptCategoryNamesParams{
+		ID:     update.ID,
+		OrgID:  nullableOrg(org),
+		NameFa: nullString(update.NameFA),
+		NameEn: nullString(update.NameEN),
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ReceiptCategory{}, ErrReceiptCategoryNotFound
+		}
+		if isUniqueViolation(err) {
+			return ReceiptCategory{}, ErrReceiptCategoryConflict
+		}
+		return ReceiptCategory{}, err
+	}
+	return ReceiptCategory{
+		ID:        row.ID.String(),
+		Slug:      row.Slug,
+		NameFA:    row.NameFa,
+		NameEN:    row.NameEn,
+		SortOrder: int(row.SortOrder),
+		IsActive:  row.IsActive,
+	}, nil
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {

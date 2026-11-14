@@ -291,6 +291,51 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) er
 	return err
 }
 
+const insertReceiptCategory = `-- name: InsertReceiptCategory :one
+INSERT INTO receipts.receipt_categories (id, org_id, slug, name_fa, name_en, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, slug, name_fa, name_en, sort_order, is_active
+`
+
+type InsertReceiptCategoryParams struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Slug      string
+	NameFa    string
+	NameEn    string
+	SortOrder int32
+}
+
+type InsertReceiptCategoryRow struct {
+	ID        uuid.UUID
+	Slug      string
+	NameFa    string
+	NameEn    string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) InsertReceiptCategory(ctx context.Context, arg InsertReceiptCategoryParams) (InsertReceiptCategoryRow, error) {
+	row := q.db.QueryRowContext(ctx, insertReceiptCategory,
+		arg.ID,
+		arg.OrgID,
+		arg.Slug,
+		arg.NameFa,
+		arg.NameEn,
+		arg.SortOrder,
+	)
+	var i InsertReceiptCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameFa,
+		&i.NameEn,
+		&i.SortOrder,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const insertReceiver = `-- name: InsertReceiver :one
 INSERT INTO receipts.receivers(id,org_id,name,description,phone,is_active)
 VALUES($1,$2,$3,$4,$5,$6)
@@ -336,6 +381,50 @@ func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAllReceiptCategories = `-- name: ListAllReceiptCategories :many
+SELECT id, slug, name_fa, name_en, sort_order, is_active FROM receipts.receipt_categories
+WHERE org_id=$1 ORDER BY sort_order, slug
+`
+
+type ListAllReceiptCategoriesRow struct {
+	ID        uuid.UUID
+	Slug      string
+	NameFa    string
+	NameEn    string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) ListAllReceiptCategories(ctx context.Context, orgID uuid.UUID) ([]ListAllReceiptCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllReceiptCategories, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllReceiptCategoriesRow
+	for rows.Next() {
+		var i ListAllReceiptCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.NameFa,
+			&i.NameEn,
+			&i.SortOrder,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBankAccounts = `-- name: ListBankAccounts :many
@@ -503,6 +592,17 @@ func (q *Queries) ListReceivers(ctx context.Context, arg ListReceiversParams) ([
 	return items, nil
 }
 
+const maxReceiptCategorySortOrder = `-- name: MaxReceiptCategorySortOrder :one
+SELECT COALESCE(MAX(sort_order), 0)::int FROM receipts.receipt_categories WHERE org_id=$1
+`
+
+func (q *Queries) MaxReceiptCategorySortOrder(ctx context.Context, orgID uuid.UUID) (int32, error) {
+	row := q.db.QueryRowContext(ctx, maxReceiptCategorySortOrder, orgID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const receiptCategoryActive = `-- name: ReceiptCategoryActive :one
 SELECT is_active FROM receipts.receipt_categories WHERE org_id=$1 AND id=$2
 `
@@ -538,6 +638,21 @@ func (q *Queries) ReceiptCategoryNames(ctx context.Context, arg ReceiptCategoryN
 	var i ReceiptCategoryNamesRow
 	err := row.Scan(&i.NameFa, &i.NameEn)
 	return i, err
+}
+
+const setReceiptCategoryActive = `-- name: SetReceiptCategoryActive :exec
+UPDATE receipts.receipt_categories SET is_active=$2 WHERE id=$1 AND org_id=$3
+`
+
+type SetReceiptCategoryActiveParams struct {
+	ID       uuid.UUID
+	IsActive bool
+	OrgID    uuid.UUID
+}
+
+func (q *Queries) SetReceiptCategoryActive(ctx context.Context, arg SetReceiptCategoryActiveParams) error {
+	_, err := q.db.ExecContext(ctx, setReceiptCategoryActive, arg.ID, arg.IsActive, arg.OrgID)
+	return err
 }
 
 const updateBankAccount = `-- name: UpdateBankAccount :one
@@ -588,6 +703,48 @@ func (q *Queries) UpdateBankAccount(ctx context.Context, arg UpdateBankAccountPa
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateReceiptCategoryNames = `-- name: UpdateReceiptCategoryNames :one
+UPDATE receipts.receipt_categories
+SET name_fa=COALESCE($3, name_fa), name_en=COALESCE($4, name_en)
+WHERE id=$1 AND org_id=$2
+RETURNING id, slug, name_fa, name_en, sort_order, is_active
+`
+
+type UpdateReceiptCategoryNamesParams struct {
+	ID     uuid.UUID
+	OrgID  uuid.UUID
+	NameFa sql.NullString
+	NameEn sql.NullString
+}
+
+type UpdateReceiptCategoryNamesRow struct {
+	ID        uuid.UUID
+	Slug      string
+	NameFa    string
+	NameEn    string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) UpdateReceiptCategoryNames(ctx context.Context, arg UpdateReceiptCategoryNamesParams) (UpdateReceiptCategoryNamesRow, error) {
+	row := q.db.QueryRowContext(ctx, updateReceiptCategoryNames,
+		arg.ID,
+		arg.OrgID,
+		arg.NameFa,
+		arg.NameEn,
+	)
+	var i UpdateReceiptCategoryNamesRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameFa,
+		&i.NameEn,
+		&i.SortOrder,
+		&i.IsActive,
 	)
 	return i, err
 }

@@ -211,6 +211,85 @@ export type ReceiptCategory = {
     name_fa: string;
     name_en: string;
     sort_order: number;
+    is_active: boolean;
+};
+
+export type ReceiptCategoryInput = {
+    name_fa: string;
+    name_en: string;
+};
+
+export type ReceiptCategoryPatch = {
+    name_fa?: string;
+    name_en?: string;
+    is_active?: boolean;
+};
+
+export type BankAccount = {
+    id: string;
+    /**
+     * The person who owns the account
+     */
+    holder_name: string;
+    /**
+     * Identity subject when the holder has a system account; null otherwise
+     */
+    holder_subject: string | null;
+    bank_name: string;
+    /**
+     * Card
+     */
+    account_ref: string | null;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type BankAccountCreate = {
+    holder_name: string;
+    holder_subject?: string | null;
+    bank_name: string;
+    account_ref?: string | null;
+};
+
+/**
+ * Only the fields present change. An empty optional string clears the stored value.
+ */
+export type BankAccountPatch = {
+    holder_name?: string;
+    holder_subject?: string | null;
+    bank_name?: string;
+    account_ref?: string | null;
+    is_active?: boolean;
+};
+
+export type Receiver = {
+    id: string;
+    name: string;
+    description: string | null;
+    phone: string | null;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type ReceiverCreate = {
+    name: string;
+    description?: string | null;
+    /**
+     * Digits
+     */
+    phone?: string | null;
+    is_active?: boolean;
+};
+
+/**
+ * Only the fields present change. An empty optional string clears the stored value.
+ */
+export type ReceiverPatch = {
+    name?: string;
+    description?: string | null;
+    phone?: string | null;
 };
 
 export type Receipt = {
@@ -228,6 +307,22 @@ export type Receipt = {
      * Calendar due date as YYYY-MM-DD, or null when the receipt has none
      */
     due_on: string | null;
+    /**
+     * Bank account that paid the receipt; null when none is named
+     */
+    payer_account_id: string | null;
+    /**
+     * Holder name and bank name of the payer account, joined by an em dash; null when none is named
+     */
+    payer_account_name: string | null;
+    /**
+     * Receiver the receipt was paid to; null when none is named
+     */
+    receiver_id: string | null;
+    /**
+     * Name of the receiver; null when none is named
+     */
+    receiver_name: string | null;
     /**
      * Paid Toman decimal derived from the unvoided ledger
      */
@@ -380,6 +475,14 @@ export type ReceiptUpdateInput = {
      * Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD
      */
     due_on?: string | null;
+    /**
+     * Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded
+     */
+    payer_account_id?: string | null;
+    /**
+     * Absent keeps the current receiver; null or an empty string clears it
+     */
+    receiver_id?: string | null;
     /**
      * Absent keeps the current extras; unknown keys are rejected
      */
@@ -1069,6 +1172,11 @@ export type PageSize = number;
  * Case-insensitive literal substring search, up to 200 characters.
  */
 export type Search = string;
+
+/**
+ * Include inactive rows. Defaults to false, so the list shows only active rows.
+ */
+export type IncludeInactive = boolean;
 
 /**
  * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.
@@ -2604,11 +2712,20 @@ export type SetReasonActiveResponse = SetReasonActiveResponses[keyof SetReasonAc
 export type ListReceiptCategoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * When true, return all categories including inactive ones (requires receipts.categories.manage).
+         */
+        include_inactive?: boolean;
+    };
     url: '/api/v1/receipt-categories';
 };
 
 export type ListReceiptCategoriesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -2625,6 +2742,270 @@ export type ListReceiptCategoriesResponses = {
 };
 
 export type ListReceiptCategoriesResponse = ListReceiptCategoriesResponses[keyof ListReceiptCategoriesResponses];
+
+export type CreateReceiptCategoryData = {
+    body: ReceiptCategoryInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/receipt-categories';
+};
+
+export type CreateReceiptCategoryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateReceiptCategoryError = CreateReceiptCategoryErrors[keyof CreateReceiptCategoryErrors];
+
+export type CreateReceiptCategoryResponses = {
+    /**
+     * Category created.
+     */
+    201: ReceiptCategory;
+};
+
+export type CreateReceiptCategoryResponse = CreateReceiptCategoryResponses[keyof CreateReceiptCategoryResponses];
+
+export type UpdateReceiptCategoryData = {
+    body: ReceiptCategoryPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/receipt-categories/{id}';
+};
+
+export type UpdateReceiptCategoryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateReceiptCategoryError = UpdateReceiptCategoryErrors[keyof UpdateReceiptCategoryErrors];
+
+export type UpdateReceiptCategoryResponses = {
+    /**
+     * Category updated.
+     */
+    200: ReceiptCategory;
+};
+
+export type UpdateReceiptCategoryResponse = UpdateReceiptCategoryResponses[keyof UpdateReceiptCategoryResponses];
+
+export type ListBankAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/bank-accounts';
+};
+
+export type ListBankAccountsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListBankAccountsError = ListBankAccountsErrors[keyof ListBankAccountsErrors];
+
+export type ListBankAccountsResponses = {
+    /**
+     * Bank accounts remain an unpaged array, ordered by holder name.
+     */
+    200: Array<BankAccount>;
+};
+
+export type ListBankAccountsResponse = ListBankAccountsResponses[keyof ListBankAccountsResponses];
+
+export type CreateBankAccountData = {
+    body: BankAccountCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bank-accounts';
+};
+
+export type CreateBankAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateBankAccountError = CreateBankAccountErrors[keyof CreateBankAccountErrors];
+
+export type CreateBankAccountResponses = {
+    /**
+     * Created bank account
+     */
+    201: BankAccount;
+};
+
+export type CreateBankAccountResponse = CreateBankAccountResponses[keyof CreateBankAccountResponses];
+
+export type UpdateBankAccountData = {
+    body: BankAccountPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-accounts/{id}';
+};
+
+export type UpdateBankAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateBankAccountError = UpdateBankAccountErrors[keyof UpdateBankAccountErrors];
+
+export type UpdateBankAccountResponses = {
+    /**
+     * Updated bank account
+     */
+    200: BankAccount;
+};
+
+export type UpdateBankAccountResponse = UpdateBankAccountResponses[keyof UpdateBankAccountResponses];
+
+export type ListReceiversData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/receivers';
+};
+
+export type ListReceiversErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListReceiversError = ListReceiversErrors[keyof ListReceiversErrors];
+
+export type ListReceiversResponses = {
+    /**
+     * Receivers remain an unpaged array, ordered by name.
+     */
+    200: Array<Receiver>;
+};
+
+export type ListReceiversResponse = ListReceiversResponses[keyof ListReceiversResponses];
+
+export type CreateReceiverData = {
+    body: ReceiverCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/receivers';
+};
+
+export type CreateReceiverErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateReceiverError = CreateReceiverErrors[keyof CreateReceiverErrors];
+
+export type CreateReceiverResponses = {
+    /**
+     * Created receiver
+     */
+    201: Receiver;
+};
+
+export type CreateReceiverResponse = CreateReceiverResponses[keyof CreateReceiverResponses];
+
+export type UpdateReceiverData = {
+    body: ReceiverPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/receivers/{id}';
+};
+
+export type UpdateReceiverErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateReceiverError = UpdateReceiverErrors[keyof UpdateReceiverErrors];
+
+export type UpdateReceiverResponses = {
+    /**
+     * Updated receiver
+     */
+    200: Receiver;
+};
+
+export type UpdateReceiverResponse = UpdateReceiverResponses[keyof UpdateReceiverResponses];
 
 export type GetReceiptFieldConfigData = {
     body?: never;
@@ -2773,7 +3154,15 @@ export type CreateReceiptData = {
          */
         lines?: string;
         /**
-         * Optional first payment as a positive Toman decimal; stored as exact Rial value
+         * Active bank account that paid; required when paid_amount is positive
+         */
+        payer_account_id?: string;
+        /**
+         * Optional active receiver
+         */
+        receiver_id?: string;
+        /**
+         * Optional first payment as a positive Toman decimal
          */
         paid_amount?: string;
         /**

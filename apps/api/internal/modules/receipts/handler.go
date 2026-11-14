@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -90,6 +91,8 @@ type ReceiptLine struct {
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/receipt-categories", h.Auth.Middleware(identity.PermissionReceiptsRead), h.categories)
+	api.Post("/receipt-categories", h.Auth.Middleware(identity.PermReceiptsCategoriesManage), h.createCategory)
+	api.Patch("/receipt-categories/:id", h.Auth.Middleware(identity.PermReceiptsCategoriesManage), h.updateCategory)
 	api.Post("/receipts", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.create)
 	api.Get("/receipts", h.Auth.Middleware(identity.PermissionReceiptsRead), h.list)
 	// Field configuration precedes the receipt-by-id routes so "field-config"
@@ -114,11 +117,117 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 }
 
 func (h Handler) categories(c fiber.Ctx) error {
-	list, err := h.Store.Categories(c.Context())
+	includeInactive := c.Query("include_inactive") == "true"
+	if includeInactive {
+		if !identity.HasPermission(c, identity.PermReceiptsCategoriesManage) {
+			return fiber.NewError(403, "insufficient permissions")
+		}
+	}
+	list, err := h.Store.Categories(c.Context(), includeInactive)
 	if err != nil {
 		return fiber.NewError(500, "unable to list receipt categories")
 	}
 	return c.JSON(list)
+}
+
+type createCategoryRequest struct {
+	NameFA string `json:"name_fa"`
+	NameEN string `json:"name_en"`
+}
+
+func (h Handler) createCategory(c fiber.Ctx) error {
+	var req createCategoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(400, "invalid request body")
+	}
+	req.NameFA = strings.TrimSpace(req.NameFA)
+	req.NameEN = strings.TrimSpace(req.NameEN)
+	if req.NameFA == "" || req.NameEN == "" {
+		return fiber.NewError(400, "name_fa and name_en are required")
+	}
+	if len([]rune(req.NameFA)) > 100 || len([]rune(req.NameEN)) > 100 {
+		return fiber.NewError(400, "names must not exceed 100 characters")
+	}
+	slug := slugify(req.NameEN)
+	if slug == "" {
+		return fiber.NewError(400, "name_en must contain at least one alphanumeric character")
+	}
+	id := uuid.New().String()
+	cat, err := h.Store.InsertReceiptCategory(c.Context(), ReceiptCategoryInsert{
+		ID: id, Slug: slug, NameFA: req.NameFA, NameEN: req.NameEN,
+	})
+	if err != nil {
+		if errors.Is(err, ErrReceiptCategoryConflict) {
+			return fiber.NewError(409, "a category with this name already exists")
+		}
+		return fiber.NewError(500, "unable to create receipt category")
+	}
+	return c.Status(201).JSON(cat)
+}
+
+type updateCategoryRequest struct {
+	NameFA   *string `json:"name_fa,omitempty"`
+	NameEN   *string `json:"name_en,omitempty"`
+	IsActive *bool   `json:"is_active,omitempty"`
+}
+
+func (h Handler) updateCategory(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return fiber.NewError(400, "invalid category id")
+	}
+	var req updateCategoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(400, "invalid request body")
+	}
+	update := ReceiptCategoryUpdate{ID: id}
+	if req.NameFA != nil {
+		v := strings.TrimSpace(*req.NameFA)
+		if v == "" {
+			return fiber.NewError(400, "name_fa must not be empty")
+		}
+		if len([]rune(v)) > 100 {
+			return fiber.NewError(400, "names must not exceed 100 characters")
+		}
+		update.NameFA = &v
+	}
+	if req.NameEN != nil {
+		v := strings.TrimSpace(*req.NameEN)
+		if v == "" {
+			return fiber.NewError(400, "name_en must not be empty")
+		}
+		if len([]rune(v)) > 100 {
+			return fiber.NewError(400, "names must not exceed 100 characters")
+		}
+		update.NameEN = &v
+	}
+	if req.IsActive != nil {
+		update.SetActive = true
+		update.Active = *req.IsActive
+	}
+	cat, err := h.Store.UpdateReceiptCategory(c.Context(), update)
+	if err != nil {
+		if errors.Is(err, ErrReceiptCategoryNotFound) {
+			return fiber.NewError(404, "receipt category not found")
+		}
+		if errors.Is(err, ErrReceiptCategoryConflict) {
+			return fiber.NewError(409, "a category with this name already exists")
+		}
+		return fiber.NewError(500, "unable to update receipt category")
+	}
+	return c.JSON(cat)
+}
+
+var nonAlphanumericRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slugify(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = nonAlphanumericRe.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-")
+	if len(s) > 50 {
+		s = s[:50]
+	}
+	return s
 }
 
 // readReceiptFile reads the optional photo. A missing or unreadable form file

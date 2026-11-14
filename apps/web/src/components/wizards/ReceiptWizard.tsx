@@ -16,6 +16,10 @@ import {
   type BankAccount,
   useBankAccounts,
 } from "../../lib/data/bank-accounts";
+import {
+  type ReceiptCategory,
+  useReceiptCategories,
+} from "../../lib/data/receipt-categories";
 import { type Receiver, useReceivers } from "../../lib/data/receivers";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
@@ -26,11 +30,7 @@ import {
   readReceiptDraft,
   writeReceiptDraft,
 } from "../../lib/receipt-draft";
-import {
-  RECEIPT_CATEGORIES,
-  type ReceiptCategory,
-  type ReceiptDraft,
-} from "../../lib/store";
+import type { ReceiptDraft } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import DatePicker from "../DatePicker";
 import { useDialog } from "../Dialog";
@@ -140,10 +140,18 @@ export function ReceiptWizard({
   );
 
   // Field data
+  const { data: categories = [] } = useReceiptCategories();
   const [amount, setAmount] = useState<string>(initialDraft?.amount ?? "");
   const [categoryId, setCategoryId] = useState<string>(
-    initialDraft?.categoryId || RECEIPT_CATEGORIES[0]?.id || "",
+    initialDraft?.categoryId || categories[0]?.id || "",
   );
+
+  useEffect(() => {
+    const firstCategory = categories[0];
+    if (!categoryId && firstCategory) {
+      setCategoryId(firstCategory.id);
+    }
+  }, [categoryId, categories]);
   const [title, setTitle] = useState<string>(initialDraft?.title ?? "");
   const [purchaseDate, setPurchaseDate] = useState<string>(
     initialDraft?.purchaseDate || getTodayString(),
@@ -280,8 +288,7 @@ export function ReceiptWizard({
   const receiverList = receiverSearch ? receiverSearched : receiverAll;
 
   const selectedCategory =
-    RECEIPT_CATEGORIES.find((cat) => cat.id === categoryId) ||
-    RECEIPT_CATEGORIES[0];
+    categories.find((cat) => cat.id === categoryId) || categories[0];
   const selectedPayer: BankAccount | undefined = payerAll.data?.find(
     (account) => account.id === payerAccountId,
   );
@@ -290,11 +297,12 @@ export function ReceiptWizard({
   );
 
   const normalizedCategoryQuery = categoryQuery.trim().toLowerCase();
-  const filteredCategories = RECEIPT_CATEGORIES.filter((cat) => {
+  const filteredCategories = categories.filter((cat) => {
     if (!normalizedCategoryQuery) return true;
-    const otherName = locale === "fa" ? cat.name.en : cat.name.fa;
+    const name = locale === "fa" ? cat.name_fa : cat.name_en;
+    const otherName = locale === "fa" ? cat.name_en : cat.name_fa;
     return (
-      cat.name[locale].toLowerCase().includes(normalizedCategoryQuery) ||
+      name.toLowerCase().includes(normalizedCategoryQuery) ||
       otherName.toLowerCase().includes(normalizedCategoryQuery)
     );
   });
@@ -724,8 +732,8 @@ export function ReceiptWizard({
               onQueryChange={setCategoryQuery}
               options={filteredCategories.map((cat: ReceiptCategory) => ({
                 id: cat.id,
-                label: cat.name[locale],
-                description: locale === "fa" ? cat.name.en : cat.name.fa,
+                label: locale === "fa" ? cat.name_fa : cat.name_en,
+                description: locale === "fa" ? cat.name_en : cat.name_fa,
                 icon: categoryIcons[cat.slug] || "receipt",
               }))}
               selectedId={categoryId}
@@ -896,7 +904,13 @@ export function ReceiptWizard({
                       icon={
                         categoryIcons[selectedCategory?.slug || ""] || "receipt"
                       }
-                      label={selectedCategory?.name[locale]}
+                      label={
+                        selectedCategory
+                          ? locale === "fa"
+                            ? selectedCategory.name_fa
+                            : selectedCategory.name_en
+                          : undefined
+                      }
                       placeholder={t("receiptCategory")}
                       ariaRequired
                       onClick={() => {
