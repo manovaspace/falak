@@ -16,8 +16,8 @@ refused by the permission classifier); dead code below was found by reading.
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |---|---|---|---|---|---|
-| [001](001-enforce-limit-overrides.md) | Staff limit overrides are enforced, not only displayed | P1 | S | — | TODO |
-| [002](002-outbox-poison-row.md) | One bad outbox event no longer blocks every later event | P1 | M | — | TODO |
+| [001](001-enforce-limit-overrides.md) | Staff limit overrides are enforced, not only displayed | P1 | S | — | DONE (wave 2; database tests run in CI only) |
+| [002](002-outbox-poison-row.md) | One bad outbox event no longer blocks every later event | P1 | M | — | DONE (wave 2, migration 00046; database tests run in CI only) |
 
 Status values: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
@@ -42,6 +42,20 @@ once the owner picks them.
 | Unnamed checkboxes on the history item picker | 12 controls without an accessible name | `aria-label` per row |
 | Stale docs | routes, roles, commands, deploy services, pinned versions | Corrected; implemented design plans carry a status line |
 
+## Fixed in the follow-up pull request (wave 2)
+
+| Finding | What changed |
+|---|---|
+| Plans 001 and 002 | Limit overrides enforced in `AdmitTx`, `Admit` and `PlanStatus`; undeliverable outbox events are parked (`failed_at`, migration 00046) |
+| API-4 console usage | Tenant detail reads the live counters enforcement uses (`PlanStatus`), and returns the error instead of dropping it |
+| API-13 toggle reason | Staff module toggles record the reason in the audit entry (`EnableByStaff` / `DisableByStaff`) |
+| Payment sent twice after close and reopen | `PaymentSheet` and `VoidPaymentSheet` run on `reduceSubmit`; close is refused while a request is in flight and the idempotency key is kept |
+| Organization switch implemented three times | One `useOrgSwitch` state; a failure no longer shows on a different screen |
+| Brand asset upload and remove could overlap | `reduceAsset` phases |
+| Unsaved employee edits overwritten | Draft adopts the stored employee only when clean or a different person |
+| `/org/plan` was a stub | Plan name and the four meters from `GET /api/v1/plan` |
+| People, members, roles, audit, history, profile | See the status table in `docs/design/2026-11-14-ux-and-state-review.md` |
+
 ## Needs a decision (no plan yet)
 
 Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
@@ -50,7 +64,6 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 |---|---|---|---|---|
 | API-2 | Subscription status `suspended` and `ends_at` change nothing: a suspended tenant works as before | no non-test reader of `SubscriptionSuspended`; `entitlements/store_postgres.go` `Enabled` checks the module row only | M | What should suspension block (recommended: writes refused with `subscription_suspended`, reads and the plan page stay open)? |
 | API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Certain, but a query rewrite; plan on request |
-| API-4 | Console usage numbers disagree with enforcement: seats and storage read 0, receipts are all-time | `entitlements/limits_store.go:196-218` reads metering projections nothing writes | S | Certain; plan on request |
 | API-6 | Creating a receipt has no idempotency key, so a retry duplicates the receipt and its first payment | `receipts/handler.go:267-378`, `application.go:61-199` | M | Needs a migration and a client change |
 | API-7 | A reused payment idempotency key with a different amount returns the earlier payment as success | `receipts/store_postgres.go:490-500` compares the receipt id only | S | Needs a stored request hash (migration) |
 | API-8 | Staff JWT issuer and audience checks are skipped when the env values are empty; the remote JWKS verifier does not pin signing algorithms | `staff/auth.go:195,227-240`, `config/config.go:138-145` | S | Failing startup on empty values could stop the demo; confirm the env first |
@@ -58,7 +71,6 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 | API-10 | Stock arithmetic in `float64` over a `NUMERIC(12,3)` ledger | `inventory/movement_batches.go:105-114`, `store_movements.go:248-251` | M | Medium confidence; needs a reproduction first |
 | API-11 | Balances are summed from the whole ledger on each read | `inventory/store_balances.go:14-30` | L | Measure with `EXPLAIN` before acting |
 | API-12 | Error envelope code is always `API_ERROR`; staff routes use real codes | `middleware/error_envelope.go:122`, `staff/handler.go:456-467` | M | Client-visible contract change |
-| API-13 | Module toggle reason is validated then dropped from the audit row | `staff/handler.go:280` | S | Touches `Enable`/`Disable` signatures |
 | WEB-1 | The shell loads the whole inventory in serial 100-row pages and silently stops at 1,000 items / 3,000 balances | `lib/data/inventory.ts:45-63`, `lib/store.ts:190` | M-L | Design choice: page and search everywhere, or show "truncated" |
 | WEB-2 | `react-hook-form`, `zod`, `@hookform/resolvers` are declared and never imported; every form is hand-rolled `useState` | `apps/web/package.json`, `apps/console/package.json` | S to drop, L to adopt | Adopt or drop |
 | WEB-3 | 60 of 132 test files assert on source text; payroll math, `OpsApiClient` and the inventory hooks have no behavioural test | e.g. `lib/no-toasts.test.ts`; `packages/people/src/domain/payroll.ts` | M-L | Four such tests had to be edited in this PR for harmless changes |
