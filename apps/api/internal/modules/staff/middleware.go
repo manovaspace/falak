@@ -30,6 +30,8 @@ func StaffAuth(auth *StaffAuthenticator) fiber.Handler {
 				return respondError(c, fiber.StatusForbidden, "forbidden", "staff role required")
 			case errors.Is(err, ErrTenantToken):
 				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "tenant tokens are not allowed on staff routes")
+			case errors.Is(err, ErrStaffAuthNotConfigured):
+				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid or expired staff token")
 			case errors.Is(err, ErrWrongAudience):
 				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid token audience")
 			case errors.Is(err, ErrWrongIssuer):

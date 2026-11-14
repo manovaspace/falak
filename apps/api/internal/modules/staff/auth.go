@@ -23,6 +23,10 @@ var (
 	ErrStaffRoleMissing = errors.New("forbidden: staff role required")
 	ErrWrongAudience    = errors.New("invalid token audience")
 	ErrWrongIssuer      = errors.New("invalid token issuer")
+	// ErrStaffAuthNotConfigured means the staff issuer or audience is empty.
+	// Staff tokens are refused until both are set, so no token is accepted
+	// without the issuer and audience checks.
+	ErrStaffAuthNotConfigured = errors.New("staff issuer and audience must be configured")
 )
 
 type RealmAccess struct {
@@ -224,20 +228,21 @@ func (a *StaffAuthenticator) Authenticate(tokenString string) (string, error) {
 	if claims.Org != "" {
 		return "", ErrTenantToken
 	}
-	if a.Issuer != "" && claims.Issuer != a.Issuer {
+	if a.Issuer == "" || a.Audience == "" {
+		return "", ErrStaffAuthNotConfigured
+	}
+	if claims.Issuer != a.Issuer {
 		return "", ErrWrongIssuer
 	}
-	if a.Audience != "" {
-		audMatched := false
-		for _, aud := range claims.Audience {
-			if aud == a.Audience {
-				audMatched = true
-				break
-			}
+	audMatched := false
+	for _, aud := range claims.Audience {
+		if aud == a.Audience {
+			audMatched = true
+			break
 		}
-		if !audMatched {
-			return "", ErrWrongAudience
-		}
+	}
+	if !audMatched {
+		return "", ErrWrongAudience
 	}
 	if !claims.HasStaffRole() {
 		return "", ErrStaffRoleMissing
