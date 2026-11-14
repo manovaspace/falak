@@ -64,19 +64,37 @@ func (s *PostgresStore) Enabled(ctx context.Context, orgID uuid.UUID, module Mod
 // Nothing is written on either error. The entitlement and its audit row commit
 // together.
 func (s *PostgresStore) Enable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
+	return s.enableWithReason(ctx, orgID, module, actor, "")
+}
+
+// EnableByStaff is Enable with the staff reason recorded in the audit row.
+func (s *PostgresStore) EnableByStaff(ctx context.Context, orgID uuid.UUID, module Module, actor, reason string) error {
+	return s.enableWithReason(ctx, orgID, module, actor, reason)
+}
+
+func (s *PostgresStore) enableWithReason(ctx context.Context, orgID uuid.UUID, module Module, actor, reason string) error {
 	return s.withOrgTx(ctx, orgID, func(orgCtx context.Context, tx *sql.Tx) error {
 		if err := requireModuleInPlanTx(orgCtx, tx, orgID, module); err != nil {
 			return err
 		}
-		return setEnabledTx(orgCtx, tx, orgID, module, true, actor)
+		return setEnabledTx(orgCtx, tx, orgID, module, true, actor, reason)
 	})
 }
 
 // Disable turns a module off. It is idempotent. The entitlement and its audit
 // row commit together.
 func (s *PostgresStore) Disable(ctx context.Context, orgID uuid.UUID, module Module, actor string) error {
+	return s.disableWithReason(ctx, orgID, module, actor, "")
+}
+
+// DisableByStaff is Disable with the staff reason recorded in the audit row.
+func (s *PostgresStore) DisableByStaff(ctx context.Context, orgID uuid.UUID, module Module, actor, reason string) error {
+	return s.disableWithReason(ctx, orgID, module, actor, reason)
+}
+
+func (s *PostgresStore) disableWithReason(ctx context.Context, orgID uuid.UUID, module Module, actor, reason string) error {
 	return s.withOrgTx(ctx, orgID, func(orgCtx context.Context, tx *sql.Tx) error {
-		return setEnabledTx(orgCtx, tx, orgID, module, false, actor)
+		return setEnabledTx(orgCtx, tx, orgID, module, false, actor, reason)
 	})
 }
 
@@ -98,7 +116,7 @@ func (s *PostgresStore) withOrgTx(ctx context.Context, orgID uuid.UUID, fn func(
 // setEnabledTx writes one module row and its audit row inside the caller's
 // transaction. Subscription changes share it when they disable modules that the
 // new plan does not allow.
-func setEnabledTx(orgCtx context.Context, tx *sql.Tx, orgID uuid.UUID, module Module, enabled bool, actor string) error {
+func setEnabledTx(orgCtx context.Context, tx *sql.Tx, orgID uuid.UUID, module Module, enabled bool, actor, reason string) error {
 	before, err := entitlementSnapshotTx(orgCtx, tx, orgID, module)
 	if err != nil {
 		return err
@@ -116,13 +134,17 @@ func setEnabledTx(orgCtx context.Context, tx *sql.Tx, orgID uuid.UUID, module Mo
 	if enabled {
 		action = iamaudit.ActionModuleEnabled
 	}
+	after := map[string]any{"enabled": enabled, "valid_until": nil}
+	if reason != "" {
+		after["reason"] = reason
+	}
 	return iamaudit.InsertTx(orgCtx, tx, orgID, iamaudit.Entry{
 		ActorSubject: actor,
 		Action:       action,
 		TargetType:   "module",
 		TargetID:     string(module),
 		Before:       before,
-		After:        map[string]any{"enabled": enabled, "valid_until": nil},
+		After:        after,
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
 // StoreAdapter adapts provisioning.Store and entitlements.PostgresStore into staff.Store.
@@ -52,20 +53,20 @@ func (a *StoreAdapter) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, l
 	return a.Entitlements.SetLimitOverrides(ctx, orgID, limits, actor, reason)
 }
 
-func (a *StoreAdapter) Usage(ctx context.Context, orgID uuid.UUID) (entitlements.Usage, error) {
-	return a.Entitlements.Usage(ctx, orgID)
+func (a *StoreAdapter) PlanStatus(ctx context.Context, orgID uuid.UUID, usages planlimits.Usages) (entitlements.PlanStatus, error) {
+	return a.Entitlements.PlanStatus(ctx, orgID, usages)
 }
 
 func (a *StoreAdapter) ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error) {
 	return a.Entitlements.ModuleStatuses(ctx, orgID)
 }
 
-func (a *StoreAdapter) Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
-	return a.Entitlements.Enable(ctx, orgID, module, actor)
+func (a *StoreAdapter) EnableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error {
+	return a.Entitlements.EnableByStaff(ctx, orgID, module, actor, reason)
 }
 
-func (a *StoreAdapter) Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
-	return a.Entitlements.Disable(ctx, orgID, module, actor)
+func (a *StoreAdapter) DisableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error {
+	return a.Entitlements.DisableByStaff(ctx, orgID, module, actor, reason)
 }
 
 func (a *StoreAdapter) ListModuleRequests(ctx context.Context) ([]entitlements.ModuleRequest, error) {
