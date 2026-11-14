@@ -14,14 +14,14 @@ import {
   type FormEvent,
   useEffect,
   useId,
+  useReducer,
   useRef,
   useState,
 } from "react";
 import { useAuthState, usePermissions } from "../../lib/auth";
+import { assetBusy, reduceAsset } from "../../lib/brand-asset-state";
 import {
   BRANDING_FILE_ACCEPT,
-  type BrandingFileError,
-  brandingFileErrorKey,
   isSquareRasterIcon,
   validateBrandingFile,
 } from "../../lib/branding/assets";
@@ -55,8 +55,6 @@ function AssetField({
   displayName,
   upload,
   remove,
-  uploadErrorKey,
-  removeErrorKey,
 }: {
   kind: AssetKind;
   label: string;
@@ -65,15 +63,12 @@ function AssetField({
   displayName: string | null;
   upload: (file: File) => Promise<unknown>;
   remove: () => Promise<unknown>;
-  uploadErrorKey: MessageKey | null;
-  removeErrorKey: MessageKey | null;
 }) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
-  const [error, setError] = useState<BrandingFileError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [phase, dispatch] = useReducer(reduceAsset, { kind: "idle" });
+  const busy = assetBusy(phase);
 
   useEffect(() => {
     return () => {
@@ -82,45 +77,43 @@ function AssetField({
   }, [localUrl]);
 
   const previewUrl = localUrl ?? savedUrl;
-  const errorKey: MessageKey | null = error
-    ? brandingFileErrorKey(error)
-    : (uploadErrorKey ?? removeErrorKey);
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
-    setError(null);
+    if (!file || reduceAsset(phase, { type: "upload" }) === phase) return;
+    dispatch({ type: "upload" });
     const invalid = validateBrandingFile(kind, file);
     if (invalid) {
-      setError(invalid);
+      dispatch({ type: "failed", error: invalid });
       return;
     }
     if (kind === "icon" && !(await isSquareRasterIcon(file))) {
-      setError("brandIconNotSquare");
+      dispatch({ type: "failed", error: "brandIconNotSquare" });
       return;
     }
     setLocalUrl(URL.createObjectURL(file));
-    setBusy(true);
     try {
       await upload(file);
-    } catch {
+      dispatch({ type: "succeeded" });
+    } catch (caught) {
       setLocalUrl(null);
-    } finally {
-      setBusy(false);
+      dispatch({ type: "failed", error: brandingErrorKey(caught) });
     }
   };
 
   const reset = async () => {
-    setRemoving(true);
-    setError(null);
+    if (reduceAsset(phase, { type: "remove" }) === phase) return;
+    dispatch({ type: "remove" });
     try {
       await remove();
       setLocalUrl(null);
-    } catch {
-      // Handled via removeErrorKey from mutation state
-    } finally {
-      setRemoving(false);
+      dispatch({ type: "succeeded" });
+    } catch (caught) {
+      dispatch({
+        type: "failed",
+        error: brandingAssetRemoveErrorKey(caught),
+      });
     }
   };
 
@@ -161,7 +154,7 @@ function AssetField({
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >
-          {busy && <Spinner className="size-4" />}
+          {phase.kind === "uploading" && <Spinner className="size-4" />}
           {previewUrl ? t("brandReplace") : t("brandUpload")}
         </Button>
         {(savedUrl || localUrl) && (
@@ -169,15 +162,17 @@ function AssetField({
             type="button"
             variant="ghost"
             className="min-h-11 text-destructive hover:bg-destructive/10"
-            disabled={removing}
+            disabled={busy}
             onClick={() => void reset()}
           >
-            {removing && <Spinner className="size-4" />}
+            {phase.kind === "removing" && <Spinner className="size-4" />}
             {t("brandRemove")}
           </Button>
         )}
       </div>
-      {errorKey && <FieldMessage>{t(errorKey)}</FieldMessage>}
+      {phase.kind === "failed" && (
+        <FieldMessage>{t(phase.error as MessageKey)}</FieldMessage>
+      )}
     </div>
   );
 }
@@ -441,14 +436,6 @@ function BrandSettings() {
               displayName={branding.data?.display_name ?? null}
               upload={uploadLogo.mutateAsync}
               remove={removeLogo.mutateAsync}
-              uploadErrorKey={
-                uploadLogo.isError ? brandingErrorKey(uploadLogo.error) : null
-              }
-              removeErrorKey={
-                removeLogo.isError
-                  ? brandingAssetRemoveErrorKey(removeLogo.error)
-                  : null
-              }
             />
             <AssetField
               kind="icon"
@@ -458,14 +445,6 @@ function BrandSettings() {
               displayName={branding.data?.display_name ?? null}
               upload={uploadIcon.mutateAsync}
               remove={removeIcon.mutateAsync}
-              uploadErrorKey={
-                uploadIcon.isError ? brandingErrorKey(uploadIcon.error) : null
-              }
-              removeErrorKey={
-                removeIcon.isError
-                  ? brandingAssetRemoveErrorKey(removeIcon.error)
-                  : null
-              }
             />
           </div>
 

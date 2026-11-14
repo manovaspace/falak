@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
-import { useState } from "react";
 import { useI18n } from "../lib/i18n";
+import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 import { OrgSwitchList } from "./org-switch-list";
 import TenantLogo from "./TenantLogo";
@@ -12,7 +12,8 @@ type OrgPickerProps = {
   activeOrgId?: string | null;
   onSelect: (orgId: string) => unknown;
   onLogout?: () => void;
-  error?: string;
+  /** Switch state from the screen's organization-switch hook. */
+  switchState?: OrgSwitchState;
 };
 
 /**
@@ -25,23 +26,16 @@ export function OrgPicker({
   activeOrgId,
   onSelect,
   onLogout,
-  error,
+  switchState = IDLE_ORG_SWITCH,
 }: OrgPickerProps) {
   const { t } = useI18n();
-  const [pending, setPending] = useState<string | null>(null);
 
   // One or zero organizations never need a picker; the shell selects or falls
   // back silently.
   if (orgs.length < 2) return null;
 
-  const select = async (orgId: string) => {
-    setPending(orgId);
-    try {
-      await onSelect(orgId);
-    } finally {
-      setPending(null);
-    }
-  };
+  const pending = switchState.kind === "switching" ? switchState.orgId : null;
+  const failed = switchState.kind === "failed";
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-10 text-foreground">
@@ -57,12 +51,12 @@ export function OrgPicker({
           orgs={orgs}
           activeOrgId={activeOrgId}
           pendingOrgId={pending}
-          onSelect={(orgId) => void select(orgId)}
+          onSelect={(orgId) => void onSelect(orgId)}
         />
       </div>
-      {error && (
+      {failed && (
         <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
+          {t("orgSwitchFailed")}
         </p>
       )}
       {onLogout && (
