@@ -9,6 +9,7 @@ import {
   invitableTiers,
   inviteContact,
   inviteLinkFor,
+  inviteState,
   inviteTier,
   isPendingInvite,
   isValidInviteEmail,
@@ -499,5 +500,94 @@ describe("invite helpers", () => {
       "11111111",
     );
     assert.equal(shortSubjectId("ab"), "ab");
+  });
+});
+
+describe("inviteState", () => {
+  const now = new Date("2026-11-14T12:00:00Z");
+  const future = "2026-11-20T12:00:00Z";
+  const past = "2026-11-10T12:00:00Z";
+
+  it("is pending for a live invite", () => {
+    assert.equal(
+      inviteState(invite({ status: "pending", expires_at: future }), now),
+      "pending",
+    );
+  });
+
+  it("is accepted when accepted_at is set or the status says so", () => {
+    assert.equal(
+      inviteState(invite({ status: "pending", accepted_at: past }), now),
+      "accepted",
+    );
+    assert.equal(
+      inviteState(invite({ status: " Accepted " }), now),
+      "accepted",
+    );
+    assert.equal(inviteState(invite({ status: "used" }), now), "accepted");
+  });
+
+  it("is expired when the status says so", () => {
+    assert.equal(inviteState(invite({ status: "expired" }), now), "expired");
+  });
+
+  it("is expired for a pending invite whose expiry has passed", () => {
+    assert.equal(
+      inviteState(invite({ status: "pending", expires_at: past }), now),
+      "expired",
+    );
+  });
+
+  it("is revoked for cancelled, canceled, declined and revoked", () => {
+    for (const status of ["cancelled", "CANCELED", "declined", "revoked"]) {
+      assert.equal(inviteState(invite({ status }), now), "revoked");
+    }
+  });
+
+  it("keeps an unknown status word pending", () => {
+    assert.equal(inviteState(invite({ status: "on_hold" }), now), "pending");
+  });
+
+  it("treats an invalid expiry string as not expired", () => {
+    assert.equal(
+      inviteState(invite({ status: "pending", expires_at: "not a date" }), now),
+      "pending",
+    );
+  });
+
+  it("defaults the clock to now", () => {
+    assert.equal(
+      inviteState(invite({ status: "pending", expires_at: past })),
+      "expired",
+    );
+    assert.equal(
+      inviteState(
+        invite({ status: "pending", expires_at: "2999-01-01T00:00:00Z" }),
+      ),
+      "pending",
+    );
+  });
+});
+
+describe("isPendingInvite and expiry", () => {
+  it("keeps a timed-out invite in the list, where inviteState marks it expired", () => {
+    const now = new Date("2026-11-14T12:00:00Z");
+    const timedOut = invite({
+      status: "pending",
+      expires_at: "2026-11-10T00:00:00Z",
+    });
+    assert.equal(isPendingInvite(timedOut), true);
+    assert.equal(inviteState(timedOut, now), "expired");
+  });
+
+  it("reads a revoked invite as revoked even after its expiry time", () => {
+    const now = new Date("2026-11-14T12:00:00Z");
+    assert.equal(
+      inviteState(
+        invite({ status: "revoked", expires_at: "2026-11-10T00:00:00Z" }),
+        now,
+      ),
+      "revoked",
+    );
   });
 });

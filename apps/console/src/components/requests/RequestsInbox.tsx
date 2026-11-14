@@ -321,6 +321,7 @@ export function RequestsInbox() {
       {/* Resolve Dialog */}
       {resolveTarget && (
         <ResolveRequestDialog
+          key={resolveTarget.request.id}
           open={!!resolveTarget}
           onOpenChange={(open) => !open && setResolveTarget(null)}
           request={resolveTarget.request}

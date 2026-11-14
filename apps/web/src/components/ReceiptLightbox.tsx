@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogTitle } from "@manovaspace/ui";
 import { useState } from "react";
 import { useReceiptFile } from "../lib/data/receipts";
 import { useI18n } from "../lib/i18n";
+import { lightboxView } from "../lib/receipt-lightbox";
 import type { Receipt } from "../lib/store";
+import { InlineLoadError } from "./InlineLoadError";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { IconButton } from "./ui";
 
@@ -19,8 +21,25 @@ export function ReceiptLightbox({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useI18n();
-  const { url } = useReceiptFile(receipt.id, open);
-  const [loaded, setLoaded] = useState(false);
+  const { url, failed, retry } = useReceiptFile(receipt.id, open);
+  // Load state belongs to one picture: it is keyed by the url, so a new
+  // picture starts from scratch without an effect that could race the image's
+  // own load event.
+  const [image, setImage] = useState<{
+    url?: string;
+    loaded: boolean;
+    broken: boolean;
+  }>({ loaded: false, broken: false });
+  const imageLoaded = image.url === url && image.loaded;
+  const imageBroken = image.url === url && image.broken;
+
+  const view = lightboxView({ url, failed, imageLoaded, imageBroken });
+
+  const retryLoad = () => {
+    setImage({ loaded: false, broken: false });
+    retry();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -37,19 +56,29 @@ export function ReceiptLightbox({
           className="absolute -top-12 end-0 bg-card text-foreground"
         />
         <div className="relative flex min-h-[40dvh] w-full items-center justify-center">
-          {url && (
+          {view.kind !== "error" && url && (
             <img
+              key={url}
               src={url}
               alt={t("receiptDetails")}
-              onLoad={() => setLoaded(true)}
-              className={`max-h-[80dvh] w-full rounded-2xl bg-card object-contain shadow-2xl transition-opacity duration-200 ease-out ${loaded ? "opacity-100" : "opacity-0"}`}
+              onLoad={() => setImage({ url, loaded: true, broken: false })}
+              onError={() => setImage({ url, loaded: false, broken: true })}
+              className={`max-h-[80dvh] w-full rounded-2xl bg-card object-contain shadow-2xl transition-opacity duration-200 ease-out ${view.kind === "ready" ? "opacity-100" : "opacity-0"}`}
             />
           )}
-          <div
-            className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-200 ease-out ${loaded ? "opacity-0" : "opacity-100"}`}
-          >
-            <LoadingSpinner size="lg" />
-          </div>
+          {view.kind === "loading" && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <LoadingSpinner size="lg" />
+            </div>
+          )}
+          {view.kind === "error" && (
+            <div className="w-full">
+              <InlineLoadError
+                message={t("receiptsLoadFailed")}
+                onRetry={retryLoad}
+              />
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
