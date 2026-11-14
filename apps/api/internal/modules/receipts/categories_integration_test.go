@@ -265,7 +265,7 @@ func TestUpdateReceiptCategory(t *testing.T) {
 	}
 
 	// Renaming to an already existing category name returns 409 Conflict.
-	otherBody := `{"name_fa":"دسته دیگر","name_en":"Other"}`
+	otherBody := `{"name_fa":"دسته دیگر","name_en":"Second Category"}`
 	otherRes := server.request(t, http.MethodPost, "/api/v1/receipt-categories", otherBody, "application/json")
 	if otherRes.StatusCode != http.StatusCreated {
 		t.Fatalf("create second category failed: %d", otherRes.StatusCode)

@@ -168,11 +168,15 @@ type Store interface {
 	UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error)
 }
 
+// ErrReceiptCategoryNotFound reports a category that does not exist in the org.
+// ErrReceiptCategoryConflict reports a duplicate slug within the org.
 // ErrBankAccountNotFound and ErrReceiverNotFound report a reference row that
 // does not exist in the caller's organization. The HTTP layer maps both to 404.
 var (
-	ErrBankAccountNotFound = errors.New("bank account not found")
-	ErrReceiverNotFound    = errors.New("receiver not found")
+	ErrReceiptCategoryNotFound = errors.New("receipt category not found")
+	ErrReceiptCategoryConflict = errors.New("receipt category with this name already exists")
+	ErrBankAccountNotFound     = errors.New("bank account not found")
+	ErrReceiverNotFound        = errors.New("receiver not found")
 )
 
 // BankAccount is one organization bank account as the API returns it. A bank

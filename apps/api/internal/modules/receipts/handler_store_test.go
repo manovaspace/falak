@@ -2,7 +2,6 @@ package receipts
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/orbit-auth/authorization"
 )
@@ -274,7 +272,7 @@ func TestCreateCategoryValidation(t *testing.T) {
 
 func TestCreateCategoryUniqueViolationIs409(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{
-		insertCategoryErr: &pgconn.PgError{Code: "23505"},
+		insertCategoryErr: ErrReceiptCategoryConflict,
 	}}
 	app := fiber.New()
 	app.Post("/receipt-categories", handler.createCategory)
@@ -327,7 +325,7 @@ func TestUpdateCategorySuccess(t *testing.T) {
 
 func TestUpdateCategoryNotFoundIs404(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{
-		updateCategoryErr: sql.ErrNoRows,
+		updateCategoryErr: ErrReceiptCategoryNotFound,
 	}}
 	app := fiber.New()
 	app.Patch("/receipt-categories/:id", handler.updateCategory)

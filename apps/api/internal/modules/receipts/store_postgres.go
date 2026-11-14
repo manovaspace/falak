@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -198,6 +199,9 @@ func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert Receip
 		SortOrder: sortOrder,
 	})
 	if err != nil {
+		if isUniqueViolation(err) {
+			return ReceiptCategory{}, ErrReceiptCategoryConflict
+		}
 		return ReceiptCategory{}, err
 	}
 	return ReceiptCategory{
@@ -218,6 +222,9 @@ func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update Receip
 			OrgID:    nullableOrg(org),
 			IsActive: update.Active,
 		}); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ReceiptCategory{}, ErrReceiptCategoryNotFound
+			}
 			return ReceiptCategory{}, err
 		}
 	}
@@ -228,6 +235,12 @@ func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update Receip
 		NameEn: nullString(update.NameEN),
 	})
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ReceiptCategory{}, ErrReceiptCategoryNotFound
+		}
+		if isUniqueViolation(err) {
+			return ReceiptCategory{}, ErrReceiptCategoryConflict
+		}
 		return ReceiptCategory{}, err
 	}
 	return ReceiptCategory{
@@ -238,6 +251,11 @@ func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update Receip
 		SortOrder: int(row.SortOrder),
 		IsActive:  row.IsActive,
 	}, nil
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func (s *PostgresStore) CountReceipts(ctx context.Context, where string, args []any) (int, error) {
