@@ -79,9 +79,11 @@ upload states, the console.
 | U11 | Done except the version toggle (it lives in `packages/versioning`, changed on another branch) |
 | U13 | History buttons done; the brand preview samples are illustrations and were left |
 | U15 | Done |
-| U12, U14, U16 | Open |
-| S3, S4, S7, S8 | Done (S4 keeps two hook instances: the header switcher and the full-screen pickers) |
-| S1, S2, S5, S6, S9 | Open |
+| U12 | Done: section tabs and their bar are 44 px from `lg` |
+| U14, U16 | Open |
+| S3, S4, S6, S7, S8 | Done (S4 keeps two hook instances: the header switcher and the full-screen pickers) |
+| S5 | Part done: the web session now knows the `owner` role. Enums in OpenAPI are still open; the generated account-role type has no `owner`, so role-assignment locks do not cover owner targets yet |
+| S1, S2, S9 | Open |
 
 ## 3. State machines
 

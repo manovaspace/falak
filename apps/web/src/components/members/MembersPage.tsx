@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { OpsApiError } from "../../lib/api";
 import { useAuthState, usePermissions } from "../../lib/auth";
 import { countLabel } from "../../lib/count-label";
@@ -46,6 +46,7 @@ import {
   memberTierLabelKey,
   paginateMembers,
 } from "../../lib/members";
+import { reduceMembersOverlay } from "../../lib/members-overlay";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
@@ -98,9 +99,12 @@ export function MembersPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<MemberFilter>(DEFAULT_MEMBER_FILTER);
   const [page, setPage] = useState(1);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [actionMember, setActionMember] = useState<Member | null>(null);
-  const [roleMember, setRoleMember] = useState<Member | null>(null);
+  const [overlay, dispatch] = useReducer(reduceMembersOverlay<Member>, {
+    kind: "none",
+  });
+  const inviteOpen = overlay.kind === "invite";
+  const actionMember = overlay.kind === "actions" ? overlay.member : null;
+  const roleMember = overlay.kind === "roles" ? overlay.member : null;
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -175,7 +179,7 @@ export function MembersPage() {
   const runAction = async (member: Member, action: MemberAction) => {
     setNotice(null);
     if (action.kind === "roles") {
-      setRoleMember(member);
+      dispatch({ type: "openRoles", member });
       return;
     }
     const name = memberLabel(member, locale, localizeDigits);
@@ -253,7 +257,7 @@ export function MembersPage() {
             <Button
               type="button"
               className="touch-target"
-              onClick={() => setInviteOpen(true)}
+              onClick={() => dispatch({ type: "openInvite" })}
             >
               {t("inviteMember")}
             </Button>
@@ -297,7 +301,7 @@ export function MembersPage() {
             <Button
               type="button"
               className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
-              onClick={() => setInviteOpen(true)}
+              onClick={() => dispatch({ type: "openInvite" })}
               aria-label={t("inviteMember")}
             >
               <Icon name="plus" className="size-5 shrink-0" />
@@ -403,7 +407,9 @@ export function MembersPage() {
                   <MemberCard
                     key={member.subject}
                     member={member}
-                    onActions={(chosen) => setActionMember(chosen)}
+                    onActions={(chosen) =>
+                      dispatch({ type: "openActions", member: chosen })
+                    }
                   />
                 ))}
               </RowList>
@@ -413,7 +419,9 @@ export function MembersPage() {
               <MemberTableRow
                 key={member.subject}
                 member={member}
-                onActions={(chosen) => setActionMember(chosen)}
+                onActions={(chosen) =>
+                  dispatch({ type: "openActions", member: chosen })
+                }
               />
             ))}
           </AdaptiveEntityTable>
@@ -425,7 +433,7 @@ export function MembersPage() {
       {inviteOpen && (
         <InviteMemberDialog
           tiers={tiers}
-          onClose={() => setInviteOpen(false)}
+          onClose={() => dispatch({ type: "close" })}
         />
       )}
 
@@ -439,10 +447,10 @@ export function MembersPage() {
           })}
           onAction={(action) => {
             const chosen = actionMember;
-            setActionMember(null);
+            dispatch({ type: "close" });
             void runAction(chosen, action);
           }}
-          onClose={() => setActionMember(null)}
+          onClose={() => dispatch({ type: "close" })}
         />
       )}
 
@@ -452,7 +460,7 @@ export function MembersPage() {
           account={roleAssignmentFor(roleMember)}
           roles={roles.data ?? []}
           locations={locations.locations}
-          onClose={() => setRoleMember(null)}
+          onClose={() => dispatch({ type: "close" })}
         />
       )}
     </div>

@@ -38,6 +38,28 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "iam.audit.read",
     "settings.branding.manage",
   ],
+  owner: [
+    "inventory.catalog.manage",
+    "inventory.catalog.read",
+    "inventory.balance.read",
+    "inventory.adjust",
+    "inventory.write",
+    "movements.read.all",
+    "receipts.read",
+    "receipts.write",
+    "receipts.export",
+    "receipts.payments.record",
+    "receipts.categories.manage",
+    "users.staff.manage",
+    "users.admins.manage",
+    "reports.read",
+    "people.manage",
+    "iam.roles.read",
+    "iam.roles.manage",
+    "iam.assignments.manage",
+    "iam.audit.read",
+    "settings.branding.manage",
+  ],
   admin: [
     "inventory.catalog.manage",
     "inventory.catalog.read",
@@ -170,6 +192,14 @@ describe("access manifest prefix matching", () => {
     );
     assert.equal(canAccess("/people/staff/abc", staff), false);
     assert.equal(canAccess("/inventory/history/items", staff), true);
+  });
+
+  it("gives owner every admin permission plus admin assignment", () => {
+    const owner = permissionsFor("owner");
+    for (const permission of ROLE_PERMISSIONS.admin) {
+      assert.equal(owner.has(permission), true, permission);
+    }
+    assert.equal(owner.has("users.admins.manage"), true);
   });
 
   it("keeps the root and unknown paths open for every role", () => {

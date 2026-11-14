@@ -88,7 +88,7 @@ export default function ModuleNavbar({
         aria-label={t(module.labelKey)}
         className="sticky top-0 z-10 hidden w-full border-b border-border/50 bg-background/95 backdrop-blur-md lg:block"
       >
-        <div className="mx-auto flex h-10 max-w-7xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-1.5 sm:gap-2">
             {pinnedSections.map((section) => {
               const active = isSectionActive(section);
@@ -99,7 +99,7 @@ export default function ModuleNavbar({
                   href={section.path}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
+                    "inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                     active
                       ? "bg-primary/10 text-primary font-semibold shadow-2xs"

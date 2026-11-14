@@ -16,7 +16,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { countLabel } from "../lib/count-label";
 import { apiErrorMessageKey } from "../lib/errors";
-import { type Locale, useI18n } from "../lib/i18n";
+import { useI18n } from "../lib/i18n";
+import { localizedName } from "../lib/localized-name";
 import { normalizeSearchText } from "../lib/search-text";
 import type {
   CatalogActions,
@@ -34,10 +35,6 @@ import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar, { FilterGroup, type ListToolbarChip } from "./ListToolbar";
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
 const COUNT_KINDS = {
@@ -146,8 +143,10 @@ export default function CatalogPage({
         })
         .sort(
           (a, b) =>
-            localized(a, locale).localeCompare(localized(b, locale), locale) *
-            (sort === "nameAsc" ? 1 : -1),
+            localizedName(a, locale).localeCompare(
+              localizedName(b, locale),
+              locale,
+            ) * (sort === "nameAsc" ? 1 : -1),
         ),
     [activeEntities, statusFilter, sort, locale],
   );
@@ -156,7 +155,7 @@ export default function CatalogPage({
     (entity: Item | NamedEntity, q: string) => {
       const normalizedQuery = normalizeSearchText(q);
       if (!normalizedQuery) return true;
-      return normalizeSearchText(localized(entity, locale)).includes(
+      return normalizeSearchText(localizedName(entity, locale)).includes(
         normalizedQuery,
       );
     },
@@ -282,7 +281,7 @@ export default function CatalogPage({
             mobileRow(
               item.id,
               <ItemAvatar item={item} />,
-              localized(item, locale),
+              localizedName(item, locale),
               `${t(item.unit)} · ${t(item.condition)}`,
               item.active !== false,
             ),
@@ -291,7 +290,7 @@ export default function CatalogPage({
             mobileRow(
               entry.id,
               <span className="list-dot" />,
-              localized(entry, locale),
+              localizedName(entry, locale),
               entry.type ? t(entry.type) : null,
               entry.active !== false,
             ),
@@ -452,14 +451,14 @@ export default function CatalogPage({
                         <div className="flex items-center gap-3">
                           <ItemAvatar item={item} />
                           <span className="font-semibold text-foreground">
-                            {localized(item, locale)}
+                            {localizedName(item, locale)}
                           </span>
                         </div>
                       </TableCell>
                       <TableCell
                         className={`${cellClass} text-muted-foreground`}
                       >
-                        {category ? localized(category, locale) : "—"}
+                        {category ? localizedName(category, locale) : "—"}
                       </TableCell>
                       <TableCell
                         className={`${cellClass} text-muted-foreground`}
@@ -490,7 +489,7 @@ export default function CatalogPage({
                       <div className="flex items-center gap-3">
                         <span className="list-dot" />
                         <span className="font-semibold text-foreground">
-                          {localized(entry, locale)}
+                          {localizedName(entry, locale)}
                         </span>
                       </div>
                     </TableCell>

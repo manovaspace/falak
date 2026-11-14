@@ -25,6 +25,16 @@ describe("session user", () => {
     );
   });
 
+  it("ranks owner above admin and below developer", () => {
+    assert.equal(primaryRole({ ...base, roles: ["owner"] }), "owner");
+    assert.equal(primaryRole({ ...base, roles: ["admin", "owner"] }), "owner");
+    assert.equal(
+      primaryRole({ ...base, roles: ["owner", "developer"] }),
+      "developer",
+    );
+    assert.equal(sessionUser({ ...base, roles: ["owner"] })?.role, "owner");
+  });
+
   it("has no user while Falak access is pending", () => {
     assert.equal(primaryRole({ ...base, roles: [] }), null);
     assert.equal(sessionUser({ ...base, roles: [] }), null);

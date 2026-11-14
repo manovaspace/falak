@@ -38,6 +38,7 @@ import type { Org } from "../lib/orgs";
 import { planName } from "../lib/plan";
 import {
   type InventoryFilter,
+  ROLE_LABEL_KEYS,
   type Store,
   stockAlerts,
   type User,
@@ -211,7 +212,7 @@ export default function AppShell({
                         {user.name[locale]}
                       </div>
                       <div className="text-xs text-muted-foreground capitalize truncate">
-                        {t(user.role)}
+                        {t(ROLE_LABEL_KEYS[user.role])}
                       </div>
                     </div>
                     <button

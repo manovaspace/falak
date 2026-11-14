@@ -55,6 +55,11 @@ once the owner picks them.
 | Unsaved employee edits overwritten | Draft adopts the stored employee only when clean or a different person |
 | `/org/plan` was a stub | Plan name and the four meters from `GET /api/v1/plan` |
 | People, members, roles, audit, history, profile | See the status table in `docs/design/2026-11-14-ux-and-state-review.md` |
+| API-8 staff issuer and audience | Staff tokens are refused while issuer or audience is unset (fail closed), with one startup warning; startup itself does not fail |
+| WEB-11 owner role | `owner` is a session role on the web and ranks above admin |
+| WEB-6 (part) | One `formatDateTime` (Persian calendar, business time zone) and one `localizedName`; the remaining `Intl.DateTimeFormat` sites are listed in the pull request |
+| WEB-3 (part) | 38 characterization tests pin `calculatePay` |
+| Members overlays | One overlay state on the members page |
 
 ## Needs a decision (no plan yet)
 
@@ -66,13 +71,11 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 | API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Certain, but a query rewrite; plan on request |
 | API-6 | Creating a receipt has no idempotency key, so a retry duplicates the receipt and its first payment | `receipts/handler.go:267-378`, `application.go:61-199` | M | Needs a migration and a client change |
 | API-7 | A reused payment idempotency key with a different amount returns the earlier payment as success | `receipts/store_postgres.go:490-500` compares the receipt id only | S | Needs a stored request hash (migration) |
-| API-8 | Staff JWT issuer and audience checks are skipped when the env values are empty; the remote JWKS verifier does not pin signing algorithms | `staff/auth.go:195,227-240`, `config/config.go:138-145` | S | Failing startup on empty values could stop the demo; confirm the env first |
 | API-9 | Each module request authenticates twice (prefix guard plus per-route middleware) | `httpapi/routes.go:152-155,171-174,218-221` | S | Certain; plan on request |
 | API-10 | Stock arithmetic in `float64` over a `NUMERIC(12,3)` ledger | `inventory/movement_batches.go:105-114`, `store_movements.go:248-251` | M | Medium confidence; needs a reproduction first |
 | API-11 | Balances are summed from the whole ledger on each read | `inventory/store_balances.go:14-30` | L | Measure with `EXPLAIN` before acting |
 | API-12 | Error envelope code is always `API_ERROR`; staff routes use real codes | `middleware/error_envelope.go:122`, `staff/handler.go:456-467` | M | Client-visible contract change |
 | WEB-1 | The shell loads the whole inventory in serial 100-row pages and silently stops at 1,000 items / 3,000 balances | `lib/data/inventory.ts:45-63`, `lib/store.ts:190` | M-L | Design choice: page and search everywhere, or show "truncated" |
-| WEB-2 | `react-hook-form`, `zod`, `@hookform/resolvers` are declared and never imported; every form is hand-rolled `useState` | `apps/web/package.json`, `apps/console/package.json` | S to drop, L to adopt | Adopt or drop |
 | WEB-3 | 60 of 132 test files assert on source text; payroll math, `OpsApiClient` and the inventory hooks have no behavioural test | e.g. `lib/no-toasts.test.ts`; `packages/people/src/domain/payroll.ts` | M-L | Four such tests had to be edited in this PR for harmless changes |
 | WEB-4 | Console staff token lives in `localStorage` and a script-set cookie; `NEXT_PUBLIC_STAFF_DEV_TOKEN` is inlined into the bundle | `apps/console/src/lib/auth.ts:12-36` | M | Tied to the missing Keycloak flow |
 | WEB-5 | Console re-implements web i18n, numerals, Icon map, error pages and token generation | `apps/console/src/lib/i18n.tsx`, `components/Icon.tsx` | M | Extract a shared package, or accept |
@@ -81,7 +84,6 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 | WEB-8 | Receipt drafts (with the photo) survive sign-out and are keyed by user, not by organization | `lib/receipt-draft.ts:11,154` | S | Receipt wizard is being reworked on another branch |
 | WEB-9 | 16 raw palette classes and 65 raw `<button>/<input>` sites bypass tenant theming | `StockStatusBadge.tsx`, `ReceiptWizard.tsx` | S-M | Mostly in files under active redesign |
 | WEB-10 | Root dependency catalog pins `next 16.4.3` while both apps hard-code `16.4.6` | root `package.json`, `apps/*/package.json` | S | Renovate owns versions; choose catalog or literals |
-| WEB-11 | A session whose only role is `owner` is filtered to no roles on the client | `lib/auth-client.ts:26,223` (`SessionRole` omits `owner`) | S | Medium confidence; check what the API sends for owners |
 | WEB-12 | Reloading during the organization switch right after sign-in logs the user out | refresh token rotates in the switch; the aborted response never stores the new cookie (reproduced with a browser script) | S-M | Low severity; needs a grace window in Orbit Auth or a deferred switch |
 | KIT-1 | Row list semantics: `ul` whose `li` carry a role | axe `aria-required-children` (critical) on every list page | S | Fix belongs in `@manovaspace/ui` |
 | KIT-2 | `EntityBrowser` card should zero `--page-gutter` itself | this PR patches nine call sites | S | Fix belongs in `@manovaspace/ui` |
@@ -93,8 +95,18 @@ organization switch, members overlays, branding asset, staff draft, status
 vocabulary) and the page-by-page UX review are in
 `docs/design/2026-11-14-ux-and-state-review.md`.
 
+## Payroll behaviour worth a decision
+
+Pinned by the new characterization tests, not changed:
+
+- Deductions above gross give a negative net pay (base 1,000,000, deductions 1,100,000: net -100,000).
+- An inactive employee is paid in full.
+- An evaluation for another employee or another period is applied without a check.
+- Job level does not affect pay.
+
 ## Findings considered and rejected
 
+- `react-hook-form`, `zod` and `@hookform/resolvers` look unused (no imports) but are peer dependencies of `@manovaspace/ui`; they must stay. (Was WEB-2.)
 - Four API process modes for one demo: recorded decision (ADR-052 rehearsal). Listed as a simplification option only.
 - People stored as one JSON document per organization: recorded decision.
 - No browser test suite: factory decision; the audit used a throwaway capture script instead.

@@ -11,7 +11,8 @@ import {
   effectiveDateRange,
   presetRange,
 } from "../lib/date-presets";
-import { type Locale, useI18n } from "../lib/i18n";
+import { useI18n } from "../lib/i18n";
+import { localizedName } from "../lib/localized-name";
 import {
   type ActionType,
   type ActivityFilter,
@@ -43,10 +44,6 @@ export type ActivityFiltersProps = {
   allowAllOperators: boolean;
   itemsPickerHref: string;
 };
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
 
 /** Body of the history filter sheet, ordered by how often each is used. */
 export default function ActivityFilters({
@@ -100,21 +97,21 @@ export default function ActivityFilters({
     { value: ALL_FILTER_VALUE, label: t("allCategories") },
     ...store.categories.map((category) => ({
       value: category.id,
-      label: localized(category, locale),
+      label: localizedName(category, locale),
     })),
   ];
   const locationOptions: SortOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allLocations") },
     ...store.locations.map((location) => ({
       value: location.id,
-      label: localized(location, locale),
+      label: localizedName(location, locale),
     })),
   ];
   const reasonOptions: SortOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allReasons") },
     ...store.reasons.map((reason) => ({
       value: reason.id,
-      label: localized(reason, locale),
+      label: localizedName(reason, locale),
     })),
   ];
 
@@ -124,7 +121,7 @@ export default function ActivityFilters({
     selectedItems === 0
       ? t("allItems")
       : selectedItems === 1 && firstItem
-        ? localized(firstItem, locale)
+        ? localizedName(firstItem, locale)
         : `${localizeDigits(String(selectedItems))} ${countLabel("item", selectedItems, t)}`;
 
   // Reasons only exist for waste, so offering them elsewhere is a dead end.

@@ -3,14 +3,11 @@
 import { Button, EditFieldSheet } from "@manovaspace/ui";
 import { useState } from "react";
 import { formatPhone } from "../lib/format";
-import { type Locale, useI18n } from "../lib/i18n";
-import type { User } from "../lib/store";
+import { useI18n } from "../lib/i18n";
+import { localizedName } from "../lib/localized-name";
+import { ROLE_LABEL_KEYS, type User } from "../lib/store";
 import Icon from "./Icon";
 import { ToneBadge } from "./ui";
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
 
 export type ProfilePageProps = {
   user: User;
@@ -32,7 +29,7 @@ export default function ProfilePage({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const currentName = displayName.trim() || localized(user, locale).trim();
+  const currentName = displayName.trim() || localizedName(user, locale).trim();
   const nameSet = currentName !== "";
 
   return (
@@ -81,7 +78,7 @@ export default function ProfilePage({
             )}
             <div>
               <dt>{t("role")}</dt>
-              <dd>{t(user.role)}</dd>
+              <dd>{t(ROLE_LABEL_KEYS[user.role])}</dd>
             </div>
             <div>
               <dt>{t("status")}</dt>
@@ -112,7 +109,7 @@ export default function ProfilePage({
         onOpenChange={setSheetOpen}
         title={t("editName")}
         label={t("name")}
-        value={displayName || localized(user, locale)}
+        value={displayName || localizedName(user, locale)}
         helper={t("profileNameHint")}
         maxLength={120}
         required
