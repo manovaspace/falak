@@ -104,23 +104,3 @@ export function useUpdateAccountName() {
   const client = useQueryClient();
   return useMutation(accountNameMutationOptions(client));
 }
-
-/** Mutation options shared by the hook and its test. */
-export function accountRolesMutationOptions(client: QueryClient) {
-  return {
-    mutationFn: ({
-      subject,
-      roles,
-    }: {
-      subject: string;
-      roles: AccountRole[];
-    }) => opsApi.updateAccountRoles(subject, roles),
-    onSuccess: () => client.invalidateQueries({ queryKey: accountKeys.list }),
-  };
-}
-
-/** Replaces an account's roles; the account list refetches with the saved assignment. */
-export function useUpdateAccountRoles() {
-  const client = useQueryClient();
-  return useMutation(accountRolesMutationOptions(client));
-}

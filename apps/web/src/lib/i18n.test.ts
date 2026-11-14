@@ -19,8 +19,6 @@ const SMOKE_FILES = [
   "app/(ops)/me/page.tsx",
   "components/LoginPage.tsx",
   "components/AppShell.tsx",
-  "components/MainNav.tsx",
-  "components/ModuleSectionTabs.tsx",
   "components/ModuleNavbar.tsx",
   "components/ModuleLauncher.tsx",
   "components/AppDrawer.tsx",
