@@ -176,26 +176,33 @@ func (s *PostgresStore) EffectiveLimits(ctx context.Context, orgID uuid.UUID) (L
 		return Limits{}, fmt.Errorf("load plan %q: %w", sub.PlanKey, err)
 	}
 
-	effective := plan.Limits
 	overrides, ok, err := s.GetLimitOverrides(ctx, orgID)
 	if err != nil {
 		return Limits{}, err
 	}
-	if ok {
-		if overrides.Limits.Seats != nil {
-			effective.Seats = overrides.Limits.Seats
-		}
-		if overrides.Limits.ActiveItems != nil {
-			effective.ActiveItems = overrides.Limits.ActiveItems
-		}
-		if overrides.Limits.ReceiptsPerMonth != nil {
-			effective.ReceiptsPerMonth = overrides.Limits.ReceiptsPerMonth
-		}
-		if overrides.Limits.StorageBytes != nil {
-			effective.StorageBytes = overrides.Limits.StorageBytes
-		}
+	if !ok {
+		return plan.Limits, nil
 	}
-	return effective, nil
+	return mergeLimits(plan.Limits, overrides.Limits), nil
+}
+
+// mergeLimits applies an override on top of plan limits: a non-nil override
+// field replaces the plan's value; nil keeps it.
+func mergeLimits(plan Limits, override Limits) Limits {
+	effective := plan
+	if override.Seats != nil {
+		effective.Seats = override.Seats
+	}
+	if override.ActiveItems != nil {
+		effective.ActiveItems = override.ActiveItems
+	}
+	if override.ReceiptsPerMonth != nil {
+		effective.ReceiptsPerMonth = override.ReceiptsPerMonth
+	}
+	if override.StorageBytes != nil {
+		effective.StorageBytes = override.StorageBytes
+	}
+	return effective
 }
 
 // Usage reads the current usage projections for the four billable meters.
