@@ -1,4 +1,5 @@
 # Design Specification: Module-Centric Navigation & Module Switcher Architecture
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 **Date:** 2026-11-11  
 **Status:** In Review  

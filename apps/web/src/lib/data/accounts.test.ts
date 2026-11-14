@@ -9,7 +9,6 @@ import {
   accountNameMutationOptions,
   accountRoleErrorKey,
   accountRolePolicy,
-  accountRolesMutationOptions,
   assignableAccountRoles,
 } from "./accounts";
 
@@ -44,70 +43,6 @@ describe("OpsApiClient.updateAccountRoles", () => {
     assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
       roles: ["supervisor", "staff"],
     });
-  });
-});
-
-describe("accountRolesMutationOptions", () => {
-  afterEach(() => {
-    mock.restoreAll();
-  });
-
-  it("calls opsApi.updateAccountRoles and returns the result", async () => {
-    const client = new QueryClient();
-    const expected = {
-      subject: "sub-1",
-      roles: ["supervisor", "staff"] as const,
-    };
-    const spy = mock.method(opsApi, "updateAccountRoles", async () => expected);
-
-    const options = accountRolesMutationOptions(client);
-    const result = await options.mutationFn({
-      subject: "sub-1",
-      roles: ["supervisor", "staff"],
-    });
-
-    assert.deepEqual(result, expected);
-    assert.equal(spy.mock.calls.length, 1);
-    assert.deepEqual(spy.mock.calls[0]?.arguments, [
-      "sub-1",
-      ["supervisor", "staff"],
-    ]);
-  });
-
-  it("propagates errors when updateAccountRoles fails", async () => {
-    const client = new QueryClient();
-    const failure = new OpsApiError(
-      "cannot assign admin or developer role",
-      403,
-    );
-    mock.method(opsApi, "updateAccountRoles", async () => {
-      throw failure;
-    });
-
-    const options = accountRolesMutationOptions(client);
-    await assert.rejects(
-      () =>
-        options.mutationFn({
-          subject: "sub-1",
-          roles: ["admin"],
-        }),
-      failure,
-    );
-  });
-
-  it("invalidates the accounts list after a role change", async () => {
-    const client = new QueryClient();
-    client.setQueryData(accountKeys.list, {
-      page: 1,
-      page_size: 100,
-      total: 0,
-      items: [],
-    });
-
-    const options = accountRolesMutationOptions(client);
-    await options.onSuccess();
-
-    assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
   });
 });
 

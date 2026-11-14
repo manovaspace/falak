@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -87,6 +88,9 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		return nil
 	})
 
+	// Recover is first so a panic in any later middleware or handler becomes a
+	// 500 for that request instead of terminating the process for every tenant.
+	app.Use(recover.New())
 	app.Use(observability.Middleware(ctx))
 	app.Use(versioning.Middleware(dependencies.Version))
 	if len(cfg.AllowedOrigins) > 0 {

@@ -1,4 +1,5 @@
 # Plan: redesign the receipts list and detail screens (Falak finance)
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 Status: proposed (2026-11-13). Awaiting approval of the two decisions below.
 

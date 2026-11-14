@@ -13,39 +13,46 @@ The application utilizes Next.js App Router route groups to decouple public auth
 ```text
 apps/web/src/app/
 ├── layout.tsx                     # Global RootLayout (Vazirmatn next/font self-hosting; default dir="rtl", the stored locale switches to en/ltr before paint)
+├── tenant-not-found/page.tsx      # TenantNotFoundPage
+├── tenant-unavailable/page.tsx    # TenantUnavailablePage
 ├── (auth)/
-│   └── login/
-│       └── page.tsx               # Dedicated /login route (LoginPage, Orbit sign-in)
+│   └── login/page.tsx             # /login -> LoginRoutePage (LoginPage, Orbit sign-in)
 └── (ops)/
     ├── layout.tsx                 # Persistent AppShell (NavRail, ShellHeader, AppVersionToast, session guard, wizards)
-    ├── page.tsx                   # / -> Dashboard / Action Grid (Home); wizards open via ?action=
+    ├── page.tsx                   # / -> AllModulesPage
+    ├── me/page.tsx                # /me -> MeRoute (ProfilePage, LanguageSettings, WorkspaceSwitcher)
+    ├── finance/
+    │   ├── page.tsx               # /finance -> ModuleHomeGrid
+    │   ├── categories/page.tsx    # /finance/categories -> ReceiptCategoriesPage
+    │   └── receipts/page.tsx      # /finance/receipts -> ReceiptsPage
     ├── inventory/
-    │   ├── page.tsx               # /inventory -> Item & location balance browser (EntityBrowser)
-    │   └── loading.tsx            # Skeleton table fallback
-    ├── activity/
-    │   ├── page.tsx               # /activity -> Audit ledger & movement history; filters stored in the URL
-    │   ├── [id]/page.tsx          # /activity/:id -> Single movement detail (TransactionPage)
-    │   ├── items/page.tsx         # /activity/items -> Multi-select item picker with search
-    │   └── loading.tsx            # Skeleton list fallback
-    ├── catalog/
-    │   ├── page.tsx               # /catalog -> Redirect to /catalog/items
-    │   └── [kind]/page.tsx        # /catalog/:kind -> Item, location, category and waste-reason admin (CatalogPage)
-    ├── reports/
-    │   └── page.tsx               # /reports -> Period analytics & ActivityChart breakdown
-    ├── team/
-    │   └── page.tsx               # /team -> Operator directory, roles, and status
+    │   ├── page.tsx               # /inventory -> HomePage (module overview)
+    │   ├── items/page.tsx         # /inventory/items -> InventoryListRoute (tab items)
+    │   ├── locations/page.tsx     # /inventory/locations -> InventoryListRoute (tab locations)
+    │   ├── catalog/
+    │   │   ├── page.tsx           # /inventory/catalog -> redirects to /inventory/catalog/items
+    │   │   └── [kind]/page.tsx    # /inventory/catalog/:kind -> CatalogPage
+    │   ├── history/
+    │   │   ├── page.tsx           # /inventory/history -> ActivityPage (filters stored in the URL)
+    │   │   ├── items/page.tsx     # /inventory/history/items -> ActivityItemsPage (item picker)
+    │   │   └── [id]/page.tsx      # /inventory/history/:id -> TransactionPage
+    │   └── reports/page.tsx       # /inventory/reports -> ReportsPage
     ├── people/
-    │   ├── layout.tsx             # PeopleProvider for the payroll screens
-    │   ├── page.tsx               # /people -> Employee directory, pay period and net pay (API-backed)
-    │   ├── [id]/page.tsx          # /people/:id -> Employee profile, pay breakdown and KPI scores
-    │   └── config/page.tsx        # /people/config -> KPI rubric and bonus configuration
-    ├── receipts/
-    │   └── page.tsx               # /receipts -> Receipt list, filters and payment ledger (admin only)
-    ├── settings/
-    │   └── page.tsx               # /settings -> Language switch (fa/en beta) and staff role assignment
-    └── profile/
-        └── page.tsx               # /profile -> Account details: display name, phone, role, status, and logout
+    │   ├── page.tsx               # /people -> ModuleHomeGrid
+    │   ├── kpi/page.tsx           # /people/kpi -> PeopleConfigPage
+    │   ├── payroll/page.tsx       # /people/payroll -> PeoplePayrollPage
+    │   └── staff/
+    │       ├── page.tsx           # /people/staff -> PeoplePage
+    │       └── [id]/page.tsx      # /people/staff/:id -> EmployeePage
+    └── org/
+        ├── audit/page.tsx         # /org/audit -> AuditPage
+        ├── brand/page.tsx         # /org/brand -> BrandSettingsPage
+        ├── members/page.tsx       # /org/members -> MembersPage
+        ├── plan/page.tsx          # /org/plan -> OrgPlanRoute (placeholder naming the current plan)
+        └── roles/page.tsx         # /org/roles -> RolesPage
 ```
+
+The old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/receipts`, `/settings`, `/profile`, `/people/:id`) exist only as redirects, defined in `apps/web/next.config.ts` (`redirects()`) and tested by `apps/web/src/lib/legacy-routes.test.ts`.
 
 ---
 
@@ -62,8 +69,6 @@ All views and wizards are modularly separated under `apps/web/src/components/`:
 | `components/InventoryPage.tsx` | Route-driven balance browser (`items` vs `locations`) with dense single control row, removable filter chips, location filtering, and threshold warning badges. Roles without `inventory.balance.read` get the item catalog only — no quantities, status badges, stock filters, or alert count — and read a location's balances inside the movement wizard instead. |
 | `components/CatalogPage.tsx` | Catalog admin for items, locations, categories and the fixed waste reasons. Editing requires `inventory.catalog.manage`, which is admin-level; the waste reasons are read-only. |
 | `components/ReportsPage.tsx` | Period analytics with dynamic transaction bar chart (`ActivityChart`). |
-| `components/TeamPage.tsx` | Read-only operator roster with a profile panel (role, phone, status, recent changes). Role assignment happens in Settings, where the API is authoritative. |
-| `components/SettingsPage.tsx` | Language switch (`fa` / `en` beta) and, for roles with `users.staff.manage`, staff role assignment (`AccountsSection`). |
 | `components/ProfilePage.tsx` | Account details (display name, phone, role, status) and logout. |
 | `components/TransactionPage.tsx` | Deep-inspect view for a single transaction receipt with multi-line movement breakdown. |
 | `components/wizards/` | Guided step-by-step transaction dialogs: `MovementWizard`, `AdjustWizard`, `ReceiptWizard`, sharing `WizardComponents`, `StepContent` and `ItemPicker` (movement steps live in `wizards/movement/`). |

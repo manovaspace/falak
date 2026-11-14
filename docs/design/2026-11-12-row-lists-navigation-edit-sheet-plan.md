@@ -1,4 +1,5 @@
 # Row Lists, Single Create Action, All-Modules Home and Name Edit Sheet — Implementation Plan
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax. Workspace rule (IMPLEMENTATION.md): Opus plans and reviews, Haiku subagents implement one slice per dispatch, Opus owns git, releases and operations.
 

@@ -1,4 +1,5 @@
 # Staff Console Implementation Plan
+> Status (2026-11-14): console built in apps/console; staff sign-in is still a pasted token (no Keycloak flow) and the console is not deployed.
 
 **Spec:** `2026-11-10-system-admin-console-design.md` (reviewed 2026-11-10; read section 6 first)
 **Branch:** `feat/staff-console` (rebased on `origin/main` at 00041)

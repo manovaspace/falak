@@ -149,6 +149,7 @@ function ItemPickerContent() {
                   leading={
                     <Checkbox
                       id={checkboxId}
+                      aria-label={item.name[locale]}
                       checked={checked}
                       onCheckedChange={() =>
                         setDraft(toggleSelection(selected, item.id))

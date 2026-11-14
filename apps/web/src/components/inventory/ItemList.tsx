@@ -122,7 +122,7 @@ export function ItemList({
             </TableHeader>
           }
           mobile={
-            <RowList variant="flush">
+            <RowList variant="flush" className="[--page-gutter:0px]">
               {rows.map((item) => {
                 const category = stock.categories.find(
                   (c) => c.id === item.categoryId,

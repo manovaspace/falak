@@ -258,24 +258,54 @@ export function paginateMembers(
   };
 }
 
-const TERMINAL_INVITE_STATUSES = new Set([
-  "accepted",
+export type InviteState = "pending" | "expired" | "accepted" | "revoked";
+
+const REVOKED_INVITE_STATUSES = new Set([
   "cancelled",
   "canceled",
   "declined",
-  "expired",
   "revoked",
-  "used",
 ]);
 
 /**
- * Invitations still waiting to be accepted. The API does not document its
- * status words, so the finished states are excluded rather than matching one
- * word for "pending".
+ * What the API's own words say about an invitation, ignoring the clock. The
+ * API does not document its status words, so only the words listed here finish
+ * an invite; an unknown word stays `pending` rather than being guessed at.
+ */
+function reportedInviteState(invite: MemberInvite): InviteState {
+  const status = invite.status.trim().toLowerCase();
+  if (invite.accepted_at || status === "accepted" || status === "used") {
+    return "accepted";
+  }
+  if (REVOKED_INVITE_STATUSES.has(status)) return "revoked";
+  if (status === "expired") return "expired";
+  return "pending";
+}
+
+/**
+ * Where an invitation stands at `now`: the reported state, except that a
+ * pending invite whose expiry time has passed is `expired`. An expiry time that
+ * does not parse is treated as not expired.
+ */
+export function inviteState(
+  invite: MemberInvite,
+  now: Date = new Date(),
+): InviteState {
+  const reported = reportedInviteState(invite);
+  if (reported !== "pending" || !invite.expires_at) return reported;
+  const expiresAt = Date.parse(invite.expires_at);
+  return !Number.isNaN(expiresAt) && expiresAt < now.getTime()
+    ? "expired"
+    : "pending";
+}
+
+/**
+ * Invitations the API still reports as open. One whose time has run out stays
+ * in this list, because it can still be resent or revoked; `inviteState` tells
+ * the two apart for display.
  */
 export function isPendingInvite(invite: MemberInvite): boolean {
-  if (invite.accepted_at) return false;
-  return !TERMINAL_INVITE_STATUSES.has(invite.status.trim().toLowerCase());
+  return reportedInviteState(invite) === "pending";
 }
 
 /** The phone or email an invite was sent to; empty when neither is set. */

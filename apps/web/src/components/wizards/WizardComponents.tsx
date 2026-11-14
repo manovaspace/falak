@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Row, SearchInput } from "@manovaspace/ui";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
 import { type Locale, useI18n } from "../../lib/i18n";
@@ -196,13 +196,17 @@ export function ReviewContext({
 export function useSubmitState() {
   const { t } = useI18n();
   const [pending, setPending] = useState(false);
+  // State is read a render late, so a second call in the same tick would still
+  // see `pending` as false. The ref is set synchronously and blocks it.
+  const inFlight = useRef(false);
   const [error, setError] = useState("");
   // A storage mismatch only clears with another destination, so the wizard
   // also offers the way back to the details step while it is showing.
   const [storageMismatch, setStorageMismatch] = useState(false);
   const run = useCallback(
     async (action: () => Promise<void>) => {
-      if (pending) return false;
+      if (inFlight.current) return false;
+      inFlight.current = true;
       setPending(true);
       setError("");
       setStorageMismatch(false);
@@ -223,10 +227,11 @@ export function useSubmitState() {
         );
         return false;
       } finally {
+        inFlight.current = false;
         setPending(false);
       }
     },
-    [pending, t],
+    [t],
   );
   const reset = useCallback(() => {
     setError("");

@@ -35,7 +35,7 @@ export function TableRowsSkeleton({
 export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <RowList variant="flush">
+    <RowList variant="flush" className="[--page-gutter:0px]">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, row) => (
         <Row
@@ -99,7 +99,11 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
         <Skeleton className="falak-skeleton h-11 min-w-0 flex-1 rounded-xl" />
         <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
       </div>
-      <RowList variant="flush" className="pt-2" aria-hidden="true">
+      <RowList
+        variant="flush"
+        className="[--page-gutter:0px] pt-2"
+        aria-hidden="true"
+      >
         {Array.from({ length: rows }, (_, row) => (
           <Row
             key={row}

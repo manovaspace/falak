@@ -399,7 +399,7 @@ export function RolesPage() {
             </TableHeader>
           }
           mobile={
-            <RowList variant="flush">
+            <RowList variant="flush" className="[--page-gutter:0px]">
               {items.map((role) => (
                 <Row
                   key={role.key}

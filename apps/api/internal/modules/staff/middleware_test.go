@@ -169,3 +169,19 @@ func TestStaffAuthMiddleware(t *testing.T) {
 		}
 	})
 }
+
+func TestStaticKeyVerifierRejectsTokenWithoutExpiry(t *testing.T) {
+	key := generateTestRSAKey(t)
+	verifier := &staff.StaticKeyVerifier{Key: &key.PublicKey}
+	token := signStaffToken(t, key, staff.StaffClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:  "user-no-exp",
+			Issuer:   "https://auth.example.com",
+			Audience: jwt.ClaimStrings{"falak-console"},
+		},
+		RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+	})
+	if _, err := verifier.VerifyToken(token); err == nil {
+		t.Fatal("VerifyToken() accepted a token without exp")
+	}
+}

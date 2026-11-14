@@ -112,18 +112,23 @@ re-enable them.
     stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
   `demo-falak`; the deploy gate's service name is `falak`.
-- **Containers.** `migrate` applies the schema and exits; `api` starts after it
-  and publishes `172.18.0.1:10101`. The bind targets the shared bridge gateway so
-  Caddy can reach it and the host firewall cannot be bypassed by a `0.0.0.0`
-  publish. `migrate` and `api` also join the external `manova-db` network, where
+- **Containers.** Compose project `falak-demo` defines five services that run from the same
+  `current/api` directory (`/app/api`, read-only): `migrate` runs `falak-migrate up` and exits
+  before the others start; `api` (`falak-api`, port 10101) is the fallback process that serves branding and
+  the version routes only, and publishes `172.18.0.1:10101` for shared Caddy; `identity` (`falak-identity`, port 10108) owns users,
+  roles and the internal API the other two call; `receipts` (`falak-receipts`, port 10111) and
+  `inventory` (`falak-inventory`, port 10110) call identity at `http://identity:10108`. Each of
+  `api`, `identity`, `receipts` and `inventory` publishes only on `172.18.0.1`. `migrate`,
+  `identity`, `api`, `receipts` and `inventory` join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
-  (`postgres://falak:…@manova-postgres:5432/falak`). `api` alone also
-  joins the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
+  (`postgres://falak:…@manova-postgres:5432/falak`). `api`, `receipts` and `inventory` also
+  join the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
   note below). Orbit Auth is
   reached at `host.docker.internal:10001`. Each service has a read-only root,
-  only its part of `current` mounted read-only, tmpfs caches, no capabilities,
-  `no-new-privileges` and a memory cap (API 256 MB, migrate 128 MB).
+  the `current/api` mount read-only, tmpfs caches, no capabilities,
+  `no-new-privileges` and a memory cap (API, identity, receipts and inventory 256 MB or 192 MB,
+  migrate 128 MB).
 - **Rollback.** `ssh deploy@<host> "falak rollback demo"` moves `current`
   to the previous release and recreates the containers. Run
   `templates/demo/verify-demo.sh falak` in `orbit-infra` to prove the
@@ -164,10 +169,10 @@ re-enable them.
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from
   `JWT_PUBLIC_KEYS_DIR`; Falak caches the JWKS and verifies RS256 tokens by
   `kid`. Keep the signing private key only in Orbit Auth. Never commit key
-  material. The primary UI flow uses Orbit's mobile OTP channel, which must be
-  enabled and connected to Orbit's configured SMS notifier. Falak does not
-  implement SMS delivery. Existing Orbit email/password accounts can use the
-  fallback sign-in form.
+  material. The product signs in with mobile number and password; phone OTP is added
+  later through the same identifier and must be enabled and connected to Orbit's
+  configured SMS notifier. Falak does not implement SMS delivery. Existing Orbit
+  email/password accounts remain available.
 - Provision the dedicated `falak` development database and its `falak` login
   role on the shared PostgreSQL cluster and set `DATABASE_URL` in the demo env
   file. The `migrate` service in `deploy/demo/docker-compose.yml` sets
@@ -184,8 +189,8 @@ re-enable them.
   [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md#00036-falak-rename).
   Bootstrap the first Admin with
   `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from
-  `apps/api` against the demo database (the demo tarball ships only
-  `falak-api` and `falak-migrate`).
+  `apps/api` against the demo database (the demo tarball ships `falak-api`,
+  `falak-migrate`, `falak-identity`, `falak-receipts` and `falak-inventory`).
 - Receipt files use the self-hosted Garage store on the Manova VPS (see
   `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
   bucket-scoped key there, then set `S3_ENDPOINT` (`http://garage:3900`),
@@ -205,7 +210,7 @@ re-enable them.
   is not an authorization boundary. Existing browser Inventory mock data is not
   imported at cutover.
 - The API image builds from `apps/api` and uses released Go modules, including
-  Orbit Auth `v0.1.1`; it does not require a sibling Orbit checkout.
+  the Orbit Auth version in `apps/api/go.mod`; it does not require a sibling Orbit checkout.
 
 ## Adding staging or production later
 

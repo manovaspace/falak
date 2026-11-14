@@ -336,5 +336,8 @@ export function useReceiptFile(id: string, enabled = true) {
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [query.data]);
-  return { url, loading: query.isLoading, failed: query.isError };
+  const retry = () => {
+    void query.refetch();
+  };
+  return { url, loading: query.isLoading, failed: query.isError, retry };
 }

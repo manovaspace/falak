@@ -1,41 +1,18 @@
 "use client";
 
 import type { ReceiptCategory } from "@falak/core/api/generated";
-import {
-  createReceiptCategory,
-  updateReceiptCategory,
-} from "@falak/core/api/generated";
 import { Button, Spinner } from "@manovaspace/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { RECEIPT_CATEGORIES_QUERY_KEY } from "../../lib/data/receipt-categories";
+import {
+  isCategoryConflict,
+  RECEIPT_CATEGORIES_QUERY_KEY,
+  saveReceiptCategory,
+} from "../../lib/data/receipt-categories";
 import type { MessageKey } from "../../lib/i18n";
 import { useI18n } from "../../lib/i18n";
 import ResponsiveSheet from "../Sheet";
 import { TextField } from "../ui";
-
-function isConflictError(err: unknown): boolean {
-  if (!err) return false;
-  if (typeof err === "object") {
-    const e = err as Record<string, unknown>;
-    if (e.status === 409 || e.statusCode === 409 || e.status_code === 409) {
-      return true;
-    }
-    if (
-      typeof e.message === "string" &&
-      /conflict|already exists|duplicate/i.test(e.message)
-    ) {
-      return true;
-    }
-  }
-  if (
-    typeof err === "string" &&
-    /conflict|already exists|duplicate/i.test(err)
-  ) {
-    return true;
-  }
-  return false;
-}
 
 export function ReceiptCategoryDialog({
   category,
@@ -68,25 +45,18 @@ export function ReceiptCategoryDialog({
     setSaving(true);
     setError(null);
     try {
-      if (isEditing) {
-        await updateReceiptCategory({
-          path: { id: category.id },
-          body: { name_fa: nameFA.trim(), name_en: nameEN.trim() },
-          throwOnError: true,
-        });
-      } else {
-        await createReceiptCategory({
-          body: { name_fa: nameFA.trim(), name_en: nameEN.trim() },
-          throwOnError: true,
-        });
-      }
+      await saveReceiptCategory({
+        id: category?.id,
+        name_fa: nameFA.trim(),
+        name_en: nameEN.trim(),
+      });
       await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
       await qc.invalidateQueries({
         queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
       });
       onClose();
     } catch (err) {
-      if (isConflictError(err)) {
+      if (isCategoryConflict(err)) {
         setError("categoryConflictError");
       } else {
         setError("errorGeneric");

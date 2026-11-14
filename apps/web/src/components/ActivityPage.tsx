@@ -630,7 +630,7 @@ export default function ActivityPage({
               header={tableHeader}
               mobile={
                 <div className="activity-list">
-                  <RowList variant="flush">
+                  <RowList variant="flush" className="[--page-gutter:0px]">
                     {items.map((tx) => (
                       <ActivityCard
                         key={tx.id}

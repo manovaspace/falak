@@ -106,7 +106,7 @@ export function LocationList({
             </TableHeader>
           }
           mobile={
-            <RowList variant="flush">
+            <RowList variant="flush" className="[--page-gutter:0px]">
               {rows.map((location) => {
                 const count = itemCount(location.id);
                 return (

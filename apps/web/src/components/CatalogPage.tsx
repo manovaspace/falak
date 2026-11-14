@@ -276,7 +276,7 @@ export default function CatalogPage({
   );
 
   const mobileList = (
-    <RowList variant="flush">
+    <RowList variant="flush" className="[--page-gutter:0px]">
       {catalog === "items"
         ? (paginatedItems as Item[]).map((item) =>
             mobileRow(

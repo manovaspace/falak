@@ -3,6 +3,7 @@ package staff
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 	items := make([]TenantSummaryDTO, 0, len(orgs))
 	for _, o := range orgs {
 		sub, err := h.Store.GetSubscription(c.Context(), o.OrgID)
-		if err != nil {
+		if err != nil || sub == nil {
 			continue
 		}
 		if statusFilter != "" && !strings.EqualFold(sub.Status, statusFilter) {
@@ -140,6 +141,9 @@ func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (Tenant
 	sub, err := h.Store.GetSubscription(ctx, orgID)
 	if err != nil {
 		return TenantDetailDTO{}, err
+	}
+	if sub == nil {
+		return TenantDetailDTO{}, fmt.Errorf("subscription for org %s not found", orgID)
 	}
 	effectiveLimits, err := h.Store.EffectiveLimits(ctx, orgID)
 	if err != nil {
@@ -365,7 +369,7 @@ func (h Handler) resolveRequest(c fiber.Ctx) error {
 		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
 	}
 	status := strings.ToLower(strings.TrimSpace(req.Status))
-	if status != "approved" && status != "declined" {
+	if status != entitlements.RequestApproved && status != entitlements.RequestDeclined {
 		return respondError(c, fiber.StatusBadRequest, "invalid_status", "status must be 'approved' or 'declined'")
 	}
 	_, err = entitlements.ValidateReason(req.Reason)
@@ -388,7 +392,7 @@ func (h Handler) resolveRequest(c fiber.Ctx) error {
 	if target == nil {
 		return respondError(c, fiber.StatusNotFound, "request_not_found", "module request not found")
 	}
-	if target.Status != "open" {
+	if target.Status != entitlements.RequestOpen {
 		return respondError(c, fiber.StatusConflict, "request_already_resolved", "module request has already been resolved")
 	}
 
@@ -429,16 +433,20 @@ func (h Handler) listPlans(c fiber.Ctx) error {
 func (h Handler) listAudit(c fiber.Ctx) error {
 	var targetOrg *uuid.UUID
 	if orgStr := c.Query("org_id"); orgStr != "" {
-		if parsed, err := uuid.Parse(orgStr); err == nil {
-			targetOrg = &parsed
+		parsed, err := uuid.Parse(orgStr)
+		if err != nil {
+			return respondError(c, fiber.StatusBadRequest, "invalid_filter", "org_id is malformed")
 		}
+		targetOrg = &parsed
 	}
 	action := c.Query("action")
 	var before *time.Time
 	if beforeStr := c.Query("before"); beforeStr != "" {
-		if parsed, err := time.Parse(time.RFC3339, beforeStr); err == nil {
-			before = &parsed
+		parsed, err := time.Parse(time.RFC3339, beforeStr)
+		if err != nil {
+			return respondError(c, fiber.StatusBadRequest, "invalid_filter", "before is malformed")
 		}
+		before = &parsed
 	}
 	limit, _ := strconv.Atoi(c.Query("limit", "50"))
 

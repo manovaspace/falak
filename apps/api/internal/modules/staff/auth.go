@@ -71,7 +71,7 @@ func (v *StaticKeyVerifier) VerifyToken(tokenString string) (*StaffClaims, error
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
 		return v.Key, nil
-	})
+	}, jwt.WithExpirationRequired(), jwt.WithValidMethods([]string{"RS256", "RS384", "RS512"}))
 	if err != nil || !token.Valid {
 		return nil, ErrInvalidToken
 	}
@@ -195,7 +195,7 @@ func (v *RemoteJWKSVerifier) VerifyToken(tokenString string) (*StaffClaims, erro
 			return nil, fmt.Errorf("unknown key ID %q", kid)
 		}
 		return key, nil
-	})
+	}, jwt.WithExpirationRequired())
 	if err != nil || !token.Valid {
 		return nil, ErrInvalidToken
 	}

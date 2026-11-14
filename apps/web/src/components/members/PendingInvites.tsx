@@ -16,6 +16,7 @@ import {
   contactForDisplay,
   inviteContact,
   inviteLinkFor,
+  inviteState,
   inviteTier,
   isPendingInvite,
   memberErrorKey,
@@ -23,6 +24,7 @@ import {
 } from "../../lib/members";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
+import { ToneBadge } from "../ui";
 import { InviteLinkDialog } from "./InviteMemberDialog";
 
 /**
@@ -170,8 +172,11 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
                 >
                   {localizeDigits(contactForDisplay(inviteContact(invite)))}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   {t(memberTierLabelKey(inviteTier(invite)))}
+                  {inviteState(invite) === "expired" && (
+                    <ToneBadge tone="warning">{t("inviteExpired")}</ToneBadge>
+                  )}
                 </span>
               </div>
             </Row>

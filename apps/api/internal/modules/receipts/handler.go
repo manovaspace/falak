@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -707,7 +708,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if request.Title != nil {
 		title = optionalTrim(*request.Title)
 	}
-	if title != nil && len(*title) > 200 {
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
 		return fiber.NewError(400, "title must be at most 200 characters")
 	}
 	categoryID := current.CategoryID
@@ -754,7 +755,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if request.Notes != nil {
 		notes = optionalTrim(*request.Notes)
 	}
-	if notes != nil && len(*notes) > 10000 {
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
 		return fiber.NewError(400, "notes must be at most 10000 characters")
 	}
 	// due_on is three-state: a valid date sets it, null or an empty string clears

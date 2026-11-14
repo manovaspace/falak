@@ -484,6 +484,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
 
       {/* Dialogs */}
       <ChangeSubscriptionDialog
+        key={`${orgID}:${tenant.subscription?.status || "active"}`}
         open={subDialogOpen}
         onOpenChange={setSubDialogOpen}
         orgID={orgID}

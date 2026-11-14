@@ -17,7 +17,7 @@ release with the generated notes. Nobody bumps a version or pushes a tag by hand
 
 The release pull request bumps the `version` field in the root `package.json`. The root
 `package.json` and `CHANGELOG.md` are the version authority; `.release-please-manifest.json` records
-the last released version and starts at `0.1.0`, the current `version` in `package.json`.
+the last released version; its version matches the root `package.json` version.
 
 The release branch (`release-please--branches--main`) exists only while the pull request is open.
 There is no long-lived release branch. The `demo` branch is deploy-only: it only takes merges from
