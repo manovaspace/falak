@@ -349,7 +349,7 @@ func TestRelayPublishErrorStopsBatchAndKeepsRowPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var got [][3]int
 	for rows.Next() {
 		var attempts int
