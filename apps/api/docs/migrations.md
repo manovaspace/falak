@@ -751,6 +751,22 @@ migrations keep running as the owner `falak`. Its Down revokes only the outbox
 table and sequence grants, because the other grants are also made by 00030,
 00034 and 00035, whose own Down steps revoke them.
 
+## 00046 outbox parked rows
+
+`00046_outbox_failed_at.sql` adds a nullable `failed_at timestamptz` to
+`public.outbox_events` with no default and no backfill, so the table is not
+rewritten. The relay sets it on a row it can never publish: an envelope that
+fails `UnmarshalEnvelope`, or a row whose publish failure reaches `MaxAttempts`
+(default 20). A parked row keeps its `attempts` and `last_error`, is logged at
+error level by id and subject, and is never selected again, so the events behind
+it publish. Transient bus failures still stop the batch and keep their order. The
+runtime role needs no new grant, because 00037 grants the table, not single
+columns. The Down drops the column, which discards the parked markers; run it only
+after the parked rows have been inspected or removed. Someone must watch for
+parked rows, so a count of `failed_at IS NOT NULL` belongs in the health or
+metrics output as a follow-up. Squawk lints this file in CI; it was not run
+locally.
+
 ## 00038 drop legacy user roles
 
 `00038_drop_legacy_user_roles.sql` is the ADR-045 contract step for 00021. The
