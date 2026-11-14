@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReceiptCategory } from "@falak/core/api/generated";
-import { updateReceiptCategory } from "@falak/core/api/generated";
 import {
   Badge,
   Button,
@@ -15,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   RECEIPT_CATEGORIES_QUERY_KEY,
+  setReceiptCategoryActive,
   useReceiptCategoriesAdmin,
 } from "../../lib/data/receipt-categories";
 import { type MessageKey, useI18n } from "../../lib/i18n";
@@ -32,11 +32,7 @@ export default function ReceiptCategoriesPage() {
   async function toggleActive(cat: ReceiptCategory) {
     setActionError(null);
     try {
-      await updateReceiptCategory({
-        path: { id: cat.id },
-        body: { is_active: !cat.is_active },
-        throwOnError: true,
-      });
+      await setReceiptCategoryActive(cat.id, !cat.is_active);
       await Promise.all([
         qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY }),
         qc.invalidateQueries({

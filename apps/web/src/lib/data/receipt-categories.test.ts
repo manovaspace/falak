@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import {
   categoryName,
+  isCategoryConflict,
   RECEIPT_CATEGORIES_QUERY_KEY,
   type ReceiptCategory,
 } from "./receipt-categories";
@@ -44,5 +46,29 @@ describe("receipt-categories data module", () => {
     assert.equal(categoryName(categories, "c2", "en"), "Produce");
     assert.equal(categoryName(categories, "unknown", "fa"), "unknown");
     assert.equal(categoryName(categories, "unknown", "en"), "unknown");
+  });
+
+  it("treats only HTTP 409 as a category conflict", () => {
+    assert.equal(isCategoryConflict(new OpsApiError("x", 409)), true);
+    assert.equal(isCategoryConflict(new OpsApiError("x", 500)), false);
+    assert.equal(isCategoryConflict(new Error("conflict")), false);
+  });
+
+  it("lists categories with include_inactive through the authenticated adapter", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = new OpsApiClient(async (path, init) => {
+      calls.push({ path, init });
+      return new Response("[]", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const result = await api.listReceiptCategories({ include_inactive: true });
+
+    assert.deepEqual(result, []);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.path, "/receipt-categories?include_inactive=true");
+    assert.equal(calls[0]?.init?.method, "GET");
   });
 });

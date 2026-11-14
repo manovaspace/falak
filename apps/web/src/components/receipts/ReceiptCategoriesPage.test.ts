@@ -17,8 +17,8 @@ describe("ReceiptCategoriesPage and ReceiptCategoryDialog", () => {
     assert.ok(source.includes("TableCell"), "must use TableCell");
     assert.ok(source.includes("Badge"), "must use Badge");
     assert.ok(
-      source.includes("updateReceiptCategory"),
-      "must call updateReceiptCategory",
+      source.includes("setReceiptCategoryActive"),
+      "must toggle through the authenticated data layer",
     );
     assert.ok(
       source.includes("useReceiptCategoriesAdmin"),
@@ -52,12 +52,15 @@ describe("ReceiptCategoriesPage and ReceiptCategoryDialog", () => {
     );
     assert.ok(source.includes("TextField"), "must use TextField");
     assert.ok(
-      source.includes("createReceiptCategory"),
-      "must call createReceiptCategory",
+      source.includes("saveReceiptCategory"),
+      "must save through the authenticated data layer",
     );
-    assert.ok(
-      source.includes("updateReceiptCategory"),
-      "must call updateReceiptCategory",
+    assert.equal(
+      /from "@falak\/core\/api\/generated";/.test(
+        source.replace(/import type [^;]+;/g, ""),
+      ),
+      false,
+      "must not call the generated SDK directly: its global client sends no token",
     );
     assert.ok(source.includes("Spinner"), "must render Spinner during save");
     assert.ok(

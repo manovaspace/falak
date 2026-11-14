@@ -44,6 +44,9 @@ import type {
   MovementSummary,
   PeopleDocument,
   Receipt,
+  ReceiptCategory,
+  ReceiptCategoryInput,
+  ReceiptCategoryPatch,
   ReceiptPage,
   ReceiptPayment,
   RecordReceiptPaymentInput,
@@ -65,6 +68,7 @@ import {
   createMemberInvite,
   createMovementBatch,
   createReceipt,
+  createReceiptCategory,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteIamAssignment,
@@ -87,6 +91,7 @@ import {
   listMembers,
   listMovementOperators,
   listMovements,
+  listReceiptCategories,
   listReceipts,
   listRoleAssignments,
   putPeopleDocument,
@@ -106,6 +111,7 @@ import {
   updateIamRole,
   updateItem,
   updateLocation,
+  updateReceiptCategory,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidReceiptPayment,
@@ -580,6 +586,27 @@ export class OpsApiClient {
     query: NonNullable<ListIamAuditData["query"]>,
   ): Promise<IamAuditPage> {
     return this.read(listIamAudit({ client: this.sdkClient, query }));
+  }
+
+  /** Receipt categories; inactive ones are included only with `include_inactive` (needs receipts.categories.manage). */
+  listReceiptCategories(query?: {
+    include_inactive?: boolean;
+  }): Promise<ReceiptCategory[]> {
+    return this.read(listReceiptCategories({ client: this.sdkClient, query }));
+  }
+
+  createReceiptCategory(body: ReceiptCategoryInput): Promise<ReceiptCategory> {
+    return this.read(createReceiptCategory({ client: this.sdkClient, body }));
+  }
+
+  /** Renames a category or toggles `is_active` through a partial patch. */
+  updateReceiptCategory(
+    id: string,
+    body: ReceiptCategoryPatch,
+  ): Promise<ReceiptCategory> {
+    return this.read(
+      updateReceiptCategory({ client: this.sdkClient, path: { id }, body }),
+    );
   }
 
   /** Uploads the receipt file and metadata as one multipart request. */
