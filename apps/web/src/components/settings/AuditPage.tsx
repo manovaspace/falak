@@ -241,7 +241,7 @@ export function AuditPage() {
               }}
               header={tableHeader}
               mobile={
-                <RowList variant="flush">
+                <RowList variant="flush" className="[--page-gutter:0px]">
                   {rows.map((entry) => (
                     <Row
                       key={entry.id}

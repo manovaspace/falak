@@ -398,7 +398,7 @@ export function MembersPage() {
               </TableHeader>
             }
             mobile={
-              <RowList variant="flush">
+              <RowList variant="flush" className="[--page-gutter:0px]">
                 {items.map((member) => (
                   <MemberCard
                     key={member.subject}

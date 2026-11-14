@@ -162,7 +162,7 @@ export default function PeoplePage() {
         colSpan={4}
         state={listState}
         mobile={
-          <RowList variant="flush">
+          <RowList variant="flush" className="[--page-gutter:0px]">
             {employees.map((employee) => {
               const evaluation = evaluationFor(employee.id);
               const pay = state
