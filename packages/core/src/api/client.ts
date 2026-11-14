@@ -43,6 +43,7 @@ import type {
   MovementPage,
   MovementSummary,
   PeopleDocument,
+  PlanStatus,
   Receipt,
   ReceiptCategory,
   ReceiptCategoryInput,
@@ -77,6 +78,7 @@ import {
   getDashboardSummary,
   getMovementSummary,
   getPeopleDocument,
+  getPlan,
   getReceipt,
   listCategories,
   listIamAssignments,
@@ -410,6 +412,14 @@ export class OpsApiClient {
     return this.read(
       putPeopleDocument({ client: this.sdkClient, body: input }),
     );
+  }
+
+  /**
+   * The organization's plan and the usage of every meter. Any member may read
+   * it. A null `limit` means the plan leaves the meter unlimited.
+   */
+  getPlanStatus(): Promise<PlanStatus> {
+    return this.read(getPlan({ client: this.sdkClient }));
   }
 
   /** The active organization's branding metadata. Any member may read it. */
