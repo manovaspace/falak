@@ -471,3 +471,19 @@ func TestStaffHandler(t *testing.T) {
 		}
 	})
 }
+
+func TestStaffAuditRejectsMalformedFilters(t *testing.T) {
+	app := setupTestApp(newMockStore(), &mockAuditReader{})
+	for _, query := range []string{"org_id=not-a-uuid", "before=yesterday"} {
+		t.Run(query, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/audit?"+query, nil)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", resp.StatusCode)
+			}
+		})
+	}
+}

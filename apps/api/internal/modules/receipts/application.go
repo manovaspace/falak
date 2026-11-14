@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -97,11 +98,11 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		}
 	}()
 	title := optionalTrim(input.Title)
-	if title != nil && len(*title) > 200 {
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
 		return Receipt{}, errReceiptTitleTooLong
 	}
 	notes := optionalTrim(input.Notes)
-	if notes != nil && len(*notes) > 10000 {
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
 		return Receipt{}, errReceiptNotesTooLong
 	}
 	// The due date and the optional payment are validated before the upload so

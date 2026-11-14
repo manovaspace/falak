@@ -1,6 +1,8 @@
 package receipts
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -103,5 +105,37 @@ func TestParseFilterTimeUsesTehranCalendarDays(t *testing.T) {
 	}
 	if got := instant.UTC().Format(time.RFC3339); got != "2026-10-11T00:30:00Z" {
 		t.Fatalf("instant = %s, want normalized instant", got)
+	}
+}
+
+// limitStopStore fails Create at its first metadata write, so a test can tell
+// that the text limits accepted the input without a database. Create maps that
+// failure to errReceiptMetadata.
+type limitStopStore struct {
+	Store
+}
+
+func (limitStopStore) InsertReceipt(context.Context, ReceiptInsert) error {
+	return errors.New("stop at insert")
+}
+
+func TestReceiptTitleAndNotesLimitsCountCharactersNotBytes(t *testing.T) {
+	app := NewReceiptCreationApplication(limitStopStore{}, nil)
+	for _, test := range []struct {
+		name  string
+		input CreateReceiptInput
+		want  error
+	}{
+		{name: "200 Persian letters title accepted", input: CreateReceiptInput{Title: strings.Repeat("ش", 200)}, want: errReceiptMetadata},
+		{name: "201 Persian letters title refused", input: CreateReceiptInput{Title: strings.Repeat("ش", 201)}, want: errReceiptTitleTooLong},
+		{name: "10000 Persian letters notes accepted", input: CreateReceiptInput{Notes: strings.Repeat("ش", 10000)}, want: errReceiptMetadata},
+		{name: "10001 Persian letters notes refused", input: CreateReceiptInput{Notes: strings.Repeat("ش", 10001)}, want: errReceiptNotesTooLong},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := app.Create(context.Background(), test.input)
+			if !errors.Is(err, test.want) {
+				t.Fatalf("Create() error = %v, want %v", err, test.want)
+			}
+		})
 	}
 }
