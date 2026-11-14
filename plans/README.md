@@ -1,0 +1,90 @@
+# Implementation plans
+
+Written on 2026-11-14 with the `improve` skill workflow (github.com/shadcn/improve)
+against commit `e8a2b76`: recon, parallel read-only audits, then every finding
+below was re-read in the code before it was listed. Findings were fixed in the
+same pull request when the fix was certain; the rest wait for a decision.
+
+Scope audited: `apps/api`, `apps/web/src`, `apps/console/src`, `packages/*`,
+repo docs, the Falak handbook pages. Not audited: sqlc queries and migrations
+in depth, IAM role sync, provisioning consumers, storage adapters, people
+validation, `cmd/*` tools, `packages/versioning` internals, CI workflows.
+`knip`, `jscpd`, `staticcheck` and `deadcode` were not run (the tool run was
+refused by the permission classifier); dead code below was found by reading.
+
+## Execution order and status
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|---|---|---|---|---|---|
+| [001](001-enforce-limit-overrides.md) | Staff limit overrides are enforced, not only displayed | P1 | S | — | TODO |
+| [002](002-outbox-poison-row.md) | One bad outbox event no longer blocks every later event | P1 | M | — | TODO |
+
+Status values: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
+
+Only two plans are written. The findings under "Needs a decision" get a plan
+once the owner picks them.
+
+## Fixed in this pull request
+
+| Finding | Evidence | What changed |
+|---|---|---|
+| Receipt categories called the API without a token: `401 GET /api/v1/receipt-categories` on the live receipts page | `apps/web/src/lib/data/receipt-categories.ts` used the generated SDK's global client | Calls go through `OpsApiClient`; conflict detection uses `OpsApiError.status` |
+| Every phone list lost 20 px on both sides of each row (quantities, names, action buttons cut off) | kit `RowList variant="flush"` bleeds by `--page-gutter`; the `EntityBrowser` card is `overflow-hidden` | `[--page-gutter:0px]` on the nine lists inside cards, with a guard test |
+| Receipt lightbox spun forever when the download failed | `ReceiptLightbox.tsx` ignored `failed` | Explicit `loading / ready / error` view with retry |
+| Double submit possible in wizards | `useSubmitState` guarded on closure state | Synchronous in-flight ref |
+| Expired invites showed as pending | `isPendingInvite` never read `expires_at` | `inviteState(invite, now)`; expired invites keep their row and get a badge |
+| Console dialogs kept the previous request's reason and error | form state seeded once from props | Dialogs keyed by subject |
+| Persian receipt titles refused at about 100 letters | `len(*title) > 200` counts bytes (4 sites) | `utf8.RuneCountInString` |
+| Malformed staff audit filter ran the query across all tenants | `staff/handler.go` ignored parse errors | 400 `invalid_filter` |
+| A panic in any handler stopped the API for every tenant | no recover middleware | Fiber recover first in `NewRouter` |
+| Staff tokens without `exp` accepted; nil subscription dereferenced | `staff/auth.go`, `staff/handler.go` | `WithExpirationRequired`; nil guards |
+| Unused code | `MainNav.tsx`, `ModuleSectionTabs.tsx`, `useUpdateAccountRoles` had no non-test importers | Deleted with their tests |
+| Unnamed checkboxes on the history item picker | 12 controls without an accessible name | `aria-label` per row |
+| Stale docs | routes, roles, commands, deploy services, pinned versions | Corrected; implemented design plans carry a status line |
+
+## Needs a decision (no plan yet)
+
+Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
+
+| Id | Finding | Evidence | Effort | Why it waits |
+|---|---|---|---|---|
+| API-2 | Subscription status `suspended` and `ends_at` change nothing: a suspended tenant works as before | no non-test reader of `SubscriptionSuspended`; `entitlements/store_postgres.go` `Enabled` checks the module row only | M | What should suspension block (recommended: writes refused with `subscription_suspended`, reads and the plan page stay open)? |
+| API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Certain, but a query rewrite; plan on request |
+| API-4 | Console usage numbers disagree with enforcement: seats and storage read 0, receipts are all-time | `entitlements/limits_store.go:196-218` reads metering projections nothing writes | S | Certain; plan on request |
+| API-6 | Creating a receipt has no idempotency key, so a retry duplicates the receipt and its first payment | `receipts/handler.go:267-378`, `application.go:61-199` | M | Needs a migration and a client change |
+| API-7 | A reused payment idempotency key with a different amount returns the earlier payment as success | `receipts/store_postgres.go:490-500` compares the receipt id only | S | Needs a stored request hash (migration) |
+| API-8 | Staff JWT issuer and audience checks are skipped when the env values are empty; the remote JWKS verifier does not pin signing algorithms | `staff/auth.go:195,227-240`, `config/config.go:138-145` | S | Failing startup on empty values could stop the demo; confirm the env first |
+| API-9 | Each module request authenticates twice (prefix guard plus per-route middleware) | `httpapi/routes.go:152-155,171-174,218-221` | S | Certain; plan on request |
+| API-10 | Stock arithmetic in `float64` over a `NUMERIC(12,3)` ledger | `inventory/movement_batches.go:105-114`, `store_movements.go:248-251` | M | Medium confidence; needs a reproduction first |
+| API-11 | Balances are summed from the whole ledger on each read | `inventory/store_balances.go:14-30` | L | Measure with `EXPLAIN` before acting |
+| API-12 | Error envelope code is always `API_ERROR`; staff routes use real codes | `middleware/error_envelope.go:122`, `staff/handler.go:456-467` | M | Client-visible contract change |
+| API-13 | Module toggle reason is validated then dropped from the audit row | `staff/handler.go:280` | S | Touches `Enable`/`Disable` signatures |
+| WEB-1 | The shell loads the whole inventory in serial 100-row pages and silently stops at 1,000 items / 3,000 balances | `lib/data/inventory.ts:45-63`, `lib/store.ts:190` | M-L | Design choice: page and search everywhere, or show "truncated" |
+| WEB-2 | `react-hook-form`, `zod`, `@hookform/resolvers` are declared and never imported; every form is hand-rolled `useState` | `apps/web/package.json`, `apps/console/package.json` | S to drop, L to adopt | Adopt or drop |
+| WEB-3 | 60 of 132 test files assert on source text; payroll math, `OpsApiClient` and the inventory hooks have no behavioural test | e.g. `lib/no-toasts.test.ts`; `packages/people/src/domain/payroll.ts` | M-L | Four such tests had to be edited in this PR for harmless changes |
+| WEB-4 | Console staff token lives in `localStorage` and a script-set cookie; `NEXT_PUBLIC_STAFF_DEV_TOKEN` is inlined into the bundle | `apps/console/src/lib/auth.ts:12-36` | M | Tied to the missing Keycloak flow |
+| WEB-5 | Console re-implements web i18n, numerals, Icon map, error pages and token generation | `apps/console/src/lib/i18n.tsx`, `components/Icon.tsx` | M | Extract a shared package, or accept |
+| WEB-6 | Date formatting copied across screens with different calendar and timezone options (19 `Intl.DateTimeFormat` sites) | `ActivityPage.tsx:58`, `TransactionPage.tsx:16` | S-M | Certain; plan on request |
+| WEB-7 | Local `DatePicker` and `SearchableSelect` overlap kit `DateTimePicker` and `Combobox`; two extra date libraries ship | `components/DatePicker.tsx` | M | Kit parity (Jalali, min date) unverified |
+| WEB-8 | Receipt drafts (with the photo) survive sign-out and are keyed by user, not by organization | `lib/receipt-draft.ts:11,154` | S | Receipt wizard is being reworked on another branch |
+| WEB-9 | 16 raw palette classes and 65 raw `<button>/<input>` sites bypass tenant theming | `StockStatusBadge.tsx`, `ReceiptWizard.tsx` | S-M | Mostly in files under active redesign |
+| WEB-10 | Root dependency catalog pins `next 16.4.3` while both apps hard-code `16.4.6` | root `package.json`, `apps/*/package.json` | S | Renovate owns versions; choose catalog or literals |
+| WEB-11 | A session whose only role is `owner` is filtered to no roles on the client | `lib/auth-client.ts:26,223` (`SessionRole` omits `owner`) | S | Medium confidence; check what the API sends for owners |
+| WEB-12 | Reloading during the organization switch right after sign-in logs the user out | refresh token rotates in the switch; the aborted response never stores the new cookie (reproduced with a browser script) | S-M | Low severity; needs a grace window in Orbit Auth or a deferred switch |
+| KIT-1 | Row list semantics: `ul` whose `li` carry a role | axe `aria-required-children` (critical) on every list page | S | Fix belongs in `@manovaspace/ui` |
+| KIT-2 | `EntityBrowser` card should zero `--page-gutter` itself | this PR patches nine call sites | S | Fix belongs in `@manovaspace/ui` |
+| OPS-1 | Demo API (`demo` branch) is behind `main`: web shows Finance → Categories, the API has no `receipts.categories.manage` | session of the developer persona on 2026-11-14 | — | Deploy `main` to `demo` |
+| OPS-2 | `deploy/split/Caddyfile` routes prefixes that no longer exist and nothing references it | `deploy/split/Caddyfile` | S | Delete or rewrite; infra file |
+
+State-machine findings not done here (receipts overlays, receipt wizard pages,
+organization switch, members overlays, branding asset, staff draft, status
+vocabulary) and the page-by-page UX review are in
+`docs/design/2026-11-14-ux-and-state-review.md`.
+
+## Findings considered and rejected
+
+- Four API process modes for one demo: recorded decision (ADR-052 rehearsal). Listed as a simplification option only.
+- People stored as one JSON document per organization: recorded decision.
+- No browser test suite: factory decision; the audit used a throwaway capture script instead.
+- `Sheet.tsx` and `Dialog.tsx` local wrappers: legitimate compositions over kit primitives, not duplicates.
+- Inline `style` for dynamic widths in `ReceiptPaymentProgress` and `ActivityChart`: the only way to set a computed width; not a token violation.
