@@ -1,4 +1,5 @@
 # Plan: Module home grid, bottom/top module bar, dense Items list
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 Status: proposed 2026-11-11. Decisions confirmed by the owner: module home = icon grid + compact quick actions; phone = full-width bottom bar, desktop = top bar; Locations = own section tile + location filter on Items; row redesign covers phone cards and desktop table with shared density rules.
 

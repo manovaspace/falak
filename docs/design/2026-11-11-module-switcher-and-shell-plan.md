@@ -1,4 +1,5 @@
 # Implementation Plan: Module-Centric Navigation & Module Switcher
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

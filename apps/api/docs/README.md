@@ -91,7 +91,7 @@ An authenticated subject without an assignment gets 403 on product routes.
 Every route declares a permission at registration. Caller headers, submitted
 operator fields, and browser role state have no authorization authority.
 
-The Go module pins `github.com/manovaspace/orbit-auth` at `v0.1.1` and
+The Go module pins `github.com/manovaspace/orbit-auth` at the version in `apps/api/go.mod` and
 Orbit Observability at its immutable Go proxy pseudo-version. Orbit Auth's
 released module metadata pins its Notifications and Observability dependencies;
 Falak does not use local source replacements. The API can build from the

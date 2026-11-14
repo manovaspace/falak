@@ -1,4 +1,5 @@
 # Finance Category Management — Design Spec
+> Status (2026-11-14): implemented. Kept for history; the current web spec is docs/design/web-redesign.md.
 
 **Date:** 2026-11-13  
 **Scope:** Falak › Finance module  

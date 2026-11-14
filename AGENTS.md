@@ -31,14 +31,17 @@ Rules, verification checklist and the receipts boundary: [`docs/PRODUCT-CONSTRAI
 
 ```bash
 bun install
-bun run dev         # http://localhost:10102 (@falak/web)
+bun run dev         # API (http://localhost:10101) and web (http://localhost:10102) together
+bun run dev:api     # Go API only (apps/api, port 10101)
+bun run dev:web     # @falak/web only (http://localhost:10102)
+bun run dev:console # @falak/console only (http://localhost:10103)
 bun run build
 bun run start
 bun run typecheck
 bun run lint
 bun run format
 bun run selfcheck   # @falak/core domain and mocked API asserts
-bun run test        # @falak/web tests: locale, search, navigation, data layer
+bun run test        # web and console tests (bun test apps/web/src apps/console/src)
 bun run clean
 ```
 
@@ -91,6 +94,7 @@ Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subje
 | Role | Permissions |
 | --- | --- |
 | Developer | Everything, including assigning Admin and Developer roles |
+| Owner | Admin, plus `users.admins.manage` (assign admin and developer roles) and `settings.modules.manage` (turn modules on or off) |
 | Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, receipts and exports |
 | Supervisor | Inventory workflows, adjustments and all movements. No receipts or user management |
 | Staff | Permitted inventory workflows on own movements. No receipts or user management |
@@ -140,8 +144,10 @@ falak/
 ├── apps/web/           # @falak/web — Next.js UI (port 10102)
 │   └── src/app|components|lib
 ├── apps/api/           # modular Go/Fiber API (port 10101; PostgreSQL + private S3-compatible storage)
+├── apps/console/       # @falak/console — internal staff console, Next.js (port 10103)
 ├── packages/core/      # @falak/core — Inventory domain and API client
 ├── packages/people/    # @falak/people — employees, payroll math, KPI evaluations
+├── packages/versioning/ # @manovaspace/versioning — shared build identity and system diagnostic utilities
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 10102 → container 3000
 ```
@@ -191,4 +197,4 @@ bun run build
 cd apps/api && GOWORK=off go build ./...
 ```
 
-History (`/activity`) filters live in the URL; item selection uses the dedicated `/activity/items` picker page.
+History (`/inventory/history`) filters live in the URL; item selection uses the dedicated `/inventory/history/items` picker page.
