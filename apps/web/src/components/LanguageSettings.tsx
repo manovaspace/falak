@@ -20,6 +20,7 @@ export default function LanguageSettings() {
         ]}
         value={locale}
         onChange={(value) => setLocale(value === "en" ? "en" : "fa")}
+        className="h-auto min-h-11 [&>button]:min-h-11 [&>button]:min-w-11"
       />
     </section>
   );

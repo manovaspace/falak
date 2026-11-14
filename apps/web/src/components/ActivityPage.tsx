@@ -431,21 +431,29 @@ export default function ActivityPage({
     });
   }
 
-  if (!dateIsDefault) {
-    filterChips.push({
-      key: "date",
-      label: `${t("date")}: ${
-        range.all
+  const showAllTime = () => onDateRangeChange(presetRange("all", today));
+
+  // Only filters the viewer picked count toward the filter badge; the period
+  // chip below is always shown so an empty result can be traced to it.
+  const activeFilterCount = filterChips.length + (dateIsDefault ? 0 : 1);
+  // The default period (no range in the URL means today) is labelled and
+  // removed like "show all times", so the chip never hides what is applied.
+  filterChips.push({
+    key: "date",
+    label: `${t("date")}: ${
+      dateIsDefault
+        ? t("datePresetToday")
+        : range.all
           ? t("datePresetAll")
           : range.to && range.to !== range.from
             ? `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`
             : formatDay(range.from, locale)
-      }`,
-      onRemove: () => onDateRangeChange({ from: "" }),
-    });
-  }
+    }`,
+    onRemove: dateIsDefault
+      ? showAllTime
+      : () => onDateRangeChange({ from: "" }),
+  });
 
-  const showAllTime = () => onDateRangeChange(presetRange("all", today));
   const operators = isStaff
     ? null
     : store.users.map((u) => ({ id: u.id, name: localized(u, locale) }));
@@ -473,10 +481,20 @@ export default function ActivityPage({
       <span className="flex flex-col items-center gap-3 py-2">
         <span>{t("noOperationsFound")}</span>
         <span className="flex flex-wrap items-center justify-center gap-2">
-          <Button variant="outline" size="sm" onClick={showAllTime}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={showAllTime}
+          >
             {t("showAllTime")}
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleResetAll}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11"
+            onClick={handleResetAll}
+          >
             {t("clearAllFilters")}
           </Button>
         </span>
@@ -564,7 +582,7 @@ export default function ActivityPage({
               onChange: setSort,
             }}
             filter={{
-              activeCount: filterChips.length,
+              activeCount: activeFilterCount,
               onReset: handleResetAll,
               resultCount: status === "ready" ? operationTotal : undefined,
               children: (

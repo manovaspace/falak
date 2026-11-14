@@ -3,10 +3,6 @@
 import { calculatePay } from "@falak/people";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   DataValue,
   DecimalInput,
   EntityBrowser,
@@ -32,6 +28,7 @@ import {
   usePeople,
 } from "../../../../components/people/people-provider";
 import { useSavedNotice } from "../../../../components/people/saved-notice";
+import ResponsiveSheet from "../../../../components/Sheet";
 import { useI18n } from "../../../../lib/i18n";
 
 export default function PeoplePage() {
@@ -40,6 +37,7 @@ export default function PeoplePage() {
     usePeople();
   const { locale, t } = useI18n();
   const saved = useSavedNotice();
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [position, setPosition] = useState("");
   const [level, setLevel] = useState("1");
@@ -72,6 +70,17 @@ export default function PeoplePage() {
       ? [{ key: "q", label: query, onRemove: () => setQuery("") }]
       : []),
   ];
+  const createButton = (
+    <Button
+      type="button"
+      className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+      onClick={() => setAdding(true)}
+      aria-label={t("peopleAddEmployee")}
+    >
+      <Icon name="plus" className="size-5 shrink-0" />
+      <span className="sr-only sm:not-sr-only">{t("peopleAddEmployee")}</span>
+    </Button>
+  );
   const listState = {
     isLoading: !ready,
     isError: false,
@@ -79,6 +88,27 @@ export default function PeoplePage() {
     hasActiveFilters: activeChips.length > 0,
     loadErrorMessage: "",
     emptyMessage: t("peopleEmpty"),
+    emptyContent: (
+      // The kit renders this inside a paragraph, so it may only hold phrasing
+      // content: spans laid out as blocks, and a button.
+      <span className="flex flex-col items-center gap-2 py-4 text-center">
+        <span className="text-sm font-semibold text-foreground">
+          {t("peopleEmpty")}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {t("peopleEmptyHint")}
+        </span>
+        {canManagePeople ? (
+          <Button
+            type="button"
+            className="touch-target mt-2"
+            onClick={() => setAdding(true)}
+          >
+            {t("peopleAddEmployee")}
+          </Button>
+        ) : null}
+      </span>
+    ),
     emptyFilteredMessage: t("peopleNoMatch"),
     clearFiltersLabel: t("commonAll"),
     onClearFilters: () => {
@@ -96,6 +126,7 @@ export default function PeoplePage() {
     setName("");
     setPosition("");
     setLevel("1");
+    setAdding(false);
   };
 
   return !canManagePeople ? (
@@ -111,9 +142,12 @@ export default function PeoplePage() {
           : "Manage employees, KPI evaluations, and period pay."
       }
       primaryAction={
-        <Button asChild variant="outline" className="touch-target">
-          <Link href="/people/kpi">{t("peopleConfig")}</Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" className="touch-target">
+            <Link href="/people/kpi">{t("peopleConfig")}</Link>
+          </Button>
+          {createButton}
+        </div>
       }
       toolbar={
         <EntityFilterBar
@@ -260,11 +294,25 @@ export default function PeoplePage() {
         })}
       </EntityDataTable>
 
-      <Card className="mt-5 border-0 shadow-none">
-        <CardHeader className="px-0 pb-3">
-          <CardTitle className="text-base">{t("peopleAddEmployee")}</CardTitle>
-        </CardHeader>
-        <CardContent className="px-0">
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-3 min-h-5 text-xs font-medium text-success-ink"
+      >
+        {saved.notice ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Icon name="check" className="size-4" />
+            {saved.notice.message}
+          </span>
+        ) : null}
+      </p>
+
+      {adding ? (
+        <ResponsiveSheet
+          variant="full"
+          title={t("peopleAddEmployee")}
+          onClose={() => setAdding(false)}
+        >
           <form
             onSubmit={submit}
             className="touch-target-field grid gap-3 sm:grid-cols-4 sm:items-end"
@@ -316,20 +364,8 @@ export default function PeoplePage() {
               {t("peopleAddEmployee")}
             </Button>
           </form>
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-3 min-h-5 text-xs font-medium text-success-ink"
-          >
-            {saved.notice ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="check" className="size-4" />
-                {saved.notice.message}
-              </span>
-            ) : null}
-          </p>
-        </CardContent>
-      </Card>
+        </ResponsiveSheet>
+      ) : null}
     </EntityBrowser>
   );
 }

@@ -30,6 +30,7 @@ import {
 } from "../../lib/data/iam";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { systemRoleLabelKey } from "../../lib/members";
 import { normalizeSearchText } from "../../lib/search-text";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
@@ -44,6 +45,15 @@ import { EmptyPanel, IconButton, ToneBadge } from "../ui";
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 
 type EditorTarget = { mode: "create" } | { mode: "edit"; role: IamRole };
+
+/** A role's name: the translated label for a system role, its own name otherwise. */
+function RoleName({ role, className }: { role: IamRole; className: string }) {
+  const { t } = useI18n();
+  const labelKey = systemRoleLabelKey(role.key);
+  return (
+    <strong className={className}>{labelKey ? t(labelKey) : role.name}</strong>
+  );
+}
 
 function RoleEditor({
   target,
@@ -429,7 +439,7 @@ export function RolesPage() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <strong className="block truncate">{role.name}</strong>
+                      <RoleName role={role} className="block truncate" />
                       <ToneBadge tone={role.system ? "neutral" : "success"}>
                         {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
                       </ToneBadge>
@@ -456,7 +466,7 @@ export function RolesPage() {
               className="border-b border-border last:border-b-0"
             >
               <TableCell className="px-4 py-3">
-                <strong className="block truncate text-sm">{role.name}</strong>
+                <RoleName role={role} className="block truncate text-sm" />
               </TableCell>
               <TableCell
                 dir="ltr"

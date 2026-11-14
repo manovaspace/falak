@@ -1,7 +1,8 @@
 "use client";
 
 import { calculatePay } from "@falak/people";
-import { DataValue, Input, Label, Row, RowList } from "@manovaspace/ui";
+import { Button, DataValue, Input, Label, Row, RowList } from "@manovaspace/ui";
+import Link from "next/link";
 import {
   localeTag,
   useCanManagePeople,
@@ -43,7 +44,12 @@ export default function PeoplePayrollPage() {
         />
       </div>
       {rows.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">{t("peopleEmpty")}</p>
+        <div className="space-y-3 p-4">
+          <p className="text-sm text-muted-foreground">{t("peopleEmpty")}</p>
+          <Button asChild variant="outline" className="touch-target">
+            <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
+          </Button>
+        </div>
       ) : (
         <RowList variant="flush">
           {rows.map(({ employee, pay }) => (

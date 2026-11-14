@@ -193,23 +193,18 @@ export default function ListToolbar<T extends string>({
       {chips && chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           {chips.map((chip) => (
-            <span
+            <button
               key={chip.id}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground"
+              type="button"
+              aria-label={`${t("clearFilter")}: ${chip.label}`}
+              // The whole chip removes its filter; the pseudo-element lifts the
+              // hit area to 44 px without making the chip taller.
+              className="relative inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={chip.onRemove}
             >
               <span>{chip.label}</span>
-              <button
-                type="button"
-                aria-label={t("clearFilter")}
-                className="cursor-pointer rounded-full p-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
-                onClick={chip.onRemove}
-              >
-                <Icon
-                  name="close"
-                  className="size-3 text-muted-foreground hover:text-foreground"
-                />
-              </button>
-            </span>
+              <Icon name="close" className="size-3 text-muted-foreground" />
+            </button>
           ))}
           {onClearChips && chips.length > 1 && (
             <button

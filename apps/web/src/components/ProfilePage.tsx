@@ -45,33 +45,53 @@ export default function ProfilePage({
             <Icon name="user" className="size-5" />
           )}
         </span>
-        <dl className="profile-card__facts">
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setSheetOpen(true);
-                setSavedNotice(null);
-              }}
-              className="flex w-full min-h-11 touch-target items-center justify-between gap-3 text-start rounded-md hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring px-2 -mx-2 transition-colors cursor-pointer"
-              aria-label={`${t("name")}, ${nameSet ? currentName : t("profileNameMissing")}`}
-            >
+        <div className="flex min-w-56 flex-1 flex-col gap-2">
+          <dl className="profile-card__facts">
+            <div>
               <dt className="text-sm text-muted-foreground">{t("name")}</dt>
-              <dd className="m-0 flex items-center gap-1.5 font-semibold text-sm">
-                <span
-                  className={
-                    nameSet ? "text-foreground" : "text-muted-foreground"
-                  }
+              <dd className="m-0 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetOpen(true);
+                    setSavedNotice(null);
+                  }}
+                  className="flex w-full min-h-11 touch-target items-center justify-between gap-3 text-start rounded-md hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring px-2 -mx-2 transition-colors cursor-pointer"
+                  aria-label={`${t("name")}, ${nameSet ? currentName : t("profileNameMissing")}`}
                 >
-                  {nameSet ? currentName : t("profileNameMissing")}
-                </span>
-                <Icon
-                  name="chevron"
-                  className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-                />
+                  <span
+                    className={`font-semibold text-sm ${nameSet ? "text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {nameSet ? currentName : t("profileNameMissing")}
+                  </span>
+                  <Icon
+                    name="chevron"
+                    className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
+                  />
+                </button>
               </dd>
-            </button>
-          </div>
+            </div>
+            {user.phone.trim() !== "" && (
+              <div>
+                <dt>{t("phone")}</dt>
+                <dd dir="ltr" className="font-data tabular-nums">
+                  {formatPhone(user.phone, locale)}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>{t("role")}</dt>
+              <dd>{t(user.role)}</dd>
+            </div>
+            <div>
+              <dt>{t("status")}</dt>
+              <dd>
+                <ToneBadge tone={user.active ? "success" : "neutral"}>
+                  {user.active ? t("active") : "—"}
+                </ToneBadge>
+              </dd>
+            </div>
+          </dl>
           {savedNotice && (
             <p
               role="status"
@@ -84,25 +104,7 @@ export default function ProfilePage({
               </span>
             </p>
           )}
-          <div>
-            <dt>{t("phone")}</dt>
-            <dd dir="ltr" className="font-data tabular-nums">
-              {formatPhone(user.phone, locale)}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("role")}</dt>
-            <dd>{t(user.role)}</dd>
-          </div>
-          <div>
-            <dt>{t("status")}</dt>
-            <dd>
-              <ToneBadge tone={user.active ? "success" : "neutral"}>
-                {user.active ? t("active") : "—"}
-              </ToneBadge>
-            </dd>
-          </div>
-        </dl>
+        </div>
       </section>
 
       <EditFieldSheet
@@ -127,7 +129,11 @@ export default function ProfilePage({
         dir={locale === "fa" ? "rtl" : "ltr"}
       />
 
-      <Button variant="secondary" className="button--wide" onClick={onLogout}>
+      <Button
+        variant="secondary"
+        className="button--wide min-h-11"
+        onClick={onLogout}
+      >
         {t("logout")}
       </Button>
     </div>

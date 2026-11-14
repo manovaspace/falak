@@ -45,7 +45,7 @@ export default function CatalogLayout({ children }: { children: ReactNode }) {
                 href={`/inventory/catalog/${kind}`}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-all sm:text-sm cursor-pointer",
+                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-all sm:text-sm cursor-pointer",
                   isActive
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",

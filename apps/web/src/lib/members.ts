@@ -346,3 +346,20 @@ export function memberStatusLabelKey(status: string): MessageKey {
   if (status === "suspended") return "memberStatusSuspended";
   return "memberStatusUnknown";
 }
+
+const SYSTEM_ROLE_LABEL_KEYS: ReadonlyMap<string, MessageKey> = new Map([
+  ["owner", "memberTierOwner"],
+  ["admin", "admin"],
+  ["developer", "developer"],
+  ["supervisor", "supervisor"],
+  ["staff", "staff"],
+]);
+
+/**
+ * The translated label key for one of the five system roles, matched on the
+ * trimmed, lower-cased key or name. Null for anything else, so a custom role
+ * keeps its own name.
+ */
+export function systemRoleLabelKey(roleKeyOrName: string): MessageKey | null {
+  return SYSTEM_ROLE_LABEL_KEYS.get(roleKeyOrName.trim().toLowerCase()) ?? null;
+}

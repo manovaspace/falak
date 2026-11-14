@@ -61,6 +61,7 @@ describe("Single create action and ListToolbar order", () => {
     const receipts = read("./ReceiptsPage.tsx");
     const members = read("./members/MembersPage.tsx");
     const roles = read("./settings/RolesPage.tsx");
+    const staff = read("../app/(ops)/people/staff/page.tsx");
 
     // Inventory: responsive primaryAction with sr-only label below sm and 44px round
     assert.ok(
@@ -100,6 +101,16 @@ describe("Single create action and ListToolbar order", () => {
     assert.ok(
       roles.includes("sr-only sm:not-sr-only"),
       "Roles primaryAction button label must be sr-only below sm",
+    );
+
+    // People staff: responsive primaryAction that opens the add-employee sheet
+    assert.ok(
+      staff.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
+      "Staff primaryAction button must be size-11 rounded-full on mobile",
+    );
+    assert.ok(
+      staff.includes("sr-only sm:not-sr-only"),
+      "Staff primaryAction button label must be sr-only below sm",
     );
   });
 });
