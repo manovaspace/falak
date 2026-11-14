@@ -14,7 +14,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "clean": "bun run --filter '*' clean && rm -rf node_modules",
-    "test": "bun test apps/web/src apps/console/src",
+    "test": "bun test apps/web/src apps/console/src packages/core/src packages/people/src",
     "api:codegen": "openapi-ts"
   },
   "devDependencies": {
