@@ -25,6 +25,7 @@ import {
   usePeople,
 } from "../../../../../components/people/people-provider";
 import { useSavedNotice } from "../../../../../components/people/saved-notice";
+import { shouldAdoptEmployee } from "../../../../../lib/employee-draft";
 import { useI18n } from "../../../../../lib/i18n";
 
 function numberValue(value: string) {
@@ -49,12 +50,26 @@ export default function EmployeePage() {
   const saved = useSavedNotice();
   const employee = state?.employees.find((row) => row.id === employeeId);
   const [draft, setDraft] = useState<Employee | null>(employee ?? null);
+  const [dirty, setDirty] = useState(false);
+  const draftId = draft?.id;
 
-  useEffect(() => setDraft(employee ?? null), [employee]);
+  // Adopt the stored employee only when the form has no unsaved edits for the
+  // same person, so unrelated saves do not wipe what the user is typing.
+  useEffect(() => {
+    if (!employee) {
+      setDraft(null);
+      return;
+    }
+    if (shouldAdoptEmployee({ dirty, draftId, incomingId: employee.id })) {
+      setDraft(employee);
+      setDirty(false);
+    }
+  }, [employee, dirty, draftId]);
 
   /** Field edits hide the previous confirmation before the next save. */
   const editDraft = (next: Employee) => {
     saved.clear();
+    setDirty(true);
     setDraft(next);
   };
 
@@ -267,6 +282,7 @@ export default function EmployeePage() {
               onClick={() => {
                 const next = { ...draft, active: !draft.active };
                 setDraft(next);
+                setDirty(false);
                 saveEmployee(next);
                 saved.show(
                   next.active ? t("peopleSaved") : t("peopleDeactivated"),
@@ -293,6 +309,7 @@ export default function EmployeePage() {
                 disabled={!draft.name.trim()}
                 onClick={() => {
                   saveEmployee(draft);
+                  setDirty(false);
                   saved.show(t("peopleSaved"));
                 }}
               >

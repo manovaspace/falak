@@ -4,6 +4,7 @@ import type { User } from "./store";
 
 const PRECEDENCE: readonly SessionRole[] = [
   "developer",
+  "owner",
   "admin",
   "supervisor",
   "staff",

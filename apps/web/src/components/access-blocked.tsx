@@ -1,9 +1,9 @@
 "use client";
 
 import { BuildingOffice2Icon, Button, LockIcon } from "@manovaspace/ui";
-import { useState } from "react";
 import type { AccessBlock } from "../lib/access-block";
 import { useI18n } from "../lib/i18n";
+import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 import { moduleLabelKey } from "./ModuleUnavailable";
 import { OrgSwitchList } from "./org-switch-list";
@@ -17,7 +17,8 @@ type AccessBlockedProps = {
   ) => boolean | undefined | Promise<boolean | undefined>;
   onRetry?: () => void;
   onLogout?: () => void;
-  error?: string;
+  /** Switch state from the screen's organization-switch hook. */
+  switchState?: OrgSwitchState;
 };
 
 /**
@@ -31,22 +32,14 @@ export default function AccessBlocked({
   onSwitch,
   onRetry,
   onLogout,
-  error,
+  switchState = IDLE_ORG_SWITCH,
 }: AccessBlockedProps) {
   const { t } = useI18n();
-  const [pending, setPending] = useState<string | null>(null);
+  const pending = switchState.kind === "switching" ? switchState.orgId : null;
+  const failed = switchState.kind === "failed";
   const moduleKey =
     block.kind === "module" ? moduleLabelKey(block.module) : null;
   const orgBlocked = block.kind === "org";
-
-  const select = async (orgId: string) => {
-    setPending(orgId);
-    try {
-      await onSwitch(orgId);
-    } finally {
-      setPending(null);
-    }
-  };
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-10 text-center text-foreground">
@@ -70,9 +63,9 @@ export default function AccessBlocked({
         )}
       </div>
 
-      {error && (
+      {failed && (
         <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
+          {t("orgSwitchFailed")}
         </p>
       )}
 
@@ -85,7 +78,7 @@ export default function AccessBlocked({
             orgs={orgs}
             activeOrgId={activeOrgId}
             pendingOrgId={pending}
-            onSelect={(orgId) => void select(orgId)}
+            onSelect={(orgId) => void onSwitch(orgId)}
           />
         </div>
       ) : (

@@ -4,6 +4,7 @@ import { Button } from "@manovaspace/ui";
 import { useLedgerPage } from "../lib/data/ledger";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
+import { localizedName } from "../lib/localized-name";
 import {
   type CatalogActions,
   type CatalogKind,
@@ -15,10 +16,6 @@ import {
 import { useDialog } from "./Dialog";
 import { ItemAvatar } from "./ItemAvatar";
 import { IconButton, ToneBadge } from "./ui";
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
 
 export default function CatalogDetailPanel({
   kind,
@@ -84,7 +81,7 @@ export default function CatalogDetailPanel({
         />
         {kind === "items" && <ItemAvatar item={entity as Item} />}
         <div className="catalog-detail__title-wrap">
-          <h2>{localized(entity, locale)}</h2>
+          <h2>{localizedName(entity, locale)}</h2>
           <div className="catalog-detail__tags">
             <ToneBadge tone={isActive ? "success" : "neutral"}>
               {isActive ? t("active") : t("inactive")}
@@ -157,7 +154,7 @@ function ItemDetailCards({
         <div className="detail-grid">
           <div>
             <dt>{t("category")}</dt>
-            <dd>{category ? localized(category, locale) : "—"}</dd>
+            <dd>{category ? localizedName(category, locale) : "—"}</dd>
           </div>
           <div>
             <dt>{t("unit")}</dt>
@@ -186,7 +183,7 @@ function ItemDetailCards({
             return (
               <div key={loc.id} className="management-row">
                 <span>
-                  <strong>{localized(loc, locale)}</strong>
+                  <strong>{localizedName(loc, locale)}</strong>
                 </span>
                 <ToneBadge tone={bal > 0 ? "default" : "neutral"}>
                   {localizeDigits(String(bal))} {t(item.unit)}
@@ -245,7 +242,7 @@ function LocationDetailCards({
             return (
               <div key={item.id} className="management-row">
                 <span>
-                  <strong>{localized(item, locale)}</strong>
+                  <strong>{localizedName(item, locale)}</strong>
                 </span>
                 <ToneBadge tone="default">
                   {localizeDigits(String(bal))} {t(item.unit)}
@@ -289,7 +286,7 @@ function CategoryDetailCards({
           {linkedItems.map((item) => (
             <div key={item.id} className="management-row">
               <span>
-                <strong>{localized(item, locale)}</strong>
+                <strong>{localizedName(item, locale)}</strong>
               </span>
               <ToneBadge tone={item.active !== false ? "success" : "neutral"}>
                 {item.active !== false ? t("active") : t("inactive")}

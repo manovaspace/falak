@@ -245,6 +245,9 @@ func Run(mode Mode) error {
 			Issuer:   cfg.StaffIssuer,
 			Audience: cfg.StaffAudience,
 		}
+		if cfg.StaffIssuer == "" || cfg.StaffAudience == "" {
+			orbit.Logger().Warn("staff routes will refuse every token until STAFF_ISSUER and STAFF_AUDIENCE are both set", "issuer_set", cfg.StaffIssuer != "", "audience_set", cfg.StaffAudience != "")
+		}
 	}
 	staffStore := &staff.StoreAdapter{
 		Provisioning: provisioningStore,

@@ -1,11 +1,18 @@
 "use client";
 
 import { Button, FieldMessage, Label } from "@manovaspace/ui";
-import { useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 import { apiErrorKind } from "../lib/errors";
 import { useI18n } from "../lib/i18n";
 import { formatReceiptDate } from "../lib/receipt-payments";
 import type { ReceiptPayment } from "../lib/store";
+import {
+  canClose,
+  canSubmit as canSubmitPhase,
+  reduceSubmit,
+  type SubmitEvent,
+  type SubmitPhase,
+} from "../lib/submit-phase";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";
 import ResponsiveSheet from "./Sheet";
@@ -25,6 +32,8 @@ const voidErrorKeys = {
   failed: "voidFailed",
 } as const;
 
+const IDLE_PHASE: SubmitPhase = { kind: "idle" };
+
 /** Confirmation form for voiding one ledger entry; the reason is required. */
 export function VoidPaymentSheet({
   payment,
@@ -33,24 +42,35 @@ export function VoidPaymentSheet({
 }: VoidPaymentSheetProps) {
   const { locale, t } = useI18n();
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [phase, dispatch] = useReducer(reduceSubmit, IDLE_PHASE);
+  // Read synchronously so a second click in the same tick cannot send twice.
+  const phaseRef = useRef<SubmitPhase>(IDLE_PHASE);
+  const error = phase.kind === "failed" ? phase.error : null;
+
+  const send = useCallback((event: SubmitEvent) => {
+    phaseRef.current = reduceSubmit(phaseRef.current, event);
+    dispatch(event);
+  }, []);
 
   const trimmed = reason.trim();
   const valid = trimmed.length >= MIN_REASON_LENGTH;
-  const canSubmit = valid && !pending;
+  const canSubmit = valid && canSubmitPhase(phase);
+
+  // Closing is refused while a request is in flight, so its outcome always
+  // lands on a sheet the operator can still see.
+  function requestClose() {
+    if (canClose(phaseRef.current)) onClose();
+  }
 
   async function handleSubmit() {
-    if (!canSubmit) return;
-    setPending(true);
-    setError(null);
+    if (!canSubmit || !canSubmitPhase(phaseRef.current)) return;
+    send({ type: "submit" });
     try {
       await onSubmit(trimmed);
+      send({ type: "succeeded" });
       onClose();
     } catch (failure) {
-      setError(t(voidErrorKeys[apiErrorKind(failure)]));
-    } finally {
-      setPending(false);
+      send({ type: "failed", error: t(voidErrorKeys[apiErrorKind(failure)]) });
     }
   }
 
@@ -59,7 +79,7 @@ export function VoidPaymentSheet({
       variant="modal"
       title={t("voidPaymentTitle")}
       subtitle={t("voidPaymentSubtitle")}
-      onClose={onClose}
+      onClose={requestClose}
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
@@ -85,7 +105,7 @@ export function VoidPaymentSheet({
             value={reason}
             onChange={(event) => {
               setReason(event.target.value);
-              setError(null);
+              send({ type: "edited" });
             }}
             placeholder={t("voidReasonPlaceholder")}
             aria-invalid={!valid && reason !== "" ? true : undefined}
@@ -105,17 +125,24 @@ export function VoidPaymentSheet({
       </div>
 
       <div className="mt-4 flex items-center justify-end gap-2 border-t border-border pt-3">
-        <Button type="button" variant="secondary" onClick={onClose}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canClose(phase)}
+          onClick={requestClose}
+        >
           {t("cancel")}
         </Button>
         <Button
           type="button"
           disabled={!canSubmit}
-          aria-busy={pending || undefined}
+          aria-busy={phase.kind === "submitting" || undefined}
           onClick={handleSubmit}
           className="bg-destructive text-white hover:bg-destructive-hover"
         >
-          {pending && <LoadingSpinner size="sm" tone="inverse" />}
+          {phase.kind === "submitting" && (
+            <LoadingSpinner size="sm" tone="inverse" />
+          )}
           <span>{t("voidPayment")}</span>
         </Button>
       </div>

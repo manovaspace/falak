@@ -21,6 +21,7 @@ import {
   memberSearchText,
   paginateMembers,
   shortSubjectId,
+  systemRoleLabelKey,
   tierChangeOptions,
 } from "./members";
 
@@ -46,6 +47,28 @@ function invite(overrides: Partial<MemberInvite> = {}): MemberInvite {
 }
 
 const OWNER_SUBJECT = "owner-subject";
+
+describe("systemRoleLabelKey", () => {
+  it("maps each of the five system roles to its label key", () => {
+    assert.equal(systemRoleLabelKey("owner"), "memberTierOwner");
+    assert.equal(systemRoleLabelKey("admin"), "admin");
+    assert.equal(systemRoleLabelKey("developer"), "developer");
+    assert.equal(systemRoleLabelKey("supervisor"), "supervisor");
+    assert.equal(systemRoleLabelKey("staff"), "staff");
+  });
+
+  it("ignores case and surrounding spaces", () => {
+    assert.equal(systemRoleLabelKey("  Developer "), "developer");
+    assert.equal(systemRoleLabelKey("SUPERVISOR"), "supervisor");
+    assert.equal(systemRoleLabelKey("Owner"), "memberTierOwner");
+  });
+
+  it("returns null for a custom role or an unknown name", () => {
+    assert.equal(systemRoleLabelKey("Warehouse lead"), null);
+    assert.equal(systemRoleLabelKey("system_admin"), null);
+    assert.equal(systemRoleLabelKey(""), null);
+  });
+});
 
 describe("invitableTiers", () => {
   it("offers every tier to an owner", () => {

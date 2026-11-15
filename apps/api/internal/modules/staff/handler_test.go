@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
 type mockStore struct {
@@ -26,6 +27,12 @@ type mockStore struct {
 	plans         map[string]entitlements.Plan
 	modules       map[uuid.UUID]map[entitlements.Module]bool
 	requests      map[uuid.UUID]entitlements.ModuleRequest
+	// used holds the live counter per meter that PlanStatus reports.
+	used map[planlimits.Meter]int64
+	// planStatusErr, when set, is returned by PlanStatus.
+	planStatusErr error
+	// toggleReasons records the reason of each module toggle, in order.
+	toggleReasons []string
 }
 
 func newMockStore() *mockStore {
@@ -52,6 +59,7 @@ func newMockStore() *mockStore {
 		},
 		modules:  make(map[uuid.UUID]map[entitlements.Module]bool),
 		requests: make(map[uuid.UUID]entitlements.ModuleRequest),
+		used:     make(map[planlimits.Meter]int64),
 	}
 }
 
@@ -139,8 +147,18 @@ func (m *mockStore) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, limi
 	return ov, nil
 }
 
-func (m *mockStore) Usage(ctx context.Context, orgID uuid.UUID) (entitlements.Usage, error) {
-	return entitlements.Usage{Seats: 2, ActiveItems: 50}, nil
+func (m *mockStore) PlanStatus(ctx context.Context, orgID uuid.UUID, usages planlimits.Usages) (entitlements.PlanStatus, error) {
+	if m.planStatusErr != nil {
+		return entitlements.PlanStatus{}, m.planStatusErr
+	}
+	var status entitlements.PlanStatus
+	for _, meter := range planlimits.Meters() {
+		status.Meters = append(status.Meters, entitlements.MeterStatus{
+			Meter: meter,
+			Used:  m.used[meter],
+		})
+	}
+	return status, nil
 }
 
 func (m *mockStore) ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error) {
@@ -176,7 +194,8 @@ func (m *mockStore) ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]enti
 	return res, nil
 }
 
-func (m *mockStore) Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
+func (m *mockStore) EnableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error {
+	m.toggleReasons = append(m.toggleReasons, reason)
 	sub, _ := m.GetSubscription(ctx, orgID)
 	plan := m.plans[sub.PlanKey]
 	inPlan := false
@@ -196,7 +215,8 @@ func (m *mockStore) Enable(ctx context.Context, orgID uuid.UUID, module entitlem
 	return nil
 }
 
-func (m *mockStore) Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error {
+func (m *mockStore) DisableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error {
+	m.toggleReasons = append(m.toggleReasons, reason)
 	if m.modules[orgID] != nil {
 		m.modules[orgID][module] = false
 	}
@@ -470,6 +490,85 @@ func TestStaffHandler(t *testing.T) {
 			t.Fatalf("status = %d, want 200", resp.StatusCode)
 		}
 	})
+}
+
+func TestModuleToggleCarriesTrimmedReason(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Acme", Slug: "acme", ProvisionedAt: time.Now()}
+	store.subscriptions[orgID] = entitlements.Subscription{OrgID: orgID, PlanKey: "pro", Status: "active"}
+	app := setupTestApp(store, &mockAuditReader{})
+
+	payload := []byte(`{"enabled":true,"reason":"  emergency finance access  "}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/tenants/%s/modules/finance/toggle", orgID), bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+
+	payload = []byte(`{"enabled":false,"reason":"customer asked to pause"}`)
+	req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/staff/tenants/%s/modules/finance/toggle", orgID), bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+
+	want := []string{"emergency finance access", "customer asked to pause"}
+	if len(store.toggleReasons) != len(want) {
+		t.Fatalf("toggle reasons = %q, want %q", store.toggleReasons, want)
+	}
+	for i := range want {
+		if store.toggleReasons[i] != want[i] {
+			t.Fatalf("toggle reason[%d] = %q, want %q", i, store.toggleReasons[i], want[i])
+		}
+	}
+}
+
+func TestTenantDetailUsageComesFromPlanStatus(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Acme", Slug: "acme", ProvisionedAt: time.Now()}
+	store.used[planlimits.MeterSeats] = 7
+	store.used[planlimits.MeterActiveItems] = 42
+	store.used[planlimits.MeterReceiptsPerMonth] = 3
+	store.used[planlimits.MeterStorageBytes] = 1024
+	app := setupTestApp(store, &mockAuditReader{})
+
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/staff/tenants/%s", orgID), nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var detail staff.TenantDetailDTO
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		t.Fatal(err)
+	}
+	want := entitlements.Usage{Seats: 7, ActiveItems: 42, ReceiptsPerMonth: 3, StorageBytes: 1024}
+	if detail.Usage.Seats != want.Seats || detail.Usage.ActiveItems != want.ActiveItems ||
+		detail.Usage.ReceiptsPerMonth != want.ReceiptsPerMonth || detail.Usage.StorageBytes != want.StorageBytes {
+		t.Fatalf("usage = %+v, want %+v", detail.Usage, want)
+	}
+
+	store.planStatusErr = errors.New("counter unavailable")
+	req = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/staff/tenants/%s", orgID), nil)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500 when PlanStatus fails", resp.StatusCode)
+	}
 }
 
 func TestStaffAuditRejectsMalformedFilters(t *testing.T) {

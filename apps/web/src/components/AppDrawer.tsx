@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import webPackage from "../../package.json";
 import type { NavGroup } from "../lib/access";
 import { useI18n } from "../lib/i18n";
-import type { User } from "../lib/store";
+import { ROLE_LABEL_KEYS, type User } from "../lib/store";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
 import Icon from "./Icon";
 
@@ -85,7 +85,7 @@ export default function AppDrawer({
                 {user.name[locale]}
               </div>
               <div className="truncate text-xs text-muted-foreground capitalize">
-                {t(user.role)}
+                {t(ROLE_LABEL_KEYS[user.role])}
               </div>
             </div>
             <Icon

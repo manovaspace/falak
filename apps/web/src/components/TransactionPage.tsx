@@ -2,25 +2,14 @@
 
 import { Row, RowList } from "@manovaspace/ui";
 import { formatNumber } from "../lib/format";
+import { formatDateTime } from "../lib/format-date";
 import { type Locale, useI18n } from "../lib/i18n";
+import { localizedName } from "../lib/localized-name";
 import { actionMeta } from "../lib/operations";
 import type { Store, Transaction } from "../lib/store";
 import Icon from "./Icon";
 import { IconButton, PageTitle, ToneBadge } from "./ui";
 import { ItemAvatar } from "./wizards";
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
-
-function formatDate(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
-}
 
 export interface TransactionMovementSummaryProps {
   transaction: Transaction;
@@ -48,25 +37,25 @@ export function TransactionMovementSummary({
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
       <span className="text-xs">
-        {localized(fromLoc, locale)} → {localized(toLoc, locale)}
+        {localizedName(fromLoc, locale)} → {localizedName(toLoc, locale)}
       </span>
     );
   }
 
   if (transaction.type === "receive" && toLoc) {
-    return <span>{localized(toLoc, locale)}</span>;
+    return <span>{localizedName(toLoc, locale)}</span>;
   }
 
   if (fromLoc) {
     return (
       <span>
-        {localized(fromLoc, locale)}
-        {reason ? ` (${localized(reason, locale)})` : ""}
+        {localizedName(fromLoc, locale)}
+        {reason ? ` (${localizedName(reason, locale)})` : ""}
       </span>
     );
   }
 
-  return reason ? <span>{localized(reason, locale)}</span> : <span>—</span>;
+  return reason ? <span>{localizedName(reason, locale)}</span> : <span>—</span>;
 }
 
 export interface TransactionPageProps {
@@ -85,13 +74,13 @@ export function TransactionPage({
   const user = store.users.find((entry) => entry.id === transaction.userId);
 
   const nameOf = (entity?: { name: Record<Locale, string> }) =>
-    entity ? localized(entity, locale) : "—";
+    entity ? localizedName(entity, locale) : "—";
 
   return (
     <div className="page">
       <PageTitle
         title={t(transaction.type)}
-        subtitle={formatDate(transaction.createdAt, locale)}
+        subtitle={formatDateTime(transaction.createdAt, locale)}
         leading={
           <IconButton
             className="page-back"

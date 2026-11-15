@@ -1,13 +1,20 @@
 "use client";
 
 import { Button, cn, FieldMessage, Label } from "@manovaspace/ui";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/receipts";
 import { getTodayDateString } from "../lib/date-filter";
 import { apiErrorKind } from "../lib/errors";
 import { useI18n } from "../lib/i18n";
 import { paymentMethodLabelKeys } from "../lib/receipt-payments";
 import type { PaymentMethod, Receipt } from "../lib/store";
+import {
+  canClose,
+  canSubmit as canSubmitPhase,
+  reduceSubmit,
+  type SubmitEvent,
+  type SubmitPhase,
+} from "../lib/submit-phase";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceInput } from "./PriceInput";
 import { PriceValue } from "./PriceValue";
@@ -20,6 +27,8 @@ const METHODS: PaymentMethod[] = [
   "cheque",
   "other",
 ];
+
+const IDLE_PHASE: SubmitPhase = { kind: "idle" };
 
 const PLUS_ONE_MILLION = 1_000_000;
 
@@ -59,11 +68,19 @@ export function PaymentSheet({
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  // One key per opening, reused when the operator retries the same submission.
+  const [phase, dispatch] = useReducer(reduceSubmit, IDLE_PHASE);
+  // Read synchronously: state is a render late, so a second click in the same
+  // tick would otherwise still see the sheet as idle and send a second payment.
+  const phaseRef = useRef<SubmitPhase>(IDLE_PHASE);
+  // One key per opening. A retry after a failure reuses it; a reopen after a
+  // success or a dismissal gets a new one; a request in flight keeps its key.
   const idempotencyKey = useRef("");
   const wasOpen = useRef(false);
+
+  const send = useCallback((event: SubmitEvent) => {
+    phaseRef.current = reduceSubmit(phaseRef.current, event);
+    dispatch(event);
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -72,6 +89,10 @@ export function PaymentSheet({
     }
     if (wasOpen.current) return;
     wasOpen.current = true;
+    send({ type: "reset" });
+    // A reset is ignored while a request is in flight: keep the fields, the
+    // phase and the key so the in-flight payment cannot be sent again.
+    if (phaseRef.current.kind === "submitting") return;
     setAmount(
       receipt.remaining > 0 ? String(Math.round(receipt.remaining)) : "",
     );
@@ -80,16 +101,19 @@ export function PaymentSheet({
     setReference("");
     setNote("");
     setTouched(false);
-    setError(null);
-    setPending(false);
     idempotencyKey.current = crypto.randomUUID();
-  }, [open, receipt.remaining]);
+  }, [open, receipt.remaining, send]);
 
+  const error = phase.kind === "failed" ? phase.error : null;
   const value = Number(amount || "0");
   const exceeds = value > receipt.remaining;
   const empty = value <= 0;
   const canSubmit =
-    !pending && !empty && !exceeds && Boolean(paidAt) && receipt.remaining > 0;
+    canSubmitPhase(phase) &&
+    !empty &&
+    !exceeds &&
+    Boolean(paidAt) &&
+    receipt.remaining > 0;
   // The messages below the amount describe the field while they are shown.
   const amountErrorId = "payment-amount-error";
   const amountRequiredId = "payment-amount-required";
@@ -105,13 +129,18 @@ export function PaymentSheet({
     const bounded = Math.min(receipt.remaining, Math.max(0, Math.round(next)));
     setAmount(bounded > 0 ? String(bounded) : "");
     setTouched(true);
-    setError(null);
+    send({ type: "edited" });
+  }
+
+  // Closing is refused while a request is in flight, so its outcome always
+  // lands on a sheet the operator can still see.
+  function requestClose() {
+    if (canClose(phaseRef.current)) onOpenChange(false);
   }
 
   async function handleSubmit() {
-    if (!canSubmit) return;
-    setPending(true);
-    setError(null);
+    if (!canSubmit || !canSubmitPhase(phaseRef.current)) return;
+    send({ type: "submit" });
     try {
       const trimmedReference = reference.trim();
       const trimmedNote = note.trim();
@@ -124,12 +153,14 @@ export function PaymentSheet({
         ...(trimmedNote ? { note: trimmedNote } : {}),
         idempotencyKey: idempotencyKey.current,
       });
+      send({ type: "succeeded" });
       onOpenChange(false);
     } catch (failure) {
       // A 409 keeps the sheet open so the operator can lower the amount.
-      setError(t(paymentErrorKeys[apiErrorKind(failure)]));
-    } finally {
-      setPending(false);
+      send({
+        type: "failed",
+        error: t(paymentErrorKeys[apiErrorKind(failure)]),
+      });
     }
   }
 
@@ -139,14 +170,15 @@ export function PaymentSheet({
       title={t("paymentSheetTitle")}
       subtitle={t("paymentSheetSubtitle")}
       open={open}
-      onClose={() => onOpenChange(false)}
+      onClose={requestClose}
       footer={
         <>
           <Button
             type="button"
             variant="secondary"
             className="flex-1"
-            onClick={() => onOpenChange(false)}
+            disabled={!canClose(phase)}
+            onClick={requestClose}
           >
             {t("cancel")}
           </Button>
@@ -154,10 +186,12 @@ export function PaymentSheet({
             type="button"
             className="flex-[2]"
             disabled={!canSubmit}
-            aria-busy={pending || undefined}
+            aria-busy={phase.kind === "submitting" || undefined}
             onClick={handleSubmit}
           >
-            {pending && <LoadingSpinner size="sm" tone="inverse" />}
+            {phase.kind === "submitting" && (
+              <LoadingSpinner size="sm" tone="inverse" />
+            )}
             <span>
               {value > 0 ? (
                 <>
@@ -181,7 +215,7 @@ export function PaymentSheet({
             onValueChange={(next) => {
               setAmount(next);
               setTouched(true);
-              setError(null);
+              send({ type: "edited" });
             }}
             unitLabel={t("toman")}
             locale={locale}

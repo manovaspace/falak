@@ -64,6 +64,27 @@ Not reviewed visually: wizards (receive, transfer, consume, waste, adjust),
 receipt wizard and detail, payment sheets, member invite, role editor, brand
 upload states, the console.
 
+### Status after the follow-up pull request (wave 2)
+
+| Id | State |
+|---|---|
+| U3 | Done: the active period is always shown as a removable chip; the whole chip is the button (44 px hit area). The default period itself is unchanged |
+| U4 | Open |
+| U5 | Open. With `receipts.categories.manage` the home shows two tiles; the single tile was partly a demo-permission effect. `ModuleHomeGrid` is shared with the inventory home, so no redirect was added |
+| U6 | Done: one create button opens a full-screen sheet; empty state has the same action |
+| U7 | Half done: the empty state links to "add employee". The month control is still Gregorian: payroll periods are stored as Gregorian months, so a Jalali control needs a domain decision first |
+| U8 | Half done: audit rows on phones show the action, a short id and the date without overlap. Members still show "no name" plus an id fragment, because the member record carries no phone or email |
+| U9 | Done: system roles are translated in members and roles. Tier "مدیر" and role "مدیر" can now sit side by side, which makes option 4.1 more pressing |
+| U10 | Done: plan name and four meters with used / limit, progress and near/reached text. Only the "unlimited" state could be seen on the demo |
+| U11 | Done except the version toggle (it lives in `packages/versioning`, changed on another branch) |
+| U13 | History buttons done; the brand preview samples are illustrations and were left |
+| U15 | Done |
+| U12 | Done: section tabs and their bar are 44 px from `lg` |
+| U14, U16 | Open |
+| S3, S4, S6, S7, S8 | Done (S4 keeps two hook instances: the header switcher and the full-screen pickers) |
+| S5 | Part done: the web session now knows the `owner` role. Enums in OpenAPI are still open; the generated account-role type has no `owner`, so role-assignment locks do not cover owner targets yet |
+| S1, S2, S9 | Open |
+
 ## 3. State machines
 
 ### Made explicit in this pull request

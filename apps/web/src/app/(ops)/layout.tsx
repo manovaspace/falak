@@ -3,13 +3,7 @@
 import { Button } from "@manovaspace/ui";
 import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useState,
-} from "react";
+import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
 import AccessBlocked from "../../components/access-blocked";
 import { DialogProvider } from "../../components/Dialog";
@@ -49,7 +43,7 @@ import {
   withOperationParam,
 } from "../../lib/operations";
 import { OperationsContext } from "../../lib/operations-context";
-import { completeOrgSwitch } from "../../lib/org-switch";
+import { completeOrgSwitch, useOrgSwitch } from "../../lib/org-switch";
 import { type Org, orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
 import {
@@ -87,7 +81,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const permissions = usePermissions();
   const modules = useModules();
-  const [switchFailed, setSwitchFailed] = useState(false);
 
   const session = authStatus === "authenticated" ? auth.session : null;
   useTenantBrandingTheme(
@@ -186,22 +179,35 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     );
   }, [pathname, searchParams, router]);
 
-  const handleSwitchOrg = useCallback(
-    async (orgId: string): Promise<boolean> => {
-      setSwitchFailed(false);
-      const ok = await completeOrgSwitch(orgId, {
+  // One organization switch: adopt the token, drop cached data, go home.
+  const runSwitch = useCallback(
+    (orgId: string): Promise<boolean> =>
+      completeOrgSwitch(orgId, {
         switchOrg,
         clearCache: () => {
           queryClient.clear();
           clearBrandingImages();
         },
         goHome: () => router.replace("/"),
-      });
-      if (!ok) setSwitchFailed(true);
-      return ok;
-    },
+      }),
     [router],
   );
+
+  // The full-screen pickers (blocked and org-picker) share this one state, so
+  // a failure is shown only on the screen that started it.
+  const pickerSwitch = useOrgSwitch(async (orgId) => {
+    if (!(await runSwitch(orgId))) {
+      throw new Error("organization switch failed");
+    }
+  });
+  const pickerScreen = gate === "blocked" || gate === "org-picker";
+  const pickerSwitchFailed = pickerSwitch.state.kind === "failed";
+  const dismissPickerSwitch = pickerSwitch.dismiss;
+
+  // A failure must not survive the picker screen that showed it.
+  useEffect(() => {
+    if (!pickerScreen && pickerSwitchFailed) dismissPickerSwitch();
+  }, [pickerScreen, pickerSwitchFailed, dismissPickerSwitch]);
 
   if (gate === "blocked") {
     return (
@@ -209,10 +215,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         block={block ?? { kind: "org" }}
         orgs={orgs}
         activeOrgId={activeOrgId}
-        onSwitch={handleSwitchOrg}
+        onSwitch={pickerSwitch.switchTo}
         onRetry={() => void retry()}
         onLogout={handleLogout}
-        error={switchFailed ? t("orgSwitchFailed") : undefined}
+        switchState={pickerSwitch.state}
       />
     );
   }
@@ -242,9 +248,9 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       <OrgPicker
         orgs={orgs}
         activeOrgId={activeOrgId}
-        onSelect={(orgId) => handleSwitchOrg(orgId)}
+        onSelect={pickerSwitch.switchTo}
         onLogout={handleLogout}
-        error={switchFailed ? t("orgSwitchFailed") : undefined}
+        switchState={pickerSwitch.state}
       />
     );
   }
@@ -265,7 +271,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         modules={modules}
         org={sessionOrg}
         orgs={orgs}
-        onSwitchOrg={handleSwitchOrg}
+        onSwitchOrg={runSwitch}
         onOpenInventory={handleOpenInventory}
         onLogout={handleLogout}
       >
@@ -283,7 +289,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         modules={modules}
         org={sessionOrg}
         orgs={orgs}
-        onSwitchOrg={handleSwitchOrg}
+        onSwitchOrg={runSwitch}
         onOpenInventory={handleOpenInventory}
         onLogout={handleLogout}
       >
@@ -302,7 +308,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         modules={modules}
         org={sessionOrg}
         orgs={orgs}
-        onSwitchOrg={handleSwitchOrg}
+        onSwitchOrg={runSwitch}
         onOpenInventory={handleOpenInventory}
         onLogout={handleLogout}
       >
@@ -337,11 +343,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ShellOrgProvider
-      org={sessionOrg}
-      orgs={orgs}
-      onSwitchOrg={handleSwitchOrg}
-    >
+    <ShellOrgProvider org={sessionOrg} orgs={orgs} onSwitchOrg={runSwitch}>
       <OperationsContext.Provider
         value={{
           openAction: handleAction,
@@ -356,7 +358,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           modules={modules}
           org={sessionOrg}
           orgs={orgs}
-          onSwitchOrg={handleSwitchOrg}
+          onSwitchOrg={runSwitch}
           onOpenInventory={handleOpenInventory}
           onLogout={handleLogout}
         >

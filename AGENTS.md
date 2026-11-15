@@ -41,7 +41,7 @@ bun run typecheck
 bun run lint
 bun run format
 bun run selfcheck   # @falak/core domain and mocked API asserts
-bun run test        # web and console tests (bun test apps/web/src apps/console/src)
+bun run test        # web, console and package tests (bun test apps/web/src apps/console/src packages/core/src packages/people/src)
 bun run clean
 ```
 

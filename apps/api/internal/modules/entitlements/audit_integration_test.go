@@ -59,3 +59,34 @@ func TestModuleChangesWriteAuditRows(t *testing.T) {
 		t.Fatalf("module.disabled rows = %d, want 1", disabledRows)
 	}
 }
+
+// TestStaffModuleChangesRecordReason covers the staff toggle: the reason given
+// with EnableByStaff and DisableByStaff is written to the audit row's after state.
+func TestStaffModuleChangesRecordReason(t *testing.T) {
+	db, store := openEntitlementStore(t)
+	ctx := context.Background()
+	orgID := testutil.OrgID
+
+	if err := store.DisableByStaff(ctx, orgID, entitlements.ModuleInventory, "staff:tester", "emergency pause"); err != nil {
+		t.Fatal(err)
+	}
+	var after []byte
+	if err := db.QueryRow(`
+		SELECT after FROM identity.iam_audit
+		WHERE org_id=$1 AND target_type='module' AND target_id='inventory' AND action='module.disabled'
+		ORDER BY created_at DESC, id DESC LIMIT 1`, orgID).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	var state struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(after, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.Reason != "emergency pause" {
+		t.Fatalf("module.disabled reason = %q, want %q", state.Reason, "emergency pause")
+	}
+	if err := store.EnableByStaff(ctx, orgID, entitlements.ModuleInventory, "staff:tester", "restored"); err != nil {
+		t.Fatal(err)
+	}
+}

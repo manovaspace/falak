@@ -102,8 +102,8 @@ describe("ModuleNavbar Component Contract & Architecture", () => {
       "Desktop bar must be compact sticky top bar visible only on lg+",
     );
     assert.ok(
-      content.includes("h-10"),
-      "Desktop bar container must have compact h-10 height",
+      content.includes("h-11"),
+      "Desktop bar container must be h-11 so its 44 px tabs fit",
     );
     assert.ok(
       content.includes("size-4"),

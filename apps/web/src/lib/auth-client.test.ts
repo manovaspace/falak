@@ -92,6 +92,16 @@ describe("signIn", () => {
     assert.deepEqual(state.session?.roles, ["admin"]);
   });
 
+  it("keeps the owner role when the session carries it", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json({ ...SESSION, roles: ["owner"] }),
+    );
+    await signIn("+989121234567", "pw");
+    assert.deepEqual(getState().session?.roles, ["owner"]);
+  });
+
   it("reports rejected credentials as invalid and stays anonymous", async () => {
     stub(() => json({ error: "no" }, 401));
     await assert.rejects(

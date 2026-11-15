@@ -22,6 +22,7 @@ import {
 import { formatNumber } from "../../lib/format";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
+import { shortSubjectId } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
@@ -243,28 +244,23 @@ export function AuditPage() {
               mobile={
                 <RowList variant="flush" className="[--page-gutter:0px]">
                   {rows.map((entry) => (
-                    <Row
-                      key={entry.id}
-                      trailing={
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {formatMoment(entry.created_at, locale)}
-                        </span>
-                      }
-                    >
+                    <Row key={entry.id}>
                       <div className="min-w-0 space-y-1">
                         <AuditSummary entry={entry} />
-                        <div className="grid gap-0.5">
+                        <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
                           <span
                             dir="ltr"
-                            className="truncate text-xs text-foreground"
+                            className="min-w-0 truncate text-foreground"
                           >
-                            {entry.actor_subject}
+                            {localizeDigits(
+                              shortSubjectId(entry.actor_subject),
+                            )}
                           </span>
-                          <span
-                            dir="ltr"
-                            className="truncate text-[11px] text-muted-foreground"
-                          >
-                            {entry.target_type}: {entry.target_id}
+                          <span aria-hidden="true" className="shrink-0">
+                            ·
+                          </span>
+                          <span className="shrink-0 tabular-nums">
+                            {formatMoment(entry.created_at, locale)}
                           </span>
                         </div>
                       </div>

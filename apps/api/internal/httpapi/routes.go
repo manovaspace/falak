@@ -263,8 +263,9 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	staffGroup := v1.Group("/staff", staff.StaffAuth(dependencies.StaffAuthenticator))
 	staff.Handler{
-		Store: dependencies.StaffStore,
-		Audit: dependencies.StaffAudit,
+		Store:  dependencies.StaffStore,
+		Audit:  dependencies.StaffAudit,
+		Usages: dependencies.PlanUsages,
 	}.RegisterRoutes(staffGroup)
 }
 

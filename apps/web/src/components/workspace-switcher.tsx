@@ -5,8 +5,8 @@ import {
   WorkspaceSwitcher as KitWorkspaceSwitcher,
   type WorkspaceSwitcherItem,
 } from "@manovaspace/ui/experimental";
-import { useRef, useState } from "react";
 import { useI18n } from "../lib/i18n";
+import { useOrgSwitch } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 
 type WorkspaceSwitcherProps = {
@@ -22,8 +22,9 @@ type WorkspaceSwitcherProps = {
 
 /**
  * Shell-header organization control backed by the kit `WorkspaceSwitcher`.
- * It keeps the switch in flight, the locked state and the failure feedback in
- * the product; the kit owns the trigger, listbox and keyboard behaviour.
+ * The organization-switch hook keeps the switch in flight, the locked state
+ * and the failure feedback in the product; the kit owns the trigger, listbox
+ * and keyboard behaviour.
  */
 export default function WorkspaceSwitcher({
   org,
@@ -33,37 +34,20 @@ export default function WorkspaceSwitcher({
   disabled = false,
 }: WorkspaceSwitcherProps) {
   const { t, locale } = useI18n();
-  const [pending, setPending] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const inFlight = useRef(false);
+  const { state, switchTo } = useOrgSwitch(async (orgId) => {
+    const result = await onSwitch?.(orgId);
+    if (result === false) throw new Error("organization switch failed");
+  });
 
   if (!org) return null;
 
   const locked = disabled || !onSwitch;
+  const pending = state.kind === "switching" ? state.orgId : null;
+  const failed = state.kind === "failed";
   const workspaces: WorkspaceSwitcherItem[] = orgs.map(({ id, name }) => ({
     id,
     name,
   }));
-
-  const select = async (orgId: string) => {
-    if (inFlight.current || !onSwitch) return;
-    inFlight.current = true;
-    setFailed(false);
-    setPending(orgId);
-    try {
-      const result = await onSwitch(orgId);
-      if (result === false) {
-        setFailed(true);
-        return;
-      }
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    } finally {
-      inFlight.current = false;
-      setPending(null);
-    }
-  };
 
   return (
     <div className="relative">
@@ -71,7 +55,10 @@ export default function WorkspaceSwitcher({
         <KitWorkspaceSwitcher
           workspaces={workspaces}
           currentId={activeOrgId ?? org.id}
-          onSwitch={(orgId) => void select(orgId)}
+          onSwitch={(orgId) => {
+            if (!onSwitch) return;
+            void switchTo(orgId);
+          }}
           labels={{
             trigger: t("orgSwitch"),
             list: t("orgSwitchTitle"),

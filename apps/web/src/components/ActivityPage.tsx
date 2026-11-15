@@ -28,8 +28,10 @@ import {
   presetRange,
 } from "../lib/date-presets";
 import { formatNumber } from "../lib/format";
+import { formatDateTime } from "../lib/format-date";
 import { type Locale, useI18n } from "../lib/i18n";
 import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
+import { localizedName } from "../lib/localized-name";
 import { actionMeta } from "../lib/operations";
 import { rowKeyActivates } from "../lib/row-key-activates";
 import {
@@ -49,19 +51,6 @@ import ListToolbar from "./ListToolbar";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { MobileRowsSkeleton } from "./loading/Skeletons";
 import { ToneBadge } from "./ui";
-
-function localized(entity: { name: Record<Locale, string> }, locale: Locale) {
-  return entity.name[locale];
-}
-
-function formatDate(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
-}
 
 export const actionToneMap: Record<
   ActionType,
@@ -98,25 +87,25 @@ export function TransactionMovementSummary({
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
       <span className="text-xs">
-        {localized(fromLoc, locale)} → {localized(toLoc, locale)}
+        {localizedName(fromLoc, locale)} → {localizedName(toLoc, locale)}
       </span>
     );
   }
 
   if (transaction.type === "receive" && toLoc) {
-    return <span>{localized(toLoc, locale)}</span>;
+    return <span>{localizedName(toLoc, locale)}</span>;
   }
 
   if (fromLoc) {
     return (
       <span>
-        {localized(fromLoc, locale)}
-        {reason ? ` (${localized(reason, locale)})` : ""}
+        {localizedName(fromLoc, locale)}
+        {reason ? ` (${localizedName(reason, locale)})` : ""}
       </span>
     );
   }
 
-  return reason ? <span>{localized(reason, locale)}</span> : <span>—</span>;
+  return reason ? <span>{localizedName(reason, locale)}</span> : <span>—</span>;
 }
 
 export function ActivityItemSummary({
@@ -136,7 +125,7 @@ export function ActivityItemSummary({
 
   return (
     <small>
-      {localized(item, locale)} {formatNumber(firstLine.quantity, locale)}{" "}
+      {localizedName(item, locale)} {formatNumber(firstLine.quantity, locale)}{" "}
       {t(item.unit)}
       {extraLines > 0 && ` +${formatNumber(extraLines, locale)}`}
     </small>
@@ -189,8 +178,8 @@ export function ActivityRow({
           <ActivityItemSummary transaction={transaction} store={store} />
         )}
         <small className="block text-xs text-muted-foreground">
-          {user ? localized(user, locale) : "—"} ·{" "}
-          {formatDate(transaction.createdAt, locale)}
+          {user ? localizedName(user, locale) : "—"} ·{" "}
+          {formatDateTime(transaction.createdAt, locale)}
         </small>
       </div>
     </Row>
@@ -213,8 +202,8 @@ export function ActivityCard({
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
   const user = store.users.find((entry) => entry.id === transaction.userId);
-  const label = `${t(transaction.type)}, ${formatDate(transaction.createdAt, locale)}${
-    user ? `, ${localized(user, locale)}` : ""
+  const label = `${t(transaction.type)}, ${formatDateTime(transaction.createdAt, locale)}${
+    user ? `, ${localizedName(user, locale)}` : ""
   }`;
 
   return (
@@ -251,8 +240,8 @@ export function ActivityCard({
           <TransactionMovementSummary transaction={transaction} store={store} />
         </small>
         <small className="block text-xs text-muted-foreground">
-          {user ? localized(user, locale) : "—"} ·{" "}
-          {formatDate(transaction.createdAt, locale)}
+          {user ? localizedName(user, locale) : "—"} ·{" "}
+          {formatDateTime(transaction.createdAt, locale)}
         </small>
       </div>
     </Row>
@@ -391,7 +380,7 @@ export default function ActivityPage({
   if (selectedCategory) {
     filterChips.push({
       key: "category",
-      label: `${t("categories")}: ${localized(selectedCategory, locale)}`,
+      label: `${t("categories")}: ${localizedName(selectedCategory, locale)}`,
       onRemove: () => handleFilterPatch({ categoryId: ALL_FILTER_VALUE }),
     });
   }
@@ -401,7 +390,7 @@ export default function ActivityPage({
       key: "item",
       label:
         filter.itemIds.length === 1 && selectedItem
-          ? `${t("filterByItem")}: ${localized(selectedItem, locale)}`
+          ? `${t("filterByItem")}: ${localizedName(selectedItem, locale)}`
           : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))} ${countLabel("item", filter.itemIds.length, t)}`,
       onRemove: () => handleFilterPatch({ itemIds: [] }),
     });
@@ -410,7 +399,7 @@ export default function ActivityPage({
   if (selectedLocation) {
     filterChips.push({
       key: "location",
-      label: `${t("filterByLocation")}: ${localized(selectedLocation, locale)}`,
+      label: `${t("filterByLocation")}: ${localizedName(selectedLocation, locale)}`,
       onRemove: () => handleFilterPatch({ locationId: ALL_FILTER_VALUE }),
     });
   }
@@ -418,7 +407,7 @@ export default function ActivityPage({
   if (selectedReason) {
     filterChips.push({
       key: "reason",
-      label: `${t("filterByReason")}: ${localized(selectedReason, locale)}`,
+      label: `${t("filterByReason")}: ${localizedName(selectedReason, locale)}`,
       onRemove: () => handleFilterPatch({ reasonId: ALL_FILTER_VALUE }),
     });
   }
@@ -426,29 +415,37 @@ export default function ActivityPage({
   if (!isStaff && effectiveUserId !== defaultUserId) {
     filterChips.push({
       key: "user",
-      label: `${t("filterByUser")}: ${selectedUser ? localized(selectedUser, locale) : effectiveUserId}`,
+      label: `${t("filterByUser")}: ${selectedUser ? localizedName(selectedUser, locale) : effectiveUserId}`,
       onRemove: () => handleFilterPatch({ userId: defaultUserId }),
     });
   }
 
-  if (!dateIsDefault) {
-    filterChips.push({
-      key: "date",
-      label: `${t("date")}: ${
-        range.all
+  const showAllTime = () => onDateRangeChange(presetRange("all", today));
+
+  // Only filters the viewer picked count toward the filter badge; the period
+  // chip below is always shown so an empty result can be traced to it.
+  const activeFilterCount = filterChips.length + (dateIsDefault ? 0 : 1);
+  // The default period (no range in the URL means today) is labelled and
+  // removed like "show all times", so the chip never hides what is applied.
+  filterChips.push({
+    key: "date",
+    label: `${t("date")}: ${
+      dateIsDefault
+        ? t("datePresetToday")
+        : range.all
           ? t("datePresetAll")
           : range.to && range.to !== range.from
             ? `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`
             : formatDay(range.from, locale)
-      }`,
-      onRemove: () => onDateRangeChange({ from: "" }),
-    });
-  }
+    }`,
+    onRemove: dateIsDefault
+      ? showAllTime
+      : () => onDateRangeChange({ from: "" }),
+  });
 
-  const showAllTime = () => onDateRangeChange(presetRange("all", today));
   const operators = isStaff
     ? null
-    : store.users.map((u) => ({ id: u.id, name: localized(u, locale) }));
+    : store.users.map((u) => ({ id: u.id, name: localizedName(u, locale) }));
 
   // The shared list owns empty, error and load-more states; the table only
   // renders the grouped operations it is given.
@@ -473,10 +470,20 @@ export default function ActivityPage({
       <span className="flex flex-col items-center gap-3 py-2">
         <span>{t("noOperationsFound")}</span>
         <span className="flex flex-wrap items-center justify-center gap-2">
-          <Button variant="outline" size="sm" onClick={showAllTime}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={showAllTime}
+          >
             {t("showAllTime")}
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleResetAll}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11"
+            onClick={handleResetAll}
+          >
             {t("clearAllFilters")}
           </Button>
         </span>
@@ -564,7 +571,7 @@ export default function ActivityPage({
               onChange: setSort,
             }}
             filter={{
-              activeCount: filterChips.length,
+              activeCount: activeFilterCount,
               onReset: handleResetAll,
               resultCount: status === "ready" ? operationTotal : undefined,
               children: (
@@ -650,8 +657,8 @@ export default function ActivityPage({
                     key={tx.id}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${t(tx.type)}, ${formatDate(tx.createdAt, locale)}${
-                      operator ? `, ${localized(operator, locale)}` : ""
+                    aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
+                      operator ? `, ${localizedName(operator, locale)}` : ""
                     }`}
                     className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                     onClick={() => onOpenTransaction(tx.id)}
@@ -662,7 +669,7 @@ export default function ActivityPage({
                     }}
                   >
                     <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                      {formatDate(tx.createdAt, locale)}
+                      {formatDateTime(tx.createdAt, locale)}
                     </TableCell>
                     <TableCell className="py-3 px-4">
                       <ToneBadge tone={actionToneMap[tx.type]}>
@@ -679,7 +686,7 @@ export default function ActivityPage({
                       />
                     </TableCell>
                     <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {operator ? localized(operator, locale) : "—"}
+                      {operator ? localizedName(operator, locale) : "—"}
                     </TableCell>
                     <TableCell className="py-3 px-4 text-end whitespace-nowrap">
                       {tx.flagged && (

@@ -375,3 +375,63 @@ func TestPlanStatusRequiresACounterForEveryMeter(t *testing.T) {
 		t.Fatalf("plan status without every counter = %v, want ErrNoUsage", err)
 	}
 }
+
+func TestAdmitTxHonoursARaisedOverride(t *testing.T) {
+	db, store := openEntitlementStore(t)
+	testutil.CapPlan(t, db, entitlements.Limits{Seats: testutil.Int64(2)})
+	if _, err := store.SetLimitOverrides(context.Background(), testutil.OrgID, entitlements.Limits{Seats: testutil.Int64(5)}, "staff:test-admin", "raise seats"); err != nil {
+		t.Fatalf("set limit overrides: %v", err)
+	}
+
+	if err := admitInTx(t, db, store, testutil.OrgID, planlimits.MeterSeats, fixedUsage(2)); err != nil {
+		t.Fatalf("used 2 of an overridden 5 plus 1 refused: %v", err)
+	}
+}
+
+func TestAdmitTxHonoursALoweredOverride(t *testing.T) {
+	db, store := openEntitlementStore(t)
+	testutil.CapPlan(t, db, entitlements.Limits{ActiveItems: testutil.Int64(10)})
+	if _, err := store.SetLimitOverrides(context.Background(), testutil.OrgID, entitlements.Limits{ActiveItems: testutil.Int64(1)}, "staff:test-admin", "lower active items"); err != nil {
+		t.Fatalf("set limit overrides: %v", err)
+	}
+
+	err := admitInTx(t, db, store, testutil.OrgID, planlimits.MeterActiveItems, fixedUsage(1))
+	var limit *planlimits.LimitError
+	if !errors.As(err, &limit) || limit.Meter != planlimits.MeterActiveItems || limit.Limit != 1 || limit.Used != 1 {
+		t.Fatalf("used 1 of an overridden 1 plus 1 = %v, want a refusal for active_items at 1 of 1", err)
+	}
+}
+
+func TestPlanStatusReportsTheOverrideAsTheLimit(t *testing.T) {
+	db, store := openEntitlementStore(t)
+	testutil.CapPlan(t, db, entitlements.Limits{Seats: testutil.Int64(10), ActiveItems: testutil.Int64(20)})
+	ctx := context.Background()
+	if _, err := store.SetLimitOverrides(ctx, testutil.OrgID, entitlements.Limits{Seats: testutil.Int64(3)}, "staff:test-admin", "lower seats"); err != nil {
+		t.Fatalf("set limit overrides: %v", err)
+	}
+
+	status, err := store.PlanStatus(ctx, testutil.OrgID, planlimits.Usages{
+		planlimits.MeterSeats:            fixedUsage(0),
+		planlimits.MeterActiveItems:      fixedUsage(0),
+		planlimits.MeterReceiptsPerMonth: fixedUsage(0),
+		planlimits.MeterStorageBytes:     fixedUsage(0),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []entitlements.MeterStatus{
+		{Meter: planlimits.MeterSeats, Limit: testutil.Int64(3), Used: 0},
+		{Meter: planlimits.MeterActiveItems, Limit: testutil.Int64(20), Used: 0},
+		{Meter: planlimits.MeterReceiptsPerMonth, Limit: nil, Used: 0},
+		{Meter: planlimits.MeterStorageBytes, Limit: nil, Used: 0},
+	}
+	if len(status.Meters) != len(want) {
+		t.Fatalf("meters = %+v, want %d meters", status.Meters, len(want))
+	}
+	for index, meter := range want {
+		got := status.Meters[index]
+		if got.Meter != meter.Meter || got.Used != meter.Used || (got.Limit == nil) != (meter.Limit == nil) || (got.Limit != nil && *got.Limit != *meter.Limit) {
+			t.Fatalf("meter %d = %+v, want %+v", index, got, meter)
+		}
+	}
+}

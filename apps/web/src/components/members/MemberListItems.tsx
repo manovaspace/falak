@@ -7,12 +7,13 @@ import {
   hasDisplayName,
   UNNAMED_USER,
 } from "../../lib/display-name";
-import { useI18n } from "../../lib/i18n";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import {
   type MemberTier,
   memberStatusLabelKey,
   memberTierLabelKey,
   shortSubjectId,
+  systemRoleLabelKey,
 } from "../../lib/members";
 import { ToneBadge } from "../ui";
 
@@ -68,6 +69,15 @@ export function MemberStatusBadge({ status }: { status: string }) {
   );
 }
 
+/** A role chip's text: the translated label for a system role, its own name otherwise. */
+function roleChipLabel(
+  role: Member["roles"][number],
+  t: (key: MessageKey) => string,
+): string {
+  const labelKey = systemRoleLabelKey(role.key);
+  return labelKey ? t(labelKey) : role.name;
+}
+
 /** Falak role chips for one member; a member with no role says so. */
 export function MemberRoles({ member }: { member: Member }) {
   const { t } = useI18n();
@@ -82,7 +92,7 @@ export function MemberRoles({ member }: { member: Member }) {
     <span className="flex flex-wrap items-center gap-1.5">
       {member.roles.map((role) => (
         <ToneBadge key={`${role.key}:${role.scope?.id ?? "org"}`}>
-          {role.name}
+          {roleChipLabel(role, t)}
         </ToneBadge>
       ))}
     </span>

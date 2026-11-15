@@ -162,7 +162,7 @@ func (s *PostgresStore) SetSubscription(ctx context.Context, orgID uuid.UUID, pl
 			if planAllows(planModules, module) {
 				continue
 			}
-			if err := setEnabledTx(orgCtx, tx, orgID, module, false, actor); err != nil {
+			if err := setEnabledTx(orgCtx, tx, orgID, module, false, actor, ""); err != nil {
 				return err
 			}
 		}

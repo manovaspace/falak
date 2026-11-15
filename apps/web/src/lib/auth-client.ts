@@ -23,7 +23,12 @@ import {
 import { parseSessionPlan, type SessionPlan } from "./plan";
 import { resetHostTenant, resolveHostTenant } from "./tenant/host-tenant";
 
-export type SessionRole = "developer" | "admin" | "supervisor" | "staff";
+export type SessionRole =
+  | "developer"
+  | "owner"
+  | "admin"
+  | "supervisor"
+  | "staff";
 
 export type Session = {
   subject: string;
@@ -83,6 +88,7 @@ export class AuthError extends Error {
 const API_BASE = "/api/v1";
 const ROLES: readonly SessionRole[] = [
   "developer",
+  "owner",
   "admin",
   "supervisor",
   "staff",

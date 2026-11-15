@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
 // Store aggregates the store operations the staff handler needs.
@@ -28,10 +29,10 @@ type Store interface {
 	EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error)
 	GetLimitOverrides(ctx context.Context, orgID uuid.UUID) (entitlements.LimitOverrides, bool, error)
 	SetLimitOverrides(ctx context.Context, orgID uuid.UUID, limits entitlements.Limits, actor, reason string) (entitlements.LimitOverrides, error)
-	Usage(ctx context.Context, orgID uuid.UUID) (entitlements.Usage, error)
+	PlanStatus(ctx context.Context, orgID uuid.UUID, usages planlimits.Usages) (entitlements.PlanStatus, error)
 	ModuleStatuses(ctx context.Context, orgID uuid.UUID) ([]entitlements.ModuleStatus, error)
-	Enable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
-	Disable(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor string) error
+	EnableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error
+	DisableByStaff(ctx context.Context, orgID uuid.UUID, module entitlements.Module, actor, reason string) error
 	ListModuleRequests(ctx context.Context) ([]entitlements.ModuleRequest, error)
 	ResolveModuleRequest(ctx context.Context, orgID uuid.UUID, requestID uuid.UUID, approved bool, actor, note string) (entitlements.ModuleRequest, error)
 }
@@ -40,6 +41,9 @@ type Store interface {
 type Handler struct {
 	Store Store
 	Audit AuditReader
+	// Usages holds the live counter of each plan meter. It is the same value
+	// the launcher handler gets, so the console shows what is enforced.
+	Usages planlimits.Usages
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
@@ -158,7 +162,11 @@ func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (Tenant
 		d := FromDomainLimits(overrides.Limits)
 		overridesDTO = &d
 	}
-	usage, _ := h.Store.Usage(ctx, orgID)
+	planStatus, err := h.Store.PlanStatus(ctx, orgID, h.Usages)
+	if err != nil {
+		return TenantDetailDTO{}, err
+	}
+	usage := usageFromMeters(planStatus.Meters)
 	statuses, _ := h.Store.ModuleStatuses(ctx, orgID)
 	var moduleDTOs []ModuleStatusDTO
 	var openRequests []OpenRequestDTO
@@ -202,6 +210,25 @@ func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (Tenant
 		Modules:         moduleDTOs,
 		OpenRequests:    openRequests,
 	}, nil
+}
+
+// usageFromMeters maps the live meter counters to the usage DTO. UpdatedAt has
+// no live source, so it stays zero.
+func usageFromMeters(meters []entitlements.MeterStatus) entitlements.Usage {
+	var usage entitlements.Usage
+	for _, m := range meters {
+		switch m.Meter {
+		case planlimits.MeterSeats:
+			usage.Seats = m.Used
+		case planlimits.MeterActiveItems:
+			usage.ActiveItems = m.Used
+		case planlimits.MeterReceiptsPerMonth:
+			usage.ReceiptsPerMonth = m.Used
+		case planlimits.MeterStorageBytes:
+			usage.StorageBytes = m.Used
+		}
+	}
+	return usage
 }
 
 func (h Handler) updateSubscription(c fiber.Ctx) error {
@@ -281,7 +308,7 @@ func (h Handler) toggleModule(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
 	}
-	_, err = entitlements.ValidateReason(req.Reason)
+	reason, err := entitlements.ValidateReason(req.Reason)
 	if err != nil {
 		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
 	}
@@ -307,11 +334,11 @@ func (h Handler) toggleModule(c fiber.Ctx) error {
 		if !inPlan {
 			return respondError(c, fiber.StatusConflict, "module_not_in_plan", "module is not allowed by the tenant's current plan; update plan first")
 		}
-		if err := h.Store.Enable(c.Context(), orgID, module, actor); err != nil {
+		if err := h.Store.EnableByStaff(c.Context(), orgID, module, actor, reason); err != nil {
 			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to enable module")
 		}
 	} else {
-		if err := h.Store.Disable(c.Context(), orgID, module, actor); err != nil {
+		if err := h.Store.DisableByStaff(c.Context(), orgID, module, actor, reason); err != nil {
 			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to disable module")
 		}
 	}
