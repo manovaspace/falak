@@ -198,7 +198,7 @@ func (s *PostgresStore) SessionPlan(ctx context.Context, orgID uuid.UUID) (*Plan
 	if err != nil {
 		return nil, err
 	}
-	return &PlanSummary{Key: plan.Key, NameFa: plan.NameFa, NameEn: plan.NameEn}, nil
+	return &PlanSummary{Key: plan.Key, NameFa: plan.NameFa, NameEn: plan.NameEn, State: EffectiveState(subscription.Status, subscription.EndsAt, time.Now())}, nil
 }
 
 // ListSubscriptions returns every organization's subscription, ordered by

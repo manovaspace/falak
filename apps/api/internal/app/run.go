@@ -264,6 +264,7 @@ func Run(mode Mode) error {
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db),
 		Entitlements:          entitlementsStore,
+		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),
 		ObjectStore:           objectStore,
 		ReceiptMax:            cfg.ReceiptMaxBytes,

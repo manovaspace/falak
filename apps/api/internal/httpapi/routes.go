@@ -50,6 +50,9 @@ type RouteDependencies struct {
 	// and receipts permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
 	Entitlements entitlements.Entitlements
+	// Subscriptions answers the effective subscription state for the write gate
+	// on the module route groups. nil is permissive, like Entitlements.
+	Subscriptions entitlements.SubscriptionStates
 	// PlanUsages counts each plan meter for the plan route (GET /api/v1/plan).
 	// It is set by the all-in-one process; the route answers without it only
 	// in the route-table check.
@@ -186,6 +189,7 @@ func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
 	app.Use(inventoryRoutePrefixes,
 		dependencies.Authenticator.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleInventory),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
 	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
 }
@@ -197,6 +201,7 @@ func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
 	app.Use(receiptsRoutePrefixes,
 		dependencies.Authenticator.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
 	v1 := app.Group("/api/v1")
 	receipts.Handler{
@@ -239,6 +244,7 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	app.Use(peopleRoutePrefixes,
 		dependencies.Authenticator.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModulePeople),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
 	v1 := app.Group("/api/v1")
 	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
@@ -354,6 +360,6 @@ func planLister(ent entitlements.Entitlements) identity.PlanLister {
 		if err != nil || plan == nil {
 			return nil, err
 		}
-		return &identity.SessionPlan{Key: plan.Key, NameFA: plan.NameFa, NameEN: plan.NameEn}, nil
+		return &identity.SessionPlan{Key: plan.Key, NameFA: plan.NameFa, NameEN: plan.NameEn, State: string(plan.State)}, nil
 	}
 }

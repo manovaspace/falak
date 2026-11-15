@@ -160,6 +160,10 @@ export type SessionPlan = {
     key: string;
     name_fa: string;
     name_en: string;
+    /**
+     * Effective subscription state; suspended and expired organizations are read-only (writes answer 403 subscription_suspended or subscription_expired)
+     */
+    state: 'active' | 'trial' | 'suspended' | 'expired';
 };
 
 export type PublicTenant = {

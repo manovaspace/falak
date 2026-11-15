@@ -3307,12 +3307,23 @@
           },
           "name_fa": {
             "type": "string"
+          },
+          "state": {
+            "description": "Effective subscription state; suspended and expired organizations are read-only (writes answer 403 subscription_suspended or subscription_expired)",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              "expired"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "key",
           "name_fa",
-          "name_en"
+          "name_en",
+          "state"
         ],
         "type": "object"
       },
@@ -5082,7 +5093,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -5845,7 +5856,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError)"
+            "description": "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -5899,7 +5910,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError)"
+            "description": "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -5946,7 +5957,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError)"
+            "description": "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -6080,7 +6091,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -6880,7 +6891,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7090,7 +7101,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7461,7 +7472,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7515,7 +7526,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7562,7 +7573,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7887,7 +7898,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)"
+            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "413": {
             "$ref": "#/components/responses/ApiError",

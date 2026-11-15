@@ -36,6 +36,8 @@ type SessionPlan struct {
 	Key    string `json:"key"`
 	NameFA string `json:"name_fa"`
 	NameEN string `json:"name_en"`
+	// State is the effective subscription state: active, trial, suspended or expired.
+	State string `json:"state"`
 }
 
 // PlanLister returns the organization's plan, or nil when it has no

@@ -254,7 +254,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Created category, content: { application/json: { schema: { $ref: "#/components/schemas/Category" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid category }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate slug or invalid hierarchy }
   /api/v1/categories/{id}:
     parameters:
@@ -317,7 +317,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Created location, content: { application/json: { schema: { $ref: "#/components/schemas/Location" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid location }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate code or invalid hierarchy }
   /api/v1/locations/{id}:
     parameters:
@@ -410,7 +410,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Created item, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid item }
-        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate SKU or inactive category }
   /api/v1/items/{id}:
     parameters:
@@ -427,7 +427,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "200": { description: Updated item, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid item }
-        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "404": { $ref: "#/components/responses/ApiError", description: Item not found }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate SKU or inactive category }
   /api/v1/items/{id}/active:
@@ -444,7 +444,7 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Active state changed }
-        "403": { $ref: "#/components/responses/ApiError", description: "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
   /api/v1/item-location-settings:
     get:
       operationId: listItemLocationSettings
@@ -622,7 +622,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Recorded movement batch, content: { application/json: { schema: { $ref: "#/components/schemas/MovementBatch" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid workflow or quantity }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "404": { $ref: "#/components/responses/ApiError", description: Item or location not found }
         "409": { $ref: "#/components/responses/ApiError", description: Insufficient stock or idempotency conflict }
   /api/v1/reasons:
@@ -654,7 +654,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "201": { description: Created reason, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid reason }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate slug }
   /api/v1/reasons/{id}:
     parameters:
@@ -671,7 +671,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "200": { description: Updated reason, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid reason }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "404": { $ref: "#/components/responses/ApiError", description: Reason not found }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate slug }
   /api/v1/reasons/{id}/active:
@@ -688,7 +688,7 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Active state changed }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing permission }
+        "403": { $ref: "#/components/responses/ApiError", description: "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "404": { $ref: "#/components/responses/ApiError", description: Reason not found }
   /api/v1/receipt-categories:
     get:
@@ -930,7 +930,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid metadata }
-        "403": { $ref: "#/components/responses/ApiError", description: "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
   /api/v1/receipts/export.csv:
@@ -1106,7 +1106,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PeopleDocument" }
         "400": { $ref: "#/components/responses/ApiError", description: Not a valid People document }
-        "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or the people module is not enabled (module_not_enabled) }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or the people module is not enabled (module_not_enabled). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: The document changed since the version the caller read (version_conflict, current_version) }
   /api/v1/branding:
     get:
@@ -2427,11 +2427,15 @@ components:
         icon_url: { type: [string, "null"], description: Authenticated URL for the stored icon, or null for the platform default }
     SessionPlan:
       type: object
-      required: [key, name_fa, name_en]
+      required: [key, name_fa, name_en, state]
       properties:
         key: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
+        state:
+          type: string
+          enum: [active, trial, suspended, expired]
+          description: Effective subscription state; suspended and expired organizations are read-only (writes answer 403 subscription_suspended or subscription_expired)
     PublicTenant:
       type: object
       required: [org_id, slug, name, retired, branding]
