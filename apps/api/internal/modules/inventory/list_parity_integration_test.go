@@ -149,15 +149,29 @@ func TestItemListStatusSortAndLocationSearch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("stock_desc: %v", err)
 		}
-		// P20-HIGH has 15, P20-MID and P20-LOW tie at 3 and fall back to id
-		// descending, and P20-OUT has 0.
-		assertIDs("stock_desc", desc, highItemID, midItemID, lowItemID, outItemID)
+		// P20-HIGH has 15, P20-MID and P20-LOW tie at 3 and break the tie by
+		// name, as name_asc orders them, and P20-OUT has 0.
+		nameAsc, err := store.GetItems(ctx, page, ItemFilters{CategoryID: category, IsActive: active, Sort: "name_asc"})
+		if err != nil {
+			t.Fatalf("name_asc for tie order: %v", err)
+		}
+		tieFirst, tieSecond := lowItemID, midItemID
+		for _, item := range nameAsc.Items {
+			if item.ID == uuid.MustParse(midItemID) {
+				tieFirst, tieSecond = midItemID, lowItemID
+				break
+			}
+			if item.ID == uuid.MustParse(lowItemID) {
+				break
+			}
+		}
+		assertIDs("stock_desc", desc, highItemID, tieFirst, tieSecond, outItemID)
 
 		asc, err := store.GetItems(ctx, page, ItemFilters{CategoryID: category, IsActive: active, Sort: "stock_asc"})
 		if err != nil {
 			t.Fatalf("stock_asc: %v", err)
 		}
-		assertIDs("stock_asc", asc, outItemID, lowItemID, midItemID, highItemID)
+		assertIDs("stock_asc", asc, outItemID, tieFirst, tieSecond, highItemID)
 	})
 
 	t.Run("name sort ties to id", func(t *testing.T) {

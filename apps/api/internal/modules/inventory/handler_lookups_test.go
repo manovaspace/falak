@@ -52,16 +52,27 @@ func (s *lookupStore) GetCategoryByID(context.Context, uuid.UUID) (*models.Categ
 	return s.category, s.err
 }
 
+// GetItems serves the by-id item through the list query: the configured item
+// is the one row, and a nil item is an empty page.
 func (s *lookupStore) GetItems(_ context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
 	s.calls++
 	s.gotItems = filter
-	return ItemPage{Result: pagination.Result[models.Item]{Items: []models.Item{}, Page: page.Page, PageSize: page.PageSize}}, s.err
+	items := []models.Item{}
+	if s.item != nil {
+		items = append(items, *s.item)
+	}
+	return ItemPage{Result: pagination.Result[models.Item]{Items: items, Page: page.Page, PageSize: page.PageSize}}, s.err
 }
 
+// GetLocations serves the by-id location through the list query, like GetItems.
 func (s *lookupStore) GetLocations(_ context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
 	s.calls++
 	s.gotLocations = filter
-	return pagination.Result[models.Location]{Items: []models.Location{}, Page: page.Page, PageSize: page.PageSize}, s.err
+	items := []models.Location{}
+	if s.location != nil {
+		items = append(items, *s.location)
+	}
+	return pagination.Result[models.Location]{Items: items, Page: page.Page, PageSize: page.PageSize}, s.err
 }
 
 func (s *lookupStore) GetCategories(_ context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
@@ -122,18 +133,22 @@ func TestGetItemByIDRendersTheRow(t *testing.T) {
 }
 
 func TestGetByIDUnknownOrForeignIsNotFoundWithItsOwnCode(t *testing.T) {
+	// Item and location lookups are list queries, so an unknown id is an empty
+	// page that the handler turns into its own code. Category still reads by id
+	// and reports the store's not-found error.
 	cases := []struct {
 		name   string
 		target string
 		code   apierr.Code
+		err    error
 	}{
-		{"item", "/api/v1/items/", apierr.ItemNotFound},
-		{"location", "/api/v1/locations/", apierr.LocationNotFound},
-		{"category", "/api/v1/categories/", apierr.CategoryNotFound},
+		{"item", "/api/v1/items/", apierr.ItemNotFound, nil},
+		{"location", "/api/v1/locations/", apierr.LocationNotFound, nil},
+		{"category", "/api/v1/categories/", apierr.CategoryNotFound, ErrNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			store := &lookupStore{err: ErrNotFound}
+			store := &lookupStore{err: tc.err}
 			status, envelope, _ := lookupGet(t, lookupApp(store), tc.target+uuid.NewString())
 			if status != http.StatusNotFound {
 				t.Fatalf("status = %d, want 404", status)

@@ -881,6 +881,10 @@ export type Location = LocationInput & {
     path: string;
     is_active: boolean;
     depth: number;
+    /**
+     * Items with non-zero stock at this location. Omitted without inventory.balance.read, and at locations outside the caller's readable scope.
+     */
+    item_count?: number;
     created_at: string;
     updated_at: string;
 };
@@ -940,6 +944,14 @@ export type Item = ItemInput & {
     category_slug: string;
     target_stock: number;
     is_active: boolean;
+    /**
+     * List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.
+     */
+    current_stock?: number;
+    /**
+     * List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.
+     */
+    stock_status?: 'NEGATIVE_STOCK' | 'OUT_OF_STOCK' | 'LOW_STOCK' | 'NORMAL';
     created_at: string;
     updated_at: string;
 };
@@ -1309,7 +1321,7 @@ export type Search = string;
 export type IncludeInactive = boolean;
 
 /**
- * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.
+ * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations within the caller's stock scope. Stock orders break ties by normalised name, then item id; every order ends with the item id so paging is deterministic. The stock orders need inventory.balance.read at that scope, otherwise 403 permission_required.
  */
 export type ItemSort = 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
 
@@ -1317,6 +1329,11 @@ export type ItemSort = 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
  * Item-level stock filter: out when the total across active locations is at or below zero, low when it is positive and at or below the item's own min_threshold. Per-location item_location_settings overrides apply only to the balances endpoint. "all" and an absent value return every item.
  */
 export type ItemStatus = 'all' | 'low' | 'out';
+
+/**
+ * Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
+ */
+export type InStock = boolean;
 
 /**
  * Location order: name_asc or name_desc by normalised name, items_desc or items_asc by the number of distinct items with non-zero stock there. Every order falls back to the location id.
@@ -2043,7 +2060,7 @@ export type ListLocationsError = ListLocationsErrors[keyof ListLocationsErrors];
 
 export type ListLocationsResponses = {
     /**
-     * Location tree rows
+     * Location tree rows. item_count is present only when the caller may read balances, and then only for locations inside its readable scope.
      */
     200: LocationPage;
 };
@@ -2271,7 +2288,7 @@ export type ListItemsData = {
          */
         is_active?: boolean;
         /**
-         * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.
+         * Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations within the caller's stock scope. Stock orders break ties by normalised name, then item id; every order ends with the item id so paging is deterministic. The stock orders need inventory.balance.read at that scope, otherwise 403 permission_required.
          */
         sort?: 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
         /**
@@ -2286,11 +2303,23 @@ export type ListItemsData = {
          * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
          */
         ids?: string;
+        /**
+         * Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
+         */
+        in_stock?: boolean;
     };
     url: '/api/v1/items';
 };
 
 export type ListItemsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -2301,7 +2330,7 @@ export type ListItemsError = ListItemsErrors[keyof ListItemsErrors];
 
 export type ListItemsResponses = {
     /**
-     * Inventory items
+     * Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id filter they cover the caller's readable locations.
      */
     200: ItemPage;
 };

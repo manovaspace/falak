@@ -166,10 +166,12 @@ func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Param
 // locationStockedItems counts the distinct items whose balance in the location
 // is non-zero, read from the balance table, so an item that nets to zero no
 // longer counts as stock.
+// $5 limits the counts to the caller's allowed locations; NULL counts every
+// location.
 const locationStockedItems = ` LEFT JOIN (
 	SELECT sb.location_id, COUNT(*) AS item_count
 	FROM inventory.stock_balances sb
-	WHERE sb.org_id=$1 AND sb.quantity <> 0
+	WHERE sb.org_id=$1 AND sb.quantity <> 0 AND ($5::uuid[] IS NULL OR sb.location_id = ANY($5::uuid[]))
 	GROUP BY sb.location_id
 ) li ON li.location_id=l.id`
 
@@ -184,7 +186,8 @@ const locationListSource = ` FROM inventory.locations l` + locationStockedItems 
 const locationListSelection = `
 	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
 	       l.is_active, l.is_facility, l.zone_slug, l.class_slug,
-	       l.storage_capability, nlevel(l.path)-1, l.created_at, l.updated_at`
+	       l.storage_capability, nlevel(l.path)-1, l.created_at, l.updated_at,
+	       COALESCE(li.item_count, 0)`
 
 // locationOrder maps the accepted sort values; anything else keeps the tree
 // order. Every branch ends with l.id so a page never repeats or skips a row.
@@ -203,8 +206,25 @@ func locationOrder(filter LocationFilters) string {
 	}
 }
 
+// stockVisibleAt reports whether the caller's stock scope covers a location.
+func stockVisibleAt(scope StockScope, locationID uuid.UUID) bool {
+	if !scope.Visible {
+		return false
+	}
+	if !scope.RestrictLocations {
+		return true
+	}
+	for _, allowed := range scope.AllowedLocations {
+		if allowed == locationID {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs))
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter),
+		filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs), locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations))
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
@@ -212,8 +232,12 @@ func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params
 	list := make([]models.Location, 0)
 	for rows.Next() {
 		var item models.Location
-		if err := rows.Scan(&item.ID, &item.ParentID, &item.Code, &item.NameFA, &item.NameEN, &item.Type, &item.Path, &item.IsActive, &item.IsFacility, &item.ZoneSlug, &item.ClassSlug, &item.StorageCapability, &item.Depth, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		var itemCount int
+		if err := rows.Scan(&item.ID, &item.ParentID, &item.Code, &item.NameFA, &item.NameEN, &item.Type, &item.Path, &item.IsActive, &item.IsFacility, &item.ZoneSlug, &item.ClassSlug, &item.StorageCapability, &item.Depth, &item.CreatedAt, &item.UpdatedAt, &itemCount); err != nil {
 			return pagination.Result[models.Location]{}, err
+		}
+		if stockVisibleAt(filter.Stock, item.ID) {
+			item.ItemCount = &itemCount
 		}
 		list = append(list, item)
 	}
@@ -247,7 +271,9 @@ const itemStatusPredicate = ` AND ($7::text = '' OR $7 = 'all'
 
 // itemListSource is shared by the page and its status counts so the chip
 // numbers count exactly the rows the list can show.
-const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id` + itemStockJoin + `
+const itemListFrom = ` FROM inventory.items i JOIN inventory.categories c ON c.id=i.category_id` + itemStockJoin
+
+const itemListWhere = `
 	WHERE i.org_id=$1 AND c.org_id=$1 AND ($2::text = '' OR
 	  search_norm(i.sku) LIKE '%' || search_norm($2) || '%' OR
 	  search_norm(i.name_fa) LIKE '%' || search_norm($2) || '%' OR
@@ -260,6 +286,39 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
 	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=$5))
 	AND ($6::uuid[] IS NULL OR i.id = ANY($6::uuid[]))`
+
+// itemListSource is shared by the status counts, which stay on the unscoped
+// total so the chips do not move with the caller's stock scope.
+const itemListSource = itemListFrom + itemListWhere
+
+// itemScopedStockJoin totals an item over the stock the caller may read: active
+// locations only, as itemStockJoin does, narrowed to the location_id filter ($5)
+// and to the allowed locations ($8, NULL when unrestricted). The item_location_settings
+// row at the requested location supplies that location's minimum; it is absent
+// without a location filter.
+const itemScopedStockJoin = ` LEFT JOIN LATERAL (
+	SELECT SUM(sb.quantity)::float8 AS total_stock
+	FROM inventory.stock_balances sb JOIN inventory.locations sl ON sl.id=sb.location_id AND sl.is_active AND sl.org_id=$1
+	WHERE sb.org_id=$1 AND sb.item_id=i.id
+	  AND ($5::uuid IS NULL OR sb.location_id=$5)
+	  AND ($8::uuid[] IS NULL OR sb.location_id = ANY($8::uuid[]))
+) st ON TRUE
+LEFT JOIN inventory.item_location_settings ils ON ils.org_id=$1 AND ils.item_id=i.id AND ils.location_id=$5`
+
+// itemScopedStockSelection adds current_stock and stock_status. The status uses
+// the same rule as the balances endpoint: NEGATIVE_STOCK below zero, OUT_OF_STOCK
+// at zero, LOW_STOCK at or below the minimum, NORMAL otherwise.
+const itemScopedStockSelection = `,
+	COALESCE(st.total_stock, 0),
+	CASE
+	  WHEN COALESCE(st.total_stock, 0) < 0 THEN 'NEGATIVE_STOCK'
+	  WHEN COALESCE(st.total_stock, 0) = 0 THEN 'OUT_OF_STOCK'
+	  WHEN COALESCE(st.total_stock, 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
+	  ELSE 'NORMAL'
+	END`
+
+// itemInStockPredicate binds the in_stock flag as $9.
+const itemInStockPredicate = ` AND ($9::boolean = false OR COALESCE(st.total_stock, 0) > 0)`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
@@ -276,9 +335,9 @@ func itemOrder(filter ItemFilters) string {
 	case "name_desc":
 		return ` ORDER BY search_norm(i.name_fa) DESC, i.id DESC`
 	case "stock_desc":
-		return ` ORDER BY ` + itemTotalStock + ` DESC, i.id DESC`
+		return ` ORDER BY COALESCE(st.total_stock, 0) DESC, search_norm(i.name_fa), i.id`
 	case "stock_asc":
-		return ` ORDER BY ` + itemTotalStock + ` ASC, i.id ASC`
+		return ` ORDER BY COALESCE(st.total_stock, 0) ASC, search_norm(i.name_fa), i.id`
 	}
 	if filter.Q != "" {
 		return ` ORDER BY ` + itemSearchRank + `, i.sku, i.id`
@@ -298,7 +357,10 @@ func (s *PostgresStore) itemStatusCounts(ctx context.Context, filter ItemFilters
 }
 
 func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, idListArg(filter.IDs), filter.Status)
+	source := itemListFrom + itemScopedStockJoin + itemListWhere + itemStatusPredicate + itemInStockPredicate
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection+itemScopedStockSelection, source, itemOrder(filter),
+		escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, idListArg(filter.IDs), filter.Status,
+		locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations), filter.InStock)
 	if err != nil {
 		return ItemPage{}, err
 	}
@@ -307,11 +369,17 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 	for rows.Next() {
 		var item models.Item
 		var extras json.RawMessage
-		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt, &extras); err != nil {
+		var currentStock float64
+		var stockStatus string
+		if err := rows.Scan(&item.ID, &item.CategoryID, &item.CategorySlug, &item.SKU, &item.NameFA, &item.NameEN, &item.Unit, &item.MinThreshold, &item.WarnThreshold, &item.TargetStock, &item.StorageRequirement, &item.ImageSlug, &item.Glyph, &item.Color, &item.IsActive, &item.CreatedAt, &item.UpdatedAt, &extras, &currentStock, &stockStatus); err != nil {
 			return ItemPage{}, err
 		}
 		if item.Extras, err = decodeExtras(extras); err != nil {
 			return ItemPage{}, err
+		}
+		if filter.Stock.Visible {
+			item.CurrentStock = &currentStock
+			item.StockStatus = &stockStatus
 		}
 		list = append(list, item)
 	}
