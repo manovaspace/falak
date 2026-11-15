@@ -320,7 +320,7 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 		t.Fatal(err)
 	}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
-	app := fiber.New()
+	app := newTestApp()
 	api := app.Group("/api/v1")
 	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
 	return paymentTestServer{

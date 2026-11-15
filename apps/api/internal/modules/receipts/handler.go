@@ -18,6 +18,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -121,12 +123,12 @@ func (h Handler) categories(c fiber.Ctx) error {
 	includeInactive := c.Query("include_inactive") == "true"
 	if includeInactive {
 		if !identity.HasPermission(c, identity.PermReceiptsCategoriesManage) {
-			return fiber.NewError(403, "insufficient permissions")
+			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 		}
 	}
 	list, err := h.Store.Categories(c.Context(), includeInactive)
 	if err != nil {
-		return fiber.NewError(500, "unable to list receipt categories")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list receipt categories")
 	}
 	return c.JSON(list)
 }
@@ -139,19 +141,19 @@ type createCategoryRequest struct {
 func (h Handler) createCategory(c fiber.Ctx) error {
 	var req createCategoryRequest
 	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(400, "invalid request body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
 	}
 	req.NameFA = strings.TrimSpace(req.NameFA)
 	req.NameEN = strings.TrimSpace(req.NameEN)
 	if req.NameFA == "" || req.NameEN == "" {
-		return fiber.NewError(400, "name_fa and name_en are required")
+		return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa and name_en are required")
 	}
 	if len([]rune(req.NameFA)) > 100 || len([]rune(req.NameEN)) > 100 {
-		return fiber.NewError(400, "names must not exceed 100 characters")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
 	}
 	slug := slugify(req.NameEN)
 	if slug == "" {
-		return fiber.NewError(400, "name_en must contain at least one alphanumeric character")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "name_en must contain at least one alphanumeric character")
 	}
 	id := uuid.New().String()
 	cat, err := h.Store.InsertReceiptCategory(c.Context(), ReceiptCategoryInsert{
@@ -159,9 +161,9 @@ func (h Handler) createCategory(c fiber.Ctx) error {
 	})
 	if err != nil {
 		if errors.Is(err, ErrReceiptCategoryConflict) {
-			return fiber.NewError(409, "a category with this name already exists")
+			return apierr.New(fiber.StatusConflict, apierr.ReceiptCategoryExists, "a category with this name already exists")
 		}
-		return fiber.NewError(500, "unable to create receipt category")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create receipt category")
 	}
 	return c.Status(201).JSON(cat)
 }
@@ -175,30 +177,30 @@ type updateCategoryRequest struct {
 func (h Handler) updateCategory(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return fiber.NewError(400, "invalid category id")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid category id")
 	}
 	var req updateCategoryRequest
 	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(400, "invalid request body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
 	}
 	update := ReceiptCategoryUpdate{ID: id}
 	if req.NameFA != nil {
 		v := strings.TrimSpace(*req.NameFA)
 		if v == "" {
-			return fiber.NewError(400, "name_fa must not be empty")
+			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa must not be empty")
 		}
 		if len([]rune(v)) > 100 {
-			return fiber.NewError(400, "names must not exceed 100 characters")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
 		}
 		update.NameFA = &v
 	}
 	if req.NameEN != nil {
 		v := strings.TrimSpace(*req.NameEN)
 		if v == "" {
-			return fiber.NewError(400, "name_en must not be empty")
+			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_en must not be empty")
 		}
 		if len([]rune(v)) > 100 {
-			return fiber.NewError(400, "names must not exceed 100 characters")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
 		}
 		update.NameEN = &v
 	}
@@ -209,12 +211,12 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 	cat, err := h.Store.UpdateReceiptCategory(c.Context(), update)
 	if err != nil {
 		if errors.Is(err, ErrReceiptCategoryNotFound) {
-			return fiber.NewError(404, "receipt category not found")
+			return apierr.New(fiber.StatusNotFound, apierr.ReceiptCategoryNotFound, "receipt category not found")
 		}
 		if errors.Is(err, ErrReceiptCategoryConflict) {
-			return fiber.NewError(409, "a category with this name already exists")
+			return apierr.New(fiber.StatusConflict, apierr.ReceiptCategoryExists, "a category with this name already exists")
 		}
-		return fiber.NewError(500, "unable to update receipt category")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update receipt category")
 	}
 	return c.JSON(cat)
 }
@@ -244,23 +246,23 @@ func (h Handler) readReceiptFile(c fiber.Ctx) (filename, mediaType string, conte
 		maxUpload = defaultMaxUpload
 	}
 	if fileHeader.Size <= 0 || fileHeader.Size > maxUpload {
-		return "", "", nil, fiber.NewError(413, "receipt file exceeds the configured size limit")
+		return "", "", nil, apierr.New(fiber.StatusRequestEntityTooLarge, apierr.FileTooLarge, "receipt file exceeds the configured size limit")
 	}
 	file, err := fileHeader.Open()
 	if err != nil {
-		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
+		return "", "", nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFile, "unable to read receipt file")
 	}
 	defer func() { _ = file.Close() }()
 	contents, err = io.ReadAll(io.LimitReader(file, maxUpload+1))
 	if err != nil {
-		return "", "", nil, fiber.NewError(400, "unable to read receipt file")
+		return "", "", nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFile, "unable to read receipt file")
 	}
 	if int64(len(contents)) > maxUpload {
-		return "", "", nil, fiber.NewError(413, "receipt file exceeds the configured size limit")
+		return "", "", nil, apierr.New(fiber.StatusRequestEntityTooLarge, apierr.FileTooLarge, "receipt file exceeds the configured size limit")
 	}
 	mediaType = http.DetectContentType(contents[:min(512, len(contents))])
 	if mediaType != "application/pdf" && mediaType != "image/jpeg" && mediaType != "image/png" {
-		return "", "", nil, fiber.NewError(415, "receipt must be a PDF, JPEG, or PNG")
+		return "", "", nil, apierr.New(fiber.StatusUnsupportedMediaType, apierr.UnsupportedFileType, "receipt must be a PDF, JPEG, or PNG")
 	}
 	return fileHeader.Filename, mediaType, contents, nil
 }
@@ -272,20 +274,20 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	categoryID, err := uuid.Parse(strings.TrimSpace(c.FormValue("category_id")))
 	if err != nil {
-		return fiber.NewError(400, "valid category_id is required")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptCategoryIDRequired, "valid category_id is required")
 	}
 	var active bool
 	if active, err = h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
-		return fiber.NewError(400, "receipt category is unavailable")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptCategoryUnavailable, "receipt category is unavailable")
 	}
 	categoryNameFA, categoryNameEN, err := h.Store.CategoryNames(c.Context(), categoryID)
 	if err != nil {
-		return fiber.NewError(400, "receipt category is unavailable")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptCategoryUnavailable, "receipt category is unavailable")
 	}
 	amount := strings.TrimSpace(c.FormValue("amount"))
 	minorUnits, err := toMinorUnits(amount)
 	if err != nil {
-		return fiber.NewError(400, "amount must be a positive whole Toman value")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
 	}
 	var quantity *string
 	var quantityUnit *string
@@ -293,7 +295,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	unit := strings.TrimSpace(c.FormValue("quantity_unit"))
 	if quantityText != "" || unit != "" {
 		if !validQuantity(quantityText, unit) {
-			return fiber.NewError(400, "quantity and a supported unit must be provided together")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "quantity and a supported unit must be provided together")
 		}
 		quantity = &quantityText
 		quantityUnit = &unit
@@ -302,7 +304,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if value := strings.TrimSpace(c.FormValue("purchase_at")); value != "" {
 		purchaseAt, err = time.Parse(time.RFC3339, value)
 		if err != nil {
-			return fiber.NewError(400, "purchase_at must be an ISO-8601 instant")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "purchase_at must be an ISO-8601 instant")
 		}
 		purchaseAt = purchaseAt.UTC()
 	}
@@ -317,7 +319,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" && !isZeroAmount(paidAmount) {
 		paidMinor, err := toMinorUnits(paidAmount)
 		if err != nil {
-			return fiber.NewError(400, "paid_amount must be a positive whole Toman value")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "paid_amount must be a positive whole Toman value")
 		}
 		method := strings.ToLower(strings.TrimSpace(c.FormValue("payment_method")))
 		if method == "" {
@@ -327,7 +329,7 @@ func (h Handler) create(c fiber.Ctx) error {
 		if value := strings.TrimSpace(c.FormValue("paid_at")); value != "" {
 			paidAt, err = time.Parse(time.RFC3339, value)
 			if err != nil {
-				return fiber.NewError(400, "paid_at must be an ISO-8601 instant")
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "paid_at must be an ISO-8601 instant")
 			}
 			paidAt = paidAt.UTC()
 		}
@@ -343,11 +345,11 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	extras, err := decodeExtrasForm(c.FormValue("extras"))
 	if err != nil {
-		return fiber.NewError(400, "extras must be a JSON object")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidExtras, "extras must be a JSON object")
 	}
 	lines, err := decodeLinesForm(c.FormValue("lines"))
 	if err != nil {
-		return fiber.NewError(400, "lines must be a JSON array")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidLines, "lines must be a JSON array")
 	}
 	if err := validateReceiptFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return receiptFieldError(err)
@@ -369,11 +371,23 @@ func (h Handler) create(c fiber.Ctx) error {
 		}
 		switch err {
 		case errReceiptStorageUnavailable, errReceiptUpload:
-			return fiber.NewError(503, err.Error())
-		case errReceiptTitleTooLong, errReceiptNotesTooLong, errReceiptDueOnInvalid, errReceiptPaymentInvalid, errReceiptPaymentExceedsTotal, errReceiptPaymentMethod, errReceiptPayerRequired:
-			return fiber.NewError(400, err.Error())
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, err.Error())
+		case errReceiptTitleTooLong:
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidTitle, err.Error())
+		case errReceiptNotesTooLong:
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidNotes, err.Error())
+		case errReceiptDueOnInvalid:
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, err.Error())
+		case errReceiptPaymentInvalid:
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+		case errReceiptPaymentExceedsTotal:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentExceedsReceiptTotal, err.Error())
+		case errReceiptPaymentMethod:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+		case errReceiptPayerRequired:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
 		default:
-			return fiber.NewError(500, "unable to save receipt metadata")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save receipt metadata")
 		}
 	}
 	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
@@ -384,17 +398,17 @@ func (h Handler) create(c fiber.Ctx) error {
 func (h Handler) list(c fiber.Ctx) error {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return fiber.NewError(400, err.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	where, args, rank, err := receiptFilters(c)
 	if err != nil {
-		return fiber.NewError(400, err.Error())
+		return err
 	}
 	// A search still ranks prefix, contains, and fuzzy hits ahead of the time
 	// sorts; the value sorts order by the key the caller asked for.
 	sort, err := receiptSort(c.Query("sort"))
 	if err != nil {
-		return fiber.NewError(400, err.Error())
+		return err
 	}
 	order := " ORDER BY "
 	if rank != "" && sort.ranked {
@@ -403,14 +417,14 @@ func (h Handler) list(c fiber.Ctx) error {
 	order += sort.orderBy
 	total, err := h.Store.CountReceipts(c.Context(), where, args)
 	if err != nil {
-		return fiber.NewError(500, "unable to count receipts")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to count receipts")
 	}
 	items, err := h.Store.ListReceipts(c.Context(), ReceiptListQuery{
 		Where: where, Args: args, Order: order,
 		PageSize: page.PageSize, Offset: page.Offset(),
 	})
 	if err != nil {
-		return fiber.NewError(500, "unable to list receipts")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list receipts")
 	}
 	return c.JSON(pagination.Result[Receipt]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
@@ -442,7 +456,7 @@ func receiptSort(value string) (receiptSortSpec, error) {
 	}
 	spec, ok := receiptSorts[value]
 	if !ok {
-		return receiptSortSpec{}, fmt.Errorf("sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
+		return receiptSortSpec{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
 	}
 	return spec, nil
 }
@@ -462,7 +476,7 @@ func receiptStatusCondition(status string, next int) (condition string, binds bo
 	case statusFilterOverdue:
 		return `(r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < r.amount_minor_units)`, false, nil
 	default:
-		return "", false, fmt.Errorf("status must be unpaid, partial, paid, or overdue")
+		return "", false, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
 	}
 }
 
@@ -480,7 +494,7 @@ func receiptFilters(c fiber.Ctx) (string, []any, string, error) {
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		if len(value) > 200 {
-			return "", nil, "", fmt.Errorf("q must be at most 200 characters")
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
 		}
 		// Escape LIKE metacharacters before the database normalises the term, so
 		// a literal % or _ in the search stays literal.
@@ -519,21 +533,21 @@ func receiptFilters(c fiber.Ctx) (string, []any, string, error) {
 	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
 		categoryID, err := uuid.Parse(value)
 		if err != nil {
-			return "", nil, "", fmt.Errorf("category_id must be a UUID")
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
 		}
 		add(`r.category_id=$%d`, categoryID)
 	}
 	if value := strings.TrimSpace(c.Query("from")); value != "" {
 		from, err := parseFilterTime(value, false)
 		if err != nil {
-			return "", nil, "", fmt.Errorf("from must be YYYY-MM-DD or an ISO-8601 instant")
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
 		}
 		add(`r.purchase_at >= $%d`, from)
 	}
 	if value := strings.TrimSpace(c.Query("to")); value != "" {
 		to, err := parseFilterTime(value, true)
 		if err != nil {
-			return "", nil, "", fmt.Errorf("to must be YYYY-MM-DD or an ISO-8601 instant")
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
 		}
 		add(`r.purchase_at < $%d`, to)
 	}
@@ -571,7 +585,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 		IdempotencyKey string     `json:"idempotency_key"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid payment body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid payment body")
 	}
 	var paidAt time.Time
 	if request.PaidAt != nil {
@@ -598,7 +612,7 @@ func (h Handler) voidPayment(c fiber.Ctx) error {
 		Reason string `json:"reason"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid void body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid void body")
 	}
 	payment, err := NewPaymentApplication(h.Store).Void(c.Context(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
 	if err != nil {
@@ -614,20 +628,38 @@ func paymentError(err error, fallback string) error {
 	var overpayment *OverpaymentError
 	var belowPaid *TotalBelowPaidError
 	switch {
-	case errors.As(err, &overpayment), errors.As(err, &belowPaid):
-		return fiber.NewError(409, err.Error())
-	case errors.Is(err, ErrReceiptNotFound), errors.Is(err, ErrPaymentNotFound):
-		return fiber.NewError(404, err.Error())
-	case errors.Is(err, ErrPaymentAlreadyVoided), errors.Is(err, ErrIdempotencyKeyConflict):
-		return fiber.NewError(409, err.Error())
-	case errors.Is(err, errInvalidReceiptID), errors.Is(err, errInvalidPaymentID),
-		errors.Is(err, errPaymentAmount), errors.Is(err, errPaymentMethod),
-		errors.Is(err, errPaymentReference), errors.Is(err, errPaymentNote),
-		errors.Is(err, errPaymentIdempotencyKey), errors.Is(err, errPaymentActor),
-		errors.Is(err, errVoidReason):
-		return fiber.NewError(400, err.Error())
+	case errors.As(err, &overpayment):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentExceedsRemaining, err.Error())
+	case errors.As(err, &belowPaid):
+		return apierr.New(fiber.StatusConflict, apierr.ReceiptTotalBelowPaid, err.Error())
+	case errors.Is(err, ErrReceiptNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, err.Error())
+	case errors.Is(err, ErrPaymentNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.PaymentNotFound, err.Error())
+	case errors.Is(err, ErrPaymentAlreadyVoided):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentAlreadyVoided, err.Error())
+	case errors.Is(err, ErrIdempotencyKeyConflict):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
+	case errors.Is(err, errInvalidReceiptID):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, err.Error())
+	case errors.Is(err, errInvalidPaymentID):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, err.Error())
+	case errors.Is(err, errPaymentAmount):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+	case errors.Is(err, errPaymentMethod):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+	case errors.Is(err, errPaymentReference):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidReference, err.Error())
+	case errors.Is(err, errPaymentNote):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidNote, err.Error())
+	case errors.Is(err, errPaymentIdempotencyKey):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
+	case errors.Is(err, errPaymentActor):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentActorRequired, err.Error())
+	case errors.Is(err, errVoidReason):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, err.Error())
 	default:
-		return fiber.NewError(500, fallback)
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, fallback)
 	}
 }
 
@@ -645,11 +677,11 @@ func (h Handler) find(c fiber.Ctx) (Receipt, *string, error) {
 	case err == nil:
 		return item, key, nil
 	case errors.Is(err, errInvalidReceiptID):
-		return Receipt{}, nil, fiber.NewError(400, "invalid receipt ID")
+		return Receipt{}, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receipt ID")
 	case errors.Is(err, ErrReceiptNotFound):
-		return Receipt{}, nil, fiber.NewError(404, "receipt not found")
+		return Receipt{}, nil, apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, "receipt not found")
 	default:
-		return Receipt{}, nil, fiber.NewError(500, "unable to load receipt")
+		return Receipt{}, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load receipt")
 	}
 }
 
@@ -659,14 +691,14 @@ func (h Handler) download(c fiber.Ctx) error {
 		return err
 	}
 	if key == nil {
-		return fiber.NewError(404, "receipt has no file")
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiptFileNotFound, "receipt has no file")
 	}
 	if h.Storage == nil {
-		return fiber.NewError(503, "receipt storage is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "receipt storage is unavailable")
 	}
 	file, err := h.Storage.Get(c.Context(), *key)
 	if err != nil {
-		return fiber.NewError(503, "receipt file storage is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "receipt file storage is unavailable")
 	}
 	// fasthttp owns and closes this ReadCloser after transmission.
 	c.Set(fiber.HeaderContentType, *item.MediaType)
@@ -678,7 +710,7 @@ func (h Handler) download(c fiber.Ctx) error {
 func (h Handler) update(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return fiber.NewError(400, "invalid receipt ID")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receipt ID")
 	}
 	var request struct {
 		Title        *string    `json:"title"`
@@ -698,7 +730,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		ReceiverID     json.RawMessage `json:"receiver_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid receipt body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid receipt body")
 	}
 	current, _, err := h.find(c)
 	if err != nil {
@@ -709,17 +741,17 @@ func (h Handler) update(c fiber.Ctx) error {
 		title = optionalTrim(*request.Title)
 	}
 	if title != nil && utf8.RuneCountInString(*title) > 200 {
-		return fiber.NewError(400, "title must be at most 200 characters")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidTitle, "title must be at most 200 characters")
 	}
 	categoryID := current.CategoryID
 	if request.CategoryID != nil {
 		parsedCategory, err := uuid.Parse(*request.CategoryID)
 		if err != nil {
-			return fiber.NewError(400, "invalid category_id")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidCategoryID, "invalid category_id")
 		}
 		var active bool
 		if active, err = h.Store.CategoryActive(c.Context(), parsedCategory); err != nil || !active {
-			return fiber.NewError(400, "receipt category is unavailable")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptCategoryUnavailable, "receipt category is unavailable")
 		}
 		categoryID = parsedCategory.String()
 	}
@@ -729,7 +761,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	minor, err := toMinorUnits(amount)
 	if err != nil {
-		return fiber.NewError(400, "amount must be a positive whole Toman value")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
 	}
 	quantity := current.Quantity
 	if request.Quantity != nil {
@@ -741,10 +773,10 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	if quantity != nil || unit != nil {
 		if quantity == nil || unit == nil {
-			return fiber.NewError(400, "quantity and quantity_unit must be provided together")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "quantity and quantity_unit must be provided together")
 		}
 		if !validQuantity(*quantity, *unit) {
-			return fiber.NewError(400, "invalid quantity or unit")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "invalid quantity or unit")
 		}
 	}
 	purchaseAt := current.PurchaseAt
@@ -756,7 +788,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		notes = optionalTrim(*request.Notes)
 	}
 	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
-		return fiber.NewError(400, "notes must be at most 10000 characters")
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidNotes, "notes must be at most 10000 characters")
 	}
 	// due_on is three-state: a valid date sets it, null or an empty string clears
 	// it, and an absent field keeps it. RawMessage preserves that distinction.
@@ -766,12 +798,12 @@ func (h Handler) update(c fiber.Ctx) error {
 		if raw := bytes.TrimSpace(request.DueOn); !bytes.Equal(raw, []byte("null")) {
 			var value string
 			if err := json.Unmarshal(raw, &value); err != nil {
-				return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be a calendar date (YYYY-MM-DD) or null")
 			}
 			if value = strings.TrimSpace(value); value != "" {
 				parsed, err := time.Parse("2006-01-02", value)
 				if err != nil {
-					return fiber.NewError(400, "due_on must be a calendar date (YYYY-MM-DD) or null")
+					return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be a calendar date (YYYY-MM-DD) or null")
 				}
 				dueOn = &parsed
 			}
@@ -781,14 +813,14 @@ func (h Handler) update(c fiber.Ctx) error {
 	extras := current.Extras
 	if setExtras {
 		if extras, err = decodeExtrasJSON(request.Extras); err != nil {
-			return fiber.NewError(400, "extras must be a JSON object")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidExtras, "extras must be a JSON object")
 		}
 	}
 	setLines := len(request.Lines) > 0
 	lines := current.Lines
 	if setLines {
 		if lines, err = decodeLinesJSON(request.Lines); err != nil {
-			return fiber.NewError(400, "lines must be a JSON array")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidLines, "lines must be a JSON array")
 		}
 	}
 	if setExtras || setLines {
@@ -801,14 +833,14 @@ func (h Handler) update(c fiber.Ctx) error {
 	if setPayer {
 		raw, err := optionalJSONString(request.PayerAccountID)
 		if err != nil {
-			return fiber.NewError(400, "payer_account_id must be a UUID or null")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidPayerAccountID, "payer_account_id must be a UUID or null")
 		}
 		if payerAccountID, err = h.activePayerAccount(c, raw); err != nil {
 			return err
 		}
 		// Clearing the payer is refused while the receipt has recorded payments.
 		if payerAccountID == nil && isPositiveMinor(current.PaidMinorUnits) {
-			return fiber.NewError(400, errReceiptPayerRequired.Error())
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errReceiptPayerRequired.Error())
 		}
 	}
 	setReceiver := len(request.ReceiverID) > 0
@@ -816,7 +848,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if setReceiver {
 		raw, err := optionalJSONString(request.ReceiverID)
 		if err != nil {
-			return fiber.NewError(400, "receiver_id must be a UUID or null")
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidReceiverID, "receiver_id must be a UUID or null")
 		}
 		if receiverID, err = h.activeReceiver(c, raw); err != nil {
 			return err
@@ -835,7 +867,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	switch {
 	case err == nil:
 	case errors.Is(err, ErrReceiptNotFound):
-		return fiber.NewError(404, "receipt not found")
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, "receipt not found")
 	case errors.Is(err, errPaymentAmount):
 		return paymentError(err, "unable to update receipt")
 	default:
@@ -843,7 +875,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		if errors.As(err, &belowPaid) {
 			return paymentError(err, "unable to update receipt")
 		}
-		return fiber.NewError(500, "unable to update receipt")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update receipt")
 	}
 	updated, _, err := h.find(c)
 	if err != nil {
@@ -855,11 +887,11 @@ func (h Handler) update(c fiber.Ctx) error {
 func (h Handler) exportCSV(c fiber.Ctx) error {
 	where, args, _, err := receiptFilters(c)
 	if err != nil {
-		return fiber.NewError(400, err.Error())
+		return err
 	}
 	stream, err := h.Store.ExportReceipts(c.Context(), where, args)
 	if err != nil {
-		return fiber.NewError(500, "unable to export receipts")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to export receipts")
 	}
 	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
 	c.Set("Content-Disposition", "attachment; filename=receipts.csv")
@@ -872,7 +904,7 @@ func (h Handler) exportCSV(c fiber.Ctx) error {
 func (h Handler) getFieldConfig(c fiber.Ctx) error {
 	config, err := h.Store.GetFieldConfig(c.Context())
 	if err != nil {
-		return fiber.NewError(500, "unable to load receipt field configuration")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load receipt field configuration")
 	}
 	return c.JSON(config)
 }
@@ -880,14 +912,14 @@ func (h Handler) getFieldConfig(c fiber.Ctx) error {
 func (h Handler) saveFieldConfig(c fiber.Ctx) error {
 	var config OrgFieldConfig
 	if err := c.Bind().Body(&config); err != nil {
-		return fiber.NewError(400, "invalid field configuration body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid field configuration body")
 	}
 	saved, err := h.Store.SaveFieldConfig(c.Context(), config)
 	if err != nil {
 		if errors.Is(err, errReceiptLineInvalid) {
-			return fiber.NewError(400, err.Error())
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptFieldConfigInvalid, err.Error())
 		}
-		return fiber.NewError(500, "unable to save receipt field configuration")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save receipt field configuration")
 	}
 	return c.JSON(saved)
 }
@@ -895,10 +927,27 @@ func (h Handler) saveFieldConfig(c fiber.Ctx) error {
 // receiptFieldError maps field validation onto the HTTP envelope: caller input
 // is 400, while a failed configuration read is a server error.
 func receiptFieldError(err error) error {
-	if errors.Is(err, errReceiptFieldConfig) {
-		return fiber.NewError(500, "unable to load receipt field configuration")
+	var unknown *fieldconfig.UnknownFieldError
+	var missing *fieldconfig.MissingFieldError
+	var invalidType *fieldconfig.InvalidFieldTypeError
+	switch {
+	case errors.Is(err, errReceiptFieldConfig):
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load receipt field configuration")
+	case errors.As(err, &unknown):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldUnknown, err.Error())
+	case errors.As(err, &missing):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldRequired, err.Error())
+	case errors.As(err, &invalidType):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldInvalid, err.Error())
+	case errors.Is(err, errReceiptLinesDisabled):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptLinesDisabled, err.Error())
+	case errors.Is(err, errReceiptLineInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptLineInvalid, err.Error())
+	case errors.Is(err, errReceiptLineItem):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptLineItemUnavailable, err.Error())
+	default:
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
 	}
-	return fiber.NewError(400, err.Error())
 }
 
 func decodeExtrasForm(raw string) (map[string]any, error) {
@@ -1016,11 +1065,11 @@ func (h Handler) activePayerAccount(c fiber.Ctx, raw string) (*uuid.UUID, error)
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return nil, fiber.NewError(400, "invalid payer_account_id")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidPayerAccountID, "invalid payer_account_id")
 	}
 	account, err := h.Store.BankAccount(c.Context(), id)
 	if err != nil || !account.IsActive {
-		return nil, fiber.NewError(400, "payer account is unavailable")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.BankAccountUnavailable, "payer account is unavailable")
 	}
 	return &id, nil
 }
@@ -1033,11 +1082,11 @@ func (h Handler) activeReceiver(c fiber.Ctx, raw string) (*uuid.UUID, error) {
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return nil, fiber.NewError(400, "invalid receiver_id")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidReceiverID, "invalid receiver_id")
 	}
 	receiver, err := h.Store.Receiver(c.Context(), id)
 	if err != nil || !receiver.IsActive {
-		return nil, fiber.NewError(400, "receiver is unavailable")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiverUnavailable, "receiver is unavailable")
 	}
 	return &id, nil
 }

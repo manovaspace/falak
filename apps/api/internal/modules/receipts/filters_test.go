@@ -42,7 +42,7 @@ func TestReceiptStatusFiltersAcceptEveryValue(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.status, func(t *testing.T) {
-			app := fiber.New()
+			app := newTestApp()
 			var where string
 			var args []any
 			var buildErr error

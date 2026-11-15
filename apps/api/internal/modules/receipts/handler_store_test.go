@@ -58,7 +58,7 @@ func TestCategoriesReturnsStoreCategories(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{categories: []ReceiptCategory{
 		{ID: "6f2f0f0e-0000-4000-8000-000000000001", Slug: "ingredients", NameFA: "مواد اولیه", NameEN: "Ingredients", SortOrder: 1},
 	}}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Get("/receipt-categories", handler.categories)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), fiber.TestConfig{Timeout: 0})
@@ -80,7 +80,7 @@ func TestCategoriesReturnsStoreCategories(t *testing.T) {
 
 func TestCategoriesStoreFailureIs500(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{categoriesErr: errors.New("connection reset")}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Get("/receipt-categories", handler.categories)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories", nil), fiber.TestConfig{Timeout: 0})
@@ -95,7 +95,7 @@ func TestCategoriesStoreFailureIs500(t *testing.T) {
 
 func TestCategoriesIncludeInactiveWithoutPermissionIs403(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Get("/receipt-categories", handler.categories)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipt-categories?include_inactive=true", nil), fiber.TestConfig{Timeout: 0})
@@ -113,7 +113,7 @@ func TestCategoriesIncludeInactiveWithPermission(t *testing.T) {
 		{ID: "6f2f0f0e-0000-4000-8000-000000000001", Slug: "ingredients", NameFA: "مواد اولیه", NameEN: "Ingredients", SortOrder: 1, IsActive: true},
 		{ID: "6f2f0f0e-0000-4000-8000-000000000002", Slug: "old-tools", NameFA: "ابزار قدیم", NameEN: "Old Tools", SortOrder: 2, IsActive: false},
 	}}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Get("/receipt-categories", func(c fiber.Ctx) error {
 		c.Locals("principal", identity.Principal{Roles: []authorization.Role{identity.RoleAdmin}})
 		return handler.categories(c)
@@ -147,7 +147,7 @@ func TestListStoreFailuresMapTo500(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			handler := Handler{Store: test.store}
-			app := fiber.New()
+			app := newTestApp()
 			app.Get("/receipts", handler.list)
 
 			response, err := app.Test(httptest.NewRequest(http.MethodGet, "/receipts", nil), fiber.TestConfig{Timeout: 0})
@@ -171,7 +171,7 @@ func TestListStoreFailuresMapTo500(t *testing.T) {
 
 func TestCreateRejectsInvalidCategoryBeforeTheStore(t *testing.T) {
 	handler := Handler{}
-	app := fiber.New()
+	app := newTestApp()
 	app.Post("/receipts", handler.create)
 
 	request := httptest.NewRequest(http.MethodPost, "/receipts", strings.NewReader("category_id=not-a-uuid&amount=1"))
@@ -222,7 +222,7 @@ func TestCreateCategorySuccess(t *testing.T) {
 			SortOrder: 2,
 		},
 	}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Post("/receipt-categories", handler.createCategory)
 
 	payload := `{"name_fa":"ابزار و تجهیزات","name_en":"Equipment & Tools"}`
@@ -247,7 +247,7 @@ func TestCreateCategorySuccess(t *testing.T) {
 
 func TestCreateCategoryValidation(t *testing.T) {
 	handler := Handler{}
-	app := fiber.New()
+	app := newTestApp()
 	app.Post("/receipt-categories", handler.createCategory)
 
 	for _, payload := range []string{
@@ -274,7 +274,7 @@ func TestCreateCategoryUniqueViolationIs409(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{
 		insertCategoryErr: ErrReceiptCategoryConflict,
 	}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Post("/receipt-categories", handler.createCategory)
 
 	payload := `{"name_fa":"ابزار","name_en":"Tools"}`
@@ -300,7 +300,7 @@ func TestUpdateCategorySuccess(t *testing.T) {
 			SortOrder: 1,
 		},
 	}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Patch("/receipt-categories/:id", handler.updateCategory)
 
 	payload := `{"name_fa":"ابزار جدید","name_en":"New Tools","is_active":false}`
@@ -327,7 +327,7 @@ func TestUpdateCategoryNotFoundIs404(t *testing.T) {
 	handler := Handler{Store: fakeReceiptStore{
 		updateCategoryErr: ErrReceiptCategoryNotFound,
 	}}
-	app := fiber.New()
+	app := newTestApp()
 	app.Patch("/receipt-categories/:id", handler.updateCategory)
 
 	payload := `{"name_fa":"تست"}`
@@ -345,7 +345,7 @@ func TestUpdateCategoryNotFoundIs404(t *testing.T) {
 
 func TestUpdateCategoryInvalidIDOrEmptyNameIs400(t *testing.T) {
 	handler := Handler{}
-	app := fiber.New()
+	app := newTestApp()
 	app.Patch("/receipt-categories/:id", handler.updateCategory)
 
 	// Invalid UUID

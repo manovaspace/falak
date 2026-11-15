@@ -70,7 +70,7 @@ func (s *payerReceiverStore) UpdateReceipt(_ context.Context, update ReceiptUpda
 
 func payerReceiverApp(store *payerReceiverStore) *fiber.App {
 	handler := Handler{Store: store}
-	app := fiber.New()
+	app := newTestApp()
 	app.Post("/receipts", handler.create)
 	app.Put("/receipts/:id", handler.update)
 	return app

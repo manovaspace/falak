@@ -70,7 +70,7 @@ func (s *fakeReferenceStore) UpdateReceiver(_ context.Context, _ uuid.UUID, patc
 // without the auth middleware the tests do not exercise.
 func referenceApp(store *fakeReferenceStore) *fiber.App {
 	handler := Handler{Store: store}
-	app := fiber.New()
+	app := newTestApp()
 	app.Get("/bank-accounts", handler.listBankAccounts)
 	app.Post("/bank-accounts", handler.createBankAccount)
 	app.Patch("/bank-accounts/:id", handler.updateBankAccount)

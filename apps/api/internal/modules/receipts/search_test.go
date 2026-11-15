@@ -24,7 +24,7 @@ func TestLikeEscapedKeepsWildcardsLiteral(t *testing.T) {
 }
 
 func TestReceiptFiltersBuildsNormalisedSearchAndStatus(t *testing.T) {
-	app := fiber.New()
+	app := newTestApp()
 	var where, rank string
 	var args []any
 	var buildErr error
@@ -64,7 +64,7 @@ func TestReceiptFiltersBuildsNormalisedSearchAndStatus(t *testing.T) {
 }
 
 func TestReceiptFiltersRejectsUnknownStatus(t *testing.T) {
-	app := fiber.New()
+	app := newTestApp()
 	var buildErr error
 	app.Get("/", func(c fiber.Ctx) error {
 		_, _, _, buildErr = receiptFilters(c)
