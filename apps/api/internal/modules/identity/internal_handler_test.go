@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -101,6 +102,11 @@ func internalRequestWithOrg(t *testing.T, app *fiber.App, method, path, token, o
 
 func internalErrorEnvelope(t *testing.T, response *http.Response) middleware.ErrorResponse {
 	t.Helper()
+	return internalErrorEnvelopeWithCode(t, response, apierr.FromStatus(response.StatusCode))
+}
+
+func internalErrorEnvelopeWithCode(t *testing.T, response *http.Response, code apierr.Code) middleware.ErrorResponse {
+	t.Helper()
 	if contentType := response.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "application/json") {
 		t.Fatalf("content type = %q, want application/json", contentType)
 	}
@@ -109,7 +115,7 @@ func internalErrorEnvelope(t *testing.T, response *http.Response) middleware.Err
 	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.Error != "API_ERROR" || envelope.Message == "" || envelope.StatusCode != response.StatusCode {
+	if envelope.Error != string(code) || envelope.Message == "" || envelope.StatusCode != response.StatusCode {
 		t.Fatalf("error envelope = %+v", envelope)
 	}
 	return envelope
@@ -125,7 +131,7 @@ func TestInternalIdentityRequiresBearerToken(t *testing.T) {
 			if response.StatusCode != fiber.StatusUnauthorized {
 				t.Fatalf("status = %d, want 401", response.StatusCode)
 			}
-			if envelope := internalErrorEnvelope(t, response); envelope.Message != "internal authentication required" {
+			if envelope := internalErrorEnvelopeWithCode(t, response, apierr.InternalAuthenticationRequired); envelope.Message != "internal authentication required" {
 				t.Fatalf("message = %q", envelope.Message)
 			}
 		})
@@ -146,7 +152,7 @@ func TestInternalIdentityRequiresOrgHeader(t *testing.T) {
 	if missing.StatusCode != fiber.StatusBadRequest {
 		t.Fatalf("missing X-Org-ID status = %d, want 400", missing.StatusCode)
 	}
-	if envelope := internalErrorEnvelope(t, missing); envelope.Message != OrgIDHeader+" is required" {
+	if envelope := internalErrorEnvelopeWithCode(t, missing, apierr.OrgIDRequired); envelope.Message != OrgIDHeader+" is required" {
 		t.Fatalf("message = %q", envelope.Message)
 	}
 
@@ -275,12 +281,13 @@ func TestInternalIdentityValidationAndUnknownRoute(t *testing.T) {
 		path   string
 		body   string
 		status int
+		code   apierr.Code
 	}{
-		{name: "missing subject", method: http.MethodGet, path: "/internal/identity/v1/roles", status: fiber.StatusBadRequest},
-		{name: "missing pattern", method: http.MethodGet, path: "/internal/identity/v1/subjects", status: fiber.StatusBadRequest},
-		{name: "invalid name", method: http.MethodPut, path: "/internal/identity/v1/display-name?subject=orbit-1", body: `{"display_name":"   "}`, status: fiber.StatusBadRequest},
-		{name: "invalid body", method: http.MethodPost, path: "/internal/identity/v1/display-names", body: `not-json`, status: fiber.StatusBadRequest},
-		{name: "unknown route", method: http.MethodGet, path: "/internal/identity/v1/nope", status: fiber.StatusNotFound},
+		{name: "missing subject", method: http.MethodGet, path: "/internal/identity/v1/roles", status: fiber.StatusBadRequest, code: apierr.InvalidSubject},
+		{name: "missing pattern", method: http.MethodGet, path: "/internal/identity/v1/subjects", status: fiber.StatusBadRequest, code: apierr.PatternRequired},
+		{name: "invalid name", method: http.MethodPut, path: "/internal/identity/v1/display-name?subject=orbit-1", body: `{"display_name":"   "}`, status: fiber.StatusBadRequest, code: apierr.InvalidDisplayName},
+		{name: "invalid body", method: http.MethodPost, path: "/internal/identity/v1/display-names", body: `not-json`, status: fiber.StatusBadRequest, code: apierr.SubjectsRequired},
+		{name: "unknown route", method: http.MethodGet, path: "/internal/identity/v1/nope", status: fiber.StatusNotFound, code: apierr.NotFound},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -289,7 +296,7 @@ func TestInternalIdentityValidationAndUnknownRoute(t *testing.T) {
 				_ = response.Body.Close()
 				t.Fatalf("status = %d, want %d", response.StatusCode, test.status)
 			}
-			internalErrorEnvelope(t, response)
+			internalErrorEnvelopeWithCode(t, response, test.code)
 		})
 	}
 }

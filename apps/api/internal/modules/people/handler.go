@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // Persister is the storage the handler needs. *Store implements it; a nil
@@ -50,11 +52,11 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 
 func (h Handler) get(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "people is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "people is unavailable")
 	}
 	state, ok, err := h.Store.Get(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load people records")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load people records")
 	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	if !ok {
@@ -65,28 +67,25 @@ func (h Handler) get(c fiber.Ctx) error {
 
 func (h Handler) put(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "people is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "people is unavailable")
 	}
 	var request saveRequest
 	if err := json.Unmarshal(c.Body(), &request); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "request body must be {version, state}")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "request body must be {version, state}")
 	}
 	if request.Version < 0 {
-		return fiber.NewError(fiber.StatusBadRequest, "version must be 0 or the version last read")
+		return apierr.New(fiber.StatusBadRequest, apierr.VersionConflict, "version must be 0 or the version last read")
 	}
 	if err := Validate(request.State); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, strings.TrimPrefix(err.Error(), ErrInvalidDocument.Error()+": "))
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, strings.TrimPrefix(err.Error(), ErrInvalidDocument.Error()+": "))
 	}
 	saved, err := h.Store.Put(c.Context(), request.Version, request.State, identity.Subject(c))
 	var conflict *ErrVersionConflict
 	switch {
 	case errors.As(err, &conflict):
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error":           "version_conflict",
-			"current_version": conflict.Current,
-		})
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.VersionConflict, "the record changed since it was read; reload and try again", fiber.Map{"current_version": conflict.Current})
 	case err != nil:
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to save people records")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save people records")
 	}
 	c.Set(fiber.HeaderETag, strconv.Quote(strconv.FormatInt(saved.Version, 10)))
 	return c.JSON(Response{Version: saved.Version, State: saved.Data, UpdatedBy: saved.UpdatedBy, UpdatedAt: &saved.UpdatedAt})

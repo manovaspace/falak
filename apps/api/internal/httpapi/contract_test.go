@@ -26,6 +26,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
@@ -334,14 +335,17 @@ func decodeBody[T any](t *testing.T, response *http.Response) T {
 	return value
 }
 
-func errorEnvelope(t *testing.T, response *http.Response) middleware.ErrorResponse {
+// errorEnvelope checks the envelope shape and that its machine code is code.
+// Routes that return a specific code pass that code; generic refusals pass
+// the generic code for their status, such as apierr.NotFound for 404.
+func errorEnvelope(t *testing.T, response *http.Response, code apierr.Code) middleware.ErrorResponse {
 	t.Helper()
 	if contentType := response.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "application/json") {
 		t.Fatalf("content type = %q, want application/json", contentType)
 	}
 	envelope := decodeBody[middleware.ErrorResponse](t, response)
-	if envelope.Error != "API_ERROR" || envelope.RequestID == "" || envelope.Timestamp == "" {
-		t.Fatalf("error envelope = %+v, want API_ERROR with requestId and timestamp", envelope)
+	if envelope.Error != string(code) || envelope.RequestID == "" || envelope.Timestamp == "" {
+		t.Fatalf("error envelope = %+v, want code %s with requestId and timestamp", envelope, code)
 	}
 	return envelope
 }
@@ -366,10 +370,10 @@ func requireErrorCode(t *testing.T, response *http.Response, status int, code st
 	}
 }
 
-func requireError(t *testing.T, response *http.Response, status int, message string) {
+func requireError(t *testing.T, response *http.Response, status int, code apierr.Code, message string) {
 	t.Helper()
 	requireStatus(t, response, status)
-	envelope := errorEnvelope(t, response)
+	envelope := errorEnvelope(t, response, code)
 	if envelope.StatusCode != status || envelope.Message != message {
 		t.Fatalf("error = %+v, want status %d message %q", envelope, status, message)
 	}
@@ -416,7 +420,7 @@ func TestContractUnknownRouteAndMethod(t *testing.T) {
 	h := newContractHarness(t)
 
 	notFound := h.request(t, http.MethodGet, "/api/v1/no-such-route", "", nil)
-	requireError(t, notFound, http.StatusNotFound, "Cannot GET /api/v1/no-such-route")
+	requireError(t, notFound, http.StatusNotFound, apierr.NotFound, "Cannot GET /api/v1/no-such-route")
 
 	methodNotAllowed := h.request(t, http.MethodPost, "/healthz", "", nil)
 	requireStatus(t, methodNotAllowed, http.StatusMethodNotAllowed)
@@ -426,7 +430,7 @@ func TestContractUnknownRouteAndMethod(t *testing.T) {
 	}
 
 	malformed := h.request(t, http.MethodGet, "/api/v1/items?page=abc", contractStaff, nil)
-	requireError(t, malformed, http.StatusBadRequest, "page must be a positive integer")
+	requireError(t, malformed, http.StatusBadRequest, apierr.InvalidPagination, "page must be a positive integer")
 }
 
 func TestContractCORS(t *testing.T) {
@@ -455,7 +459,7 @@ func TestContractAuthFailures(t *testing.T) {
 	h := newContractHarness(t)
 
 	missing := h.request(t, http.MethodGet, "/api/v1/items", "", nil)
-	requireError(t, missing, http.StatusUnauthorized, "authentication required")
+	requireError(t, missing, http.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 
 	invalid := httptest.NewRequest(http.MethodGet, "/api/v1/items", nil)
 	invalid.Header.Set("Authorization", "Bearer not-a-token")
@@ -463,13 +467,13 @@ func TestContractAuthFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireError(t, invalidResponse, http.StatusUnauthorized, "invalid or expired access token")
+	requireError(t, invalidResponse, http.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 
 	unassigned := h.request(t, http.MethodGet, "/api/v1/items", contractNoRole, nil)
-	requireError(t, unassigned, http.StatusForbidden, "Falak access has not been assigned")
+	requireError(t, unassigned, http.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
 
 	forbidden := h.request(t, http.MethodPost, "/api/v1/items", contractStaff, []byte(`{}`))
-	requireError(t, forbidden, http.StatusForbidden, "insufficient permission")
+	requireError(t, forbidden, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
 	allowed := h.request(t, http.MethodGet, "/api/v1/items", contractStaff, nil)
 	requireStatus(t, allowed, http.StatusOK)
@@ -492,35 +496,36 @@ func TestContractPaginationAndValidation(t *testing.T) {
 	}
 
 	tooLarge := h.request(t, http.MethodGet, "/api/v1/categories?page_size=101", contractStaff, nil)
-	requireError(t, tooLarge, http.StatusBadRequest, "page_size must be between 1 and 100")
+	requireError(t, tooLarge, http.StatusBadRequest, apierr.InvalidPagination, "page_size must be between 1 and 100")
 
 	cases := []struct {
 		path    string
+		code    apierr.Code
 		message string
 	}{
-		{"/api/v1/items?sort=stockHigh", "sort must be name_asc, name_desc, stock_desc, or stock_asc"},
-		{"/api/v1/items?status=critical", "status must be all, low, or out"},
-		{"/api/v1/locations?sort=stock_desc", "sort must be name_asc, name_desc, items_desc, or items_asc"},
-		{"/api/v1/balances?status=lost", "status must be critical, approaching, ok, or alert"},
-		{"/api/v1/movements?sort=sideways", "sort must be newest or oldest"},
-		{"/api/v1/movements?movement_type=broken", "movement_type must be a comma-separated list of intake, transfer, usage, waste, or adjust"},
-		{"/api/v1/movements?from=not-a-date", "from must be YYYY-MM-DD or an ISO-8601 instant"},
-		{"/api/v1/movements/summary?from=2026-01-01&to=2026-02-01&interval=week", "interval must be day or 3h"},
-		{"/api/v1/movements/summary?from=2026-01-01&to=2027-06-01", "range for interval day is at most 366 days"},
-		{"/api/v1/dashboard-summary?recent_limit=0", "recent_limit must be an integer from 1 to 10"},
-		{"/api/v1/reasons?type=other", "type must be waste or consume"},
-		{"/api/v1/receipts/not-a-uuid", "invalid receipt ID"},
-		{"/api/v1/admin/users/roles?role=owner", "role must be developer, admin, supervisor, or staff"},
+		{"/api/v1/items?sort=stockHigh", apierr.InvalidSort, "sort must be name_asc, name_desc, stock_desc, or stock_asc"},
+		{"/api/v1/items?status=critical", apierr.InvalidStatus, "status must be all, low, or out"},
+		{"/api/v1/locations?sort=stock_desc", apierr.InvalidSort, "sort must be name_asc, name_desc, items_desc, or items_asc"},
+		{"/api/v1/balances?status=lost", apierr.InvalidStatus, "status must be critical, approaching, ok, or alert"},
+		{"/api/v1/movements?sort=sideways", apierr.InvalidSort, "sort must be newest or oldest"},
+		{"/api/v1/movements?movement_type=broken", apierr.InvalidFilter, "movement_type must be a comma-separated list of intake, transfer, usage, waste, or adjust"},
+		{"/api/v1/movements?from=not-a-date", apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant"},
+		{"/api/v1/movements/summary?from=2026-01-01&to=2026-02-01&interval=week", apierr.InvalidSummaryInterval, "interval must be day or 3h"},
+		{"/api/v1/movements/summary?from=2026-01-01&to=2027-06-01", apierr.SummaryRangeTooLarge, "range for interval day is at most 366 days"},
+		{"/api/v1/dashboard-summary?recent_limit=0", apierr.InvalidRecentLimit, "recent_limit must be an integer from 1 to 10"},
+		{"/api/v1/reasons?type=other", apierr.InvalidReasonType, "type must be waste or consume"},
+		{"/api/v1/receipts/not-a-uuid", apierr.InvalidID, "invalid receipt ID"},
+		{"/api/v1/admin/users/roles?role=owner", apierr.InvalidRole, "role must be developer, admin, supervisor, or staff"},
 	}
 	for _, test := range cases {
 		t.Run(test.path, func(t *testing.T) {
 			response := h.request(t, http.MethodGet, test.path, contractAdmin, nil)
-			requireError(t, response, http.StatusBadRequest, test.message)
+			requireError(t, response, http.StatusBadRequest, test.code, test.message)
 		})
 	}
 
 	badBatch := h.request(t, http.MethodPost, "/api/v1/movements/batches", contractAdmin, []byte(`{"request_id":"not-a-uuid"}`))
-	requireError(t, badBatch, http.StatusBadRequest, "invalid movement batch body")
+	requireError(t, badBatch, http.StatusBadRequest, apierr.InvalidBody, "invalid movement batch body")
 }
 
 func TestContractInventoryBodies(t *testing.T) {
@@ -568,7 +573,7 @@ func TestContractInventoryBodies(t *testing.T) {
 	_ = decodeBody[map[string]any](t, reasons)
 
 	balances := h.request(t, http.MethodGet, "/api/v1/balances", contractStaff, nil)
-	requireError(t, balances, http.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+	requireError(t, balances, http.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
 
 	movements := h.request(t, http.MethodGet, "/api/v1/movements", contractStaff, nil)
 	requireStatus(t, movements, http.StatusOK)
@@ -623,7 +628,7 @@ func TestContractAdminRoutes(t *testing.T) {
 	h := newContractHarness(t)
 
 	staff := h.request(t, http.MethodGet, "/api/v1/admin/users/roles", contractStaff, nil)
-	requireError(t, staff, http.StatusForbidden, "insufficient permission")
+	requireError(t, staff, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
 	admin := h.request(t, http.MethodGet, "/api/v1/admin/users/roles", contractAdmin, nil)
 	requireStatus(t, admin, http.StatusOK)
@@ -645,7 +650,7 @@ func TestContractAdminRoutes(t *testing.T) {
 	}
 
 	badName := h.request(t, http.MethodPut, "/api/v1/admin/users/"+contractStaff+"/display-name", contractAdmin, []byte(`{"display_name":"   "}`))
-	requireError(t, badName, http.StatusBadRequest, "display_name must be 1 to 120 characters")
+	requireError(t, badName, http.StatusBadRequest, apierr.InvalidDisplayName, "display_name must be 1 to 120 characters")
 }
 
 func TestContractAuthRoutes(t *testing.T) {
@@ -662,7 +667,7 @@ func TestContractAuthRoutes(t *testing.T) {
 	}
 
 	refresh := h.request(t, http.MethodPost, "/api/v1/auth/refresh", "", nil)
-	requireError(t, refresh, http.StatusUnauthorized, "session expired")
+	requireError(t, refresh, http.StatusUnauthorized, apierr.SessionExpired, "session expired")
 
 	logout := h.request(t, http.MethodPost, "/api/v1/auth/logout", "", nil)
 	requireStatus(t, logout, http.StatusNoContent)
@@ -724,7 +729,7 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 	h := newContractHarness(t)
 
 	categories := h.request(t, http.MethodGet, "/api/v1/receipt-categories", contractStaff, nil)
-	requireError(t, categories, http.StatusForbidden, "insufficient permission")
+	requireError(t, categories, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
 	adminCategories := h.request(t, http.MethodGet, "/api/v1/receipt-categories", contractAdmin, nil)
 	requireStatus(t, adminCategories, http.StatusOK)
@@ -737,7 +742,7 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 	}
 
 	missingCategory := h.upload(t, "/api/v1/receipts", map[string]string{"amount": "25000"}, "note.png", pngFixture())
-	requireError(t, missingCategory, http.StatusBadRequest, "valid category_id is required")
+	requireError(t, missingCategory, http.StatusBadRequest, apierr.ReceiptCategoryIDRequired, "valid category_id is required")
 
 	created := h.upload(t, "/api/v1/receipts", map[string]string{
 		"category_id": list[0].ID,
@@ -803,7 +808,7 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 	_ = decodeBody[map[string]any](t, get)
 
 	missing := h.request(t, http.MethodGet, "/api/v1/receipts/"+uuid.NewString(), contractAdmin, nil)
-	requireError(t, missing, http.StatusNotFound, "receipt not found")
+	requireError(t, missing, http.StatusNotFound, apierr.ReceiptNotFound, "receipt not found")
 
 	export := h.request(t, http.MethodGet, "/api/v1/receipts/export.csv", contractAdmin, nil)
 	requireStatus(t, export, http.StatusOK)
@@ -828,7 +833,7 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 		"category_id": list[0].ID,
 		"amount":      "25000",
 	}, "large.png", append(pngFixture(), bytes.Repeat([]byte{0}, 1<<20)...))
-	requireError(t, tooLarge, http.StatusRequestEntityTooLarge, "receipt file exceeds the configured size limit")
+	requireError(t, tooLarge, http.StatusRequestEntityTooLarge, apierr.FileTooLarge, "receipt file exceeds the configured size limit")
 }
 
 func TestContractItemLogos(t *testing.T) {
@@ -866,10 +871,10 @@ func TestContractItemLogos(t *testing.T) {
 	}
 
 	missing := h.request(t, http.MethodGet, "/api/v1/item-logos/missing", "", nil)
-	requireError(t, missing, http.StatusNotFound, "item logo not found")
+	requireError(t, missing, http.StatusNotFound, apierr.ItemLogoNotFound, "item logo not found")
 
 	invalid := h.request(t, http.MethodGet, "/api/v1/item-logos/Bad_Slug", "", nil)
-	requireError(t, invalid, http.StatusNotFound, "item logo not found")
+	requireError(t, invalid, http.StatusNotFound, apierr.ItemLogoNotFound, "item logo not found")
 }
 
 func TestContractReadyAndGatewayFailures(t *testing.T) {
@@ -889,7 +894,7 @@ func TestContractReadyAndGatewayFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireError(t, response, http.StatusServiceUnavailable, "database unavailable")
+	requireError(t, response, http.StatusServiceUnavailable, apierr.ServiceUnavailable, "database unavailable")
 
 	failingDependencies.Database = h.db
 	app = contractApp(t, failingDependencies, nil)
@@ -898,7 +903,7 @@ func TestContractReadyAndGatewayFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireError(t, response, http.StatusServiceUnavailable, "object storage unavailable")
+	requireError(t, response, http.StatusServiceUnavailable, apierr.ServiceUnavailable, "object storage unavailable")
 
 	// An unreachable Orbit Auth gateway maps to 502 with the product message.
 	dead := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
@@ -916,7 +921,7 @@ func TestContractReadyAndGatewayFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireError(t, response, http.StatusBadGateway, "Orbit Auth is unavailable")
+	requireError(t, response, http.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 }
 
 type closingErrorDatabase struct {

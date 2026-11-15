@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 const (
@@ -39,7 +40,7 @@ func (h Handler) listReceivers(c fiber.Ctx) error {
 	}
 	list, err := h.Store.Receivers(c.Context(), filter)
 	if err != nil {
-		return fiber.NewError(500, "unable to list receivers")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list receivers")
 	}
 	return c.JSON(list)
 }
@@ -47,13 +48,13 @@ func (h Handler) listReceivers(c fiber.Ctx) error {
 func (h Handler) createReceiver(c fiber.Ctx) error {
 	var request receiverCreate
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid receiver body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid receiver body")
 	}
-	name, err := requiredText(request.Name, "name", maxReceiverName)
+	name, err := requiredText(request.Name, "name", maxReceiverName, apierr.NameRequired, apierr.InvalidName)
 	if err != nil {
 		return err
 	}
-	description, err := optionalText(request.Description, "description", maxReceiverDescription)
+	description, err := optionalText(request.Description, "description", maxReceiverDescription, apierr.ReceiverInvalidDescription)
 	if err != nil {
 		return err
 	}
@@ -65,7 +66,7 @@ func (h Handler) createReceiver(c fiber.Ctx) error {
 		Name: name, Description: description, Phone: phone, IsActive: request.IsActive,
 	})
 	if err != nil {
-		return fiber.NewError(500, "unable to create receiver")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create receiver")
 	}
 	return c.Status(fiber.StatusCreated).JSON(receiver)
 }
@@ -73,11 +74,11 @@ func (h Handler) createReceiver(c fiber.Ctx) error {
 func (h Handler) updateReceiver(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return fiber.NewError(400, "invalid receiver ID")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receiver ID")
 	}
 	var request receiverPatchRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid receiver body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid receiver body")
 	}
 	patch, err := receiverPatch(request)
 	if err != nil {
@@ -88,9 +89,9 @@ func (h Handler) updateReceiver(c fiber.Ctx) error {
 	case err == nil:
 		return c.JSON(receiver)
 	case errors.Is(err, ErrReceiverNotFound):
-		return fiber.NewError(404, "receiver not found")
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiverNotFound, "receiver not found")
 	default:
-		return fiber.NewError(500, "unable to update receiver")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update receiver")
 	}
 }
 
@@ -98,12 +99,12 @@ func receiverPatch(request receiverPatchRequest) (ReceiverPatch, error) {
 	var patch ReceiverPatch
 	var err error
 	if request.Name != nil {
-		if patch.Name, err = requiredPointer(request.Name, "name", maxReceiverName); err != nil {
+		if patch.Name, err = requiredPointer(request.Name, "name", maxReceiverName, apierr.NameRequired, apierr.InvalidName); err != nil {
 			return ReceiverPatch{}, err
 		}
 	}
 	if request.Description != nil {
-		if patch.Description, err = optionalText(request.Description, "description", maxReceiverDescription); err != nil {
+		if patch.Description, err = optionalText(request.Description, "description", maxReceiverDescription, apierr.ReceiverInvalidDescription); err != nil {
 			return ReceiverPatch{}, err
 		}
 	}
@@ -114,7 +115,7 @@ func receiverPatch(request receiverPatchRequest) (ReceiverPatch, error) {
 	}
 	patch.IsActive = request.IsActive
 	if patch.Name == nil && patch.Description == nil && patch.Phone == nil && patch.IsActive == nil {
-		return ReceiverPatch{}, fiber.NewError(400, "no receiver fields to update")
+		return ReceiverPatch{}, apierr.New(fiber.StatusBadRequest, apierr.ReceiverFieldsRequired, "no receiver fields to update")
 	}
 	return patch, nil
 }
@@ -122,12 +123,12 @@ func receiverPatch(request receiverPatchRequest) (ReceiverPatch, error) {
 // optionalPhone trims a phone number and checks its characters. A blank value
 // is allowed and means no phone.
 func optionalPhone(value *string) (*string, error) {
-	phone, err := optionalText(value, "phone", maxReceiverPhone)
+	phone, err := optionalText(value, "phone", maxReceiverPhone, apierr.ReceiverInvalidPhone)
 	if err != nil || phone == nil || *phone == "" {
 		return phone, err
 	}
 	if !receiverPhonePattern.MatchString(*phone) {
-		return nil, fiber.NewError(400, "phone may contain only digits, +, spaces and dashes, at most 32 characters")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiverInvalidPhone, "phone may contain only digits, +, spaces and dashes, at most 32 characters")
 	}
 	return phone, nil
 }

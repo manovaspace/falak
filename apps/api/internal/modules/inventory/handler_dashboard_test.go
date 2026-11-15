@@ -37,7 +37,7 @@ func TestDashboardScope(t *testing.T) {
 		{"staff without subject", identity.RoleStaff, "", "", false, http.StatusForbidden},
 	}
 
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/dashboard", func(c fiber.Ctx) error {
 		var roles []authorization.Role
 		if role := c.Query("role"); role != "" {

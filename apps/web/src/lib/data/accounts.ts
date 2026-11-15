@@ -80,12 +80,10 @@ const ACCOUNT_ROLE_CODE_KEYS = new Map<string, AccountRoleErrorKey>([
 
 export function accountRoleErrorKey(error: unknown): AccountRoleErrorKey {
   const code = apiErrorCode(error);
-  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
   const byCode = code ? ACCOUNT_ROLE_CODE_KEYS.get(code) : undefined;
   if (byCode) return byCode;
   if (error instanceof OpsApiError) {
     if (error.status === 403) return "accountRoleForbidden";
-    if (error.status === 409) return "accountRoleLastAdmin";
   }
   return "accountRoleSaveFailed";
 }

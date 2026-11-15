@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import { Button, cn, FieldMessage, Label } from "@manovaspace/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/receipts";
@@ -157,9 +158,15 @@ export function PaymentSheet({
       onOpenChange(false);
     } catch (failure) {
       // A 409 keeps the sheet open so the operator can lower the amount.
+      const exceedsRemaining =
+        apiErrorCode(failure) === "payment_exceeds_remaining";
       send({
         type: "failed",
-        error: t(paymentErrorKeys[apiErrorKind(failure)]),
+        error: t(
+          exceedsRemaining
+            ? "paymentExceedsRemaining"
+            : paymentErrorKeys[apiErrorKind(failure)],
+        ),
       });
     }
   }

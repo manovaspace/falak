@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // Field limits for bank accounts. They match the varchar lengths in 00043.
@@ -45,7 +46,7 @@ func (h Handler) listBankAccounts(c fiber.Ctx) error {
 	}
 	list, err := h.Store.BankAccounts(c.Context(), filter)
 	if err != nil {
-		return fiber.NewError(500, "unable to list bank accounts")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list bank accounts")
 	}
 	return c.JSON(list)
 }
@@ -53,21 +54,21 @@ func (h Handler) listBankAccounts(c fiber.Ctx) error {
 func (h Handler) createBankAccount(c fiber.Ctx) error {
 	var request bankAccountCreate
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid bank account body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid bank account body")
 	}
-	holderName, err := requiredText(request.HolderName, "holder_name", maxBankHolderName)
+	holderName, err := requiredText(request.HolderName, "holder_name", maxBankHolderName, apierr.NameRequired, apierr.InvalidName)
 	if err != nil {
 		return err
 	}
-	bankName, err := requiredText(request.BankName, "bank_name", maxBankName)
+	bankName, err := requiredText(request.BankName, "bank_name", maxBankName, apierr.NameRequired, apierr.InvalidName)
 	if err != nil {
 		return err
 	}
-	holderSubject, err := optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject)
+	holderSubject, err := optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.BankAccountInvalidHolderSubject)
 	if err != nil {
 		return err
 	}
-	accountRef, err := optionalText(request.AccountRef, "account_ref", maxBankAccountRef)
+	accountRef, err := optionalText(request.AccountRef, "account_ref", maxBankAccountRef, apierr.BankAccountInvalidAccountRef)
 	if err != nil {
 		return err
 	}
@@ -75,7 +76,7 @@ func (h Handler) createBankAccount(c fiber.Ctx) error {
 		HolderName: holderName, HolderSubject: holderSubject, BankName: bankName, AccountRef: accountRef,
 	})
 	if err != nil {
-		return fiber.NewError(500, "unable to create bank account")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create bank account")
 	}
 	return c.Status(fiber.StatusCreated).JSON(account)
 }
@@ -83,11 +84,11 @@ func (h Handler) createBankAccount(c fiber.Ctx) error {
 func (h Handler) updateBankAccount(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return fiber.NewError(400, "invalid bank account ID")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid bank account ID")
 	}
 	var request bankAccountPatchRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid bank account body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid bank account body")
 	}
 	patch, err := bankAccountPatch(request)
 	if err != nil {
@@ -98,9 +99,9 @@ func (h Handler) updateBankAccount(c fiber.Ctx) error {
 	case err == nil:
 		return c.JSON(account)
 	case errors.Is(err, ErrBankAccountNotFound):
-		return fiber.NewError(404, "bank account not found")
+		return apierr.New(fiber.StatusNotFound, apierr.BankAccountNotFound, "bank account not found")
 	default:
-		return fiber.NewError(500, "unable to update bank account")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update bank account")
 	}
 }
 
@@ -108,28 +109,28 @@ func bankAccountPatch(request bankAccountPatchRequest) (BankAccountPatch, error)
 	var patch BankAccountPatch
 	var err error
 	if request.HolderName != nil {
-		if patch.HolderName, err = requiredPointer(request.HolderName, "holder_name", maxBankHolderName); err != nil {
+		if patch.HolderName, err = requiredPointer(request.HolderName, "holder_name", maxBankHolderName, apierr.NameRequired, apierr.InvalidName); err != nil {
 			return BankAccountPatch{}, err
 		}
 	}
 	if request.BankName != nil {
-		if patch.BankName, err = requiredPointer(request.BankName, "bank_name", maxBankName); err != nil {
+		if patch.BankName, err = requiredPointer(request.BankName, "bank_name", maxBankName, apierr.NameRequired, apierr.InvalidName); err != nil {
 			return BankAccountPatch{}, err
 		}
 	}
 	if request.HolderSubject != nil {
-		if patch.HolderSubject, err = optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject); err != nil {
+		if patch.HolderSubject, err = optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.BankAccountInvalidHolderSubject); err != nil {
 			return BankAccountPatch{}, err
 		}
 	}
 	if request.AccountRef != nil {
-		if patch.AccountRef, err = optionalText(request.AccountRef, "account_ref", maxBankAccountRef); err != nil {
+		if patch.AccountRef, err = optionalText(request.AccountRef, "account_ref", maxBankAccountRef, apierr.BankAccountInvalidAccountRef); err != nil {
 			return BankAccountPatch{}, err
 		}
 	}
 	patch.IsActive = request.IsActive
 	if patch.HolderName == nil && patch.BankName == nil && patch.HolderSubject == nil && patch.AccountRef == nil && patch.IsActive == nil {
-		return BankAccountPatch{}, fiber.NewError(400, "no bank account fields to update")
+		return BankAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.BankAccountFieldsRequired, "no bank account fields to update")
 	}
 	return patch, nil
 }
@@ -138,37 +139,38 @@ func bankAccountPatch(request bankAccountPatchRequest) (BankAccountPatch, error)
 func referenceListFilter(c fiber.Ctx) (ReferenceListFilter, error) {
 	search := strings.TrimSpace(c.Query("q"))
 	if utf8.RuneCountInString(search) > maxReferenceSearch {
-		return ReferenceListFilter{}, fiber.NewError(400, fmt.Sprintf("q must be at most %d characters", maxReferenceSearch))
+		return ReferenceListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, fmt.Sprintf("q must be at most %d characters", maxReferenceSearch))
 	}
 	includeInactive := false
 	if raw := strings.TrimSpace(c.Query("include_inactive")); raw != "" {
 		parsed, err := strconv.ParseBool(raw)
 		if err != nil {
-			return ReferenceListFilter{}, fiber.NewError(400, "include_inactive must be true or false")
+			return ReferenceListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "include_inactive must be true or false")
 		}
 		includeInactive = parsed
 	}
 	return ReferenceListFilter{IncludeInactive: includeInactive, Search: search}, nil
 }
 
-// requiredText trims value and rejects a blank or over-long result.
-func requiredText(value, field string, limit int) (string, error) {
+// requiredText trims value and rejects a blank or over-long result. missing is
+// the code for a blank value and tooLong the code for one past the limit.
+func requiredText(value, field string, limit int, missing, tooLong apierr.Code) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", fiber.NewError(400, field+" is required")
+		return "", apierr.New(fiber.StatusBadRequest, missing, field+" is required")
 	}
 	if utf8.RuneCountInString(trimmed) > limit {
-		return "", fiber.NewError(400, fmt.Sprintf("%s must be at most %d characters", field, limit))
+		return "", apierr.New(fiber.StatusBadRequest, tooLong, fmt.Sprintf("%s must be at most %d characters", field, limit))
 	}
 	return trimmed, nil
 }
 
 // requiredPointer is requiredText for a PATCH field that may be absent.
-func requiredPointer(value *string, field string, limit int) (*string, error) {
+func requiredPointer(value *string, field string, limit int, missing, tooLong apierr.Code) (*string, error) {
 	if value == nil {
 		return nil, nil
 	}
-	trimmed, err := requiredText(*value, field, limit)
+	trimmed, err := requiredText(*value, field, limit, missing, tooLong)
 	if err != nil {
 		return nil, err
 	}
@@ -177,13 +179,13 @@ func requiredPointer(value *string, field string, limit int) (*string, error) {
 
 // optionalText trims an optional field. nil stays nil; a blank value comes back
 // as "", which the store writes as NULL.
-func optionalText(value *string, field string, limit int) (*string, error) {
+func optionalText(value *string, field string, limit int, tooLong apierr.Code) (*string, error) {
 	if value == nil {
 		return nil, nil
 	}
 	trimmed := strings.TrimSpace(*value)
 	if utf8.RuneCountInString(trimmed) > limit {
-		return nil, fiber.NewError(400, fmt.Sprintf("%s must be at most %d characters", field, limit))
+		return nil, apierr.New(fiber.StatusBadRequest, tooLong, fmt.Sprintf("%s must be at most %d characters", field, limit))
 	}
 	return &trimmed, nil
 }

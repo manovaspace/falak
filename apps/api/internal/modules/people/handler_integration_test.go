@@ -206,8 +206,26 @@ func TestHandlerRefusesBadRequestsAndMapsConflicts(t *testing.T) {
 	app := handlerApp(store)
 
 	response, body := do(t, app, http.MethodPut, `{"version":3,"state":`+validDoc+`}`)
-	if response.StatusCode != http.StatusConflict || !strings.Contains(body, `"current_version":7`) || !strings.Contains(body, "version_conflict") {
+	var envelope middleware.ErrorResponse
+	if err := json.Unmarshal([]byte(body), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusConflict || envelope.Error != "version_conflict" || envelope.Message == "" || envelope.RequestID == "" || envelope.Details["current_version"] != float64(7) {
 		t.Fatalf("conflict = %d %s", response.StatusCode, body)
+	}
+
+	for code, request := range map[string]string{
+		"invalid_body":          `nope`,
+		"invalid_people_record": `{"version":0,"state":{"schemaVersion":9}}`,
+	} {
+		response, body := do(t, handlerApp(&fakeStore{}), http.MethodPut, request)
+		var envelope middleware.ErrorResponse
+		if err := json.Unmarshal([]byte(body), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != http.StatusBadRequest || envelope.Error != code || envelope.Message == "" || envelope.RequestID == "" {
+			t.Fatalf("%s: status = %d, body %s; want 400 %s with message and requestId", code, response.StatusCode, body, code)
+		}
 	}
 
 	for name, request := range map[string]string{

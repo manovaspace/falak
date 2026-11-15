@@ -16,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -124,7 +125,7 @@ func authIdentity(c fiber.Ctx) string {
 }
 
 func authLimitReached(fiber.Ctx) error {
-	return fiber.NewError(fiber.StatusTooManyRequests, "too many attempts; try again later")
+	return apierr.New(fiber.StatusTooManyRequests, apierr.RateLimited, "too many attempts; try again later")
 }
 
 // postGuarded registers a POST route with the non-nil guards in front of the
@@ -209,7 +210,7 @@ func (h AuthHandler) login(c fiber.Ctx) error {
 func (h AuthHandler) refresh(c fiber.Ctx) error {
 	cookie := c.Cookies(refreshCookie)
 	if cookie == "" {
-		return fiber.NewError(fiber.StatusUnauthorized, "session expired")
+		return apierr.New(fiber.StatusUnauthorized, apierr.SessionExpired, "session expired")
 	}
 	body, _ := json.Marshal(map[string]string{"refresh_token": cookie})
 	return h.forwardTokens(c, "/api/v1/auth/token/refresh", body)
@@ -272,11 +273,11 @@ func (h AuthHandler) logoutCall(c fiber.Ctx, path, token string) (int, error) {
 func (h AuthHandler) session(c fiber.Ctx) error {
 	principal, _ := c.Locals("principal").(Principal)
 	if err := h.Authenticator.Repository.Store.TouchSubject(c.Context(), principal.Subject); err != nil {
-		return fiber.NewError(500, "unable to record Falak account")
+		return apierr.New(500, apierr.InternalError, "unable to record Falak account")
 	}
 	displayName, err := h.Authenticator.Repository.Store.DisplayName(c.Context(), principal.Subject)
 	if err != nil {
-		return fiber.NewError(500, "unable to load Falak account")
+		return apierr.New(500, apierr.InternalError, "unable to load Falak account")
 	}
 	permissions := PermissionsForRoles(principal.Roles)
 	permissionStrings := make([]string, len(permissions))
@@ -291,21 +292,21 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 	if h.Modules != nil {
 		modules, err = h.Modules(c.Context(), principal.OrgID)
 		if err != nil {
-			return fiber.NewError(500, "unable to load modules")
+			return apierr.New(500, apierr.InternalError, "unable to load modules")
 		}
 	}
 	var plan *SessionPlan
 	if h.Plan != nil {
 		plan, err = h.Plan(c.Context(), principal.OrgID)
 		if err != nil {
-			return fiber.NewError(500, "unable to load plan")
+			return apierr.New(500, apierr.InternalError, "unable to load plan")
 		}
 	}
 	branding := BrandingInfo{}
 	if h.Branding != nil {
 		branding, err = h.Branding(c.Context(), principal.OrgID)
 		if err != nil {
-			return fiber.NewError(500, "unable to load branding")
+			return apierr.New(500, apierr.InternalError, "unable to load branding")
 		}
 	}
 	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "plan": plan, "branding": branding})
@@ -315,7 +316,7 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 func normalizeDisplayName(raw string) (string, error) {
 	name := strings.Join(strings.Fields(raw), " ")
 	if name == "" || len([]rune(name)) > 120 {
-		return "", fiber.NewError(400, "display_name must be 1 to 120 characters")
+		return "", apierr.New(400, apierr.InvalidDisplayName, "display_name must be 1 to 120 characters")
 	}
 	return name, nil
 }
@@ -327,7 +328,7 @@ func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 		DisplayName string `json:"display_name"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "display_name is required")
+		return apierr.New(400, apierr.DisplayNameRequired, "display_name is required")
 	}
 	name, err := normalizeDisplayName(request.DisplayName)
 	if err != nil {
@@ -335,25 +336,25 @@ func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
 	if subject == "" || len(subject) > 128 {
-		return fiber.NewError(400, "invalid subject")
+		return apierr.New(400, apierr.InvalidSubject, "invalid subject")
 	}
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 	ctx := c.Context()
 	if !canManageAdmins {
 		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
 		if err != nil {
-			return fiber.NewError(500, "unable to save display name")
+			return apierr.New(500, apierr.InternalError, "unable to save display name")
 		}
 		if targetIsAdmin {
-			return fiber.NewError(fiber.StatusForbidden, "cannot rename admin or developer accounts")
+			return apierr.New(fiber.StatusForbidden, apierr.AccountRenameForbidden, "cannot rename admin or developer accounts")
 		}
 	}
 	found, err := r.Store.UpdateDisplayName(ctx, subject, name)
 	if err != nil {
-		return fiber.NewError(500, "unable to save display name")
+		return apierr.New(500, apierr.InternalError, "unable to save display name")
 	}
 	if !found {
-		return fiber.NewError(404, "account not found")
+		return apierr.New(404, apierr.NotFound, "account not found")
 	}
 	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
 }
@@ -365,7 +366,7 @@ func (h AuthHandler) updateProfile(c fiber.Ctx) error {
 		DisplayName string `json:"display_name"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "display_name is required")
+		return apierr.New(400, apierr.DisplayNameRequired, "display_name is required")
 	}
 	name, err := normalizeDisplayName(request.DisplayName)
 	if err != nil {
@@ -373,7 +374,7 @@ func (h AuthHandler) updateProfile(c fiber.Ctx) error {
 	}
 	principal, _ := c.Locals("principal").(Principal)
 	if err := h.Authenticator.Repository.Store.SetDisplayName(c.Context(), principal.Subject, name); err != nil {
-		return fiber.NewError(500, "unable to save display name")
+		return apierr.New(500, apierr.InternalError, "unable to save display name")
 	}
 	return c.JSON(fiber.Map{"display_name": name})
 }
@@ -381,7 +382,7 @@ func (h AuthHandler) updateProfile(c fiber.Ctx) error {
 func (h AuthHandler) proxy(c fiber.Ctx, path string) error {
 	response, err := h.request(c, path, c.Body())
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
@@ -396,7 +397,7 @@ func (h AuthHandler) proxyTokens(c fiber.Ctx, path string) error {
 func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error {
 	response, err := h.request(c, path, body)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	var tokens tokenResponse
@@ -406,13 +407,13 @@ func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error 
 		if json.Unmarshal(responseBody, &upstream) == nil {
 			message, _ := upstream["error"].(string)
 			if message != "" {
-				return fiber.NewError(response.StatusCode, message)
+				return apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), message)
 			}
 		}
-		return fiber.NewError(response.StatusCode, "authentication failed")
+		return apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), "authentication failed")
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&tokens); err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
 	}
 	return h.completeTokenResponse(c, tokens)
 }
@@ -422,7 +423,7 @@ func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error 
 // never appears in the response body.
 func (h AuthHandler) completeTokenResponse(c fiber.Ctx, tokens tokenResponse) error {
 	if tokens.AccessToken == "" || tokens.RefreshToken == "" {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth returned incomplete session tokens")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth returned incomplete session tokens")
 	}
 	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: tokens.RefreshToken, Path: "/api/v1", HTTPOnly: true, Secure: h.CookieSecure, SameSite: "Strict", Expires: time.Now().Add(30 * 24 * time.Hour)})
 	return c.JSON(fiber.Map{"access_token": tokens.AccessToken, "expires_at": tokens.ExpiresAt})
@@ -495,17 +496,17 @@ type AssignmentFilters struct {
 func assignmentFilters(c fiber.Ctx) (AssignmentFilters, error) {
 	filter := AssignmentFilters{Q: strings.TrimSpace(c.Query("q")), Role: strings.TrimSpace(c.Query("role")), AccessState: strings.TrimSpace(c.Query("access_state"))}
 	if len(filter.Q) > 200 {
-		return AssignmentFilters{}, fiber.NewError(400, "q must be at most 200 characters")
+		return AssignmentFilters{}, apierr.New(400, apierr.InvalidQuery, "q must be at most 200 characters")
 	}
 	switch filter.Role {
 	case "", "developer", "admin", "supervisor", "staff":
 	default:
-		return AssignmentFilters{}, fiber.NewError(400, "role must be developer, admin, supervisor, or staff")
+		return AssignmentFilters{}, apierr.New(400, apierr.InvalidRole, "role must be developer, admin, supervisor, or staff")
 	}
 	switch filter.AccessState {
 	case "", "pending", "assigned":
 	default:
-		return AssignmentFilters{}, fiber.NewError(400, "access_state must be pending or assigned")
+		return AssignmentFilters{}, apierr.New(400, apierr.InvalidAccessState, "access_state must be pending or assigned")
 	}
 	return filter, nil
 }
@@ -513,7 +514,7 @@ func assignmentFilters(c fiber.Ctx) (AssignmentFilters, error) {
 func (r Repository) ListAssignments(c fiber.Ctx) error {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return fiber.NewError(400, err.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	filter, err := assignmentFilters(c)
 	if err != nil {
@@ -528,7 +529,7 @@ func (r Repository) ListAssignments(c fiber.Ctx) error {
 		PageSize: page.PageSize, Offset: page.Offset(),
 	})
 	if err != nil {
-		return fiber.NewError(500, "unable to list assignments")
+		return apierr.New(500, apierr.InternalError, "unable to list assignments")
 	}
 	return c.JSON(pagination.Result[RoleAssignment]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
@@ -536,11 +537,11 @@ func (r Repository) ListAssignments(c fiber.Ctx) error {
 func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	var request RoleAssignment
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, 400, "invalid_assignment", "assignment body is invalid")
+		return middleware.RespondError(c, 400, apierr.InvalidAssignment, "assignment body is invalid")
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
 	if subject == "" || len(subject) > 128 {
-		return middleware.RespondError(c, 400, "invalid_subject", "invalid subject")
+		return middleware.RespondError(c, 400, apierr.InvalidSubject, "invalid subject")
 	}
 	allowed := map[string]bool{
 		"developer":  true,
@@ -551,7 +552,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	unique := make(map[string]bool)
 	for _, role := range request.Roles {
 		if !allowed[role] {
-			return middleware.RespondError(c, 400, "invalid_role", "role must be developer, admin, supervisor, or staff")
+			return middleware.RespondError(c, 400, apierr.InvalidRole, "role must be developer, admin, supervisor, or staff")
 		}
 		unique[role] = true
 	}
@@ -565,7 +566,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 
 	if !canManageAdmins && (unique["admin"] || unique["developer"]) {
-		return middleware.RespondError(c, fiber.StatusForbidden, "admin_role_forbidden", "cannot assign admin or developer role")
+		return middleware.RespondError(c, fiber.StatusForbidden, apierr.AdminRoleForbidden, "cannot assign admin or developer role")
 	}
 
 	roles := make([]string, 0, len(unique))
@@ -578,7 +579,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	if CheckerFromCtx(c) != nil {
 		definitions, err := r.Store.ListRoleDefinitions(ctx)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to check role escalation")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
 		}
 		for _, role := range roles {
 			if err := r.requireCanGrant(c, definitions, role, scopeType, scopeID); err != nil {
@@ -596,13 +597,13 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		}
 		switch {
 		case errors.Is(err, ErrAssignmentTargetIsAdmin):
-			return middleware.RespondError(c, fiber.StatusForbidden, "admin_assignment_forbidden", "cannot modify admin or developer role assignment")
+			return middleware.RespondError(c, fiber.StatusForbidden, apierr.AdminAssignmentForbidden, "cannot modify admin or developer role assignment")
 		case errors.Is(err, ErrLastAdmin):
-			return middleware.RespondError(c, fiber.StatusConflict, "last_admin", "at least one Falak admin must remain assigned")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastAdmin, "at least one Falak admin must remain assigned")
 		case errors.Is(err, ErrLastOwner):
-			return middleware.RespondError(c, fiber.StatusConflict, "last_owner", "at least one owner must remain assigned")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastOwner, "at least one owner must remain assigned")
 		default:
-			return fiber.NewError(500, "unable to update role assignment")
+			return apierr.New(500, apierr.InternalError, "unable to update role assignment")
 		}
 	}
 	result := fiber.Map{"subject": subject, "roles": request.Roles}
@@ -624,10 +625,10 @@ func assignmentScope(scope *AssignmentScope) (string, string, error) {
 		return "", "", nil
 	}
 	if scopeType != "location" {
-		return "", "", &middleware.Failure{Status: 400, Code: "invalid_scope", Message: "scope.type must be location"}
+		return "", "", &middleware.Failure{Status: 400, Code: apierr.InvalidScope, Message: "scope.type must be location"}
 	}
 	if scopeID == "" || len(scopeID) > 128 {
-		return "", "", &middleware.Failure{Status: 400, Code: "invalid_scope", Message: "scope.id is required and must be at most 128 characters"}
+		return "", "", &middleware.Failure{Status: 400, Code: apierr.InvalidScope, Message: "scope.id is required and must be at most 128 characters"}
 	}
 	return scopeType, scopeID, nil
 }

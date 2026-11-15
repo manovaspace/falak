@@ -3,6 +3,7 @@ package provisioning
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -20,14 +21,14 @@ func RequireProvisioned(port ProvisionedPort) fiber.Handler {
 		}
 		orgID, ok := tenancy.OrgFrom(c.Context())
 		if !ok {
-			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 		}
 		provisioned, err := port.Provisioned(c.Context(), orgID)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to check organization provisioning")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check organization provisioning")
 		}
 		if !provisioned {
-			return middleware.RespondError(c, fiber.StatusForbidden, "org_not_provisioned", "organization is not provisioned")
+			return middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgNotProvisioned, "organization is not provisioned")
 		}
 		return c.Next()
 	}

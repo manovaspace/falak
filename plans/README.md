@@ -83,7 +83,7 @@ request per wave.
 | API-9 | Authenticate once per module request | TODO |
 | API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | DONE (ledger branch) |
 | API-11 | Transactional `stock_balances` table kept with each movement, plus a reconcile test against the ledger | DONE (ledger branch) |
-| API-12 | Stable error codes in the envelope and OpenAPI enums for closed sets | IN PROGRESS: wave 5 coded the subscription, identity and branding refusals and the web maps codes first; about 300 `fiber.NewError` sites still answer `API_ERROR` |
+| API-12 | Stable error codes in the envelope and OpenAPI enums for closed sets | DONE: every refusal carries a code from the `apierr` catalog (OpenAPI `ErrorEnvelope.error` enum, guarded by tests); the web picks copy by code |
 | WEB-1 | Page and search everywhere; no preload | TODO |
 | WEB-4 | Console sign-in through Keycloak OIDC (code + PKCE) with an httpOnly session cookie | TODO; creating the Keycloak client is shared infrastructure and asks first |
 | WEB-5 | Shared workspace package for i18n and shell parts; digits and icons from the kit | TODO |

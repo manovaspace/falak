@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -127,7 +128,7 @@ func TestRouteServesStoredLogoWithSafeHeaders(t *testing.T) {
 	if err := store.Put(logoTestContext(logoTestOrg), "chicken", []byte(validLogo)); err != nil {
 		t.Fatal(err)
 	}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	Handler{Store: store}.RegisterRoutes(app.Group("/api/v1"))
 
 	response, err := app.Test(httptest.NewRequest("GET", "/api/v1/item-logos/chicken", nil))

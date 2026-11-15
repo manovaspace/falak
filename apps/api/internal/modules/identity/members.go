@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
@@ -121,7 +122,7 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 	}
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_pagination", err.Error())
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	term, err := memberSearchTerm(c.Query("q"))
 	if err != nil {
@@ -137,15 +138,15 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 	ctx := c.Context()
 	names, err := h.Store.MemberNames(ctx, subjects)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
 	grants, err := h.Store.MemberGrants(ctx, subjects)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
 	definitions, err := h.Store.ListRoleDefinitions(ctx)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load members")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
 	roleNames := make(map[string]string, len(definitions))
 	for _, definition := range definitions {
@@ -155,7 +156,7 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 	if term != "" {
 		matched, err = h.Store.MatchMemberSubjects(ctx, subjects, term)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to search members")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to search members")
 		}
 	}
 
@@ -219,15 +220,15 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		Tier  string `json:"tier"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "email or phone and tier are required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone and tier are required")
 	}
 	email := strings.TrimSpace(request.Email)
 	phone := strings.TrimSpace(request.Phone)
 	if (email == "") == (phone == "") {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "exactly one of email or phone is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "exactly one of email or phone is required")
 	}
 	if len(email) > maxInviteEmail || len(phone) > maxInvitePhone {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "email or phone is too long")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone is too long")
 	}
 	tier, err := memberTier(request.Tier)
 	if err != nil {
@@ -265,7 +266,7 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	}
 	id := strings.TrimSpace(c.Params("id"))
 	if id == "" || len(id) > maxSubjectLen {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_invite", "invalid invite id")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidInvite, "invalid invite id")
 	}
 	var result struct {
 		Status string `json:"status"`
@@ -286,7 +287,7 @@ func (h MembersHandler) setTier(c fiber.Ctx) error {
 		Tier string `json:"tier"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_tier", "tier is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidTier, "tier is required")
 	}
 	tier, err := memberTier(request.Tier)
 	if err != nil {
@@ -341,25 +342,25 @@ func (h MembersHandler) gatewayCall(c fiber.Ctx, method, path string, payload, o
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to prepare Orbit Auth request")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to prepare Orbit Auth request")
 		}
 		body = encoded
 	}
 	response, err := gatewayRequest(c, h.Client, h.GatewayURL, method, path, body, true)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return gatewayFailure(response.StatusCode, raw)
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
-			return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
+			return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
 		}
 	}
 	return nil
@@ -370,7 +371,7 @@ func (h MembersHandler) gatewayCall(c fiber.Ctx, method, path string, payload, o
 // conflict such as the last owner. Every 5xx becomes 502.
 func gatewayFailure(status int, raw []byte) error {
 	if status < 400 || status >= 500 {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	var upstream struct {
 		Error string `json:"error"`
@@ -378,10 +379,6 @@ func gatewayFailure(status int, raw []byte) error {
 	}
 	_ = json.Unmarshal(raw, &upstream)
 	message := strings.TrimSpace(upstream.Error)
-	code := strings.TrimSpace(upstream.Code)
-	if code == "" {
-		code = "member_update_failed"
-	}
 	if message == "" {
 		switch status {
 		case http.StatusUnauthorized:
@@ -396,14 +393,42 @@ func gatewayFailure(status int, raw []byte) error {
 			message = "request rejected"
 		}
 	}
-	return &middleware.Failure{Status: status, Code: code, Message: message}
+	return apierr.New(status, gatewayCode(status, strings.TrimSpace(upstream.Code), message), message)
+}
+
+// upstreamCodes maps the Orbit Auth codes Falak's web already branches on onto
+// the catalog. Any other upstream code is not forwarded.
+var upstreamCodes = map[string]apierr.Code{
+	"last_owner":      apierr.LastOwner,
+	"invalid_tier":    apierr.InvalidTier,
+	"invalid_contact": apierr.InvalidContact,
+}
+
+// gatewayCode picks the catalog code for an Orbit Auth refusal. A known upstream
+// code maps to its catalog code. Otherwise an expired invitation (a 410, or a
+// message that says expired) is invite_expired, and a 403 whose message names
+// the owner is not_owner. Anything else is the generic code for the status.
+func gatewayCode(status int, upstreamCode, message string) apierr.Code {
+	if code, ok := upstreamCodes[upstreamCode]; ok {
+		return code
+	}
+	reason := strings.ToLower(message)
+	switch {
+	case status == http.StatusGone || strings.Contains(reason, "expired"):
+		return apierr.InviteExpired
+	case status == http.StatusForbidden && strings.Contains(reason, "owner"):
+		return apierr.NotOwner
+	case status == http.StatusConflict && strings.Contains(reason, "owner"):
+		return apierr.LastOwner
+	}
+	return apierr.FromStatus(status)
 }
 
 // memberPrincipal returns the principal the authentication middleware stored.
 func memberPrincipal(c fiber.Ctx) (Principal, error) {
 	principal, ok := c.Locals("principal").(Principal)
 	if !ok || principal.OrgID == uuid.Nil {
-		return Principal{}, &middleware.Failure{Status: fiber.StatusUnauthorized, Code: "authentication_required", Message: "authentication required"}
+		return Principal{}, &middleware.Failure{Status: fiber.StatusUnauthorized, Code: apierr.AuthenticationRequired, Message: "authentication required"}
 	}
 	return principal, nil
 }
@@ -416,7 +441,7 @@ func memberTarget(c fiber.Ctx) (Principal, string, error) {
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
 	if subject == "" || len(subject) > maxSubjectLen {
-		return Principal{}, "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_subject", Message: "invalid subject"}
+		return Principal{}, "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidSubject, Message: "invalid subject"}
 	}
 	return principal, subject, nil
 }
@@ -446,7 +471,7 @@ func memberTier(raw string) (string, error) {
 	case tierOwner, tierAdmin, tierMember:
 		return tier, nil
 	default:
-		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_tier", Message: "tier must be owner, admin or member"}
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "tier must be owner, admin or member"}
 	}
 }
 
@@ -455,7 +480,7 @@ func memberTier(raw string) (string, error) {
 func memberSearchTerm(raw string) (string, error) {
 	term := strings.TrimSpace(raw)
 	if len([]rune(term)) > maxMemberSearch {
-		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_query", Message: "q must be at most 200 characters"}
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidQuery, Message: "q must be at most 200 characters"}
 	}
 	if term == "" {
 		return "", nil

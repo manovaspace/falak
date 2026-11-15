@@ -134,11 +134,10 @@ function lastOwnerKey(action: MemberOperation): MessageKey {
 }
 
 /**
- * Localized copy for a failed members request. The gateway's English reason is
- * matched, never shown. A 403 that names the owner is "not owner", a 409 that
- * names the last owner gets its own copy, and expiry, already-invited and rate
- * limits each get a message. An unknown refusal says so, instead of a generic
- * failure.
+ * Localized copy for a failed members request. Named refusals are matched by
+ * their machine code only; the English message is never read or shown. Status
+ * families (transport, session, rate limit, server, 403, 404, 409, 400) pick the
+ * remaining copy. An unknown refusal says so, instead of a generic failure.
  */
 export function memberErrorKey(
   error: unknown,
@@ -151,41 +150,26 @@ export function memberErrorKey(
     return "memberErrorFailed";
   }
   const { status } = error;
-  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
   const code = apiErrorCode(error);
   if (code === "last_owner") return lastOwnerKey(context.action);
   if (code === "invalid_tier") return "memberErrorTier";
   if (code === "invalid_contact") return "memberErrorContact";
-  const reason = error.message.trim().toLowerCase();
+  if (code === "invite_expired") return "memberErrorExpired";
+  if (code === "not_owner") return "memberErrorNotOwner";
+  if (code === "session_expired") return "memberErrorSession";
   if (status === 0) return context.online ? "networkError" : "offlineError";
   if (status === 401) return "memberErrorSession";
   if (status === 429) return "memberErrorRateLimited";
   if (status >= 500) return "memberErrorUnavailable";
-  if (status === 410 || /expired/.test(reason)) return "memberErrorExpired";
-  if (status === 403) {
-    return /owner/.test(reason)
-      ? "memberErrorNotOwner"
-      : "memberErrorForbidden";
-  }
+  if (status === 403) return "memberErrorForbidden";
   if (status === 404) return "memberErrorNotFound";
   if (status === 409) {
-    if (/last[\s_-]*owner/.test(reason)) return lastOwnerKey(context.action);
-    if (
-      context.action === "invite" ||
-      context.action === "resend" ||
-      /already|exists|invited|duplicate/.test(reason)
-    ) {
+    if (context.action === "invite" || context.action === "resend") {
       return "memberErrorAlreadyInvited";
     }
     return "memberErrorConflict";
   }
-  if (status === 400) {
-    if (/phone|email|contact|mobile/.test(reason)) {
-      return "memberErrorContact";
-    }
-    if (/tier|role/.test(reason)) return "memberErrorTier";
-    return "memberErrorInvalid";
-  }
+  if (status === 400) return "memberErrorInvalid";
   return "memberErrorRejected";
 }
 

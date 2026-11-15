@@ -3,6 +3,7 @@ package entitlements
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -20,14 +21,14 @@ func RequireModule(entitlements Entitlements, module Module) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		orgID, ok := tenancy.OrgFrom(c.Context())
 		if !ok {
-			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 		}
 		enabled, err := entitlements.Enabled(c.Context(), orgID, module)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to check module entitlement")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check module entitlement")
 		}
 		if !enabled {
-			return middleware.RespondError(c, fiber.StatusForbidden, "module_not_enabled", "module is not enabled for this organization", fiber.Map{"module": string(module)})
+			return middleware.RespondError(c, fiber.StatusForbidden, apierr.ModuleNotEnabled, "module is not enabled for this organization", fiber.Map{"module": string(module)})
 		}
 		return c.Next()
 	}
@@ -51,18 +52,18 @@ func RequireWritableSubscription(states SubscriptionStates) fiber.Handler {
 		}
 		orgID, ok := tenancy.OrgFrom(c.Context())
 		if !ok {
-			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 		}
 		state, err := states.SubscriptionState(c.Context(), orgID)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to check subscription")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check subscription")
 		}
 		if state.AllowsWrites() {
 			return c.Next()
 		}
 		if state == StateExpired {
-			return middleware.RespondError(c, fiber.StatusForbidden, "subscription_expired", "subscription has ended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
+			return middleware.RespondError(c, fiber.StatusForbidden, apierr.SubscriptionExpired, "subscription has ended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
 		}
-		return middleware.RespondError(c, fiber.StatusForbidden, "subscription_suspended", "subscription is suspended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
+		return middleware.RespondError(c, fiber.StatusForbidden, apierr.SubscriptionSuspended, "subscription is suspended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
 	}
 }

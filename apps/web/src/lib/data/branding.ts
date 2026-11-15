@@ -53,24 +53,10 @@ const BRANDING_CODE_KEYS = new Map<string, MessageKey>([
 /** Error copy for a failed metadata save or upload. The raw server text stays out of the UI. */
 export function brandingErrorKey(error: unknown): MessageKey {
   const code = apiErrorCode(error);
-  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
   const byCode = code ? BRANDING_CODE_KEYS.get(code) : undefined;
   if (byCode) return byCode;
-  if (error instanceof OpsApiError) {
-    const text = error.message.trim();
-    if (text === "color_low_contrast") return "brandColorLowContrast";
-    if (text === "invalid_color") return "brandInvalidColor";
-    if (text === "asset_too_large") return "brandAssetTooLarge";
-    if (text === "icon_not_square") return "brandIconNotSquare";
-    if (
-      text === "unsupported_asset_type" ||
-      text === "invalid_svg" ||
-      text === "invalid_image" ||
-      text === "invalid_asset_kind"
-    ) {
-      return "brandAssetType";
-    }
-    if (error.status === 403) return "brandErrorForbidden";
+  if (error instanceof OpsApiError && error.status === 403) {
+    return "brandErrorForbidden";
   }
   return "brandSaveFailed";
 }

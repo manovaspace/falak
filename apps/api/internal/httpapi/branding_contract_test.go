@@ -16,6 +16,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 func TestContractBrandingPermissionsAndSession(t *testing.T) {
@@ -28,7 +29,7 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 	}
 
 	staffWrite := h.request(t, http.MethodPut, "/api/v1/branding", contractStaff, []byte(`{"display_name":"Staff","primary":"#B82132"}`))
-	requireError(t, staffWrite, http.StatusForbidden, "insufficient permission")
+	requireError(t, staffWrite, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
 	adminWrite := h.request(t, http.MethodPut, "/api/v1/branding", contractAdmin, []byte(`{"display_name":"  Fryto   Ops  ","primary":"#b82132","accent":"#8d1523"}`))
 	requireStatus(t, adminWrite, http.StatusOK)
@@ -125,7 +126,7 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 		t.Fatalf("logo URL after reset = %v", body.LogoURL)
 	}
 	missing := h.request(t, http.MethodGet, "/api/v1/branding/logo", contractStaff, nil)
-	requireError(t, missing, http.StatusNotFound, "branding asset not found")
+	requireErrorCode(t, missing, http.StatusNotFound, "branding_asset_not_found")
 }
 
 func TestContractBrandingSVGHeaders(t *testing.T) {

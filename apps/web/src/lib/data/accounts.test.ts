@@ -205,12 +205,17 @@ describe("accountRoleErrorKey", () => {
     );
   });
 
-  it("maps 403 and 409 to their own localized copy", () => {
+  it("maps 403 and the last_admin code to their own localized copy", () => {
     const forbidden = accountRoleErrorKey(
       new OpsApiError("cannot assign admin or developer role", 403),
     );
     const lastAdmin = accountRoleErrorKey(
-      new OpsApiError("at least one Falak admin must remain assigned", 409),
+      new OpsApiError("a readable sentence", 409, undefined, "last_admin"),
+    );
+    // A conflict without the code is not assumed to be the last-admin rule.
+    assert.equal(
+      accountRoleErrorKey(new OpsApiError("conflict", 409)),
+      "accountRoleSaveFailed",
     );
 
     assert.equal(forbidden, "accountRoleForbidden");

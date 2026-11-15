@@ -68,7 +68,7 @@ func newCategoryTestServer(t *testing.T) categoryTestServer {
 		Evaluator:   evaluator,
 	}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
-	app := fiber.New()
+	app := newTestApp()
 	api := app.Group("/api/v1")
 	Handler{Store: newTestReceiptStore(db), Storage: objects, MaxUpload: 32, Auth: authenticator}.RegisterRoutes(api)
 

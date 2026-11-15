@@ -56,7 +56,7 @@ func TestSaveItemRejectsUnknownExtrasBeforeTheStore(t *testing.T) {
 		Fields: []FieldDefinition{{Key: "batch", Label: "Batch", Type: "string"}},
 	}}
 	handler := NewHandler(store)
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Post("/items", handler.SaveItem)
 
 	request := httptest.NewRequest(http.MethodPost, "/items", strings.NewReader(`{"extras":{"lot":"x"}}`))
@@ -79,7 +79,7 @@ func TestSaveItemAcceptsConfiguredExtras(t *testing.T) {
 		Fields: []FieldDefinition{{Key: "batch", Label: "Batch", Type: "string"}},
 	}}
 	handler := NewHandler(store)
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Post("/items", handler.SaveItem)
 
 	request := httptest.NewRequest(http.MethodPost, "/items", strings.NewReader(`{"extras":{"batch":"B1"}}`))

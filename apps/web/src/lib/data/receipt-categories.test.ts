@@ -48,9 +48,20 @@ describe("receipt-categories data module", () => {
     assert.equal(categoryName(categories, "unknown", "en"), "unknown");
   });
 
-  it("treats only HTTP 409 as a category conflict", () => {
-    assert.equal(isCategoryConflict(new OpsApiError("x", 409)), true);
-    assert.equal(isCategoryConflict(new OpsApiError("x", 500)), false);
+  it("treats only the receipt_category_exists code as a category conflict", () => {
+    assert.equal(
+      isCategoryConflict(
+        new OpsApiError("x", 409, undefined, "receipt_category_exists"),
+      ),
+      true,
+    );
+    assert.equal(isCategoryConflict(new OpsApiError("x", 409)), false);
+    assert.equal(
+      isCategoryConflict(
+        new OpsApiError("x", 500, undefined, "internal_error"),
+      ),
+      false,
+    );
     assert.equal(isCategoryConflict(new Error("conflict")), false);
   });
 
