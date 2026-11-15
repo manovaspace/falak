@@ -10,6 +10,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
 )
 
 const movementSource = ` FROM inventory.stock_movements sm JOIN inventory.items i ON i.id=sm.item_id AND i.org_id=$1
@@ -232,9 +233,10 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: make([]models.StockMovement, 0, len(rows))}
 	ref := batchID.String()
 	for _, row := range rows {
-		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity, ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
+		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity.Float64(), ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
+		// The exact Milli value is stored as NUMERIC text; Float64 is JSON only.
 		_, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at,org_id)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, movement.Quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt, org)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, row.quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt, org)
 		if err != nil {
 			return models.MovementBatch{}, err
 		}
@@ -256,7 +258,7 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 	if oldHash != requestHash || oldSubject != subject {
 		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity::float8,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM inventory.stock_movements sm WHERE sm.batch_id=$1 AND sm.org_id=$2 ORDER BY sm.created_at,sm.id`, result.ID, orgID(ctx))
+	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM inventory.stock_movements sm WHERE sm.batch_id=$1 AND sm.org_id=$2 ORDER BY sm.created_at,sm.id`, result.ID, orgID(ctx))
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
@@ -264,9 +266,11 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 	result.Movements = make([]models.StockMovement, 0)
 	for rows.Next() {
 		var movement models.StockMovement
-		if err := rows.Scan(&movement.ID, &movement.ItemID, &movement.LocationID, &movement.MovementType, &movement.Quantity, &movement.ReferenceID, &movement.BatchID, &movement.OperatorID, &movement.OperatorName, &movement.Notes, &movement.ReasonCode, &movement.CreatedAt); err != nil {
+		var amount quantity.Milli
+		if err := rows.Scan(&movement.ID, &movement.ItemID, &movement.LocationID, &movement.MovementType, &amount, &movement.ReferenceID, &movement.BatchID, &movement.OperatorID, &movement.OperatorName, &movement.Notes, &movement.ReasonCode, &movement.CreatedAt); err != nil {
 			return models.MovementBatch{}, err
 		}
+		movement.Quantity = amount.Float64()
 		result.Movements = append(result.Movements, movement)
 	}
 	if err := rows.Err(); err != nil {
@@ -334,9 +338,9 @@ func (t sqlMovementBatchTx) lockLocations(ctx context.Context, ids []uuid.UUID) 
 	return lockLocations(ctx, t.tx, ids)
 }
 
-func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (float64, error) {
-	var balance float64
-	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0)::float8 FROM inventory.stock_movements WHERE org_id=$3 AND item_id=$1 AND location_id=$2`, itemID, locationID, orgID(ctx)).Scan(&balance)
+func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (quantity.Milli, error) {
+	var balance quantity.Milli
+	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0) FROM inventory.stock_movements WHERE org_id=$3 AND item_id=$1 AND location_id=$2`, itemID, locationID, orgID(ctx)).Scan(&balance)
 	return balance, err
 }
 

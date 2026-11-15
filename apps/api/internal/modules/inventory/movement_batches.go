@@ -12,13 +12,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
 )
 
 type movementRow struct {
 	itemID     uuid.UUID
 	locationID uuid.UUID
 	typeName   string
-	quantity   float64
+	quantity   quantity.Milli
 	notes      *string
 	reasonCode *string
 }
@@ -37,7 +38,7 @@ type movementBatchTx interface {
 	lockItems(context.Context, []uuid.UUID) (map[uuid.UUID]string, error)
 	lockLocations(context.Context, []uuid.UUID) error
 	location(context.Context, uuid.UUID) (movementLocation, error)
-	balance(context.Context, uuid.UUID, uuid.UUID) (float64, error)
+	balance(context.Context, uuid.UUID, uuid.UUID) (quantity.Milli, error)
 }
 
 type movementLocation struct {
@@ -98,7 +99,7 @@ func (a *MovementBatchApplication) Create(ctx context.Context, request models.Mo
 		if err != nil {
 			return nil, err
 		}
-		workingBalance := make(map[string]float64)
+		workingBalance := make(map[string]quantity.Milli)
 		for _, row := range rows {
 			key := row.itemID.String() + ":" + row.locationID.String()
 			balance, found := workingBalance[key]
@@ -108,7 +109,7 @@ func (a *MovementBatchApplication) Create(ctx context.Context, request models.Mo
 					return nil, err
 				}
 			}
-			if row.quantity < 0 && balance+row.quantity < -0.000001 {
+			if row.quantity < 0 && balance+row.quantity < 0 {
 				return nil, fmt.Errorf("%w: insufficient stock", ErrConflict)
 			}
 			workingBalance[key] = balance + row.quantity
@@ -178,7 +179,7 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool, validato
 				return fmt.Errorf("%w: workflow requires a location and positive quantity", ErrInvalid)
 			}
 		case models.InventoryActionAdjust:
-			if entry.LocationID == nil || *entry.LocationID == uuid.Nil || entry.PhysicalCount == nil || math.IsNaN(*entry.PhysicalCount) || math.IsInf(*entry.PhysicalCount, 0) || *entry.PhysicalCount < 0 || !validScale(*entry.PhysicalCount) {
+			if entry.LocationID == nil || *entry.LocationID == uuid.Nil || entry.PhysicalCount == nil || !validPhysicalCount(*entry.PhysicalCount) {
 				return fmt.Errorf("%w: adjustment requires a location and non-negative physical count", ErrInvalid)
 			}
 		}
@@ -193,40 +194,54 @@ func normalizeMovementRows(ctx context.Context, tx movementBatchTx, request mode
 		if notes == nil {
 			notes = request.Notes
 		}
-		add := func(location uuid.UUID, kind string, quantity float64) error {
+		add := func(location uuid.UUID, kind string, amount quantity.Milli) error {
 			if err := validateActiveLocation(ctx, tx, location, items[entry.ItemID]); err != nil {
 				return err
 			}
-			rows = append(rows, movementRow{itemID: entry.ItemID, locationID: location, typeName: kind, quantity: quantity, notes: notes, reasonCode: entryReason(request, entry)})
+			rows = append(rows, movementRow{itemID: entry.ItemID, locationID: location, typeName: kind, quantity: amount, notes: notes, reasonCode: entryReason(request, entry)})
 			return nil
+		}
+		// Adjustments take their amount from the physical count, so the request
+		// quantity is converted only for the workflows that use it.
+		var amount quantity.Milli
+		if request.Action != models.InventoryActionAdjust {
+			converted, err := exactQuantity(entry.Quantity)
+			if err != nil {
+				return nil, err
+			}
+			amount = converted
 		}
 		switch request.Action {
 		case models.InventoryActionReceive:
-			if err := add(*entry.LocationID, models.MovementInbound, entry.Quantity); err != nil {
+			if err := add(*entry.LocationID, models.MovementInbound, amount); err != nil {
 				return nil, err
 			}
 		case models.InventoryActionTransfer:
-			if err := add(*entry.FromLocationID, models.MovementTransferOut, -entry.Quantity); err != nil {
+			if err := add(*entry.FromLocationID, models.MovementTransferOut, -amount); err != nil {
 				return nil, err
 			}
-			if err := add(*entry.ToLocationID, models.MovementTransferIn, entry.Quantity); err != nil {
+			if err := add(*entry.ToLocationID, models.MovementTransferIn, amount); err != nil {
 				return nil, err
 			}
 		case models.InventoryActionWaste:
-			if err := add(*entry.LocationID, models.MovementWaste, -entry.Quantity); err != nil {
+			if err := add(*entry.LocationID, models.MovementWaste, -amount); err != nil {
 				return nil, err
 			}
 		case models.InventoryActionConsume:
-			if err := add(*entry.LocationID, models.MovementConsume, -entry.Quantity); err != nil {
+			if err := add(*entry.LocationID, models.MovementConsume, -amount); err != nil {
 				return nil, err
 			}
 		case models.InventoryActionAdjust:
+			physical, err := exactQuantity(*entry.PhysicalCount)
+			if err != nil {
+				return nil, err
+			}
 			balance, err := tx.balance(ctx, entry.ItemID, *entry.LocationID)
 			if err != nil {
 				return nil, err
 			}
-			delta := *entry.PhysicalCount - balance
-			if !validScale(delta) {
+			delta := physical - balance
+			if !delta.InRange() {
 				return nil, fmt.Errorf("%w: adjustment exceeds supported precision", ErrInvalid)
 			}
 			if err := add(*entry.LocationID, models.MovementAdjustment, delta); err != nil {
@@ -309,9 +324,27 @@ func validWasteReason(reason string, customValidator func(string) bool) error {
 	return fmt.Errorf("%w: unsupported waste reason", ErrInvalid)
 }
 
-func validPositiveQuantity(value float64) bool {
-	return value > 0 && !math.IsNaN(value) && !math.IsInf(value, 0) && validScale(value)
+// exactQuantity converts a validated request amount to thousandths. It fails
+// on NaN, Inf, more than three decimals or values outside NUMERIC(12,3).
+func exactQuantity(value float64) (quantity.Milli, error) {
+	m, err := quantity.FromFloat(value)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	return m, nil
 }
+
+func validPositiveQuantity(value float64) bool {
+	m, err := quantity.FromFloat(value)
+	return err == nil && m > 0 && m.InRange()
+}
+
+func validPhysicalCount(value float64) bool {
+	m, err := quantity.FromFloat(value)
+	return err == nil && m >= 0 && m.InRange()
+}
+
+// validScale is used for catalog thresholds in store_items.go, which stay float.
 func validScale(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0) && math.Abs(value) <= 999999999.999 && math.Abs(value*1000-math.Round(value*1000)) < 0.000001
 }
