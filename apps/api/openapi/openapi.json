@@ -278,6 +278,7 @@
                 "type": "string"
               },
               "status": {
+                "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
                 "type": "string"
               }
             },
@@ -719,6 +720,7 @@
             "type": "string"
           },
           "role": {
+            "description": "Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization",
             "type": "string"
           },
           "scope": {
@@ -738,6 +740,7 @@
       "IamAssignmentInput": {
         "properties": {
           "role": {
+            "description": "Open set: a system role key or a custom role key of the organization",
             "maxLength": 64,
             "type": "string"
           },
@@ -758,7 +761,24 @@
       "IamAuditEntry": {
         "properties": {
           "action": {
-            "description": "role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed.",
+            "enum": [
+              "role.created",
+              "role.updated",
+              "role.deleted",
+              "assignment.granted",
+              "assignment.revoked",
+              "assignment.replaced",
+              "subject.first_seen",
+              "module.enabled",
+              "module.disabled",
+              "org.provisioned",
+              "assignments.removed",
+              "subscription.changed",
+              "limits.overridden",
+              "module.requested",
+              "module.request_cancelled",
+              "module.request_resolved"
+            ],
             "type": "string"
           },
           "actor_subject": {
@@ -790,6 +810,15 @@
             "type": "string"
           },
           "target_type": {
+            "enum": [
+              "role",
+              "assignment",
+              "subject",
+              "module",
+              "limits",
+              "subscription",
+              "org"
+            ],
             "type": "string"
           }
         },
@@ -1488,6 +1517,7 @@
             "type": "array"
           },
           "status": {
+            "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "subject": {
@@ -1536,6 +1566,7 @@
             "type": "string"
           },
           "status": {
+            "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "tier": {
@@ -1657,6 +1688,7 @@
       "MemberStatusResult": {
         "properties": {
           "status": {
+            "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "subject": {
@@ -1829,6 +1861,13 @@
       "MovementBatch": {
         "properties": {
           "action": {
+            "enum": [
+              "receive",
+              "transfer",
+              "waste",
+              "consume",
+              "adjust"
+            ],
             "type": "string"
           },
           "created_at": {
@@ -3330,6 +3369,24 @@
       "StaffAuditItem": {
         "properties": {
           "action": {
+            "enum": [
+              "role.created",
+              "role.updated",
+              "role.deleted",
+              "assignment.granted",
+              "assignment.revoked",
+              "assignment.replaced",
+              "subject.first_seen",
+              "module.enabled",
+              "module.disabled",
+              "org.provisioned",
+              "assignments.removed",
+              "subscription.changed",
+              "limits.overridden",
+              "module.requested",
+              "module.request_cancelled",
+              "module.request_resolved"
+            ],
             "type": "string"
           },
           "actor_subject": {
@@ -3368,6 +3425,15 @@
             "type": "string"
           },
           "target_type": {
+            "enum": [
+              "role",
+              "assignment",
+              "subject",
+              "module",
+              "limits",
+              "subscription",
+              "org"
+            ],
             "type": "string"
           }
         },
@@ -3458,6 +3524,11 @@
             "type": "string"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "note": {
@@ -3496,6 +3567,12 @@
             ]
           },
           "status": {
+            "enum": [
+              "open",
+              "approved",
+              "declined",
+              "cancelled"
+            ],
             "type": "string"
           }
         },
@@ -3523,6 +3600,11 @@
             "type": "string"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "note": {
@@ -3621,6 +3703,11 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "active",
+              "trial",
+              "suspended"
+            ],
             "type": "string"
           },
           "updated_at": {
@@ -3736,6 +3823,11 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "enabled",
+              "available",
+              "not_in_plan"
+            ],
             "type": "string"
           }
         },
@@ -3804,7 +3896,13 @@
             "type": "string"
           },
           "status": {
-            "description": "Stored subscription status; empty when the organization has no subscription row",
+            "description": "Stored subscription status; empty string when the organization has no subscription row",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              ""
+            ],
             "type": "string"
           }
         },
@@ -3845,6 +3943,11 @@
             "type": "boolean"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "success": {
@@ -3891,6 +3994,11 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "active",
+              "trial",
+              "suspended"
+            ],
             "type": "string"
           }
         },
@@ -4580,13 +4688,8 @@
                       "description": "The plan the organization is subscribed to; null when it has no subscription"
                     },
                     "roles": {
+                      "description": "System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open",
                       "items": {
-                        "enum": [
-                          "developer",
-                          "admin",
-                          "supervisor",
-                          "staff"
-                        ],
                         "type": "string"
                       },
                       "type": "array"
@@ -6529,6 +6632,7 @@
                 "schema": {
                   "properties": {
                     "status": {
+                      "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
                       "type": "string"
                     },
                     "subject": {
@@ -8815,6 +8919,11 @@
             "name": "key",
             "required": true,
             "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
               "type": "string"
             }
           }

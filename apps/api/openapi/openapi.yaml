@@ -159,7 +159,7 @@ paths:
                 properties:
                   subject: { type: string }
                   display_name: { type: string, description: Self-reported name; empty until the account sets one }
-                  roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
+                  roles: { type: array, items: { type: string }, description: "System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open" }
                   permissions: { type: array, items: { type: string } }
                   modules: { type: array, items: { type: string }, description: Enabled module names }
                   plan: { anyOf: [{ $ref: "#/components/schemas/SessionPlan" }, { type: "null" }], description: "The plan the organization is subscribed to; null when it has no subscription" }
@@ -1499,7 +1499,7 @@ paths:
                 properties:
                   subject: { type: string }
                   tier: { type: string, enum: [owner, admin, member] }
-                  status: { type: string }
+                  status: { type: string, description: "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values." }
         "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not grant this tier }
         "404": { $ref: "#/components/responses/ApiError", description: Member not found }
         "409": { $ref: "#/components/responses/ApiError", description: Conflict, such as demoting the last owner }
@@ -1998,7 +1998,7 @@ paths:
         - name: key
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, enum: [inventory, finance, people] }
       requestBody:
         required: true
         content:
@@ -2685,14 +2685,14 @@ components:
       properties:
         id: { type: string, format: uuid }
         subject: { type: string }
-        role: { type: string }
+        role: { type: string, description: "Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     IamAssignmentInput:
       type: object
       required: [subject, role]
       properties:
         subject: { type: string, maxLength: 128 }
-        role: { type: string, maxLength: 64 }
+        role: { type: string, maxLength: 64, description: "Open set: a system role key or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     IamAuditEntry:
       type: object
@@ -2700,10 +2700,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action:
-          type: string
-          description: "role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed."
-        target_type: { type: string }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
         after: { type: [object, "null"], description: State after the change; null when the change removed the target. }
@@ -2748,7 +2746,7 @@ components:
         subject: { type: string }
         display_name: { type: string, description: Falak display name; empty when the member has none. }
         tier: { type: string, enum: [owner, admin, member] }
-        status: { type: string }
+        status: { type: string, description: "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values." }
         joined_at: { type: string, description: Orbit membership creation time. }
         roles: { type: array, items: { $ref: "#/components/schemas/MemberRole" } }
     MemberRole:
@@ -2779,7 +2777,7 @@ components:
         email: { type: string }
         phone: { type: string }
         tier: { type: string, enum: [owner, admin, member] }
-        status: { type: string }
+        status: { type: string, description: "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values." }
         inviter_id: { type: string }
         expires_at: { type: string }
         accepted_at: { type: string }
@@ -2845,7 +2843,7 @@ components:
             email: { type: string }
             phone: { type: string, description: "E.164 number, present only for a phone invitation." }
             role: { type: string, enum: [owner, admin, member] }
-            status: { type: string }
+            status: { type: string, description: "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values." }
             inviter_id: { type: string }
             expires_at: { type: string, format: date-time }
             accepted_at: { type: string, format: date-time }
@@ -2860,7 +2858,7 @@ components:
       required: [subject, status]
       properties:
         subject: { type: string }
-        status: { type: string }
+        status: { type: string, description: "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values." }
     OrganizationList:
       type: object
       description: Orbit Auth organization list, forwarded unchanged.
@@ -3056,7 +3054,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         request_id: { type: string, format: uuid }
-        action: { type: string }
+        action: { type: string, enum: [receive, transfer, waste, consume, adjust] }
         created_at: { type: string, format: date-time }
         movements:
           type: array
@@ -3138,7 +3136,7 @@ components:
       required: [plan_key, status, started_at, changed_by, reason, updated_at]
       properties:
         plan_key: { type: string }
-        status: { type: string }
+        status: { type: string, enum: [active, trial, suspended] }
         started_at: { type: string, format: date-time }
         ends_at: { type: [string, "null"], format: date-time }
         changed_by: { type: string }
@@ -3154,7 +3152,7 @@ components:
         plan_key: { type: string, description: Empty when the organization has no subscription row }
         plan_name_fa: { type: string, description: Empty when the organization has no subscription row }
         plan_name_en: { type: string, description: Empty when the organization has no subscription row }
-        status: { type: string, description: Stored subscription status; empty when the organization has no subscription row }
+        status: { type: string, enum: [active, trial, suspended, ""], description: Stored subscription status; empty string when the organization has no subscription row }
         state:
           type: string
           enum: [active, trial, suspended, expired]
@@ -3180,13 +3178,13 @@ components:
         description_fa: { type: string }
         description_en: { type: string }
         icon: { type: string }
-        state: { type: string }
+        state: { type: string, enum: [enabled, available, not_in_plan] }
     StaffOpenRequest:
       type: object
       required: [id, module, note, created_at]
       properties:
         id: { type: string, format: uuid }
-        module: { type: string }
+        module: { type: string, enum: [inventory, finance, people] }
         note: { type: string }
         created_at: { type: string, format: date-time }
     StaffUsage:
@@ -3224,7 +3222,7 @@ components:
       required: [plan_key, status, reason]
       properties:
         plan_key: { type: string }
-        status: { type: string }
+        status: { type: string, enum: [active, trial, suspended] }
         ends_at: { type: [string, "null"], format: date-time }
         reason: { type: string, minLength: 3 }
     StaffUpdateLimitsRequest:
@@ -3244,7 +3242,7 @@ components:
       required: [success, module, enabled]
       properties:
         success: { type: boolean }
-        module: { type: string }
+        module: { type: string, enum: [inventory, finance, people] }
         enabled: { type: boolean }
     StaffModuleRequestItem:
       type: object
@@ -3254,10 +3252,10 @@ components:
         org_id: { type: string, format: uuid }
         org_name: { type: string }
         org_slug: { type: string }
-        module: { type: string }
+        module: { type: string, enum: [inventory, finance, people] }
         requested_by: { type: string }
         note: { type: string }
-        status: { type: string }
+        status: { type: string, enum: [open, approved, declined, cancelled] }
         resolved_by: { type: [string, "null"] }
         resolution_note: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
@@ -3287,8 +3285,8 @@ components:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string }
-        target_type: { type: string }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org] }
         target_id: { type: string }
         before: { type: [object, "null"], additionalProperties: true }
         after: { type: [object, "null"], additionalProperties: true }

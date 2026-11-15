@@ -525,12 +525,18 @@ export type IamRoleUpdate = {
 export type IamAssignment = {
     id: string;
     subject: string;
+    /**
+     * Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization
+     */
     role: string;
     scope?: RoleAssignmentScope;
 };
 
 export type IamAssignmentInput = {
     subject: string;
+    /**
+     * Open set: a system role key or a custom role key of the organization
+     */
     role: string;
     scope?: RoleAssignmentScope;
 };
@@ -538,11 +544,8 @@ export type IamAssignmentInput = {
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    /**
-     * role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed.
-     */
-    action: string;
-    target_type: string;
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org';
     target_id: string;
     /**
      * State before the change; null when the change created the target.
@@ -595,6 +598,9 @@ export type Member = {
      */
     display_name: string;
     tier: 'owner' | 'admin' | 'member';
+    /**
+     * Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.
+     */
     status: string;
     /**
      * Orbit membership creation time.
@@ -624,6 +630,9 @@ export type MemberInvite = {
     email?: string;
     phone?: string;
     tier?: 'owner' | 'admin' | 'member';
+    /**
+     * Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.
+     */
     status: string;
     inviter_id?: string;
     expires_at?: string;
@@ -707,6 +716,9 @@ export type AcceptedInviteEnvelope = {
          */
         phone?: string;
         role?: 'owner' | 'admin' | 'member';
+        /**
+         * Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.
+         */
         status: string;
         inviter_id?: string;
         expires_at: string;
@@ -721,6 +733,9 @@ export type MemberTierInput = {
 
 export type MemberStatusResult = {
     subject: string;
+    /**
+     * Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.
+     */
     status: string;
 };
 
@@ -911,7 +926,7 @@ export type MovementBatchInput = {
 export type MovementBatch = {
     id: string;
     request_id: string;
-    action: string;
+    action: 'receive' | 'transfer' | 'waste' | 'consume' | 'adjust';
     created_at: string;
     movements: Array<StockMovement>;
 };
@@ -992,7 +1007,7 @@ export type StaffLimitOverrides = {
 
 export type StaffSubscription = {
     plan_key: string;
-    status: string;
+    status: 'active' | 'trial' | 'suspended';
     started_at: string;
     ends_at?: string | null;
     changed_by: string;
@@ -1017,9 +1032,9 @@ export type StaffTenantSummary = {
      */
     plan_name_en: string;
     /**
-     * Stored subscription status; empty when the organization has no subscription row
+     * Stored subscription status; empty string when the organization has no subscription row
      */
-    status: string;
+    status: 'active' | 'trial' | 'suspended' | '';
     /**
      * Effective subscription state; an organization without a subscription row is active
      */
@@ -1044,12 +1059,12 @@ export type StaffTenantModule = {
     description_fa: string;
     description_en: string;
     icon: string;
-    state: string;
+    state: 'enabled' | 'available' | 'not_in_plan';
 };
 
 export type StaffOpenRequest = {
     id: string;
-    module: string;
+    module: 'inventory' | 'finance' | 'people';
     note: string;
     created_at: string;
 };
@@ -1077,7 +1092,7 @@ export type StaffTenantDetail = {
 
 export type StaffUpdateSubscriptionRequest = {
     plan_key: string;
-    status: string;
+    status: 'active' | 'trial' | 'suspended';
     ends_at?: string | null;
     reason: string;
 };
@@ -1094,7 +1109,7 @@ export type StaffToggleModuleRequest = {
 
 export type StaffToggleModuleResponse = {
     success: boolean;
-    module: string;
+    module: 'inventory' | 'finance' | 'people';
     enabled: boolean;
 };
 
@@ -1103,10 +1118,10 @@ export type StaffModuleRequestItem = {
     org_id: string;
     org_name: string;
     org_slug: string;
-    module: string;
+    module: 'inventory' | 'finance' | 'people';
     requested_by: string;
     note: string;
-    status: string;
+    status: 'open' | 'approved' | 'declined' | 'cancelled';
     resolved_by?: string | null;
     resolution_note?: string | null;
     created_at: string;
@@ -1133,8 +1148,8 @@ export type StaffAuditItem = {
     id: string;
     org_id: string;
     actor_subject: string;
-    action: string;
-    target_type: string;
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org';
     target_id: string;
     before: {
         [key: string]: unknown;
@@ -1565,7 +1580,10 @@ export type GetSessionResponses = {
          * Self-reported name; empty until the account sets one
          */
         display_name?: string;
-        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
+        /**
+         * System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open
+         */
+        roles: Array<string>;
         permissions: Array<string>;
         /**
          * Enabled module names
@@ -4206,6 +4224,9 @@ export type SetMemberTierResponses = {
     200: {
         subject: string;
         tier: 'owner' | 'admin' | 'member';
+        /**
+         * Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.
+         */
         status: string;
     };
 };
@@ -5086,7 +5107,7 @@ export type ToggleStaffTenantModuleData = {
     body: StaffToggleModuleRequest;
     path: {
         id: string;
-        key: string;
+        key: 'inventory' | 'finance' | 'people';
     };
     query?: never;
     url: '/api/v1/staff/tenants/{id}/modules/{key}/toggle';
