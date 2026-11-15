@@ -582,7 +582,7 @@ func TestMemberRefusalsCarryCodes(t *testing.T) {
 		{"invite without a contact", http.MethodPost, "/api/v1/members/invites", `{"tier":"member"}`, http.StatusBadRequest, "invalid_contact"},
 		{"invite with an unknown tier", http.MethodPost, "/api/v1/members/invites", `{"email":"a@example.test","tier":"staff"}`, http.StatusBadRequest, "invalid_tier"},
 		{"gateway code outside the catalog", http.MethodPut, "/api/v1/members/owner-sub/tier", `{"tier":"owner"}`, http.StatusForbidden, "not_owner"},
-		{"gateway conflict without a code", http.MethodDelete, "/api/v1/members/owner-sub", "", http.StatusConflict, "conflict"},
+		{"gateway last-owner conflict without a code", http.MethodDelete, "/api/v1/members/owner-sub", "", http.StatusConflict, "last_owner"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

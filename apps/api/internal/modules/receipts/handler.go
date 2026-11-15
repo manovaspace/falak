@@ -934,11 +934,11 @@ func receiptFieldError(err error) error {
 	case errors.Is(err, errReceiptFieldConfig):
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load receipt field configuration")
 	case errors.As(err, &unknown):
-		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldUnknown, err.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.UnknownOptionalField, err.Error())
 	case errors.As(err, &missing):
-		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldRequired, err.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.OptionalFieldRequired, err.Error())
 	case errors.As(err, &invalidType):
-		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptOptionalFieldInvalid, err.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidOptionalField, err.Error())
 	case errors.Is(err, errReceiptLinesDisabled):
 		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptLinesDisabled, err.Error())
 	case errors.Is(err, errReceiptLineInvalid):

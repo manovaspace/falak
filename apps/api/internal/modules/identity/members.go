@@ -418,6 +418,8 @@ func gatewayCode(status int, upstreamCode, message string) apierr.Code {
 		return apierr.InviteExpired
 	case status == http.StatusForbidden && strings.Contains(reason, "owner"):
 		return apierr.NotOwner
+	case status == http.StatusConflict && strings.Contains(reason, "owner"):
+		return apierr.LastOwner
 	}
 	return apierr.FromStatus(status)
 }

@@ -30,24 +30,28 @@ const (
 	ModuleNotEnabled       Code = "module_not_enabled"
 
 	// Field and request codes more than one module uses.
-	NameRequired        Code = "name_required"
-	InvalidName         Code = "invalid_name"
-	InvalidStatus       Code = "invalid_status"
-	InvalidSort         Code = "invalid_sort"
-	InvalidDate         Code = "invalid_date"
-	InvalidDateRange    Code = "invalid_date_range"
-	ReasonRequired      Code = "reason_required"
-	InvalidReason       Code = "invalid_reason"
-	InvalidQuantity     Code = "invalid_quantity"
-	InvalidAmount       Code = "invalid_amount"
-	FileRequired        Code = "file_required"
-	FileTooLarge        Code = "file_too_large"
-	UnsupportedFileType Code = "unsupported_file_type"
-	InvalidFile         Code = "invalid_file"
-	VersionConflict     Code = "version_conflict"
-	SubjectRequired     Code = "subject_required"
-	InvalidSubject      Code = "invalid_subject"
-	PermissionRequired  Code = "permission_required"
+	NameRequired          Code = "name_required"
+	InvalidName           Code = "invalid_name"
+	InvalidStatus         Code = "invalid_status"
+	InvalidSort           Code = "invalid_sort"
+	InvalidDate           Code = "invalid_date"
+	InvalidDateRange      Code = "invalid_date_range"
+	ReasonRequired        Code = "reason_required"
+	InvalidReason         Code = "invalid_reason"
+	InvalidQuantity       Code = "invalid_quantity"
+	InvalidAmount         Code = "invalid_amount"
+	FileRequired          Code = "file_required"
+	FileTooLarge          Code = "file_too_large"
+	UnsupportedFileType   Code = "unsupported_file_type"
+	InvalidFile           Code = "invalid_file"
+	VersionConflict       Code = "version_conflict"
+	SubjectRequired       Code = "subject_required"
+	InvalidSubject        Code = "invalid_subject"
+	PermissionRequired    Code = "permission_required"
+	UnknownOptionalField  Code = "unknown_optional_field"
+	OptionalFieldRequired Code = "optional_field_required"
+	InvalidOptionalField  Code = "invalid_optional_field"
+	InvalidDisplayName    Code = "invalid_display_name"
 )
 
 var commonCodes = []Code{
@@ -95,4 +99,8 @@ var commonCodes = []Code{
 	SubjectRequired,
 	InvalidSubject,
 	PermissionRequired,
+	UnknownOptionalField,
+	OptionalFieldRequired,
+	InvalidOptionalField,
+	InvalidDisplayName,
 }

@@ -11,9 +11,6 @@ const (
 	InvalidHasMovements    Code = "invalid_has_movements"
 	InvalidIsActive        Code = "invalid_is_active"
 	InvalidReasonType      Code = "invalid_reason_type"
-	UnknownOptionalField   Code = "unknown_optional_field"
-	OptionalFieldRequired  Code = "optional_field_required"
-	InvalidOptionalField   Code = "invalid_optional_field"
 	InsufficientStock      Code = "insufficient_stock"
 	StorageMismatch        Code = "storage_mismatch"
 	CategoryInactive       Code = "category_inactive"
@@ -33,9 +30,6 @@ var inventoryCodes = []Code{
 	InvalidHasMovements,
 	InvalidIsActive,
 	InvalidReasonType,
-	UnknownOptionalField,
-	OptionalFieldRequired,
-	InvalidOptionalField,
 	InsufficientStock,
 	StorageMismatch,
 	CategoryInactive,

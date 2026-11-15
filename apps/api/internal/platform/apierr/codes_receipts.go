@@ -13,9 +13,6 @@ const (
 	ReceiptInvalidLines             Code = "receipt_invalid_lines"
 	ReceiptInvalidPayerAccountID    Code = "receipt_invalid_payer_account_id"
 	ReceiptInvalidReceiverID        Code = "receipt_invalid_receiver_id"
-	ReceiptOptionalFieldUnknown     Code = "receipt_optional_field_unknown"
-	ReceiptOptionalFieldRequired    Code = "receipt_optional_field_required"
-	ReceiptOptionalFieldInvalid     Code = "receipt_optional_field_invalid"
 	ReceiptLinesDisabled            Code = "receipt_lines_disabled"
 	ReceiptLineInvalid              Code = "receipt_line_invalid"
 	ReceiptLineItemUnavailable      Code = "receipt_line_item_unavailable"
@@ -59,9 +56,6 @@ var receiptsCodes = []Code{
 	ReceiptInvalidLines,
 	ReceiptInvalidPayerAccountID,
 	ReceiptInvalidReceiverID,
-	ReceiptOptionalFieldUnknown,
-	ReceiptOptionalFieldRequired,
-	ReceiptOptionalFieldInvalid,
 	ReceiptLinesDisabled,
 	ReceiptLineInvalid,
 	ReceiptLineItemUnavailable,

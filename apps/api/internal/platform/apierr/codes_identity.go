@@ -25,7 +25,6 @@ const (
 	UnknownPermission              Code = "unknown_permission"
 	InvalidScope                   Code = "invalid_scope"
 	InvalidAccessState             Code = "invalid_access_state"
-	InvalidDisplayName             Code = "invalid_display_name"
 	DisplayNameRequired            Code = "display_name_required"
 	AccountRenameForbidden         Code = "account_rename_forbidden"
 	AccessNotAssigned              Code = "access_not_assigned"
@@ -66,7 +65,6 @@ var identityCodes = []Code{
 	UnknownPermission,
 	InvalidScope,
 	InvalidAccessState,
-	InvalidDisplayName,
 	DisplayNameRequired,
 	AccountRenameForbidden,
 	AccessNotAssigned,
