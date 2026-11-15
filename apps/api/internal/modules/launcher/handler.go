@@ -79,6 +79,7 @@ type planDTO struct {
 	Key    string `json:"key"`
 	NameFA string `json:"name_fa"`
 	NameEN string `json:"name_en"`
+	State  string `json:"state"`
 }
 
 // meterDTO is one meter. limit is null when the plan leaves the meter unlimited.
@@ -133,7 +134,7 @@ func (h Handler) plan(c fiber.Ctx) error {
 	}
 	body := planResponse{Meters: make([]meterDTO, 0, len(status.Meters))}
 	if status.Plan != nil {
-		body.Plan = &planDTO{Key: status.Plan.Key, NameFA: status.Plan.NameFa, NameEN: status.Plan.NameEn}
+		body.Plan = &planDTO{Key: status.Plan.Key, NameFA: status.Plan.NameFa, NameEN: status.Plan.NameEn, State: string(status.Plan.State)}
 	}
 	for _, meter := range status.Meters {
 		body.Meters = append(body.Meters, meterDTO{Meter: string(meter.Meter), Limit: meter.Limit, Used: meter.Used})

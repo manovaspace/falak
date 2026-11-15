@@ -68,6 +68,14 @@ export const messages = {
     planLoadFailed: "طرح نیومد! یه دفه دیگه امتحان کنین.",
     planNone: "هنوز طرحی برای این سازمان ثبت نشده است.",
     planPlaceholder: "مدیریت طرح و سهمیه‌ها به‌زودی در این صفحه می‌آید.",
+    subscriptionReadOnlyTitle: "حساب شما فقط‌خواندنی است",
+    subscriptionSuspendedBody:
+      "اشتراک این سازمان معلق شده است. می‌توانید اطلاعات را ببینید، اما ثبت و ویرایش تا فعال‌شدن دوباره ممکن نیست. برای فعال‌سازی با پشتیبانی تماس بگیرید.",
+    subscriptionExpiredBody:
+      "مدت اشتراک این سازمان تمام شده است. می‌توانید اطلاعات را ببینید، اما ثبت و ویرایش تا تمدید اشتراک ممکن نیست.",
+    subscriptionViewPlan: "مشاهده اشتراک",
+    subscriptionSuspendedError: "اشتراک معلق است؛ ثبت و ویرایش ممکن نیست.",
+    subscriptionExpiredError: "اشتراک تمام شده است؛ ثبت و ویرایش ممکن نیست.",
     peopleEmptyHint: "با «افزودن کارمند» اولین نفر رو ثبت کن.",
     inventoryTruncated:
       "فقط بخشی از موجودی بار شده؛ عددها و هشدارها ممکنه کامل نباشن. برای دیدن بقیه جستجو کنین.",
@@ -138,6 +146,10 @@ export const messages = {
     peopleOtherDeductions: "سایر کسورات",
     peoplePayPeriod: "دورهٔ پرداخت",
     peoplePeriodPay: "حقوق دوره",
+    payrollInactiveHint: "این کارمند غیرفعال است و در لیست حقوق محاسبه نمی‌شود.",
+    payrollNegativeNet: "کسورات بیشتر از دریافتی است",
+    payrollNegativeNetHint:
+      "خالص پرداختی منفی شده است. کسورات یا حقوق پایه را بازبینی کنید.",
     peopleProfile: "پروفایل",
     peopleReactivate: "فعال‌سازی مجدد",
     peopleSaved: "ذخیره شد.",
@@ -1017,6 +1029,16 @@ export const messages = {
     planLoadFailed: "Could not load the plan. Try again.",
     planNone: "This organization has no plan yet.",
     planPlaceholder: "Plan limits and changes will appear on this page soon.",
+    subscriptionReadOnlyTitle: "Your account is read-only",
+    subscriptionSuspendedBody:
+      "This organization's subscription is suspended. You can view your data, but adding and editing are paused until it is reactivated. Contact support to reactivate.",
+    subscriptionExpiredBody:
+      "This organization's subscription has ended. You can view your data, but adding and editing are paused until the subscription is renewed.",
+    subscriptionViewPlan: "View subscription",
+    subscriptionSuspendedError:
+      "The subscription is suspended; changes are not saved.",
+    subscriptionExpiredError:
+      "The subscription has ended; changes are not saved.",
     peopleEmptyHint: "Add your first person with “Add employee”.",
     inventoryTruncated:
       "Only part of the inventory was loaded, so numbers and alerts may be incomplete. Search to find the rest.",
@@ -1087,6 +1109,11 @@ export const messages = {
     peopleOtherDeductions: "Other deduction",
     peoplePayPeriod: "Pay period",
     peoplePeriodPay: "Period pay",
+    payrollInactiveHint:
+      "This employee is inactive and is not included in payroll.",
+    payrollNegativeNet: "Deductions exceed pay",
+    payrollNegativeNetHint:
+      "Net pay is negative. Review the deductions or the base wage.",
     peopleProfile: "Profile",
     peopleReactivate: "Reactivate",
     peopleSaved: "Saved.",

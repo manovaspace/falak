@@ -10,7 +10,10 @@ import {
 } from "@manovaspace/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { updateStaffTenantSubscription } from "../../lib/api";
+import {
+  type StaffUpdateSubscriptionRequest,
+  updateStaffTenantSubscription,
+} from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 
 interface ChangeSubscriptionDialogProps {
@@ -58,7 +61,8 @@ export function ChangeSubscriptionDialog({
         path: { id: orgID },
         body: {
           plan_key: planKey,
-          status,
+          // The select offers only the three subscription statuses the spec lists.
+          status: status as StaffUpdateSubscriptionRequest["status"],
           ends_at: endsAt ? new Date(endsAt).toISOString() : null,
           reason: trimmedReason,
         },

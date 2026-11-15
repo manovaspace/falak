@@ -168,6 +168,43 @@ describe("accountRolePolicy", () => {
 });
 
 describe("accountRoleErrorKey", () => {
+  it("maps API codes whatever the message says", () => {
+    assert.equal(
+      accountRoleErrorKey(
+        new OpsApiError(
+          "a readable sentence",
+          403,
+          undefined,
+          "role_escalation",
+        ),
+      ),
+      "accountRoleForbidden",
+    );
+    assert.equal(
+      accountRoleErrorKey(
+        new OpsApiError(
+          "a readable sentence",
+          403,
+          undefined,
+          "admin_assignment_forbidden",
+        ),
+      ),
+      "accountRoleForbidden",
+    );
+    assert.equal(
+      accountRoleErrorKey(
+        new OpsApiError("a readable sentence", 409, undefined, "last_admin"),
+      ),
+      "accountRoleLastAdmin",
+    );
+    assert.equal(
+      accountRoleErrorKey(
+        new OpsApiError("a readable sentence", 409, undefined, "last_owner"),
+      ),
+      "lastOwner",
+    );
+  });
+
   it("maps 403 and 409 to their own localized copy", () => {
     const forbidden = accountRoleErrorKey(
       new OpsApiError("cannot assign admin or developer role", 403),

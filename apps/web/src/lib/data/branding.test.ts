@@ -36,6 +36,42 @@ describe("branding error mapping", () => {
     );
   });
 
+  it("maps API codes whatever the message says", () => {
+    assert.equal(
+      brandingErrorKey(
+        new OpsApiError(
+          "primary color must have at least 4.5:1 contrast",
+          400,
+          undefined,
+          "color_low_contrast",
+        ),
+      ),
+      "brandColorLowContrast",
+    );
+    assert.equal(
+      brandingErrorKey(
+        new OpsApiError(
+          "color must be #RRGGBB",
+          400,
+          undefined,
+          "invalid_color",
+        ),
+      ),
+      "brandInvalidColor",
+    );
+    assert.equal(
+      brandingErrorKey(
+        new OpsApiError(
+          "asset exceeds the size limit",
+          413,
+          undefined,
+          "asset_too_large",
+        ),
+      ),
+      "brandAssetTooLarge",
+    );
+  });
+
   it("maps a permission denial and unknown failures", () => {
     assert.equal(
       brandingErrorKey(new OpsApiError("forbidden", 403)),

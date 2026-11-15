@@ -27,6 +27,11 @@ export interface Employee {
   nameFa: string;
   position: string;
   positionFa: string;
+  /**
+   * Job level. Descriptive only: it is shown to people but never enters the
+   * pay calculation. Pay depends on base wage, allowances, deductions, KPI
+   * scores and the employee's active flag, not on level.
+   */
   level: number;
   baseWageToman: number;
   allowances: EmployeeAllowances;
@@ -61,7 +66,14 @@ export interface PeopleState {
   evaluations: EmployeeEvaluation[];
 }
 
+/** Non-blocking findings about a calculated pay. Pay is still returned. */
+export type PayWarning = "negative_net_pay";
+
+/** `inactive` employees are never paid: every total is 0. */
+export type PayStatus = "payable" | "inactive";
+
 export interface PayCalculation {
+  status: PayStatus;
   allowanceTotal: number;
   grossTotal: number;
   kpiBonusTotal: number;
@@ -72,6 +84,7 @@ export interface PayCalculation {
     earnedRatio: number;
     bonusToman: number;
   }>;
+  warnings: PayWarning[];
 }
 
 export const PEOPLE_SCHEMA_VERSION = 1;

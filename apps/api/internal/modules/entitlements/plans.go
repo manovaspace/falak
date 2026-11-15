@@ -67,6 +67,8 @@ type PlanSummary struct {
 	Key    string
 	NameFa string
 	NameEn string
+	// State is the effective subscription state at the time the summary was built.
+	State SubscriptionState
 }
 
 // Subscription ties one organization to one plan.

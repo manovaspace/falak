@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 )
 
@@ -69,18 +70,18 @@ func (h Handler) update(c fiber.Ctx) error {
 		Accent      *string `json:"accent"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid branding body")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_branding", "branding body is invalid")
 	}
 	if request.Primary == nil || strings.TrimSpace(*request.Primary) == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "primary is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "primary_required", "primary is required")
 	}
 	displayName, err := normalizeDisplayName(request.DisplayName)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_display_name", err.Error())
 	}
 	palette, err := BuildPalette(*request.Primary, request.Accent)
 	if err != nil {
-		return paletteError(err)
+		return paletteError(c, err)
 	}
 	actor := identity.Subject(c)
 	record, err := h.Store.Update(c.Context(), UpdateInput{
@@ -103,14 +104,14 @@ func (h Handler) putAsset(kind AssetKind) fiber.Handler {
 		}
 		data, err := readUpload(c, kind.MaxBytes())
 		if err != nil {
-			return err
+			return middleware.RespondFailure(c, err)
 		}
 		actor := identity.Subject(c)
 		record, err := h.Store.PutAsset(c.Context(), kind, data, actor)
 		if err != nil {
 			var assetErr *AssetError
 			if errors.As(err, &assetErr) {
-				return fiber.NewError(assetErr.Status, assetErr.Code)
+				return middleware.RespondError(c, assetErr.Status, assetErr.Code, assetErr.Message)
 			}
 			return fiber.NewError(fiber.StatusInternalServerError, "unable to save branding image")
 		}
@@ -174,31 +175,31 @@ func readUpload(c fiber.Ctx, limit int64) ([]byte, error) {
 	if strings.HasPrefix(strings.ToLower(c.Get(fiber.HeaderContentType)), "multipart/form-data") {
 		fileHeader, err := c.FormFile("file")
 		if err != nil || fileHeader == nil {
-			return nil, fiber.NewError(fiber.StatusBadRequest, "file is required")
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "file_required", Message: "file is required"}
 		}
 		if fileHeader.Size > limit {
-			return nil, fiber.NewError(fiber.StatusRequestEntityTooLarge, "asset_too_large")
+			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
 		}
 		file, err := fileHeader.Open()
 		if err != nil {
-			return nil, fiber.NewError(fiber.StatusBadRequest, "unable to read asset file")
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "unreadable_asset", Message: "unable to read asset file"}
 		}
 		defer func() { _ = file.Close() }()
 		data, err := io.ReadAll(io.LimitReader(file, limit+1))
 		if err != nil {
-			return nil, fiber.NewError(fiber.StatusBadRequest, "unable to read asset file")
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "unreadable_asset", Message: "unable to read asset file"}
 		}
 		if int64(len(data)) > limit {
-			return nil, fiber.NewError(fiber.StatusRequestEntityTooLarge, "asset_too_large")
+			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
 		}
 		return data, nil
 	}
 	data := c.Body()
 	if len(data) == 0 {
-		return nil, fiber.NewError(fiber.StatusBadRequest, "asset_required")
+		return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "asset_required", Message: "asset body is required"}
 	}
 	if int64(len(data)) > limit {
-		return nil, fiber.NewError(fiber.StatusRequestEntityTooLarge, "asset_too_large")
+		return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
 	}
 	return data, nil
 }
@@ -232,12 +233,14 @@ func normalizeDisplayName(raw *string) (*string, error) {
 	return NormalizeDisplayName(*raw)
 }
 
-func paletteError(err error) error {
+// paletteError renders a palette validation failure with its stable code. The
+// message is the prose the PaletteError carries.
+func paletteError(c fiber.Ctx, err error) error {
 	var target *PaletteError
 	if errors.As(err, &target) {
-		return fiber.NewError(fiber.StatusBadRequest, target.Code)
+		return middleware.RespondError(c, fiber.StatusBadRequest, target.Code, target.Message)
 	}
-	return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_branding", err.Error())
 }
 
 func etagMatches(header, etag string) bool {

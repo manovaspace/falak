@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   type QueryClient,
@@ -66,9 +67,22 @@ export function accountRolePolicy(
 export type AccountRoleErrorKey =
   | "accountRoleForbidden"
   | "accountRoleLastAdmin"
-  | "accountRoleSaveFailed";
+  | "accountRoleSaveFailed"
+  | "lastOwner";
+
+const ACCOUNT_ROLE_CODE_KEYS = new Map<string, AccountRoleErrorKey>([
+  ["role_escalation", "accountRoleForbidden"],
+  ["admin_role_forbidden", "accountRoleForbidden"],
+  ["admin_assignment_forbidden", "accountRoleForbidden"],
+  ["last_admin", "accountRoleLastAdmin"],
+  ["last_owner", "lastOwner"],
+]);
 
 export function accountRoleErrorKey(error: unknown): AccountRoleErrorKey {
+  const code = apiErrorCode(error);
+  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
+  const byCode = code ? ACCOUNT_ROLE_CODE_KEYS.get(code) : undefined;
+  if (byCode) return byCode;
   if (error instanceof OpsApiError) {
     if (error.status === 403) return "accountRoleForbidden";
     if (error.status === 409) return "accountRoleLastAdmin";

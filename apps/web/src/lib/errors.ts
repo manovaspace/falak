@@ -1,4 +1,4 @@
-import { OpsApiError } from "@falak/core";
+import { apiErrorCode, OpsApiError } from "@falak/core";
 
 /**
  * Best-effort message from an error, or the fallback. Server and browser
@@ -81,6 +81,9 @@ export type SubmitErrorCopy = {
   actionFailedFallback: string;
   storageError: string;
   insufficientStock: string;
+  subscriptionSuspended: string;
+  subscriptionExpired: string;
+  planLimitReached: string;
 };
 
 /**
@@ -100,6 +103,14 @@ export function describeSubmitError(
   if (isTransportError(error)) return copy[networkErrorKey(copy.online)];
   if (isStorageMismatch(error)) return copy.storageError;
   if (isInsufficientStock(error)) return copy.insufficientStock;
+  switch (apiErrorCode(error)) {
+    case "subscription_suspended":
+      return copy.subscriptionSuspended;
+    case "subscription_expired":
+      return copy.subscriptionExpired;
+    case "plan_limit_reached":
+      return copy.planLimitReached;
+  }
   if (error instanceof OpsApiError) return copy.actionFailedFallback;
   return describeError(error, copy.actionFailedFallback);
 }
@@ -122,7 +133,10 @@ export function apiErrorKind(error: unknown): ApiErrorKind {
 export type ApiErrorMessageKey =
   | "actionConflict"
   | "actionInvalid"
-  | "actionFailedFallback";
+  | "actionFailedFallback"
+  | "subscriptionSuspendedError"
+  | "subscriptionExpiredError"
+  | "planLimitReached";
 
 const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
   conflict: "actionConflict",
@@ -131,9 +145,24 @@ const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
 };
 
 /**
+ * Machine codes the API sends in the error envelope, mapped to their copy. The
+ * code is matched first; anything else falls back to the status family.
+ */
+const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
+  ["subscription_suspended", "subscriptionSuspendedError"],
+  ["subscription_expired", "subscriptionExpiredError"],
+  ["plan_limit_reached", "planLimitReached"],
+]);
+
+/**
  * i18n key for a failed catalog or inventory write. The API answers in English,
  * so screens render this key through `t` instead of echoing the server text.
+ * A known machine code wins over the status family.
  */
 export function apiErrorMessageKey(error: unknown): ApiErrorMessageKey {
+  const code = apiErrorCode(error);
+  const codeKey =
+    code === undefined ? undefined : API_ERROR_CODE_KEYS.get(code);
+  if (codeKey) return codeKey;
   return API_ERROR_MESSAGE_KEYS[apiErrorKind(error)];
 }

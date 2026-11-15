@@ -21,12 +21,16 @@ func (a *StoreAdapter) GetOrg(ctx context.Context, orgID uuid.UUID) (provisionin
 	return a.Provisioning.GetOrg(ctx, orgID)
 }
 
-func (a *StoreAdapter) ListOrgs(ctx context.Context, search string, limit, offset int) ([]provisioning.OrgRecord, int64, error) {
-	return a.Provisioning.ListOrgs(ctx, search, limit, offset)
+func (a *StoreAdapter) ListOrgs(ctx context.Context, filter provisioning.OrgFilter, limit, offset int) ([]provisioning.OrgRecord, int64, error) {
+	return a.Provisioning.ListOrgs(ctx, filter, limit, offset)
 }
 
 func (a *StoreAdapter) GetSubscription(ctx context.Context, orgID uuid.UUID) (*entitlements.Subscription, error) {
 	return a.Entitlements.GetSubscription(ctx, orgID)
+}
+
+func (a *StoreAdapter) ListSubscriptions(ctx context.Context) ([]entitlements.Subscription, error) {
+	return a.Entitlements.ListSubscriptions(ctx)
 }
 
 func (a *StoreAdapter) SetSubscription(ctx context.Context, orgID uuid.UUID, planKey, status, actor, reason string) (entitlements.Subscription, error) {

@@ -19,6 +19,15 @@ later, and an operator drives them today through `cmd/entitlements`.
   plan key, a status (`active`, `trial` or `suspended`), `changed_by` and
   `reason`. An organization's enabled modules are always a subset of its plan's
   modules.
+- The effective subscription state is computed from `status`, `ends_at` and the
+  current time (`EffectiveState` in `subscription_state.go`): `suspended` is
+  suspended; `active` or `trial` past `ends_at` is `expired`; `trial` is `trial`;
+  otherwise `active`. An organization without a row is `active`. `suspended` and
+  `expired` refuse writes (any method other than GET, HEAD or OPTIONS) on the
+  inventory, receipts and people routes with 403 `subscription_suspended` or
+  `subscription_expired`, and keep reads. Identity, members, roles, branding,
+  launcher, plan and staff routes are not gated. `GET /api/v1/plan` and the
+  session `plan` object carry the state as `state`.
 - `entitlements.module_requests` holds one row per upgrade request: the requester,
   note, status (`open`, `approved`, `declined` or `cancelled`), resolver and
   resolution note. A partial unique index allows one `open` row per

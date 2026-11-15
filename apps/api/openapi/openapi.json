@@ -278,6 +278,7 @@
                 "type": "string"
               },
               "status": {
+                "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
                 "type": "string"
               }
             },
@@ -719,6 +720,7 @@
             "type": "string"
           },
           "role": {
+            "description": "Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization",
             "type": "string"
           },
           "scope": {
@@ -738,6 +740,7 @@
       "IamAssignmentInput": {
         "properties": {
           "role": {
+            "description": "Open set: a system role key or a custom role key of the organization",
             "maxLength": 64,
             "type": "string"
           },
@@ -758,7 +761,24 @@
       "IamAuditEntry": {
         "properties": {
           "action": {
-            "description": "role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned or assignments.removed.",
+            "enum": [
+              "role.created",
+              "role.updated",
+              "role.deleted",
+              "assignment.granted",
+              "assignment.revoked",
+              "assignment.replaced",
+              "subject.first_seen",
+              "module.enabled",
+              "module.disabled",
+              "org.provisioned",
+              "assignments.removed",
+              "subscription.changed",
+              "limits.overridden",
+              "module.requested",
+              "module.request_cancelled",
+              "module.request_resolved"
+            ],
             "type": "string"
           },
           "actor_subject": {
@@ -790,6 +810,15 @@
             "type": "string"
           },
           "target_type": {
+            "enum": [
+              "role",
+              "assignment",
+              "subject",
+              "module",
+              "limits",
+              "subscription",
+              "org"
+            ],
             "type": "string"
           }
         },
@@ -1488,6 +1517,7 @@
             "type": "array"
           },
           "status": {
+            "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "subject": {
@@ -1536,6 +1566,7 @@
             "type": "string"
           },
           "status": {
+            "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "tier": {
@@ -1657,6 +1688,7 @@
       "MemberStatusResult": {
         "properties": {
           "status": {
+            "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "subject": {
@@ -1829,6 +1861,13 @@
       "MovementBatch": {
         "properties": {
           "action": {
+            "enum": [
+              "receive",
+              "transfer",
+              "waste",
+              "consume",
+              "adjust"
+            ],
             "type": "string"
           },
           "created_at": {
@@ -3307,18 +3346,47 @@
           },
           "name_fa": {
             "type": "string"
+          },
+          "state": {
+            "description": "Effective subscription state; suspended and expired organizations are read-only (writes answer 403 subscription_suspended or subscription_expired)",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              "expired"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "key",
           "name_fa",
-          "name_en"
+          "name_en",
+          "state"
         ],
         "type": "object"
       },
       "StaffAuditItem": {
         "properties": {
           "action": {
+            "enum": [
+              "role.created",
+              "role.updated",
+              "role.deleted",
+              "assignment.granted",
+              "assignment.revoked",
+              "assignment.replaced",
+              "subject.first_seen",
+              "module.enabled",
+              "module.disabled",
+              "org.provisioned",
+              "assignments.removed",
+              "subscription.changed",
+              "limits.overridden",
+              "module.requested",
+              "module.request_cancelled",
+              "module.request_resolved"
+            ],
             "type": "string"
           },
           "actor_subject": {
@@ -3357,6 +3425,15 @@
             "type": "string"
           },
           "target_type": {
+            "enum": [
+              "role",
+              "assignment",
+              "subject",
+              "module",
+              "limits",
+              "subscription",
+              "org"
+            ],
             "type": "string"
           }
         },
@@ -3447,6 +3524,11 @@
             "type": "string"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "note": {
@@ -3485,6 +3567,12 @@
             ]
           },
           "status": {
+            "enum": [
+              "open",
+              "approved",
+              "declined",
+              "cancelled"
+            ],
             "type": "string"
           }
         },
@@ -3512,6 +3600,11 @@
             "type": "string"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "note": {
@@ -3610,6 +3703,11 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "active",
+              "trial",
+              "suspended"
+            ],
             "type": "string"
           },
           "updated_at": {
@@ -3725,6 +3823,11 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "enabled",
+              "available",
+              "not_in_plan"
+            ],
             "type": "string"
           }
         },
@@ -3747,6 +3850,15 @@
             },
             "type": "array"
           },
+          "ends_at": {
+            "description": "Subscription end date",
+            "format": "date-time",
+            "null when none": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -3755,12 +3867,15 @@
             "type": "string"
           },
           "plan_key": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "plan_name_en": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "plan_name_fa": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "provisioned_at": {
@@ -3770,7 +3885,24 @@
           "slug": {
             "type": "string"
           },
+          "state": {
+            "description": "Effective subscription state; an organization without a subscription row is active",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              "expired"
+            ],
+            "type": "string"
+          },
           "status": {
+            "description": "Stored subscription status; empty string when the organization has no subscription row",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              ""
+            ],
             "type": "string"
           }
         },
@@ -3782,6 +3914,8 @@
           "plan_name_fa",
           "plan_name_en",
           "status",
+          "state",
+          "ends_at",
           "active_modules",
           "provisioned_at"
         ],
@@ -3809,6 +3943,11 @@
             "type": "boolean"
           },
           "module": {
+            "enum": [
+              "inventory",
+              "finance",
+              "people"
+            ],
             "type": "string"
           },
           "success": {
@@ -3855,6 +3994,11 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "active",
+              "trial",
+              "suspended"
+            ],
             "type": "string"
           }
         },
@@ -4235,13 +4379,21 @@
             },
             "description": "Role assignment updated."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_assignment (body), invalid_subject, invalid_role (role outside developer, admin, supervisor, staff), invalid_scope (scope type or id invalid)"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError)"
+            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError); role_escalation when the caller cannot grant every permission; admin_role_forbidden when granting admin or developer without permission; admin_assignment_forbidden when the target holds admin or developer"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "location_not_found when the scope names a location outside the organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "At least one Falak admin must remain; the last owner cannot be demoted"
+            "description": "last_admin when at least one Falak admin must remain; last_owner when the last owner cannot be demoted"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -4544,13 +4696,8 @@
                       "description": "The plan the organization is subscribed to; null when it has no subscription"
                     },
                     "roles": {
+                      "description": "System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open",
                       "items": {
-                        "enum": [
-                          "developer",
-                          "admin",
-                          "supervisor",
-                          "staff"
-                        ],
                         "type": "string"
                       },
                       "type": "array"
@@ -4817,6 +4964,10 @@
             },
             "description": "Saved branding."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_branding (body), primary_required, invalid_display_name (over 60 characters), invalid_color (not #RRGGBB), color_low_contrast (primary or accent below the contrast minimum)"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -4915,6 +5066,18 @@
               }
             },
             "description": "Saved branding."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg, icon_not_square"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "asset_too_large when the file exceeds the size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "unsupported_asset_type when the file is not PNG, WebP or SVG"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5015,6 +5178,18 @@
             },
             "description": "Saved branding."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "asset_too_large when the file exceeds the size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "unsupported_asset_type when the file is not PNG, WebP or SVG"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -5082,7 +5257,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -5290,15 +5465,15 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid subject or scope"
+            "description": "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.assignments.manage is required, or escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)"
+            "description": "iam.assignments.manage is required, or role_escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role or location not found in this organization"
+            "description": "Codes: role_not_found for an unknown role, location_not_found for an unknown location"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5320,11 +5495,11 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Assignment not found in this organization"
+            "description": "assignment_not_found when the id is unknown in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The last org-wide owner or admin/developer cannot be removed"
+            "description": "Codes: last_owner (the last org-wide owner), last_admin (the last admin or developer)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5394,8 +5569,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "action or subject filter": null,
-            "description": "Invalid cursor"
+            "description": "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination (page or page_size)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -5488,17 +5662,15 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid role key",
-            "name or unknown permission": null
+            "description": "Codes: invalid_role (body, key or name invalid, or permissions invalid), unknown_permission"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.roles.manage is required",
-            "or escalation": null
+            "description": "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "A role with this key already exists"
+            "description": "role_exists when a role with this key already exists"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5520,12 +5692,11 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role not found in this organization"
+            "description": "role_not_found when the role is not in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "System role",
-            "or role still assigned": null
+            "description": "Codes: system_role for a system role, role_in_use while the role is still assigned"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5569,20 +5740,19 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid role name or unknown permission"
+            "description": "Codes: invalid_role (body, or neither name nor permissions given), unknown_permission"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.roles.manage is required",
-            "or escalation": null
+            "description": "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role not found in this organization"
+            "description": "role_not_found when the role is not in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "System roles cannot be edited"
+            "description": "system_role when the role is a system role"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5845,7 +6015,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError)"
+            "description": "Missing permission, or the active_items plan limit is reached (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -5899,7 +6069,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError)"
+            "description": "Missing permission, or the active_items plan limit is reached for a new id (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -5946,7 +6116,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError)"
+            "description": "Activating the item would exceed the active_items plan limit (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -6080,7 +6250,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -6214,8 +6384,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid page",
-            "page_size or q": null
+            "description": "Codes: invalid_pagination (page or page_size), invalid_query (q over 200 characters)"
           },
           "401": {
             "$ref": "#/components/responses/ApiError",
@@ -6297,8 +6466,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Exactly one of email or phone and a valid tier are required",
-            "or the gateway refused the field": null
+            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier; the gateway's code when it refuses a field, member_update_failed when it sends none"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6344,6 +6512,10 @@
             },
             "description": "Invitation revoked."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_invite when the id is empty or too long"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
             "description": "The caller's tier may not revoke this invitation"
@@ -6384,6 +6556,10 @@
               }
             },
             "description": "Membership removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_subject when the subject is empty or too long"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6442,6 +6618,10 @@
             },
             "description": "Membership suspended."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_subject when the subject is empty or too long"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
             "description": "The caller's tier may not suspend this member"
@@ -6493,6 +6673,7 @@
                 "schema": {
                   "properties": {
                     "status": {
+                      "description": "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.",
                       "type": "string"
                     },
                     "subject": {
@@ -6517,6 +6698,10 @@
               }
             },
             "description": "Tier changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_subject (subject), invalid_tier (tier missing or outside owner, admin, member)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6880,7 +7065,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7090,7 +7275,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7461,7 +7646,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7515,7 +7700,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7562,7 +7747,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing permission"
+            "description": "Missing permission. A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -7887,7 +8072,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)"
+            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
           },
           "413": {
             "$ref": "#/components/responses/ApiError",
@@ -8612,20 +8797,21 @@
             }
           },
           {
-            "description": "Filter by subscription status",
+            "description": "Filter by effective subscription state (expired is an active or trial subscription past its end date). An organization without a subscription row is active.",
             "in": "query",
             "name": "status",
             "schema": {
               "enum": [
                 "active",
                 "trial",
-                "suspended"
+                "suspended",
+                "expired"
               ],
               "type": "string"
             }
           },
           {
-            "description": "Filter by plan key",
+            "description": "Filter by plan key; an organization without a subscription never matches",
             "in": "query",
             "name": "plan",
             "schema": {
@@ -8661,7 +8847,11 @@
                 }
               }
             },
-            "description": "List of tenants"
+            "description": "List of tenants; total counts the tenants matching the filters"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "An unknown status value (invalid_filter)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -8774,6 +8964,11 @@
             "name": "key",
             "required": true,
             "schema": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
               "type": "string"
             }
           }

@@ -207,24 +207,50 @@ func (s *Store) GetOrg(ctx context.Context, orgID uuid.UUID) (OrgRecord, error) 
 	}, nil
 }
 
-// ListOrgs searches provisioning.orgs across all tenants without RLS.
-func (s *Store) ListOrgs(ctx context.Context, search string, limit, offset int) ([]OrgRecord, int64, error) {
+// OrgFilter narrows ListOrgs across all tenants without RLS.
+//
+// Search matches name or slug, as before. When FilterOnly is false, OnlyIDs is
+// ignored and every organization is a candidate. When FilterOnly is true, only
+// the organizations in OnlyIDs are candidates, and an empty OnlyIDs matches
+// nothing. ExceptIDs always removes its organizations from the candidates, so a
+// caller can express "everything except these" without listing the rest.
+type OrgFilter struct {
+	Search     string
+	FilterOnly bool
+	OnlyIDs    []uuid.UUID
+	ExceptIDs  []uuid.UUID
+}
+
+// ListOrgs returns one page of organizations matching filter and the number of
+// organizations matching filter, which is the total for paging.
+func (s *Store) ListOrgs(ctx context.Context, filter OrgFilter, limit, offset int) ([]OrgRecord, int64, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	if limit > 100 {
 		limit = 100
 	}
-	search = strings.TrimSpace(search)
-	rows, err := s.queries.SearchOrgs(ctx, sqlcgen.SearchOrgsParams{
-		Column1: search,
-		Limit:   int32(limit),
-		Offset:  int32(offset),
-	})
+	if filter.FilterOnly && len(filter.OnlyIDs) == 0 {
+		// An empty allow-list matches nothing. Returning here keeps it from
+		// reaching SQL, where a missing list would mean every organization.
+		return []OrgRecord{}, 0, nil
+	}
+	params := sqlcgen.SearchOrgsFilteredParams{
+		Search:     strings.TrimSpace(filter.Search),
+		OnlyIds:    idListArg(filter.FilterOnly, filter.OnlyIDs),
+		ExceptIds:  idListArg(len(filter.ExceptIDs) > 0, filter.ExceptIDs),
+		PageOffset: int32(offset),
+		PageLimit:  int32(limit),
+	}
+	rows, err := s.queries.SearchOrgsFiltered(ctx, params)
 	if err != nil {
 		return nil, 0, fmt.Errorf("search orgs: %w", err)
 	}
-	total, err := s.queries.CountOrgs(ctx, search)
+	total, err := s.queries.CountOrgsFiltered(ctx, sqlcgen.CountOrgsFilteredParams{
+		Search:    params.Search,
+		OnlyIds:   params.OnlyIds,
+		ExceptIds: params.ExceptIds,
+	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count orgs: %w", err)
 	}
@@ -290,6 +316,19 @@ func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, s
 		return Removal{}, fmt.Errorf("commit assignment removal transaction: %w", err)
 	}
 	return Removal{Scoped: removed.Scoped}, nil
+}
+
+// idListArg encodes ids as the comma-separated text the filtered queries read.
+// A disabled list is NULL, which the query treats as no restriction.
+func idListArg(enabled bool, ids []uuid.UUID) sql.NullString {
+	if !enabled {
+		return sql.NullString{}
+	}
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		parts = append(parts, id.String())
+	}
+	return sql.NullString{String: strings.Join(parts, ","), Valid: true}
 }
 
 func moduleNames(modules []entitlements.Module) []string {

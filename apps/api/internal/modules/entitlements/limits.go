@@ -173,7 +173,7 @@ func (s *PostgresStore) PlanStatus(ctx context.Context, orgID uuid.UUID, usages 
 		if err != nil {
 			return PlanStatus{}, err
 		}
-		status.Plan = &PlanSummary{Key: plan.Key, NameFa: plan.NameFa, NameEn: plan.NameEn}
+		status.Plan = &PlanSummary{Key: plan.Key, NameFa: plan.NameFa, NameEn: plan.NameEn, State: EffectiveState(subscription.Status, subscription.EndsAt, time.Now())}
 		overrides, found, err := s.GetLimitOverrides(ctx, orgID)
 		if err != nil {
 			return PlanStatus{}, err

@@ -126,3 +126,26 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 
 	return RespondError(c, code, "API_ERROR", message)
 }
+
+// Failure is a refusal with a stable machine code. Helpers that have no response
+// to write return it, and the handler renders it with RespondFailure.
+type Failure struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+// Error implements error.
+func (f *Failure) Error() string {
+	return f.Message
+}
+
+// RespondFailure renders a Failure through RespondError. Any other error is
+// returned unchanged for the central error handler.
+func RespondFailure(c fiber.Ctx, err error) error {
+	var failure *Failure
+	if errors.As(err, &failure) {
+		return RespondError(c, failure.Status, failure.Code, failure.Message)
+	}
+	return err
+}

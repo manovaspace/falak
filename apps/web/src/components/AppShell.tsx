@@ -49,6 +49,7 @@ import AppDrawer from "./AppDrawer";
 import Icon from "./Icon";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
+import { SubscriptionNotice } from "./SubscriptionNotice";
 import TenantLogo from "./TenantLogo";
 import WorkspaceSwitcher from "./workspace-switcher";
 
@@ -271,6 +272,7 @@ export default function AppShell({
               : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]",
           )}
         >
+          <SubscriptionNotice />
           {children}
         </main>
       </div>

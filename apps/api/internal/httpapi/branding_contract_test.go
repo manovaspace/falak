@@ -41,9 +41,9 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 	}
 
 	lowContrast := h.request(t, http.MethodPut, "/api/v1/branding", contractAdmin, []byte(`{"primary":"#777777"}`))
-	requireError(t, lowContrast, http.StatusBadRequest, "color_low_contrast")
+	requireErrorCode(t, lowContrast, http.StatusBadRequest, "color_low_contrast")
 	badColor := h.request(t, http.MethodPut, "/api/v1/branding", contractAdmin, []byte(`{"primary":"red"}`))
-	requireError(t, badColor, http.StatusBadRequest, "invalid_color")
+	requireErrorCode(t, badColor, http.StatusBadRequest, "invalid_color")
 
 	session := h.request(t, http.MethodGet, "/api/v1/auth/session", contractStaff, nil)
 	requireStatus(t, session, http.StatusOK)
@@ -108,16 +108,16 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 	}
 
 	nonSquare := h.uploadBrandingAsset(t, http.MethodPut, "/api/v1/branding/icon", contractAdmin, "wide.png", contractPNG(t, 64, 32))
-	requireError(t, nonSquare, http.StatusBadRequest, "icon_not_square")
+	requireErrorCode(t, nonSquare, http.StatusBadRequest, "icon_not_square")
 
 	oversize := h.uploadBrandingAsset(t, http.MethodPut, "/api/v1/branding/logo", contractAdmin, "large.png", append(logo, make([]byte, 512<<10)...))
-	requireError(t, oversize, http.StatusRequestEntityTooLarge, "asset_too_large")
+	requireErrorCode(t, oversize, http.StatusRequestEntityTooLarge, "asset_too_large")
 
 	hostile := h.request(t, http.MethodPut, "/api/v1/branding/logo", contractAdmin, []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`))
-	requireError(t, hostile, http.StatusBadRequest, "invalid_svg")
+	requireErrorCode(t, hostile, http.StatusBadRequest, "invalid_svg")
 
 	wrongMagic := h.request(t, http.MethodPut, "/api/v1/branding/logo", contractAdmin, []byte("not an image"))
-	requireError(t, wrongMagic, http.StatusUnsupportedMediaType, "unsupported_asset_type")
+	requireErrorCode(t, wrongMagic, http.StatusUnsupportedMediaType, "unsupported_asset_type")
 
 	reset := h.request(t, http.MethodDelete, "/api/v1/branding/logo", contractAdmin, nil)
 	requireStatus(t, reset, http.StatusOK)

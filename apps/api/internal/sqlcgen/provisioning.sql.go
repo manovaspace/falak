@@ -7,18 +7,27 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/google/uuid"
 )
 
-const countOrgs = `-- name: CountOrgs :one
+const countOrgsFiltered = `-- name: CountOrgsFiltered :one
 SELECT count(*)
 FROM provisioning.orgs
-WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR name ILIKE '%' || $1::text || '%' OR slug ILIKE '%' || $1::text || '%')
+  AND ($2::text IS NULL OR org_id = ANY(string_to_array($2::text, ',')::uuid[]))
+  AND ($3::text IS NULL OR NOT (org_id = ANY(string_to_array($3::text, ',')::uuid[])))
 `
 
-func (q *Queries) CountOrgs(ctx context.Context, dollar_1 string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countOrgs, dollar_1)
+type CountOrgsFilteredParams struct {
+	Search    string
+	OnlyIds   sql.NullString
+	ExceptIds sql.NullString
+}
+
+func (q *Queries) CountOrgsFiltered(ctx context.Context, arg CountOrgsFilteredParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOrgsFiltered, arg.Search, arg.OnlyIds, arg.ExceptIds)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -116,22 +125,37 @@ func (q *Queries) ListProvisionedOrgs(ctx context.Context) ([]ProvisioningOrg, e
 	return items, nil
 }
 
-const searchOrgs = `-- name: SearchOrgs :many
+const searchOrgsFiltered = `-- name: SearchOrgsFiltered :many
 SELECT org_id, provisioned_at, source, name, slug
 FROM provisioning.orgs
-WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR name ILIKE '%' || $1::text || '%' OR slug ILIKE '%' || $1::text || '%')
+  AND ($2::text IS NULL OR org_id = ANY(string_to_array($2::text, ',')::uuid[]))
+  AND ($3::text IS NULL OR NOT (org_id = ANY(string_to_array($3::text, ',')::uuid[])))
 ORDER BY provisioned_at DESC, org_id
-LIMIT $2 OFFSET $3
+LIMIT $5 OFFSET $4
 `
 
-type SearchOrgsParams struct {
-	Column1 string
-	Limit   int32
-	Offset  int32
+type SearchOrgsFilteredParams struct {
+	Search     string
+	OnlyIds    sql.NullString
+	ExceptIds  sql.NullString
+	PageOffset int32
+	PageLimit  int32
 }
 
-func (q *Queries) SearchOrgs(ctx context.Context, arg SearchOrgsParams) ([]ProvisioningOrg, error) {
-	rows, err := q.db.QueryContext(ctx, searchOrgs, arg.Column1, arg.Limit, arg.Offset)
+// only_ids and except_ids are comma-separated organization ids, the same
+// convention plans.sql uses for module lists, so sqlc emits no array parameter
+// (an array needs github.com/lib/pq, which this module does not depend on).
+// NULL means no restriction. An empty string in only_ids matches no
+// organization; an empty string in except_ids removes none.
+func (q *Queries) SearchOrgsFiltered(ctx context.Context, arg SearchOrgsFilteredParams) ([]ProvisioningOrg, error) {
+	rows, err := q.db.QueryContext(ctx, searchOrgsFiltered,
+		arg.Search,
+		arg.OnlyIds,
+		arg.ExceptIds,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

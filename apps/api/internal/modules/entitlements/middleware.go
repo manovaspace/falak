@@ -32,3 +32,37 @@ func RequireModule(entitlements Entitlements, module Module) fiber.Handler {
 		return c.Next()
 	}
 }
+
+// RequireWritableSubscription refuses a write (any method other than GET, HEAD
+// or OPTIONS) when the active organization's subscription is suspended or has
+// expired. Reads always pass without a lookup. A suspended or expired
+// organization answers subscription_suspended or subscription_expired with
+// subscription_state in the body.
+//
+// A nil states is permissive, like RequireModule's nil Entitlements.
+func RequireWritableSubscription(states SubscriptionStates) fiber.Handler {
+	if states == nil {
+		return func(c fiber.Ctx) error { return c.Next() }
+	}
+	return func(c fiber.Ctx) error {
+		switch c.Method() {
+		case "GET", "HEAD", "OPTIONS":
+			return c.Next()
+		}
+		orgID, ok := tenancy.OrgFrom(c.Context())
+		if !ok {
+			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+		}
+		state, err := states.SubscriptionState(c.Context(), orgID)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "unable to check subscription")
+		}
+		if state.AllowsWrites() {
+			return c.Next()
+		}
+		if state == StateExpired {
+			return middleware.RespondError(c, fiber.StatusForbidden, "subscription_expired", "subscription has ended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
+		}
+		return middleware.RespondError(c, fiber.StatusForbidden, "subscription_suspended", "subscription is suspended; the organization is read-only", fiber.Map{"subscription_state": string(state)})
+	}
+}

@@ -1,4 +1,4 @@
-import { OpsApiError } from "@falak/core";
+import { apiErrorCode, OpsApiError } from "@falak/core";
 import type { Member, MemberInvite } from "@falak/core/api/generated";
 import type { MessageKey } from "./i18n";
 
@@ -151,6 +151,11 @@ export function memberErrorKey(
     return "memberErrorFailed";
   }
   const { status } = error;
+  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
+  const code = apiErrorCode(error);
+  if (code === "last_owner") return lastOwnerKey(context.action);
+  if (code === "invalid_tier") return "memberErrorTier";
+  if (code === "invalid_contact") return "memberErrorContact";
   const reason = error.message.trim().toLowerCase();
   if (status === 0) return context.online ? "networkError" : "offlineError";
   if (status === 401) return "memberErrorSession";

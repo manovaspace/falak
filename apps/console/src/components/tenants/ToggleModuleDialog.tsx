@@ -10,7 +10,10 @@ import {
 } from "@manovaspace/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toggleStaffTenantModule } from "../../lib/api";
+import {
+  type ToggleStaffTenantModuleData,
+  toggleStaffTenantModule,
+} from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 
 interface ToggleModuleDialogProps {
@@ -52,7 +55,11 @@ export function ToggleModuleDialog({
       }
 
       const res = await toggleStaffTenantModule({
-        path: { id: orgID, key: moduleKey },
+        path: {
+          id: orgID,
+          // The launcher passes a known module key; the spec narrows it to the three modules.
+          key: moduleKey as ToggleStaffTenantModuleData["path"]["key"],
+        },
         body: {
           enabled: targetEnabled,
           reason: trimmedReason,
