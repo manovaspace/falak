@@ -570,7 +570,7 @@ export function ReceiptWizard({
                         <span>{t("attachedBadge")}</span>
                       </Badge>
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {formatFileSize(fileSize, locale, localizeDigits)}
+                        {formatFileSize(fileSize, locale, localizeDigits, t)}
                       </span>
                     </div>
 
@@ -826,7 +826,7 @@ export function ReceiptWizard({
                         {t("receiptImage")}
                       </span>
                       <span className="text-[11px] text-muted-foreground tabular-nums">
-                        {formatFileSize(fileSize, locale, localizeDigits)}
+                        {formatFileSize(fileSize, locale, localizeDigits, t)}
                       </span>
                     </div>
                   </div>

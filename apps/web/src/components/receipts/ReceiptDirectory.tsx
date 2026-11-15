@@ -95,7 +95,7 @@ export function ReceiptDirectory({
         onLoadMore={() => undefined}
         hasMore={false}
         renderItems={(items) => (
-          <RowList variant="flush" className="[--page-gutter:0px]">
+          <RowList variant="flush">
             {items.map((receipt) => (
               <ReceiptRow
                 key={receipt.id}

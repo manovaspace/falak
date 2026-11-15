@@ -31,7 +31,7 @@ export function OverrideLimitsDialog({
   orgID,
   currentOverrides,
 }: OverrideLimitsDialogProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   const [seats, setSeats] = useState(
@@ -67,11 +67,7 @@ export function OverrideLimitsDialog({
     mutationFn: async () => {
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(
-          locale === "fa"
-            ? "دلیل تغییر الزامی است و باید حداقل ۳ نویسه باشد"
-            : "Reason is required and must be at least 3 characters",
-        );
+        throw new Error(t("reason_min_length"));
       }
 
       const res = await updateStaffTenantLimits({
@@ -119,8 +115,7 @@ export function OverrideLimitsDialog({
           {t("override_limits")}
         </DialogTitle>
         <p className="text-xs text-muted-foreground mt-1">
-          برای حذف سقف اختصاصی و بازگشت به پیش‌فرض پلن، کادر مورد نظر را خالی
-          بگذارید.
+          {t("override_limits_hint")}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-3">
@@ -214,7 +209,7 @@ export function OverrideLimitsDialog({
               size="sm"
               disabled={mutation.isPending || reason.trim().length < 3}
             >
-              {mutation.isPending ? "در حال ثبت..." : t("save_changes")}
+              {mutation.isPending ? t("saving_ellipsis") : t("save_changes")}
             </Button>
           </div>
         </form>

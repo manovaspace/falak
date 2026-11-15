@@ -11,6 +11,7 @@ import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
 } from "../lib/data/inventory";
+import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
 import {
   inventoryListLabels,
@@ -108,12 +109,7 @@ export default function InventoryPage({
   // Back from a detail view must land keyboard focus on the row that opened it.
   useEffect(() => {
     if (view.kind !== "list" || !returnFocusId) return;
-    const candidates = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-row-id]"),
-    ).filter((row) => row.dataset.rowId === returnFocusId);
-    const target =
-      candidates.find((row) => row.offsetParent !== null) ?? candidates[0];
-    target?.focus();
+    focusRow(returnFocusId);
     setReturnFocusId(null);
   }, [view.kind, returnFocusId]);
 

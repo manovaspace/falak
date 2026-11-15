@@ -256,7 +256,7 @@ export function ReceiptDetailDialog({
                 </div>
                 <div className="p-2.5 rounded-lg bg-muted/40">
                   <span className="text-muted-foreground block text-[11px]">
-                    {locale === "fa" ? "حجم فایل" : "File size"}
+                    {t("receiptFileSize")}
                   </span>
                   <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
                     {receipt.fileSize === undefined
@@ -265,6 +265,7 @@ export function ReceiptDetailDialog({
                           receipt.fileSize,
                           locale,
                           localizeDigits,
+                          t,
                         )}
                   </span>
                 </div>

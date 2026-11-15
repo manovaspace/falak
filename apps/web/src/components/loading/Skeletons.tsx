@@ -35,7 +35,7 @@ export function TableRowsSkeleton({
 export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <RowList variant="flush" className="[--page-gutter:0px]">
+    <RowList variant="flush">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, row) => (
         <Row

@@ -33,7 +33,6 @@ import { type Locale, useI18n } from "../lib/i18n";
 import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
 import { localizedName } from "../lib/localized-name";
 import { actionMeta } from "../lib/operations";
-import { rowKeyActivates } from "../lib/row-key-activates";
 import {
   type ActionType,
   type ActivityFilter,
@@ -148,17 +147,9 @@ export function ActivityRow({
   const user = store.users.find((entry) => entry.id === transaction.userId);
   return (
     <Row
-      role="button"
-      tabIndex={0}
       chevron
       className="cursor-pointer"
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
+      onPress={onOpen}
       leading={
         <span className={`activity-row__icon action-card--${meta.tone}`}>
           <Icon name={meta.icon} />
@@ -202,24 +193,12 @@ export function ActivityCard({
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
   const user = store.users.find((entry) => entry.id === transaction.userId);
-  const label = `${t(transaction.type)}, ${formatDateTime(transaction.createdAt, locale)}${
-    user ? `, ${localizedName(user, locale)}` : ""
-  }`;
 
   return (
     <Row
-      role="button"
-      tabIndex={0}
       chevron
       className="cursor-pointer"
-      aria-label={label}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
+      onPress={onOpen}
       leading={
         <span className={`activity-row__icon action-card--${meta.tone}`}>
           <Icon name={meta.icon} />
@@ -637,7 +616,7 @@ export default function ActivityPage({
               header={tableHeader}
               mobile={
                 <div className="activity-list">
-                  <RowList variant="flush" className="[--page-gutter:0px]">
+                  <RowList variant="flush">
                     {items.map((tx) => (
                       <ActivityCard
                         key={tx.id}
@@ -655,21 +634,20 @@ export default function ActivityPage({
                 return (
                   <TableRow
                     key={tx.id}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
-                      operator ? `, ${localizedName(operator, locale)}` : ""
-                    }`}
-                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
                     onClick={() => onOpenTransaction(tx.id)}
-                    onKeyDown={(event) => {
-                      if (!rowKeyActivates(event)) return;
-                      event.preventDefault();
-                      onOpenTransaction(tx.id);
-                    }}
                   >
                     <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                      {formatDateTime(tx.createdAt, locale)}
+                      {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                      <button
+                        type="button"
+                        aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
+                          operator ? `, ${localizedName(operator, locale)}` : ""
+                        }`}
+                        className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                      >
+                        {formatDateTime(tx.createdAt, locale)}
+                      </button>
                     </TableCell>
                     <TableCell className="py-3 px-4">
                       <ToneBadge tone={actionToneMap[tx.type]}>

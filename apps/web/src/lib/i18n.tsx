@@ -972,6 +972,32 @@ export const messages = {
     brandNoAccessHint:
       "برای تغییر نام و رنگ سازمان، از مدیر بخواهید دسترسی بدهد.",
     brandLoadingFailed: "برند نیامد؛ یه دفه دیگه امتحان کنین.",
+    opsErrorTitle: "خطایی در نمایش این بخش رخ داد",
+    opsErrorDesc:
+      "در پردازش اطلاعات مشکلی پیش آمده است. می‌توانید دوباره تلاش کنید یا به صفحه اصلی بازگردید.",
+    errorDigest: "کد رهگیری",
+    kpiScoringHint:
+      "امتیاز هر معیار ۰، ۰٫۵ یا ۱ است؛ پاداش هر دسته از میانگین امتیازها محاسبه می‌شود.",
+    kpiSavedLocally: "تغییرات فوراً در همین مرورگر ذخیره می‌شوند.",
+    staffPageDescription: "مدیریت کارکنان، ارزیابی و حقوق دوره‌ای",
+    receiptFileSize: "حجم فایل",
+    receiptsNoneYet: "هنوز فاکتوری ثبت نشده.",
+    receiptsPageEmpty: "این صفحه خالی است؛ شاید فاکتورهایش حذف شده‌اند.",
+    receiptsGoFirstPage: "رفتن به صفحه اول",
+    fileSizeBytes: "بایت",
+    fileSizeKilobytes: "کیلوبایت",
+    receiptsPageOf: "صفحه {page} از {of}",
+    catalogLoadFailed: "اطلاعات نیومد! یه دفه دیگه امتحان کنین.",
+    tableActions: "عملیات",
+    quickPaymentLabel:
+      "{action} برای {target} — {remainingLabel} {amount} {currency}",
+    receiptsShowing: "{from}–{to} از {total} {count}",
+    listLoadFailed: "بارگذاری فهرست ناموفق بود.",
+    listOffline: "اتصال اینترنت قطع است. پس از وصل شدن دوباره تلاش کنید.",
+    listTimeout: "سرور به‌موقع پاسخ نداد. دوباره تلاش کنید.",
+    listPermissionDenied: "اجازه‌ی دیدن این فهرست را ندارید.",
+    listPagination: "صفحه‌بندی",
+    listOfTotal: " از ",
   },
   en: {
     appName: "Falak",
@@ -1940,6 +1966,33 @@ export const messages = {
     brandNoAccessHint:
       "Ask an admin for permission to change the organization's name and colors.",
     brandLoadingFailed: "Branding did not load. Try again.",
+    opsErrorTitle: "Something went wrong in this section",
+    opsErrorDesc:
+      "Something went wrong while processing information. You can try again or go back to the home page.",
+    errorDigest: "Tracking code",
+    kpiScoringHint:
+      "Score each metric 0, 0.5, or 1. Category bonuses use the average metric score.",
+    kpiSavedLocally: "Changes are saved immediately in this browser.",
+    staffPageDescription: "Manage employees, KPI evaluations, and period pay.",
+    receiptFileSize: "File size",
+    receiptsNoneYet: "No receipts yet.",
+    receiptsPageEmpty:
+      "This page is empty; its receipts may have been deleted.",
+    receiptsGoFirstPage: "Go to the first page",
+    fileSizeBytes: "B",
+    fileSizeKilobytes: "KB",
+    receiptsPageOf: "Page {page} of {of}",
+    catalogLoadFailed: "Error loading data",
+    tableActions: "Actions",
+    quickPaymentLabel:
+      "{action} for {target} — {amount} {currency} {remainingLabel}",
+    receiptsShowing: "{from}–{to} of {total} {count}",
+    listLoadFailed: "The list could not be loaded.",
+    listOffline: "You are offline. Try again once the connection is back.",
+    listTimeout: "The server did not respond in time. Try again.",
+    listPermissionDenied: "You do not have permission to view this list.",
+    listPagination: "Pagination",
+    listOfTotal: " of ",
   },
 } as const;
 

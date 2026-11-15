@@ -1,25 +1,26 @@
 import { countLabel } from "./count-label";
-import type { Locale, MessageKey } from "./i18n";
+import type { MessageKey } from "./i18n";
 import type { ListLabels } from "./list";
 
 /** Pager and range copy for the receipts directory. */
 export function receiptListLabels(
-  locale: Locale,
   localizeDigits: (value: string) => string,
   t: (key: MessageKey) => string,
 ): ListLabels {
   return {
-    previous: locale === "fa" ? "قبلی" : "Previous",
-    next: locale === "fa" ? "بعدی" : "Next",
+    previous: t("paginationPrevious"),
+    next: t("paginationNext"),
     page: (page, of) =>
-      locale === "fa"
-        ? `صفحه ${localizeDigits(String(page))} از ${localizeDigits(String(of))}`
-        : `Page ${page} of ${of}`,
+      t("receiptsPageOf")
+        .replace("{page}", localizeDigits(String(page)))
+        .replace("{of}", localizeDigits(String(of))),
     showing: (from, to, total) =>
-      locale === "fa"
-        ? `${localizeDigits(String(from))}–${localizeDigits(String(to))} از ${localizeDigits(String(total))} ${countLabel("receipt", total, t)}`
-        : `${from}–${to} of ${total} ${countLabel("receipt", total, t)}`,
-    loadMore: locale === "fa" ? "بیشتر" : "Load more",
+      t("receiptsShowing")
+        .replace("{from}", localizeDigits(String(from)))
+        .replace("{to}", localizeDigits(String(to)))
+        .replace("{total}", localizeDigits(String(total)))
+        .replace("{count}", countLabel("receipt", total, t)),
+    loadMore: t("paginationLoadMore"),
   };
 }
 

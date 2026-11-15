@@ -24,15 +24,14 @@ export default function OpsErrorBoundary({
     >
       <div className="flex flex-col items-center gap-1.5">
         <h2 className="text-xl font-bold tracking-tight text-foreground">
-          خطایی در نمایش این بخش رخ داد
+          {t("opsErrorTitle")}
         </h2>
         <p className="max-w-md text-sm text-muted-foreground">
-          در پردازش اطلاعات مشکلی پیش آمده است. می‌توانید دوباره تلاش کنید یا به
-          صفحه اصلی بازگردید.
+          {t("opsErrorDesc")}
         </p>
         {error.digest && (
           <p className="mt-1 font-mono text-xs text-muted-foreground/80">
-            کد رهگیری: {error.digest}
+            {t("errorDigest")}: {error.digest}
           </p>
         )}
       </div>

@@ -32,7 +32,7 @@ export function ResolveRequestDialog({
   request,
   mode,
 }: ResolveRequestDialogProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   const [resolutionNote, setResolutionNote] = useState("");
@@ -46,11 +46,7 @@ export function ResolveRequestDialog({
       if (!request) return;
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(
-          locale === "fa"
-            ? "دلیل تغییر الزامی است و باید حداقل ۳ نویسه باشد"
-            : "Reason is required and must be at least 3 characters",
-        );
+        throw new Error(t("reason_min_length"));
       }
 
       const res = await resolveStaffModuleRequest({
@@ -109,7 +105,7 @@ export function ResolveRequestDialog({
             {request.org_name || request.org_slug}
           </span>
           <span className="text-xs text-muted-foreground">
-            درخواست فعال‌سازی ماژول:{" "}
+            {t("request_module_label")}:{" "}
             <strong className="text-foreground">{request.module}</strong>
           </span>
           {request.note && (
@@ -121,9 +117,7 @@ export function ResolveRequestDialog({
 
         {isApprove && (
           <p className="text-xs text-muted-foreground mt-1">
-            توجه: تأیید این درخواست صرفاً وضعیت درخواست را به «تأیید شده» تغییر
-            می‌دهد. در صورت لزوم جهت ارتقای پلن یا فعال‌سازی ماژول، به صفحه مدیریت
-            مستأجر مراجعه نمایید.
+            {t("approve_note")}
           </p>
         )}
 
@@ -179,7 +173,7 @@ export function ResolveRequestDialog({
               disabled={mutation.isPending || reason.trim().length < 3}
             >
               {mutation.isPending
-                ? "در حال ثبت..."
+                ? t("saving_ellipsis")
                 : isApprove
                   ? t("approve")
                   : t("decline")}

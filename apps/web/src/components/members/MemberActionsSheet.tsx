@@ -54,16 +54,8 @@ export function MemberActionsSheet({
               {actions.tierOptions.map((tier) => (
                 <Row
                   key={tier}
-                  role="button"
-                  tabIndex={0}
                   className="touch-target font-semibold cursor-pointer"
-                  onClick={() => onAction({ kind: "tier", tier })}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onAction({ kind: "tier", tier });
-                    }
-                  }}
+                  onPress={() => onAction({ kind: "tier", tier })}
                 >
                   <span className="text-sm">{t(memberTierLabelKey(tier))}</span>
                 </Row>
@@ -74,47 +66,23 @@ export function MemberActionsSheet({
         <RowList variant="inset">
           {actions.suspend && (
             <Row
-              role="button"
-              tabIndex={0}
               className="touch-target font-semibold cursor-pointer"
-              onClick={() => onAction({ kind: "suspend" })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onAction({ kind: "suspend" });
-                }
-              }}
+              onPress={() => onAction({ kind: "suspend" })}
             >
               <span className="text-sm">{t("memberActionSuspend")}</span>
             </Row>
           )}
           {actions.remove && (
             <Row
-              role="button"
-              tabIndex={0}
               className="touch-target font-semibold text-destructive cursor-pointer"
-              onClick={() => onAction({ kind: "remove" })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onAction({ kind: "remove" });
-                }
-              }}
+              onPress={() => onAction({ kind: "remove" })}
             >
               <span className="text-sm">{t("memberActionRemove")}</span>
             </Row>
           )}
           <Row
-            role="button"
-            tabIndex={0}
             className="touch-target font-semibold cursor-pointer"
-            onClick={() => onAction({ kind: "roles" })}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onAction({ kind: "roles" });
-              }
-            }}
+            onPress={() => onAction({ kind: "roles" })}
           >
             <span className="text-sm">{t("memberActionRoles")}</span>
           </Row>

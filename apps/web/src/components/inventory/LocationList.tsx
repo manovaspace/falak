@@ -22,7 +22,6 @@ import {
   ListResults,
   type PageSize,
 } from "../../lib/list";
-import { rowKeyActivates } from "../../lib/row-key-activates";
 import { itemBalance, type NamedEntity, type StockView } from "../../lib/store";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import Icon from "../Icon";
@@ -106,22 +105,15 @@ export function LocationList({
             </TableHeader>
           }
           mobile={
-            <RowList variant="flush" className="[--page-gutter:0px]">
+            <RowList variant="flush">
               {rows.map((location) => {
                 const count = itemCount(location.id);
                 return (
                   <Row
                     key={location.id}
                     data-row-id={location.id}
-                    role="button"
-                    tabIndex={0}
                     className="cursor-pointer"
-                    onClick={() => onOpenLocation(location.id)}
-                    onKeyDown={(event) => {
-                      if (!rowKeyActivates(event)) return;
-                      event.preventDefault();
-                      onOpenLocation(location.id);
-                    }}
+                    onPress={() => onOpenLocation(location.id)}
                     leading={
                       <div className="location-row__icon size-12 rounded-xl shrink-0 flex items-center justify-center bg-primary/10 text-primary">
                         <Icon name="location" />
@@ -149,25 +141,22 @@ export function LocationList({
               <TableRow
                 key={location.id}
                 data-row-id={location.id}
-                tabIndex={0}
-                role="button"
-                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
                 onClick={() => onOpenLocation(location.id)}
-                onKeyDown={(event) => {
-                  if (!rowKeyActivates(event)) return;
-                  event.preventDefault();
-                  onOpenLocation(location.id);
-                }}
               >
                 <TableCell className="py-2.5 px-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
+                  {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                  <button
+                    type="button"
+                    className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                  >
+                    <span className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
                       <Icon name="location" />
-                    </div>
+                    </span>
                     <span className="font-semibold text-sm text-foreground truncate">
                       {localized(location, locale)}
                     </span>
-                  </div>
+                  </button>
                 </TableCell>
                 <TableCell className="py-2.5 px-3 text-end text-xs text-muted-foreground tabular-nums">
                   {formatNumber(count, locale)} {countLabel("item", count, t)}
