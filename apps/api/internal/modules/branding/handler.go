@@ -8,6 +8,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 const (
@@ -51,18 +52,18 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 
 func (h Handler) get(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding is unavailable")
 	}
 	record, err := h.Store.Get(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load branding")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load branding")
 	}
 	return c.JSON(ResponseFor(record))
 }
 
 func (h Handler) update(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding is unavailable")
 	}
 	var request struct {
 		DisplayName *string `json:"display_name"`
@@ -70,14 +71,14 @@ func (h Handler) update(c fiber.Ctx) error {
 		Accent      *string `json:"accent"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_branding", "branding body is invalid")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBranding, "branding body is invalid")
 	}
 	if request.Primary == nil || strings.TrimSpace(*request.Primary) == "" {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "primary_required", "primary is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.PrimaryRequired, "primary is required")
 	}
 	displayName, err := normalizeDisplayName(request.DisplayName)
 	if err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_display_name", err.Error())
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDisplayName, err.Error())
 	}
 	palette, err := BuildPalette(*request.Primary, request.Accent)
 	if err != nil {
@@ -92,7 +93,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		UpdatedBy:         actor,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to save branding")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save branding")
 	}
 	return c.JSON(ResponseFor(record))
 }
@@ -100,7 +101,7 @@ func (h Handler) update(c fiber.Ctx) error {
 func (h Handler) putAsset(kind AssetKind) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if h.Store == nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding is unavailable")
 		}
 		data, err := readUpload(c, kind.MaxBytes())
 		if err != nil {
@@ -113,7 +114,7 @@ func (h Handler) putAsset(kind AssetKind) fiber.Handler {
 			if errors.As(err, &assetErr) {
 				return middleware.RespondError(c, assetErr.Status, assetErr.Code, assetErr.Message)
 			}
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to save branding image")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save branding image")
 		}
 		return c.JSON(ResponseFor(record))
 	}
@@ -122,12 +123,12 @@ func (h Handler) putAsset(kind AssetKind) fiber.Handler {
 func (h Handler) deleteAsset(kind AssetKind) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if h.Store == nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding is unavailable")
 		}
 		actor := identity.Subject(c)
 		record, err := h.Store.DeleteAsset(c.Context(), kind, actor)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to reset branding image")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to reset branding image")
 		}
 		return c.JSON(ResponseFor(record))
 	}
@@ -146,14 +147,14 @@ func (h Handler) asset(kind AssetKind) fiber.Handler {
 // page.
 func ServeAsset(c fiber.Ctx, store *Store, kind AssetKind, cacheControl string) error {
 	if store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "branding is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding is unavailable")
 	}
 	asset, err := store.OpenAsset(c.Context(), kind)
 	if errors.Is(err, ErrAssetNotFound) {
-		return fiber.NewError(fiber.StatusNotFound, "branding asset not found")
+		return apierr.New(fiber.StatusNotFound, apierr.BrandingAssetNotFound, "branding asset not found")
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "branding asset unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding asset unavailable")
 	}
 	c.Set(fiber.HeaderContentType, asset.ContentType)
 	c.Set(fiber.HeaderCacheControl, cacheControl)
@@ -175,31 +176,31 @@ func readUpload(c fiber.Ctx, limit int64) ([]byte, error) {
 	if strings.HasPrefix(strings.ToLower(c.Get(fiber.HeaderContentType)), "multipart/form-data") {
 		fileHeader, err := c.FormFile("file")
 		if err != nil || fileHeader == nil {
-			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "file_required", Message: "file is required"}
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.FileRequired, Message: "file is required"}
 		}
 		if fileHeader.Size > limit {
-			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
+			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: apierr.AssetTooLarge, Message: "asset exceeds the size limit"}
 		}
 		file, err := fileHeader.Open()
 		if err != nil {
-			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "unreadable_asset", Message: "unable to read asset file"}
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.UnreadableAsset, Message: "unable to read asset file"}
 		}
 		defer func() { _ = file.Close() }()
 		data, err := io.ReadAll(io.LimitReader(file, limit+1))
 		if err != nil {
-			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "unreadable_asset", Message: "unable to read asset file"}
+			return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.UnreadableAsset, Message: "unable to read asset file"}
 		}
 		if int64(len(data)) > limit {
-			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
+			return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: apierr.AssetTooLarge, Message: "asset exceeds the size limit"}
 		}
 		return data, nil
 	}
 	data := c.Body()
 	if len(data) == 0 {
-		return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "asset_required", Message: "asset body is required"}
+		return nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.AssetRequired, Message: "asset body is required"}
 	}
 	if int64(len(data)) > limit {
-		return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: "asset_too_large", Message: "asset exceeds the size limit"}
+		return nil, &middleware.Failure{Status: fiber.StatusRequestEntityTooLarge, Code: apierr.AssetTooLarge, Message: "asset exceeds the size limit"}
 	}
 	return data, nil
 }
@@ -240,7 +241,7 @@ func paletteError(c fiber.Ctx, err error) error {
 	if errors.As(err, &target) {
 		return middleware.RespondError(c, fiber.StatusBadRequest, target.Code, target.Message)
 	}
-	return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_branding", err.Error())
+	return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBranding, err.Error())
 }
 
 func etagMatches(header, etag string) bool {

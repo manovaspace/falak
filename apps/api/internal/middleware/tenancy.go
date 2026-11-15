@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -30,7 +31,7 @@ func RequireOrg(c fiber.Ctx, claims orbittoken.AccessClaims, opts ...tenancy.Opt
 
 	request, err := http.NewRequestWithContext(c.Context(), http.MethodGet, "http://falak.internal/", nil)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve organization")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve organization")
 	}
 	recorder := &orgResponse{status: http.StatusInternalServerError}
 	handler.ServeHTTP(recorder, request)
@@ -39,7 +40,7 @@ func RequireOrg(c fiber.Ctx, claims orbittoken.AccessClaims, opts ...tenancy.Opt
 		if message == "" {
 			message = "org_required"
 		}
-		return fiber.NewError(recorder.status, message)
+		return apierr.New(recorder.status, orgFailureCode(recorder.status, message), message)
 	}
 	c.SetContext(tenancy.WithOrg(c.Context(), orgID))
 	return nil
@@ -63,4 +64,17 @@ func (r *orgResponse) Write(body []byte) (int, error) {
 		r.code = envelope.Error
 	}
 	return len(body), nil
+}
+
+// orgFailureCode returns the stable code for a refusal tenancy.RequireOrg wrote.
+// Its envelope error field is the message, so the two known values map to their
+// own codes; anything else keeps the generic code for the status.
+func orgFailureCode(status int, message string) apierr.Code {
+	switch message {
+	case "org_required":
+		return apierr.OrgRequired
+	case "invalid_org":
+		return apierr.InvalidOrg
+	}
+	return apierr.FromStatus(status)
 }

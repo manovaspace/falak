@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -74,7 +75,7 @@ func TestRequireModuleAnswersModuleNotEnabled(t *testing.T) {
 }
 
 func TestRequireModuleRequiresResolvedOrganization(t *testing.T) {
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Get("/inventory", entitlements.RequireModule(nil, entitlements.ModuleInventory), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})

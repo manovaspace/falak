@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -55,11 +56,11 @@ func (h Handler) tenant(c fiber.Ctx) error {
 		return err
 	}
 	if h.Branding == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "tenant branding is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "tenant branding is unavailable")
 	}
 	record, err := h.Branding.Get(tenancy.WithOrg(c.Context(), resolved.OrgID))
 	if err != nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "tenant branding is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "tenant branding is unavailable")
 	}
 	look := branding.ResponseFor(record)
 	// The authenticated image routes need a session, which a sign-in page does
@@ -98,14 +99,14 @@ func (h Handler) asset(kind branding.AssetKind) fiber.Handler {
 // is one 404; an upstream failure is a 503 with no detail.
 func (h Handler) resolve(c fiber.Ctx) (Tenant, error) {
 	if h.Resolver == nil {
-		return Tenant{}, fiber.NewError(fiber.StatusServiceUnavailable, "tenant lookup is unavailable")
+		return Tenant{}, apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "tenant lookup is unavailable")
 	}
 	resolved, err := h.Resolver.Resolve(c.Context(), strings.TrimSpace(c.Params("slug")))
 	switch {
 	case errors.Is(err, ErrTenantNotFound):
-		return Tenant{}, fiber.NewError(fiber.StatusNotFound, "tenant not found")
+		return Tenant{}, apierr.New(fiber.StatusNotFound, apierr.TenantNotFound, "tenant not found")
 	case err != nil:
-		return Tenant{}, fiber.NewError(fiber.StatusServiceUnavailable, "tenant lookup is unavailable")
+		return Tenant{}, apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "tenant lookup is unavailable")
 	}
 	return resolved, nil
 }

@@ -7,8 +7,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -125,12 +127,12 @@ func itemFor(status entitlements.ModuleStatus) moduleItem {
 // refuses anything: a limit lowered below the current usage still reports it.
 func (h Handler) plan(c fiber.Ctx) error {
 	if h.Plans == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "plan is unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "plan is unavailable")
 	}
 	orgID := tenancy.MustOrg(c.Context())
 	status, err := h.Plans.PlanStatus(c.Context(), orgID, h.Usages)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load plan")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load plan")
 	}
 	body := planResponse{Meters: make([]meterDTO, 0, len(status.Meters))}
 	if status.Plan != nil {
@@ -144,12 +146,12 @@ func (h Handler) plan(c fiber.Ctx) error {
 
 func (h Handler) list(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "modules are unavailable")
 	}
 	orgID := tenancy.MustOrg(c.Context())
 	statuses, err := h.Store.ModuleStatuses(c.Context(), orgID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load modules")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load modules")
 	}
 	items := make([]moduleItem, 0, len(statuses))
 	for _, status := range statuses {
@@ -166,11 +168,11 @@ func (h Handler) list(c fiber.Ctx) error {
 func (h Handler) setEnabled(enable bool) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if h.Store == nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "modules are unavailable")
 		}
 		module, err := entitlements.ParseModule(c.Params("key"))
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.ModuleNotFound, "module does not exist")
 		}
 		orgID := tenancy.MustOrg(c.Context())
 		actor := identity.Subject(c)
@@ -180,10 +182,10 @@ func (h Handler) setEnabled(enable bool) fiber.Handler {
 			err = h.Store.Disable(c.Context(), orgID, module, actor)
 		}
 		if err != nil {
-			if conflict := moduleConflictError(err); conflict != "" {
-				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": conflict})
+			if code, message := moduleConflict(err); code != "" {
+				return middleware.RespondError(c, fiber.StatusConflict, code, message)
 			}
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to change module")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to change module")
 		}
 		item, err := h.entryFor(c.Context(), orgID, module)
 		if err != nil {
@@ -196,33 +198,33 @@ func (h Handler) setEnabled(enable bool) fiber.Handler {
 // requestModule records an upgrade request for a module the plan does not allow.
 func (h Handler) requestModule(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "modules are unavailable")
 	}
 	module, err := entitlements.ParseModule(c.Params("key"))
 	if err != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.ModuleNotFound, "module does not exist")
 	}
 	var body struct {
 		Note string `json:"note"`
 	}
 	if len(c.Body()) > 0 {
 		if err := c.Bind().Body(&body); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_module_request"})
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidModuleRequest, "module request is invalid")
 		}
 	}
 	orgID := tenancy.MustOrg(c.Context())
 	request, err := h.Store.CreateModuleRequest(c.Context(), orgID, module, identity.Subject(c), body.Note)
 	if err != nil {
 		if errors.Is(err, entitlements.ErrRequestNoteTooLong) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "note_too_long"})
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.NoteTooLong, "note is too long")
 		}
 		if errors.Is(err, entitlements.ErrInvalidRequest) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_module_request"})
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidModuleRequest, "module request is invalid")
 		}
-		if conflict := moduleConflictError(err); conflict != "" {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": conflict})
+		if code, message := moduleConflict(err); code != "" {
+			return middleware.RespondError(c, fiber.StatusConflict, code, message)
 		}
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to record module request")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to record module request")
 	}
 	return c.Status(fiber.StatusCreated).JSON(moduleRequestDTO{
 		ID:        request.ID.String(),
@@ -236,22 +238,22 @@ func (h Handler) requestModule(c fiber.Ctx) error {
 // cancelRequest cancels the caller organization's open request for a module.
 func (h Handler) cancelRequest(c fiber.Ctx) error {
 	if h.Store == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "modules are unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "modules are unavailable")
 	}
 	module, err := entitlements.ParseModule(c.Params("key"))
 	if err != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "module_not_found"})
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.ModuleNotFound, "module does not exist")
 	}
 	requestID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "request_not_found"})
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RequestNotFound, "module request not found")
 	}
 	orgID := tenancy.MustOrg(c.Context())
 	if _, err := h.Store.CancelModuleRequest(c.Context(), orgID, module, requestID, identity.Subject(c)); err != nil {
 		if errors.Is(err, entitlements.ErrRequestNotFound) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "request_not_found"})
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.RequestNotFound, "module request not found")
 		}
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to cancel module request")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to cancel module request")
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -260,29 +262,29 @@ func (h Handler) cancelRequest(c fiber.Ctx) error {
 func (h Handler) entryFor(ctx context.Context, orgID uuid.UUID, module entitlements.Module) (moduleItem, error) {
 	statuses, err := h.Store.ModuleStatuses(ctx, orgID)
 	if err != nil {
-		return moduleItem{}, fiber.NewError(fiber.StatusInternalServerError, "unable to load modules")
+		return moduleItem{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load modules")
 	}
 	for _, status := range statuses {
 		if status.Key == module {
 			return itemFor(status), nil
 		}
 	}
-	return moduleItem{}, fiber.NewError(fiber.StatusNotFound, "module_not_found")
+	return moduleItem{}, apierr.New(fiber.StatusNotFound, apierr.ModuleNotFound, "module_not_found")
 }
 
-// moduleConflictError maps a domain refusal to its 409 error code, or "" when
-// the error is not a conflict.
-func moduleConflictError(err error) string {
+// moduleConflict maps a domain refusal to its 409 code and message, or an empty
+// code when the error is not a conflict.
+func moduleConflict(err error) (apierr.Code, string) {
 	switch {
 	case errors.Is(err, entitlements.ErrModuleNotInPlan):
-		return "module_not_in_plan"
+		return apierr.ModuleNotInPlan, "module is not included in the current plan"
 	case errors.Is(err, entitlements.ErrNoSubscription):
-		return "no_subscription"
+		return apierr.NoSubscription, "organization has no subscription"
 	case errors.Is(err, entitlements.ErrModuleInPlan):
-		return "module_in_plan"
+		return apierr.ModuleInPlan, "module is already included in the current plan"
 	case errors.Is(err, entitlements.ErrRequestExists):
-		return "request_exists"
+		return apierr.RequestExists, "an open request for this module already exists"
 	default:
-		return ""
+		return "", ""
 	}
 }

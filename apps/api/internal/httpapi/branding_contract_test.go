@@ -125,7 +125,7 @@ func TestContractBrandingPermissionsAndSession(t *testing.T) {
 		t.Fatalf("logo URL after reset = %v", body.LogoURL)
 	}
 	missing := h.request(t, http.MethodGet, "/api/v1/branding/logo", contractStaff, nil)
-	requireError(t, missing, http.StatusNotFound, "branding asset not found")
+	requireErrorCode(t, missing, http.StatusNotFound, "branding_asset_not_found")
 }
 
 func TestContractBrandingSVGHeaders(t *testing.T) {
