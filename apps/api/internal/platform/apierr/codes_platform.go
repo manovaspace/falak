@@ -1,5 +1,78 @@
 package apierr
 
-// platformCodes holds codes owned by the platform modules: branding, launcher,
-// people, tenantentry, entitlements, provisioning, staff, middleware and httpapi.
-var platformCodes = []Code{}
+// Platform codes are owned by the platform modules: branding, launcher, people,
+// tenantentry, entitlements, provisioning, staff, middleware and httpapi.
+const (
+	// Branding: the settings body, colors, display name and image uploads.
+	InvalidBranding       Code = "invalid_branding"
+	PrimaryRequired       Code = "primary_required"
+	InvalidDisplayName    Code = "invalid_display_name"
+	InvalidColor          Code = "invalid_color"
+	ColorLowContrast      Code = "color_low_contrast"
+	AssetRequired         Code = "asset_required"
+	AssetTooLarge         Code = "asset_too_large"
+	UnreadableAsset       Code = "unreadable_asset"
+	InvalidSvg            Code = "invalid_svg"
+	InvalidImage          Code = "invalid_image"
+	IconNotSquare         Code = "icon_not_square"
+	UnsupportedAssetType  Code = "unsupported_asset_type"
+	InvalidAssetKind      Code = "invalid_asset_kind"
+	BrandingAssetNotFound Code = "branding_asset_not_found"
+
+	// Launcher, tenant entry and people.
+	ModuleNotFound      Code = "module_not_found"
+	TenantNotFound      Code = "tenant_not_found"
+	InvalidPeopleRecord Code = "invalid_people_record"
+
+	// Middleware tenancy: the org claim the request must carry.
+	OrgRequired Code = "org_required"
+	InvalidOrg  Code = "invalid_org"
+
+	// Staff console: filters, limits, modules, plans and module requests.
+	InvalidLimits          Code = "invalid_limits"
+	InvalidModule          Code = "invalid_module"
+	ModuleNotInPlan        Code = "module_not_in_plan"
+	PlanNotFound           Code = "plan_not_found"
+	RequestNotFound        Code = "request_not_found"
+	RequestAlreadyResolved Code = "request_already_resolved"
+
+	// Launcher module requests and conflicts.
+	InvalidModuleRequest Code = "invalid_module_request"
+	NoteTooLong          Code = "note_too_long"
+	NoSubscription       Code = "no_subscription"
+	ModuleInPlan         Code = "module_in_plan"
+	RequestExists        Code = "request_exists"
+)
+
+var platformCodes = []Code{
+	InvalidBranding,
+	PrimaryRequired,
+	InvalidDisplayName,
+	InvalidColor,
+	ColorLowContrast,
+	AssetRequired,
+	AssetTooLarge,
+	UnreadableAsset,
+	InvalidSvg,
+	InvalidImage,
+	IconNotSquare,
+	UnsupportedAssetType,
+	InvalidAssetKind,
+	BrandingAssetNotFound,
+	ModuleNotFound,
+	TenantNotFound,
+	InvalidPeopleRecord,
+	OrgRequired,
+	InvalidOrg,
+	InvalidLimits,
+	InvalidModule,
+	ModuleNotInPlan,
+	PlanNotFound,
+	RequestNotFound,
+	RequestAlreadyResolved,
+	InvalidModuleRequest,
+	NoteTooLong,
+	NoSubscription,
+	ModuleInPlan,
+	RequestExists,
+}

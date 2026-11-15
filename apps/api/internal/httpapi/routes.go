@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
@@ -98,13 +99,13 @@ func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 		pingCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
 		defer cancel()
 		if err := dependencies.Database.PingContext(pingCtx); err != nil {
-			return fiber.NewError(fiber.StatusServiceUnavailable, "database unavailable")
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "database unavailable")
 		}
 		// The identity service serves no receipt files and passes no object
 		// store; a process that does must prove storage is reachable.
 		if dependencies.ObjectStore != nil {
 			if err := dependencies.ObjectStore.Ping(pingCtx); err != nil {
-				return fiber.NewError(fiber.StatusServiceUnavailable, "object storage unavailable")
+				return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "object storage unavailable")
 			}
 		}
 		return c.SendStatus(fiber.StatusOK)

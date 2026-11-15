@@ -11,8 +11,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
@@ -77,7 +79,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 	statusFilter := strings.ToLower(c.Query("status"))
 	planFilter := c.Query("plan")
 	if statusFilter != "" && !slices.Contains(tenantStatusFilters, statusFilter) {
-		return respondError(c, fiber.StatusBadRequest, "invalid_filter", "status must be one of active, trial, suspended, expired")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidFilter, "status must be one of active, trial, suspended, expired")
 	}
 	page, _ := strconv.Atoi(c.Query("page", "1"))
 	pageSize, _ := strconv.Atoi(c.Query("page_size", "50"))
@@ -94,7 +96,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 	// this map, so the filter and the rows always agree.
 	subscriptions, err := h.Store.ListSubscriptions(c.Context())
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list tenants")
 	}
 	subsByOrg := make(map[uuid.UUID]entitlements.Subscription, len(subscriptions))
 	for _, sub := range subscriptions {
@@ -102,7 +104,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 	}
 	plans, err := h.Store.ListPlans(c.Context())
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list tenants")
 	}
 	plansByKey := make(map[string]entitlements.Plan, len(plans))
 	for _, p := range plans {
@@ -115,7 +117,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 	filter.Search = search
 	orgs, total, err := h.Store.ListOrgs(c.Context(), filter, pageSize, offset)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list tenants")
 	}
 
 	items := make([]TenantSummaryDTO, 0, len(orgs))
@@ -198,15 +200,15 @@ func tenantFilter(subs map[uuid.UUID]entitlements.Subscription, status, plan str
 func (h Handler) getTenant(c fiber.Ctx) error {
 	orgID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
 	}
 
 	detail, err := h.buildTenantDetail(c.Context(), orgID)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			return respondError(c, fiber.StatusNotFound, "tenant_not_found", "tenant does not exist")
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.TenantNotFound, "tenant does not exist")
 		}
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load tenant")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load tenant")
 	}
 	return c.JSON(detail)
 }
@@ -308,29 +310,29 @@ func usageFromMeters(meters []entitlements.MeterStatus) entitlements.Usage {
 func (h Handler) updateSubscription(c fiber.Ctx) error {
 	orgID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
 	}
 	actor, _ := StaffSubjectFrom(c.Context())
 
 	var req UpdateSubscriptionRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
 	}
 	reason, err := entitlements.ValidateReason(req.Reason)
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
 	}
 
 	if _, err := h.Store.SetSubscription(c.Context(), orgID, req.PlanKey, req.Status, actor, reason); err != nil {
 		if errors.Is(err, entitlements.ErrPlanNotFound) {
-			return respondError(c, fiber.StatusNotFound, "plan_not_found", "plan does not exist")
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.PlanNotFound, "plan does not exist")
 		}
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to update subscription")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to update subscription")
 	}
 
 	detail, err := h.buildTenantDetail(c.Context(), orgID)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load updated tenant")
 	}
 	return c.JSON(detail)
 }
@@ -338,30 +340,30 @@ func (h Handler) updateSubscription(c fiber.Ctx) error {
 func (h Handler) updateLimits(c fiber.Ctx) error {
 	orgID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
 	}
 	actor, _ := StaffSubjectFrom(c.Context())
 
 	var req UpdateLimitsRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
 	}
 	reason, err := entitlements.ValidateReason(req.Reason)
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
 	}
 
 	limits := req.Limits.ToDomainLimits()
 	if _, err := h.Store.SetLimitOverrides(c.Context(), orgID, limits, actor, reason); err != nil {
 		if errors.Is(err, entitlements.ErrInvalidLimits) {
-			return respondError(c, fiber.StatusBadRequest, "invalid_limits", "limit cannot be negative")
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidLimits, "limit cannot be negative")
 		}
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to update limits")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to update limits")
 	}
 
 	detail, err := h.buildTenantDetail(c.Context(), orgID)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load updated tenant")
 	}
 	return c.JSON(detail)
 }
@@ -369,32 +371,32 @@ func (h Handler) updateLimits(c fiber.Ctx) error {
 func (h Handler) toggleModule(c fiber.Ctx) error {
 	orgID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid organization UUID")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
 	}
 	moduleKey := c.Params("key")
 	module, err := entitlements.ParseModule(moduleKey)
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_module", "unknown module key")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidModule, "unknown module key")
 	}
 	actor, _ := StaffSubjectFrom(c.Context())
 
 	var req ToggleModuleRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
 	}
 	reason, err := entitlements.ValidateReason(req.Reason)
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
 	}
 
 	// Verify plan allows the module before enabling
 	sub, err := h.Store.GetSubscription(c.Context(), orgID)
 	if err != nil {
-		return respondError(c, fiber.StatusNotFound, "tenant_not_found", "tenant does not exist")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.TenantNotFound, "tenant does not exist")
 	}
 	plan, err := h.Store.GetPlan(c.Context(), sub.PlanKey)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load plan")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load plan")
 	}
 	inPlan := false
 	for _, m := range plan.Modules {
@@ -406,20 +408,20 @@ func (h Handler) toggleModule(c fiber.Ctx) error {
 
 	if req.Enabled {
 		if !inPlan {
-			return respondError(c, fiber.StatusConflict, "module_not_in_plan", "module is not allowed by the tenant's current plan; update plan first")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.ModuleNotInPlan, "module is not allowed by the tenant's current plan; update plan first")
 		}
 		if err := h.Store.EnableByStaff(c.Context(), orgID, module, actor, reason); err != nil {
-			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to enable module")
+			return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to enable module")
 		}
 	} else {
 		if err := h.Store.DisableByStaff(c.Context(), orgID, module, actor, reason); err != nil {
-			return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to disable module")
+			return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to disable module")
 		}
 	}
 
 	detail, err := h.buildTenantDetail(c.Context(), orgID)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to load updated tenant")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load updated tenant")
 	}
 	return c.JSON(detail)
 }
@@ -428,7 +430,7 @@ func (h Handler) listRequests(c fiber.Ctx) error {
 	statusFilter := c.Query("status")
 	requests, err := h.Store.ListModuleRequests(c.Context())
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list requests")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list requests")
 	}
 
 	items := make([]ModuleRequestItemDTO, 0, len(requests))
@@ -461,27 +463,27 @@ func (h Handler) listRequests(c fiber.Ctx) error {
 func (h Handler) resolveRequest(c fiber.Ctx) error {
 	reqID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_id", "invalid request UUID")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid request UUID")
 	}
 	actor, _ := StaffSubjectFrom(c.Context())
 
 	var req ResolveRequestRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return respondError(c, fiber.StatusBadRequest, "invalid_body", "malformed request payload")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
 	}
 	status := strings.ToLower(strings.TrimSpace(req.Status))
 	if status != entitlements.RequestApproved && status != entitlements.RequestDeclined {
-		return respondError(c, fiber.StatusBadRequest, "invalid_status", "status must be 'approved' or 'declined'")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidStatus, "status must be 'approved' or 'declined'")
 	}
 	_, err = entitlements.ValidateReason(req.Reason)
 	if err != nil {
-		return respondError(c, fiber.StatusBadRequest, "reason_required", "reason of at least 3 characters is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
 	}
 
 	// Find request
 	requests, err := h.Store.ListModuleRequests(c.Context())
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list requests")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list requests")
 	}
 	var target *entitlements.ModuleRequest
 	for _, r := range requests {
@@ -491,10 +493,10 @@ func (h Handler) resolveRequest(c fiber.Ctx) error {
 		}
 	}
 	if target == nil {
-		return respondError(c, fiber.StatusNotFound, "request_not_found", "module request not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RequestNotFound, "module request not found")
 	}
 	if target.Status != entitlements.RequestOpen {
-		return respondError(c, fiber.StatusConflict, "request_already_resolved", "module request has already been resolved")
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.RequestAlreadyResolved, "module request has already been resolved")
 	}
 
 	note := strings.TrimSpace(req.ResolutionNote)
@@ -503,7 +505,7 @@ func (h Handler) resolveRequest(c fiber.Ctx) error {
 	}
 	resolved, err := h.Store.ResolveModuleRequest(c.Context(), target.OrgID, reqID, status == "approved", actor, note)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to resolve request")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve request")
 	}
 
 	org, _ := h.Store.GetOrg(c.Context(), target.OrgID)
@@ -526,7 +528,7 @@ func (h Handler) resolveRequest(c fiber.Ctx) error {
 func (h Handler) listPlans(c fiber.Ctx) error {
 	plans, err := h.Store.ListPlans(c.Context())
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list plans")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list plans")
 	}
 	return c.JSON(fiber.Map{"items": plans})
 }
@@ -536,7 +538,7 @@ func (h Handler) listAudit(c fiber.Ctx) error {
 	if orgStr := c.Query("org_id"); orgStr != "" {
 		parsed, err := uuid.Parse(orgStr)
 		if err != nil {
-			return respondError(c, fiber.StatusBadRequest, "invalid_filter", "org_id is malformed")
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidFilter, "org_id is malformed")
 		}
 		targetOrg = &parsed
 	}
@@ -545,7 +547,7 @@ func (h Handler) listAudit(c fiber.Ctx) error {
 	if beforeStr := c.Query("before"); beforeStr != "" {
 		parsed, err := time.Parse(time.RFC3339, beforeStr)
 		if err != nil {
-			return respondError(c, fiber.StatusBadRequest, "invalid_filter", "before is malformed")
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidFilter, "before is malformed")
 		}
 		before = &parsed
 	}
@@ -553,25 +555,7 @@ func (h Handler) listAudit(c fiber.Ctx) error {
 
 	items, err := h.Audit.ListAudit(c.Context(), targetOrg, action, before, limit)
 	if err != nil {
-		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list audit records")
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list audit records")
 	}
 	return c.JSON(fiber.Map{"items": items})
-}
-
-func respondError(c fiber.Ctx, status int, errorCode string, message string) error {
-	reqID, _ := c.Locals("requestId").(string)
-	if reqID == "" {
-		reqID = c.Get("X-Request-ID")
-	}
-	if reqID == "" {
-		reqID = uuid.New().String()
-	}
-	c.Set("X-Request-ID", reqID)
-	return c.Status(status).JSON(fiber.Map{
-		"statusCode": status,
-		"error":      errorCode,
-		"message":    message,
-		"requestId":  reqID,
-		"timestamp":  time.Now().Format(time.RFC3339),
-	})
 }

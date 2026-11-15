@@ -3,6 +3,7 @@ package staff_test
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -183,5 +184,38 @@ func TestStaticKeyVerifierRejectsTokenWithoutExpiry(t *testing.T) {
 	})
 	if _, err := verifier.VerifyToken(token); err == nil {
 		t.Fatal("VerifyToken() accepted a token without exp")
+	}
+}
+
+// TestStaffRefusalKeepsEnvelopeFields checks that a refusal rendered through
+// middleware.RespondError still carries the envelope fields clients read.
+func TestStaffRefusalKeepsEnvelopeFields(t *testing.T) {
+	app := fiber.New()
+	app.Get("/staff/test", staff.StaffAuth(nil), func(c fiber.Ctx) error {
+		return c.SendString("ok")
+	})
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/staff/test", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", resp.StatusCode)
+	}
+	var envelope map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope["statusCode"] != float64(http.StatusUnauthorized) {
+		t.Fatalf("statusCode = %v, want 401", envelope["statusCode"])
+	}
+	if envelope["error"] != "authentication_required" {
+		t.Fatalf("error = %v, want authentication_required", envelope["error"])
+	}
+	if envelope["message"] != "staff authentication required" {
+		t.Fatalf("message = %v, want staff authentication required", envelope["message"])
+	}
+	if requestID, _ := envelope["requestId"].(string); requestID == "" {
+		t.Fatal("requestId is empty")
 	}
 }

@@ -41,7 +41,7 @@ func (e *PaletteError) Error() string {
 }
 
 func invalidColor(message string) *PaletteError {
-	return &PaletteError{Code: "invalid_color", Message: message}
+	return &PaletteError{Code: apierr.InvalidColor, Message: message}
 }
 
 // Palette is the normalized input colors plus the derived primary foreground.
@@ -81,7 +81,7 @@ func BuildPalette(primary string, accent *string) (Palette, error) {
 	}
 	if foregroundContrast < MinPrimaryContrast {
 		return Palette{}, &PaletteError{
-			Code:    "color_low_contrast",
+			Code:    apierr.ColorLowContrast,
 			Message: fmt.Sprintf("primary color must have at least %.1f:1 contrast against white or %s", MinPrimaryContrast, NearBlack),
 		}
 	}
@@ -102,7 +102,7 @@ func BuildPalette(primary string, accent *string) (Palette, error) {
 	if contrastRatio(accentLuminance, relativeLuminance(White)) < MinAccentContrast &&
 		contrastRatio(accentLuminance, relativeLuminance(NearBlack)) < MinAccentContrast {
 		return Palette{}, &PaletteError{
-			Code:    "color_low_contrast",
+			Code:    apierr.ColorLowContrast,
 			Message: fmt.Sprintf("accent color must have at least %.1f:1 contrast against white or %s", MinAccentContrast, NearBlack),
 		}
 	}

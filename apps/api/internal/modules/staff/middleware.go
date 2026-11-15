@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // StaffAuth validates Keycloak staff JWTs, requires the staff realm role,
@@ -13,31 +15,31 @@ func StaffAuth(auth *StaffAuthenticator) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		header := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
 		if !strings.HasPrefix(header, "Bearer ") {
-			return respondError(c, fiber.StatusUnauthorized, "authentication_required", "staff authentication required")
+			return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.AuthenticationRequired, "staff authentication required")
 		}
 		tokenString := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		if tokenString == "" {
-			return respondError(c, fiber.StatusUnauthorized, "authentication_required", "staff authentication required")
+			return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.AuthenticationRequired, "staff authentication required")
 		}
 		if auth == nil {
-			return respondError(c, fiber.StatusServiceUnavailable, "service_unavailable", "staff authentication unavailable")
+			return middleware.RespondError(c, fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "staff authentication unavailable")
 		}
 
 		staffActor, err := auth.Authenticate(tokenString)
 		if err != nil {
 			switch {
 			case errors.Is(err, ErrStaffRoleMissing):
-				return respondError(c, fiber.StatusForbidden, "forbidden", "staff role required")
+				return middleware.RespondError(c, fiber.StatusForbidden, apierr.Forbidden, "staff role required")
 			case errors.Is(err, ErrTenantToken):
-				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "tenant tokens are not allowed on staff routes")
+				return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.InvalidToken, "tenant tokens are not allowed on staff routes")
 			case errors.Is(err, ErrStaffAuthNotConfigured):
-				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid or expired staff token")
+				return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired staff token")
 			case errors.Is(err, ErrWrongAudience):
-				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid token audience")
+				return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.InvalidToken, "invalid token audience")
 			case errors.Is(err, ErrWrongIssuer):
-				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid token issuer")
+				return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.InvalidToken, "invalid token issuer")
 			default:
-				return respondError(c, fiber.StatusUnauthorized, "invalid_token", "invalid or expired staff token")
+				return middleware.RespondError(c, fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired staff token")
 			}
 		}
 

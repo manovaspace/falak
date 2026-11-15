@@ -362,3 +362,42 @@ func TestModulesWithoutStoreAnswer503(t *testing.T) {
 		t.Fatalf("GET without a store = %d, want 503", status)
 	}
 }
+
+// Every refusal the launcher answers carries its code, a prose message and a
+// requestId, as the error envelope does for every other module.
+func TestLauncherRefusalsCarryCodeMessageAndRequestID(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		store  *fakeModules
+		method string
+		path   string
+		body   any
+		status int
+		code   string
+	}{
+		{"unknown module", &fakeModules{}, http.MethodPost, "/api/v1/modules/payroll/enable", nil, http.StatusNotFound, "module_not_found"},
+		{"enable outside plan", &fakeModules{enableErr: fmt.Errorf("%w: finance", entitlements.ErrModuleNotInPlan)}, http.MethodPost, "/api/v1/modules/finance/enable", nil, http.StatusConflict, "module_not_in_plan"},
+		{"enable without subscription", &fakeModules{enableErr: fmt.Errorf("%w: org", entitlements.ErrNoSubscription)}, http.MethodPost, "/api/v1/modules/inventory/enable", nil, http.StatusConflict, "no_subscription"},
+		{"request for a module in plan", &fakeModules{requestErr: entitlements.ErrModuleInPlan}, http.MethodPost, "/api/v1/modules/finance/requests", nil, http.StatusConflict, "module_in_plan"},
+		{"request already open", &fakeModules{requestErr: entitlements.ErrRequestExists}, http.MethodPost, "/api/v1/modules/finance/requests", nil, http.StatusConflict, "request_exists"},
+		{"note too long", &fakeModules{requestErr: entitlements.ErrRequestNoteTooLong}, http.MethodPost, "/api/v1/modules/finance/requests", nil, http.StatusBadRequest, "note_too_long"},
+		{"invalid requester", &fakeModules{requestErr: entitlements.ErrInvalidRequest}, http.MethodPost, "/api/v1/modules/finance/requests", nil, http.StatusBadRequest, "invalid_module_request"},
+		{"body is not an object", &fakeModules{}, http.MethodPost, "/api/v1/modules/finance/requests", "not an object", http.StatusBadRequest, "invalid_module_request"},
+		{"cancel unknown request", &fakeModules{cancelErr: entitlements.ErrRequestNotFound}, http.MethodDelete, "/api/v1/modules/finance/requests/" + uuid.NewString(), nil, http.StatusNotFound, "request_not_found"},
+		{"cancel with malformed id", &fakeModules{}, http.MethodDelete, "/api/v1/modules/finance/requests/not-a-uuid", nil, http.StatusNotFound, "request_not_found"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newModuleHarness(t, tc.store)
+			status, body := h.do(t, tc.method, tc.path, ownerSubject, tc.body)
+			if status != tc.status || body["error"] != tc.code {
+				t.Fatalf("status = %d body = %v, want %d %s", status, body, tc.status, tc.code)
+			}
+			if message, _ := body["message"].(string); message == "" || message == tc.code {
+				t.Fatalf("message = %q, want a prose sentence", message)
+			}
+			if requestID, _ := body["requestId"].(string); requestID == "" {
+				t.Fatalf("requestId missing in %v", body)
+			}
+		})
+	}
+}
