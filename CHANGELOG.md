@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.20.0](https://github.com/manovaspace/falak/compare/v0.19.0...v0.20.0) (2026-11-15)
+
+
+### Features
+
+* **api,web:** include_inactive query param on GET /receipt-categories for admin view ([d35cf9c](https://github.com/manovaspace/falak/commit/d35cf9ce18bbc8a7f6d7816e5f259c0193d19bd2))
+* **api:** add per-org slug uniqueness constraint on receipt_categories ([9d05bdb](https://github.com/manovaspace/falak/commit/9d05bdb48a270c28056ddcce7c22f7157dc0468c))
+* **api:** add receipts.categories.manage permission and category mutation store interface ([12128a6](https://github.com/manovaspace/falak/commit/12128a647f11f09893013c06ff12bdd57583a849))
+* **api:** implement InsertReceiptCategory and UpdateReceiptCategory on PostgresStore ([18df884](https://github.com/manovaspace/falak/commit/18df8847e2e2de7c636574006776bf67e886e14f))
+* **api:** POST/PATCH receipt-categories endpoints + OpenAPI + generated client ([2bdac1d](https://github.com/manovaspace/falak/commit/2bdac1dd3244e7b61cf91d08c4cacaa2cde95470))
+* audit waves 2 and 3 — enforced limits, outbox parking, plan page, explicit states and page fixes ([#252](https://github.com/manovaspace/falak/issues/252)) ([3def4a3](https://github.com/manovaspace/falak/commit/3def4a35524bc3d228404ebd3f9b5c435503bb84))
+* decisions wave 5 — subscription gate, payroll rules, staff list, error codes ([#255](https://github.com/manovaspace/falak/issues/255)) ([94eb600](https://github.com/manovaspace/falak/commit/94eb600b130ba84172a7744a68a3781da34f4b3b))
+* decisions wave 6 — kit 1.5 rows, catalog-only copy, single Next.js version ([#256](https://github.com/manovaspace/falak/issues/256)) ([e0780c9](https://github.com/manovaspace/falak/commit/e0780c9cdd5c68fe92a36520438641fe2aec44c0))
+* **finance:** admin-editable receipt categories ([e8a2b76](https://github.com/manovaspace/falak/commit/e8a2b763a30b523675c33bb065b397fd187b8023))
+* **receipts:** payer bank account, receiver and simpler receipt form ([#246](https://github.com/manovaspace/falak/issues/246)) ([d090bb4](https://github.com/manovaspace/falak/commit/d090bb41e16ccc5c7467e9f7459b76dafca235d1))
+* **web:** Finance &gt; Categories admin page — CRUD for receipt categories ([beff4d1](https://github.com/manovaspace/falak/commit/beff4d10e7d61fd0e074df7c5f260e9017f683ed))
+* **web:** replace static RECEIPT_CATEGORIES with live API hook ([556e75a](https://github.com/manovaspace/falak/commit/556e75a1b60d821936ae5214a84d3a2f9df0ded5))
+
+
+### Bug Fixes
+
+* **api:** map category store sentinel errors and fix integration test category name ([47aa7d0](https://github.com/manovaspace/falak/commit/47aa7d00b685b69a2e4050e41ce0e6d25b2c342b))
+* **api:** migration 00044 validates its foreign keys on a database that holds receipts ([#254](https://github.com/manovaspace/falak/issues/254)) ([9baf39a](https://github.com/manovaspace/falak/commit/9baf39a44b327cf0ae5129b52e350785aca435e6))
+* audit remediation for categories auth, clipped phone rows, explicit states and API hardening ([#251](https://github.com/manovaspace/falak/issues/251)) ([170a84e](https://github.com/manovaspace/falak/commit/170a84ed392b094920bedc82499f0ad2613accd9))
+* **finance:** preserve historic category names, handle 409 on update, and add action error handling ([b42041c](https://github.com/manovaspace/falak/commit/b42041cd7471eab040c7626bb3c4bdf08968bcae))
+* **web:** audit wave 4 — truncation notice, semantic colours, shared date formatting, pinned picker confirm ([#253](https://github.com/manovaspace/falak/issues/253)) ([bb7194b](https://github.com/manovaspace/falak/commit/bb7194b6156a13c67be818e9202eafda60d38b9b))
+
 ## [0.19.0](https://github.com/manovaspace/falak/compare/v0.18.0...v0.19.0) (2026-11-13)
 
 
