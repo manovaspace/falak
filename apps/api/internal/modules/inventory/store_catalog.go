@@ -112,6 +112,19 @@ func (s *PostgresStore) getCategory(ctx context.Context, id uuid.UUID) (models.C
 	}, nil
 }
 
+// GetCategoryByID reads one category of the caller's organization. A category
+// from another organization reads as not found, like the catalog itself.
+func (s *PostgresStore) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.Category, error) {
+	category, err := s.getCategory(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &category, nil
+}
+
 func (s *PostgresStore) DeactivateCategory(ctx context.Context, id uuid.UUID) error {
 	org := orgID(ctx)
 	result, err := s.db.ExecContext(ctx, `
@@ -254,6 +267,19 @@ func (s *PostgresStore) getLocation(ctx context.Context, id uuid.UUID) (models.L
 		ClassSlug: row.ClassSlug, StorageCapability: pointerString(row.StorageCapability),
 		Depth: int(row.Column13), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}, nil
+}
+
+// GetLocationByID reads one location of the caller's organization. A location
+// from another organization reads as not found, like the catalog itself.
+func (s *PostgresStore) GetLocationByID(ctx context.Context, id uuid.UUID) (*models.Location, error) {
+	location, err := s.getLocation(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &location, nil
 }
 
 func (s *PostgresStore) DeactivateLocation(ctx context.Context, id uuid.UUID) error {

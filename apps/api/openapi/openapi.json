@@ -38,6 +38,14 @@
           "type": "boolean"
         }
       },
+      "Ids": {
+        "description": "Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.",
+        "in": "query",
+        "name": "ids",
+        "schema": {
+          "type": "string"
+        }
+      },
       "IncludeInactive": {
         "description": "Include inactive rows. Defaults to false, so the list shows only active rows.",
         "in": "query",
@@ -673,6 +681,7 @@
               "bank_account_unavailable",
               "branding_asset_not_found",
               "category_inactive",
+              "category_not_found",
               "color_low_contrast",
               "conflict",
               "date_range_required",
@@ -733,6 +742,7 @@
               "invalid_token",
               "invite_expired",
               "item_logo_not_found",
+              "item_not_found",
               "last_admin",
               "last_owner",
               "location_not_found",
@@ -5617,6 +5627,12 @@
           },
           {
             "$ref": "#/components/parameters/IsActive"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/Ids"
           }
         ],
         "responses": {
@@ -5679,6 +5695,33 @@
       }
     },
     "/api/v1/categories/{id}": {
+      "get": {
+        "operationId": "getCategory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Category row"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid category id (invalid_id)"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Category not found in this organization (category_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one inventory category"
+      },
       "parameters": [
         {
           "in": "path",
@@ -6375,6 +6418,9 @@
           },
           {
             "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/Ids"
           }
         ],
         "responses": {
@@ -6437,6 +6483,33 @@
       }
     },
     "/api/v1/items/{id}": {
+      "get": {
+        "operationId": "getItem",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Item row"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid item id (invalid_id)"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Item not found in this organization (item_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one inventory item"
+      },
       "parameters": [
         {
           "in": "path",
@@ -6610,6 +6683,9 @@
           },
           {
             "$ref": "#/components/parameters/LocationSort"
+          },
+          {
+            "$ref": "#/components/parameters/Ids"
           }
         ],
         "responses": {
@@ -6672,6 +6748,33 @@
       }
     },
     "/api/v1/locations/{id}": {
+      "get": {
+        "operationId": "getLocation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            },
+            "description": "Location row"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid location id (invalid_id)"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Location not found in this organization (location_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one inventory location"
+      },
       "parameters": [
         {
           "in": "path",
@@ -7500,6 +7603,9 @@
           },
           {
             "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
           }
         ],
         "responses": {
