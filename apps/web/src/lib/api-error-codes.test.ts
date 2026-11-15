@@ -37,3 +37,14 @@ describe("API error copy matches machine codes", () => {
     });
   }
 });
+
+describe("list error copy never shows the English message", () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "list/list-results.tsx"),
+    "utf-8",
+  );
+
+  it("list-results.tsx does not read ListError.message", () => {
+    assert.equal(/\.message\b/.test(source), false);
+  });
+});

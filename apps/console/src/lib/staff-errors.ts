@@ -1,0 +1,73 @@
+import { apiErrorCode, OpsApiError, parseApiErrorBody } from "@falak/core";
+import type { MessageKey } from "./i18n";
+
+/**
+ * Copy key for a failed staff write. The API answers in English, so dialogs
+ * render these keys through `t` and never show the server `message`. Only the
+ * codes a staff user can act on get their own copy; every other refusal shares
+ * the generic one.
+ */
+export type StaffWriteErrorKey = Extract<
+  MessageKey,
+  | "reason_min_length"
+  | "staff_write_failed"
+  | "staff_connection_error"
+  | "staff_plan_not_found"
+  | "staff_module_not_in_plan"
+  | "staff_limit_negative"
+  | "staff_request_resolved"
+>;
+
+const STAFF_CODE_KEYS = new Map<string, StaffWriteErrorKey>([
+  ["reason_required", "reason_min_length"],
+  ["plan_not_found", "staff_plan_not_found"],
+  ["module_not_in_plan", "staff_module_not_in_plan"],
+  ["invalid_limits", "staff_limit_negative"],
+  ["request_already_resolved", "staff_request_resolved"],
+]);
+
+/**
+ * The reason check runs before the request. It uses the code the API sends for
+ * the same refusal, so the copy path is the same for both.
+ */
+export function staffReasonError(): OpsApiError {
+  return new OpsApiError(
+    "reason is required",
+    400,
+    undefined,
+    "reason_required",
+  );
+}
+
+/**
+ * Turns a generated-client result with `error` set into an `OpsApiError`. The
+ * client returns a network failure as `error` with no `response`, which maps to
+ * status 0 (the transport marker).
+ */
+export function staffRequestError(result: {
+  error?: unknown;
+  response?: Response;
+}): OpsApiError {
+  if (!result.response) {
+    return new OpsApiError("request did not complete", 0);
+  }
+  const status = result.response.status;
+  const parsed = parseApiErrorBody(result.error);
+  return new OpsApiError(
+    parsed.message ?? `staff request failed (${status})`,
+    status,
+    parsed.requestId,
+    parsed.code,
+    parsed.details,
+  );
+}
+
+/** Localized copy key for a failed staff write. Any non-API error is a connection problem. */
+export function staffWriteErrorKey(error: unknown): StaffWriteErrorKey {
+  if (!(error instanceof OpsApiError) || error.status === 0) {
+    return "staff_connection_error";
+  }
+  const code = apiErrorCode(error);
+  const byCode = code ? STAFF_CODE_KEYS.get(code) : undefined;
+  return byCode ?? "staff_write_failed";
+}
