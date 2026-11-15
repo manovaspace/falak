@@ -41,7 +41,7 @@ export function TenantDirectory() {
           search: search || undefined,
           status:
             statusFilter !== "all"
-              ? (statusFilter as "active" | "trial" | "suspended")
+              ? (statusFilter as "active" | "trial" | "suspended" | "expired")
               : undefined,
           plan: planFilter !== "all" ? planFilter : undefined,
           page_size: 100,
@@ -61,6 +61,7 @@ export function TenantDirectory() {
       case "trial":
         return "secondary";
       case "suspended":
+      case "expired":
         return "destructive";
       default:
         return "outline";
@@ -75,6 +76,8 @@ export function TenantDirectory() {
         return t("status_trial");
       case "suspended":
         return t("status_suspended");
+      case "expired":
+        return t("status_expired");
       default:
         return status;
     }
@@ -117,7 +120,9 @@ export function TenantDirectory() {
               <span className="text-xs font-semibold text-muted-foreground me-1">
                 وضعیت:
               </span>
-              {(["all", "active", "trial", "suspended"] as const).map((s) => (
+              {(
+                ["all", "active", "trial", "suspended", "expired"] as const
+              ).map((s) => (
                 <Button
                   key={s}
                   variant={statusFilter === s ? "default" : "outline"}
@@ -232,10 +237,10 @@ export function TenantDirectory() {
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
                     <Badge
-                      variant={statusVariant(tenant.status)}
+                      variant={statusVariant(tenant.state)}
                       className="text-xs font-semibold"
                     >
-                      {statusLabel(tenant.status)}
+                      {statusLabel(tenant.state)}
                     </Badge>
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
@@ -305,10 +310,10 @@ export function TenantDirectory() {
                     </p>
                   </div>
                   <Badge
-                    variant={statusVariant(tenant.status)}
+                    variant={statusVariant(tenant.state)}
                     className="text-xs font-semibold"
                   >
-                    {statusLabel(tenant.status)}
+                    {statusLabel(tenant.state)}
                   </Badge>
                 </div>
 

@@ -3758,6 +3758,15 @@
             },
             "type": "array"
           },
+          "ends_at": {
+            "description": "Subscription end date",
+            "format": "date-time",
+            "null when none": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -3766,12 +3775,15 @@
             "type": "string"
           },
           "plan_key": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "plan_name_en": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "plan_name_fa": {
+            "description": "Empty when the organization has no subscription row",
             "type": "string"
           },
           "provisioned_at": {
@@ -3781,7 +3793,18 @@
           "slug": {
             "type": "string"
           },
+          "state": {
+            "description": "Effective subscription state; an organization without a subscription row is active",
+            "enum": [
+              "active",
+              "trial",
+              "suspended",
+              "expired"
+            ],
+            "type": "string"
+          },
           "status": {
+            "description": "Stored subscription status; empty when the organization has no subscription row",
             "type": "string"
           }
         },
@@ -3793,6 +3816,8 @@
           "plan_name_fa",
           "plan_name_en",
           "status",
+          "state",
+          "ends_at",
           "active_modules",
           "provisioned_at"
         ],
@@ -8623,20 +8648,21 @@
             }
           },
           {
-            "description": "Filter by subscription status",
+            "description": "Filter by effective subscription state (expired is an active or trial subscription past its end date). An organization without a subscription row is active.",
             "in": "query",
             "name": "status",
             "schema": {
               "enum": [
                 "active",
                 "trial",
-                "suspended"
+                "suspended",
+                "expired"
               ],
               "type": "string"
             }
           },
           {
-            "description": "Filter by plan key",
+            "description": "Filter by plan key; an organization without a subscription never matches",
             "in": "query",
             "name": "plan",
             "schema": {
@@ -8672,7 +8698,11 @@
                 }
               }
             },
-            "description": "List of tenants"
+            "description": "List of tenants; total counts the tenants matching the filters"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "An unknown status value (invalid_filter)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

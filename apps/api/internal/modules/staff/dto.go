@@ -18,6 +18,11 @@ type TenantSummaryDTO struct {
 	Status        string    `json:"status"`
 	ActiveModules []string  `json:"active_modules"`
 	ProvisionedAt time.Time `json:"provisioned_at"`
+	// State is the effective subscription state: active, trial, suspended or
+	// expired. An organization without a subscription row is active.
+	State string `json:"state"`
+	// EndsAt is the subscription end date, nil when it has none or no row.
+	EndsAt *time.Time `json:"ends_at"`
 }
 
 // TenantListResponse contains tenant summaries and pagination totals.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,10 +20,11 @@ import (
 type Store interface {
 	// Provisioning
 	GetOrg(ctx context.Context, orgID uuid.UUID) (provisioning.OrgRecord, error)
-	ListOrgs(ctx context.Context, search string, limit, offset int) ([]provisioning.OrgRecord, int64, error)
+	ListOrgs(ctx context.Context, filter provisioning.OrgFilter, limit, offset int) ([]provisioning.OrgRecord, int64, error)
 
 	// Entitlements & Subscriptions
 	GetSubscription(ctx context.Context, orgID uuid.UUID) (*entitlements.Subscription, error)
+	ListSubscriptions(ctx context.Context) ([]entitlements.Subscription, error)
 	SetSubscription(ctx context.Context, orgID uuid.UUID, planKey, status, actor, reason string) (entitlements.Subscription, error)
 	ListPlans(ctx context.Context) ([]entitlements.Plan, error)
 	GetPlan(ctx context.Context, key string) (entitlements.Plan, error)
@@ -59,13 +61,24 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/audit", h.listAudit)
 }
 
+// tenantStatusFilters are the effective states the status query parameter accepts.
+var tenantStatusFilters = []string{
+	string(entitlements.StateActive),
+	string(entitlements.StateTrial),
+	string(entitlements.StateSuspended),
+	string(entitlements.StateExpired),
+}
+
 func (h Handler) listTenants(c fiber.Ctx) error {
 	search := c.Query("search")
 	if search == "" {
 		search = c.Query("q")
 	}
-	statusFilter := c.Query("status")
+	statusFilter := strings.ToLower(c.Query("status"))
 	planFilter := c.Query("plan")
+	if statusFilter != "" && !slices.Contains(tenantStatusFilters, statusFilter) {
+		return respondError(c, fiber.StatusBadRequest, "invalid_filter", "status must be one of active, trial, suspended, expired")
+	}
 	page, _ := strconv.Atoi(c.Query("page", "1"))
 	pageSize, _ := strconv.Atoi(c.Query("page_size", "50"))
 	if page < 1 {
@@ -75,50 +88,111 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 		pageSize = 50
 	}
 	offset := (page - 1) * pageSize
+	now := time.Now()
 
-	orgs, total, err := h.Store.ListOrgs(c.Context(), search, pageSize, offset)
+	// One query loads every subscription. The filter and the rows both read
+	// this map, so the filter and the rows always agree.
+	subscriptions, err := h.Store.ListSubscriptions(c.Context())
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+	}
+	subsByOrg := make(map[uuid.UUID]entitlements.Subscription, len(subscriptions))
+	for _, sub := range subscriptions {
+		subsByOrg[sub.OrgID] = sub
+	}
+	plans, err := h.Store.ListPlans(c.Context())
+	if err != nil {
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
+	}
+	plansByKey := make(map[string]entitlements.Plan, len(plans))
+	for _, p := range plans {
+		plansByKey[p.Key] = p
+	}
+
+	// Provisioning pages over the matching organizations, so the total and the
+	// page size both describe the filtered set.
+	filter := tenantFilter(subsByOrg, statusFilter, planFilter, now)
+	filter.Search = search
+	orgs, total, err := h.Store.ListOrgs(c.Context(), filter, pageSize, offset)
 	if err != nil {
 		return respondError(c, fiber.StatusInternalServerError, "internal_error", "unable to list tenants")
 	}
 
 	items := make([]TenantSummaryDTO, 0, len(orgs))
 	for _, o := range orgs {
-		sub, err := h.Store.GetSubscription(c.Context(), o.OrgID)
-		if err != nil || sub == nil {
-			continue
-		}
-		if statusFilter != "" && !strings.EqualFold(sub.Status, statusFilter) {
-			continue
-		}
-		if planFilter != "" && !strings.EqualFold(sub.PlanKey, planFilter) {
-			continue
-		}
-		plan, _ := h.Store.GetPlan(c.Context(), sub.PlanKey)
-		statuses, _ := h.Store.ModuleStatuses(c.Context(), o.OrgID)
-		var activeModules []string
-		for _, st := range statuses {
-			if st.State == entitlements.StateEnabled {
-				activeModules = append(activeModules, string(st.Key))
-			}
-		}
-
-		items = append(items, TenantSummaryDTO{
+		item := TenantSummaryDTO{
 			OrgID:         o.OrgID,
 			Name:          o.Name,
 			Slug:          o.Slug,
-			PlanKey:       sub.PlanKey,
-			PlanNameFA:    plan.NameFa,
-			PlanNameEN:    plan.NameEn,
-			Status:        sub.Status,
-			ActiveModules: activeModules,
 			ProvisionedAt: o.ProvisionedAt,
-		})
+			State:         string(entitlements.StateActive),
+		}
+		// An organization without a subscription row keeps its plan and status
+		// fields empty; the write gate already treats it as active.
+		if sub, ok := subsByOrg[o.OrgID]; ok {
+			plan := plansByKey[sub.PlanKey]
+			item.PlanKey = sub.PlanKey
+			item.PlanNameFA = plan.NameFa
+			item.PlanNameEN = plan.NameEn
+			item.Status = sub.Status
+			item.State = string(entitlements.EffectiveState(sub.Status, sub.EndsAt, now))
+			item.EndsAt = sub.EndsAt
+		}
+
+		// TODO: batch module statuses across orgs if staff page sizes grow; bounded by page_size today.
+		statuses, _ := h.Store.ModuleStatuses(c.Context(), o.OrgID)
+		for _, st := range statuses {
+			if st.State == entitlements.StateEnabled {
+				item.ActiveModules = append(item.ActiveModules, string(st.Key))
+			}
+		}
+		items = append(items, item)
 	}
 
 	return c.JSON(TenantListResponse{
 		Items: items,
 		Total: total,
 	})
+}
+
+// tenantFilter turns the status and plan query parameters into the provisioning
+// filter, using the subscriptions already loaded for the request.
+//
+// status=active is written as an exclusion, not as the list of active ids. An
+// organization without a subscription row is active, but it has no row to put
+// in an allow-list, so the filter removes every organization whose effective
+// state is not active and leaves the rows-less organizations in. Every other
+// status, and every plan, is an allow-list over the subscription rows. A plan
+// filter never matches an organization without a row, since it has no plan.
+func tenantFilter(subs map[uuid.UUID]entitlements.Subscription, status, plan string, now time.Time) provisioning.OrgFilter {
+	var filter provisioning.OrgFilter
+	switch {
+	case plan != "":
+		filter.FilterOnly = true
+		for id, sub := range subs {
+			if !strings.EqualFold(sub.PlanKey, plan) {
+				continue
+			}
+			if status != "" && string(entitlements.EffectiveState(sub.Status, sub.EndsAt, now)) != status {
+				continue
+			}
+			filter.OnlyIDs = append(filter.OnlyIDs, id)
+		}
+	case status == string(entitlements.StateActive):
+		for id, sub := range subs {
+			if entitlements.EffectiveState(sub.Status, sub.EndsAt, now) != entitlements.StateActive {
+				filter.ExceptIDs = append(filter.ExceptIDs, id)
+			}
+		}
+	case status != "":
+		filter.FilterOnly = true
+		for id, sub := range subs {
+			if string(entitlements.EffectiveState(sub.Status, sub.EndsAt, now)) == status {
+				filter.OnlyIDs = append(filter.OnlyIDs, id)
+			}
+		}
+	}
+	return filter
 }
 
 func (h Handler) getTenant(c fiber.Ctx) error {

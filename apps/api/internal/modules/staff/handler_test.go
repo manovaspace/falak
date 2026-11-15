@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +35,8 @@ type mockStore struct {
 	planStatusErr error
 	// toggleReasons records the reason of each module toggle, in order.
 	toggleReasons []string
+	// orgFilters records every filter ListOrgs was asked with, in order.
+	orgFilters []provisioning.OrgFilter
 }
 
 func newMockStore() *mockStore {
@@ -71,12 +75,56 @@ func (m *mockStore) GetOrg(ctx context.Context, orgID uuid.UUID) (provisioning.O
 	return org, nil
 }
 
-func (m *mockStore) ListOrgs(ctx context.Context, search string, limit, offset int) ([]provisioning.OrgRecord, int64, error) {
-	var res []provisioning.OrgRecord
-	for _, o := range m.orgs {
-		res = append(res, o)
+// ListOrgs applies the filter the way provisioning does: search, the only-set
+// when FilterOnly (an empty only-set matches nothing), the except-set, then the
+// page. Organizations are ordered by id so paging is deterministic.
+func (m *mockStore) ListOrgs(ctx context.Context, filter provisioning.OrgFilter, limit, offset int) ([]provisioning.OrgRecord, int64, error) {
+	m.orgFilters = append(m.orgFilters, filter)
+	only := make(map[uuid.UUID]bool, len(filter.OnlyIDs))
+	for _, id := range filter.OnlyIDs {
+		only[id] = true
 	}
-	return res, int64(len(res)), nil
+	except := make(map[uuid.UUID]bool, len(filter.ExceptIDs))
+	for _, id := range filter.ExceptIDs {
+		except[id] = true
+	}
+	ids := make([]uuid.UUID, 0, len(m.orgs))
+	for id := range m.orgs {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+
+	var matched []provisioning.OrgRecord
+	for _, id := range ids {
+		o := m.orgs[id]
+		if filter.Search != "" && !strings.Contains(o.Name, filter.Search) && !strings.Contains(o.Slug, filter.Search) {
+			continue
+		}
+		if filter.FilterOnly && !only[id] {
+			continue
+		}
+		if except[id] {
+			continue
+		}
+		matched = append(matched, o)
+	}
+	total := int64(len(matched))
+	if offset >= len(matched) {
+		return []provisioning.OrgRecord{}, total, nil
+	}
+	end := offset + limit
+	if end > len(matched) {
+		end = len(matched)
+	}
+	return matched[offset:end], total, nil
+}
+
+func (m *mockStore) ListSubscriptions(ctx context.Context) ([]entitlements.Subscription, error) {
+	list := make([]entitlements.Subscription, 0, len(m.subscriptions))
+	for _, sub := range m.subscriptions {
+		list = append(list, sub)
+	}
+	return list, nil
 }
 
 func (m *mockStore) GetSubscription(ctx context.Context, orgID uuid.UUID) (*entitlements.Subscription, error) {

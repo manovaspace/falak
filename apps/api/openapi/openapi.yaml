@@ -1901,11 +1901,11 @@ paths:
           schema: { type: string }
         - name: status
           in: query
-          description: Filter by subscription status
-          schema: { type: string, enum: [active, trial, suspended] }
+          description: Filter by effective subscription state (expired is an active or trial subscription past its end date). An organization without a subscription row is active.
+          schema: { type: string, enum: [active, trial, suspended, expired] }
         - name: plan
           in: query
-          description: Filter by plan key
+          description: Filter by plan key; an organization without a subscription never matches
           schema: { type: string }
         - name: page
           in: query
@@ -1918,10 +1918,11 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: List of tenants
+          description: List of tenants; total counts the tenants matching the filters
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StaffTenantListResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: An unknown status value (invalid_filter) }
   /api/v1/staff/tenants/{id}:
     get:
       operationId: getStaffTenant
@@ -3145,15 +3146,20 @@ components:
         updated_at: { type: string, format: date-time }
     StaffTenantSummary:
       type: object
-      required: [org_id, name, slug, plan_key, plan_name_fa, plan_name_en, status, active_modules, provisioned_at]
+      required: [org_id, name, slug, plan_key, plan_name_fa, plan_name_en, status, state, ends_at, active_modules, provisioned_at]
       properties:
         org_id: { type: string, format: uuid }
         name: { type: string }
         slug: { type: string }
-        plan_key: { type: string }
-        plan_name_fa: { type: string }
-        plan_name_en: { type: string }
-        status: { type: string }
+        plan_key: { type: string, description: Empty when the organization has no subscription row }
+        plan_name_fa: { type: string, description: Empty when the organization has no subscription row }
+        plan_name_en: { type: string, description: Empty when the organization has no subscription row }
+        status: { type: string, description: Stored subscription status; empty when the organization has no subscription row }
+        state:
+          type: string
+          enum: [active, trial, suspended, expired]
+          description: Effective subscription state; an organization without a subscription row is active
+        ends_at: { type: [string, "null"], format: date-time, description: Subscription end date, null when none }
         active_modules: { type: array, items: { type: string } }
         provisioned_at: { type: string, format: date-time }
     StaffTenantListResponse:

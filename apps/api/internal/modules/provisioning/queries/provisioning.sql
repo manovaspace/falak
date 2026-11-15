@@ -25,14 +25,23 @@ SELECT org_id, provisioned_at, source, name, slug
 FROM provisioning.orgs
 ORDER BY org_id;
 
--- name: SearchOrgs :many
+-- name: SearchOrgsFiltered :many
+-- only_ids and except_ids are comma-separated organization ids, the same
+-- convention plans.sql uses for module lists, so sqlc emits no array parameter
+-- (an array needs github.com/lib/pq, which this module does not depend on).
+-- NULL means no restriction. An empty string in only_ids matches no
+-- organization; an empty string in except_ids removes none.
 SELECT org_id, provisioned_at, source, name, slug
 FROM provisioning.orgs
-WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%')
+WHERE (sqlc.arg(search)::text = '' OR name ILIKE '%' || sqlc.arg(search)::text || '%' OR slug ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (sqlc.narg(only_ids)::text IS NULL OR org_id = ANY(string_to_array(sqlc.narg(only_ids)::text, ',')::uuid[]))
+  AND (sqlc.narg(except_ids)::text IS NULL OR NOT (org_id = ANY(string_to_array(sqlc.narg(except_ids)::text, ',')::uuid[])))
 ORDER BY provisioned_at DESC, org_id
-LIMIT $2 OFFSET $3;
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
--- name: CountOrgs :one
+-- name: CountOrgsFiltered :one
 SELECT count(*)
 FROM provisioning.orgs
-WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR slug ILIKE '%' || $1 || '%');
+WHERE (sqlc.arg(search)::text = '' OR name ILIKE '%' || sqlc.arg(search)::text || '%' OR slug ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (sqlc.narg(only_ids)::text IS NULL OR org_id = ANY(string_to_array(sqlc.narg(only_ids)::text, ',')::uuid[]))
+  AND (sqlc.narg(except_ids)::text IS NULL OR NOT (org_id = ANY(string_to_array(sqlc.narg(except_ids)::text, ',')::uuid[])));

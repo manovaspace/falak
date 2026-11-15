@@ -1004,10 +1004,30 @@ export type StaffTenantSummary = {
     org_id: string;
     name: string;
     slug: string;
+    /**
+     * Empty when the organization has no subscription row
+     */
     plan_key: string;
+    /**
+     * Empty when the organization has no subscription row
+     */
     plan_name_fa: string;
+    /**
+     * Empty when the organization has no subscription row
+     */
     plan_name_en: string;
+    /**
+     * Stored subscription status; empty when the organization has no subscription row
+     */
     status: string;
+    /**
+     * Effective subscription state; an organization without a subscription row is active
+     */
+    state: 'active' | 'trial' | 'suspended' | 'expired';
+    /**
+     * Subscription end date
+     */
+    ends_at: string | null;
     active_modules: Array<string>;
     provisioned_at: string;
 };
@@ -4920,11 +4940,11 @@ export type ListStaffTenantsData = {
          */
         q?: string;
         /**
-         * Filter by subscription status
+         * Filter by effective subscription state (expired is an active or trial subscription past its end date). An organization without a subscription row is active.
          */
-        status?: 'active' | 'trial' | 'suspended';
+        status?: 'active' | 'trial' | 'suspended' | 'expired';
         /**
-         * Filter by plan key
+         * Filter by plan key; an organization without a subscription never matches
          */
         plan?: string;
         /**
@@ -4943,6 +4963,10 @@ export type ListStaffTenantsErrors = {
     /**
      * Standard API error envelope.
      */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -4950,7 +4974,7 @@ export type ListStaffTenantsError = ListStaffTenantsErrors[keyof ListStaffTenant
 
 export type ListStaffTenantsResponses = {
     /**
-     * List of tenants
+     * List of tenants; total counts the tenants matching the filters
      */
     200: StaffTenantListResponse;
 };
