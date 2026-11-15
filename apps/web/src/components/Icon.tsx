@@ -6,6 +6,7 @@ import {
   ArrowsRightLeftIcon,
   CheckIcon,
   ChevronRightIcon,
+  ChevronUpDownIcon,
   Cog6ToothIcon,
   CubeIcon,
   FunnelIcon,
@@ -63,7 +64,8 @@ export type IconName =
   | "apps"
   | "edit"
   | "eye"
-  | "eye-off";
+  | "eye-off"
+  | "switch";
 
 // Names with an @manovaspace/ui icon render the shared Lucide glyph.
 const shared: Partial<
@@ -74,6 +76,7 @@ const shared: Partial<
   settings: Cog6ToothIcon,
   arrowIn: ArrowDownTrayIcon,
   transfer: ArrowsRightLeftIcon,
+  switch: ChevronUpDownIcon,
   waste: TrashIcon,
   search: MagnifyingGlassIcon,
   back: ArrowLeftIcon,
