@@ -989,7 +989,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
-        "409": { $ref: "#/components/responses/ApiError", description: New total is less than the amount already paid }
+        "409": { $ref: "#/components/responses/ApiError", description: "Stale expected_version (receipt_version_conflict), or the new total is less than the amount already paid" }
   /api/v1/receipts/{id}/payments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1039,6 +1039,69 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid receipt or payment ID, or void reason outside 3-200 characters" }
         "404": { $ref: "#/components/responses/ApiError", description: Receipt or payment not found for this receipt }
         "409": { $ref: "#/components/responses/ApiError", description: Payment is already voided }
+  /api/v1/receipts/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listReceiptRevisions
+      summary: List a receipt version history, newest first (requires receipts.history.read)
+      description: >-
+        Each edit or restore that changes a receipt, and each payment recorded or voided, appends one
+        revision. A receipt with no revision rows reads as one created revision built from its current state.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One page of revisions without details or snapshots.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptRevisionPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid receipt ID or pagination }
+        "404": { $ref: "#/components/responses/ApiError", description: Receipt not found }
+  /api/v1/receipts/{id}/revisions/{revision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getReceiptRevision
+      summary: Read one revision with its details and snapshot (requires receipts.history.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The revision with its details and full editable snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptRevision" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid receipt ID or revision number }
+        "404": { $ref: "#/components/responses/ApiError", description: Receipt or revision not found }
+  /api/v1/receipts/{id}/revisions/{revision}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      operationId: restoreReceiptRevision
+      summary: Restore a receipt to an earlier revision (requires receipts.history.restore)
+      description: >-
+        The restored values pass the same checks as an edit: the category, payer and receiver must be
+        active, and a receipt with recorded payments keeps a payer. A restore that changes nothing appends
+        no revision. A restore that changes the receipt appends a restored revision that names the revision it copied.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestoreReceiptRevisionInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The receipt after the restore.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid ID, body or expected_version, or a restored value refused by a current rule" }
+        "404": { $ref: "#/components/responses/ApiError", description: Receipt or revision not found }
+        "409": { $ref: "#/components/responses/ApiError", description: "Stale expected_version (receipt_version_conflict), or the restored total is below the amount already paid" }
   /api/v1/receipts/{id}/file:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2448,7 +2511,7 @@ components:
             receipt_invalid_lines, receipt_invalid_notes, receipt_invalid_payer_account_id,
             receipt_invalid_receiver_id, receipt_invalid_title, receipt_line_invalid,
             receipt_line_item_unavailable, receipt_lines_disabled, receipt_not_found,
-            receipt_total_below_paid, receiver_fields_required, receiver_invalid_description,
+            receipt_revision_not_found, receipt_total_below_paid, receipt_version_conflict, receiver_fields_required, receiver_invalid_description,
             receiver_invalid_phone, receiver_not_found, receiver_unavailable, reference_conflict,
             request_already_resolved, request_exists, request_failed, request_id_reused, request_not_found,
             role_escalation, role_exists, role_in_use, role_not_found, scope_id_required,
@@ -2614,9 +2677,10 @@ components:
         phone: { type: [string, "null"], maxLength: 32 }
     Receipt:
       type: object
-      required: [id, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, payer_account_id, payer_account_name, receiver_id, receiver_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
+      required: [id, version, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, payer_account_id, payer_account_name, receiver_id, receiver_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
       properties:
         id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1, description: "Revision number of the latest revision; send it back as expected_version to refuse a stale edit" }
         title: { type: [string, "null"] }
         category_id: { type: string, format: uuid }
         category_name_fa: { type: string }
@@ -2720,6 +2784,50 @@ components:
         receiver_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current receiver; null or an empty string clears it" }
         extras: { type: object, additionalProperties: true, description: "Absent keeps the current extras; unknown keys are rejected" }
         lines: { type: array, items: { $ref: "#/components/schemas/ReceiptLineInput" }, description: "Absent keeps the current lines; requires receipt_lines_enabled" }
+        expected_version: { type: integer, minimum: 1, description: "Version the edit was made from. When sent, an edit against a different version is refused with receipt_version_conflict (409)" }
+    RestoreReceiptRevisionInput:
+      type: object
+      properties:
+        expected_version: { type: integer, minimum: 1, description: "Current version the restore starts from; refused with receipt_version_conflict (409) when stale" }
+    ReceiptRevisionActor:
+      type: object
+      required: [subject, name]
+      properties:
+        subject: { type: string }
+        name: { type: string, description: "Display name of the actor; empty when unknown" }
+    ReceiptRevisionChange:
+      type: object
+      required: [field, before, after]
+      properties:
+        field: { type: string }
+        before: { description: "Value before the change; null when the field was empty" }
+        after: { description: "Value after the change; null when the field is now empty" }
+    ReceiptRevisionSummary:
+      type: object
+      required: [revision, parent_revision, restored_from, action, actor, created_at, changes]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        parent_revision: { type: [integer, "null"], minimum: 1 }
+        restored_from: { type: [integer, "null"], minimum: 1, description: "Revision the restore copied; set only on restored revisions" }
+        action: { type: string, enum: [created, updated, restored, payment_recorded, payment_voided] }
+        actor: { $ref: "#/components/schemas/ReceiptRevisionActor" }
+        created_at: { type: string, format: date-time }
+        changes: { type: array, items: { $ref: "#/components/schemas/ReceiptRevisionChange" }, description: "Fields that changed, sorted by field; empty for payment actions and no-op revisions" }
+    ReceiptRevision:
+      allOf:
+        - $ref: "#/components/schemas/ReceiptRevisionSummary"
+        - type: object
+          properties:
+            details: { type: object, additionalProperties: true, description: "Payment id and amounts for payment actions and the void reason" }
+            snapshot: { type: object, additionalProperties: true, description: "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines" }
+    ReceiptRevisionPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ReceiptRevisionSummary" } }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
     IamPermission:
       type: object
       required: [key, description]

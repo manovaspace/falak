@@ -26,6 +26,7 @@ function apiReceipt(
 ): ReceiptPage["items"][number] {
   return {
     id: "receipt-1",
+    version: 1,
     category_id: "category-1",
     category_name_fa: "دسته",
     category_name_en: "Category",

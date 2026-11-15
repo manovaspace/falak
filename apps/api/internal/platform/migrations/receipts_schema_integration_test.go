@@ -86,8 +86,8 @@ func TestReceiptsSchemaAdoptionAndRollback(t *testing.T) {
 	// default organization by 00019. Apply the current schema too: the store
 	// reads the extras column introduced by 00033, and the payer and receiver
 	// names it joins from the reference lists (00043) and the receipt columns
-	// that point at them (00044).
-	if err := goose.UpTo(db, ".", 44); err != nil {
+	// that point at them (00044), and the receipt version column (00048).
+	if err := goose.UpTo(db, ".", 48); err != nil {
 		t.Fatalf("apply org_id migrations: %v", err)
 	}
 

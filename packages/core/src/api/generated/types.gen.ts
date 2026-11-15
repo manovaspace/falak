@@ -108,7 +108,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_receipt_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receipt_category_exists' | 'receipt_category_id_required' | 'receipt_category_not_found' | 'receipt_category_unavailable' | 'receipt_field_config_invalid' | 'receipt_file_not_found' | 'receipt_invalid_category_id' | 'receipt_invalid_extras' | 'receipt_invalid_lines' | 'receipt_invalid_notes' | 'receipt_invalid_payer_account_id' | 'receipt_invalid_receiver_id' | 'receipt_invalid_title' | 'receipt_line_invalid' | 'receipt_line_item_unavailable' | 'receipt_lines_disabled' | 'receipt_not_found' | 'receipt_total_below_paid' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
+    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_receipt_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receipt_category_exists' | 'receipt_category_id_required' | 'receipt_category_not_found' | 'receipt_category_unavailable' | 'receipt_field_config_invalid' | 'receipt_file_not_found' | 'receipt_invalid_category_id' | 'receipt_invalid_extras' | 'receipt_invalid_lines' | 'receipt_invalid_notes' | 'receipt_invalid_payer_account_id' | 'receipt_invalid_receiver_id' | 'receipt_invalid_title' | 'receipt_line_invalid' | 'receipt_line_item_unavailable' | 'receipt_lines_disabled' | 'receipt_not_found' | 'receipt_revision_not_found' | 'receipt_total_below_paid' | 'receipt_version_conflict' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
     message: string;
     requestId: string;
     timestamp: string;
@@ -308,6 +308,10 @@ export type ReceiverPatch = {
 
 export type Receipt = {
     id: string;
+    /**
+     * Revision number of the latest revision; send it back as expected_version to refuse a stale edit
+     */
+    version: number;
     title?: string | null;
     category_id: string;
     category_name_fa: string;
@@ -507,6 +511,75 @@ export type ReceiptUpdateInput = {
      * Absent keeps the current lines; requires receipt_lines_enabled
      */
     lines?: Array<ReceiptLineInput>;
+    /**
+     * Version the edit was made from. When sent, an edit against a different version is refused with receipt_version_conflict (409)
+     */
+    expected_version?: number;
+};
+
+export type RestoreReceiptRevisionInput = {
+    /**
+     * Current version the restore starts from; refused with receipt_version_conflict (409) when stale
+     */
+    expected_version?: number;
+};
+
+export type ReceiptRevisionActor = {
+    subject: string;
+    /**
+     * Display name of the actor; empty when unknown
+     */
+    name: string;
+};
+
+export type ReceiptRevisionChange = {
+    field: string;
+    /**
+     * Value before the change; null when the field was empty
+     */
+    before: unknown;
+    /**
+     * Value after the change; null when the field is now empty
+     */
+    after: unknown;
+};
+
+export type ReceiptRevisionSummary = {
+    revision: number;
+    parent_revision: number | null;
+    /**
+     * Revision the restore copied; set only on restored revisions
+     */
+    restored_from: number | null;
+    action: 'created' | 'updated' | 'restored' | 'payment_recorded' | 'payment_voided';
+    actor: ReceiptRevisionActor;
+    created_at: string;
+    /**
+     * Fields that changed, sorted by field; empty for payment actions and no-op revisions
+     */
+    changes: Array<ReceiptRevisionChange>;
+};
+
+export type ReceiptRevision = ReceiptRevisionSummary & {
+    /**
+     * Payment id and amounts for payment actions and the void reason
+     */
+    details?: {
+        [key: string]: unknown;
+    };
+    /**
+     * The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines
+     */
+    snapshot?: {
+        [key: string]: unknown;
+    };
+};
+
+export type ReceiptRevisionPage = {
+    items: Array<ReceiptRevisionSummary>;
+    page: number;
+    page_size: number;
+    total: number;
 };
 
 export type IamPermission = {
@@ -3459,6 +3532,126 @@ export type VoidReceiptPaymentResponses = {
 };
 
 export type VoidReceiptPaymentResponse = VoidReceiptPaymentResponses[keyof VoidReceiptPaymentResponses];
+
+export type ListReceiptRevisionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/receipts/{id}/revisions';
+};
+
+export type ListReceiptRevisionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListReceiptRevisionsError = ListReceiptRevisionsErrors[keyof ListReceiptRevisionsErrors];
+
+export type ListReceiptRevisionsResponses = {
+    /**
+     * One page of revisions without details or snapshots.
+     */
+    200: ReceiptRevisionPage;
+};
+
+export type ListReceiptRevisionsResponse = ListReceiptRevisionsResponses[keyof ListReceiptRevisionsResponses];
+
+export type GetReceiptRevisionData = {
+    body?: never;
+    path: {
+        id: string;
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/receipts/{id}/revisions/{revision}';
+};
+
+export type GetReceiptRevisionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetReceiptRevisionError = GetReceiptRevisionErrors[keyof GetReceiptRevisionErrors];
+
+export type GetReceiptRevisionResponses = {
+    /**
+     * The revision with its details and full editable snapshot.
+     */
+    200: ReceiptRevision;
+};
+
+export type GetReceiptRevisionResponse = GetReceiptRevisionResponses[keyof GetReceiptRevisionResponses];
+
+export type RestoreReceiptRevisionData = {
+    body?: RestoreReceiptRevisionInput;
+    path: {
+        id: string;
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/receipts/{id}/revisions/{revision}/restore';
+};
+
+export type RestoreReceiptRevisionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RestoreReceiptRevisionError = RestoreReceiptRevisionErrors[keyof RestoreReceiptRevisionErrors];
+
+export type RestoreReceiptRevisionResponses = {
+    /**
+     * The receipt after the restore.
+     */
+    200: Receipt;
+};
+
+export type RestoreReceiptRevisionResponse = RestoreReceiptRevisionResponses[keyof RestoreReceiptRevisionResponses];
 
 export type DownloadReceiptFileData = {
     body?: never;

@@ -4,6 +4,8 @@ package apierr
 // with another module's codes.
 const (
 	ReceiptNotFound                 Code = "receipt_not_found"
+	ReceiptRevisionNotFound         Code = "receipt_revision_not_found"
+	ReceiptVersionConflict          Code = "receipt_version_conflict"
 	ReceiptFileNotFound             Code = "receipt_file_not_found"
 	ReceiptCategoryIDRequired       Code = "receipt_category_id_required"
 	ReceiptInvalidTitle             Code = "receipt_invalid_title"
@@ -47,6 +49,8 @@ const (
 // receiptsCodes holds codes owned by the receipts module.
 var receiptsCodes = []Code{
 	ReceiptNotFound,
+	ReceiptRevisionNotFound,
+	ReceiptVersionConflict,
 	ReceiptFileNotFound,
 	ReceiptCategoryIDRequired,
 	ReceiptInvalidTitle,

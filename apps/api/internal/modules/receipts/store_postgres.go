@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	messagebus "github.com/manovaspace/orbit-message-bus"
@@ -63,7 +64,7 @@ const receiptCountFrom = ` FROM receipts.receipts r JOIN receipts.receipt_catego
 // a receipt. A receipt with no payer or receiver gets NULL names.
 const receiptReferenceJoins = ` LEFT JOIN receipts.bank_accounts pa ON pa.org_id=r.org_id AND pa.id=r.payer_account_id LEFT JOIN receipts.receivers rc ON rc.org_id=r.org_id AND rc.id=r.receiver_id`
 
-const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.payer_account_id::text,pa.holder_name||' — '||pa.bank_name,r.receiver_id::text,rc.name FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptReferenceJoins + receiptPaidLateral
+const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.payer_account_id::text,pa.holder_name||' — '||pa.bank_name,r.receiver_id::text,rc.name,r.version FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptReferenceJoins + receiptPaidLateral
 
 const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
 
@@ -379,6 +380,16 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 	if err := replaceReceiptLines(ctx, queries, orgID, receiptID, input.Lines); err != nil {
 		return err
 	}
+	// Revision 1 is the receipt as created; the version column defaults to 1.
+	created, err := receiptSnapshotTx(ctx, tx, orgID, receiptID)
+	if err != nil {
+		return err
+	}
+	if err := insertRevision(ctx, tx, orgID, receiptID, revisionRow{
+		Revision: 1, Action: revisions.ActionCreated, Actor: input.UploaderSubject, Snapshot: created,
+	}); err != nil {
+		return err
+	}
 	receiptPayload := metering.ReceiptsCreatedPayload{
 		OrgID:     orgID.String(),
 		ReceiptID: input.ID,
@@ -391,33 +402,72 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 }
 
 func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate) error {
-	// Lock the receipt so a payment cannot land between the paid sum and the
-	// update. The lock also confirms the row still exists after the handler's
-	// read.
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var lockedTotal string
-	// The stored total is not compared here: the guard is new total versus paid.
-	// The locked read exists to serialize with payment inserts and to notice a
-	// receipt deleted after the read above. It is scoped to the caller's
-	// organization, so another organization's id reads as missing.
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM receipts.receipts WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, update.ID).Scan(&lockedTotal); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrReceiptNotFound
-		}
+	if _, err := applyReceiptUpdate(ctx, tx, orgID, update, revisionEntry{
+		Action: revisions.ActionUpdated, Actor: update.Actor,
+	}); err != nil {
 		return err
+	}
+	return tx.Commit()
+}
+
+// applyReceiptUpdate writes one edit inside tx. It locks the receipt, refuses a
+// stale expected version and a total below the paid sum, writes the edit, and
+// appends a revision when the stored state changed. It reports whether a
+// revision was appended: an edit that changes nothing appends none and leaves
+// the version where it was.
+func applyReceiptUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ReceiptUpdate, entry revisionEntry) (bool, error) {
+	// The lock serializes edits and payments on this receipt: a payment cannot
+	// land between the paid sum and the update, and two edits cannot both pass
+	// the version check. It also confirms the row exists after the handler's read.
+	var version int
+	if err := tx.QueryRowContext(ctx, `SELECT version FROM receipts.receipts WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, update.ID).Scan(&version); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, ErrReceiptNotFound
+		}
+		return false, err
+	}
+	if update.ExpectedVersion != nil && *update.ExpectedVersion != version {
+		return false, ErrReceiptVersionConflict
 	}
 	var paidMinor string
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM receipts.receipt_payments WHERE org_id=$1 AND receipt_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
-		return err
+		return false, err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
-		return err
+		return false, err
 	}
+	before, err := receiptSnapshotTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return false, err
+	}
+	if err := writeReceiptUpdate(ctx, tx, orgID, update); err != nil {
+		return false, err
+	}
+	after, err := receiptSnapshotTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return false, err
+	}
+	changes := revisions.Diff(before, after)
+	if len(changes) == 0 {
+		return false, nil
+	}
+	entry.Changes = changes
+	entry.Snapshot = after
+	if _, err := appendRevision(ctx, tx, orgID, update.ID, before, entry); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// writeReceiptUpdate writes the receipt's edited columns, extras and lines
+// inside the caller's transaction, which already holds the receipt lock.
+func writeReceiptUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ReceiptUpdate) error {
 	var quantity, unit any
 	if update.Quantity != nil {
 		quantity = *update.Quantity
@@ -458,11 +508,11 @@ func (s *PostgresStore) UpdateReceipt(ctx context.Context, update ReceiptUpdate)
 		}
 	}
 	if update.SetLines {
-		if err := replaceReceiptLines(ctx, s.queries.WithTx(tx), orgID, update.ID, update.Lines); err != nil {
+		if err := replaceReceiptLines(ctx, sqlcgen.New(tx), orgID, update.ID, update.Lines); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // ExportReceipts opens the filtered export cursor. The returned stream reads
@@ -559,6 +609,22 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 		return s.paymentWithName(ctx, existing)
 	}
 	if err != nil {
+		return Payment{}, err
+	}
+	// The payment is not part of the editable snapshot, so the snapshot is
+	// unchanged; the revision records the payment in its details and bumps the version.
+	receiptUUID, err := uuid.Parse(in.ReceiptID)
+	if err != nil {
+		return Payment{}, errInvalidReceiptID
+	}
+	snapshot, err := receiptSnapshotTx(ctx, tx, orgID, receiptUUID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if _, err := appendRevision(ctx, tx, orgID, receiptUUID, snapshot, revisionEntry{
+		Action: revisions.ActionPaymentRecorded, Actor: in.ActorSubject, Snapshot: snapshot,
+		Details: map[string]any{"payment_id": insertedID, "entered_amount": in.EnteredAmount, "amount_minor_units": in.AmountMinorUnits, "method": in.Method},
+	}); err != nil {
 		return Payment{}, err
 	}
 	payment := Payment{
@@ -699,17 +765,29 @@ func paymentEnvelope(subject, paymentID string, payload any) (messagebus.Envelop
 	return env, nil
 }
 
-// VoidPayment marks one payment as voided. Voiding only lowers the paid total,
-// so it needs no receipt lock; the append-only trigger allows exactly one void
-// per row. Both the update and the already-voided probe are scoped to the
-// caller's organization.
+// VoidPayment marks one payment as voided and appends a payment_voided revision.
+// The receipt row is locked first so the version bump serializes with edits and
+// other payments; the append-only trigger allows exactly one void per row. The
+// update and the already-voided probe are scoped to the caller's organization.
 func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error) {
 	orgID := tenancy.MustOrg(ctx)
+	receiptUUID, err := uuid.Parse(receiptID)
+	if err != nil {
+		return Payment{}, errInvalidReceiptID
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Payment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	var lockedVersion int
+	if err := tx.QueryRowContext(ctx, `SELECT version FROM receipts.receipts WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, receiptUUID).Scan(&lockedVersion); err != nil {
+		// A payment on a missing receipt reads as a missing payment, as it always has.
+		if errors.Is(err, sql.ErrNoRows) {
+			return Payment{}, ErrPaymentNotFound
+		}
+		return Payment{}, err
+	}
 
 	// The update returns the fields the event needs, so the transaction never
 	// reads through s.db while it holds a connection. Reading outside the
@@ -733,6 +811,16 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, receiptID, paymentID, a
 		}
 	}
 	if err != nil {
+		return Payment{}, err
+	}
+	snapshot, err := receiptSnapshotTx(ctx, tx, orgID, receiptUUID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if _, err := appendRevision(ctx, tx, orgID, receiptUUID, snapshot, revisionEntry{
+		Action: revisions.ActionPaymentVoided, Actor: actor, Snapshot: snapshot,
+		Details: map[string]any{"payment_id": voidedID, "amount_minor_units": amountMinor, "reason": reason},
+	}); err != nil {
 		return Payment{}, err
 	}
 	refunded, err := paymentRefundedEvent(orgID, voidedID, voidedID, amountMinor)
@@ -775,7 +863,7 @@ func scanReceipt(scanner interface{ Scan(...any) error }) (Receipt, *string, err
 	var objectKey *string
 	var extras json.RawMessage
 	var payerID, payerName, receiverID, receiverName sql.NullString
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &payerID, &payerName, &receiverID, &receiverName)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &payerID, &payerName, &receiverID, &receiverName, &item.Version)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -878,7 +966,7 @@ func nullableOrg(orgID uuid.UUID) uuid.UUID {
 
 // loadReceiptLines reads the relational line items for one receipt. The table
 // exists for every organization; an empty result is normal (ADR-053).
-func loadReceiptLines(ctx context.Context, db *sql.DB, receiptID string) ([]ReceiptLine, error) {
+func loadReceiptLines(ctx context.Context, db sqlcgen.DBTX, receiptID string) ([]ReceiptLine, error) {
 	id, err := uuid.Parse(receiptID)
 	if err != nil {
 		return nil, err

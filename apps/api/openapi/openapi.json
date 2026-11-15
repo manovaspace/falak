@@ -786,7 +786,9 @@
               "receipt_line_item_unavailable",
               "receipt_lines_disabled",
               "receipt_not_found",
+              "receipt_revision_not_found",
               "receipt_total_below_paid",
+              "receipt_version_conflict",
               "receiver_fields_required",
               "receiver_invalid_description",
               "receiver_invalid_phone",
@@ -2762,10 +2764,16 @@
           },
           "uploader_subject": {
             "type": "string"
+          },
+          "version": {
+            "description": "Revision number of the latest revision; send it back as expected_version to refuse a stale edit",
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
           "id",
+          "version",
           "category_id",
           "category_name_fa",
           "category_name_en",
@@ -3110,6 +3118,150 @@
         ],
         "type": "object"
       },
+      "ReceiptRevision": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReceiptRevisionSummary"
+          },
+          {
+            "properties": {
+              "details": {
+                "additionalProperties": true,
+                "description": "Payment id and amounts for payment actions and the void reason",
+                "type": "object"
+              },
+              "snapshot": {
+                "additionalProperties": true,
+                "description": "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ReceiptRevisionActor": {
+        "properties": {
+          "name": {
+            "description": "Display name of the actor; empty when unknown",
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ReceiptRevisionChange": {
+        "properties": {
+          "after": {
+            "description": "Value after the change; null when the field is now empty"
+          },
+          "before": {
+            "description": "Value before the change; null when the field was empty"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
+      "ReceiptRevisionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptRevisionSummary"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ReceiptRevisionSummary": {
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "restored",
+              "payment_recorded",
+              "payment_voided"
+            ],
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/ReceiptRevisionActor"
+          },
+          "changes": {
+            "description": "Fields that changed, sorted by field; empty for payment actions and no-op revisions",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptRevisionChange"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "parent_revision": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restored_from": {
+            "description": "Revision the restore copied; set only on restored revisions",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "parent_revision",
+          "restored_from",
+          "action",
+          "actor",
+          "created_at",
+          "changes"
+        ],
+        "type": "object"
+      },
       "ReceiptUpdateInput": {
         "properties": {
           "amount": {
@@ -3126,6 +3278,11 @@
               "string",
               "null"
             ]
+          },
+          "expected_version": {
+            "description": "Version the edit was made from. When sent, an edit against a different version is refused with receipt_version_conflict (409)",
+            "minimum": 1,
+            "type": "integer"
           },
           "extras": {
             "additionalProperties": true,
@@ -3355,6 +3512,16 @@
           "amount",
           "method"
         ],
+        "type": "object"
+      },
+      "RestoreReceiptRevisionInput": {
+        "properties": {
+          "expected_version": {
+            "description": "Current version the restore starts from; refused with receipt_version_conflict (409) when stale",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "RoleAssignment": {
@@ -8457,7 +8624,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "New total is less than the amount already paid"
+            "description": "Stale expected_version (receipt_version_conflict), or the new total is less than the amount already paid"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -8616,6 +8783,168 @@
           }
         },
         "summary": "Void one recorded receipt payment (requires receipts.payments.record)"
+      }
+    },
+    "/api/v1/receipts/{id}/revisions": {
+      "get": {
+        "description": "Each edit or restore that changes a receipt, and each payment recorded or voided, appends one revision. A receipt with no revision rows reads as one created revision built from its current state.",
+        "operationId": "listReceiptRevisions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptRevisionPage"
+                }
+              }
+            },
+            "description": "One page of revisions without details or snapshots."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receipt ID or pagination"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List a receipt version history, newest first (requires receipts.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/receipts/{id}/revisions/{revision}": {
+      "get": {
+        "operationId": "getReceiptRevision",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptRevision"
+                }
+              }
+            },
+            "description": "The revision with its details and full editable snapshot."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receipt ID or revision number"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt or revision not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one revision with its details and snapshot (requires receipts.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "revision",
+          "required": true,
+          "schema": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ]
+    },
+    "/api/v1/receipts/{id}/revisions/{revision}/restore": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "revision",
+          "required": true,
+          "schema": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "description": "The restored values pass the same checks as an edit: the category, payer and receiver must be active, and a receipt with recorded payments keeps a payer. A restore that changes nothing appends no revision. A restore that changes the receipt appends a restored revision that names the revision it copied.",
+        "operationId": "restoreReceiptRevision",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreReceiptRevisionInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "The receipt after the restore."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID, body or expected_version, or a restored value refused by a current rule"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Receipt or revision not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Stale expected_version (receipt_version_conflict), or the restored total is below the amount already paid"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Restore a receipt to an earlier revision (requires receipts.history.restore)"
       }
     },
     "/api/v1/receivers": {
