@@ -309,7 +309,7 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 			return apierr.New(500, apierr.InternalError, "unable to load branding")
 		}
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "plan": plan, "branding": branding})
+	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "org_id": principal.OrgID.String(), "roles": roleStrings, "permissions": permissionStrings, "modules": modules, "plan": plan, "branding": branding})
 }
 
 // normalizeDisplayName trims the name and collapses runs of whitespace.

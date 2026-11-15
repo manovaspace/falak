@@ -130,12 +130,20 @@ export type VersionMetadata = {
 export type Session = {
     subject: string;
     display_name?: string;
+    /**
+     * The organization the access token is bound to.
+     */
+    org_id: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
     /**
      * Module keys enabled for the session organization.
      */
     modules?: Array<'inventory' | 'finance' | 'people'>;
+    /**
+     * The plan the organization is subscribed to; null when it has no subscription
+     */
+    plan?: SessionPlan | null;
     branding?: Branding;
 };
 
@@ -1598,6 +1606,10 @@ export type GetSessionResponses = {
          * Self-reported name; empty until the account sets one
          */
         display_name?: string;
+        /**
+         * The organization the access token is bound to.
+         */
+        org_id: string;
         /**
          * System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open
          */

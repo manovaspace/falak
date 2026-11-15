@@ -715,10 +715,11 @@ func TestContractAuthRoutes(t *testing.T) {
 	requireStatus(t, session, http.StatusOK)
 	if body := decodeBody[struct {
 		Subject     string   `json:"subject"`
+		OrgID       string   `json:"org_id"`
 		Roles       []string `json:"roles"`
 		Permissions []string `json:"permissions"`
-	}](t, session); body.Subject != contractStaff || len(body.Roles) != 1 || body.Roles[0] != "staff" || len(body.Permissions) == 0 {
-		t.Fatalf("session body = %+v", body)
+	}](t, session); body.Subject != contractStaff || body.OrgID != testutil.OrgID.String() || len(body.Roles) != 1 || body.Roles[0] != "staff" || len(body.Permissions) == 0 {
+		t.Fatalf("session body = %+v, want org_id %s", body, testutil.OrgID)
 	}
 
 	profile := h.request(t, http.MethodPut, "/api/v1/auth/profile", contractStaff, []byte(`{"display_name":"Contract Staff"}`))
