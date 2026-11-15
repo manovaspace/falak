@@ -1,19 +1,11 @@
+import { formatDateTime } from "./format-date";
 import type { Locale } from "./i18n";
+import { localizedName } from "./localized-name";
 
 /** A bilingual name in the current locale; the shared display rule for rows. */
-export function localized(
-  entity: { name: Record<Locale, string> },
-  locale: Locale,
-) {
-  return entity.name[locale];
-}
+export const localized = localizedName;
 
-/** Short date and time used by inventory detail rows. */
+/** Short date and time used by inventory detail rows, in the business time zone. */
 export function formatInventoryDate(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+  return formatDateTime(date, locale);
 }

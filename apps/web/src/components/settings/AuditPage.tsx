@@ -20,6 +20,7 @@ import {
   useIamAudit,
 } from "../../lib/data/iam";
 import { formatNumber } from "../../lib/format";
+import { formatDateTime } from "../../lib/format-date";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
 import { shortSubjectId } from "../../lib/members";
@@ -41,10 +42,7 @@ const AUDIT_QUERY: ListQuery<AuditSort> = {
 };
 
 function formatMoment(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(date));
+  return formatDateTime(date, locale, { short: true });
 }
 
 function actionTone(action: string): "neutral" | "success" | "warning" {
