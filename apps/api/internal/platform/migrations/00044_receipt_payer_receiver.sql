@@ -12,7 +12,22 @@ ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS receiver_id uuid NULL;
 
 -- The foreign keys are added NOT VALID so the ADD takes no full-table validation
 -- scan under the lock; VALIDATE then checks the rows separately. Every row is
--- NULL in both columns when this runs, so validation has nothing to read.
+-- NULL in both columns when this runs, so validation finds nothing to reject.
+--
+-- VALIDATE runs its check query as the table owner. FORCE ROW LEVEL SECURITY
+-- applies the tenant policy to the owner too, and the policy casts app.org_id,
+-- which a migration does not set: on a database that already holds receipts
+-- the check fails with "invalid input syntax for type uuid". The three tables
+-- therefore drop FORCE for the validation and take it back before the
+-- migration commits. goose runs the file in one transaction, so no other
+-- session ever sees the tables without FORCE.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.receipts NO FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.bank_accounts NO FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.receivers NO FORCE ROW LEVEL SECURITY;
+
 -- ON DELETE RESTRICT keeps a referenced bank account or receiver from being
 -- deleted while a receipt still points at it.
 ALTER TABLE receipts.receipts
@@ -28,6 +43,13 @@ ALTER TABLE receipts.receipts
     REFERENCES receipts.receivers (org_id, id) ON DELETE RESTRICT NOT VALID;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE receipts.receipts VALIDATE CONSTRAINT receipts_org_receiver_fkey;
+
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.receipts FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.bank_accounts FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE receipts.receivers FORCE ROW LEVEL SECURITY;
 
 -- Partial indexes: only the receipts that name a payer or receiver are indexed,
 -- which keeps them small and serves the reverse lookups (receipts per account
