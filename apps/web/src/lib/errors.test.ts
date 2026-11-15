@@ -24,7 +24,31 @@ describe("describeSubmitError", () => {
     actionFailedFallback: "fallback",
     storageError: "storage",
     insufficientStock: "insufficient",
+    subscriptionSuspended: "suspended",
+    subscriptionExpired: "expired",
+    planLimitReached: "limit",
   };
+
+  it("uses localized copy for subscription and plan-limit codes", () => {
+    const refused = (code: string) =>
+      new OpsApiError("refused", 403, undefined, code);
+    assert.equal(
+      describeSubmitError(refused("subscription_suspended"), copy),
+      "suspended",
+    );
+    assert.equal(
+      describeSubmitError(refused("subscription_expired"), copy),
+      "expired",
+    );
+    assert.equal(
+      describeSubmitError(refused("plan_limit_reached"), copy),
+      "limit",
+    );
+    assert.equal(
+      describeSubmitError(refused("module_not_enabled"), copy),
+      "fallback",
+    );
+  });
 
   it("uses localized network copy for fetch failures", () => {
     assert.equal(
@@ -202,6 +226,72 @@ describe("apiErrorMessageKey", () => {
       "actionFailedFallback",
     );
     assert.equal(apiErrorMessageKey(undefined), "actionFailedFallback");
+  });
+});
+
+describe("apiErrorMessageKey machine codes", () => {
+  it("maps a suspended subscription to its copy, whatever the status", () => {
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError(
+          "subscription is suspended",
+          403,
+          undefined,
+          "subscription_suspended",
+        ),
+      ),
+      "subscriptionSuspendedError",
+    );
+  });
+
+  it("maps an expired subscription to its copy", () => {
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError(
+          "subscription has ended",
+          403,
+          undefined,
+          "subscription_expired",
+        ),
+      ),
+      "subscriptionExpiredError",
+    );
+  });
+
+  it("maps a plan-limit refusal to the existing plan copy", () => {
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError("", 403, undefined, "plan_limit_reached"),
+      ),
+      "planLimitReached",
+    );
+  });
+
+  it("keeps today's status copy for an unrelated 403 with message text", () => {
+    assert.equal(
+      apiErrorMessageKey(new OpsApiError("insufficient permission", 403)),
+      "actionFailedFallback",
+    );
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError(
+          "insufficient permission",
+          403,
+          undefined,
+          "forbidden_role",
+        ),
+      ),
+      "actionFailedFallback",
+    );
+  });
+
+  it("ignores a code that is not a known machine code", () => {
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError("conflict", 409, undefined, "last_owner"),
+      ),
+      "actionConflict",
+    );
   });
 });
 

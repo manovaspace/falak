@@ -74,6 +74,8 @@ export const messages = {
     subscriptionExpiredBody:
       "مدت اشتراک این سازمان تمام شده است. می‌توانید اطلاعات را ببینید، اما ثبت و ویرایش تا تمدید اشتراک ممکن نیست.",
     subscriptionViewPlan: "مشاهده اشتراک",
+    subscriptionSuspendedError: "اشتراک معلق است؛ ثبت و ویرایش ممکن نیست.",
+    subscriptionExpiredError: "اشتراک تمام شده است؛ ثبت و ویرایش ممکن نیست.",
     peopleEmptyHint: "با «افزودن کارمند» اولین نفر رو ثبت کن.",
     inventoryTruncated:
       "فقط بخشی از موجودی بار شده؛ عددها و هشدارها ممکنه کامل نباشن. برای دیدن بقیه جستجو کنین.",
@@ -1033,6 +1035,10 @@ export const messages = {
     subscriptionExpiredBody:
       "This organization's subscription has ended. You can view your data, but adding and editing are paused until the subscription is renewed.",
     subscriptionViewPlan: "View subscription",
+    subscriptionSuspendedError:
+      "The subscription is suspended; changes are not saved.",
+    subscriptionExpiredError:
+      "The subscription has ended; changes are not saved.",
     peopleEmptyHint: "Add your first person with “Add employee”.",
     inventoryTruncated:
       "Only part of the inventory was loaded, so numbers and alerts may be incomplete. Search to find the rest.",

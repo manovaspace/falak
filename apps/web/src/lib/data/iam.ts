@@ -140,6 +140,7 @@ export function iamErrorKey(error: unknown): MessageKey {
   const status = error instanceof OpsApiError ? error.status : 0;
   const message =
     error instanceof OpsApiError ? error.message.trim().toLowerCase() : "";
+  // API sends no code here (fiber.NewError); see apps/api/internal/modules/identity/iam_handler.go:104,116,126,137,144,162,273,280,352,393,448,459,469,498,500
   switch (message) {
     case "escalation":
       return "iamErrorEscalation";

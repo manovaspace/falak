@@ -149,10 +149,65 @@ export class OpsApiError extends Error {
     message: string,
     readonly status: number,
     readonly requestId?: string,
+    /** Machine code from the error envelope (`error` field); undefined for `API_ERROR` or no code. */
+    readonly code?: string | undefined,
+    /** Envelope `details` when it is a plain object. */
+    readonly details?: Record<string, unknown> | undefined,
   ) {
     super(message);
     this.name = "OpsApiError";
   }
+}
+
+/** Machine code of an API error, or undefined for anything else. */
+export function apiErrorCode(error: unknown): string | undefined {
+  return error instanceof OpsApiError ? error.code : undefined;
+}
+
+export type ApiErrorBody = {
+  message?: string;
+  requestId?: string;
+  code?: string;
+  details?: Record<string, unknown>;
+};
+
+/**
+ * Reads the error fields of a JSON error body. `code` is the envelope `error`
+ * field unless it is the generic `API_ERROR`; a body without it falls back to
+ * a string `code` field. Non-object bodies (for example a non-JSON response)
+ * yield no fields.
+ */
+export function parseApiErrorBody(body: unknown): ApiErrorBody {
+  if (typeof body !== "object" || body === null) return {};
+  const fields = body as {
+    message?: unknown;
+    requestId?: unknown;
+    error?: unknown;
+    code?: unknown;
+    details?: unknown;
+  };
+  const parsed: ApiErrorBody = {};
+  if (typeof fields.message === "string" && fields.message.trim())
+    parsed.message = fields.message;
+  if (typeof fields.requestId === "string" && fields.requestId)
+    parsed.requestId = fields.requestId;
+  if (
+    typeof fields.error === "string" &&
+    fields.error &&
+    fields.error !== "API_ERROR"
+  ) {
+    parsed.code = fields.error;
+  } else if (typeof fields.code === "string" && fields.code) {
+    parsed.code = fields.code;
+  }
+  if (
+    typeof fields.details === "object" &&
+    fields.details !== null &&
+    !Array.isArray(fields.details)
+  ) {
+    parsed.details = fields.details as Record<string, unknown>;
+  }
+  return parsed;
 }
 
 type OperationResult<T> = Promise<{
@@ -673,13 +728,15 @@ export class OpsApiClient {
     let message = `Inventory request failed (${response?.status ?? "unknown"})`;
     let requestId = response?.headers.get("X-Request-ID") ?? undefined;
     // The generated client has already consumed the response body.
-    if (apiError && typeof apiError === "object") {
-      const body = apiError as { message?: unknown; requestId?: unknown };
-      if (typeof body.message === "string" && body.message.trim())
-        message = body.message;
-      if (typeof body.requestId === "string" && body.requestId)
-        requestId = body.requestId;
-    }
-    return new OpsApiError(message, response?.status ?? 0, requestId);
+    const parsed = parseApiErrorBody(apiError);
+    if (parsed.message) message = parsed.message;
+    if (parsed.requestId) requestId = parsed.requestId;
+    return new OpsApiError(
+      message,
+      response?.status ?? 0,
+      requestId,
+      parsed.code,
+      parsed.details,
+    );
   }
 }

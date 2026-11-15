@@ -41,6 +41,7 @@ const useIsomorphicLayoutEffect =
 /** Error copy for a failed metadata save or upload. The raw server text stays out of the UI. */
 export function brandingErrorKey(error: unknown): MessageKey {
   if (error instanceof OpsApiError) {
+    // API sends no code here (fiber.NewError); see apps/api/internal/modules/branding/handler.go:79,113,180,192,201,238 and apps/api/internal/modules/branding/palette.go:82,103
     const code = error.message.trim();
     if (code === "color_low_contrast") return "brandColorLowContrast";
     if (code === "invalid_color") return "brandInvalidColor";

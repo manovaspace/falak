@@ -219,6 +219,9 @@ export function useSubmitState() {
             actionFailedFallback: t("actionFailedFallback"),
             storageError: t("storageMismatch"),
             insufficientStock: t("insufficientStock"),
+            subscriptionSuspended: t("subscriptionSuspendedError"),
+            subscriptionExpired: t("subscriptionExpiredError"),
+            planLimitReached: t("planLimitReached"),
           }),
         );
         return false;

@@ -151,6 +151,7 @@ export function memberErrorKey(
     return "memberErrorFailed";
   }
   const { status } = error;
+  // API sends no code here (fiber.NewError); see apps/api/internal/modules/identity/members.go:393 (Orbit Auth message passthrough), apps/api/internal/modules/identity/iam_handler.go:282 and apps/api/internal/modules/identity/auth_handler.go:602 (last_owner)
   const reason = error.message.trim().toLowerCase();
   if (status === 0) return context.online ? "networkError" : "offlineError";
   if (status === 401) return "memberErrorSession";

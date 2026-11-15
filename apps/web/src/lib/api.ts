@@ -1,4 +1,4 @@
-import { OpsApiClient, OpsApiError } from "@falak/core";
+import { OpsApiClient, OpsApiError, parseApiErrorBody } from "@falak/core";
 import type {
   MovementBatch,
   MovementBatchInput,
@@ -12,19 +12,21 @@ export { OpsApiError };
 async function errorFrom(response: Response): Promise<OpsApiError> {
   let message = `Request failed (${response.status})`;
   let requestId = response.headers.get("X-Request-ID") ?? undefined;
+  let parsed: ReturnType<typeof parseApiErrorBody> = {};
   try {
-    const body = (await response.json()) as {
-      message?: unknown;
-      requestId?: unknown;
-    };
-    if (typeof body.message === "string" && body.message.trim())
-      message = body.message;
-    if (typeof body.requestId === "string" && body.requestId)
-      requestId = body.requestId;
+    parsed = parseApiErrorBody(await response.json());
   } catch {
     // A body that is not JSON keeps the status-based message.
   }
-  return new OpsApiError(message, response.status, requestId);
+  if (parsed.message) message = parsed.message;
+  if (parsed.requestId) requestId = parsed.requestId;
+  return new OpsApiError(
+    message,
+    response.status,
+    requestId,
+    parsed.code,
+    parsed.details,
+  );
 }
 
 /**
