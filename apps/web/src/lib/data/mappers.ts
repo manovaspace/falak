@@ -68,7 +68,7 @@ const API_UNIT_TO_UI: Record<string, Item["unit"]> = {
   each: "each",
   pack: "pack",
 };
-const UI_UNIT_TO_API: Record<Item["unit"], string> = {
+const UI_UNIT_TO_API: Record<Item["unit"], ItemInput["unit"]> = {
   kg: "kg",
   liter: "l",
   each: "each",

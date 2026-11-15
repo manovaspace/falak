@@ -11,28 +11,61 @@ import {
 describe("branding error mapping", () => {
   it("maps stable API codes to Persian copy keys", () => {
     assert.equal(
-      brandingErrorKey(new OpsApiError("color_low_contrast", 400)),
+      brandingErrorKey(
+        new OpsApiError(
+          "color_low_contrast",
+          400,
+          undefined,
+          "color_low_contrast",
+        ),
+      ),
       "brandColorLowContrast",
     );
     assert.equal(
-      brandingErrorKey(new OpsApiError("invalid_color", 400)),
+      brandingErrorKey(
+        new OpsApiError("invalid_color", 400, undefined, "invalid_color"),
+      ),
       "brandInvalidColor",
     );
     assert.equal(
-      brandingErrorKey(new OpsApiError("asset_too_large", 413)),
+      brandingErrorKey(
+        new OpsApiError("asset_too_large", 413, undefined, "asset_too_large"),
+      ),
       "brandAssetTooLarge",
     );
     assert.equal(
-      brandingErrorKey(new OpsApiError("icon_not_square", 400)),
+      brandingErrorKey(
+        new OpsApiError("icon_not_square", 400, undefined, "icon_not_square"),
+      ),
       "brandIconNotSquare",
     );
     assert.equal(
-      brandingErrorKey(new OpsApiError("unsupported_asset_type", 415)),
+      brandingErrorKey(
+        new OpsApiError(
+          "unsupported_asset_type",
+          415,
+          undefined,
+          "unsupported_asset_type",
+        ),
+      ),
       "brandAssetType",
     );
     assert.equal(
-      brandingErrorKey(new OpsApiError("invalid_svg", 400)),
+      brandingErrorKey(
+        new OpsApiError("invalid_svg", 400, undefined, "invalid_svg"),
+      ),
       "brandAssetType",
+    );
+  });
+
+  it("does not pick a named copy from the English message alone", () => {
+    assert.equal(
+      brandingErrorKey(new OpsApiError("color_low_contrast", 400)),
+      "brandSaveFailed",
+    );
+    assert.equal(
+      brandingErrorKey(new OpsApiError("invalid_svg", 400)),
+      "brandSaveFailed",
     );
   });
 

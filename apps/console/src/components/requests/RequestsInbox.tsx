@@ -24,7 +24,9 @@ import { ResolveRequestDialog } from "./ResolveRequestDialog";
 
 export function RequestsInbox() {
   const { t, locale } = useI18n();
-  const [statusFilter, setStatusFilter] = useState<string>("open");
+  const [statusFilter, setStatusFilter] = useState<
+    "open" | "approved" | "declined" | "all"
+  >("open");
   const [resolveTarget, setResolveTarget] = useState<{
     request: StaffModuleRequestItem;
     mode: "approved" | "declined";

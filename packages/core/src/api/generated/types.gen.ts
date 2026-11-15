@@ -105,10 +105,17 @@ export type PageBase = {
 
 export type ErrorEnvelope = {
     statusCode: number;
-    error: 'API_ERROR';
+    /**
+     * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
+     */
+    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_receipt_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receipt_category_exists' | 'receipt_category_id_required' | 'receipt_category_not_found' | 'receipt_category_unavailable' | 'receipt_field_config_invalid' | 'receipt_file_not_found' | 'receipt_invalid_category_id' | 'receipt_invalid_extras' | 'receipt_invalid_lines' | 'receipt_invalid_notes' | 'receipt_invalid_payer_account_id' | 'receipt_invalid_receiver_id' | 'receipt_invalid_title' | 'receipt_line_invalid' | 'receipt_line_item_unavailable' | 'receipt_lines_disabled' | 'receipt_not_found' | 'receipt_total_below_paid' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
     message: string;
     requestId: string;
     timestamp: string;
+    module?: string;
+    details?: {
+        [key: string]: unknown;
+    };
 };
 
 export type VersionMetadata = {
@@ -125,7 +132,10 @@ export type Session = {
     display_name?: string;
     roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
     permissions: Array<string>;
-    modules?: Array<string>;
+    /**
+     * Module keys enabled for the session organization.
+     */
+    modules?: Array<'inventory' | 'finance' | 'people'>;
     branding?: Branding;
 };
 
@@ -825,7 +835,7 @@ export type ItemInput = {
     category_id: string;
     sku: string;
     name_fa: string;
-    unit: string;
+    unit: 'each' | 'g' | 'kg' | 'ml' | 'l' | 'box' | 'pack' | 'portion';
     min_threshold: number;
     warn_threshold?: number | null;
     storage_requirement: 'ambient' | 'fridge' | 'icebox';
@@ -867,7 +877,7 @@ export type InventoryBalance = {
     location_id: string;
     item_name_fa: string;
     item_name_en: string;
-    unit: string;
+    unit: 'each' | 'g' | 'kg' | 'ml' | 'l' | 'box' | 'pack' | 'portion';
     min_threshold: number;
     warn_threshold?: number | null;
     target_stock: number;
@@ -1043,7 +1053,7 @@ export type StaffTenantSummary = {
      * Subscription end date
      */
     ends_at: string | null;
-    active_modules: Array<string>;
+    active_modules: Array<'inventory' | 'finance' | 'people'>;
     provisioned_at: string;
 };
 
@@ -1140,7 +1150,7 @@ export type StaffPlan = {
     name_en: string;
     description_fa: string;
     description_en: string;
-    modules: Array<string>;
+    modules: Array<'inventory' | 'finance' | 'people'>;
     limits: StaffLimits;
 };
 
@@ -5202,7 +5212,7 @@ export type ListStaffModuleRequestsData = {
         /**
          * Filter by status
          */
-        status?: string;
+        status?: 'open' | 'approved' | 'declined' | 'cancelled';
     };
     url: '/api/v1/staff/requests';
 };

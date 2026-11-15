@@ -280,13 +280,28 @@ describe("memberErrorKey", () => {
     );
   });
 
-  it("maps a 403 that names the owner to not owner", () => {
+  it("maps a 403 with the not_owner code to not owner", () => {
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError(
+          "only an owner can grant the owner tier",
+          403,
+          undefined,
+          "not_owner",
+        ),
+        { action: "tier", online: true },
+      ),
+      "memberErrorNotOwner",
+    );
+  });
+
+  it("does not pick not owner from the English message alone", () => {
     assert.equal(
       memberErrorKey(
         new OpsApiError("only an owner can grant the owner tier", 403),
         { action: "tier", online: true },
       ),
-      "memberErrorNotOwner",
+      "memberErrorForbidden",
     );
   });
 
@@ -301,7 +316,7 @@ describe("memberErrorKey", () => {
   });
 
   it("maps the last-owner 409 to the copy that fits each action", () => {
-    const lastOwner = new OpsApiError("last_owner", 409);
+    const lastOwner = new OpsApiError("conflict", 409, undefined, "last_owner");
     assert.equal(
       memberErrorKey(lastOwner, { action: "remove", online: true }),
       "lastOwner",
@@ -340,20 +355,23 @@ describe("memberErrorKey", () => {
     );
   });
 
-  it("maps an expired invite, by status or by message", () => {
+  it("maps an expired invite by its invite_expired code", () => {
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError("gone", 410, undefined, "invite_expired"),
+        { action: "resend", online: true },
+      ),
+      "memberErrorExpired",
+    );
+  });
+
+  it("does not pick expired from the English message alone", () => {
     assert.equal(
       memberErrorKey(new OpsApiError("invite expired", 400), {
         action: "resend",
         online: true,
       }),
-      "memberErrorExpired",
-    );
-    assert.equal(
-      memberErrorKey(new OpsApiError("gone", 410), {
-        action: "resend",
-        online: true,
-      }),
-      "memberErrorExpired",
+      "memberErrorInvalid",
     );
   });
 
@@ -374,20 +392,30 @@ describe("memberErrorKey", () => {
     );
   });
 
-  it("maps a 400 by what it names", () => {
+  it("maps a 400 by its contact or tier code", () => {
     assert.equal(
       memberErrorKey(
-        new OpsApiError("exactly one of email or phone is required", 400),
+        new OpsApiError("bad", 400, undefined, "invalid_contact"),
         online,
       ),
       "memberErrorContact",
     );
     assert.equal(
       memberErrorKey(
-        new OpsApiError("tier must be owner, admin or member", 400),
+        new OpsApiError("bad", 400, undefined, "invalid_tier"),
         online,
       ),
       "memberErrorTier",
+    );
+  });
+
+  it("maps any other 400 to invalid, whatever the message names", () => {
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError("exactly one of email or phone is required", 400),
+        online,
+      ),
+      "memberErrorInvalid",
     );
     assert.equal(
       memberErrorKey(new OpsApiError("bad body", 400), online),

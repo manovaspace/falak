@@ -99,10 +99,25 @@ describe("describeSubmitError", () => {
     assert.equal(describeSubmitError(aborted, copy), "network");
   });
 
-  it("localizes the API's insufficient-stock conflict", () => {
+  it("localizes the API's insufficient-stock conflict by its code", () => {
+    assert.equal(
+      describeSubmitError(
+        new OpsApiError(
+          "a readable English sentence",
+          409,
+          undefined,
+          "insufficient_stock",
+        ),
+        copy,
+      ),
+      "insufficient",
+    );
+  });
+
+  it("does not pick insufficient-stock copy from the English message alone", () => {
     assert.equal(
       describeSubmitError(new OpsApiError("insufficient stock", 409), copy),
-      "insufficient",
+      "fallback",
     );
   });
 
@@ -133,19 +148,40 @@ describe("describeSubmitError", () => {
     );
   });
 
-  it("localizes a storage mismatch instead of echoing the API English", () => {
+  it("localizes a storage mismatch by its code instead of echoing the API English", () => {
     const storage = new OpsApiError(
       "item cannot be stored at this location",
       409,
+      undefined,
+      "storage_mismatch",
     );
     assert.equal(isStorageMismatch(storage), true);
     assert.equal(describeSubmitError(storage, copy), "storage");
   });
 
+  it("does not treat an English storage message without the code as a mismatch", () => {
+    const storage = new OpsApiError(
+      "item cannot be stored at this location",
+      409,
+    );
+    assert.equal(isStorageMismatch(storage), false);
+    assert.equal(describeSubmitError(storage, copy), "fallback");
+  });
+
   it("does not treat any other conflict as a storage mismatch", () => {
-    const stock = new OpsApiError("insufficient stock", 409);
+    const stock = new OpsApiError(
+      "insufficient stock",
+      409,
+      undefined,
+      "insufficient_stock",
+    );
     assert.equal(isStorageMismatch(stock), false);
-    assert.equal(isStorageMismatch(new OpsApiError("storage", 500)), false);
+    assert.equal(
+      isStorageMismatch(
+        new OpsApiError("storage", 500, undefined, "internal_error"),
+      ),
+      false,
+    );
     assert.equal(isStorageMismatch(new Error("cannot be stored")), false);
   });
 

@@ -68,23 +68,45 @@ describe("permission grouping", () => {
 });
 
 describe("IAM error mapping", () => {
-  it("maps the API's named refusals to copy keys", () => {
-    const cases: Array<[string, string]> = [
-      ["escalation", "iamErrorEscalation"],
-      ["system_role", "iamErrorSystemRole"],
-      ["role_in_use", "iamErrorRoleInUse"],
-      ["last_admin", "iamErrorLastAdmin"],
-      ["role_exists", "iamErrorRoleExists"],
-      ["unknown_permission", "iamErrorUnknownPermission"],
-      ["invalid_role", "iamErrorInvalidRole"],
-      ["role_not_found", "iamErrorNotFound"],
-      ["assignment_not_found", "iamErrorNotFound"],
-      ["location not found", "iamErrorLocation"],
+  it("maps each named refusal by its machine code", () => {
+    const cases: Array<[string, number, string]> = [
+      ["role_escalation", 403, "iamErrorEscalation"],
+      ["system_role", 409, "iamErrorSystemRole"],
+      ["role_in_use", 409, "iamErrorRoleInUse"],
+      ["last_admin", 409, "iamErrorLastAdmin"],
+      ["role_exists", 409, "iamErrorRoleExists"],
+      ["unknown_permission", 400, "iamErrorUnknownPermission"],
+      ["invalid_role", 400, "iamErrorInvalidRole"],
+      ["role_not_found", 404, "iamErrorNotFound"],
+      ["assignment_not_found", 404, "iamErrorNotFound"],
+      ["location_not_found", 404, "iamErrorLocation"],
     ];
 
-    for (const [message, key] of cases) {
-      assert.equal(iamErrorKey(new OpsApiError(message, 409)), key, message);
+    for (const [code, status, key] of cases) {
+      assert.equal(
+        iamErrorKey(
+          new OpsApiError(
+            "a readable English sentence",
+            status,
+            undefined,
+            code,
+          ),
+        ),
+        key,
+        code,
+      );
     }
+  });
+
+  it("does not pick a named copy from the English message alone", () => {
+    assert.equal(
+      iamErrorKey(new OpsApiError("last_admin", 409)),
+      "iamErrorSave",
+    );
+    assert.equal(
+      iamErrorKey(new OpsApiError("location not found", 409)),
+      "iamErrorSave",
+    );
   });
 
   it("maps the API's machine codes whatever the message says", () => {

@@ -1,8 +1,9 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import type { ReceiptCategory } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../api";
+import { opsApi } from "../api";
 
 export type { ReceiptCategory };
 
@@ -43,9 +44,9 @@ export function setReceiptCategoryActive(
   return opsApi.updateReceiptCategory(id, { is_active });
 }
 
-/** True when the API rejected the write as a duplicate (HTTP 409). */
+/** True when the API rejected the write because the category name already exists. */
 export function isCategoryConflict(error: unknown): boolean {
-  return error instanceof OpsApiError && error.status === 409;
+  return apiErrorCode(error) === "receipt_category_exists";
 }
 
 /** Resolve a category id to its localized name. Returns the id if not found. */

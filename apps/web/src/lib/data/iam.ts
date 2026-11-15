@@ -154,39 +154,11 @@ const IAM_CODE_KEYS = new Map<string, MessageKey>([
 export function iamErrorKey(error: unknown): MessageKey {
   const status = error instanceof OpsApiError ? error.status : 0;
   const code = apiErrorCode(error);
-  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
   const byCode = code ? IAM_CODE_KEYS.get(code) : undefined;
   if (byCode) return byCode;
-  const message =
-    error instanceof OpsApiError ? error.message.trim().toLowerCase() : "";
-  switch (message) {
-    case "escalation":
-      return "iamErrorEscalation";
-    case "system_role":
-      return "iamErrorSystemRole";
-    case "role_in_use":
-      return "iamErrorRoleInUse";
-    case "last_admin":
-      return "iamErrorLastAdmin";
-    case "role_exists":
-      return "iamErrorRoleExists";
-    case "unknown_permission":
-      return "iamErrorUnknownPermission";
-    case "invalid_role":
-    case "invalid role body":
-    case "name or permissions is required":
-      return "iamErrorInvalidRole";
-    case "role_not_found":
-    case "assignment_not_found":
-    case "invalid role identifier":
-      return "iamErrorNotFound";
-    case "location not found":
-      return "iamErrorLocation";
-    default:
-      if (status === 403) return "iamErrorForbidden";
-      if (status === 404) return "iamErrorNotFound";
-      return "iamErrorSave";
-  }
+  if (status === 403) return "iamErrorForbidden";
+  if (status === 404) return "iamErrorNotFound";
+  return "iamErrorSave";
 }
 
 /** Whole-organization grant, or one role at one location. */

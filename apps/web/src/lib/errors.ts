@@ -48,29 +48,21 @@ export function networkErrorKey(online: boolean): NetworkErrorKey {
 }
 
 /**
- * A 409 that says the item's storage condition does not fit the picked
- * location. The API answers in English ("item cannot be stored at this
- * location"), so the operator gets localized copy instead of that string.
+ * True when the API refused the item for the picked location's storage
+ * condition (`storage_mismatch`). Matched by machine code only; the English
+ * message is never read.
  */
 export function isStorageMismatch(error: unknown): boolean {
-  return (
-    error instanceof OpsApiError &&
-    error.status === 409 &&
-    /cannot be stored|cannot store|storage/i.test(error.message)
-  );
+  return apiErrorCode(error) === "storage_mismatch";
 }
 
 /**
- * A 409 that says the location does not hold enough stock. The API answers
- * "insufficient stock" in English; staff usually cannot see the balance, so
- * this check is the only stock signal they get and needs localized copy.
+ * True when the location does not hold enough stock (`insufficient_stock`).
+ * Staff usually cannot see the balance, so this refusal is the only stock
+ * signal they get and needs localized copy.
  */
 function isInsufficientStock(error: unknown): boolean {
-  return (
-    error instanceof OpsApiError &&
-    error.status === 409 &&
-    error.message.trim().toLowerCase() === "insufficient stock"
-  );
+  return apiErrorCode(error) === "insufficient_stock";
 }
 
 /** Every string a failed submit may show, localized by the caller. */
