@@ -558,15 +558,15 @@ export type ReceiptRevisionSummary = {
      * Fields that changed, sorted by field; empty for payment actions and no-op revisions
      */
     changes: Array<ReceiptRevisionChange>;
-};
-
-export type ReceiptRevision = ReceiptRevisionSummary & {
     /**
-     * Payment id and amounts for payment actions and the void reason
+     * Payment facts of a payment action: payment_id, amount_minor_units (Rial), entered_amount and method when recorded, reason when voided
      */
     details?: {
         [key: string]: unknown;
     };
+};
+
+export type ReceiptRevision = ReceiptRevisionSummary & {
     /**
      * The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines
      */
@@ -3570,7 +3570,7 @@ export type ListReceiptRevisionsError = ListReceiptRevisionsErrors[keyof ListRec
 
 export type ListReceiptRevisionsResponses = {
     /**
-     * One page of revisions without details or snapshots.
+     * One page of revisions with their details, without snapshots.
      */
     200: ReceiptRevisionPage;
 };

@@ -59,8 +59,8 @@ Routes (receipts module):
 | --- | --- | --- |
 | `PUT /api/v1/receipts/:id` | `receipts.write` | Existing route. Optional `expected_version`; mismatch → 409 `receipt_version_conflict`. A change appends an `updated` revision; no change appends nothing. Response includes `version`. |
 | `POST /api/v1/receipts` | `receipts.write` | Appends revision 1 `created`. |
-| `POST /api/v1/receipts/:id/payments` and `.../void` | `receipts.payments.record` | Append `payment_recorded` / `payment_voided` with `details` `{payment_id, amount, method, reason?}` and bump `version`. |
-| `GET /api/v1/receipts/:id/revisions` | `receipts.history.read` | Newest first, `page`/`size` like other lists. Each item: `revision, parent_revision, restored_from, action, actor {subject, name}, created_at, changes, details`. |
+| `POST /api/v1/receipts/:id/payments` and `.../void` | `receipts.payments.record` | Append `payment_recorded` / `payment_voided` with `details` (recorded: `payment_id, entered_amount, amount_minor_units, method`; voided: `payment_id, amount_minor_units, reason`) and bump `version`. |
+| `GET /api/v1/receipts/:id/revisions` | `receipts.history.read` | Newest first, `page`/`page_size` like other lists. Each item: `revision, parent_revision, restored_from, action, actor {subject, name}, created_at, changes, details`. |
 | `GET /api/v1/receipts/:id/revisions/:revision` | `receipts.history.read` | One revision with its `snapshot`. |
 | `POST /api/v1/receipts/:id/revisions/:revision/restore` | `receipts.history.restore` | Body `{expected_version}`. Applies the snapshot through the same validation as an edit, appends `restored`. Restoring a snapshot equal to the current state appends nothing and returns the receipt. 404 `receipt_revision_not_found`. |
 

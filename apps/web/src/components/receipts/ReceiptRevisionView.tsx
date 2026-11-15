@@ -1,0 +1,208 @@
+"use client";
+
+import { apiErrorCode } from "@falak/core";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  ConfirmDialog,
+  Skeleton,
+} from "@manovaspace/ui";
+import { useState } from "react";
+import {
+  useReceiptRevision,
+  useRestoreReceiptRevision,
+} from "../../lib/data/receipts";
+import { apiErrorMessageKey } from "../../lib/errors";
+import { useI18n } from "../../lib/i18n";
+import { asReceiptId } from "../../lib/list/types";
+import type { Receipt } from "../../lib/store";
+import { PriceValue } from "../PriceValue";
+import { ChangeValueText } from "./ReceiptHistoryView";
+import {
+  paymentAmountToman,
+  paymentMethodText,
+  revisionStateLine,
+  snapshotRows,
+  voidReasonText,
+} from "./receipt-history-copy";
+import { useReceiptHistoryContext } from "./use-receipt-history-context";
+
+export type ReceiptRevisionViewProps = {
+  receipt: Receipt;
+  revision: number;
+  /** Holders of `receipts.history.restore` may restore. */
+  canRestore: boolean;
+  /** Called after the restore is stored; the message is the inline confirmation. */
+  onRestored: (message: string) => void;
+};
+
+/**
+ * One past version of the receipt, read only. Payment actions show their
+ * amount, method and void reason here (the history list does not carry them).
+ * A restore asks first, then sends the version the view was opened on.
+ */
+export function ReceiptRevisionView({
+  receipt,
+  revision,
+  canRestore,
+  onRestored,
+}: ReceiptRevisionViewProps) {
+  const { locale, t, localizeDigits } = useI18n();
+  const ctx = useReceiptHistoryContext(receipt);
+  const detail = useReceiptRevision(asReceiptId(receipt.id), revision);
+  const restore = useRestoreReceiptRevision();
+  const [confirming, setConfirming] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const data = detail.data;
+  const restorable = canRestore && revision !== receipt.version;
+  const digits = localizeDigits(String(revision));
+  const isPayment =
+    data?.action === "payment_recorded" || data?.action === "payment_voided";
+  const toman = data ? paymentAmountToman(data.details) : null;
+  const method = data ? paymentMethodText(data.details, t) : null;
+  const reason = data ? voidReasonText(data.details) : null;
+
+  async function confirmRestore() {
+    setConfirming(false);
+    setConflict(false);
+    setFailure(null);
+    try {
+      await restore.mutateAsync({
+        id: receipt.id,
+        revision,
+        expectedVersion: receipt.version,
+      });
+      onRestored(t("receiptRevisionRestored").replace("{n}", digits));
+    } catch (error) {
+      if (apiErrorCode(error) === "receipt_version_conflict") {
+        setConflict(true);
+        return;
+      }
+      setFailure(t(apiErrorMessageKey(error)));
+    }
+  }
+
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+        {detail.isPending && (
+          <div className="space-y-2" aria-busy="true">
+            <Skeleton className="h-5 w-2/3 rounded-md" />
+            <Skeleton className="h-40 w-full rounded-xl" />
+          </div>
+        )}
+
+        {detail.isError && (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-2 rounded-xl border border-destructive/30 p-3 text-xs text-destructive"
+          >
+            <span>
+              {apiErrorCode(detail.error) === "receipt_revision_not_found"
+                ? t("receiptRevisionNotFound")
+                : t("receiptRevisionLoadFailed")}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 text-xs"
+              onClick={() => void detail.refetch()}
+            >
+              {t("retry")}
+            </Button>
+          </div>
+        )}
+
+        {data && (
+          <>
+            <p className="m-0 text-xs text-muted-foreground tabular-nums">
+              {revisionStateLine(data.revision, data.created_at, ctx)}
+            </p>
+
+            {conflict && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>
+                  {t("receiptVersionConflict")}
+                </AlertDescription>
+              </Alert>
+            )}
+            {failure && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{failure}</AlertDescription>
+              </Alert>
+            )}
+
+            {isPayment && (
+              <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3 text-xs text-foreground">
+                {toman !== null && (
+                  <p className="m-0 flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="font-semibold">
+                      {t("receiptRevisionPaymentAmount")}:
+                    </span>
+                    <span className="tabular-nums">
+                      <PriceValue amount={toman} locale={locale} /> {t("toman")}
+                    </span>
+                  </p>
+                )}
+                {method && <p className="m-0">{method}</p>}
+                {reason && <p className="m-0 break-words">{reason}</p>}
+              </div>
+            )}
+
+            {data.snapshot ? (
+              <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {snapshotRows(data.snapshot, ctx).map((row) => (
+                  <div key={row.field} className="rounded-lg bg-muted/40 p-2.5">
+                    <dt className="block text-[11px] text-muted-foreground">
+                      {row.label}
+                    </dt>
+                    <dd className="m-0 mt-0.5 text-xs font-semibold text-foreground">
+                      <ChangeValueText
+                        value={row.value}
+                        locale={locale}
+                        toman={t("toman")}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {t("receiptRevisionNoSnapshot")}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      {restorable && data && (
+        <>
+          <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 text-xs px-4"
+              disabled={restore.isPending}
+              onClick={() => setConfirming(true)}
+            >
+              {t("receiptRevisionRestore")}
+            </Button>
+          </div>
+          <ConfirmDialog
+            open={confirming}
+            onOpenChange={setConfirming}
+            title={t("receiptRevisionRestoreTitle").replace("{n}", digits)}
+            description={t("receiptRevisionRestoreDescription")}
+            confirmLabel={t("receiptRevisionRestoreConfirm")}
+            cancelLabel={t("cancel")}
+            onConfirm={() => void confirmRestore()}
+          />
+        </>
+      )}
+    </>
+  );
+}

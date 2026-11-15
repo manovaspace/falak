@@ -1054,7 +1054,7 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: One page of revisions without details or snapshots.
+          description: One page of revisions with their details, without snapshots.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReceiptRevisionPage" }
@@ -2813,12 +2813,12 @@ components:
         actor: { $ref: "#/components/schemas/ReceiptRevisionActor" }
         created_at: { type: string, format: date-time }
         changes: { type: array, items: { $ref: "#/components/schemas/ReceiptRevisionChange" }, description: "Fields that changed, sorted by field; empty for payment actions and no-op revisions" }
+        details: { type: object, additionalProperties: true, description: "Payment facts of a payment action: payment_id, amount_minor_units (Rial), entered_amount and method when recorded, reason when voided" }
     ReceiptRevision:
       allOf:
         - $ref: "#/components/schemas/ReceiptRevisionSummary"
         - type: object
           properties:
-            details: { type: object, additionalProperties: true, description: "Payment id and amounts for payment actions and the void reason" }
             snapshot: { type: object, additionalProperties: true, description: "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines" }
     ReceiptRevisionPage:
       type: object

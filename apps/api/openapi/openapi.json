@@ -3125,11 +3125,6 @@
           },
           {
             "properties": {
-              "details": {
-                "additionalProperties": true,
-                "description": "Payment id and amounts for payment actions and the void reason",
-                "type": "object"
-              },
               "snapshot": {
                 "additionalProperties": true,
                 "description": "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines",
@@ -3230,6 +3225,11 @@
           "created_at": {
             "format": "date-time",
             "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Payment facts of a payment action: payment_id, amount_minor_units (Rial), entered_amount and method when recorded, reason when voided",
+            "type": "object"
           },
           "parent_revision": {
             "minimum": 1,
@@ -8806,7 +8806,7 @@
                 }
               }
             },
-            "description": "One page of revisions without details or snapshots."
+            "description": "One page of revisions with their details, without snapshots."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",

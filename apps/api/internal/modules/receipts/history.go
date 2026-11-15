@@ -449,7 +449,7 @@ func (s *PostgresStore) Revision(ctx context.Context, receiptID string, revision
 	if revision < 1 {
 		return Revision{}, ErrRevisionNotFound
 	}
-	item, err := scanRevisionDetail(s.db.QueryRowContext(ctx, `SELECT `+revisionColumns+`,details,snapshot FROM receipts.receipt_revisions WHERE org_id=$1 AND receipt_id=$2 AND revision=$3`, orgID, id, revision))
+	item, err := scanRevisionDetail(s.db.QueryRowContext(ctx, `SELECT `+revisionColumns+`,snapshot FROM receipts.receipt_revisions WHERE org_id=$1 AND receipt_id=$2 AND revision=$3`, orgID, id, revision))
 	if err == nil {
 		return s.revisionWithName(ctx, item)
 	}
@@ -528,8 +528,8 @@ func synthesizedRevision(uploader string, createdAt time.Time) Revision {
 }
 
 // revisionColumns are the summary columns of a revision, which the list and the
-// single-revision read both return. The single read adds details and snapshot.
-const revisionColumns = `revision,parent_revision,restored_from,action,actor_subject,created_at,changes`
+// single-revision read both return. The single read adds the snapshot.
+const revisionColumns = `revision,parent_revision,restored_from,action,actor_subject,created_at,changes,details`
 
 const revisionSelect = `SELECT ` + revisionColumns + ` FROM receipts.receipt_revisions`
 
@@ -537,15 +537,15 @@ const revisionSelect = `SELECT ` + revisionColumns + ` FROM receipts.receipt_rev
 func scanRevision(scanner interface{ Scan(...any) error }) (Revision, error) {
 	var item Revision
 	var parent, restored sql.NullInt64
-	var changes []byte
-	if err := scanner.Scan(&item.Revision, &parent, &restored, &item.Action, &item.Actor.Subject, &item.CreatedAt, &changes); err != nil {
+	var changes, details []byte
+	if err := scanner.Scan(&item.Revision, &parent, &restored, &item.Action, &item.Actor.Subject, &item.CreatedAt, &changes, &details); err != nil {
 		return Revision{}, err
 	}
-	return decodeRevisionColumns(item, parent, restored, changes)
+	return decodeRevisionColumns(item, parent, restored, changes, details)
 }
 
-// scanRevisionDetail reads a row selected by revisionSelect with the details and
-// snapshot columns appended.
+// scanRevisionDetail reads a row selected by revisionSelect with the snapshot
+// column appended.
 func scanRevisionDetail(scanner interface{ Scan(...any) error }) (Revision, error) {
 	var item Revision
 	var parent, restored sql.NullInt64
@@ -553,16 +553,9 @@ func scanRevisionDetail(scanner interface{ Scan(...any) error }) (Revision, erro
 	if err := scanner.Scan(&item.Revision, &parent, &restored, &item.Action, &item.Actor.Subject, &item.CreatedAt, &changes, &details, &snapshotRaw); err != nil {
 		return Revision{}, err
 	}
-	item, err := decodeRevisionColumns(item, parent, restored, changes)
+	item, err := decodeRevisionColumns(item, parent, restored, changes, details)
 	if err != nil {
 		return Revision{}, err
-	}
-	if len(details) > 0 {
-		values, err := decodeSnapshotMap(details)
-		if err != nil {
-			return Revision{}, err
-		}
-		item.Details = values
 	}
 	item.Snapshot, err = decodeSnapshotMap(snapshotRaw)
 	if err != nil {
@@ -571,7 +564,7 @@ func scanRevisionDetail(scanner interface{ Scan(...any) error }) (Revision, erro
 	return item, nil
 }
 
-func decodeRevisionColumns(item Revision, parent, restored sql.NullInt64, changes []byte) (Revision, error) {
+func decodeRevisionColumns(item Revision, parent, restored sql.NullInt64, changes, details []byte) (Revision, error) {
 	if parent.Valid {
 		value := int(parent.Int64)
 		item.ParentRevision = &value
@@ -588,6 +581,13 @@ func decodeRevisionColumns(item Revision, parent, restored sql.NullInt64, change
 	}
 	if item.Changes == nil {
 		item.Changes = []revisions.Change{}
+	}
+	if len(details) > 0 {
+		values, err := decodeSnapshotMap(details)
+		if err != nil {
+			return Revision{}, err
+		}
+		item.Details = values
 	}
 	return item, nil
 }

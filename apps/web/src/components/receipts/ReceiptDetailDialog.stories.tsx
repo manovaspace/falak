@@ -16,6 +16,9 @@ const meta = {
     categoryName: "میوه و سبزیجات",
     uploaderName: "علی",
     canRecord: true,
+    canEdit: true,
+    canReadHistory: true,
+    canRestore: true,
     detailStatus: "ready",
     onClose: fn(),
     onClosed: fn(),
@@ -35,4 +38,11 @@ export const Unpaid: Story = {
 export const Paid: Story = { args: { receipt: receiptPaid } };
 export const Loading: Story = { args: { detailStatus: "loading" } };
 export const LoadFailed: Story = { args: { detailStatus: "error" } };
-export const ReadOnly: Story = { args: { canRecord: false } };
+export const ReadOnly: Story = {
+  args: {
+    canRecord: false,
+    canEdit: false,
+    canReadHistory: false,
+    canRestore: false,
+  },
+};

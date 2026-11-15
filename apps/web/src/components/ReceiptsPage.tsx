@@ -66,6 +66,9 @@ export default function ReceiptsPage({
   const detail = useReceiptDetail(selectedReceiptId ?? undefined);
   const selectedReceipt = detail.receipt ?? selectedRow;
   const canRecord = permissions.has("receipts.payments.record");
+  const canEdit = permissions.has("receipts.write");
+  const canReadHistory = permissions.has("receipts.history.read");
+  const canRestore = permissions.has("receipts.history.restore");
   const cat = selectedReceipt
     ? categories.find((c) => c.id === selectedReceipt.categoryId)
     : undefined;
@@ -162,6 +165,9 @@ export default function ReceiptsPage({
             : ""
         }
         canRecord={canRecord}
+        canEdit={canEdit}
+        canReadHistory={canReadHistory}
+        canRestore={canRestore}
         detailStatus={detail.status}
         onClose={closeReceipt}
         onClosed={() => focusRow(lastOpenedRowId.current)}

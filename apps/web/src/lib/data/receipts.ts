@@ -1,8 +1,16 @@
 "use client";
 
-import type { ListReceiptsData, ReceiptPage } from "@falak/core/api/generated";
+import type {
+  ListReceiptsData,
+  ReceiptPage,
+  ReceiptRevision,
+  ReceiptRevisionPage,
+  ReceiptUpdateInput,
+} from "@falak/core/api/generated";
 import {
   keepPreviousData,
+  type QueryClient,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -174,7 +182,27 @@ export const receiptKeys = {
     ["receipts", "list", params] as const,
   detail: (id: ReceiptId) => ["receipts", "detail", id] as const,
   file: (id: string) => ["receipts", "file", id] as const,
+  /** Paged revision list of one receipt. */
+  revisions: (id: ReceiptId) => ["receipts", "revisions", id] as const,
+  /** One revision with its snapshot. */
+  revision: (id: ReceiptId, revision: number) =>
+    ["receipts", "revision", id, revision] as const,
 };
+
+/** Revisions per history page. */
+export const RECEIPT_REVISION_PAGE_SIZE = 20;
+
+/**
+ * Refreshes everything that shows one receipt: the list, its detail with the
+ * ledger, and its history. Every write that changes the receipt calls this.
+ */
+function invalidateReceiptRecord(client: QueryClient, receiptId: string) {
+  const id = asReceiptId(receiptId);
+  void client.invalidateQueries({ queryKey: receiptKeys.list });
+  void client.invalidateQueries({ queryKey: receiptKeys.detail(id) });
+  void client.invalidateQueries({ queryKey: receiptKeys.revisions(id) });
+  void client.invalidateQueries({ queryKey: ["receipts", "revision", id] });
+}
 
 export type ReceiptsStatus = "disabled" | "loading" | "ready" | "error";
 
@@ -253,13 +281,9 @@ export type PaymentInput = {
 
 export function useReceiptActions() {
   const client = useQueryClient();
-  // Payment writes refresh the list and this receipt, not the image blob.
-  const invalidateLedger = (receiptId: string) => {
-    void client.invalidateQueries({ queryKey: receiptKeys.list });
-    void client.invalidateQueries({
-      queryKey: receiptKeys.detail(asReceiptId(receiptId)),
-    });
-  };
+  // Payment writes refresh the list, this receipt and its history, not the image blob.
+  const invalidateLedger = (receiptId: string) =>
+    invalidateReceiptRecord(client, receiptId);
   const create = useMutation({
     mutationFn: (draft: ReceiptDraft) =>
       opsApi.createReceipt(receiptDraftToBody(draft)),
@@ -316,6 +340,79 @@ export function useReceiptActions() {
         .mutateAsync({ receiptId, paymentId, reason })
         .then(() => undefined),
   };
+}
+
+/**
+ * Edits receipt fields. The body names only the changed fields and the version
+ * the edit started from; a stale version is refused with 409
+ * `receipt_version_conflict`, and the receipt is refetched either way.
+ */
+export function useUpdateReceipt() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ReceiptUpdateInput }) =>
+      opsApi.updateReceipt(id, body),
+    onSuccess: (_receipt, { id }) => invalidateReceiptRecord(client, id),
+    onError: (_error, { id }) => invalidateReceiptRecord(client, id),
+  });
+}
+
+/** Restores a receipt to an earlier revision; the restore appends a new revision. */
+export function useRestoreReceiptRevision() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      revision,
+      expectedVersion,
+    }: {
+      id: string;
+      revision: number;
+      expectedVersion: number;
+    }) =>
+      opsApi.restoreReceiptRevision(id, revision, {
+        expected_version: expectedVersion,
+      }),
+    onSuccess: (_receipt, { id }) => invalidateReceiptRecord(client, id),
+    onError: (_error, { id }) => invalidateReceiptRecord(client, id),
+  });
+}
+
+/**
+ * Newest-first revision history, loaded page by page. Only the summaries come
+ * back; `useReceiptRevision` reads one revision's snapshot.
+ */
+export function useReceiptRevisions(id: ReceiptId | undefined, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: receiptKeys.revisions(id ?? asReceiptId("")),
+    queryFn: ({ pageParam }) => {
+      if (!id) throw new Error("useReceiptRevisions requires a receipt id");
+      return opsApi.listReceiptRevisions(id, {
+        page: pageParam,
+        page_size: RECEIPT_REVISION_PAGE_SIZE,
+      });
+    },
+    initialPageParam: 1,
+    getNextPageParam: (last: ReceiptRevisionPage) =>
+      last.page * last.page_size < last.total ? last.page + 1 : undefined,
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+/** One revision with its details and snapshot. */
+export function useReceiptRevision(
+  id: ReceiptId | undefined,
+  revision: number,
+  enabled = true,
+) {
+  return useQuery<ReceiptRevision>({
+    queryKey: receiptKeys.revision(id ?? asReceiptId(""), revision),
+    queryFn: () => {
+      if (!id) throw new Error("useReceiptRevision requires a receipt id");
+      return opsApi.getReceiptRevision(id, revision);
+    },
+    enabled: Boolean(id) && enabled,
+  });
 }
 
 /** Object URL for a stored receipt file, fetched with the bearer token and cached. */

@@ -47,7 +47,7 @@ describe("ReceiptPaymentProgress completion meter", () => {
 
   it("takes its family and numerals from the design tokens", () => {
     const receiptsPage = fs.readFileSync(
-      path.resolve(__dirname, "./receipts/ReceiptDetailDialog.tsx"),
+      path.resolve(__dirname, "./receipts/ReceiptDetailView.tsx"),
       "utf-8",
     );
     assert.ok(

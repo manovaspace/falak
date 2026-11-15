@@ -128,7 +128,9 @@ export type ApiErrorMessageKey =
   | "actionFailedFallback"
   | "subscriptionSuspendedError"
   | "subscriptionExpiredError"
-  | "planLimitReached";
+  | "planLimitReached"
+  | "receiptVersionConflict"
+  | "receiptRevisionNotFound";
 
 const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
   conflict: "actionConflict",
@@ -144,6 +146,8 @@ const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
   ["subscription_suspended", "subscriptionSuspendedError"],
   ["subscription_expired", "subscriptionExpiredError"],
   ["plan_limit_reached", "planLimitReached"],
+  ["receipt_version_conflict", "receiptVersionConflict"],
+  ["receipt_revision_not_found", "receiptRevisionNotFound"],
 ]);
 
 /**
