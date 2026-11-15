@@ -3505,11 +3505,27 @@
             },
             "type": "array"
           },
+          "org_id": {
+            "description": "The organization the access token is bound to.",
+            "format": "uuid",
+            "type": "string"
+          },
           "permissions": {
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan the organization is subscribed to; null when it has no subscription"
           },
           "roles": {
             "items": {
@@ -3529,6 +3545,7 @@
         },
         "required": [
           "subject",
+          "org_id",
           "roles",
           "permissions"
         ],
@@ -4896,6 +4913,11 @@
                       },
                       "type": "array"
                     },
+                    "org_id": {
+                      "description": "The organization the access token is bound to.",
+                      "format": "uuid",
+                      "type": "string"
+                    },
                     "permissions": {
                       "items": {
                         "type": "string"
@@ -4926,6 +4948,7 @@
                   },
                   "required": [
                     "subject",
+                    "org_id",
                     "roles",
                     "permissions"
                   ],

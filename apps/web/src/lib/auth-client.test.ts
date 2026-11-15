@@ -385,6 +385,29 @@ describe("organization session", () => {
     }
   });
 
+  it("keeps the organization the session names without a switch on boot", async () => {
+    stub(({ url }) => {
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok" });
+      if (url.endsWith("/auth/session"))
+        return json({ ...SESSION, org_id: "org-a" });
+      if (url.endsWith("/orgs")) return json({ orgs: [ORGS[0]] });
+      return json({}, 404);
+    });
+    await signIn("+989121234567", "pw");
+    await loadOrgs();
+
+    const state = getState();
+    assert.equal(state.status, "authenticated");
+    if (state.status === "authenticated") {
+      assert.equal(state.session.org?.id, "org-a");
+      assert.equal(state.session.orgsLoaded, true);
+    }
+    assert.equal(
+      calls.some((call) => call.url.endsWith("/session/org")),
+      false,
+    );
+  });
+
   it("binds the token silently when a single organization has no active claim", async () => {
     const calls: string[] = [];
     stub(({ url }) => {

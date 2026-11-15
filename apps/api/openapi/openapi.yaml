@@ -163,10 +163,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [subject, roles, permissions]
+                required: [subject, org_id, roles, permissions]
                 properties:
                   subject: { type: string }
                   display_name: { type: string, description: Self-reported name; empty until the account sets one }
+                  org_id: { type: string, format: uuid, description: The organization the access token is bound to. }
                   roles: { type: array, items: { type: string }, description: "System roles are developer, owner, admin, supervisor and staff; organizations can also hold custom role keys, so the set is open" }
                   permissions: { type: array, items: { type: string } }
                   modules: { type: array, items: { type: string }, description: Enabled module names }
@@ -2475,13 +2476,15 @@ components:
         contractVersion: { type: string }
     Session:
       type: object
-      required: [subject, roles, permissions]
+      required: [subject, org_id, roles, permissions]
       properties:
         subject: { type: string }
         display_name: { type: string }
+        org_id: { type: string, format: uuid, description: The organization the access token is bound to. }
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
         permissions: { type: array, items: { type: string } }
         modules: { type: array, items: { type: string, enum: [inventory, finance, people] }, description: Module keys enabled for the session organization. }
+        plan: { anyOf: [{ $ref: "#/components/schemas/SessionPlan" }, { type: "null" }], description: The plan the organization is subscribed to; null when it has no subscription }
         branding: { $ref: "#/components/schemas/Branding" }
     Branding:
       type: object
