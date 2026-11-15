@@ -4622,6 +4622,11 @@
                     "format": "email",
                     "type": "string"
                   },
+                  "org_id": {
+                    "description": "Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.",
+                    "maxLength": 128,
+                    "type": "string"
+                  },
                   "password": {
                     "format": "password",
                     "type": "string"
@@ -4751,6 +4756,11 @@
                   "identifier": {
                     "maxLength": 255,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "org_id": {
+                    "description": "Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.",
+                    "maxLength": 128,
                     "type": "string"
                   }
                 },

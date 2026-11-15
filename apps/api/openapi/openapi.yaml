@@ -92,6 +92,10 @@ paths:
                 identifier: { type: string, minLength: 1, maxLength: 255 }
                 channel: { type: string, enum: [mobile] }
                 code: { type: string, minLength: 4, maxLength: 8 }
+                org_id:
+                  type: string
+                  maxLength: 128
+                  description: Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -115,6 +119,10 @@ paths:
               properties:
                 email: { type: string, format: email }
                 password: { type: string, format: password }
+                org_id:
+                  type: string
+                  maxLength: 128
+                  description: Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
