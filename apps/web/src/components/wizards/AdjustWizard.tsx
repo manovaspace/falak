@@ -265,11 +265,11 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
                   0 ({t("balancedCount")})
                 </strong>
               ) : difference < 0 ? (
-                <strong className="text-rose-600 dark:text-rose-400">
+                <strong className="text-destructive">
                   {formatNumber(difference, locale)} ({t("shortage")})
                 </strong>
               ) : (
-                <strong className="text-blue-600 dark:text-blue-400">
+                <strong className="text-primary">
                   +{formatNumber(difference, locale)} ({t("surplus")})
                 </strong>
               )}

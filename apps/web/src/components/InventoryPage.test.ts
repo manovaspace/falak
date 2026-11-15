@@ -369,8 +369,8 @@ describe("InventoryPage server list", () => {
     );
     assert.ok(
       statusBadge.includes('variant === "dot"') &&
-        statusBadge.includes("bg-emerald-500") &&
-        statusBadge.includes("bg-amber-500") &&
+        statusBadge.includes("bg-status-success") &&
+        statusBadge.includes("bg-status-warning") &&
         statusBadge.includes("bg-destructive"),
       "StockStatusBadge must support dot variant with token dot colors",
     );

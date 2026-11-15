@@ -118,7 +118,7 @@ function ConfirmDialog({
               options.tone === "danger"
                 ? "bg-destructive/10 text-destructive"
                 : options.tone === "warning"
-                  ? "bg-amber-500/10 text-amber-500"
+                  ? "bg-status-warning/10 text-status-warning"
                   : "bg-primary/10 text-primary"
             }`}
           >
@@ -149,7 +149,7 @@ function ConfirmDialog({
               options.tone === "danger"
                 ? "bg-destructive text-white hover:bg-destructive-hover font-semibold"
                 : options.tone === "warning"
-                  ? "bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                  ? "bg-status-warning text-status-warning-foreground hover:bg-status-warning/90 font-semibold"
                   : ""
             }`}
             onClick={() => onClose(true)}

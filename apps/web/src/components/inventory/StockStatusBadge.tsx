@@ -20,8 +20,8 @@ export function StockStatusBadge({
 
   if (variant === "dot") {
     const dotColors = {
-      ok: "bg-emerald-500",
-      low: "bg-amber-500",
+      ok: "bg-status-success",
+      low: "bg-status-warning",
       out: "bg-destructive",
     } as const;
 
@@ -44,7 +44,7 @@ export function StockStatusBadge({
   } as const;
   const toneClasses = {
     ok: "border-status-success/30 text-success-ink bg-status-success/10",
-    low: "border-amber-500/30 text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/40 dark:border-amber-800",
+    low: "border-status-warning/30 text-status-warning bg-status-warning/15",
     out: "",
   } as const;
 
