@@ -6,7 +6,6 @@ const (
 	// Branding: the settings body, colors, display name and image uploads.
 	InvalidBranding       Code = "invalid_branding"
 	PrimaryRequired       Code = "primary_required"
-	InvalidDisplayName    Code = "invalid_display_name"
 	InvalidColor          Code = "invalid_color"
 	ColorLowContrast      Code = "color_low_contrast"
 	AssetRequired         Code = "asset_required"
@@ -47,7 +46,6 @@ const (
 var platformCodes = []Code{
 	InvalidBranding,
 	PrimaryRequired,
-	InvalidDisplayName,
 	InvalidColor,
 	ColorLowContrast,
 	AssetRequired,
