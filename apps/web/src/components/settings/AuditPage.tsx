@@ -240,7 +240,7 @@ export function AuditPage() {
               }}
               header={tableHeader}
               mobile={
-                <RowList variant="flush" className="[--page-gutter:0px]">
+                <RowList variant="flush">
                   {rows.map((entry) => (
                     <Row key={entry.id}>
                       <div className="min-w-0 space-y-1">

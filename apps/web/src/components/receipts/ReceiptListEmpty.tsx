@@ -9,13 +9,13 @@ export function useReceiptEmptyStates(
   clearFilters: () => void,
   goFirstPage: () => void,
 ): ListEmptyState {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
 
   return {
     none: (
       <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-card px-4 py-8 text-center">
         <p className="m-0 text-sm font-semibold text-foreground">
-          {locale === "fa" ? "هنوز فاکتوری ثبت نشده." : "No receipts yet."}
+          {t("receiptsNoneYet")}
         </p>
         <p className="m-0 text-sm text-muted-foreground">
           {t("noReceiptsHint")}
@@ -40,12 +40,10 @@ export function useReceiptEmptyStates(
     pageEmpty: (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-8 text-center">
         <p className="m-0 text-sm font-semibold text-foreground">
-          {locale === "fa"
-            ? "این صفحه خالی است؛ شاید فاکتورهایش حذف شده‌اند."
-            : "This page is empty; its receipts may have been deleted."}
+          {t("receiptsPageEmpty")}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={goFirstPage}>
-          {locale === "fa" ? "رفتن به صفحه اول" : "Go to the first page"}
+          {t("receiptsGoFirstPage")}
         </Button>
       </div>
     ),

@@ -56,17 +56,9 @@ export default function AlertsSheet({
             return (
               <Row
                 key={group.filter}
-                role="button"
-                tabIndex={0}
                 chevron
                 className="cursor-pointer"
-                onClick={() => onOpenInventory(group.filter)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onOpenInventory(group.filter);
-                  }
-                }}
+                onPress={() => onOpenInventory(group.filter)}
                 leading={
                   <span
                     className={`sheet-option__icon action-card--${group.tone}`}

@@ -82,12 +82,12 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
       "CatalogPage footer must render when totalPages > 1",
     );
     assert.ok(
-      content.includes('locale === "fa" ? "قبلی" : "Previous"'),
-      "CatalogPage must provide bilingual prevLabel",
+      content.includes('t("paginationPrevious")'),
+      "CatalogPage must provide bilingual prevLabel from the i18n catalog",
     );
     assert.ok(
-      content.includes('locale === "fa" ? "بعدی" : "Next"'),
-      "CatalogPage must provide bilingual nextLabel",
+      content.includes('t("paginationNext")'),
+      "CatalogPage must provide bilingual nextLabel from the i18n catalog",
     );
     assert.ok(
       content.includes("pageOf="),

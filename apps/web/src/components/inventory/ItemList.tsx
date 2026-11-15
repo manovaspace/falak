@@ -22,7 +22,6 @@ import {
   ListResults,
   type PageSize,
 } from "../../lib/list";
-import { rowKeyActivates } from "../../lib/row-key-activates";
 import {
   type Item,
   itemBalance,
@@ -122,7 +121,7 @@ export function ItemList({
             </TableHeader>
           }
           mobile={
-            <RowList variant="flush" className="[--page-gutter:0px]">
+            <RowList variant="flush">
               {rows.map((item) => {
                 const category = stock.categories.find(
                   (c) => c.id === item.categoryId,
@@ -131,15 +130,8 @@ export function ItemList({
                   <Row
                     key={item.id}
                     data-row-id={item.id}
-                    role="button"
-                    tabIndex={0}
                     className="cursor-pointer"
-                    onClick={() => onOpenItem(item.id)}
-                    onKeyDown={(event) => {
-                      if (!rowKeyActivates(event)) return;
-                      event.preventDefault();
-                      onOpenItem(item.id);
-                    }}
+                    onPress={() => onOpenItem(item.id)}
                     leading={<ItemAvatar item={item} size={48} />}
                     trailing={
                       stockVisible ? (
@@ -187,20 +179,17 @@ export function ItemList({
               <TableRow
                 key={item.id}
                 data-row-id={item.id}
-                tabIndex={0}
-                role="button"
-                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
                 onClick={() => onOpenItem(item.id)}
-                onKeyDown={(event) => {
-                  if (!rowKeyActivates(event)) return;
-                  event.preventDefault();
-                  onOpenItem(item.id);
-                }}
               >
                 <TableCell className="py-2.5 px-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                  {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                  <button
+                    type="button"
+                    className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                  >
                     <ItemAvatar item={item} size={40} />
-                    <div className="flex flex-col min-w-0">
+                    <span className="flex flex-col min-w-0">
                       <span className="font-semibold text-sm text-foreground truncate">
                         {localized(item, locale)}
                       </span>
@@ -209,8 +198,8 @@ export function ItemList({
                           {localized(category, locale)}
                         </span>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 </TableCell>
                 {stockVisible && (
                   <TableCell className="py-2.5 px-3 text-end text-xs font-semibold tabular-nums text-foreground">

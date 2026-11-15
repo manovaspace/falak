@@ -93,8 +93,7 @@ export function RequestsInbox() {
           {t("nav_requests")}
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          کارتابل درخواست‌های ارتقا و فعال‌سازی ماژول‌های خارج از پلن ارائه‌شده توسط
-          مالکان مستأجران.
+          {t("requests_description")}
         </p>
       </div>
 
@@ -140,22 +139,22 @@ export function RequestsInbox() {
             <TableHeader className="bg-muted/50 border-b border-border">
               <TableRow>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  مستأجر
+                  {t("col_tenant")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  ماژول درخواستی
+                  {t("col_requested_module")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  توضیح مشتری
+                  {t("col_customer_note")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  وضعیت
+                  {t("status_label")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  تاریخ ثبت
+                  {t("col_submitted_at")}
                 </TableHead>
                 <TableHead className="py-3 px-4 text-end font-semibold text-foreground">
-                  عملیات
+                  {t("col_actions")}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -229,7 +228,7 @@ export function RequestsInbox() {
                       </div>
                     ) : (
                       <span className="text-xs text-muted-foreground italic">
-                        تکمیل شده
+                        {t("requests_completed")}
                       </span>
                     )}
                   </TableCell>
@@ -271,7 +270,7 @@ export function RequestsInbox() {
                     {moduleIcon(r.module)}
                   </div>
                   <span className="font-semibold text-xs text-foreground">
-                    ماژول {r.module}
+                    {t("module_label")} {r.module}
                   </span>
                 </div>
 

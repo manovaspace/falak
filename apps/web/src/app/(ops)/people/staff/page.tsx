@@ -137,11 +137,7 @@ export default function PeoplePage() {
   ) : (
     <EntityBrowser
       title={t("peopleTitle")}
-      description={
-        locale === "fa"
-          ? "مدیریت کارکنان، ارزیابی و حقوق دوره‌ای"
-          : "Manage employees, KPI evaluations, and period pay."
-      }
+      description={t("staffPageDescription")}
       primaryAction={
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" className="touch-target">
@@ -197,7 +193,7 @@ export default function PeoplePage() {
         colSpan={4}
         state={listState}
         mobile={
-          <RowList variant="flush" className="[--page-gutter:0px]">
+          <RowList variant="flush">
             {employees.map((employee) => {
               const evaluation = evaluationFor(employee.id);
               const pay = state

@@ -33,7 +33,7 @@ export function ToggleModuleDialog({
   moduleName,
   currentState,
 }: ToggleModuleDialogProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   const isCurrentlyEnabled = currentState === "enabled";
@@ -47,11 +47,7 @@ export function ToggleModuleDialog({
     mutationFn: async () => {
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(
-          locale === "fa"
-            ? "دلیل تغییر الزامی است و باید حداقل ۳ نویسه باشد"
-            : "Reason is required and must be at least 3 characters",
-        );
+        throw new Error(t("reason_min_length"));
       }
 
       const res = await toggleStaffTenantModule({
@@ -125,7 +121,9 @@ export function ToggleModuleDialog({
 
         {isNotInPlan ? (
           <div className="flex flex-col gap-3 mt-3 p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs">
-            <span className="font-bold">غیرقابل فعال‌سازی مستقیم</span>
+            <span className="font-bold">
+              {t("module_not_directly_enableable")}
+            </span>
             <p>{t("module_outside_plan_hint")}</p>
             <div className="flex justify-end pt-2">
               <Button
@@ -141,11 +139,13 @@ export function ToggleModuleDialog({
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-3">
             <p className="text-xs text-muted-foreground">
-              آیا از{" "}
+              {t("toggle_confirm_before")}{" "}
               <strong className="text-foreground">
-                {targetEnabled ? "فعال‌سازی" : "غیرفعال‌سازی"}
+                {targetEnabled
+                  ? t("toggle_word_enable")
+                  : t("toggle_word_disable")}
               </strong>{" "}
-              این ماژول برای این مستأجر اطمینان دارید؟
+              {t("toggle_confirm_after")}
             </p>
 
             {/* Mandatory Reason */}
@@ -186,10 +186,10 @@ export function ToggleModuleDialog({
                 disabled={mutation.isPending || reason.trim().length < 3}
               >
                 {mutation.isPending
-                  ? "در حال ثبت..."
+                  ? t("saving_ellipsis")
                   : targetEnabled
-                    ? "فعال‌سازی ماژول"
-                    : "غیرفعال‌سازی ماژول"}
+                    ? t("enable_module")
+                    : t("disable_module")}
               </Button>
             </div>
           </form>

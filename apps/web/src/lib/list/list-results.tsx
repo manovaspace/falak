@@ -8,7 +8,7 @@ import {
   DataValue,
 } from "@manovaspace/ui";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
-import { useOptionalI18n } from "../i18n";
+import { type MessageKey, messages, useOptionalI18n } from "../i18n";
 import {
   clampPage,
   hasActiveListQuery,
@@ -90,43 +90,33 @@ export type ListResultsProps<T, TSort extends string> = ListResultsBaseProps<
       }
   );
 
-function errorCopy(error: ListError | undefined, isPersian: boolean) {
+function errorCopy(
+  error: ListError | undefined,
+  t: (key: MessageKey) => string,
+) {
   if (!error) {
-    return isPersian
-      ? "بارگذاری فهرست ناموفق بود."
-      : "The list could not be loaded.";
+    return t("listLoadFailed");
   }
   switch (error.kind) {
     case "offline":
-      return isPersian
-        ? "اتصال اینترنت قطع است. پس از وصل شدن دوباره تلاش کنید."
-        : "You are offline. Try again once the connection is back.";
+      return t("listOffline");
     case "timeout":
-      return isPersian
-        ? "سرور به‌موقع پاسخ نداد. دوباره تلاش کنید."
-        : "The server did not respond in time. Try again.";
+      return t("listTimeout");
     case "permission":
-      return isPersian
-        ? "اجازه‌ی دیدن این فهرست را ندارید."
-        : "You do not have permission to view this list.";
+      return t("listPermissionDenied");
     case "other":
-      return (
-        error.message ??
-        (isPersian
-          ? "بارگذاری فهرست ناموفق بود."
-          : "The list could not be loaded.")
-      );
+      return error.message ?? t("listLoadFailed");
   }
 }
 
 function ErrorPanel({
   error,
-  isPersian,
+  t,
 }: {
   error: ListError | undefined;
-  isPersian: boolean;
+  t: (key: MessageKey) => string;
 }) {
-  const message = errorCopy(error, isPersian);
+  const message = errorCopy(error, t);
   return (
     <div
       role="alert"
@@ -164,6 +154,7 @@ export function ListResults<T, TSort extends string>({
 }: ListResultsProps<T, TSort>) {
   const i18n = useOptionalI18n();
   const isPersian = i18n?.locale === "fa";
+  const t = i18n?.t ?? ((key: MessageKey) => messages.en[key]);
   const intlLocale = isPersian ? "fa-IR" : "en-US";
   const loading = status === "loading";
   const failed = status === "error";
@@ -204,8 +195,7 @@ export function ListResults<T, TSort extends string>({
 
   return (
     <section className="space-y-4" aria-busy={loading}>
-      {failed &&
-        (errorState ?? <ErrorPanel error={error} isPersian={isPersian} />)}
+      {failed && (errorState ?? <ErrorPanel error={error} t={t} />)}
 
       {showEmpty ? (
         // One shared wrapper pads and centres every caller's empty state; the
@@ -257,9 +247,7 @@ export function ListResults<T, TSort extends string>({
                   {labels.showing(slice.from, slice.to, total)}
                 </p>
                 <fieldset className="flex items-center gap-1 border-0 p-0">
-                  <legend className="sr-only">
-                    {isPersian ? "تعداد در صفحه" : "Rows per page"}
-                  </legend>
+                  <legend className="sr-only">{t("rowsPerPage")}</legend>
                   {PAGE_SIZES.map((size) => (
                     <Button
                       key={size}
@@ -278,7 +266,7 @@ export function ListResults<T, TSort extends string>({
               </div>
 
               <nav
-                aria-label={isPersian ? "صفحه‌بندی" : "Pagination"}
+                aria-label={t("listPagination")}
                 className={
                   compactPager
                     ? "flex items-center justify-center gap-2"
@@ -327,7 +315,7 @@ export function ListResults<T, TSort extends string>({
             <div className="flex items-center justify-between gap-3 sm:justify-end">
               <span className="text-sm text-muted-foreground tabular-nums">
                 <DataValue value={loaded} locale={intlLocale} />
-                {isPersian ? " از " : " of "}
+                {t("listOfTotal")}
                 <DataValue value={total} locale={intlLocale} />
               </span>
               <Button

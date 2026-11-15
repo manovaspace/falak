@@ -40,8 +40,7 @@ export function PlansCatalog() {
           {t("nav_plans")}
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          کاتالوگ سیستمی پلن‌های قیمت‌گذاری و سقف منابع مجاز. پلن‌ها صرفاً از طریق
-          مهاجرت دیتابیس تعریف می‌شوند.
+          {t("plans_description")}
         </p>
       </div>
 
@@ -55,7 +54,7 @@ export function PlansCatalog() {
       {!isLoading && plans.length === 0 && (
         <Card className="border-border">
           <CardContent className="p-12 text-center text-muted-foreground text-sm">
-            پلنی در سیستم تعریف نشده است.
+            {t("plans_empty")}
           </CardContent>
         </Card>
       )}
@@ -79,7 +78,7 @@ export function PlansCatalog() {
                     </span>
                   </div>
                   <Badge variant="outline" className="text-xs">
-                    سیستمی
+                    {t("plans_system_badge")}
                   </Badge>
                 </div>
 
@@ -90,7 +89,7 @@ export function PlansCatalog() {
                 {/* Modules */}
                 <div className="flex flex-col gap-2 pt-3 border-t border-border">
                   <span className="text-xs font-semibold text-foreground">
-                    ماژول‌های مجاز:
+                    {t("plans_modules_label")}:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {p.modules?.map((m) => (
@@ -108,7 +107,7 @@ export function PlansCatalog() {
                 {/* Limits */}
                 <div className="flex flex-col gap-2 pt-3 border-t border-border">
                   <span className="text-xs font-semibold text-foreground">
-                    سقف منابع پیش‌فرض:
+                    {t("plans_default_limits")}:
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="flex flex-col rounded bg-muted/30 p-2">

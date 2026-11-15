@@ -6,6 +6,7 @@ import { usePermissions } from "../lib/auth";
 import { useReceiptCategories } from "../lib/data/receipt-categories";
 import { type PaymentInput, useReceiptDetail } from "../lib/data/receipts";
 import { displayName } from "../lib/display-name";
+import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
 import { asReceiptId, type ReceiptId } from "../lib/list";
 import { receiptCountText, receiptListLabels } from "../lib/receipt-list-copy";
@@ -50,16 +51,6 @@ export default function ReceiptsPage({
   const [quickPaymentId, setQuickPaymentId] = useState<ReceiptId | null>(null);
   const [voidTarget, setVoidTarget] = useState<ReceiptPayment | null>(null);
   const lastOpenedRowId = useRef<ReceiptId | null>(null);
-
-  const focusRow = useCallback((rowId: string | null) => {
-    if (!rowId) return;
-    const candidates = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-row-id]"),
-    ).filter((row) => row.dataset.rowId === rowId);
-    const target =
-      candidates.find((row) => row.offsetParent !== null) ?? candidates[0];
-    target?.focus();
-  }, []);
 
   // The row-level quick action opens the sheet without the detail dialog.
   const quickPaymentReceipt = useMemo(
@@ -106,7 +97,7 @@ export default function ReceiptsPage({
     setVoidTarget(null);
   }, []);
 
-  const labels = receiptListLabels(locale, localizeDigits, t);
+  const labels = receiptListLabels(localizeDigits, t);
   const emptyState = useReceiptEmptyStates(receiptsQuery.clearFilters, () =>
     receiptsQuery.changePage(1),
   );

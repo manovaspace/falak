@@ -118,18 +118,9 @@ export function ItemSelectCard({
   )!;
   return (
     <Row
-      role="button"
-      tabIndex={0}
       selected={selected}
-      aria-pressed={selected}
       className="cursor-pointer"
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick();
-        }
-      }}
+      onPress={onClick}
       leading={<ItemAvatar item={item} />}
       trailing={
         <div className="flex items-center gap-3">

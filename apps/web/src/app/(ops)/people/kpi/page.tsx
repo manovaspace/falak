@@ -47,11 +47,7 @@ export default function PeopleConfigPage() {
       <Card>
         <CardHeader>
           <CardTitle>{t("peopleKpiRubric")}</CardTitle>
-          <CardDescription>
-            {locale === "fa"
-              ? "امتیاز هر معیار ۰، ۰٫۵ یا ۱ است؛ پاداش هر دسته از میانگین امتیازها محاسبه می‌شود."
-              : "Score each metric 0, 0.5, or 1. Category bonuses use the average metric score."}
-          </CardDescription>
+          <CardDescription>{t("kpiScoringHint")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {state.categories.map((category) => (
@@ -193,9 +189,7 @@ export default function PeopleConfigPage() {
             </section>
           ))}
           <p className="text-xs text-muted-foreground">
-            {locale === "fa"
-              ? "تغییرات فوراً در همین مرورگر ذخیره می‌شوند."
-              : "Changes are saved immediately in this browser."}
+            {t("kpiSavedLocally")}
           </p>
         </CardContent>
       </Card>

@@ -47,8 +47,13 @@ describe("Receipts Row migration to RowList and Row", () => {
       "ReceiptRow must preserve 44px quick-pay touch target",
     );
     assert.ok(
-      source.includes("event.stopPropagation()"),
-      "ReceiptRow quick-pay must stop event propagation",
+      source.includes("trailing={") && source.includes("<IconButton"),
+      "ReceiptRow quick-pay must sit in the Row trailing slot, outside the action",
+    );
+    assert.equal(
+      source.includes("stopPropagation"),
+      false,
+      "ReceiptRow quick-pay is a sibling of the row action and needs no stopPropagation",
     );
   });
 

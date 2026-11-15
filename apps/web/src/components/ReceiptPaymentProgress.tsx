@@ -74,7 +74,7 @@ export function ReceiptPaymentProgress({
             {remaining > 0 ? (
               <span className="tabular-nums">
                 <PriceValue amount={remaining} locale={locale} />
-                {` ${t("toman")} ${locale === "fa" ? "مانده" : "left"}`}
+                {` ${t("toman")} ${t("receiptRemaining")}`}
               </span>
             ) : (
               <span className="font-semibold text-success-ink">

@@ -118,7 +118,7 @@ export function TenantDirectory() {
             {/* Status Chips */}
             <div className="flex flex-wrap items-center gap-1.5 me-4">
               <span className="text-xs font-semibold text-muted-foreground me-1">
-                وضعیت:
+                {t("status_label")}:
               </span>
               {(
                 ["all", "active", "trial", "suspended", "expired"] as const
@@ -139,7 +139,7 @@ export function TenantDirectory() {
             {plans.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground me-1">
-                  پلن:
+                  {t("plan_label")}:
                 </span>
                 <Button
                   variant={planFilter === "all" ? "default" : "outline"}
@@ -193,22 +193,22 @@ export function TenantDirectory() {
             <TableHeader className="bg-muted/50 border-b border-border">
               <TableRow>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  مستأجر
+                  {t("col_tenant")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  پلن
+                  {t("plan_label")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  وضعیت
+                  {t("status_label")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  ماژول‌های فعال
+                  {t("col_active_modules")}
                 </TableHead>
                 <TableHead className="py-3 px-4 font-semibold text-foreground">
-                  تاریخ ایجاد
+                  {t("created_at_label")}
                 </TableHead>
                 <TableHead className="py-3 px-4 text-end font-semibold text-foreground">
-                  عملیات
+                  {t("col_actions")}
                 </TableHead>
               </TableRow>
             </TableHeader>

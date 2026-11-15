@@ -120,7 +120,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
           href="/tenants"
           className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
         >
-          ← بازگشت به فهرست مستأجران
+          {t("back_to_tenants")}
         </Link>
       </div>
 
@@ -141,19 +141,19 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span>
-                شناسه یکتا (UUID):{" "}
+                {t("tenant_uuid_label")}:{" "}
                 <span className="font-mono text-foreground">
                   {tenant.org_id}
                 </span>
               </span>
               <span>
-                آدرس ورود:{" "}
+                {t("login_address_label")}:{" "}
                 <span className="font-mono font-medium text-primary">
                   {tenant.slug}.falak.manova.space
                 </span>
               </span>
               <span>
-                تاریخ ایجاد:{" "}
+                {t("created_at_label")}:{" "}
                 <span className="font-medium text-foreground">
                   {new Date(tenant.provisioned_at).toLocaleDateString(
                     locale === "fa" ? "fa-IR" : "en-US",
@@ -184,19 +184,25 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 pt-2">
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">پلن اشتراک</span>
+              <span className="text-xs text-muted-foreground">
+                {t("subscription_plan")}
+              </span>
               <span className="font-bold text-foreground text-sm">
                 {tenant.subscription?.plan_key}
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">وضعیت حساب</span>
+              <span className="text-xs text-muted-foreground">
+                {t("account_status")}
+              </span>
               <span className="font-bold text-foreground text-sm">
                 {statusLabel(tenant.subscription?.status)}
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">تاریخ آغاز</span>
+              <span className="text-xs text-muted-foreground">
+                {t("started_at_label")}
+              </span>
               <span className="font-medium text-foreground text-xs">
                 {tenant.subscription?.started_at
                   ? new Date(tenant.subscription.started_at).toLocaleDateString(
@@ -206,7 +212,9 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">تاریخ پایان</span>
+              <span className="text-xs text-muted-foreground">
+                {t("ends_at_label")}
+              </span>
               <span className="font-medium text-foreground text-xs">
                 {tenant.subscription?.ends_at
                   ? new Date(tenant.subscription.ends_at).toLocaleDateString(
@@ -265,7 +273,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   variant="secondary"
                   className="w-fit text-[10px] py-0 px-1"
                 >
-                  سقف اختصاصی
+                  {t("custom_limit_badge")}
                 </Badge>
               )}
             </div>
@@ -293,7 +301,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   variant="secondary"
                   className="w-fit text-[10px] py-0 px-1"
                 >
-                  سقف اختصاصی
+                  {t("custom_limit_badge")}
                 </Badge>
               )}
             </div>
@@ -323,7 +331,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   variant="secondary"
                   className="w-fit text-[10px] py-0 px-1"
                 >
-                  سقف اختصاصی
+                  {t("custom_limit_badge")}
                 </Badge>
               )}
             </div>
@@ -351,7 +359,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   variant="secondary"
                   className="w-fit text-[10px] py-0 px-1"
                 >
-                  سقف اختصاصی
+                  {t("custom_limit_badge")}
                 </Badge>
               )}
             </div>
@@ -367,7 +375,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               {t("modules_details")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              مدیریت فعال‌سازی ماژول‌های مجاز در پلن جاری این مستأجر.
+              {t("modules_hint")}
             </p>
           </div>
 
@@ -427,8 +435,8 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                     className="w-full text-xs"
                   >
                     {mod.state === "enabled"
-                      ? "غیرفعال‌سازی ماژول"
-                      : "فعال‌سازی ماژول"}
+                      ? t("disable_module")
+                      : t("enable_module")}
                   </Button>
                 </div>
               </div>
@@ -455,7 +463,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-foreground">
-                        ماژول {req.module}
+                        {t("module_label")} {req.module}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {new Date(req.created_at).toLocaleDateString(
@@ -472,7 +480,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
 
                   <Link href="/requests">
                     <Button variant="outline" size="sm" className="text-xs">
-                      بررسی در کارتابل درخواست‌ها
+                      {t("review_in_requests")}
                     </Button>
                   </Link>
                 </div>

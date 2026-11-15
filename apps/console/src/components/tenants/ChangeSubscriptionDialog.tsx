@@ -50,11 +50,7 @@ export function ChangeSubscriptionDialog({
     mutationFn: async () => {
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(
-          locale === "fa"
-            ? "دلیل تغییر الزامی است و باید حداقل ۳ نویسه باشد"
-            : "Reason is required and must be at least 3 characters",
-        );
+        throw new Error(t("reason_min_length"));
       }
 
       const res = await updateStaffTenantSubscription({
@@ -103,7 +99,9 @@ export function ChangeSubscriptionDialog({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
           {/* Plan Selector */}
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-semibold">پلن اشتراک</Label>
+            <Label className="text-xs font-semibold">
+              {t("subscription_plan")}
+            </Label>
             <select
               value={planKey}
               onChange={(e) => setPlanKey(e.target.value)}
@@ -119,7 +117,7 @@ export function ChangeSubscriptionDialog({
 
           {/* Status Selector */}
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-semibold">وضعیت</Label>
+            <Label className="text-xs font-semibold">{t("status_label")}</Label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
@@ -134,7 +132,7 @@ export function ChangeSubscriptionDialog({
           {/* Ends At (Expiration) */}
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs font-semibold">
-              تاریخ پایان (اختیاری)
+              {t("ends_at_optional")}
             </Label>
             <Input
               type="date"
@@ -178,7 +176,7 @@ export function ChangeSubscriptionDialog({
               size="sm"
               disabled={mutation.isPending || reason.trim().length < 3}
             >
-              {mutation.isPending ? "در حال ثبت..." : t("save_changes")}
+              {mutation.isPending ? t("saving_ellipsis") : t("save_changes")}
             </Button>
           </div>
         </form>

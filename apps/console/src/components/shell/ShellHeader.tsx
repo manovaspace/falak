@@ -49,7 +49,7 @@ export function ShellHeader() {
           aria-label="Toggle language"
         >
           <GlobeAltIcon className="size-4" />
-          <span>{locale === "fa" ? "English" : "فارسی"}</span>
+          <span>{t("lang_switch_label")}</span>
         </Button>
 
         {session && (

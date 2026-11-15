@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { countLabel } from "../lib/count-label";
@@ -118,6 +119,14 @@ export default function CatalogPage({
     else router.replace(href, { scroll: false });
   };
 
+  // Same URL that `navigate` pushes for a detail, used as the link target.
+  const entityHref = (id: string) => {
+    const sp = new URLSearchParams();
+    if (statusFilter !== "active") sp.set("status", statusFilter);
+    sp.set("id", id);
+    return `${pathname}?${sp.toString()}`;
+  };
+
   const openEntity = (id: string) => {
     pushedDetail.current = true;
     navigate({ id }, "push");
@@ -189,10 +198,7 @@ export default function CatalogPage({
     isError: false,
     isEmpty: !hasCatalogResults,
     hasActiveFilters,
-    loadErrorMessage:
-      locale === "fa"
-        ? "اطلاعات نیومد! یه دفه دیگه امتحان کنین."
-        : "Error loading data",
+    loadErrorMessage: t("catalogLoadFailed"),
     emptyMessage: t("noEntriesYet"),
     emptyFilteredMessage: t("noResults"),
     clearFiltersLabel: t("clearAllFilters"),
@@ -220,23 +226,15 @@ export default function CatalogPage({
           {t("status")}
         </TableHead>
         <TableHead className={`${headCell} w-12`}>
-          <span className="sr-only">
-            {locale === "fa" ? "عملیات" : "Actions"}
-          </span>
+          <span className="sr-only">{t("tableActions")}</span>
         </TableHead>
       </TableRow>
     </TableHeader>
   );
 
   const rowClass =
-    "cursor-pointer border-b border-border transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none";
+    "cursor-pointer border-b border-border transition-colors hover:bg-surface-sunken/60";
   const cellClass = "px-4 py-3 text-sm";
-  const onRowKey = (id: string) => (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openEntity(id);
-    }
-  };
 
   const mobileRow = (
     id: string,
@@ -247,30 +245,31 @@ export default function CatalogPage({
   ) => (
     <Row
       key={id}
-      role="button"
-      tabIndex={0}
+      asChild
       chevron
       className="cursor-pointer"
-      onClick={() => openEntity(id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openEntity(id);
-        }
-      }}
       leading={leading}
       trailing={<StatusBadge active={active} />}
     >
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-foreground">
-          {title}
-        </span>
-        {subtitle && (
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {subtitle}
+      <Link
+        href={entityHref(id)}
+        scroll={false}
+        // Marks the entry as pushed by this page so closing it pops the history entry.
+        onClick={() => {
+          pushedDetail.current = true;
+        }}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            {title}
           </span>
-        )}
-      </span>
+          {subtitle && (
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+              {subtitle}
+            </span>
+          )}
+        </span>
+      </Link>
     </Row>
   );
 
@@ -442,18 +441,22 @@ export default function CatalogPage({
                   return (
                     <TableRow
                       key={item.id}
-                      tabIndex={0}
                       className={rowClass}
                       onClick={() => openEntity(item.id)}
-                      onKeyDown={onRowKey(item.id)}
                     >
                       <TableCell className={cellClass}>
-                        <div className="flex items-center gap-3">
-                          <ItemAvatar item={item} />
-                          <span className="font-semibold text-foreground">
-                            {localizedName(item, locale)}
-                          </span>
-                        </div>
+                        {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                        <button
+                          type="button"
+                          className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                        >
+                          <div className="flex items-center gap-3">
+                            <ItemAvatar item={item} />
+                            <span className="font-semibold text-foreground">
+                              {localizedName(item, locale)}
+                            </span>
+                          </div>
+                        </button>
                       </TableCell>
                       <TableCell
                         className={`${cellClass} text-muted-foreground`}
@@ -480,18 +483,22 @@ export default function CatalogPage({
               : (paginatedItems as NamedEntity[]).map((entry) => (
                   <TableRow
                     key={entry.id}
-                    tabIndex={0}
                     className={rowClass}
                     onClick={() => openEntity(entry.id)}
-                    onKeyDown={onRowKey(entry.id)}
                   >
                     <TableCell className={cellClass}>
-                      <div className="flex items-center gap-3">
-                        <span className="list-dot" />
-                        <span className="font-semibold text-foreground">
-                          {localizedName(entry, locale)}
-                        </span>
-                      </div>
+                      {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                      <button
+                        type="button"
+                        className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="list-dot" />
+                          <span className="font-semibold text-foreground">
+                            {localizedName(entry, locale)}
+                          </span>
+                        </div>
+                      </button>
                     </TableCell>
                     <TableCell className={`${cellClass} text-muted-foreground`}>
                       {entry.type ? t(entry.type) : "—"}
@@ -515,10 +522,12 @@ export default function CatalogPage({
             <EntityPagination
               page={page}
               totalPages={totalPages}
-              prevLabel={locale === "fa" ? "قبلی" : "Previous"}
-              nextLabel={locale === "fa" ? "بعدی" : "Next"}
+              prevLabel={t("paginationPrevious")}
+              nextLabel={t("paginationNext")}
               pageOf={({ page: p, total: tot }) =>
-                locale === "fa" ? `صفحه ${p} از ${tot}` : `Page ${p} of ${tot}`
+                t("receiptsPageOf")
+                  .replace("{page}", String(p))
+                  .replace("{of}", String(tot))
               }
               onPageChange={setPage}
               locale={locale === "fa" ? "fa-IR" : "en-US"}

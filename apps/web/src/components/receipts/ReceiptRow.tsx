@@ -1,7 +1,6 @@
 "use client";
 
 import { Row } from "@manovaspace/ui";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useReceiptCategories } from "../../lib/data/receipt-categories";
 import { useI18n } from "../../lib/i18n";
 import { formatPrice } from "../../lib/price-format";
@@ -39,34 +38,35 @@ export function ReceiptRow({
     formatPrice(String(Math.round(receipt.remaining)), locale),
   );
   // Unique per row, so screen readers and voice control can target one `+`.
-  const quickLabel =
-    locale === "fa"
-      ? `${t("recordPayment")} برای ${target} — ${t("receiptRemaining")} ${remaining} ${t("toman")}`
-      : `${t("recordPayment")} for ${target} — ${remaining} ${t("toman")} ${t("receiptRemaining")}`;
-
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onOpen(receipt);
-    }
-  };
+  const quickLabel = t("quickPaymentLabel")
+    .replace("{action}", t("recordPayment"))
+    .replace("{target}", target)
+    .replace("{remainingLabel}", t("receiptRemaining"))
+    .replace("{amount}", remaining)
+    .replace("{currency}", t("toman"));
 
   return (
     <Row
       data-row-id={receipt.id}
-      role="button"
-      tabIndex={0}
-      aria-haspopup="dialog"
-      aria-expanded={selected}
       chevron
       selected={selected}
       className="cursor-pointer [--ui-row-gutter:0.5rem]"
-      onClick={() => onOpen(receipt)}
-      onKeyDown={onKeyDown}
+      onPress={() => onOpen(receipt)}
       leading={
         <div className="size-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary">
           <Icon name="receipt" className="size-5" />
         </div>
+      }
+      trailing={
+        canRecord && receipt.remaining > 0 ? (
+          <IconButton
+            type="button"
+            icon="plus"
+            label={quickLabel}
+            className="size-11 shrink-0 rounded-xl"
+            onClick={() => onQuickPayment(receipt)}
+          />
+        ) : undefined
       }
     >
       <div className="flex min-w-0 flex-1 items-center gap-3 text-start">
@@ -85,18 +85,6 @@ export function ReceiptRow({
             {t("toman")}
           </span>
         </p>
-        {canRecord && receipt.remaining > 0 && (
-          <IconButton
-            type="button"
-            icon="plus"
-            label={quickLabel}
-            className="size-11 shrink-0 rounded-xl"
-            onClick={(event) => {
-              event.stopPropagation();
-              onQuickPayment(receipt);
-            }}
-          />
-        )}
       </div>
     </Row>
   );
