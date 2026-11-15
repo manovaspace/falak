@@ -61,6 +61,14 @@ once the owner picks them.
 | WEB-3 (part) | 38 characterization tests pin `calculatePay` |
 | Members overlays | One overlay state on the members page |
 
+## Fixed in wave 4
+
+| Finding | What changed |
+|---|---|
+| WEB-1 (part) | The stock page says when the inventory preload was cut short at its cap. The caps and the serial preload are unchanged: that redesign still waits |
+| WEB-9 (part) | No raw palette classes remain (`no-raw-palette.test.ts` guards it). Raw `<button>` / `<input>` elements remain |
+| U4 | The history item picker's confirm button is pinned above the dock; its controls are 44 px |
+
 ## Needs a decision (no plan yet)
 
 Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
@@ -68,7 +76,7 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 | Id | Finding | Evidence | Effort | Why it waits |
 |---|---|---|---|---|
 | API-2 | Subscription status `suspended` and `ends_at` change nothing: a suspended tenant works as before | no non-test reader of `SubscriptionSuspended`; `entitlements/store_postgres.go` `Enabled` checks the module row only | M | What should suspension block (recommended: writes refused with `subscription_suspended`, reads and the plan page stay open)? |
-| API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Certain, but a query rewrite; plan on request |
+| API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Tenants live in `provisioning` and subscriptions in `entitlements`; filtering in SQL needs a join across the two modules, which the module boundary forbids. Needs a port that returns the matching organization ids first |
 | API-6 | Creating a receipt has no idempotency key, so a retry duplicates the receipt and its first payment | `receipts/handler.go:267-378`, `application.go:61-199` | M | Needs a migration and a client change |
 | API-7 | A reused payment idempotency key with a different amount returns the earlier payment as success | `receipts/store_postgres.go:490-500` compares the receipt id only | S | Needs a stored request hash (migration) |
 | API-9 | Each module request authenticates twice (prefix guard plus per-route middleware) | `httpapi/routes.go:152-155,171-174,218-221` | S | Certain; plan on request |
@@ -79,7 +87,6 @@ Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
 | WEB-3 | 60 of 132 test files assert on source text; payroll math, `OpsApiClient` and the inventory hooks have no behavioural test | e.g. `lib/no-toasts.test.ts`; `packages/people/src/domain/payroll.ts` | M-L | Four such tests had to be edited in this PR for harmless changes |
 | WEB-4 | Console staff token lives in `localStorage` and a script-set cookie; `NEXT_PUBLIC_STAFF_DEV_TOKEN` is inlined into the bundle | `apps/console/src/lib/auth.ts:12-36` | M | Tied to the missing Keycloak flow |
 | WEB-5 | Console re-implements web i18n, numerals, Icon map, error pages and token generation | `apps/console/src/lib/i18n.tsx`, `components/Icon.tsx` | M | Extract a shared package, or accept |
-| WEB-6 | Date formatting copied across screens with different calendar and timezone options (19 `Intl.DateTimeFormat` sites) | `ActivityPage.tsx:58`, `TransactionPage.tsx:16` | S-M | Certain; plan on request |
 | WEB-7 | Local `DatePicker` and `SearchableSelect` overlap kit `DateTimePicker` and `Combobox`; two extra date libraries ship | `components/DatePicker.tsx` | M | Kit parity (Jalali, min date) unverified |
 | WEB-8 | Receipt drafts (with the photo) survive sign-out and are keyed by user, not by organization | `lib/receipt-draft.ts:11,154` | S | Receipt wizard is being reworked on another branch |
 | WEB-9 | 16 raw palette classes and 65 raw `<button>/<input>` sites bypass tenant theming | `StockStatusBadge.tsx`, `ReceiptWizard.tsx` | S-M | Mostly in files under active redesign |
