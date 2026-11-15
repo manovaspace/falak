@@ -15,6 +15,7 @@ import {
   matchesItemQuery,
   toggleSelection,
 } from "../../../../../lib/item-picker";
+import { useShellTitle } from "../../../../../lib/shell-title";
 import { ALL_FILTER_VALUE, useStore } from "../../../../../lib/store";
 import { useAdaptiveList } from "../../../../../lib/useAdaptiveList";
 
@@ -23,6 +24,7 @@ function ItemPickerContent() {
   const searchParams = useSearchParams();
   const { store } = useStore();
   const { locale, t, localizeDigits } = useI18n();
+  useShellTitle(t("filterByItem"));
   const paramsString = searchParams.toString();
   const query = useMemo(
     () => parseActivityQuery(new URLSearchParams(paramsString)),
@@ -88,12 +90,6 @@ function ItemPickerContent() {
         >
           {t("back")}
         </Button>
-        <h1
-          id="item-picker-title"
-          className="text-base font-semibold text-foreground"
-        >
-          {t("filterByItem")}
-        </h1>
       </header>
 
       <SearchInput
@@ -133,7 +129,7 @@ function ItemPickerContent() {
         <p className="text-sm text-muted-foreground">{t("noItemsFound")}</p>
       ) : (
         <fieldset
-          aria-labelledby="item-picker-title"
+          aria-label={t("filterByItem")}
           className="m-0 border-0 p-0 pb-4"
         >
           <RowList variant="flush">

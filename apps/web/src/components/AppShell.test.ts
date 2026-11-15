@@ -61,12 +61,42 @@ describe("AppShell Component Contract", () => {
       "AppShellProps must expose an optional title override",
     );
     assert.ok(
-      fileContent.includes("title ?? t(pageLabelKey(path))"),
-      "Page titles must come from the manifest labels unless overridden",
+      /resolveShellTitle\(\s*title,\s*pageOverride,\s*t\(pageLabelKey\(path\)\),?\s*\)/.test(
+        fileContent,
+      ),
+      "Page titles must be the AppShell title, then the page claim, then the manifest label",
     );
     assert.ok(
       fileContent.includes("title={pageTitle}"),
       "ShellHeader must render the title it was given",
+    );
+  });
+
+  it("shows the page title, not the module name, in the phone top bar", () => {
+    assert.equal(
+      fileContent.includes("t(location.module.labelKey)"),
+      false,
+      "The phone top bar must not show the module name in place of the page title",
+    );
+    const bar = fileContent.slice(fileContent.indexOf("<MobileTopBar"));
+    assert.ok(
+      bar.includes("{pageTitle}"),
+      "The phone top bar must render the page title",
+    );
+    assert.ok(
+      bar.includes("onWorkspaceRoot ?") && bar.includes("tenantTitle"),
+      "Only the Workspace root keeps the tenant title block in the phone top bar",
+    );
+    assert.ok(
+      bar.includes("block truncate"),
+      "The phone top bar title must truncate on one line",
+    );
+  });
+
+  it("reads the page claim from the shell title context", () => {
+    assert.ok(
+      fileContent.includes('from "../lib/shell-title"'),
+      "AppShell must read the page title from lib/shell-title",
     );
   });
 

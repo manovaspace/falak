@@ -46,10 +46,7 @@ export default function ReceiptCategoriesPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">
-          {t("receiptCategories")}
-        </h2>
+      <div className="flex items-center justify-end">
         <Button
           size="sm"
           onClick={() => {

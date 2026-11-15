@@ -245,7 +245,7 @@ html[dir="rtl"] .dialog {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 2.25rem;
+  margin-bottom: 1rem;
 }
 
 .page-title > div {
@@ -267,7 +267,6 @@ html[dir="rtl"] .management-row--action > svg {
   transform: scaleX(-1);
 }
 
-.page-title h1,
 .login-copy h1 {
   margin: 0;
   font-size: clamp(1.7rem, 3.4vw, 2.4rem);

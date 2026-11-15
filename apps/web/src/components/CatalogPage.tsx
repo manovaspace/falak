@@ -20,6 +20,7 @@ import { apiErrorMessageKey } from "../lib/errors";
 import { useI18n } from "../lib/i18n";
 import { localizedName } from "../lib/localized-name";
 import { normalizeSearchText } from "../lib/search-text";
+import { useShellTitle } from "../lib/shell-title";
 import type {
   CatalogActions,
   CatalogEntry,
@@ -82,6 +83,7 @@ export default function CatalogPage({
 }) {
   const { confirm } = useDialog();
   const { locale, t, localizeDigits } = useI18n();
+  useShellTitle(t(catalog));
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -365,15 +367,10 @@ export default function CatalogPage({
     <div className="page !pt-4 !pb-28 lg:!pt-8 lg:!pb-10">
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold sm:text-xl text-foreground">
-              {t(catalog)}
-            </h1>
-            <p className="text-xs sm:text-sm font-medium tabular-nums text-muted-foreground">
-              {localizeDigits(String(totalMatching))}{" "}
-              {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
-            </p>
-          </div>
+          <p className="text-xs sm:text-sm font-medium tabular-nums text-muted-foreground">
+            {localizeDigits(String(totalMatching))}{" "}
+            {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
+          </p>
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
               type="button"
