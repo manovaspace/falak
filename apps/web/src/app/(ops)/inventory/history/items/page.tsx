@@ -83,6 +83,7 @@ function ItemPickerContent() {
           type="button"
           variant="ghost"
           size="sm"
+          className="min-h-11"
           onClick={() => router.back()}
         >
           {t("back")}
@@ -108,6 +109,7 @@ function ItemPickerContent() {
           type="button"
           variant="outline"
           size="sm"
+          className="min-h-11"
           onClick={() => setDraft(addAllMatching(selected, matchingIds))}
         >
           {t("selectAll")}
@@ -116,6 +118,7 @@ function ItemPickerContent() {
           type="button"
           variant="ghost"
           size="sm"
+          className="min-h-11"
           onClick={() => setDraft([])}
         >
           {t("clearSelection")}
@@ -131,7 +134,7 @@ function ItemPickerContent() {
       ) : (
         <fieldset
           aria-labelledby="item-picker-title"
-          className="m-0 border-0 p-0"
+          className="m-0 border-0 p-0 pb-4"
         >
           <RowList variant="flush">
             {visibleItems.map((item) => {
@@ -178,13 +181,20 @@ function ItemPickerContent() {
       )}
 
       {hasMore ? (
-        <Button type="button" variant="outline" size="sm" onClick={loadMore}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          onClick={loadMore}
+        >
           {t("showMore")} (+{localizeDigits(String(remainingCount))})
         </Button>
       ) : null}
 
-      <div className="sticky bottom-0 mt-auto border-t border-border bg-card py-3">
-        <Button type="button" className="w-full" onClick={commit}>
+      {/* Pinned above the phone bottom dock (56px + safe area); from lg there is no dock. */}
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-10 -mx-4 mt-auto border-t border-border bg-card px-4 py-3 lg:bottom-0">
+        <Button type="button" className="min-h-11 w-full" onClick={commit}>
           {t("done")} ({localizeDigits(String(selected.length))})
         </Button>
       </div>
