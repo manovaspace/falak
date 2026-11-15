@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -74,7 +75,7 @@ type assignmentInput struct {
 func (r Repository) ListPermissions(c fiber.Ctx) error {
 	catalog, err := NewCatalog()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load permission catalog")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
 	specs := catalog.All()
 	permissions := make([]IAMPermission, 0, len(specs))
@@ -88,7 +89,7 @@ func (r Repository) ListPermissions(c fiber.Ctx) error {
 func (r Repository) ListRoles(c fiber.Ctx) error {
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to list roles")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list roles")
 	}
 	result := make([]IAMRole, 0, len(roles))
 	for _, role := range roles {
@@ -102,7 +103,7 @@ func (r Repository) ListRoles(c fiber.Ctx) error {
 func (r Repository) CreateRole(c fiber.Ctx) error {
 	var request roleInput
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_role", "role body is invalid")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "role body is invalid")
 	}
 	key, name, permissions, err := normalizeRole(request.Key, request.Name, request.Permissions)
 	if err != nil {
@@ -110,11 +111,11 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	}
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
 	for _, role := range roles {
 		if role.Key == key {
-			return middleware.RespondError(c, fiber.StatusConflict, "role_exists", "a role with this key already exists")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
 		}
 	}
 	definition := RoleDefinition{Key: key, Name: name, Permissions: permissions}
@@ -124,9 +125,9 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	}
 	if err := r.Store.CreateRoleDefinition(c.Context(), definition, Subject(c)); err != nil {
 		if errors.Is(err, ErrRoleExists) {
-			return middleware.RespondError(c, fiber.StatusConflict, "role_exists", "a role with this key already exists")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
 		}
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to create role")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create role")
 	}
 	return c.Status(fiber.StatusCreated).JSON(iamRole(definition))
 }
@@ -135,18 +136,18 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 func (r Repository) UpdateRole(c fiber.Ctx) error {
 	var request rolePatch
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_role", "role body is invalid")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "role body is invalid")
 	}
 	if request.Name == nil && request.Permissions == nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_role", "name or permissions is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "name or permissions is required")
 	}
 	key := strings.TrimSpace(c.Params("key"))
 	if key == "" || len(key) > 64 {
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
 	index := -1
 	for i, role := range roles {
@@ -156,11 +157,11 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 		}
 	}
 	if index < 0 {
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	existing := roles[index]
 	if existing.System {
-		return middleware.RespondError(c, fiber.StatusConflict, "system_role", "system roles cannot be changed")
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
 	}
 	name := existing.Name
 	if request.Name != nil {
@@ -189,7 +190,7 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 func (r Repository) DeleteRole(c fiber.Ctx) error {
 	key := strings.TrimSpace(c.Params("key"))
 	if key == "" || len(key) > 64 {
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	if err := r.Store.DeleteRoleDefinition(c.Context(), key, Subject(c)); err != nil {
 		return roleWriteError(c, err)
@@ -201,11 +202,11 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 func (r Repository) ListRoleAssignments(c fiber.Ctx) error {
 	subject := strings.TrimSpace(c.Query("subject"))
 	if subject == "" || len(subject) > 128 {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_subject", "subject is required and must be at most 128 characters")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidSubject, "subject is required and must be at most 128 characters")
 	}
 	entries, err := r.Store.ListRoleAssignmentEntries(c.Context(), subject)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to list assignments")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list assignments")
 	}
 	result := make([]IAMAssignment, 0, len(entries))
 	for _, entry := range entries {
@@ -219,19 +220,19 @@ func (r Repository) ListRoleAssignments(c fiber.Ctx) error {
 func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	var request assignmentInput
 	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_assignment", "assignment body is invalid")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "assignment body is invalid")
 	}
 	subject := strings.TrimSpace(request.Subject)
 	if subject == "" || len(subject) > 128 {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_subject", "subject is required and must be at most 128 characters")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidSubject, "subject is required and must be at most 128 characters")
 	}
 	roleKey := strings.TrimSpace(request.Role)
 	if roleKey == "" || len(roleKey) > 64 {
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to load roles")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
 	found := false
 	for _, candidate := range roles {
@@ -241,7 +242,7 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 		}
 	}
 	if !found {
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	scopeType, scopeID, err := r.validateAssignmentScope(c.Context(), request.Scope)
 	if err != nil {
@@ -260,9 +261,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
 		}
 		if errors.Is(err, ErrRoleNotFound) {
-			return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 		}
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to create assignment")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create assignment")
 	}
 	return c.Status(fiber.StatusCreated).JSON(iamAssignment(entry))
 }
@@ -271,18 +272,18 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
 	if err != nil || id == uuid.Nil {
-		return middleware.RespondError(c, fiber.StatusNotFound, "assignment_not_found", "assignment not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
 	}
 	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id, Subject(c)); err != nil {
 		switch {
 		case errors.Is(err, ErrAssignmentNotFound):
-			return middleware.RespondError(c, fiber.StatusNotFound, "assignment_not_found", "assignment not found")
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
 		case errors.Is(err, ErrLastAdmin):
-			return middleware.RespondError(c, fiber.StatusConflict, "last_admin", "at least one Falak admin must remain assigned")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastAdmin, "at least one Falak admin must remain assigned")
 		case errors.Is(err, ErrLastOwner):
-			return middleware.RespondError(c, fiber.StatusConflict, "last_owner", "at least one owner must remain assigned")
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastOwner, "at least one owner must remain assigned")
 		default:
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to delete assignment")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to delete assignment")
 		}
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -304,19 +305,19 @@ type IAMAuditPage struct {
 func (r Repository) ListAudit(c fiber.Ctx) error {
 	cursor, err := ParseAuditCursor(c.Query("cursor"))
 	if err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_cursor", "cursor is invalid")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidCursor, "cursor is invalid")
 	}
 	action := strings.TrimSpace(c.Query("action"))
 	if len(action) > 64 {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_action", "action must be at most 64 characters")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAction, "action must be at most 64 characters")
 	}
 	subject := strings.TrimSpace(c.Query("subject"))
 	if len(subject) > 256 {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_subject", "subject must be at most 256 characters")
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidSubject, "subject must be at most 256 characters")
 	}
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_pagination", err.Error())
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	query := AuditQuery{Action: action, Subject: subject, Cursor: cursor, PageSize: page.PageSize}
 	if cursor == nil {
@@ -324,7 +325,7 @@ func (r Repository) ListAudit(c fiber.Ctx) error {
 	}
 	entries, total, err := r.Store.ListAuditEntries(c.Context(), query)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to list access audit")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list access audit")
 	}
 	hasMore := len(entries) > page.PageSize
 	if hasMore {
@@ -350,17 +351,17 @@ func (r Repository) validateAssignmentScope(ctx context.Context, scope *Assignme
 	}
 	locationID, err := uuid.Parse(scopeID)
 	if err != nil || locationID == uuid.Nil {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: "location_not_found", Message: "location not found"}
+		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
 	}
 	if r.Locations == nil {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: "location_not_found", Message: "location not found"}
+		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
 	}
 	exists, err := r.Locations.LocationExists(ctx, locationID)
 	if err != nil {
-		return "", "", fiber.NewError(fiber.StatusInternalServerError, "unable to validate location scope")
+		return "", "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to validate location scope")
 	}
 	if !exists {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: "location_not_found", Message: "location not found"}
+		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
 	}
 	return scopeType, scopeID, nil
 }
@@ -371,7 +372,7 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 	principal := PrincipalFromCtx(c)
 	assignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), principal.Subject)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to check role escalation")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
 	}
 	granted := make([]authorization.Assignment, 0, len(assignments))
 	for _, entry := range assignments {
@@ -391,7 +392,7 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 		Scope: authorization.Scope{Type: scopeType, ID: scopeID},
 	}
 	if !authorization.CanGrant(granted, definitions, target) {
-		return &middleware.Failure{Status: fiber.StatusForbidden, Code: "role_escalation", Message: "escalation"}
+		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 	}
 	return nil
 }
@@ -446,18 +447,18 @@ func normalizeRole(key, name string, rawPermissions []string) (string, string, [
 	key = strings.TrimSpace(key)
 	name = strings.Join(strings.Fields(name), " ")
 	if key == "" || len(key) > 64 || name == "" || len([]rune(name)) > 120 {
-		return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_role", Message: "role is invalid"}
+		return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role is invalid"}
 	}
 	catalog, err := NewCatalog()
 	if err != nil {
-		return "", "", nil, fiber.NewError(fiber.StatusInternalServerError, "unable to load permission catalog")
+		return "", "", nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
 	seen := make(map[authorization.Permission]struct{}, len(rawPermissions))
 	permissions := make([]authorization.Permission, 0, len(rawPermissions))
 	for _, raw := range rawPermissions {
 		permission := authorization.Permission(strings.TrimSpace(raw))
 		if !catalog.Has(permission) {
-			return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "unknown_permission", Message: "permission is not in the catalog"}
+			return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.UnknownPermission, Message: "permission is not in the catalog"}
 		}
 		if _, exists := seen[permission]; exists {
 			continue
@@ -467,7 +468,7 @@ func normalizeRole(key, name string, rawPermissions []string) (string, string, [
 	}
 	sort.Slice(permissions, func(i, j int) bool { return permissions[i] < permissions[j] })
 	if err := authorization.ValidateRoles(catalog, []authorization.RoleDef{{Key: key, Permissions: permissions}}); err != nil {
-		return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_role", Message: "role is invalid"}
+		return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role is invalid"}
 	}
 	return key, name, permissions, nil
 }
@@ -492,14 +493,14 @@ func replaceRoleDefinition(roles []RoleDefinition, definition RoleDefinition) []
 func roleWriteError(c fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, ErrRoleNotFound):
-		return middleware.RespondError(c, fiber.StatusNotFound, "role_not_found", "role not found")
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	case errors.Is(err, ErrRoleSystem):
-		return middleware.RespondError(c, fiber.StatusConflict, "system_role", "system roles cannot be changed")
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
 	case errors.Is(err, ErrRoleInUse):
-		return middleware.RespondError(c, fiber.StatusConflict, "role_in_use", "role is still assigned")
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleInUse, "role is still assigned")
 	case errors.Is(err, ErrRoleExists):
-		return middleware.RespondError(c, fiber.StatusConflict, "role_exists", "a role with this key already exists")
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
 	default:
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to update role")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update role")
 	}
 }

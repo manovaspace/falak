@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -150,11 +151,11 @@ func (a Authenticator) MiddlewareVerified() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		value := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
 		if !strings.HasPrefix(value, "Bearer ") {
-			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 		}
 		claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
 		if err != nil {
-			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
+			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 		}
 		c.SetContext(middleware.WithSubject(c.Context(), claims.Subject))
 		orbit.AnnotateSpan(c.Context())
@@ -200,11 +201,11 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 	return func(c fiber.Ctx) error {
 		value := strings.TrimSpace(c.Get("Authorization"))
 		if !strings.HasPrefix(value, "Bearer ") {
-			return fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
 		}
 		claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
 		if err != nil {
-			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired access token")
+			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 		}
 		if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
 			return err
@@ -219,10 +220,10 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 		if a.Provisioning != nil {
 			provisioned, err := a.Provisioning.Provisioned(c.Context(), orgID)
 			if err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError, "unable to check organization provisioning")
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check organization provisioning")
 			}
 			if !provisioned {
-				return middleware.RespondError(c, fiber.StatusForbidden, "org_not_provisioned", "organization is not provisioned")
+				return middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgNotProvisioned, "organization is not provisioned")
 			}
 		}
 		// Role and assignment reads are cached for this request only.
@@ -230,10 +231,10 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 
 		roles, err := a.Repository.roles(c.Context(), subject)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve Falak access")
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve Falak access")
 		}
 		if len(roles) == 0 && requiresPermission(permissions) {
-			return fiber.NewError(fiber.StatusForbidden, "Falak access has not been assigned")
+			return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
 		}
 
 		principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
@@ -256,7 +257,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 							Scopes: []authorization.Scope{scope},
 						})
 						if err != nil {
-							return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
+							return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
 						}
 						if !decision.Allowed {
 							allowed = false
@@ -270,7 +271,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 				}
 				decision, err := a.check(c.Context(), principal, permission, resource)
 				if err != nil {
-					return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
+					return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
 				}
 				if decision.Allowed {
 					allowed = true
@@ -281,7 +282,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 				for _, permission := range permissions {
 					all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
 					if err != nil {
-						return fiber.NewError(fiber.StatusInternalServerError, "unable to check Falak access")
+						return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
 					}
 					if all || len(ids) > 0 {
 						allowed = true
@@ -291,7 +292,7 @@ func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool,
 			}
 		}
 		if !allowed {
-			return fiber.NewError(fiber.StatusForbidden, "insufficient permission")
+			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
 		}
 
 		c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})

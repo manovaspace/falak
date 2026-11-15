@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -174,7 +176,7 @@ func memberApp(t *testing.T, gatewayURL string, store AccessStore) memberFixture
 		FallbackOrg: testutil.OrgID,
 		Repository:  Repository{Store: store},
 	}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	MembersHandler{
 		GatewayURL: gatewayURL, Client: &http.Client{Timeout: 5 * time.Second}, Store: store,
 	}.Register(app.Group("/api/v1"), authenticator)
@@ -579,14 +581,46 @@ func TestMemberRefusalsCarryCodes(t *testing.T) {
 		{"tier outside the set", http.MethodPut, "/api/v1/members/staff-sub/tier", `{"tier":"staff"}`, http.StatusBadRequest, "invalid_tier"},
 		{"invite without a contact", http.MethodPost, "/api/v1/members/invites", `{"tier":"member"}`, http.StatusBadRequest, "invalid_contact"},
 		{"invite with an unknown tier", http.MethodPost, "/api/v1/members/invites", `{"email":"a@example.test","tier":"staff"}`, http.StatusBadRequest, "invalid_tier"},
-		{"gateway forwards its code", http.MethodPut, "/api/v1/members/owner-sub/tier", `{"tier":"owner"}`, http.StatusForbidden, "owner_required"},
-		{"gateway without a code", http.MethodDelete, "/api/v1/members/owner-sub", "", http.StatusConflict, "member_update_failed"},
+		{"gateway code outside the catalog", http.MethodPut, "/api/v1/members/owner-sub/tier", `{"tier":"owner"}`, http.StatusForbidden, "not_owner"},
+		{"gateway conflict without a code", http.MethodDelete, "/api/v1/members/owner-sub", "", http.StatusConflict, "conflict"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			status, raw := fixture.do(t, tt.method, tt.path, tt.body, nil)
 			if status != tt.status || !strings.Contains(string(raw), `"error":"`+tt.code+`"`) {
 				t.Fatalf("%s %s = %d %s, want %d with code %q", tt.method, tt.path, status, raw, tt.status, tt.code)
+			}
+		})
+	}
+}
+
+func TestGatewayFailureMapsToCatalog(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		code    apierr.Code
+		message string
+	}{
+		{"known upstream last_owner", http.StatusConflict, `{"error":"last_owner","code":"last_owner"}`, apierr.LastOwner, "last_owner"},
+		{"known upstream invalid_tier", http.StatusBadRequest, `{"error":"tier is wrong","code":"invalid_tier"}`, apierr.InvalidTier, "tier is wrong"},
+		{"known upstream invalid_contact", http.StatusBadRequest, `{"error":"contact is wrong","code":"invalid_contact"}`, apierr.InvalidContact, "contact is wrong"},
+		{"expired invitation at 410", http.StatusGone, `{"error":"invitation is gone"}`, apierr.InviteExpired, "invitation is gone"},
+		{"expired wording at 400", http.StatusBadRequest, `{"error":"invite has expired"}`, apierr.InviteExpired, "invite has expired"},
+		{"owner refusal at 403", http.StatusForbidden, `{"error":"only an owner can do this"}`, apierr.NotOwner, "only an owner can do this"},
+		{"unknown upstream code keeps status code", http.StatusForbidden, `{"error":"insufficient access","code":"policy_refused"}`, apierr.Forbidden, "insufficient access"},
+		{"unknown upstream code at 409", http.StatusConflict, `{"error":"already there","code":"member_exists"}`, apierr.Conflict, "already there"},
+		{"no body at 404", http.StatusNotFound, ``, apierr.NotFound, "member not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := gatewayFailure(tt.status, []byte(tt.body))
+			var failure *apierr.Failure
+			if !errors.As(err, &failure) {
+				t.Fatalf("gatewayFailure returned %T, want *apierr.Failure", err)
+			}
+			if failure.Status != tt.status || failure.Code != tt.code || failure.Message != tt.message {
+				t.Fatalf("failure = %+v, want status %d code %q message %q", failure, tt.status, tt.code, tt.message)
 			}
 		})
 	}

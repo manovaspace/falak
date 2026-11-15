@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -43,7 +44,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	}
 	authenticator := Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}, Evaluator: evaluator}
 
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	testRoutes := map[string]authorization.Permission{
 		"/inventory/read":         PermInventoryCatalogRead,
 		"/inventory/balance/read": PermInventoryBalanceRead,

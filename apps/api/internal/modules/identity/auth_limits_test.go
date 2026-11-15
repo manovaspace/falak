@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 )
 
 // limitGateway is a fake Orbit Auth gateway. It answers sign-in and OTP calls
@@ -37,7 +38,7 @@ func newLimitGateway(t *testing.T, status int, body string) *limitGateway {
 // Fiber config internal/app/router.go sets when TRUST_PRIVATE_PROXIES is on.
 func limitApp(t *testing.T, gatewayURL string, limits AuthLimits, trustProxy bool) *fiber.App {
 	t.Helper()
-	config := fiber.Config{}
+	config := fiber.Config{ErrorHandler: middleware.ErrorHandler}
 	if trustProxy {
 		config.TrustProxy = true
 		config.TrustProxyConfig = fiber.TrustProxyConfig{Private: true, Loopback: true}
