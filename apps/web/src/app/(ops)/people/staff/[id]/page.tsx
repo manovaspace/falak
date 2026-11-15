@@ -3,6 +3,9 @@
 import type { Employee } from "@falak/people";
 import { calculatePay, normalizeScore } from "@falak/people";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Button,
   Card,
   CardContent,
@@ -90,7 +93,7 @@ export default function EmployeePage() {
   }
 
   const evaluation = evaluationFor(employee.id);
-  const pay = calculatePay(employee, state.categories, evaluation);
+  const pay = calculatePay(employee, state.categories, evaluation, period);
   const moneyInput = (
     label: string,
     value: number,
@@ -409,27 +412,43 @@ export default function EmployeePage() {
         <CardHeader>
           <CardTitle>{t("peoplePeriodPay")}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {[
-            [t("peopleBaseWage"), employee.baseWageToman],
-            [t("peopleAllowanceTotal"), pay.allowanceTotal],
-            [t("peopleKpiTotal"), pay.kpiBonusTotal],
-            [t("peopleInsurance"), employee.deductions.insurance],
-            [t("peopleOtherDeductions"), employee.deductions.other],
-            [t("peopleNetPay"), pay.netPay],
-          ].map(([label, amount]) => (
-            <div
-              key={String(label)}
-              className="rounded-lg border border-border p-3"
+        <CardContent className="space-y-3">
+          {pay.warnings.includes("negative_net_pay") ? (
+            <Alert
+              role="status"
+              className="border-status-warning bg-status-warning/10 text-foreground"
             >
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <DataValue
-                value={Number(amount)}
-                locale={localeTag(locale)}
-                className="mt-1 block font-semibold"
-              />
-            </div>
-          ))}
+              <AlertTitle>{t("payrollNegativeNet")}</AlertTitle>
+              <AlertDescription>{t("payrollNegativeNetHint")}</AlertDescription>
+            </Alert>
+          ) : null}
+          {pay.status === "inactive" ? (
+            <Alert role="status">
+              <AlertDescription>{t("payrollInactiveHint")}</AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            {[
+              [t("peopleBaseWage"), employee.baseWageToman],
+              [t("peopleAllowanceTotal"), pay.allowanceTotal],
+              [t("peopleKpiTotal"), pay.kpiBonusTotal],
+              [t("peopleInsurance"), employee.deductions.insurance],
+              [t("peopleOtherDeductions"), employee.deductions.other],
+              [t("peopleNetPay"), pay.netPay],
+            ].map(([label, amount]) => (
+              <div
+                key={String(label)}
+                className="rounded-lg border border-border p-3"
+              >
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <DataValue
+                  value={Number(amount)}
+                  locale={localeTag(locale)}
+                  className="mt-1 block font-semibold"
+                />
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>

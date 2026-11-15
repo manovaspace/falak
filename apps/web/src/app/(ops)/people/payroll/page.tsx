@@ -8,6 +8,7 @@ import {
   useCanManagePeople,
   usePeople,
 } from "../../../../components/people/people-provider";
+import { ToneBadge } from "../../../../components/ui";
 import { useI18n } from "../../../../lib/i18n";
 
 /** Net pay for every active employee in the chosen pay period. */
@@ -29,7 +30,12 @@ export default function PeoplePayrollPage() {
     .filter((employee) => employee.active)
     .map((employee) => ({
       employee,
-      pay: calculatePay(employee, state.categories, evaluationFor(employee.id)),
+      pay: calculatePay(
+        employee,
+        state.categories,
+        evaluationFor(employee.id),
+        period,
+      ),
     }));
 
   return (
@@ -61,10 +67,17 @@ export default function PeoplePayrollPage() {
                 </span>
               }
             >
-              <span className="min-w-0 truncate text-sm font-medium">
-                {locale === "fa"
-                  ? employee.nameFa || employee.name
-                  : employee.name}
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 truncate text-sm font-medium">
+                  {locale === "fa"
+                    ? employee.nameFa || employee.name
+                    : employee.name}
+                </span>
+                {pay.warnings.includes("negative_net_pay") ? (
+                  <ToneBadge tone="warning">
+                    {t("payrollNegativeNet")}
+                  </ToneBadge>
+                ) : null}
               </span>
             </Row>
           ))}

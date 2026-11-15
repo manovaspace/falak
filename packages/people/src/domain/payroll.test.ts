@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_CATEGORIES } from "./defaults";
-import { calculatePay, normalizeScore } from "./payroll";
+import { calculatePay, normalizeScore, PayrollInputError } from "./payroll";
 import type {
   Employee,
   EmployeeAllowances,
@@ -11,8 +11,7 @@ import type {
   KpiScore,
 } from "./types";
 
-// Characterization tests: they pin what calculatePay does TODAY. Expected
-// values were derived by hand from payroll.ts and confirmed by running them.
+// Expected values were derived by hand from payroll.ts.
 
 const zeroAllowances = (): EmployeeAllowances => ({
   food: 0,
@@ -115,11 +114,13 @@ describe("calculatePay: plain case", () => {
       plainEvaluation,
     );
     assert.deepStrictEqual(result, {
+      status: "payable",
       allowanceTotal: 3_800_000,
       grossTotal: 13_800_000,
       kpiBonusTotal: 4_600_000,
       deductionTotal: 900_000,
       netPay: 17_500_000,
+      warnings: [],
       categories: [
         { categoryId: "attendance", earnedRatio: 0.5, bonusToman: 1_000_000 },
         { categoryId: "quality", earnedRatio: 0.5, bonusToman: 1_500_000 },
@@ -280,11 +281,13 @@ describe("calculatePay: money edge cases", () => {
       [],
     );
     assert.deepStrictEqual(result, {
+      status: "payable",
       allowanceTotal: 1_000_000,
       grossTotal: 1_000_000,
       kpiBonusTotal: 0,
       deductionTotal: 0,
       netPay: 1_000_000,
+      warnings: [],
       categories: [],
     });
   });
@@ -302,7 +305,7 @@ describe("calculatePay: money edge cases", () => {
     assert.equal(result.netPay, 0);
   });
 
-  it("characterization: net pay is not floored at zero when deductions exceed gross pay", () => {
+  it("negative net pay is kept as computed and carries the negative_net_pay warning", () => {
     const result = calculatePay(
       makeEmployee({
         baseWageToman: 1_000_000,
@@ -314,6 +317,30 @@ describe("calculatePay: money edge cases", () => {
     assert.equal(result.grossTotal, 1_000_000);
     assert.equal(result.deductionTotal, 1_100_000);
     assert.equal(result.netPay, -100_000);
+    assert.deepStrictEqual(result.warnings, ["negative_net_pay"]);
+    assert.equal(result.status, "payable");
+  });
+
+  it("zero net pay has no warning", () => {
+    const result = calculatePay(
+      makeEmployee({
+        baseWageToman: 1_000_000,
+        allowances: zeroAllowances(),
+        deductions: { insurance: 1_000_000, other: 0 },
+      }),
+      [],
+    );
+    assert.equal(result.netPay, 0);
+    assert.deepStrictEqual(result.warnings, []);
+  });
+
+  it("positive net pay has no warning", () => {
+    const result = calculatePay(
+      makeEmployee(),
+      DEFAULT_CATEGORIES,
+      plainEvaluation,
+    );
+    assert.deepStrictEqual(result.warnings, []);
   });
 
   it("job level 1 (smallest used in defaults) does not change pay", () => {
@@ -334,19 +361,100 @@ describe("calculatePay: money edge cases", () => {
     assert.equal(result.netPay, 17_500_000);
   });
 
-  it("characterization: inactive employees are still paid in full", () => {
+  it("an inactive employee is paid nothing and keeps one zeroed entry per category", () => {
     const result = calculatePay(
       makeEmployee({ active: false }),
       DEFAULT_CATEGORIES,
       plainEvaluation,
     );
+    assert.deepStrictEqual(result, {
+      status: "inactive",
+      allowanceTotal: 0,
+      grossTotal: 0,
+      kpiBonusTotal: 0,
+      deductionTotal: 0,
+      netPay: 0,
+      warnings: [],
+      categories: DEFAULT_CATEGORIES.map((category) => ({
+        categoryId: category.id,
+        earnedRatio: 0,
+        bonusToman: 0,
+      })),
+    });
+  });
+
+  it("an inactive employee with deductions above pay gets no warning", () => {
+    const result = calculatePay(
+      makeEmployee({
+        active: false,
+        baseWageToman: 1_000_000,
+        deductions: { insurance: 900_000, other: 200_000 },
+      }),
+      [],
+    );
+    assert.equal(result.netPay, 0);
+    assert.deepStrictEqual(result.warnings, []);
+  });
+
+  it("an active employee returns status payable", () => {
+    const result = calculatePay(makeEmployee(), DEFAULT_CATEGORIES, undefined);
+    assert.equal(result.status, "payable");
+  });
+
+  it("an evaluation for another employee throws evaluation_employee_mismatch", () => {
+    assert.throws(
+      () =>
+        calculatePay(makeEmployee(), DEFAULT_CATEGORIES, {
+          ...plainEvaluation,
+          employeeId: "someone-else",
+        }),
+      (error: unknown) =>
+        error instanceof PayrollInputError &&
+        error.code === "evaluation_employee_mismatch",
+    );
+  });
+
+  it("the employee mismatch check runs before the inactive short-circuit", () => {
+    assert.throws(
+      () =>
+        calculatePay(makeEmployee({ active: false }), DEFAULT_CATEGORIES, {
+          ...plainEvaluation,
+          employeeId: "someone-else",
+        }),
+      (error: unknown) =>
+        error instanceof PayrollInputError &&
+        error.code === "evaluation_employee_mismatch",
+    );
+  });
+
+  it("an evaluation for another period throws evaluation_period_mismatch when period is given", () => {
+    assert.throws(
+      () =>
+        calculatePay(
+          makeEmployee(),
+          DEFAULT_CATEGORIES,
+          plainEvaluation,
+          "2026-12",
+        ),
+      (error: unknown) =>
+        error instanceof PayrollInputError &&
+        error.code === "evaluation_period_mismatch",
+    );
+  });
+
+  it("a matching period does not throw", () => {
+    const result = calculatePay(
+      makeEmployee(),
+      DEFAULT_CATEGORIES,
+      plainEvaluation,
+      "2026-11",
+    );
     assert.equal(result.netPay, 17_500_000);
   });
 
-  it("characterization: the evaluation's employeeId and period are not checked", () => {
+  it("no period argument skips the period check", () => {
     const result = calculatePay(makeEmployee(), DEFAULT_CATEGORIES, {
       ...plainEvaluation,
-      employeeId: "someone-else",
       period: "2020-01",
     });
     assert.equal(result.netPay, 17_500_000);

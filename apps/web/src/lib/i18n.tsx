@@ -138,6 +138,10 @@ export const messages = {
     peopleOtherDeductions: "سایر کسورات",
     peoplePayPeriod: "دورهٔ پرداخت",
     peoplePeriodPay: "حقوق دوره",
+    payrollInactiveHint: "این کارمند غیرفعال است و در لیست حقوق محاسبه نمی‌شود.",
+    payrollNegativeNet: "کسورات بیشتر از دریافتی است",
+    payrollNegativeNetHint:
+      "خالص پرداختی منفی شده است. کسورات یا حقوق پایه را بازبینی کنید.",
     peopleProfile: "پروفایل",
     peopleReactivate: "فعال‌سازی مجدد",
     peopleSaved: "ذخیره شد.",
@@ -1087,6 +1091,11 @@ export const messages = {
     peopleOtherDeductions: "Other deduction",
     peoplePayPeriod: "Pay period",
     peoplePeriodPay: "Period pay",
+    payrollInactiveHint:
+      "This employee is inactive and is not included in payroll.",
+    payrollNegativeNet: "Deductions exceed pay",
+    payrollNegativeNetHint:
+      "Net pay is negative. Review the deductions or the base wage.",
     peopleProfile: "Profile",
     peopleReactivate: "Reactivate",
     peopleSaved: "Saved.",

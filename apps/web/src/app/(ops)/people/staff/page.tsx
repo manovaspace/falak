@@ -29,6 +29,7 @@ import {
 } from "../../../../components/people/people-provider";
 import { useSavedNotice } from "../../../../components/people/saved-notice";
 import ResponsiveSheet from "../../../../components/Sheet";
+import { ToneBadge } from "../../../../components/ui";
 import { useI18n } from "../../../../lib/i18n";
 
 export default function PeoplePage() {
@@ -200,7 +201,7 @@ export default function PeoplePage() {
             {employees.map((employee) => {
               const evaluation = evaluationFor(employee.id);
               const pay = state
-                ? calculatePay(employee, state.categories, evaluation)
+                ? calculatePay(employee, state.categories, evaluation, period)
                 : null;
               return (
                 <Row
@@ -215,10 +216,20 @@ export default function PeoplePage() {
                   >
                     <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-semibold truncate">
-                          {locale === "fa"
-                            ? employee.nameFa || employee.name
-                            : employee.name}
+                        <p className="flex min-w-0 items-center gap-2 font-semibold">
+                          <span className="min-w-0 truncate">
+                            {locale === "fa"
+                              ? employee.nameFa || employee.name
+                              : employee.name}
+                          </span>
+                          {pay?.status === "inactive" ? (
+                            <ToneBadge>{t("inactive")}</ToneBadge>
+                          ) : null}
+                          {pay?.warnings.includes("negative_net_pay") ? (
+                            <ToneBadge tone="warning">
+                              {t("payrollNegativeNet")}
+                            </ToneBadge>
+                          ) : null}
                         </p>
                         <p className="text-sm text-muted-foreground truncate">
                           {locale === "fa"
@@ -259,19 +270,29 @@ export default function PeoplePage() {
         {employees.map((employee) => {
           const evaluation = evaluationFor(employee.id);
           const pay = state
-            ? calculatePay(employee, state.categories, evaluation)
+            ? calculatePay(employee, state.categories, evaluation, period)
             : null;
           return (
             <TableRow key={employee.id}>
               <TableCell>
-                <Link
-                  className="touch-target-text font-medium text-primary hover:underline"
-                  href={`/people/staff/${employee.id}`}
-                >
-                  {locale === "fa"
-                    ? employee.nameFa || employee.name
-                    : employee.name}
-                </Link>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Link
+                    className="touch-target-text font-medium text-primary hover:underline"
+                    href={`/people/staff/${employee.id}`}
+                  >
+                    {locale === "fa"
+                      ? employee.nameFa || employee.name
+                      : employee.name}
+                  </Link>
+                  {pay?.status === "inactive" ? (
+                    <ToneBadge>{t("inactive")}</ToneBadge>
+                  ) : null}
+                  {pay?.warnings.includes("negative_net_pay") ? (
+                    <ToneBadge tone="warning">
+                      {t("payrollNegativeNet")}
+                    </ToneBadge>
+                  ) : null}
+                </span>
               </TableCell>
               <TableCell>
                 {locale === "fa"
