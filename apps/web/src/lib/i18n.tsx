@@ -69,6 +69,8 @@ export const messages = {
     planNone: "هنوز طرحی برای این سازمان ثبت نشده است.",
     planPlaceholder: "مدیریت طرح و سهمیه‌ها به‌زودی در این صفحه می‌آید.",
     peopleEmptyHint: "با «افزودن کارمند» اولین نفر رو ثبت کن.",
+    inventoryTruncated:
+      "فقط بخشی از موجودی بار شده؛ عددها و هشدارها ممکنه کامل نباشن. برای دیدن بقیه جستجو کنین.",
     bootSlow: "اتصال بیشتر از معمول طول کشید.",
     cannotReachServer: "به سرور وصل نشدیم.",
     bootTimeout: "سرور به‌موقع پاسخ نداد؛ دوباره تلاش کنید.",
@@ -1016,6 +1018,8 @@ export const messages = {
     planNone: "This organization has no plan yet.",
     planPlaceholder: "Plan limits and changes will appear on this page soon.",
     peopleEmptyHint: "Add your first person with “Add employee”.",
+    inventoryTruncated:
+      "Only part of the inventory was loaded, so numbers and alerts may be incomplete. Search to find the rest.",
     bootSlow: "This is taking longer than usual.",
     cannotReachServer: "Cannot reach the server.",
     bootTimeout: "The server did not answer in time. Try again.",
