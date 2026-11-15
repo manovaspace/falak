@@ -321,7 +321,6 @@ export default function AppShell({
         onOpenChange={setDrawerOpen}
         user={user}
         currentModule={location.module}
-        modules={navigation.modules}
         sections={sectionTabs}
         onOpenLauncher={() => setLauncherOpen(true)}
         tenant={{
@@ -334,7 +333,6 @@ export default function AppShell({
             />
           ),
         }}
-        organization={navigation.organization}
         onLogout={onLogout}
       />
 

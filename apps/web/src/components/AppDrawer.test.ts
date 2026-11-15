@@ -40,14 +40,22 @@ describe("AppDrawer component contract and architecture", () => {
     );
   });
 
-  it("structures all modules row navigating to / and displays modules count", () => {
+  it("header is a module switcher that opens the launcher and has no all-modules, org or me rows", () => {
+    assert.ok(!content.includes("allModules"), "Must not use allModules row");
+    assert.ok(!content.includes("orgTitle"), "Must not render org group");
     assert.ok(
-      content.includes('href="/"'),
-      "All modules row must navigate to /",
+      content.includes("onOpenLauncher()"),
+      "Header switcher must open the launcher",
     );
-    assert.ok(content.includes("allModules"), "Must use allModules i18n label");
-    assert.ok(content.includes("modules.length"), "Must display module count");
-    assert.ok(content.includes('href="/me"'), "Drawer must include me link");
+    assert.ok(
+      content.includes("switchModule"),
+      "Header switcher must use switchModule i18n label",
+    );
+    assert.equal(
+      content.split('href="/me"').length - 1,
+      1,
+      'href="/me" must appear only once (profile card)',
+    );
   });
 
   it("renders current module sections when present", () => {
@@ -57,10 +65,10 @@ describe("AppDrawer component contract and architecture", () => {
     );
   });
 
-  it("structures links for org, version, and logout", () => {
+  it("renders version and logout without organization", () => {
     assert.ok(
-      content.includes("organization"),
-      "Must render organization section if present",
+      !content.includes("organization"),
+      "Must not render organization group in drawer",
     );
     assert.ok(content.includes("SystemVersion"), "Must embed SystemVersion");
     assert.ok(content.includes("onLogout"), "Must handle logout action");
