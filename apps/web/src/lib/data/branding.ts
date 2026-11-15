@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import type { Branding } from "@falak/core/api/generated";
 import {
   type QueryClient,
@@ -38,20 +39,34 @@ export type BrandingInput = {
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+const BRANDING_CODE_KEYS = new Map<string, MessageKey>([
+  ["color_low_contrast", "brandColorLowContrast"],
+  ["invalid_color", "brandInvalidColor"],
+  ["asset_too_large", "brandAssetTooLarge"],
+  ["icon_not_square", "brandIconNotSquare"],
+  ["unsupported_asset_type", "brandAssetType"],
+  ["invalid_svg", "brandAssetType"],
+  ["invalid_image", "brandAssetType"],
+  ["invalid_asset_kind", "brandAssetType"],
+]);
+
 /** Error copy for a failed metadata save or upload. The raw server text stays out of the UI. */
 export function brandingErrorKey(error: unknown): MessageKey {
+  const code = apiErrorCode(error);
+  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
+  const byCode = code ? BRANDING_CODE_KEYS.get(code) : undefined;
+  if (byCode) return byCode;
   if (error instanceof OpsApiError) {
-    // API sends no code here (fiber.NewError); see apps/api/internal/modules/branding/handler.go:79,113,180,192,201,238 and apps/api/internal/modules/branding/palette.go:82,103
-    const code = error.message.trim();
-    if (code === "color_low_contrast") return "brandColorLowContrast";
-    if (code === "invalid_color") return "brandInvalidColor";
-    if (code === "asset_too_large") return "brandAssetTooLarge";
-    if (code === "icon_not_square") return "brandIconNotSquare";
+    const text = error.message.trim();
+    if (text === "color_low_contrast") return "brandColorLowContrast";
+    if (text === "invalid_color") return "brandInvalidColor";
+    if (text === "asset_too_large") return "brandAssetTooLarge";
+    if (text === "icon_not_square") return "brandIconNotSquare";
     if (
-      code === "unsupported_asset_type" ||
-      code === "invalid_svg" ||
-      code === "invalid_image" ||
-      code === "invalid_asset_kind"
+      text === "unsupported_asset_type" ||
+      text === "invalid_svg" ||
+      text === "invalid_image" ||
+      text === "invalid_asset_kind"
     ) {
       return "brandAssetType";
     }

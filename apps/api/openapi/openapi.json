@@ -4379,13 +4379,21 @@
             },
             "description": "Role assignment updated."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_assignment (body), invalid_subject, invalid_role (role outside developer, admin, supervisor, staff), invalid_scope (scope type or id invalid)"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError)"
+            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError); role_escalation when the caller cannot grant every permission; admin_role_forbidden when granting admin or developer without permission; admin_assignment_forbidden when the target holds admin or developer"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "location_not_found when the scope names a location outside the organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "At least one Falak admin must remain; the last owner cannot be demoted"
+            "description": "last_admin when at least one Falak admin must remain; last_owner when the last owner cannot be demoted"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -4956,6 +4964,10 @@
             },
             "description": "Saved branding."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_branding (body), primary_required, invalid_display_name (over 60 characters), invalid_color (not #RRGGBB), color_low_contrast (primary or accent below the contrast minimum)"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -5055,6 +5067,18 @@
             },
             "description": "Saved branding."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg, icon_not_square"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "asset_too_large when the file exceeds the size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "unsupported_asset_type when the file is not PNG, WebP or SVG"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -5153,6 +5177,18 @@
               }
             },
             "description": "Saved branding."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "asset_too_large when the file exceeds the size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "unsupported_asset_type when the file is not PNG, WebP or SVG"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5429,15 +5465,15 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid subject or scope"
+            "description": "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.assignments.manage is required, or escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)"
+            "description": "iam.assignments.manage is required, or role_escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role or location not found in this organization"
+            "description": "Codes: role_not_found for an unknown role, location_not_found for an unknown location"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5459,11 +5495,11 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Assignment not found in this organization"
+            "description": "assignment_not_found when the id is unknown in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The last org-wide owner or admin/developer cannot be removed"
+            "description": "Codes: last_owner (the last org-wide owner), last_admin (the last admin or developer)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5533,8 +5569,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "action or subject filter": null,
-            "description": "Invalid cursor"
+            "description": "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination (page or page_size)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -5627,17 +5662,15 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid role key",
-            "name or unknown permission": null
+            "description": "Codes: invalid_role (body, key or name invalid, or permissions invalid), unknown_permission"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.roles.manage is required",
-            "or escalation": null
+            "description": "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "A role with this key already exists"
+            "description": "role_exists when a role with this key already exists"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5659,12 +5692,11 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role not found in this organization"
+            "description": "role_not_found when the role is not in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "System role",
-            "or role still assigned": null
+            "description": "Codes: system_role for a system role, role_in_use while the role is still assigned"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -5708,20 +5740,19 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid role name or unknown permission"
+            "description": "Codes: invalid_role (body, or neither name nor permissions given), unknown_permission"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.roles.manage is required",
-            "or escalation": null
+            "description": "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Role not found in this organization"
+            "description": "role_not_found when the role is not in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "System roles cannot be edited"
+            "description": "system_role when the role is a system role"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -6353,8 +6384,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid page",
-            "page_size or q": null
+            "description": "Codes: invalid_pagination (page or page_size), invalid_query (q over 200 characters)"
           },
           "401": {
             "$ref": "#/components/responses/ApiError",
@@ -6436,8 +6466,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Exactly one of email or phone and a valid tier are required",
-            "or the gateway refused the field": null
+            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier; the gateway's code when it refuses a field, member_update_failed when it sends none"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6483,6 +6512,10 @@
             },
             "description": "Invitation revoked."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_invite when the id is empty or too long"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
             "description": "The caller's tier may not revoke this invitation"
@@ -6523,6 +6556,10 @@
               }
             },
             "description": "Membership removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_subject when the subject is empty or too long"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6580,6 +6617,10 @@
               }
             },
             "description": "Membership suspended."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_subject when the subject is empty or too long"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -6657,6 +6698,10 @@
               }
             },
             "description": "Tier changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_subject (subject), invalid_tier (tier missing or outside owner, admin, member)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",

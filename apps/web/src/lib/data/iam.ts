@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import type {
   IamAssignment,
   IamAssignmentInput,
@@ -132,15 +133,32 @@ export function auditActionLabelKey(action: string): MessageKey | null {
   return AUDIT_ACTION_LABEL_KEYS[action] ?? null;
 }
 
+const IAM_CODE_KEYS = new Map<string, MessageKey>([
+  ["system_role", "iamErrorSystemRole"],
+  ["role_in_use", "iamErrorRoleInUse"],
+  ["last_admin", "iamErrorLastAdmin"],
+  ["role_exists", "iamErrorRoleExists"],
+  ["unknown_permission", "iamErrorUnknownPermission"],
+  ["invalid_role", "iamErrorInvalidRole"],
+  ["role_not_found", "iamErrorNotFound"],
+  ["assignment_not_found", "iamErrorNotFound"],
+  ["role_escalation", "iamErrorEscalation"],
+  ["location_not_found", "iamErrorLocation"],
+  ["last_owner", "lastOwner"],
+]);
+
 /**
  * API refusals carry a stable machine message. The UI maps those to copy and
  * never shows the server's English text.
  */
 export function iamErrorKey(error: unknown): MessageKey {
   const status = error instanceof OpsApiError ? error.status : 0;
+  const code = apiErrorCode(error);
+  // Code first; text fallback for APIs deployed before codes (remove after the next demo deploy).
+  const byCode = code ? IAM_CODE_KEYS.get(code) : undefined;
+  if (byCode) return byCode;
   const message =
     error instanceof OpsApiError ? error.message.trim().toLowerCase() : "";
-  // API sends no code here (fiber.NewError); see apps/api/internal/modules/identity/iam_handler.go:104,116,126,137,144,162,273,280,352,393,448,459,469,498,500
   switch (message) {
     case "escalation":
       return "iamErrorEscalation";

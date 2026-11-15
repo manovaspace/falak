@@ -253,3 +253,22 @@ func TestRespondErrorPreservesExistingRequestID(t *testing.T) {
 		t.Fatalf("envelope.RequestID = %q, want preset-id-12345", envelope.RequestID)
 	}
 }
+
+func TestRespondFailureRendersCodedRefusals(t *testing.T) {
+	app := fiber.New(fiber.Config{ErrorHandler: ErrorHandler})
+	app.Get("/coded", func(c fiber.Ctx) error {
+		return RespondFailure(c, fmt.Errorf("wrapped: %w", &Failure{Status: fiber.StatusConflict, Code: "role_in_use", Message: "role is still assigned"}))
+	})
+	app.Get("/plain", func(c fiber.Ctx) error {
+		return RespondFailure(c, fiber.NewError(fiber.StatusTeapot, "kept as is"))
+	})
+
+	status, envelope, _ := serveError(t, app, "/coded")
+	if status != fiber.StatusConflict || envelope.Error != "role_in_use" || envelope.Message != "role is still assigned" {
+		t.Fatalf("coded = %d %+v, want 409 role_in_use", status, envelope)
+	}
+	status, envelope, _ = serveError(t, app, "/plain")
+	if status != fiber.StatusTeapot || envelope.Error != "API_ERROR" || envelope.Message != "kept as is" {
+		t.Fatalf("plain = %d %+v, want the fiber error unchanged", status, envelope)
+	}
+}

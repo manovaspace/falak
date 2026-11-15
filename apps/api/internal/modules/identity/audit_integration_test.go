@@ -91,7 +91,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		Key: "audit-role", Name: "Duplicate",
 		Permissions: []string{string(PermInventoryCatalogRead)},
 	})
-	iamError(t, duplicate, http.StatusConflict, "role_exists")
+	iamCodeError(t, duplicate, http.StatusConflict, "role_exists")
 	if got := len(auditRows(t, h, AuditActionRoleCreated, "audit-role")); got != 1 {
 		t.Fatalf("role.created rows after failed create = %d, want 1", got)
 	}
@@ -120,14 +120,14 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 	systemEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/developer", "iam-admin", rolePatch{
 		Name: stringPointer("Not allowed"),
 	})
-	iamError(t, systemEdit, http.StatusConflict, "system_role")
+	iamCodeError(t, systemEdit, http.StatusConflict, "system_role")
 	if got := len(auditRows(t, h, AuditActionRoleUpdated, "developer")); got != 0 {
 		t.Fatalf("system role edit wrote %d audit rows, want 0", got)
 	}
 	unknown := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
 		Key: "audit-unknown", Name: "Unknown", Permissions: []string{"not.in.the.catalog"},
 	})
-	iamError(t, unknown, http.StatusBadRequest, "unknown_permission")
+	iamCodeError(t, unknown, http.StatusBadRequest, "unknown_permission")
 	if got := len(auditRows(t, h, AuditActionRoleCreated, "audit-unknown")); got != 0 {
 		t.Fatalf("unknown permission wrote %d audit rows, want 0", got)
 	}
@@ -152,7 +152,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 
 	// Deleting a role still in use writes no audit row.
 	inUse := h.request(t, http.MethodDelete, "/api/v1/iam/roles/audit-role", "iam-admin", nil)
-	iamError(t, inUse, http.StatusConflict, "role_in_use")
+	iamCodeError(t, inUse, http.StatusConflict, "role_in_use")
 	if got := len(auditRows(t, h, AuditActionRoleDeleted, "audit-role")); got != 0 {
 		t.Fatalf("failed role delete wrote %d audit rows, want 0", got)
 	}
@@ -178,7 +178,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		t.Fatalf("org B assignments = %+v, want one", bEntries)
 	}
 	lastAdmin := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bEntries[0].ID, "iam-b-developer", nil)
-	iamError(t, lastAdmin, http.StatusConflict, "last_admin")
+	iamCodeError(t, lastAdmin, http.StatusConflict, "last_admin")
 	var lastAdminRows int
 	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2 AND target_id=$3`, identityOtherOrg, AuditActionAssignmentRevoked, bEntries[0].ID).Scan(&lastAdminRows); err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 	refused := h.request(t, http.MethodPut, "/api/v1/admin/users/iam-developer/roles", "iam-admin", RoleAssignment{
 		Roles: []string{"staff"},
 	})
-	iamError(t, refused, http.StatusForbidden, "cannot modify admin or developer role assignment")
+	iamCodeError(t, refused, http.StatusForbidden, "admin_assignment_forbidden")
 	if got := len(auditRows(t, h, AuditActionAssignmentReplaced, "iam-developer")); got != developerRowsBefore {
 		t.Fatalf("refused legacy replacement wrote %d audit rows, want %d", got, developerRowsBefore)
 	}
@@ -334,7 +334,7 @@ func TestIAMAuditPaginationAndFilters(t *testing.T) {
 	}
 
 	invalid := h.request(t, http.MethodGet, "/api/v1/iam/audit?cursor=not-a-cursor", "iam-admin", nil)
-	iamError(t, invalid, http.StatusBadRequest, "invalid cursor")
+	iamCodeError(t, invalid, http.StatusBadRequest, "invalid_cursor")
 
 	denied := h.request(t, http.MethodGet, "/api/v1/iam/audit", "iam-supervisor", nil)
 	iamStatus(t, denied, http.StatusForbidden)

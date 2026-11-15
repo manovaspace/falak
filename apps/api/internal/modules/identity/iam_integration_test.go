@@ -162,7 +162,7 @@ func iamDecode[T any](t *testing.T, response *http.Response) T {
 	return value
 }
 
-func iamError(t *testing.T, response *http.Response, status int, message string) {
+func iamCodeError(t *testing.T, response *http.Response, status int, code string) {
 	t.Helper()
 	if response.StatusCode != status {
 		body, _ := io.ReadAll(response.Body)
@@ -170,8 +170,8 @@ func iamError(t *testing.T, response *http.Response, status int, message string)
 		t.Fatalf("status = %d, want %d; body = %s", response.StatusCode, status, body)
 	}
 	envelope := iamDecode[middleware.ErrorResponse](t, response)
-	if envelope.Message != message {
-		t.Fatalf("message = %q, want %q", envelope.Message, message)
+	if envelope.Error != code {
+		t.Fatalf("code = %q, want %q", envelope.Error, code)
 	}
 }
 
@@ -228,17 +228,17 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	escalated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
 		Key: "escalated-custom", Name: "Escalated custom", Permissions: []string{string(PermUsersAdminsManage)},
 	})
-	iamError(t, escalated, http.StatusForbidden, "escalation")
+	iamCodeError(t, escalated, http.StatusForbidden, "role_escalation")
 
 	unknown := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
 		Key: "unknown", Name: "Unknown", Permissions: []string{"not.in.the.catalog"},
 	})
-	iamError(t, unknown, http.StatusBadRequest, "unknown_permission")
+	iamCodeError(t, unknown, http.StatusBadRequest, "unknown_permission")
 
 	systemEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/developer", "iam-admin", rolePatch{
 		Name: stringPointer("Renamed developer"),
 	})
-	iamError(t, systemEdit, http.StatusConflict, "system_role")
+	iamCodeError(t, systemEdit, http.StatusConflict, "system_role")
 
 	updated := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
 		Name:        stringPointer("Head cashier"),
@@ -253,7 +253,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	escalatingEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
 		Permissions: stringSlicePointer([]string{string(PermUsersAdminsManage)}),
 	})
-	iamError(t, escalatingEdit, http.StatusForbidden, "escalation")
+	iamCodeError(t, escalatingEdit, http.StatusForbidden, "role_escalation")
 
 	assigned := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
 		Subject: "iam-target", Role: "cashier",
@@ -272,7 +272,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	}
 
 	inUse := h.request(t, http.MethodDelete, "/api/v1/iam/roles/cashier", "iam-admin", nil)
-	iamError(t, inUse, http.StatusConflict, "role_in_use")
+	iamCodeError(t, inUse, http.StatusConflict, "role_in_use")
 
 	deleted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+assignment.ID, "iam-admin", nil)
 	iamStatus(t, deleted, http.StatusNoContent)
@@ -290,7 +290,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	crossOrgEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cross-org", "iam-b-developer", rolePatch{
 		Name: stringPointer("Not mine"),
 	})
-	iamError(t, crossOrgEdit, http.StatusNotFound, "role_not_found")
+	iamCodeError(t, crossOrgEdit, http.StatusNotFound, "role_not_found")
 
 	elevated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
 		Key: "elevated", Name: "Elevated", Permissions: []string{string(PermUsersAdminsManage)},
@@ -300,7 +300,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	assignEscalated := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
 		Subject: "iam-target", Role: "elevated",
 	})
-	iamError(t, assignEscalated, http.StatusForbidden, "escalation")
+	iamCodeError(t, assignEscalated, http.StatusForbidden, "role_escalation")
 
 	deniedRead := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-supervisor", nil)
 	iamStatus(t, deniedRead, http.StatusForbidden)
@@ -318,7 +318,7 @@ func TestIAMLastAdminGuard(t *testing.T) {
 		t.Fatalf("assignments = %+v, want one", entries)
 	}
 	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+entries[0].ID, "iam-b-developer", nil)
-	iamError(t, removed, http.StatusConflict, "last_admin")
+	iamCodeError(t, removed, http.StatusConflict, "last_admin")
 }
 
 func containsString(values []string, want string) bool {

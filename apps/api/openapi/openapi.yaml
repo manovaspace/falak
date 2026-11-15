@@ -1135,6 +1135,7 @@ paths:
                 accent: { type: [string, "null"], pattern: "^#[0-9A-Fa-f]{6}$" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_branding (body), primary_required, invalid_display_name (over 60 characters), invalid_color (not #RRGGBB), color_low_contrast (primary or accent below the contrast minimum)" }
         "200":
           description: Saved branding.
           content:
@@ -1247,6 +1248,9 @@ paths:
             schema: { type: string, format: binary }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "415": { $ref: "#/components/responses/ApiError", description: "unsupported_asset_type when the file is not PNG, WebP or SVG" }
+        "413": { $ref: "#/components/responses/ApiError", description: "asset_too_large when the file exceeds the size limit" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg" }
         "200":
           description: Saved branding.
           content:
@@ -1294,6 +1298,9 @@ paths:
             schema: { type: string, format: binary }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "415": { $ref: "#/components/responses/ApiError", description: "unsupported_asset_type when the file is not PNG, WebP or SVG" }
+        "413": { $ref: "#/components/responses/ApiError", description: "asset_too_large when the file exceeds the size limit" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: file_required, asset_required, unreadable_asset, invalid_image, invalid_svg, icon_not_square" }
         "200":
           description: Saved branding.
           content:
@@ -1377,13 +1384,15 @@ paths:
                     id: { type: string, maxLength: 128 }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "404": { $ref: "#/components/responses/ApiError", description: "location_not_found when the scope names a location outside the organization" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_assignment (body), invalid_subject, invalid_role (role outside developer, admin, supervisor, staff), invalid_scope (scope type or id invalid)" }
         "200":
           description: Role assignment updated.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
-        "403": { $ref: "#/components/responses/ApiError", description: "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError)" }
-        "409": { $ref: "#/components/responses/ApiError", description: At least one Falak admin must remain; the last owner cannot be demoted }
+        "403": { $ref: "#/components/responses/ApiError", description: "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError); role_escalation when the caller cannot grant every permission; admin_role_forbidden when granting admin or developer without permission; admin_assignment_forbidden when the target holds admin or developer" }
+        "409": { $ref: "#/components/responses/ApiError", description: "last_admin when at least one Falak admin must remain; last_owner when the last owner cannot be demoted" }
   /api/v1/members:
     get:
       operationId: listMembers
@@ -1400,7 +1409,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MemberPage" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid page, page_size or q }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_pagination (page or page_size), invalid_query (q over 200 characters)" }
         "401": { $ref: "#/components/responses/ApiError", description: Access token is missing or invalid }
         "403": { $ref: "#/components/responses/ApiError", description: No active organization or the organization is not provisioned }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
@@ -1436,7 +1445,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MemberInviteCreated" }
-        "400": { $ref: "#/components/responses/ApiError", description: Exactly one of email or phone and a valid tier are required, or the gateway refused the field }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier; the gateway's code when it refuses a field, member_update_failed when it sends none" }
         "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not invite at this tier }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/members/invites/{id}:
@@ -1447,6 +1456,7 @@ paths:
       summary: Revoke a pending invitation
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "400": { $ref: "#/components/responses/ApiError", description: "invalid_invite when the id is empty or too long" }
         "200":
           description: Invitation revoked.
           content:
@@ -1468,6 +1478,7 @@ paths:
       description: Deletes the Orbit membership. The Falak role grants of the member are revoked by the provisioning consumer of auth.membership.removed.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "400": { $ref: "#/components/responses/ApiError", description: "invalid_subject when the subject is empty or too long" }
         "200":
           description: Membership removed.
           content:
@@ -1489,6 +1500,7 @@ paths:
             schema: { $ref: "#/components/schemas/MemberTierInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_subject (subject), invalid_tier (tier missing or outside owner, admin, member)" }
         "200":
           description: Tier changed.
           content:
@@ -1512,6 +1524,7 @@ paths:
       description: Suspension removes the member's Falak role grants through the provisioning consumer of auth.membership.suspended.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
+        "400": { $ref: "#/components/responses/ApiError", description: "invalid_subject when the subject is empty or too long" }
         "200":
           description: Membership suspended.
           content:
@@ -1650,9 +1663,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IamRole" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid role key, name or unknown permission }
-        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required, or escalation }
-        "409": { $ref: "#/components/responses/ApiError", description: A role with this key already exists }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_role (body, key or name invalid, or permissions invalid), unknown_permission" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission" }
+        "409": { $ref: "#/components/responses/ApiError", description: "role_exists when a role with this key already exists" }
   /api/v1/iam/roles/{key}:
     parameters:
       - { name: key, in: path, required: true, schema: { type: string, maxLength: 64 } }
@@ -1671,10 +1684,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IamRole" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid role name or unknown permission }
-        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required, or escalation }
-        "404": { $ref: "#/components/responses/ApiError", description: Role not found in this organization }
-        "409": { $ref: "#/components/responses/ApiError", description: System roles cannot be edited }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_role (body, or neither name nor permissions given), unknown_permission" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.roles.manage is required, or role_escalation when the caller cannot grant every permission" }
+        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the role is not in this organization" }
+        "409": { $ref: "#/components/responses/ApiError", description: "system_role when the role is a system role" }
     delete:
       operationId: deleteIamRole
       summary: Delete an unassigned custom role
@@ -1682,8 +1695,8 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Role deleted. }
         "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required }
-        "404": { $ref: "#/components/responses/ApiError", description: Role not found in this organization }
-        "409": { $ref: "#/components/responses/ApiError", description: System role, or role still assigned }
+        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the role is not in this organization" }
+        "409": { $ref: "#/components/responses/ApiError", description: "Codes: system_role for a system role, role_in_use while the role is still assigned" }
   /api/v1/iam/assignments:
     get:
       operationId: listIamAssignments
@@ -1716,9 +1729,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IamAssignment" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid subject or scope }
-        "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)" }
-        "404": { $ref: "#/components/responses/ApiError", description: Role or location not found in this organization }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or role_escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)" }
+        "404": { $ref: "#/components/responses/ApiError", description: "Codes: role_not_found for an unknown role, location_not_found for an unknown location" }
   /api/v1/iam/assignments/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1729,8 +1742,8 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Assignment revoked. }
         "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
-        "404": { $ref: "#/components/responses/ApiError", description: Assignment not found in this organization }
-        "409": { $ref: "#/components/responses/ApiError", description: The last org-wide owner or admin/developer cannot be removed }
+        "404": { $ref: "#/components/responses/ApiError", description: "assignment_not_found when the id is unknown in this organization" }
+        "409": { $ref: "#/components/responses/ApiError", description: "Codes: last_owner (the last org-wide owner), last_admin (the last admin or developer)" }
   /api/v1/iam/audit:
     get:
       operationId: listIamAudit
@@ -1757,7 +1770,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IamAuditPage" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid cursor, action or subject filter }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination (page or page_size)" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
   # Module launcher (ADR-061): the catalog, the owner switches and upgrade requests.
   /api/v1/plan:

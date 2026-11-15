@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -535,11 +536,11 @@ func (r Repository) ListAssignments(c fiber.Ctx) error {
 func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	var request RoleAssignment
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid assignment body")
+		return middleware.RespondError(c, 400, "invalid_assignment", "assignment body is invalid")
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
 	if subject == "" || len(subject) > 128 {
-		return fiber.NewError(400, "invalid subject")
+		return middleware.RespondError(c, 400, "invalid_subject", "invalid subject")
 	}
 	allowed := map[string]bool{
 		"developer":  true,
@@ -550,7 +551,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	unique := make(map[string]bool)
 	for _, role := range request.Roles {
 		if !allowed[role] {
-			return fiber.NewError(400, "role must be developer, admin, supervisor, or staff")
+			return middleware.RespondError(c, 400, "invalid_role", "role must be developer, admin, supervisor, or staff")
 		}
 		unique[role] = true
 	}
@@ -558,13 +559,13 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 	ctx := c.Context()
 	scopeType, scopeID, err := r.validateAssignmentScope(ctx, request.Scope)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 
 	if !canManageAdmins && (unique["admin"] || unique["developer"]) {
-		return fiber.NewError(fiber.StatusForbidden, "cannot assign admin or developer role")
+		return middleware.RespondError(c, fiber.StatusForbidden, "admin_role_forbidden", "cannot assign admin or developer role")
 	}
 
 	roles := make([]string, 0, len(unique))
@@ -581,7 +582,7 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		}
 		for _, role := range roles {
 			if err := r.requireCanGrant(c, definitions, role, scopeType, scopeID); err != nil {
-				return err
+				return middleware.RespondFailure(c, err)
 			}
 		}
 	}
@@ -595,11 +596,11 @@ func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
 		}
 		switch {
 		case errors.Is(err, ErrAssignmentTargetIsAdmin):
-			return fiber.NewError(fiber.StatusForbidden, "cannot modify admin or developer role assignment")
+			return middleware.RespondError(c, fiber.StatusForbidden, "admin_assignment_forbidden", "cannot modify admin or developer role assignment")
 		case errors.Is(err, ErrLastAdmin):
-			return fiber.NewError(409, "at least one Falak admin must remain assigned")
+			return middleware.RespondError(c, fiber.StatusConflict, "last_admin", "at least one Falak admin must remain assigned")
 		case errors.Is(err, ErrLastOwner):
-			return fiber.NewError(fiber.StatusConflict, "last_owner")
+			return middleware.RespondError(c, fiber.StatusConflict, "last_owner", "at least one owner must remain assigned")
 		default:
 			return fiber.NewError(500, "unable to update role assignment")
 		}
@@ -623,10 +624,10 @@ func assignmentScope(scope *AssignmentScope) (string, string, error) {
 		return "", "", nil
 	}
 	if scopeType != "location" {
-		return "", "", fiber.NewError(400, "scope.type must be location")
+		return "", "", &middleware.Failure{Status: 400, Code: "invalid_scope", Message: "scope.type must be location"}
 	}
 	if scopeID == "" || len(scopeID) > 128 {
-		return "", "", fiber.NewError(400, "scope.id is required and must be at most 128 characters")
+		return "", "", &middleware.Failure{Status: 400, Code: "invalid_scope", Message: "scope.id is required and must be at most 128 characters"}
 	}
 	return scopeType, scopeID, nil
 }

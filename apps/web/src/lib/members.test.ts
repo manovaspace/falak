@@ -203,6 +203,45 @@ describe("inviteLinkFor", () => {
 describe("memberErrorKey", () => {
   const online = { action: "invite" as const, online: true };
 
+  it("maps API codes whatever the message says", () => {
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError(
+          "a readable English sentence",
+          400,
+          undefined,
+          "invalid_tier",
+        ),
+        online,
+      ),
+      "memberErrorTier",
+    );
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError(
+          "a readable English sentence",
+          400,
+          undefined,
+          "invalid_contact",
+        ),
+        online,
+      ),
+      "memberErrorContact",
+    );
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError(
+          "a readable English sentence",
+          409,
+          undefined,
+          "last_owner",
+        ),
+        { action: "suspend", online: true },
+      ),
+      "memberErrorLastOwnerSuspend",
+    );
+  });
+
   it("maps a request that never reached the server by connectivity", () => {
     assert.equal(
       memberErrorKey(new OpsApiError("Failed", 0), {

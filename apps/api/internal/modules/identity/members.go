@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
@@ -116,21 +117,21 @@ func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
 func (h MembersHandler) list(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_pagination", err.Error())
 	}
 	term, err := memberSearchTerm(c.Query("q"))
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var listing struct {
 		Members []gatewayMembership `json:"members"`
 	}
 	if err := h.gatewayCall(c, http.MethodGet, orgMembersPath(principal.OrgID), nil, &listing); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	subjects := memberSubjects(listing.Members)
 	ctx := c.Context()
@@ -180,13 +181,13 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var listing struct {
 		Invites []gatewayInvite `json:"invites"`
 	}
 	if err := h.gatewayCall(c, http.MethodGet, orgInvitesPath(principal.OrgID), nil, &listing); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	invites := make([]MemberInvite, 0, len(listing.Invites))
 	for _, invite := range listing.Invites {
@@ -210,7 +211,7 @@ type createInviteResponse struct {
 func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var request struct {
 		Email string `json:"email"`
@@ -218,19 +219,19 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		Tier  string `json:"tier"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "email or phone and tier are required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "email or phone and tier are required")
 	}
 	email := strings.TrimSpace(request.Email)
 	phone := strings.TrimSpace(request.Phone)
 	if (email == "") == (phone == "") {
-		return fiber.NewError(fiber.StatusBadRequest, "exactly one of email or phone is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "exactly one of email or phone is required")
 	}
 	if len(email) > maxInviteEmail || len(phone) > maxInvitePhone {
-		return fiber.NewError(fiber.StatusBadRequest, "email or phone is too long")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_contact", "email or phone is too long")
 	}
 	tier, err := memberTier(request.Tier)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	body := struct {
 		Email string `json:"email,omitempty"`
@@ -242,7 +243,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		Token  string        `json:"token"`
 	}
 	if err := h.gatewayCall(c, http.MethodPost, orgInvitesPath(principal.OrgID), body, &created); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	token := created.Invite.Token
 	if token == "" {
@@ -260,17 +261,17 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	id := strings.TrimSpace(c.Params("id"))
 	if id == "" || len(id) > maxSubjectLen {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid invite id")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_invite", "invalid invite id")
 	}
 	var result struct {
 		Status string `json:"status"`
 	}
 	if err := h.gatewayCall(c, http.MethodDelete, orgInvitesPath(principal.OrgID, id), nil, &result); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	return c.JSON(fiber.Map{"id": id, "status": result.Status})
 }
@@ -279,23 +280,23 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 func (h MembersHandler) setTier(c fiber.Ctx) error {
 	principal, subject, err := memberTarget(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var request struct {
 		Tier string `json:"tier"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "tier is required")
+		return middleware.RespondError(c, fiber.StatusBadRequest, "invalid_tier", "tier is required")
 	}
 	tier, err := memberTier(request.Tier)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var result struct {
 		Membership gatewayMembership `json:"membership"`
 	}
 	if err := h.gatewayCall(c, http.MethodPut, orgMembersPath(principal.OrgID, subject, "role"), map[string]string{"role": tier}, &result); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	return c.JSON(fiber.Map{"subject": subject, "tier": result.Membership.Role, "status": result.Membership.Status})
 }
@@ -304,13 +305,13 @@ func (h MembersHandler) setTier(c fiber.Ctx) error {
 func (h MembersHandler) suspend(c fiber.Ctx) error {
 	principal, subject, err := memberTarget(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var result struct {
 		Status string `json:"status"`
 	}
 	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "suspend"), nil, &result); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
 }
@@ -320,13 +321,13 @@ func (h MembersHandler) suspend(c fiber.Ctx) error {
 func (h MembersHandler) remove(c fiber.Ctx) error {
 	principal, subject, err := memberTarget(c)
 	if err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	var result struct {
 		Status string `json:"status"`
 	}
 	if err := h.gatewayCall(c, http.MethodDelete, orgMembersPath(principal.OrgID, subject), nil, &result); err != nil {
-		return err
+		return middleware.RespondFailure(c, err)
 	}
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
 }
@@ -373,9 +374,14 @@ func gatewayFailure(status int, raw []byte) error {
 	}
 	var upstream struct {
 		Error string `json:"error"`
+		Code  string `json:"code"`
 	}
 	_ = json.Unmarshal(raw, &upstream)
 	message := strings.TrimSpace(upstream.Error)
+	code := strings.TrimSpace(upstream.Code)
+	if code == "" {
+		code = "member_update_failed"
+	}
 	if message == "" {
 		switch status {
 		case http.StatusUnauthorized:
@@ -390,14 +396,14 @@ func gatewayFailure(status int, raw []byte) error {
 			message = "request rejected"
 		}
 	}
-	return fiber.NewError(status, message)
+	return &middleware.Failure{Status: status, Code: code, Message: message}
 }
 
 // memberPrincipal returns the principal the authentication middleware stored.
 func memberPrincipal(c fiber.Ctx) (Principal, error) {
 	principal, ok := c.Locals("principal").(Principal)
 	if !ok || principal.OrgID == uuid.Nil {
-		return Principal{}, fiber.NewError(fiber.StatusUnauthorized, "authentication required")
+		return Principal{}, &middleware.Failure{Status: fiber.StatusUnauthorized, Code: "authentication_required", Message: "authentication required"}
 	}
 	return principal, nil
 }
@@ -410,7 +416,7 @@ func memberTarget(c fiber.Ctx) (Principal, string, error) {
 	}
 	subject := strings.TrimSpace(c.Params("subject"))
 	if subject == "" || len(subject) > maxSubjectLen {
-		return Principal{}, "", fiber.NewError(fiber.StatusBadRequest, "invalid subject")
+		return Principal{}, "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_subject", Message: "invalid subject"}
 	}
 	return principal, subject, nil
 }
@@ -440,7 +446,7 @@ func memberTier(raw string) (string, error) {
 	case tierOwner, tierAdmin, tierMember:
 		return tier, nil
 	default:
-		return "", fiber.NewError(fiber.StatusBadRequest, "tier must be owner, admin or member")
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_tier", Message: "tier must be owner, admin or member"}
 	}
 }
 
@@ -449,7 +455,7 @@ func memberTier(raw string) (string, error) {
 func memberSearchTerm(raw string) (string, error) {
 	term := strings.TrimSpace(raw)
 	if len([]rune(term)) > maxMemberSearch {
-		return "", fiber.NewError(fiber.StatusBadRequest, "q must be at most 200 characters")
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: "invalid_query", Message: "q must be at most 200 characters"}
 	}
 	if term == "" {
 		return "", nil

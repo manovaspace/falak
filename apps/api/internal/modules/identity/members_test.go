@@ -564,3 +564,30 @@ func TestMembersListHasNoPermissionGate(t *testing.T) {
 		t.Fatalf("status = %d body %s, want 200 with no members", status, raw)
 	}
 }
+
+func TestMemberRefusalsCarryCodes(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	gateway.reply("PUT "+memberOrgPath+"/members/owner-sub/role", http.StatusForbidden, `{"error":"only an owner can grant the owner tier","code":"owner_required"}`)
+	gateway.reply("DELETE "+memberOrgPath+"/members/owner-sub", http.StatusConflict, `{"error":"last_owner"}`)
+	fixture := memberApp(t, server.URL, joinFixtureStore())
+
+	tests := []struct {
+		name, method, path, body string
+		status                   int
+		code                     string
+	}{
+		{"tier outside the set", http.MethodPut, "/api/v1/members/staff-sub/tier", `{"tier":"staff"}`, http.StatusBadRequest, "invalid_tier"},
+		{"invite without a contact", http.MethodPost, "/api/v1/members/invites", `{"tier":"member"}`, http.StatusBadRequest, "invalid_contact"},
+		{"invite with an unknown tier", http.MethodPost, "/api/v1/members/invites", `{"email":"a@example.test","tier":"staff"}`, http.StatusBadRequest, "invalid_tier"},
+		{"gateway forwards its code", http.MethodPut, "/api/v1/members/owner-sub/tier", `{"tier":"owner"}`, http.StatusForbidden, "owner_required"},
+		{"gateway without a code", http.MethodDelete, "/api/v1/members/owner-sub", "", http.StatusConflict, "member_update_failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, raw := fixture.do(t, tt.method, tt.path, tt.body, nil)
+			if status != tt.status || !strings.Contains(string(raw), `"error":"`+tt.code+`"`) {
+				t.Fatalf("%s %s = %d %s, want %d with code %q", tt.method, tt.path, status, raw, tt.status, tt.code)
+			}
+		})
+	}
+}

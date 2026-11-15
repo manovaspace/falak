@@ -87,6 +87,56 @@ describe("IAM error mapping", () => {
     }
   });
 
+  it("maps the API's machine codes whatever the message says", () => {
+    const cases: Array<[string, string]> = [
+      ["role_in_use", "iamErrorRoleInUse"],
+      ["role_exists", "iamErrorRoleExists"],
+      ["invalid_role", "iamErrorInvalidRole"],
+      ["assignment_not_found", "iamErrorNotFound"],
+    ];
+
+    for (const [code, key] of cases) {
+      assert.equal(
+        iamErrorKey(
+          new OpsApiError("a readable English sentence", 409, undefined, code),
+        ),
+        key,
+        code,
+      );
+    }
+  });
+
+  it("maps the escalation, location and last-owner codes", () => {
+    assert.equal(
+      iamErrorKey(
+        new OpsApiError("escalation", 403, undefined, "role_escalation"),
+      ),
+      "iamErrorEscalation",
+    );
+    assert.equal(
+      iamErrorKey(
+        new OpsApiError(
+          "location not found",
+          404,
+          undefined,
+          "location_not_found",
+        ),
+      ),
+      "iamErrorLocation",
+    );
+    assert.equal(
+      iamErrorKey(
+        new OpsApiError(
+          "at least one owner must remain assigned",
+          409,
+          undefined,
+          "last_owner",
+        ),
+      ),
+      "lastOwner",
+    );
+  });
+
   it("falls back on the status when the message is not one it knows", () => {
     assert.equal(
       iamErrorKey(new OpsApiError("insufficient permission", 403)),

@@ -3607,6 +3607,10 @@ export type UpdateBrandingErrors = {
     /**
      * Standard API error envelope.
      */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -3781,6 +3785,18 @@ export type UploadBrandingLogoErrors = {
     /**
      * Standard API error envelope.
      */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -3855,6 +3871,18 @@ export type UploadBrandingIconData = {
 };
 
 export type UploadBrandingIconErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -3966,7 +3994,15 @@ export type ReplaceRoleAssignmentErrors = {
     /**
      * Standard API error envelope.
      */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4123,6 +4159,10 @@ export type RevokeMemberInviteErrors = {
     /**
      * Standard API error envelope.
      */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -4158,6 +4198,10 @@ export type RemoveMemberData = {
 };
 
 export type RemoveMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4197,6 +4241,10 @@ export type SetMemberTierData = {
 };
 
 export type SetMemberTierErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4243,6 +4291,10 @@ export type SuspendMemberData = {
 };
 
 export type SuspendMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

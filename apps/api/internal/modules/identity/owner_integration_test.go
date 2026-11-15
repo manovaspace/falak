@@ -25,7 +25,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	denied := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
 		Subject: "iam-target", Role: string(RoleOwner),
 	})
-	iamError(t, denied, http.StatusForbidden, "escalation")
+	iamCodeError(t, denied, http.StatusForbidden, "role_escalation")
 
 	granted := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-developer", assignmentInput{
 		Subject: "iam-admin", Role: string(RoleOwner),
@@ -38,7 +38,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	}
 
 	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String(), "iam-developer", nil)
-	iamError(t, removed, http.StatusConflict, "last_owner")
+	iamCodeError(t, removed, http.StatusConflict, "last_owner")
 	if err := h.store.DeleteRoleAssignmentEntry(ctx, firstID, "iam-developer"); !errors.Is(err, ErrLastOwner) {
 		t.Fatalf("store delete the only owner = %v, want ErrLastOwner", err)
 	}
@@ -60,7 +60,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	demoted := h.request(t, http.MethodPut, "/api/v1/admin/users/iam-supervisor/roles", "iam-developer", RoleAssignment{
 		Roles: []string{"staff"},
 	})
-	iamError(t, demoted, http.StatusConflict, "last_owner")
+	iamCodeError(t, demoted, http.StatusConflict, "last_owner")
 	if err := h.store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
 		Subject: "iam-supervisor", Roles: []string{"staff"},
 		ActorSubject: "iam-developer", CanManageAdmins: true,

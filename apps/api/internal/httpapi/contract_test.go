@@ -355,6 +355,17 @@ func requireStatus(t *testing.T, response *http.Response, want int) {
 	}
 }
 
+// requireErrorCode checks the machine code of a refusal rendered by the error
+// envelope. The message is free prose and is not compared.
+func requireErrorCode(t *testing.T, response *http.Response, status int, code string) {
+	t.Helper()
+	requireStatus(t, response, status)
+	envelope := decodeBody[middleware.ErrorResponse](t, response)
+	if envelope.StatusCode != status || envelope.Error != code || envelope.Message == "" || envelope.Message == code {
+		t.Fatalf("error = %+v, want status %d code %q with a prose message", envelope, status, code)
+	}
+}
+
 func requireError(t *testing.T, response *http.Response, status int, message string) {
 	t.Helper()
 	requireStatus(t, response, status)
