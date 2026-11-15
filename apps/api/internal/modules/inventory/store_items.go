@@ -186,10 +186,8 @@ func (s *PostgresStore) SetItemActive(ctx context.Context, id uuid.UUID, active 
 			var hasBalance bool
 			err = tx.QueryRowContext(ctx, `
 				SELECT EXISTS(
-					SELECT 1 FROM inventory.stock_movements sm
-					WHERE sm.org_id = $1 AND sm.item_id = $2
-					GROUP BY sm.item_id
-					HAVING COALESCE(SUM(sm.quantity), 0) <> 0
+					SELECT 1 FROM inventory.stock_balances sb
+					WHERE sb.org_id = $1 AND sb.item_id = $2 AND sb.quantity <> 0
 				)`, org, id).Scan(&hasBalance)
 			if err != nil {
 				return err

@@ -261,9 +261,7 @@ func (s *PostgresStore) DeactivateLocation(ctx context.Context, id uuid.UUID) er
 	result, err := s.db.ExecContext(ctx, `UPDATE inventory.locations SET is_active=FALSE,updated_at=now()
 	WHERE id=$1 AND org_id=$2
 	AND NOT EXISTS (SELECT 1 FROM inventory.locations child WHERE child.org_id=$2 AND child.parent_id=inventory.locations.id AND child.is_active)
-	AND NOT EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.org_id=$2 AND sm.location_id=inventory.locations.id AND (
-	  SELECT COALESCE(SUM(x.quantity),0) FROM inventory.stock_movements x WHERE x.org_id=$2 AND x.item_id=sm.item_id AND x.location_id=inventory.locations.id
-	) <> 0)`, id, org)
+	AND NOT EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$2 AND sb.location_id=inventory.locations.id AND sb.quantity <> 0)`, id, org)
 	if err != nil {
 		return classifyDBError(err)
 	}

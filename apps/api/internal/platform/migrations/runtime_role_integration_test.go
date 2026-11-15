@@ -23,9 +23,12 @@ var runtimeGrantSchemas = []string{
 
 // runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants
 // SELECT on the plan catalog and revokes its write rights; operators change it
-// through a migration, not through the API.
+// through a migration, not through the API. 00047 grants SELECT on the stock
+// balances and revokes writes: the ledger trigger, which runs as the owner,
+// maintains them.
 var runtimeReadOnlyTables = map[string]bool{
-	"entitlements.plans": true,
+	"entitlements.plans":       true,
+	"inventory.stock_balances": true,
 }
 
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
