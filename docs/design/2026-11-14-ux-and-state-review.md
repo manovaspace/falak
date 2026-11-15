@@ -69,7 +69,7 @@ upload states, the console.
 | Id | State |
 |---|---|
 | U3 | Done: the active period is always shown as a removable chip; the whole chip is the button (44 px hit area). The default period itself is unchanged |
-| U4 | Open |
+| U4 | Part done (wave 4): the confirm button is pinned above the dock and all controls are 44 px. It is still a page, not a sheet |
 | U5 | Open. With `receipts.categories.manage` the home shows two tiles; the single tile was partly a demo-permission effect. `ModuleHomeGrid` is shared with the inventory home, so no redirect was added |
 | U6 | Done: one create button opens a full-screen sheet; empty state has the same action |
 | U7 | Half done: the empty state links to "add employee". The month control is still Gregorian: payroll periods are stored as Gregorian months, so a Jalali control needs a domain decision first |

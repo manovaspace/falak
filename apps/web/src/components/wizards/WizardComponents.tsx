@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
 import { type Locale, useI18n } from "../../lib/i18n";
+import { localizedName } from "../../lib/localized-name";
 import { type Item, itemBalance, type Store } from "../../lib/store";
 import { getOnlineSnapshot } from "../../lib/use-online";
 import { useAdaptiveList } from "../../lib/useAdaptiveList";
@@ -24,12 +25,7 @@ export function createDraftLine(destination = ""): DraftLine {
   return { quantity: "", destination, reason: "", description: "" };
 }
 
-export function localized(
-  entity: { name: Record<Locale, string> },
-  locale: Locale,
-) {
-  return entity.name[locale];
-}
+export const localized = localizedName;
 
 export function categoryOptions(store: Store, locale: Locale) {
   return store.categories.map((category) => ({

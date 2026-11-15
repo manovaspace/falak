@@ -32,6 +32,17 @@ describe("formatDateTime", () => {
     );
   });
 
+  it("prints the locale's short date and time when short is true", () => {
+    assert.match(
+      formatDateTime(instant, "en", { short: true }),
+      /^11\/14\/26,\s12:30\s?AM$/,
+    );
+    assert.doesNotMatch(
+      formatDateTime(instant, "fa", { short: true }),
+      /[0-9]/,
+    );
+  });
+
   it("accepts a Date instance", () => {
     assert.equal(
       formatDateTime(new Date(instant), "en", { time: false }),

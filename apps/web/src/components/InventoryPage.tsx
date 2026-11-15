@@ -1,6 +1,11 @@
 "use client";
 
-import { Button, EntityBrowser } from "@manovaspace/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  EntityBrowser,
+} from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   useInventoryItemsPage,
@@ -36,12 +41,15 @@ import { EmptyPanel } from "./ui";
 
 export default function InventoryPage({
   store,
+  inventoryTruncated,
   catalog,
   list,
   onListChange,
   tab,
 }: {
   store: Store;
+  /** The inventory preload stopped at its page cap; stock may be incomplete. */
+  inventoryTruncated: boolean;
   catalog: CatalogActions;
   list: InventoryListState;
   onListChange: (next: InventoryListState) => void;
@@ -188,6 +196,14 @@ export default function InventoryPage({
 
   return (
     <div className="page !pt-2 sm:!pt-4 !pb-4">
+      {inventoryTruncated && (
+        <Alert
+          role="status"
+          className="mb-3 max-w-6xl border-status-warning bg-status-warning/10 py-3 text-foreground"
+        >
+          <AlertDescription>{t("inventoryTruncated")}</AlertDescription>
+        </Alert>
+      )}
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
         title={t("inventory")}

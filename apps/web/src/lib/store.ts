@@ -232,6 +232,8 @@ export function useStore(enabled = true) {
   return {
     store,
     status: inventory.status,
+    /** True when a capped inventory preload stopped before all rows loaded. */
+    inventoryTruncated: inventory.truncated,
     refetch: inventory.refetch,
     addTransaction: actions.recordTransaction,
     setActualBalance,

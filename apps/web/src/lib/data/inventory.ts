@@ -49,17 +49,28 @@ const MAX_PAGES = { catalog: 10, balances: 30, operators: 10 };
 
 type Page<T> = { items: T[]; total: number };
 
-async function fetchAll<T>(
-  load: (page: number) => Promise<Page<T>>,
+export type CollectedRows<T> = { items: T[]; truncated: boolean };
+
+/**
+ * Loads pages in order until the server's total is reached, an empty page
+ * comes back, or `maxPages` is spent. `truncated` is true only when the cap
+ * stopped the loop while the last page reported more rows than were loaded.
+ */
+export async function collectPages<T>(
+  fetchPage: (page: number) => Promise<Page<T>>,
   maxPages: number,
-): Promise<T[]> {
-  const all: T[] = [];
+): Promise<CollectedRows<T>> {
+  const items: T[] = [];
+  let total = 0;
   for (let page = 1; page <= maxPages; page += 1) {
-    const result = await load(page);
-    all.push(...result.items);
-    if (all.length >= result.total || result.items.length === 0) break;
+    const result = await fetchPage(page);
+    total = result.total;
+    items.push(...result.items);
+    if (items.length >= total || result.items.length === 0) {
+      return { items, truncated: false };
+    }
   }
-  return all;
+  return { items, truncated: items.length < total };
 }
 
 const query = (page: number) => ({ page, page_size: PAGE_SIZE });
@@ -100,7 +111,7 @@ export function useInventoryData(
       {
         queryKey: inventoryKeys.categories,
         queryFn: () =>
-          fetchAll(
+          collectPages(
             (page) => opsApi.listCategories(query(page)),
             MAX_PAGES.catalog,
           ),
@@ -109,7 +120,7 @@ export function useInventoryData(
       {
         queryKey: inventoryKeys.locations,
         queryFn: () =>
-          fetchAll(
+          collectPages(
             (page) => opsApi.listLocations(query(page)),
             MAX_PAGES.catalog,
           ),
@@ -118,7 +129,10 @@ export function useInventoryData(
       {
         queryKey: inventoryKeys.items,
         queryFn: () =>
-          fetchAll((page) => opsApi.listItems(query(page)), MAX_PAGES.catalog),
+          collectPages(
+            (page) => opsApi.listItems(query(page)),
+            MAX_PAGES.catalog,
+          ),
         enabled,
       },
       {
@@ -126,7 +140,7 @@ export function useInventoryData(
         // Pairs without ledger rows have zero stock, and balancesToUi reads a
         // missing key as zero, so only pairs that have movements are fetched.
         queryFn: () =>
-          fetchAll(
+          collectPages(
             (page) =>
               opsApi.listBalances({ ...query(page), has_movements: true }),
             MAX_PAGES.balances,
@@ -136,7 +150,7 @@ export function useInventoryData(
       {
         queryKey: inventoryKeys.operators,
         queryFn: () =>
-          fetchAll(
+          collectPages(
             (page) => opsApi.listMovementOperators(query(page)),
             MAX_PAGES.operators,
           ),
@@ -156,12 +170,14 @@ export function useInventoryData(
         : "loading";
 
   const data = useMemo<InventoryData>(() => {
-    const operatorRows = (operators?.data ?? []) as MovementOperator[];
+    const operatorRows = (operators?.data?.items ?? []) as MovementOperator[];
     return {
-      categories: (categories?.data ?? []).map(categoryToUi),
-      locations: (locations?.data ?? []).map(locationToUi),
-      items: ((items?.data ?? []) as ApiItem[]).map(itemToUi),
-      balances: balancesToUi((balances?.data ?? []) as InventoryBalance[]),
+      categories: (categories?.data?.items ?? []).map(categoryToUi),
+      locations: (locations?.data?.items ?? []).map(locationToUi),
+      items: ((items?.data?.items ?? []) as ApiItem[]).map(itemToUi),
+      balances: balancesToUi(
+        (balances?.data?.items ?? []) as InventoryBalance[],
+      ),
       reasons: wasteReasons(),
       operators: (users) => operatorsToUi(operatorRows, users),
     };
@@ -173,6 +189,9 @@ export function useInventoryData(
     operators?.data,
   ]);
 
+  // Any capped query means the stock, alerts or pickers miss rows.
+  const truncated = results.some((result) => result.data?.truncated === true);
+
   const refetch = useCallback(() => {
     for (const result of results) void result.refetch();
   }, [results]);
@@ -181,8 +200,9 @@ export function useInventoryData(
     data,
     status,
     refetch,
+    truncated,
     canReadBalances,
-    apiItems: items?.data as ApiItem[] | undefined,
+    apiItems: items?.data?.items as ApiItem[] | undefined,
   };
 }
 
@@ -197,7 +217,7 @@ export function useSourceBalances(locationId: string, enabled: boolean) {
   const result = useQuery({
     queryKey: inventoryKeys.sourceBalances(locationId),
     queryFn: () =>
-      fetchAll(
+      collectPages(
         (page) =>
           opsApi.listBalances({
             ...query(page),
@@ -219,7 +239,7 @@ export function useSourceBalances(locationId: string, enabled: boolean) {
           : "loading";
 
   const balances = useMemo(
-    () => balancesToUi((result.data ?? []) as InventoryBalance[]),
+    () => balancesToUi((result.data?.items ?? []) as InventoryBalance[]),
     [result.data],
   );
 

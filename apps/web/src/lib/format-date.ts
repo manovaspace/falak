@@ -18,6 +18,12 @@ export type FormatDateTimeOptions = {
   date?: boolean;
   /** Include the time of day (default true). */
   time?: boolean;
+  /**
+   * Use the locale's short date and short time styles (for example
+   * 11/15/26, 3:45 PM in English) instead of the day, month and time fields.
+   * Ignores `date` and `time`.
+   */
+  short?: boolean;
 };
 
 /**
@@ -29,11 +35,20 @@ export function formatDateTime(
   locale: Locale,
   options: FormatDateTimeOptions = {},
 ): string {
+  const instant = value instanceof Date ? value : new Date(value);
+
+  if (options.short) {
+    return new Intl.DateTimeFormat(localeTag[locale], {
+      timeZone: BUSINESS_TIME_ZONE,
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(instant);
+  }
+
   const wantsDate = options.date ?? true;
   const wantsTime = options.time ?? true;
   const showDate = wantsDate || !wantsTime;
   const showTime = wantsTime || !wantsDate;
-  const instant = value instanceof Date ? value : new Date(value);
 
   return new Intl.DateTimeFormat(localeTag[locale], {
     timeZone: BUSINESS_TIME_ZONE,
