@@ -81,7 +81,7 @@ request per wave.
 | API-3 | Entitlements returns matching organization ids; provisioning pages and counts over an allow-list or exclusion list. No cross-module join | DONE (wave 5) |
 | API-6, API-7 | Receipt idempotency key; stored payment request hash | WAITS for the receipts branches |
 | API-9 | Authenticate once per module request | TODO |
-| API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | TODO (ledger branch) |
+| API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | DONE (ledger branch) |
 | API-11 | Transactional `stock_balances` table kept with each movement, plus a reconcile test against the ledger | DONE (ledger branch) |
 | API-12 | Stable error codes in the envelope and OpenAPI enums for closed sets | IN PROGRESS: wave 5 coded the subscription, identity and branding refusals and the web maps codes first; about 300 `fiber.NewError` sites still answer `API_ERROR` |
 | WEB-1 | Page and search everywhere; no preload | TODO |
