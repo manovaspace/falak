@@ -340,7 +340,7 @@ func (t sqlMovementBatchTx) lockLocations(ctx context.Context, ids []uuid.UUID) 
 
 func (t sqlMovementBatchTx) balance(ctx context.Context, itemID, locationID uuid.UUID) (quantity.Milli, error) {
 	var balance quantity.Milli
-	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0) FROM inventory.stock_movements WHERE org_id=$3 AND item_id=$1 AND location_id=$2`, itemID, locationID, orgID(ctx)).Scan(&balance)
+	err := t.tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT quantity FROM inventory.stock_balances WHERE org_id=$3 AND item_id=$1 AND location_id=$2), 0)`, itemID, locationID, orgID(ctx)).Scan(&balance)
 	return balance, err
 }
 

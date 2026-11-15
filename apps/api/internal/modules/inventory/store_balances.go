@@ -80,7 +80,7 @@ func (s *PostgresStore) getInventoryBalancesPage(ctx context.Context, page pagin
 	const pairs = ` FROM inventory.items i CROSS JOIN inventory.locations l WHERE i.org_id=$1 AND l.org_id=$1 AND i.is_active AND l.is_active
 		AND ($2::text = '' OR i.sku ILIKE $2 OR i.name_fa ILIKE $2 OR i.name_en ILIKE $2 OR l.code ILIKE $2 OR l.name_fa ILIKE $2 OR l.name_en ILIKE $2)
 		AND ($3::uuid IS NULL OR i.id=$3) AND ($4::uuid IS NULL OR l.id=$4)
-		AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))
+		AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_balances sb0 WHERE sb0.org_id=$1 AND sb0.item_id=i.id AND sb0.location_id=l.id))
 		AND ($6::uuid[] IS NULL OR l.id = ANY($6::uuid[]))`
 	args := []any{orgID(ctx), searchPattern(filter.Q), filter.ItemID, filter.LocationID, filter.WithMovements, locationFilterArg(filter.RestrictLocations, filter.AllowedLocations)}
 	var total int
@@ -93,20 +93,17 @@ func (s *PostgresStore) getInventoryBalancesPage(ctx context.Context, page pagin
 		       COALESCE(ils.min_threshold, i.min_threshold),
 		       COALESCE(ils.warn_threshold, i.warn_threshold),
 		       COALESCE(ils.target_stock, i.target_stock),
-		       COALESCE(SUM(sm.quantity), 0)::float8,
+		       COALESCE(sb.quantity, 0)::float8,
 		       CASE
-		         WHEN COALESCE(SUM(sm.quantity), 0) < 0 THEN 'NEGATIVE_STOCK'
-		         WHEN COALESCE(SUM(sm.quantity), 0) = 0 THEN 'OUT_OF_STOCK'
-		         WHEN COALESCE(SUM(sm.quantity), 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
+		         WHEN COALESCE(sb.quantity, 0) < 0 THEN 'NEGATIVE_STOCK'
+		         WHEN COALESCE(sb.quantity, 0) = 0 THEN 'OUT_OF_STOCK'
+		         WHEN COALESCE(sb.quantity, 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
 		         ELSE 'NORMAL'
 		       END,
-		       MAX(sm.created_at)
+		       sb.last_movement_at
 		FROM selected_pairs p JOIN inventory.items i ON i.id=p.item_id JOIN inventory.locations l ON l.id=p.location_id
 		LEFT JOIN inventory.item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id AND ils.org_id=$1
-		LEFT JOIN inventory.stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id AND sm.org_id=$1
-		GROUP BY i.id, l.id, i.name_fa, i.name_en, i.unit, i.min_threshold,
-		         i.warn_threshold, i.target_stock, ils.min_threshold,
-		         ils.warn_threshold, ils.target_stock
+		LEFT JOIN inventory.stock_balances sb ON sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=l.id
 		ORDER BY i.sku, l.path, i.id, l.id`
 	args = append(args, page.PageSize, page.Offset())
 	rows, err := s.db.QueryContext(ctx, query, args...)

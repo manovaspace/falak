@@ -56,25 +56,22 @@ const inventoryBalancesCTE = `WITH balances AS (
 	       COALESCE(ils.min_threshold, i.min_threshold) AS min_threshold,
 	       COALESCE(ils.warn_threshold, i.warn_threshold) AS warn_threshold,
 	       COALESCE(ils.target_stock, i.target_stock) AS target_stock,
-	       COALESCE(SUM(sm.quantity), 0)::float8 AS current_stock,
+	       COALESCE(sb.quantity, 0)::float8 AS current_stock,
 	       CASE
-	         WHEN COALESCE(SUM(sm.quantity), 0) < 0 THEN 'NEGATIVE_STOCK'
-	         WHEN COALESCE(SUM(sm.quantity), 0) = 0 THEN 'OUT_OF_STOCK'
-	         WHEN COALESCE(SUM(sm.quantity), 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
+	         WHEN COALESCE(sb.quantity, 0) < 0 THEN 'NEGATIVE_STOCK'
+	         WHEN COALESCE(sb.quantity, 0) = 0 THEN 'OUT_OF_STOCK'
+	         WHEN COALESCE(sb.quantity, 0) <= COALESCE(ils.min_threshold, i.min_threshold) THEN 'LOW_STOCK'
 	         ELSE 'NORMAL'
 	       END AS stock_status,
-	       MAX(sm.created_at) AS last_movement_at
+	       sb.last_movement_at AS last_movement_at
 	FROM inventory.items i CROSS JOIN inventory.locations l
 	LEFT JOIN inventory.item_location_settings ils ON ils.item_id=i.id AND ils.location_id=l.id AND ils.org_id=$1
-	LEFT JOIN inventory.stock_movements sm ON sm.item_id=i.id AND sm.location_id=l.id AND sm.org_id=$1
+	LEFT JOIN inventory.stock_balances sb ON sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=l.id
 	WHERE i.org_id=$1 AND l.org_id=$1 AND i.is_active AND l.is_active
 	  AND ($2::text = '' OR i.sku ILIKE $2 OR i.name_fa ILIKE $2 OR i.name_en ILIKE $2 OR l.code ILIKE $2 OR l.name_fa ILIKE $2 OR l.name_en ILIKE $2)
 	  AND ($3::uuid IS NULL OR i.id=$3) AND ($4::uuid IS NULL OR l.id=$4)
-	  AND ($5::boolean = false OR EXISTS (SELECT 1 FROM inventory.stock_movements m WHERE m.org_id=$1 AND m.item_id=i.id AND m.location_id=l.id))
+	  AND ($5::boolean = false OR sb.item_id IS NOT NULL)
 	  AND ($6::uuid[] IS NULL OR l.id = ANY($6::uuid[]))
-	GROUP BY i.id, l.id, i.sku, l.path, i.name_fa, i.name_en, i.unit,
-	         i.min_threshold, i.warn_threshold, i.target_stock,
-	         ils.min_threshold, ils.warn_threshold, ils.target_stock
 )`
 
 const criticalStockPredicate = `current_stock <= min_threshold`
@@ -151,16 +148,14 @@ func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Param
 	return pagination.Result[models.Category]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
 }
 
-// locationStockedItems counts the distinct items whose ledger balance in the
-// location is non-zero, so an item that nets to zero no longer counts as stock.
+// locationStockedItems counts the distinct items whose balance in the location
+// is non-zero, read from the balance table, so an item that nets to zero no
+// longer counts as stock.
 const locationStockedItems = ` LEFT JOIN (
-	SELECT location_id, COUNT(*) AS item_count
-	FROM (
-		SELECT sm.location_id, sm.item_id FROM inventory.stock_movements sm
-		WHERE sm.org_id=$1
-		GROUP BY sm.location_id, sm.item_id HAVING SUM(sm.quantity) <> 0
-	) stocked
-	GROUP BY location_id
+	SELECT sb.location_id, COUNT(*) AS item_count
+	FROM inventory.stock_balances sb
+	WHERE sb.org_id=$1 AND sb.quantity <> 0
+	GROUP BY sb.location_id
 ) li ON li.location_id=l.id`
 
 const locationListSource = ` FROM inventory.locations l` + locationStockedItems + `
@@ -209,13 +204,13 @@ func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params
 	return pagination.Result[models.Location]{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total}, rows.Err()
 }
 
-// itemStockJoin totals an item's ledger quantity across active locations, the
+// itemStockJoin totals an item's balance quantity across active locations, the
 // same sum the balances endpoint reports for each location.
 const itemStockJoin = ` LEFT JOIN (
-	SELECT sm.item_id, SUM(sm.quantity)::float8 AS total_stock
-	FROM inventory.stock_movements sm JOIN inventory.locations l ON l.id=sm.location_id AND l.is_active AND l.org_id=$1
-	WHERE sm.org_id=$1
-	GROUP BY sm.item_id
+	SELECT sb.item_id, SUM(sb.quantity)::float8 AS total_stock
+	FROM inventory.stock_balances sb JOIN inventory.locations l ON l.id=sb.location_id AND l.is_active AND l.org_id=$1
+	WHERE sb.org_id=$1
+	GROUP BY sb.item_id
 ) s ON s.item_id=i.id`
 
 // Item-level status compares the catalog total with the item's own minimum,
@@ -247,7 +242,7 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
 	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
-	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_movements sm WHERE sm.org_id=$1 AND sm.item_id=i.id AND sm.location_id=$5))`
+	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=$5))`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,

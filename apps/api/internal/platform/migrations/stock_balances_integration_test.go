@@ -459,6 +459,97 @@ func TestStockBalancesDownThenUpRebuildsIdentically(t *testing.T) {
 	assertNoStockDrift(t, ctx, db, "after Down+Up")
 }
 
+// TestStockBalanceTriggerRunsForRuntimeRole proves the ledger trigger keeps the
+// balances exact when the runtime role writes the ledger, and that the runtime
+// role can read the balances but cannot write them.
+func TestStockBalanceTriggerRunsForRuntimeRole(t *testing.T) {
+	role := "falak_balance_it_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	db := testutil.OpenPostgresWithRuntimeParams(t, map[string]string{
+		"falak.app_role":       role,
+		"falak.default_org_id": testutil.OrgID.String(),
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	// The role exists before the migrations run, so 00047 grants it SELECT on
+	// the balances and revokes its write rights. The cleanup order follows the
+	// runtime role test.
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`CREATE ROLE "%s" NOLOGIN`, role)); err != nil {
+		t.Fatalf("create runtime role: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.Exec(fmt.Sprintf(`DROP OWNED BY "%s"`, role)); err != nil {
+			t.Errorf("drop owned by runtime role: %v", err)
+		}
+		if _, err := db.Exec(fmt.Sprintf(`DROP ROLE IF EXISTS "%s"`, role)); err != nil {
+			t.Errorf("drop runtime role: %v", err)
+		}
+	})
+
+	configureGoose(t)
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	org := testutil.OrgID
+	f := seedStockFixture(t, ctx, db, org)
+	base := time.Date(2026, 4, 1, 8, 0, 0, 0, time.UTC)
+
+	// The pool may hand this connection to later queries, so the role and the
+	// organization setting are reset before it goes back to the pool.
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := func() {
+		bg := context.Background()
+		_, _ = conn.ExecContext(bg, `RESET ROLE`)
+		_, _ = conn.ExecContext(bg, `RESET app.org_id`)
+		_ = conn.Close()
+	}
+	defer release()
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf(`SET ROLE "%s"`, role)); err != nil {
+		t.Fatalf("set runtime role: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, `SELECT set_config('app.org_id', $1, false)`, org.String()); err != nil {
+		t.Fatalf("set app.org_id: %v", err)
+	}
+
+	// The runtime role writes two ledger rows. The trigger runs as the owner and
+	// applies both to the balance: 7.250 - 2.125 = 5.125.
+	if _, err := conn.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,org_id,item_id,location_id,movement_type,quantity,operator_id,operator_name,created_at)
+		VALUES($1,$2,$3,$4,'INBOUND',$5::numeric,'balance-test','Balance Test',$6)`,
+		uuid.New(), org, f.item1, f.loc1, "7.250", base); err != nil {
+		t.Fatalf("insert inbound movement as runtime role: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,org_id,item_id,location_id,movement_type,quantity,operator_id,operator_name,created_at)
+		VALUES($1,$2,$3,$4,'OUTBOUND',$5::numeric,'balance-test','Balance Test',$6)`,
+		uuid.New(), org, f.item1, f.loc1, "-2.125", base.Add(time.Hour)); err != nil {
+		t.Fatalf("insert outbound movement as runtime role: %v", err)
+	}
+
+	var seen string
+	if err := conn.QueryRowContext(ctx, `SELECT quantity::text FROM inventory.stock_balances WHERE org_id=$1 AND item_id=$2 AND location_id=$3`,
+		org, f.item1, f.loc1).Scan(&seen); err != nil {
+		t.Fatalf("read balance as runtime role: %v", err)
+	}
+	if seen != "5.125" {
+		t.Fatalf("balance as runtime role = %s, want 5.125", seen)
+	}
+
+	// Direct writes to the balances are refused for the runtime role.
+	assertInsufficientPrivilege(ctx, t, conn, fmt.Sprintf(
+		`INSERT INTO inventory.stock_balances(org_id,item_id,location_id,quantity,last_movement_at) VALUES ('%s','%s','%s',1,now())`,
+		org, f.item2, f.loc2))
+	assertInsufficientPrivilege(ctx, t, conn, fmt.Sprintf(
+		`UPDATE inventory.stock_balances SET quantity=0 WHERE org_id='%s' AND item_id='%s' AND location_id='%s'`,
+		org, f.item1, f.loc1))
+
+	// Release the single pooled connection before the superuser checks run.
+	release()
+	assertStockBalance(t, ctx, db, "item1/loc1 after runtime role writes", org, f.item1, f.loc1, "5.125")
+	assertNoStockDrift(t, ctx, db, "after runtime role writes")
+}
+
 // relationCount returns 1 when the relation exists, 0 otherwise.
 func relationCount(t *testing.T, ctx context.Context, db *sql.DB, name string) int {
 	t.Helper()
