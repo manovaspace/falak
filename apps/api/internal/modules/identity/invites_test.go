@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -42,7 +43,7 @@ func inviteProxyApp(t *testing.T, gatewayURL string, trustProxy bool) (*fiber.Ap
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := fiber.Config{}
+	config := fiber.Config{ErrorHandler: middleware.ErrorHandler}
 	if trustProxy {
 		config.TrustProxy = true
 		config.TrustProxyConfig = fiber.TrustProxyConfig{Private: true, Loopback: true}

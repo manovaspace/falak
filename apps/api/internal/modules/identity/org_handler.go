@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // listOrgs proxies Orbit Auth's organization list with the caller's raw bearer
@@ -15,7 +16,7 @@ import (
 func (h AuthHandler) listOrgs(c fiber.Ctx) error {
 	response, err := h.requestWith(c, http.MethodGet, "/api/v1/orgs", nil, true)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -23,7 +24,7 @@ func (h AuthHandler) listOrgs(c fiber.Ctx) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
 	}
 	if contentType := response.Header.Get(fiber.HeaderContentType); contentType != "" {
 		c.Set(fiber.HeaderContentType, contentType)
@@ -39,25 +40,25 @@ func (h AuthHandler) listOrgs(c fiber.Ctx) error {
 func (h AuthHandler) sessionOrg(c fiber.Ctx) error {
 	refresh := c.Cookies(refreshCookie)
 	if refresh == "" {
-		return fiber.NewError(fiber.StatusUnauthorized, "session expired")
+		return apierr.New(fiber.StatusUnauthorized, apierr.SessionExpired, "session expired")
 	}
 	var request struct {
 		OrgID string `json:"org_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "org_id is required")
+		return apierr.New(fiber.StatusBadRequest, apierr.OrgIDRequired, "org_id is required")
 	}
 	orgID := strings.TrimSpace(request.OrgID)
 	if orgID == "" || len(orgID) > 128 {
-		return fiber.NewError(fiber.StatusBadRequest, "org_id is required and must be at most 128 characters")
+		return apierr.New(fiber.StatusBadRequest, apierr.OrgIDRequired, "org_id is required and must be at most 128 characters")
 	}
 	body, err := json.Marshal(map[string]string{"org_id": orgID, "refresh_token": refresh})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "unable to prepare organization switch")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to prepare organization switch")
 	}
 	response, err := h.requestWith(c, http.MethodPost, "/api/v1/session/org", body, true)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -65,7 +66,7 @@ func (h AuthHandler) sessionOrg(c fiber.Ctx) error {
 	}
 	var tokens tokenResponse
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&tokens); err != nil {
-		return fiber.NewError(fiber.StatusBadGateway, "invalid Orbit Auth response")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
 	}
 	return h.completeTokenResponse(c, tokens)
 }
@@ -75,7 +76,7 @@ func (h AuthHandler) sessionOrg(c fiber.Ctx) error {
 // server failure becomes 502 so the gateway's internals never leak.
 func gatewayStatusError(status int, notFound string) error {
 	if status < 400 || status >= 500 {
-		return fiber.NewError(fiber.StatusBadGateway, "Orbit Auth is unavailable")
+		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	message := "request rejected"
 	switch status {
@@ -88,5 +89,5 @@ func gatewayStatusError(status int, notFound string) error {
 	case http.StatusTooManyRequests:
 		message = "too many requests"
 	}
-	return fiber.NewError(status, message)
+	return apierr.New(status, apierr.FromStatus(status), message)
 }

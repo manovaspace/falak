@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 
 	"github.com/gofiber/fiber/v3"
@@ -45,7 +46,7 @@ func orgAuthApp(t *testing.T, gatewayURL string, requireOrgClaim bool) (*fiber.A
 			RequireOrgClaim: requireOrgClaim,
 		},
 	}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	handler.Register(app.Group("/api/v1"))
 	return app, key
 }

@@ -1,5 +1,83 @@
 package apierr
 
+// Identity codes are owned by the identity module: iam, org, members, auth,
+// the internal handlers and the Falak access checks.
+const (
+	InvalidAssignment              Code = "invalid_assignment"
+	InvalidRole                    Code = "invalid_role"
+	AdminRoleForbidden             Code = "admin_role_forbidden"
+	AdminAssignmentForbidden       Code = "admin_assignment_forbidden"
+	LastAdmin                      Code = "last_admin"
+	LastOwner                      Code = "last_owner"
+	RoleExists                     Code = "role_exists"
+	RoleNotFound                   Code = "role_not_found"
+	SystemRole                     Code = "system_role"
+	InvalidAction                  Code = "invalid_action"
+	AssignmentNotFound             Code = "assignment_not_found"
+	RoleInUse                      Code = "role_in_use"
+	InvalidContact                 Code = "invalid_contact"
+	InvalidInvite                  Code = "invalid_invite"
+	InvalidTier                    Code = "invalid_tier"
+	InviteExpired                  Code = "invite_expired"
+	NotOwner                       Code = "not_owner"
+	LocationNotFound               Code = "location_not_found"
+	RoleEscalation                 Code = "role_escalation"
+	UnknownPermission              Code = "unknown_permission"
+	InvalidScope                   Code = "invalid_scope"
+	InvalidAccessState             Code = "invalid_access_state"
+	InvalidDisplayName             Code = "invalid_display_name"
+	DisplayNameRequired            Code = "display_name_required"
+	AccountRenameForbidden         Code = "account_rename_forbidden"
+	AccessNotAssigned              Code = "access_not_assigned"
+	SessionExpired                 Code = "session_expired"
+	InternalAuthenticationRequired Code = "internal_authentication_required"
+	OrgIDRequired                  Code = "org_id_required"
+	InvalidOrgID                   Code = "invalid_org_id"
+	ScopeTypeRequired              Code = "scope_type_required"
+	ScopeIDRequired                Code = "scope_id_required"
+	TooManyScopes                  Code = "too_many_scopes"
+	SubjectsRequired               Code = "subjects_required"
+	TooManySubjects                Code = "too_many_subjects"
+	PatternRequired                Code = "pattern_required"
+)
+
 // identityCodes holds codes owned by the identity module, including iam, org,
 // members, auth and the internal handlers.
-var identityCodes = []Code{}
+var identityCodes = []Code{
+	InvalidAssignment,
+	InvalidRole,
+	AdminRoleForbidden,
+	AdminAssignmentForbidden,
+	LastAdmin,
+	LastOwner,
+	RoleExists,
+	RoleNotFound,
+	SystemRole,
+	InvalidAction,
+	AssignmentNotFound,
+	RoleInUse,
+	InvalidContact,
+	InvalidInvite,
+	InvalidTier,
+	InviteExpired,
+	NotOwner,
+	LocationNotFound,
+	RoleEscalation,
+	UnknownPermission,
+	InvalidScope,
+	InvalidAccessState,
+	InvalidDisplayName,
+	DisplayNameRequired,
+	AccountRenameForbidden,
+	AccessNotAssigned,
+	SessionExpired,
+	InternalAuthenticationRequired,
+	OrgIDRequired,
+	InvalidOrgID,
+	ScopeTypeRequired,
+	ScopeIDRequired,
+	TooManyScopes,
+	SubjectsRequired,
+	TooManySubjects,
+	PatternRequired,
+}

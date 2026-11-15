@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 
 	"github.com/gofiber/fiber/v3"
@@ -56,7 +57,7 @@ func TestAuthenticatorGatesUnprovisionedOrganizations(t *testing.T) {
 		RequireOrgClaim: false,
 	}
 
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Get("/protected", authenticator.Middleware(""), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})

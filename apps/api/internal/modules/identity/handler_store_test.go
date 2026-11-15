@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
@@ -34,7 +35,7 @@ func TestListAssignmentsReturnsStoreRows(t *testing.T) {
 		items: []RoleAssignment{{Subject: "orbit-subject", DisplayName: "Sara", Roles: []string{"staff"}, FirstSeen: seen, LastSeen: seen}},
 		total: 1,
 	}}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Get("/users/roles", repository.ListAssignments)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), fiber.TestConfig{Timeout: 0})
@@ -56,7 +57,7 @@ func TestListAssignmentsReturnsStoreRows(t *testing.T) {
 
 func TestListAssignmentsStoreFailureIs500(t *testing.T) {
 	repository := Repository{Store: fakeAccessStore{err: errors.New("connection reset")}}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Get("/users/roles", repository.ListAssignments)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/roles", nil), fiber.TestConfig{Timeout: 0})
