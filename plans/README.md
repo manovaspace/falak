@@ -69,47 +69,48 @@ once the owner picks them.
 | WEB-9 (part) | No raw palette classes remain (`no-raw-palette.test.ts` guards it). Raw `<button>` / `<input>` elements remain |
 | U4 | The history item picker's confirm button is pinned above the dock; its controls are 44 px |
 
-## Needs a decision (no plan yet)
+## Decided on 2026-11-15
 
-Ordered by leverage. "API-n" and "WEB-n" are stable ids for this list.
+The owner answered the open findings on 2026-11-15 and delegated the rest with
+"choose the best options for long-term SaaS". Work runs in waves, one pull
+request per wave.
 
-| Id | Finding | Evidence | Effort | Why it waits |
-|---|---|---|---|---|
-| API-2 | Subscription status `suspended` and `ends_at` change nothing: a suspended tenant works as before | no non-test reader of `SubscriptionSuspended`; `entitlements/store_postgres.go` `Enabled` checks the module row only | M | What should suspension block (recommended: writes refused with `subscription_suspended`, reads and the plan page stay open)? |
-| API-3 | Staff tenant list filters after paging and runs about 3 queries per tenant; `total` ignores the filter | `staff/handler.go:66-111`, `:275`, `:313` | M | Tenants live in `provisioning` and subscriptions in `entitlements`; filtering in SQL needs a join across the two modules, which the module boundary forbids. Needs a port that returns the matching organization ids first |
-| API-6 | Creating a receipt has no idempotency key, so a retry duplicates the receipt and its first payment | `receipts/handler.go:267-378`, `application.go:61-199` | M | Needs a migration and a client change |
-| API-7 | A reused payment idempotency key with a different amount returns the earlier payment as success | `receipts/store_postgres.go:490-500` compares the receipt id only | S | Needs a stored request hash (migration) |
-| API-9 | Each module request authenticates twice (prefix guard plus per-route middleware) | `httpapi/routes.go:152-155,171-174,218-221` | S | Certain; plan on request |
-| API-10 | Stock arithmetic in `float64` over a `NUMERIC(12,3)` ledger | `inventory/movement_batches.go:105-114`, `store_movements.go:248-251` | M | Medium confidence; needs a reproduction first |
-| API-11 | Balances are summed from the whole ledger on each read | `inventory/store_balances.go:14-30` | L | Measure with `EXPLAIN` before acting |
-| API-12 | Error envelope code is always `API_ERROR`; staff routes use real codes | `middleware/error_envelope.go:122`, `staff/handler.go:456-467` | M | Client-visible contract change |
-| WEB-1 | The shell loads the whole inventory in serial 100-row pages and silently stops at 1,000 items / 3,000 balances | `lib/data/inventory.ts:45-63`, `lib/store.ts:190` | M-L | Design choice: page and search everywhere, or show "truncated" |
-| WEB-3 | 60 of 132 test files assert on source text; payroll math, `OpsApiClient` and the inventory hooks have no behavioural test | e.g. `lib/no-toasts.test.ts`; `packages/people/src/domain/payroll.ts` | M-L | Four such tests had to be edited in this PR for harmless changes |
-| WEB-4 | Console staff token lives in `localStorage` and a script-set cookie; `NEXT_PUBLIC_STAFF_DEV_TOKEN` is inlined into the bundle | `apps/console/src/lib/auth.ts:12-36` | M | Tied to the missing Keycloak flow |
-| WEB-5 | Console re-implements web i18n, numerals, Icon map, error pages and token generation | `apps/console/src/lib/i18n.tsx`, `components/Icon.tsx` | M | Extract a shared package, or accept |
-| WEB-7 | Local `DatePicker` and `SearchableSelect` overlap kit `DateTimePicker` and `Combobox`; two extra date libraries ship | `components/DatePicker.tsx` | M | Kit parity (Jalali, min date) unverified |
-| WEB-8 | Receipt drafts (with the photo) survive sign-out and are keyed by user, not by organization | `lib/receipt-draft.ts:11,154` | S | Receipt wizard is being reworked on another branch |
-| WEB-9 | 16 raw palette classes and 65 raw `<button>/<input>` sites bypass tenant theming | `StockStatusBadge.tsx`, `ReceiptWizard.tsx` | S-M | Mostly in files under active redesign |
-| WEB-10 | Root dependency catalog pins `next 16.4.3` while both apps hard-code `16.4.6` | root `package.json`, `apps/*/package.json` | S | Renovate owns versions; choose catalog or literals |
-| WEB-12 | Reloading during the organization switch right after sign-in logs the user out | refresh token rotates in the switch; the aborted response never stores the new cookie (reproduced with a browser script) | S-M | Low severity; needs a grace window in Orbit Auth or a deferred switch |
-| KIT-1 | Row list semantics: `ul` whose `li` carry a role | axe `aria-required-children` (critical) on every list page | S | Fix belongs in `@manovaspace/ui` |
-| KIT-2 | `EntityBrowser` card should zero `--page-gutter` itself | this PR patches nine call sites | S | Fix belongs in `@manovaspace/ui` |
-| OPS-1 | Demo API (`demo` branch) is behind `main`: web shows Finance → Categories, the API has no `receipts.categories.manage` | session of the developer persona on 2026-11-14 | — | Deploy `main` to `demo` |
-| OPS-2 | `deploy/split/Caddyfile` routes prefixes that no longer exist and nothing references it | `deploy/split/Caddyfile` | S | Delete or rewrite; infra file |
+| Id | Decision | Status |
+|---|---|---|
+| API-2 | Suspended or expired subscription: writes refused with 403 `subscription_suspended` / `subscription_expired`; reads and the plan page stay open; the web shows a read-only notice | DONE (wave 5) |
+| API-3 | Entitlements returns matching organization ids; provisioning pages and counts over an allow-list or exclusion list. No cross-module join | DONE (wave 5) |
+| API-6, API-7 | Receipt idempotency key; stored payment request hash | WAITS for the receipts branches |
+| API-9 | Authenticate once per module request | TODO |
+| API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | TODO (ledger branch) |
+| API-11 | Transactional `stock_balances` table kept with each movement, plus a reconcile test against the ledger | TODO (ledger branch, after API-10) |
+| API-12 | Stable error codes in the envelope and OpenAPI enums for closed sets | IN PROGRESS: wave 5 coded the subscription, identity and branding refusals and the web maps codes first; about 300 `fiber.NewError` sites still answer `API_ERROR` |
+| WEB-1 | Page and search everywhere; no preload | TODO |
+| WEB-4 | Console sign-in through Keycloak OIDC (code + PKCE) with an httpOnly session cookie | TODO; creating the Keycloak client is shared infrastructure and asks first |
+| WEB-5 | Shared workspace package for i18n and shell parts; digits and icons from the kit | TODO |
+| WEB-7 | Kit `DateTimePicker` and `Combobox` gain Jalali and min date, then the local pickers go | TODO (kit first) |
+| WEB-8 | Drafts keyed by organization and cleared on sign-out | WAITS for the receipts branches |
+| WEB-10 | The catalog is the single Next.js version (16.4.6); apps use `catalog:` | DONE (wave 6) |
+| WEB-12 | Do the organization switch server-side in the login response; the Orbit Auth grace window is a separate issue | TODO |
+| KIT-1 | `Row` is always an `li`; `onPress` and `asChild` render the action inside it | DONE (`@manovaspace/ui` 1.5.0; adopted in wave 6) |
+| KIT-2 | `EntityBrowser` zeroes `--page-gutter` in its body | DONE (`@manovaspace/ui` 1.5.0; call-site patches removed in wave 6) |
+| OPS-1 | Deploy `main` to the demo | DONE (2026-11-15) |
+| OPS-2 | Delete `deploy/split/Caddyfile` | DONE (wave 6) |
+| Copy | Hard-coded Persian text outside the catalogs moves into the catalogs; a test refuses new occurrences | DONE (wave 6) |
+
+Still open from this list: WEB-3 (behavioural tests instead of source-text
+tests) and WEB-9 (raw `<button>` / `<input>` elements).
 
 State-machine findings not done here (receipts overlays, receipt wizard pages,
 organization switch, members overlays, branding asset, staff draft, status
 vocabulary) and the page-by-page UX review are in
 `docs/design/2026-11-14-ux-and-state-review.md`.
 
-## Payroll behaviour worth a decision
+## Payroll behaviour (decided 2026-11-15, done in wave 5)
 
-Pinned by the new characterization tests, not changed:
-
-- Deductions above gross give a negative net pay (base 1,000,000, deductions 1,100,000: net -100,000).
-- An inactive employee is paid in full.
-- An evaluation for another employee or another period is applied without a check.
-- Job level does not affect pay.
+- Deductions above gross keep the negative net pay and flag it (`negative_net_pay`).
+- An inactive employee is paid nothing.
+- An evaluation for another employee or another period is refused (`PayrollInputError`).
+- Job level is descriptive and does not affect pay.
 
 ## Findings considered and rejected
 
