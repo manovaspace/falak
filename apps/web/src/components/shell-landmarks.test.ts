@@ -41,9 +41,10 @@ describe("shell landmarks and navigation", () => {
 });
 
 describe("all modules and sign-in headings", () => {
-  it("titles all modules with an h1 at every width", () => {
+  it("leaves the all-modules heading to the shell header", () => {
+    // The shell header renders the page title as the h1 at every width.
     const page = read("./AllModulesPage.tsx");
-    assert.ok(page.includes("<h1"));
+    assert.equal(page.includes("<h1"), false);
     assert.equal(page.includes("<h2"), false);
   });
 

@@ -525,7 +525,7 @@ export default function ActivityPage({
     <div className="page -mt-2 !pt-0 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
-        title={t("history")}
+        aria-label={t("history")}
         description={totalLabel}
         resultMeta={
           <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">

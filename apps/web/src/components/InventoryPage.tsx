@@ -202,7 +202,7 @@ export default function InventoryPage({
       )}
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
-        title={t("inventory")}
+        aria-label={t("inventory")}
         description={
           tab === "items" && stockVisible
             ? `${totalLabel} · ${t("allStock")}`

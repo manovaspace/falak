@@ -136,7 +136,7 @@ export default function PeoplePage() {
     </p>
   ) : (
     <EntityBrowser
-      title={t("peopleTitle")}
+      aria-label={t("peopleTitle")}
       description={t("staffPageDescription")}
       primaryAction={
         <div className="flex items-center gap-2">

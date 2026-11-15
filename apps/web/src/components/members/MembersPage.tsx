@@ -294,7 +294,7 @@ export function MembersPage() {
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
-        title={t("sectionMembers")}
+        aria-label={t("sectionMembers")}
         description={t("membersDescription")}
         primaryAction={
           canInvite ? (
