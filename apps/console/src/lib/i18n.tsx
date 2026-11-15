@@ -149,6 +149,16 @@ const messages = {
     modules_hint: "مدیریت فعال‌سازی ماژول‌های مجاز در پلن جاری این مستأجر.",
     review_in_requests: "بررسی در کارتابل درخواست‌ها",
     plan_label: "پلن",
+    staff_write_failed: "ذخیره انجام نشد. دوباره تلاش کنید.",
+    staff_connection_error:
+      "مشکل در اتصال به سرور. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+    staff_plan_not_found:
+      "پلن انتخاب‌شده دیگر در دسترس نیست. فهرست را تازه کنید و پلن دیگری انتخاب کنید.",
+    staff_module_not_in_plan:
+      "این ماژول در پلن فعلی مستأجر مجاز نیست. ابتدا پلن را تغییر دهید.",
+    staff_limit_negative: "سقف مصرف نمی‌تواند منفی باشد.",
+    staff_request_resolved:
+      "این درخواست قبلاً بررسی شده است. فهرست را تازه کنید.",
   },
   en: {
     app_title: "Falak Console",
@@ -280,6 +290,16 @@ const messages = {
       "Manage which modules are enabled under this tenant's current plan.",
     review_in_requests: "Review in requests inbox",
     plan_label: "Plan",
+    staff_write_failed: "Could not save. Try again.",
+    staff_connection_error:
+      "Connection problem. Check your connection and try again.",
+    staff_plan_not_found:
+      "The selected plan is no longer available. Refresh the list and pick another plan.",
+    staff_module_not_in_plan:
+      "This module is not allowed by the tenant's current plan. Change the plan first.",
+    staff_limit_negative: "A resource limit cannot be negative.",
+    staff_request_resolved:
+      "This request was already resolved. Refresh the list.",
   },
 } as const;
 

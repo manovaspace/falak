@@ -15,6 +15,11 @@ import {
   toggleStaffTenantModule,
 } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import {
+  staffReasonError,
+  staffRequestError,
+  staffWriteErrorKey,
+} from "../../lib/staff-errors";
 
 interface ToggleModuleDialogProps {
   open: boolean;
@@ -47,7 +52,7 @@ export function ToggleModuleDialog({
     mutationFn: async () => {
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(t("reason_min_length"));
+        throw staffReasonError();
       }
 
       const res = await toggleStaffTenantModule({
@@ -62,10 +67,7 @@ export function ToggleModuleDialog({
         },
       });
       if (res.error) {
-        throw new Error(
-          (res.error as { message?: string })?.message ||
-            "Failed to toggle module",
-        );
+        throw staffRequestError(res);
       }
       return res.data;
     },
@@ -76,8 +78,8 @@ export function ToggleModuleDialog({
       setReason("");
       setError("");
     },
-    onError: (err: Error) => {
-      setError(err.message);
+    onError: (err: unknown) => {
+      setError(t(staffWriteErrorKey(err)));
     },
   });
 

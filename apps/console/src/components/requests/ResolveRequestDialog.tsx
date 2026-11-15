@@ -11,6 +11,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { resolveStaffModuleRequest } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import {
+  staffReasonError,
+  staffRequestError,
+  staffWriteErrorKey,
+} from "../../lib/staff-errors";
 
 interface ResolveRequestDialogProps {
   open: boolean;
@@ -46,7 +51,7 @@ export function ResolveRequestDialog({
       if (!request) return;
       const trimmedReason = reason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(t("reason_min_length"));
+        throw staffReasonError();
       }
 
       const res = await resolveStaffModuleRequest({
@@ -58,10 +63,7 @@ export function ResolveRequestDialog({
         },
       });
       if (res.error) {
-        throw new Error(
-          (res.error as { message?: string })?.message ||
-            "Failed to resolve request",
-        );
+        throw staffRequestError(res);
       }
       return res.data;
     },
@@ -80,8 +82,8 @@ export function ResolveRequestDialog({
       setReason("");
       setError("");
     },
-    onError: (err: Error) => {
-      setError(err.message);
+    onError: (err: unknown) => {
+      setError(t(staffWriteErrorKey(err)));
     },
   });
 

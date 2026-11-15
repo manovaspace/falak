@@ -105,7 +105,8 @@ function errorCopy(
     case "permission":
       return t("listPermissionDenied");
     case "other":
-      return error.message ?? t("listLoadFailed");
+      // The message is English server or client text, so it is never shown.
+      return t("listLoadFailed");
   }
 }
 
