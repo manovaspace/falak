@@ -114,8 +114,14 @@ func (r Repository) roles(ctx context.Context, subject string) ([]authorization.
 	return r.Store.Roles(ctx, subject)
 }
 
+// AccessTokenVerifier parses an Orbit access token. The remote verifier
+// satisfies it; tests supply a fake that counts the calls.
+type AccessTokenVerifier interface {
+	ParseAccessToken(raw string) (*orbittoken.AccessClaims, error)
+}
+
 type Authenticator struct {
-	Verifier   *orbittoken.RemoteVerifier
+	Verifier   AccessTokenVerifier
 	Repository Repository
 	// Authorizer is the scoped v2 checker. When nil, the legacy Evaluator
 	// fallback keeps older call sites and tests working unchanged.
@@ -199,112 +205,149 @@ func (a Authenticator) MiddlewareAnyScopedAcrossLocations(scopes ScopeFunc, perm
 
 func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		value := strings.TrimSpace(c.Get("Authorization"))
-		if !strings.HasPrefix(value, "Bearer ") {
-			return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
-		}
-		claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
-		if err != nil {
-			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
-		}
-		if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
+		auth, done, err := a.authenticate(c, strings.TrimSpace(c.Get("Authorization")))
+		if done || err != nil {
 			return err
 		}
-		orgID := tenancy.MustOrg(c.Context())
-		// The tenant and the authenticated subject are now known. Put the
-		// subject on the request context for RequestAttrs and re-apply the
-		// registered attributes to the span opened before authentication.
-		subject := claims.Subject
-		c.SetContext(middleware.WithSubject(c.Context(), subject))
-		orbit.AnnotateSpan(c.Context())
-		if a.Provisioning != nil {
-			provisioned, err := a.Provisioning.Provisioned(c.Context(), orgID)
-			if err != nil {
-				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check organization provisioning")
-			}
-			if !provisioned {
-				return middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgNotProvisioned, "organization is not provisioned")
-			}
-		}
-		// Role and assignment reads are cached for this request only.
-		c.SetContext(withAuthorizationCache(c.Context()))
+		return a.authorize(c, auth, scopes, acrossLocations, everyScope, permissions...)
+	}
+}
 
-		roles, err := a.Repository.roles(c.Context(), subject)
+// authenticatedRequest is the authentication result of one request. The first
+// middleware pass on a request stores it on the request context. Later passes
+// on the same request reuse it and run only their own permission check.
+type authenticatedRequest struct {
+	subject       string
+	orgID         uuid.UUID
+	roles         []authorization.Role
+	authorization string
+}
+
+// authenticatedRequestKey is unexported, so only this package reads or writes
+// the stored result. Nothing a client sends can set it.
+type authenticatedRequestKey struct{}
+
+// authenticate verifies the bearer token, the organization, provisioning and
+// the roles. It reuses the result an earlier pass on the same request stored,
+// when the Authorization header value is unchanged. done reports that the
+// response is already written and the chain must stop.
+func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticatedRequest, done bool, err error) {
+	if prior, ok := c.Context().Value(authenticatedRequestKey{}).(authenticatedRequest); ok && prior.authorization == value {
+		return prior, false, nil
+	}
+	if !strings.HasPrefix(value, "Bearer ") {
+		return authenticatedRequest{}, false, apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
+	}
+	claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
+	if err != nil {
+		return authenticatedRequest{}, false, apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
+	}
+	if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
+		return authenticatedRequest{}, false, err
+	}
+	orgID := tenancy.MustOrg(c.Context())
+	// The tenant and the authenticated subject are now known. Put the
+	// subject on the request context for RequestAttrs and re-apply the
+	// registered attributes to the span opened before authentication.
+	subject := claims.Subject
+	c.SetContext(middleware.WithSubject(c.Context(), subject))
+	orbit.AnnotateSpan(c.Context())
+	if a.Provisioning != nil {
+		provisioned, err := a.Provisioning.Provisioned(c.Context(), orgID)
 		if err != nil {
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve Falak access")
+			return authenticatedRequest{}, false, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check organization provisioning")
 		}
-		if len(roles) == 0 && requiresPermission(permissions) {
-			return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
+		if !provisioned {
+			return authenticatedRequest{}, true, middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgNotProvisioned, "organization is not provisioned")
 		}
+	}
+	// Role and assignment reads are cached for this request only.
+	c.SetContext(withAuthorizationCache(c.Context()))
 
-		principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
-		allowed := !requiresPermission(permissions)
-		if !allowed {
-			resource := authorization.Resource{OrgID: orgID.String()}
-			if scopes != nil {
-				resource.Scopes = scopes(c)
+	roles, err := a.Repository.roles(c.Context(), subject)
+	if err != nil {
+		return authenticatedRequest{}, false, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve Falak access")
+	}
+	auth = authenticatedRequest{subject: subject, orgID: orgID, roles: roles, authorization: value}
+	c.SetContext(context.WithValue(c.Context(), authenticatedRequestKey{}, auth))
+	return auth, false, nil
+}
+
+// authorize runs one pass's permission check against the authenticated request
+// and attaches the principal to the request.
+func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) error {
+	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
+	if len(roles) == 0 && requiresPermission(permissions) {
+		return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
+	}
+
+	principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
+	allowed := !requiresPermission(permissions)
+	if !allowed {
+		resource := authorization.Resource{OrgID: orgID.String()}
+		if scopes != nil {
+			resource.Scopes = scopes(c)
+		}
+		for _, permission := range permissions {
+			if permission == "" {
+				allowed = true
+				break
 			}
-			for _, permission := range permissions {
-				if permission == "" {
-					allowed = true
-					break
-				}
-				if everyScope && len(resource.Scopes) > 0 {
-					allowed = true
-					for _, scope := range resource.Scopes {
-						decision, err := a.check(c.Context(), principal, permission, authorization.Resource{
-							OrgID:  resource.OrgID,
-							Scopes: []authorization.Scope{scope},
-						})
-						if err != nil {
-							return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
-						}
-						if !decision.Allowed {
-							allowed = false
-							break
-						}
-					}
-					if allowed {
-						break
-					}
-					continue
-				}
-				decision, err := a.check(c.Context(), principal, permission, resource)
-				if err != nil {
-					return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
-				}
-				if decision.Allowed {
-					allowed = true
-					break
-				}
-			}
-			if !allowed && acrossLocations && len(resource.Scopes) == 0 && a.Authorizer != nil {
-				for _, permission := range permissions {
-					all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
+			if everyScope && len(resource.Scopes) > 0 {
+				allowed = true
+				for _, scope := range resource.Scopes {
+					decision, err := a.check(c.Context(), principal, permission, authorization.Resource{
+						OrgID:  resource.OrgID,
+						Scopes: []authorization.Scope{scope},
+					})
 					if err != nil {
 						return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
 					}
-					if all || len(ids) > 0 {
-						allowed = true
+					if !decision.Allowed {
+						allowed = false
 						break
 					}
 				}
+				if allowed {
+					break
+				}
+				continue
+			}
+			decision, err := a.check(c.Context(), principal, permission, resource)
+			if err != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
+			}
+			if decision.Allowed {
+				allowed = true
+				break
 			}
 		}
-		if !allowed {
-			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		if !allowed && acrossLocations && len(resource.Scopes) == 0 && a.Authorizer != nil {
+			for _, permission := range permissions {
+				all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
+				if err != nil {
+					return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
+				}
+				if all || len(ids) > 0 {
+					allowed = true
+					break
+				}
+			}
 		}
-
-		c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})
-		if a.Authorizer != nil {
-			c.Locals("checker", a.Authorizer)
-			c.SetContext(withAuthorization(c.Context(), a.Authorizer, principal))
-		}
-		if a.Evaluator != nil {
-			c.Locals("evaluator", a.Evaluator)
-		}
-		return c.Next()
 	}
+	if !allowed {
+		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+	}
+
+	c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})
+	if a.Authorizer != nil {
+		c.Locals("checker", a.Authorizer)
+		c.SetContext(withAuthorization(c.Context(), a.Authorizer, principal))
+	}
+	if a.Evaluator != nil {
+		c.Locals("evaluator", a.Evaluator)
+	}
+	return c.Next()
 }
 
 func (a Authenticator) check(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (authorization.Decision, error) {
