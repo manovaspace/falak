@@ -135,7 +135,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 		Evaluator:   evaluator,
 	}
 
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	store := newTestStore(db)
 	handler := NewHandler(store)
 	handler.RegisterRoutes(app, authenticator)

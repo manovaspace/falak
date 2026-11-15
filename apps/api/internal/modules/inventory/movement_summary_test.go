@@ -3,12 +3,10 @@ package inventory
 import (
 	"net/http/httptest"
 	"testing"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestMovementSummaryRejectsInvalidRequests(t *testing.T) {
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	// Validation fails before the store is touched, so none is needed here.
 	app.Get("/", (&Handler{}).GetMovementSummary)
 	cases := map[string]string{

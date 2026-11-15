@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
@@ -256,7 +257,7 @@ func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, 
 		return models.MovementBatch{}, err
 	}
 	if oldHash != requestHash || oldSubject != subject {
-		return models.MovementBatch{}, fmt.Errorf("%w: request_id was already used for a different operation", ErrConflict)
+		return models.MovementBatch{}, conflictError(apierr.RequestIDReused, "request_id was already used for a different operation")
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM inventory.stock_movements sm WHERE sm.batch_id=$1 AND sm.org_id=$2 ORDER BY sm.created_at,sm.id`, result.ID, orgID(ctx))
 	if err != nil {

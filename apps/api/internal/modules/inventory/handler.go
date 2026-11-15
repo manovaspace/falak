@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -199,12 +201,12 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	switch {
 	case locationID != nil:
 		if !balancesReadAllowed(c, locationID) {
-			return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances at this location")
+			return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances at this location")
 		}
 	case identity.CheckerFromCtx(c) == nil:
 		// The legacy evaluator has no scopes; keep its organization-wide rule.
 		if !balancesReadAllowed(c, nil) {
-			return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+			return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
 		}
 	default:
 		all, allowed, err := allowedLocations(c, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
@@ -213,7 +215,7 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 		}
 		if !all {
 			if len(allowed) == 0 {
-				return fiber.NewError(fiber.StatusForbidden, "inventory.balance.read is required to read balances across locations")
+				return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
 			}
 			filter.RestrictLocations = true
 			filter.AllowedLocations = allowed
@@ -223,7 +225,7 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	switch status {
 	case "", "critical", "approaching", "ok", "alert":
 	default:
-		return fiber.NewError(400, "status must be critical, approaching, ok, or alert")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be critical, approaching, ok, or alert")
 	}
 	withMovements, err := queryWithMovements(c)
 	if err != nil {
@@ -273,11 +275,11 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 	case "oldest":
 		oldest = true
 	default:
-		return fiber.NewError(400, "sort must be newest or oldest")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be newest or oldest")
 	}
 	reasonCode := strings.TrimSpace(c.Query("reason_code"))
 	if len(reasonCode) > 100 {
-		return fiber.NewError(400, "reason_code must be at most 100 characters")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, "reason_code must be at most 100 characters")
 	}
 	from, err := queryTime(c, "from", false)
 	if err != nil {
@@ -288,7 +290,7 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 		return err
 	}
 	if from != nil && to != nil && !from.Before(*to) {
-		return fiber.NewError(400, "from must be before to")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "from must be before to")
 	}
 
 	transactionID, err := queryID(c, "transaction_id")
@@ -406,10 +408,10 @@ func (h *Handler) GetMovementSummary(c fiber.Ctx) error {
 		return err
 	}
 	if from == nil || to == nil {
-		return fiber.NewError(400, "from and to are required")
+		return apierr.New(fiber.StatusBadRequest, apierr.DateRangeRequired, "from and to are required")
 	}
 	if !from.Before(*to) {
-		return fiber.NewError(400, "from must be before to")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "from must be before to")
 	}
 	interval := strings.TrimSpace(c.Query("interval"))
 	maxDays := maxSummaryDays
@@ -419,20 +421,20 @@ func (h *Handler) GetMovementSummary(c fiber.Ctx) error {
 	case summaryIntervalHours:
 		maxDays = maxSummaryHourlyDay
 	default:
-		return fiber.NewError(400, "interval must be day or 3h")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSummaryInterval, "interval must be day or 3h")
 	}
 	if to.Sub(*from) > time.Duration(maxDays)*24*time.Hour {
-		return fiber.NewError(400, fmt.Sprintf("range for interval %s is at most %d days", interval, maxDays))
+		return apierr.New(fiber.StatusBadRequest, apierr.SummaryRangeTooLarge, fmt.Sprintf("range for interval %s is at most %d days", interval, maxDays))
 	}
 	timezone := strings.TrimSpace(c.Query("timezone"))
 	if timezone == "" {
 		timezone = "Asia/Tehran"
 	}
 	if len(timezone) > 64 || timezone == "Local" {
-		return fiber.NewError(400, "timezone must be an IANA timezone name")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidTimezone, "timezone must be an IANA timezone name")
 	}
 	if _, err := time.LoadLocation(timezone); err != nil {
-		return fiber.NewError(400, "timezone must be an IANA timezone name")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidTimezone, "timezone must be an IANA timezone name")
 	}
 	summary, err := h.store.GetMovementSummary(c.Context(), MovementSummaryFilters{
 		From: *from, To: *to, Interval: interval, Timezone: timezone, OperatorID: movementOperatorScope(c),
@@ -453,7 +455,7 @@ func (h *Handler) GetDashboardSummary(c fiber.Ctx) error {
 	if raw := strings.TrimSpace(c.Query("recent_limit")); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 {
-			return fiber.NewError(400, "recent_limit must be an integer from 1 to 10")
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidRecentLimit, "recent_limit must be an integer from 1 to 10")
 		}
 		if parsed > maxDashboardRecentLimit {
 			parsed = maxDashboardRecentLimit
@@ -474,7 +476,7 @@ func (h *Handler) GetDashboardSummary(c fiber.Ctx) error {
 func collectionPage(c fiber.Ctx) (pagination.Params, error) {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return pagination.Params{}, fiber.NewError(400, err.Error())
+		return pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	return page, nil
 }
@@ -487,7 +489,7 @@ func queryWithMovements(c fiber.Ctx) (bool, error) {
 	case "true":
 		return true, nil
 	default:
-		return false, fiber.NewError(400, "has_movements must be true or false")
+		return false, apierr.New(fiber.StatusBadRequest, apierr.InvalidHasMovements, "has_movements must be true or false")
 	}
 }
 
@@ -502,7 +504,7 @@ func queryActive(c fiber.Ctx) (*bool, error) {
 		value := false
 		return &value, nil
 	default:
-		return nil, fiber.NewError(400, "is_active must be true or false")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidIsActive, "is_active must be true or false")
 	}
 }
 
@@ -518,7 +520,7 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 	}
 	subject := strings.TrimSpace(identity.Subject(c))
 	if subject == "" {
-		return DashboardScope{}, fiber.NewError(fiber.StatusForbidden, "movements.read.all or an identified subject is required to read the dashboard")
+		return DashboardScope{}, apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "movements.read.all or an identified subject is required to read the dashboard")
 	}
 	scope.OperatorID = subject
 	return scope, nil
@@ -554,7 +556,7 @@ func allowedLocations(c fiber.Ctx, permissions ...authorization.Permission) (boo
 }
 
 func errorFromLocationScope(err error) error {
-	return fiber.NewError(fiber.StatusInternalServerError, "unable to resolve location access")
+	return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve location access")
 }
 
 // balancesReadAllowed reports whether the caller may read the requested slice
@@ -576,7 +578,7 @@ func queryID(c fiber.Ctx, name string) (*uuid.UUID, error) {
 	}
 	id, err := uuid.Parse(value)
 	if err != nil {
-		return nil, fiber.NewError(400, name+" must be a UUID")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, name+" must be a UUID")
 	}
 	return &id, nil
 }
@@ -593,13 +595,13 @@ func queryIDList(c fiber.Ctx, name string) ([]uuid.UUID, error) {
 	}
 	parts := strings.Split(raw, ",")
 	if len(parts) > maxFilterListLen {
-		return nil, fiber.NewError(400, fmt.Sprintf("%s accepts at most %d values", name, maxFilterListLen))
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, fmt.Sprintf("%s accepts at most %d values", name, maxFilterListLen))
 	}
 	ids := make([]uuid.UUID, 0, len(parts))
 	for _, part := range parts {
 		id, err := uuid.Parse(strings.TrimSpace(part))
 		if err != nil {
-			return nil, fiber.NewError(400, name+" must be a comma-separated list of UUIDs")
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, name+" must be a comma-separated list of UUIDs")
 		}
 		ids = append(ids, id)
 	}
@@ -616,7 +618,7 @@ func queryMovementTypes(c fiber.Ctx) ([]string, error) {
 	for _, part := range strings.Split(raw, ",") {
 		name := strings.TrimSpace(part)
 		if _, ok := movementTypeRows[name]; !ok {
-			return nil, fiber.NewError(400, "movement_type must be a comma-separated list of intake, transfer, usage, waste, or adjust")
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "movement_type must be a comma-separated list of intake, transfer, usage, waste, or adjust")
 		}
 		types = append(types, name)
 	}
@@ -626,7 +628,7 @@ func queryMovementTypes(c fiber.Ctx) ([]string, error) {
 func querySearch(c fiber.Ctx) (string, error) {
 	value := strings.TrimSpace(c.Query("q"))
 	if len(value) > 200 {
-		return "", fiber.NewError(400, "q must be at most 200 characters")
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
 	}
 	return value, nil
 }
@@ -639,7 +641,7 @@ func queryItemSort(c fiber.Ctx) (string, error) {
 	case "", "name_asc", "name_desc", "stock_desc", "stock_asc":
 		return value, nil
 	default:
-		return "", fiber.NewError(400, "sort must be name_asc, name_desc, stock_desc, or stock_asc")
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be name_asc, name_desc, stock_desc, or stock_asc")
 	}
 }
 
@@ -650,7 +652,7 @@ func queryItemStatus(c fiber.Ctx) (string, error) {
 	case "", "all", "low", "out":
 		return value, nil
 	default:
-		return "", fiber.NewError(400, "status must be all, low, or out")
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be all, low, or out")
 	}
 }
 
@@ -659,7 +661,7 @@ func queryLocationSort(c fiber.Ctx) (string, error) {
 	case "", "name_asc", "name_desc", "items_desc", "items_asc":
 		return value, nil
 	default:
-		return "", fiber.NewError(400, "sort must be name_asc, name_desc, items_desc, or items_asc")
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be name_asc, name_desc, items_desc, or items_asc")
 	}
 }
 
@@ -671,7 +673,7 @@ func queryTime(c fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
 	// Calendar date bounds follow the restaurant's Tehran business timezone.
 	location, err := time.LoadLocation("Asia/Tehran")
 	if err != nil {
-		return nil, fiber.NewError(500, "business timezone is unavailable")
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "business timezone is unavailable")
 	}
 	if date, err := time.ParseInLocation("2006-01-02", value, location); err == nil {
 		if endOfDay {
@@ -681,7 +683,7 @@ func queryTime(c fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
 	}
 	instant, err := time.Parse(time.RFC3339, value)
 	if err != nil {
-		return nil, fiber.NewError(400, name+" must be YYYY-MM-DD or an ISO-8601 instant")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, name+" must be YYYY-MM-DD or an ISO-8601 instant")
 	}
 	return &instant, nil
 }
@@ -689,7 +691,7 @@ func queryTime(c fiber.Ctx, name string, endOfDay bool) (*time.Time, error) {
 func (h *Handler) SaveCategory(c fiber.Ctx) error {
 	var input models.CategoryInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid category body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid category body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
@@ -712,7 +714,7 @@ func (h *Handler) SetCategoryActive(c fiber.Ctx) error {
 	}
 	var input activeInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid active state")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid active state")
 	}
 	if err := h.store.SetCategoryActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
@@ -722,7 +724,7 @@ func (h *Handler) SetCategoryActive(c fiber.Ctx) error {
 func (h *Handler) SaveLocation(c fiber.Ctx) error {
 	var input models.LocationInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid location body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid location body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
@@ -745,7 +747,7 @@ func (h *Handler) SetLocationActive(c fiber.Ctx) error {
 	}
 	var input activeInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid active state")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid active state")
 	}
 	if err := h.store.SetLocationActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
@@ -755,7 +757,7 @@ func (h *Handler) SetLocationActive(c fiber.Ctx) error {
 func (h *Handler) SaveItem(c fiber.Ctx) error {
 	var input models.ItemInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid item body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid item body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
@@ -785,18 +787,36 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any) error {
 	config, err := h.store.GetFieldConfig(c.Context())
 	if err != nil {
-		return fiber.NewError(500, "unable to load item field configuration")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
 	if err := ValidateExtras(extras, config.Fields); err != nil {
-		return fiber.NewError(400, err.Error())
+		return extrasError(err)
 	}
 	return nil
+}
+
+// extrasError maps a field-configuration refusal to its code. Each refusal
+// names one key, so the code tells the client which kind of mismatch it is.
+func extrasError(err error) error {
+	var unknown *fieldconfig.UnknownFieldError
+	var missing *fieldconfig.MissingFieldError
+	var invalid *fieldconfig.InvalidFieldTypeError
+	code := apierr.InvalidRequest
+	switch {
+	case errors.As(err, &unknown):
+		code = apierr.UnknownOptionalField
+	case errors.As(err, &missing):
+		code = apierr.OptionalFieldRequired
+	case errors.As(err, &invalid):
+		code = apierr.InvalidOptionalField
+	}
+	return apierr.New(fiber.StatusBadRequest, code, err.Error())
 }
 
 func (h *Handler) GetFieldConfig(c fiber.Ctx) error {
 	config, err := h.store.GetFieldConfig(c.Context())
 	if err != nil {
-		return fiber.NewError(500, "unable to load item field configuration")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
 	return c.JSON(config)
 }
@@ -806,7 +826,7 @@ func (h *Handler) SaveFieldConfig(c fiber.Ctx) error {
 		Fields []FieldDefinition `json:"fields"`
 	}
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid field configuration body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid field configuration body")
 	}
 	config, err := h.store.SaveFieldConfig(c.Context(), input.Fields)
 	if err != nil {
@@ -821,7 +841,7 @@ func (h *Handler) SetItemActive(c fiber.Ctx) error {
 	}
 	var input activeInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid active state")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid active state")
 	}
 	if err := h.store.SetItemActive(c.Context(), id, input.Active); err != nil {
 		var limit *planlimits.LimitError
@@ -835,15 +855,15 @@ func (h *Handler) SetItemActive(c fiber.Ctx) error {
 func (h *Handler) SaveLocationSettings(c fiber.Ctx) error {
 	itemID, err := uuid.Parse(c.Params("itemID"))
 	if err != nil {
-		return fiber.NewError(400, "invalid item id")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid item id")
 	}
 	locationID, err := uuid.Parse(c.Params("locationID"))
 	if err != nil {
-		return fiber.NewError(400, "invalid location id")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid location id")
 	}
 	var input models.ItemLocationSettingsInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid threshold body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid threshold body")
 	}
 	item, err := h.store.SaveLocationSettings(c.Context(), itemID, locationID, input)
 	if err != nil {
@@ -854,7 +874,7 @@ func (h *Handler) SaveLocationSettings(c fiber.Ctx) error {
 func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	var request models.MovementBatchRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return fiber.NewError(400, "invalid movement batch body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid movement batch body")
 	}
 	canAdjust := identity.HasPermissionOnEvery(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
 	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
@@ -882,7 +902,7 @@ func (h *Handler) GetReasons(c fiber.Ctx) error {
 	}
 	reasonType := strings.TrimSpace(c.Query("type"))
 	if reasonType != "" && reasonType != "waste" && reasonType != "consume" {
-		return fiber.NewError(400, "type must be waste or consume")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReasonType, "type must be waste or consume")
 	}
 	items, err := h.store.GetReasons(c.Context(), page, ReasonFilters{Q: q, Type: reasonType, IsActive: active})
 	if err != nil {
@@ -894,7 +914,7 @@ func (h *Handler) GetReasons(c fiber.Ctx) error {
 func (h *Handler) SaveReason(c fiber.Ctx) error {
 	var input models.ReasonInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid reason body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid reason body")
 	}
 	id, err := optionalID(c)
 	if err != nil {
@@ -918,7 +938,7 @@ func (h *Handler) SetReasonActive(c fiber.Ctx) error {
 	}
 	var input activeInput
 	if err := c.Bind().Body(&input); err != nil {
-		return fiber.NewError(400, "invalid active state")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid active state")
 	}
 	if err := h.store.SetReasonActive(c.Context(), id, input.Active); err != nil {
 		return inventoryError(err)
@@ -939,21 +959,24 @@ func optionalID(c fiber.Ctx) (uuid.UUID, error) {
 func pathID(c fiber.Ctx) (uuid.UUID, error) {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return uuid.Nil, fiber.NewError(400, "invalid entity id")
+		return uuid.Nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entity id")
 	}
 	return id, nil
 }
 func inventoryError(err error) error {
+	var coded *codedError
 	switch {
+	case errors.As(err, &coded):
+		return apierr.New(coded.status, coded.code, coded.message)
 	case errors.Is(err, ErrInvalid):
-		return fiber.NewError(400, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")))
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")))
 	case errors.Is(err, ErrNotFound):
-		return fiber.NewError(404, "inventory entity not found")
+		return apierr.New(fiber.StatusNotFound, apierr.NotFound, "inventory entity not found")
 	case errors.Is(err, ErrConflict):
-		return fiber.NewError(409, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrConflict.Error()+": ")))
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrConflict.Error()+": ")))
 	case errors.Is(err, ErrForbidden):
-		return fiber.NewError(fiber.StatusForbidden, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrForbidden.Error()+": ")))
+		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrForbidden.Error()+": ")))
 	default:
-		return fiber.NewError(500, "inventory operation failed")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "inventory operation failed")
 	}
 }
