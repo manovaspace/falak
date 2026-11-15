@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
 )
 
@@ -110,7 +111,7 @@ func (a *MovementBatchApplication) Create(ctx context.Context, request models.Mo
 				}
 			}
 			if row.quantity < 0 && balance+row.quantity < 0 {
-				return nil, fmt.Errorf("%w: insufficient stock", ErrConflict)
+				return nil, conflictError(apierr.InsufficientStock, "insufficient stock")
 			}
 			workingBalance[key] = balance + row.quantity
 		}
@@ -139,7 +140,7 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool, validato
 		return fmt.Errorf("%w: unsupported inventory action", ErrInvalid)
 	}
 	if (request.Action == models.InventoryActionAdjust || request.Action == "adjust") && !canAdjust {
-		return fmt.Errorf("%w: adjustment requires inventory.adjust permission", ErrForbidden)
+		return forbiddenError(apierr.PermissionRequired, "adjustment requires inventory.adjust permission")
 	}
 	if request.Action == models.InventoryActionWaste {
 		if request.ReasonCode != nil {
@@ -261,7 +262,7 @@ func validateActiveLocation(ctx context.Context, tx movementBatchTx, locationID 
 		return ErrConflict
 	}
 	if location.capability != "" && location.capability != storageRequirement {
-		return fmt.Errorf("%w: item cannot be stored at this location", ErrConflict)
+		return conflictError(apierr.StorageMismatch, "item cannot be stored at this location")
 	}
 	return nil
 }

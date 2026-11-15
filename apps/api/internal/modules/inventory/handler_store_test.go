@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
@@ -37,7 +38,7 @@ func TestGetItemsReturnsStoreRows(t *testing.T) {
 		},
 		StatusCounts: ItemStatusCounts{All: 1, Low: 0, Out: 0},
 	}})
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/items", handler.GetItems)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/items", nil), fiber.TestConfig{Timeout: 0})
@@ -60,7 +61,7 @@ func TestGetItemsReturnsStoreRows(t *testing.T) {
 func TestGetItemsRejectsInvalidSortBeforeTheStore(t *testing.T) {
 	// A store that fails proves the handler never reaches it.
 	handler := NewHandler(fakeInventoryStore{err: errors.New("store must not be called")})
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/items", handler.GetItems)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/items?sort=stockHigh", nil), fiber.TestConfig{Timeout: 0})
@@ -75,7 +76,7 @@ func TestGetItemsRejectsInvalidSortBeforeTheStore(t *testing.T) {
 
 func TestGetItemsStoreFailureIs500(t *testing.T) {
 	handler := NewHandler(fakeInventoryStore{err: errors.New("connection reset")})
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/items", handler.GetItems)
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/items", nil), fiber.TestConfig{Timeout: 0})
@@ -86,11 +87,11 @@ func TestGetItemsStoreFailureIs500(t *testing.T) {
 	if response.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", response.StatusCode)
 	}
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
+	var envelope middleware.ErrorResponse
+	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
 		t.Fatal(err)
 	}
-	if string(body) != "inventory operation failed" {
-		t.Fatalf("body = %q, want inventory operation failed", body)
+	if envelope.StatusCode != http.StatusInternalServerError || envelope.Error != string(apierr.InternalError) || envelope.Message != "inventory operation failed" {
+		t.Fatalf("envelope = %+v, want internal_error with inventory operation failed", envelope)
 	}
 }

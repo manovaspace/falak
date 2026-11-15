@@ -1,9 +1,10 @@
 package inventory
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 var locationCodePattern = regexp.MustCompile(`[^a-z0-9_]`)
@@ -26,10 +27,10 @@ func treeLabel(value, prefix string) string {
 func classifyDBError(err error) error {
 	message := strings.ToLower(err.Error())
 	if strings.Contains(message, "duplicate key") || strings.Contains(message, "unique constraint") {
-		return fmt.Errorf("%w: duplicate code or slug", ErrConflict)
+		return conflictError(apierr.DuplicateCode, "duplicate code or slug")
 	}
 	if strings.Contains(message, "foreign key constraint") {
-		return fmt.Errorf("%w: referenced entity is missing or in use", ErrConflict)
+		return conflictError(apierr.ReferenceConflict, "referenced entity is missing or in use")
 	}
 	return err
 }

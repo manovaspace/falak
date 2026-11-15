@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
@@ -48,7 +49,7 @@ func (s *PostgresStore) SaveItem(ctx context.Context, id uuid.UUID, input models
 		return models.Item{}, err
 	}
 	if !categoryActive {
-		return models.Item{}, fmt.Errorf("%w: category is inactive", ErrConflict)
+		return models.Item{}, conflictError(apierr.CategoryInactive, "category is inactive")
 	}
 	var exists bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE id=$1 AND org_id=$2)`, id, org).Scan(&exists); err != nil {

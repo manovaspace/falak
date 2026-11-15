@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
@@ -22,21 +23,21 @@ func (h Handler) RegisterRoutes(v1 fiber.Router) {
 func (h Handler) get(c fiber.Ctx) error {
 	slug := c.Params("slug")
 	if !ValidSlug(slug) {
-		return fiber.NewError(fiber.StatusNotFound, "item logo not found")
+		return apierr.New(fiber.StatusNotFound, apierr.ItemLogoNotFound, "item logo not found")
 	}
 	body, err := h.Store.Open(c.Context(), slug)
 	if errors.Is(err, storage.ErrNotFound) {
-		return fiber.NewError(fiber.StatusNotFound, "item logo not found")
+		return apierr.New(fiber.StatusNotFound, apierr.ItemLogoNotFound, "item logo not found")
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "item logo unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "item logo unavailable")
 	}
 	// Read the logo before responding: a streamed body would be read after the
 	// handler returns, when the storage reader is already closed.
 	defer func() { _ = body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(body, MaxBytes+1))
 	if err != nil || len(data) > MaxBytes {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "item logo unavailable")
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "item logo unavailable")
 	}
 	c.Set(fiber.HeaderContentType, "image/svg+xml")
 	c.Set(fiber.HeaderCacheControl, "public, max-age=3600")

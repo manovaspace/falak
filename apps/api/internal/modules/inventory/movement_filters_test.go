@@ -62,7 +62,7 @@ func TestMovementFilterArgsUnknownTypeMatchesNothing(t *testing.T) {
 }
 
 func TestMovementQueryListParsing(t *testing.T) {
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/", func(c fiber.Ctx) error {
 		ids, err := queryIDList(c, "item_ids")
 		if err != nil {

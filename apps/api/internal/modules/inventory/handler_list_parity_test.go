@@ -13,7 +13,7 @@ import (
 
 // TestItemListParameterValidation pins the accepted sort and status values.
 func TestItemListParameterValidation(t *testing.T) {
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/items", func(c fiber.Ctx) error {
 		if _, err := queryItemSort(c); err != nil {
 			return err
@@ -57,7 +57,7 @@ func TestItemListParameterValidation(t *testing.T) {
 
 // TestLocationListParameterValidation pins the accepted location sorts.
 func TestLocationListParameterValidation(t *testing.T) {
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/locations", func(c fiber.Ctx) error {
 		if _, err := queryLocationSort(c); err != nil {
 			return err
@@ -123,7 +123,7 @@ func TestItemPageWireShape(t *testing.T) {
 // without a database.
 func TestListHandlersRejectUnknownParameters(t *testing.T) {
 	handler := &Handler{}
-	app := fiber.New()
+	app := newErrorEnvelopeApp()
 	app.Get("/items", handler.GetItems)
 	app.Get("/locations", handler.GetLocations)
 	for _, target := range []string{
