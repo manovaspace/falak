@@ -1454,6 +1454,10 @@ export type VerifyOtpData = {
         identifier: string;
         channel: 'mobile';
         code: string;
+        /**
+         * Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.
+         */
+        org_id?: string;
     };
     path?: never;
     query?: never;
@@ -1486,6 +1490,10 @@ export type LoginData = {
     body: {
         email: string;
         password: string;
+        /**
+         * Optional organization to bind. Falak strips it before Orbit Auth. When it is invalid or the account is not a member, the account's only organization is bound if it has exactly one.
+         */
+        org_id?: string;
     };
     path?: never;
     query?: never;

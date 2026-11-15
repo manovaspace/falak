@@ -18,11 +18,12 @@ import { useHostTenant } from "../../../lib/tenant/use-host-tenant";
 async function handleLogin(
   phone: string,
   password: string,
+  orgId: string | null,
 ): Promise<LoginResult> {
   const identifier = toE164IranMobile(phone);
   if (!identifier) return "invalid-phone";
   try {
-    await signIn(identifier, password);
+    await signIn(identifier, password, orgId);
     return "ok";
   } catch (error) {
     if (error instanceof AuthError) {
@@ -70,9 +71,12 @@ function LoginRouteContent() {
   if (auth.status !== "anonymous" || accessBlock !== null) {
     return <BootScreen />;
   }
+  // The tenant host names its organization; the API binds it at sign-in.
+  const onLogin = (phone: string, password: string) =>
+    handleLogin(phone, password, tenant?.orgId ?? null);
   return (
     <LoginPage
-      onLogin={handleLogin}
+      onLogin={onLogin}
       tenant={
         tenant
           ? { name: tenant.name, logoUrl: tenant.branding.logo_url ?? null }

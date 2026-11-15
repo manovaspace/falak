@@ -200,11 +200,11 @@ func (h AuthHandler) requestOTP(c fiber.Ctx) error {
 }
 
 func (h AuthHandler) verifyOTP(c fiber.Ctx) error {
-	return h.proxyTokens(c, "/api/v1/auth/otp/verify")
+	return h.proxyBound(c, "/api/v1/auth/otp/verify")
 }
 
 func (h AuthHandler) login(c fiber.Ctx) error {
-	return h.proxyTokens(c, "/api/v1/auth/login")
+	return h.proxyBound(c, "/api/v1/auth/login")
 }
 
 func (h AuthHandler) refresh(c fiber.Ctx) error {
@@ -390,14 +390,106 @@ func (h AuthHandler) proxy(c fiber.Ctx, path string) error {
 	return c.Status(response.StatusCode).Send(body)
 }
 
-func (h AuthHandler) proxyTokens(c fiber.Ctx, path string) error {
-	return h.forwardTokens(c, path, c.Body())
+// proxyBound forwards a sign-in request and answers with tokens already bound to
+// an organization whenever the server can decide which one (see bindOrg). The
+// optional org_id field belongs to Falak and is stripped before the body reaches
+// Orbit Auth.
+func (h AuthHandler) proxyBound(c fiber.Ctx, path string) error {
+	body, requested := splitOrgID(c.Body())
+	tokens, err := h.upstreamTokens(c, path, body)
+	if err != nil {
+		return err
+	}
+	return h.completeTokenResponse(c, h.bindOrg(c, tokens, requested))
 }
 
-func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error {
+// splitOrgID removes the optional org_id field from a sign-in body. It returns
+// the body to forward and the trimmed organization id, or "" when none was sent
+// or it is not a valid id (blank or longer than 128 characters). The body is
+// re-marshalled only when the field was present; any other body is returned
+// unchanged. Nothing is logged.
+func splitOrgID(body []byte) ([]byte, string) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return body, ""
+	}
+	raw, present := fields["org_id"]
+	if !present {
+		return body, ""
+	}
+	delete(fields, "org_id")
+	// Marshalling values that came from a valid object cannot fail.
+	forward, err := json.Marshal(fields)
+	if err != nil {
+		return body, ""
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return forward, ""
+	}
+	orgID := strings.TrimSpace(value)
+	if orgID == "" || len(orgID) > 128 {
+		return forward, ""
+	}
+	return forward, orgID
+}
+
+// bindOrg returns the sign-in tokens bound to one organization when the server
+// can decide which one. A token that already names the requested organization,
+// or names any organization when none was requested, is returned unchanged. A
+// requested organization is switched to. Otherwise the account's only
+// organization is bound. Every failure keeps the original tokens, so the web
+// falls back to its organization picker.
+func (h AuthHandler) bindOrg(c fiber.Ctx, tokens tokenResponse, requested string) tokenResponse {
+	if h.Authenticator.Verifier == nil || tokens.RefreshToken == "" {
+		return tokens
+	}
+	claims, err := h.Authenticator.Verifier.ParseAccessToken(tokens.AccessToken)
+	if err != nil {
+		return tokens
+	}
+	current, bound := claims.OrganizationID()
+	if requested != "" {
+		if bound && current.String() == requested {
+			return tokens
+		}
+		if switched, ok := h.switchTokens(c, tokens, requested); ok {
+			return switched
+		}
+		// The account is not a member of the requested organization (a tenant
+		// host it does not belong to). Fall through and bind its only
+		// organization, so the web can show the wrong-host screen.
+	}
+	if bound {
+		return tokens
+	}
+	orgID, ok := h.soleOrgID(c, tokens.AccessToken)
+	if !ok {
+		return tokens
+	}
+	if switched, ok := h.switchTokens(c, tokens, orgID); ok {
+		return switched
+	}
+	return tokens
+}
+
+// switchTokens binds orgID to a fresh token pair. ok is false when the switch
+// failed or answered incomplete tokens.
+func (h AuthHandler) switchTokens(c fiber.Ctx, tokens tokenResponse, orgID string) (tokenResponse, bool) {
+	switched, err := h.switchOrgUpstream(c, "Bearer "+tokens.AccessToken, tokens.RefreshToken, orgID)
+	if err != nil || switched.AccessToken == "" || switched.RefreshToken == "" {
+		return tokens, false
+	}
+	return switched, true
+}
+
+// upstreamTokens posts a body to one Orbit Auth path and decodes the session
+// tokens it answers with. Upstream client errors keep their status and a
+// generic message; server failures become 502.
+func (h AuthHandler) upstreamTokens(c fiber.Ctx, path string, body []byte) (tokenResponse, error) {
 	response, err := h.request(c, path, body)
 	if err != nil {
-		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
+		return tokenResponse{}, apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
 	var tokens tokenResponse
@@ -407,13 +499,21 @@ func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error 
 		if json.Unmarshal(responseBody, &upstream) == nil {
 			message, _ := upstream["error"].(string)
 			if message != "" {
-				return apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), message)
+				return tokenResponse{}, apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), message)
 			}
 		}
-		return apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), "authentication failed")
+		return tokenResponse{}, apierr.New(response.StatusCode, apierr.FromStatus(response.StatusCode), "authentication failed")
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&tokens); err != nil {
-		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
+		return tokenResponse{}, apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
+	}
+	return tokens, nil
+}
+
+func (h AuthHandler) forwardTokens(c fiber.Ctx, path string, body []byte) error {
+	tokens, err := h.upstreamTokens(c, path, body)
+	if err != nil {
+		return err
 	}
 	return h.completeTokenResponse(c, tokens)
 }
@@ -444,6 +544,17 @@ func (h AuthHandler) requestWith(c fiber.Ctx, method, path string, body []byte, 
 // gateway call, including the member administration proxies, sends the same
 // client IP, trace and request headers.
 func gatewayRequest(c fiber.Ctx, client *http.Client, gatewayURL, method, path string, body []byte, forwardAuthorization bool) (*http.Response, error) {
+	authorization := ""
+	if forwardAuthorization {
+		authorization = c.Get(fiber.HeaderAuthorization)
+	}
+	return gatewayRequestAuthorized(c, client, gatewayURL, method, path, body, authorization)
+}
+
+// gatewayRequestAuthorized is gatewayRequest for a call made under an explicit
+// Authorization header value, such as the access token a sign-in has just
+// received. An empty value sends no Authorization header.
+func gatewayRequestAuthorized(c fiber.Ctx, client *http.Client, gatewayURL, method, path string, body []byte, authorization string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(c.Context(), method, gatewayURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("create Orbit Auth request: %w", err)
@@ -461,8 +572,8 @@ func gatewayRequest(c fiber.Ctx, client *http.Client, gatewayURL, method, path s
 			req.Header.Set(fiber.HeaderXForwardedFor, ip)
 		}
 	}
-	if forwardAuthorization {
-		req.Header.Set(fiber.HeaderAuthorization, c.Get(fiber.HeaderAuthorization))
+	if authorization != "" {
+		req.Header.Set(fiber.HeaderAuthorization, authorization)
 	}
 	otel.GetTextMapPropagator().Inject(c.Context(), propagation.HeaderCarrier(req.Header))
 	if requestID := observability.RequestID(c.Context()); requestID != "" {

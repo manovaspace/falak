@@ -121,17 +121,14 @@ describe("signIn", () => {
     );
   });
 
-  it("signs in by binding the only organization", async () => {
+  it("signs in with a token the API already bound, with no organization round trips", async () => {
     stub(({ url, init }) => {
-      if (url.endsWith("/auth/login")) return json({ access_token: "tok-a" });
-      if (url.endsWith("/orgs"))
-        return json({ organizations: [{ id: "org-a", name: "Anabi" }] });
-      if (url.endsWith("/session/org")) return json({ access_token: "tok-b" });
+      if (url.endsWith("/auth/login")) return json({ access_token: "tok-b" });
       if (url.endsWith("/auth/session")) {
         const token = new Headers(init?.headers).get("Authorization");
-        return token === "Bearer tok-a"
-          ? json({ error: "org_required" }, 403)
-          : json({ ...SESSION, org: { id: "org-a", name: "Anabi" } });
+        return token === "Bearer tok-b"
+          ? json({ ...SESSION, org: { id: "org-a", name: "Anabi" } })
+          : json({ error: "org_required" }, 403);
       }
       return json({}, 404);
     });
@@ -144,13 +141,28 @@ describe("signIn", () => {
       assert.equal(state.session.org?.id, "org-a");
       assert.deepEqual(state.session.roles, ["admin"]);
     }
-    const bind = calls.find((call) => call.url.endsWith("/session/org"));
-    assert.deepEqual(JSON.parse(String(bind?.init?.body)), {
-      org_id: "org-a",
-    });
+    assert.deepEqual(
+      calls.map((call) => new URL(call.url, "http://web.test").pathname),
+      ["/api/v1/auth/login", "/api/v1/auth/session"],
+    );
   });
 
-  it("reports a missing organization", async () => {
+  it("sends the tenant organization as org_id when the host names one", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json({ ...SESSION, org: { id: "org-b", name: "Saffron" } }),
+    );
+    await signIn("+989121234567", "pw", "org-b");
+    assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+      identifier: "+989121234567",
+      password: "pw",
+      org_id: "org-b",
+    });
+    assert.equal(getState().status, "authenticated");
+  });
+
+  it("reports a missing organization without looking up the list", async () => {
     stub(({ url, init }) => {
       if (url.endsWith("/auth/login")) return json({ access_token: "tok-a" });
       if (url.endsWith("/orgs")) return json({ organizations: [] });
@@ -168,6 +180,10 @@ describe("signIn", () => {
       (error: unknown) => error instanceof AuthError && error.kind === "org",
     );
     assert.notEqual(getState().status, "authenticated");
+    assert.equal(
+      calls.some((call) => call.url.endsWith("/orgs")),
+      false,
+    );
   });
 
   it("does not bind when the account has several organizations", async () => {
