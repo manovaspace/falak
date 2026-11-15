@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -109,7 +110,7 @@ func internalErrorEnvelope(t *testing.T, response *http.Response) middleware.Err
 	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.Error != "API_ERROR" || envelope.Message == "" || envelope.StatusCode != response.StatusCode {
+	if envelope.Error != string(apierr.FromStatus(response.StatusCode)) || envelope.Message == "" || envelope.StatusCode != response.StatusCode {
 		t.Fatalf("error envelope = %+v", envelope)
 	}
 	return envelope

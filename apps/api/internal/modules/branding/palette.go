@@ -9,6 +9,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 const (
@@ -29,7 +31,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // PaletteError is a validation failure the HTTP handler maps to a 400 with a
 // stable machine-readable code.
 type PaletteError struct {
-	Code    string
+	Code    apierr.Code
 	Message string
 }
 

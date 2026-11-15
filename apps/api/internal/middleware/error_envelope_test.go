@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 func errorEnvelopeApp(handler fiber.Handler) *fiber.App {
@@ -52,7 +53,7 @@ func TestErrorHandlerHidesInternalErrors(t *testing.T) {
 	if strings.Contains(raw, "secret") {
 		t.Fatalf("body leaks internal detail: %s", raw)
 	}
-	if envelope.StatusCode != 500 || envelope.Error != "API_ERROR" || envelope.RequestID == "" {
+	if envelope.StatusCode != 500 || envelope.Error != "internal_error" || envelope.RequestID == "" {
 		t.Fatalf("envelope = %+v", envelope)
 	}
 }
@@ -268,7 +269,32 @@ func TestRespondFailureRendersCodedRefusals(t *testing.T) {
 		t.Fatalf("coded = %d %+v, want 409 role_in_use", status, envelope)
 	}
 	status, envelope, _ = serveError(t, app, "/plain")
-	if status != fiber.StatusTeapot || envelope.Error != "API_ERROR" || envelope.Message != "kept as is" {
+	if status != fiber.StatusTeapot || envelope.Error != "request_failed" || envelope.Message != "kept as is" {
 		t.Fatalf("plain = %d %+v, want the fiber error unchanged", status, envelope)
+	}
+}
+
+func TestErrorHandlerRendersAPIErrCode(t *testing.T) {
+	app := errorEnvelopeApp(func(c fiber.Ctx) error {
+		return apierr.New(409, apierr.Conflict, "x")
+	})
+
+	status, envelope, _ := serveError(t, app, "/boom")
+	if status != 409 || envelope.StatusCode != 409 || envelope.Error != "conflict" || envelope.Message != "x" {
+		t.Fatalf("status = %d envelope = %+v, want 409 conflict x", status, envelope)
+	}
+}
+
+func TestErrorHandlerUnknownErrorIsInternalError(t *testing.T) {
+	app := errorEnvelopeApp(func(c fiber.Ctx) error {
+		return errors.New("pq: secret table detail")
+	})
+
+	status, envelope, raw := serveError(t, app, "/boom")
+	if status != 500 || envelope.StatusCode != 500 || envelope.Error != "internal_error" || envelope.Message != "internal server error" {
+		t.Fatalf("status = %d envelope = %+v, want 500 internal_error with generic message", status, envelope)
+	}
+	if strings.Contains(raw, "secret") {
+		t.Fatalf("body leaks internal detail: %s", raw)
 	}
 }

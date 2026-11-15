@@ -26,6 +26,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
@@ -340,8 +341,8 @@ func errorEnvelope(t *testing.T, response *http.Response) middleware.ErrorRespon
 		t.Fatalf("content type = %q, want application/json", contentType)
 	}
 	envelope := decodeBody[middleware.ErrorResponse](t, response)
-	if envelope.Error != "API_ERROR" || envelope.RequestID == "" || envelope.Timestamp == "" {
-		t.Fatalf("error envelope = %+v, want API_ERROR with requestId and timestamp", envelope)
+	if want := apierr.FromStatus(response.StatusCode); envelope.Error != string(want) || envelope.RequestID == "" || envelope.Timestamp == "" {
+		t.Fatalf("error envelope = %+v, want %s with requestId and timestamp", envelope, want)
 	}
 	return envelope
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 )
 
@@ -396,7 +397,7 @@ func gatewayFailure(status int, raw []byte) error {
 			message = "request rejected"
 		}
 	}
-	return &middleware.Failure{Status: status, Code: code, Message: message}
+	return &middleware.Failure{Status: status, Code: apierr.Code(code), Message: message}
 }
 
 // memberPrincipal returns the principal the authentication middleware stored.

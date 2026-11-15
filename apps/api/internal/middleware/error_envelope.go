@@ -9,6 +9,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	orbit "github.com/manovaspace/orbit-observability"
+
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // ErrorResponse represents a Goldstein-style standardized API error envelope.
@@ -42,12 +44,12 @@ func resolveRequestID(c fiber.Ctx) string {
 }
 
 // RespondError renders a standardized ErrorResponse envelope.
-func RespondError(c fiber.Ctx, status int, errorCode string, message string, extra ...fiber.Map) error {
+func RespondError(c fiber.Ctx, status int, errorCode apierr.Code, message string, extra ...fiber.Map) error {
 	reqID := resolveRequestID(c)
 
 	resp := ErrorResponse{
 		StatusCode: status,
-		Error:      errorCode,
+		Error:      string(errorCode),
 		Message:    message,
 		RequestID:  reqID,
 		Timestamp:  time.Now().Format(time.RFC3339),
@@ -101,11 +103,17 @@ func RespondError(c fiber.Ctx, status int, errorCode string, message string, ext
 
 // ErrorHandler is the global Go Fiber error handler middleware.
 func ErrorHandler(c fiber.Ctx, err error) error {
-	code := fiber.StatusInternalServerError
+	var failure *apierr.Failure
+	if errors.As(err, &failure) {
+		return RespondError(c, failure.Status, failure.Code, failure.Message)
+	}
+	status := fiber.StatusInternalServerError
+	code := apierr.InternalError
 	message := internalErrorMessage
 	var fiberErr *fiber.Error
 	if errors.As(err, &fiberErr) {
-		code = fiberErr.Code
+		status = fiberErr.Code
+		code = apierr.FromStatus(fiberErr.Code)
 		message = fiberErr.Message
 		// Fiber v2 rendered an unmatched route as "Cannot <METHOD> <path>"; v3
 		// returns the bare "Not Found". The published error body keeps the old
@@ -124,21 +132,12 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		)
 	}
 
-	return RespondError(c, code, "API_ERROR", message)
+	return RespondError(c, status, code, message)
 }
 
 // Failure is a refusal with a stable machine code. Helpers that have no response
 // to write return it, and the handler renders it with RespondFailure.
-type Failure struct {
-	Status  int
-	Code    string
-	Message string
-}
-
-// Error implements error.
-func (f *Failure) Error() string {
-	return f.Message
-}
+type Failure = apierr.Failure
 
 // RespondFailure renders a Failure through RespondError. Any other error is
 // returned unchanged for the central error handler.

@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"strings"
 
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	svgart "github.com/manovaspace/falak/apps/api/internal/platform/svg"
 )
 
@@ -45,7 +46,7 @@ func (k AssetKind) MaxBytes() int64 {
 // AssetError is an upload validation failure the HTTP handler maps to a status.
 type AssetError struct {
 	Status  int
-	Code    string
+	Code    apierr.Code
 	Message string
 }
 
@@ -54,7 +55,7 @@ func (e *AssetError) Error() string {
 	return e.Message
 }
 
-func assetError(status int, code, message string) *AssetError {
+func assetError(status int, code apierr.Code, message string) *AssetError {
 	return &AssetError{Status: status, Code: code, Message: message}
 }
 

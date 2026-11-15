@@ -9,6 +9,8 @@ import (
 	"image/png"
 	"strings"
 	"testing"
+
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 func testPNG(t *testing.T, width, height int) []byte {
@@ -152,7 +154,7 @@ func TestAssetETagIsStableAndContentBased(t *testing.T) {
 	}
 }
 
-func assetCode(err error, code string) bool {
+func assetCode(err error, code apierr.Code) bool {
 	var target *AssetError
 	return errors.As(err, &target) && target.Code == code
 }
