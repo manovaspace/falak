@@ -15,14 +15,14 @@ const receipt = {
   amount: 120000,
   paid: 20000,
   remaining: 100000,
-  status: "open",
+  status: "partial",
   isOverdue: false,
   payments: [],
   purchaseAt: "2026-11-01",
   uploaderSubject: "user-1",
 } as unknown as Receipt;
 
-function renderRow(canRecord: boolean) {
+function renderRow(overrides: Partial<Receipt> = {}) {
   return renderToStaticMarkup(
     createElement(
       QueryClientProvider,
@@ -34,11 +34,9 @@ function renderRow(canRecord: boolean) {
           RowList,
           { variant: "flush" },
           createElement(ReceiptRow, {
-            receipt,
+            receipt: { ...receipt, ...overrides },
             selected: false,
-            canRecord,
             onOpen: () => undefined,
-            onQuickPayment: () => undefined,
           }),
         ),
       ),
@@ -48,24 +46,37 @@ function renderRow(canRecord: boolean) {
 
 describe("ReceiptRow markup", () => {
   it("renders the row as an li inside the list with a button action and no role override", () => {
-    const html = renderRow(true);
+    const html = renderRow();
     assert.match(html, /<ul\b[^>]*data-slot="row-list"/);
     assert.match(html, /<li\b[^>]*data-row-id="rcpt-1"/);
     assert.match(html, /<button\b[^>]*data-slot="row-action"/);
     assert.doesNotMatch(html, /role="button"/);
   });
 
-  it("keeps the quick-pay control outside the row action", () => {
-    const html = renderRow(true);
-    const actionMatch = html.match(
-      /<button\b[^>]*data-slot="row-action"[\s\S]*?<\/button>/,
-    );
-    assert.ok(actionMatch, "row action button must render");
+  it("has one press target and no chevron, quick-pay or trailing control", () => {
+    const html = renderRow();
     assert.equal(
-      (actionMatch[0].match(/<button\b/g) ?? []).length,
+      (html.match(/<button\b/g) ?? []).length,
       1,
-      "quick-pay must not be nested inside the row action",
+      "the whole card must be the only button",
     );
-    assert.match(html, /data-slot="row-trailing"[\s\S]*<button\b/);
+    assert.doesNotMatch(html, /data-slot="row-chevron"/);
+    assert.doesNotMatch(html, /data-slot="row-trailing"/);
+    assert.doesNotMatch(html, /data-slot="row-leading"/);
+  });
+
+  it("clamps the title to two lines on its own line", () => {
+    const html = renderRow();
+    assert.match(html, /<p\b[^>]*line-clamp-2[^>]*>Dairy order<\/p>/);
+  });
+
+  it("shows the remaining amount only when partly paid", () => {
+    assert.match(renderRow(), /مانده/);
+    const paid = renderRow({
+      status: "paid",
+      paid: 120000,
+      remaining: 0,
+    } as Partial<Receipt>);
+    assert.doesNotMatch(paid, /مانده/);
   });
 });

@@ -8,7 +8,6 @@ import {
   type ListLabels,
   ListResults,
   type ListStatus,
-  type PageSize,
 } from "../../lib/list";
 import { queryViewState } from "../../lib/query-state";
 import type { Receipt } from "../../lib/store";
@@ -16,34 +15,29 @@ import { InlineLoadError } from "../InlineLoadError";
 import { MobileRowsSkeleton, TableRowsSkeleton } from "../loading/Skeletons";
 import { ReceiptRow } from "./ReceiptRow";
 
+/** Scroll-to-load receipt list: rows accumulate as the next pages arrive. */
 export function ReceiptDirectory({
   query,
   receipts,
   list,
   labels,
   emptyState,
-  canRecord,
   selectedReceiptId,
   onOpen,
-  onQuickPayment,
-  onPageChange,
-  onSizeChange,
 }: {
   query: ReceiptListQuery;
   receipts: Receipt[];
   list: {
     total: number;
     status: ListStatus;
+    hasMore: boolean;
+    loadMore: () => void;
     refetch: () => void;
   };
   labels: ListLabels;
   emptyState: ListEmptyState;
-  canRecord: boolean;
   selectedReceiptId: string | null;
   onOpen: (receipt: Receipt) => void;
-  onQuickPayment: (receipt: Receipt) => void;
-  onPageChange: (page: number) => void;
-  onSizeChange: (size: PageSize) => void;
 }) {
   const { t } = useI18n();
   const listStatus = list.status;
@@ -82,18 +76,16 @@ export function ReceiptDirectory({
       ) : null}
 
       <ListResults
-        mode="pages"
-        compactPager
+        mode="load-more"
         storageKey="receipts"
-        pageSize={query.size}
         query={query}
         total={list.total}
         status={listStatus}
         items={receipts}
-        onPageChange={onPageChange}
-        onSizeChange={onSizeChange}
-        onLoadMore={() => undefined}
-        hasMore={false}
+        onPageChange={() => undefined}
+        onSizeChange={() => undefined}
+        onLoadMore={list.loadMore}
+        hasMore={list.hasMore}
         renderItems={(items) => (
           <RowList variant="flush">
             {items.map((receipt) => (
@@ -101,9 +93,7 @@ export function ReceiptDirectory({
                 key={receipt.id}
                 receipt={receipt}
                 selected={selectedReceiptId === receipt.id}
-                canRecord={canRecord}
                 onOpen={onOpen}
-                onQuickPayment={onQuickPayment}
               />
             ))}
           </RowList>

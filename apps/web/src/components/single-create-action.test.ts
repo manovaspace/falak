@@ -44,15 +44,19 @@ describe("Single create action and ListToolbar order", () => {
     );
   });
 
-  it("Audit activeCount excludes the search text", () => {
+  it("Audit pill group carries only the action filter, not the search text", () => {
     const source = read("./settings/AuditPage.tsx");
     assert.ok(
       !source.includes("query.trim()"),
-      "Audit activeCount must exclude search query text",
+      "Audit pills must exclude search query text",
     );
     assert.ok(
-      source.includes("activeCount: action ? 1 : 0"),
-      "Audit activeCount should only count filter action",
+      source.includes("value: action || null"),
+      "Audit action pill value should only be the action filter",
+    );
+    assert.ok(
+      !source.includes("activeCount"),
+      "Audit must not pass activeCount once the filter sheet is gone",
     );
   });
 

@@ -36,49 +36,48 @@ describe("Receipts Row migration to RowList and Row", () => {
     );
   });
 
-  it("ReceiptRow keeps the document tile and the 44px quick-pay target", () => {
+  it("ReceiptRow is one press target: onPress on Row, no chevron, leading, trailing or icon button", () => {
     const source = read("./ReceiptRow.tsx");
     assert.ok(
-      source.includes('Icon name="receipt"'),
-      "ReceiptRow must use document-icon tile in leading slot",
+      source.includes("onPress={() => onOpen(receipt)}"),
+      "the whole card must be the Row press target",
     );
-    assert.ok(
-      source.includes("size-11 shrink-0 rounded-xl"),
-      "ReceiptRow must preserve 44px quick-pay touch target",
-    );
-    assert.ok(
-      source.includes("trailing={") && source.includes("<IconButton"),
-      "ReceiptRow quick-pay must sit in the Row trailing slot, outside the action",
-    );
-    assert.equal(
-      source.includes("stopPropagation"),
-      false,
-      "ReceiptRow quick-pay is a sibling of the row action and needs no stopPropagation",
-    );
-  });
-
-  it("ReceiptRow shows only title, total and paid", () => {
-    const source = read("./ReceiptRow.tsx");
     for (const removed of [
-      "CalendarIcon",
-      "formatReceiptDate",
-      "ReceiptPaymentProgress",
-      "RECEIPT_ROW_STATUS_CLASSES",
-      "Badge",
-      "progressPercent",
-      "displayName",
-      "receipt.notes",
-      "uploader",
+      "chevron",
+      "leading=",
+      "trailing=",
+      "IconButton",
+      "onQuickPayment",
+      "canRecord",
+      "quickPaymentLabel",
+      "stopPropagation",
     ]) {
       assert.equal(
         source.includes(removed),
         false,
-        `ReceiptRow must not render ${removed}`,
+        `ReceiptRow must not contain ${removed}`,
       );
     }
+  });
+
+  it("ReceiptRow puts the title on its own clamped line", () => {
+    const source = read("./ReceiptRow.tsx");
     assert.ok(
-      source.includes("receiptPaid") && source.includes("receipt.paid"),
-      "ReceiptRow must show the paid amount",
+      source.includes("line-clamp-2") && source.includes("break-words"),
+      "the title must clamp to two lines and break long words",
+    );
+  });
+
+  it("ReceiptRow shows the status and the total, and the remaining amount only when partial", () => {
+    const source = read("./ReceiptRow.tsx");
+    assert.ok(
+      source.includes("receiptDetailStatus(receipt)") &&
+        source.includes("RECEIPT_DETAIL_STATUS_CLASSES"),
+      "ReceiptRow must reuse the detail status badge",
+    );
+    assert.ok(
+      source.includes("receipt.paid > 0 && receipt.remaining > 0"),
+      "ReceiptRow must show the remaining amount only when partly paid, overdue or not",
     );
     assert.ok(
       source.includes("receipt.amount") && source.includes("receipt.title"),

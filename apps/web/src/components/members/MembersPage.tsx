@@ -52,7 +52,7 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
+import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
@@ -220,18 +220,17 @@ export function MembersPage() {
     await perform(() => remove.mutateAsync(member.subject), "remove");
   };
 
-  const tierFilterOptions: { value: MemberFilter["tier"]; label: string }[] = [
-    { value: "all", label: t("all") },
-    ...(["owner", "admin", "member"] as const).map((tier) => ({
-      value: tier,
-      label: t(memberTierLabelKey(tier)),
-    })),
-  ];
+  // "all" is the pill row's allLabel (shown when no value is set), so it is not an option.
+  const tierFilterOptions: { value: MemberTier; label: string }[] = (
+    ["owner", "admin", "member"] as const
+  ).map((tier) => ({
+    value: tier,
+    label: t(memberTierLabelKey(tier)),
+  }));
   const statusFilterOptions: {
-    value: MemberFilter["status"];
+    value: Exclude<MemberFilter["status"], "all">;
     label: string;
   }[] = [
-    { value: "all", label: t("all") },
     { value: "active", label: t("active") },
     { value: "suspended", label: t("memberStatusSuspended") },
   ];
@@ -268,26 +267,6 @@ export function MembersPage() {
     loadingRows: 4,
   };
 
-  const memberChips: ListToolbarChip[] = [];
-  if (filter.tier !== "all") {
-    const tierOption = tierFilterOptions.find((o) => o.value === filter.tier);
-    memberChips.push({
-      id: "tier",
-      label: `${t("memberFilterTier")}: ${tierOption ? tierOption.label : filter.tier}`,
-      onRemove: () => changeFilter({ ...filter, tier: "all" }),
-    });
-  }
-  if (filter.status !== "all") {
-    const statusOption = statusFilterOptions.find(
-      (o) => o.value === filter.status,
-    );
-    memberChips.push({
-      id: "status",
-      label: `${t("status")}: ${statusOption ? statusOption.label : filter.status}`,
-      onRemove: () => changeFilter({ ...filter, status: "all" }),
-    });
-  }
-
   const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
 
   return (
@@ -319,33 +298,40 @@ export function MembersPage() {
               onChange: changeSearch,
               placeholder: t("membersSearchPlaceholder"),
             }}
-            filter={{
-              activeCount: memberFilterCount(filter),
-              onReset: () => changeFilter(DEFAULT_MEMBER_FILTER),
-              resultCount: active.isPending ? undefined : total,
-              children: (
-                <>
-                  <FilterGroup
-                    label={t("memberFilterTier")}
-                    options={tierFilterOptions}
-                    value={filter.tier}
-                    onChange={(tier) => changeFilter({ ...filter, tier })}
-                  />
-                  <FilterGroup
-                    label={t("status")}
-                    options={statusFilterOptions}
-                    value={filter.status}
-                    onChange={(status) => changeFilter({ ...filter, status })}
-                  />
-                </>
-              ),
+            pills={{
+              "aria-label": t("filters"),
+              groups: [
+                {
+                  kind: "toggle",
+                  id: "tier",
+                  label: t("memberFilterTier"),
+                  options: tierFilterOptions,
+                  allLabel: t("all"),
+                  value: filter.tier === "all" ? null : filter.tier,
+                  onChange: (value) => {
+                    const tier =
+                      tierFilterOptions.find((o) => o.value === value)?.value ??
+                      "all";
+                    changeFilter({ ...filter, tier });
+                  },
+                },
+                {
+                  kind: "toggle",
+                  id: "status",
+                  label: t("status"),
+                  options: statusFilterOptions,
+                  allLabel: t("all"),
+                  value: filter.status === "all" ? null : filter.status,
+                  onChange: (value) => {
+                    const status =
+                      statusFilterOptions.find((o) => o.value === value)
+                        ?.value ?? "all";
+                    changeFilter({ ...filter, status });
+                  },
+                },
+              ],
+              onClearAll: () => changeFilter(DEFAULT_MEMBER_FILTER),
             }}
-            chips={memberChips.length > 0 ? memberChips : undefined}
-            onClearChips={
-              memberChips.length > 1
-                ? () => changeFilter(DEFAULT_MEMBER_FILTER)
-                : undefined
-            }
           />
         }
         resultMeta={<span>{countText}</span>}

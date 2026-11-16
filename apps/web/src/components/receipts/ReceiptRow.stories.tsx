@@ -16,9 +16,7 @@ const meta = {
   args: {
     receipt: receiptPartial,
     selected: false,
-    canRecord: true,
     onOpen: fn(),
-    onQuickPayment: fn(),
   },
   decorators: [
     (Story) => (
@@ -38,7 +36,6 @@ export const Paid: Story = { args: { receipt: receiptPaid } };
 export const Overdue: Story = { args: { receipt: receiptOverdue } };
 export const WithoutTitle: Story = { args: { receipt: receiptWithoutTitle } };
 export const Selected: Story = { args: { selected: true } };
-export const ReadOnly: Story = { args: { canRecord: false } };
 
 export const AllStates: Story = {
   render: (args) => (

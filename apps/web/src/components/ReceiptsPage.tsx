@@ -48,15 +48,8 @@ export default function ReceiptsPage({
     null,
   );
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [quickPaymentId, setQuickPaymentId] = useState<ReceiptId | null>(null);
   const [voidTarget, setVoidTarget] = useState<ReceiptPayment | null>(null);
   const lastOpenedRowId = useRef<ReceiptId | null>(null);
-
-  // The row-level quick action opens the sheet without the detail dialog.
-  const quickPaymentReceipt = useMemo(
-    () => receipts.find((receipt) => receipt.id === quickPaymentId) ?? null,
-    [receipts, quickPaymentId],
-  );
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
   const selectedRow = useMemo(
@@ -89,7 +82,6 @@ export default function ReceiptsPage({
     const id = asReceiptId(receipt.id);
     lastOpenedRowId.current = id;
     setSelectedReceiptId(id);
-    setQuickPaymentId(null);
     setPaymentOpen(false);
     setVoidTarget(null);
   }, []);
@@ -101,8 +93,9 @@ export default function ReceiptsPage({
   }, []);
 
   const labels = receiptListLabels(localizeDigits, t);
-  const emptyState = useReceiptEmptyStates(receiptsQuery.clearFilters, () =>
-    receiptsQuery.changePage(1),
+  const emptyState = useReceiptEmptyStates(
+    receiptsQuery.clearFilters,
+    list.refetch,
   );
   const receiptCount = receiptCountText(
     list.status,
@@ -134,7 +127,18 @@ export default function ReceiptsPage({
               <span className="sr-only sm:not-sr-only">{t("addReceipt")}</span>
             </Button>
           }
-          toolbar={<ReceiptsToolbar {...receiptsQuery} />}
+          toolbar={
+            <ReceiptsToolbar
+              query={query}
+              searchInput={receiptsQuery.searchInput}
+              setSearchInput={receiptsQuery.setSearchInput}
+              statusFilter={receiptsQuery.statusFilter}
+              categoryFilter={receiptsQuery.categoryFilter}
+              setSort={receiptsQuery.setSort}
+              setStatus={receiptsQuery.setStatus}
+              setCategory={receiptsQuery.setCategory}
+            />
+          }
         >
           <ReceiptDirectory
             query={query}
@@ -142,14 +146,8 @@ export default function ReceiptsPage({
             list={list}
             labels={labels}
             emptyState={emptyState}
-            canRecord={canRecord}
             selectedReceiptId={selectedReceiptId}
             onOpen={openReceipt}
-            onQuickPayment={(receipt) =>
-              setQuickPaymentId(asReceiptId(receipt.id))
-            }
-            onPageChange={receiptsQuery.changePage}
-            onSizeChange={receiptsQuery.changeSize}
           />
         </EntityBrowser>
       </div>
@@ -185,19 +183,6 @@ export default function ReceiptsPage({
           onOpenChange={setPaymentOpen}
           onSubmit={async (input) => {
             await recordPayment(selectedReceipt.id, input);
-          }}
-        />
-      )}
-
-      {quickPaymentReceipt && (
-        <PaymentSheet
-          receipt={quickPaymentReceipt}
-          open
-          onOpenChange={(open) => {
-            if (!open) setQuickPaymentId(null);
-          }}
-          onSubmit={async (input) => {
-            await recordPayment(quickPaymentReceipt.id, input);
           }}
         />
       )}

@@ -263,14 +263,32 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("renders removable filter chip under search field when status filter or location is active", () => {
+  it("renders status and location as inline filter pills, with the all state as allLabel", () => {
+    const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
     assert.ok(
-      content.includes('onListChange({ ...list, status: "all", page: 1 })'),
-      "Status chip has a clear button resetting status to all and page to 1",
+      !toolbarContent.includes("chips") && !toolbarContent.includes("filter={"),
+      "InventoryToolbar must use pills, not chips or the filter sheet",
     );
     assert.ok(
-      content.includes("withInventoryLocationFilter(list, undefined)"),
-      "Location chip has a clear button resetting location filter and page to 1",
+      toolbarContent.includes('"aria-label": t("filters")') &&
+        toolbarContent.includes('id: "status"') &&
+        toolbarContent.includes('id: "location"'),
+      "InventoryToolbar must pass status and location as pill groups",
+    );
+    assert.ok(
+      toolbarContent.includes('kind: "menu"') &&
+        toolbarContent.includes('searchPlaceholder: t("search")'),
+      "Location pill must be a searchable menu group",
+    );
+    assert.ok(
+      toolbarContent.includes(
+        'value: list.status === "all" ? null : list.status',
+      ) &&
+        toolbarContent.includes("allLabel: `") &&
+        toolbarContent.includes(
+          "withInventoryLocationFilter(list, value ?? undefined)",
+        ),
+      "Status clears to all (null) and location clears via value ?? undefined",
     );
   });
 

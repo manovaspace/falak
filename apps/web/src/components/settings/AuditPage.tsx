@@ -27,7 +27,7 @@ import { shortSubjectId } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup, type ListToolbarChip } from "../ListToolbar";
+import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { EmptyPanel, ToneBadge } from "../ui";
 
@@ -90,14 +90,13 @@ export function AuditPage() {
     [audit.data],
   );
   const total = audit.data?.pages[0]?.total ?? 0;
+  // "All events" is the menu's allLabel (no value), so it is not an option.
   const actionOptions = useMemo(
-    () => [
-      { value: "", label: t("iamAuditAllActions") },
-      ...AUDIT_ACTIONS.map((value) => {
+    () =>
+      AUDIT_ACTIONS.map((value) => {
         const labelKey = auditActionLabelKey(value);
         return { value, label: labelKey ? t(labelKey) : value };
       }),
-    ],
     [t],
   );
 
@@ -156,16 +155,6 @@ export function AuditPage() {
     </TableHeader>
   );
 
-  const auditChips: ListToolbarChip[] = [];
-  if (action) {
-    const actOption = actionOptions.find((o) => o.value === action);
-    auditChips.push({
-      id: "action",
-      label: `${t("iamAuditAction")}: ${actOption ? actOption.label : action}`,
-      onRemove: () => setAction(""),
-    });
-  }
-
   return (
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
@@ -180,25 +169,22 @@ export function AuditPage() {
               onChange: setQuery,
               placeholder: t("iamAuditSubjectPlaceholder"),
             }}
-            filter={{
-              activeCount: action ? 1 : 0,
-              onReset: () => {
-                setAction("");
-              },
-              resultCount: status === "ready" ? total : undefined,
-              children: (
-                <FilterGroup
-                  label={t("iamAuditAction")}
-                  options={actionOptions}
-                  value={action}
-                  onChange={setAction}
-                />
-              ),
+            pills={{
+              "aria-label": t("filters"),
+              groups: [
+                {
+                  kind: "menu",
+                  id: "action",
+                  label: t("iamAuditAction"),
+                  options: actionOptions,
+                  value: action || null,
+                  onChange: (value) => setAction(value ?? ""),
+                  allLabel: t("iamAuditAllActions"),
+                  searchPlaceholder: t("search"),
+                },
+              ],
+              onClearAll: () => setAction(""),
             }}
-            chips={auditChips.length > 0 ? auditChips : undefined}
-            onClearChips={
-              auditChips.length > 1 ? () => setAction("") : undefined
-            }
           />
         }
       >

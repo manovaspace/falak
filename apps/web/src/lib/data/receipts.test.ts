@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ReceiptPage } from "@falak/core/api/generated";
 import {
+  nextReceiptPage,
   RECEIPT_SORT_KEYS,
   RECEIPT_STATUS_KEYS,
   type ReceiptListQuery,
+  receiptFilterParams,
   receiptListParams,
   receiptListQueryFromSearch,
   receiptListSearch,
+  receiptRowsFromPages,
   receiptsPageToResult,
   toReceiptSortKey,
   toReceiptStatusFilter,
@@ -132,17 +135,29 @@ describe("receiptListParams", () => {
 });
 
 describe("receipt list URL state", () => {
-  it("reads page, size, search, status, category and sort", () => {
+  it("reads search, status, category and sort; page and size are ignored", () => {
     const query = receiptListQueryFromSearch(
       "?page=2&size=10&q=نان&status=paid&category=cat-1&sort=oldest",
     );
     assert.deepEqual(query, {
-      page: 2,
-      size: 10,
+      page: 1,
+      size: 20,
       q: "نان",
       filters: { status: "paid", category: "cat-1" },
       sort: "oldest",
     });
+  });
+
+  it("drops page and size from the canonical URL", () => {
+    const search = receiptListSearch({
+      page: 1,
+      size: 20,
+      q: "",
+      filters: { status: "paid" },
+      sort: "newest",
+    }).toString();
+    assert.equal(search, "status=paid&sort=newest");
+    assert.doesNotMatch(search, /page|size/);
   });
 
   it("falls back to page 1, size 20 and newest for stale values", () => {
@@ -162,14 +177,55 @@ describe("receipt list URL state", () => {
     assert.equal(receiptListSearch(emptyQuery).toString(), "sort=newest");
     assert.equal(
       receiptListSearch({
-        page: 2,
-        size: 10,
+        page: 1,
+        size: 20,
         q: " نان ",
         filters: { status: "unpaid", category: "cat-1" },
         sort: "oldest",
       }).toString(),
-      "page=2&size=10&q=%D9%86%D8%A7%D9%86&status=unpaid&category=cat-1&sort=oldest",
+      "q=%D9%86%D8%A7%D9%86&status=unpaid&category=cat-1&sort=oldest",
     );
+  });
+});
+
+describe("receipt infinite list", () => {
+  it("keeps page out of the filter key", () => {
+    const params = receiptFilterParams({
+      q: " milk ",
+      filters: { status: "partial" },
+      sort: "due_asc",
+    });
+    assert.deepEqual(params, { q: "milk", status: "partial", sort: "due_asc" });
+    assert.equal("page" in params, false);
+    assert.equal("page_size" in params, false);
+  });
+
+  it("requests the next page only while rows remain on the server", () => {
+    const pageOf = (page: number, total: number): ReceiptPage => ({
+      items: [],
+      page,
+      page_size: 20,
+      total,
+    });
+    assert.equal(nextReceiptPage(pageOf(1, 20)), undefined);
+    assert.equal(nextReceiptPage(pageOf(1, 21)), 2);
+    assert.equal(nextReceiptPage(pageOf(2, 41)), 3);
+    assert.equal(nextReceiptPage(pageOf(3, 41)), undefined);
+  });
+
+  it("flattens loaded pages and keeps a shifted row once", () => {
+    const first = apiReceipt({ id: "a" });
+    const second = apiReceipt({ id: "b" });
+    const repeated = apiReceipt({ id: "a" });
+    const rows = receiptRowsFromPages([
+      { page: 1, page_size: 20, total: 3, items: [first, second] },
+      { page: 2, page_size: 20, total: 3, items: [repeated] },
+    ]);
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["a", "b"],
+    );
+    assert.deepEqual(receiptRowsFromPages(undefined), []);
   });
 });
 

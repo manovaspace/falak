@@ -20,11 +20,10 @@ import { opsApi } from "../api";
 import { usePermissions } from "../auth";
 import {
   asReceiptId,
+  DEFAULT_PAGE_SIZE,
   type ListQuery,
   type ListStatus,
-  listSearchParams,
-  pageFromSearch,
-  pageSizeFromSearch,
+  type PageSize,
   type ReceiptId,
 } from "../list";
 import type {
@@ -72,8 +71,21 @@ export const RECEIPT_STATUS_KEYS = [
 const sortKeys: readonly string[] = RECEIPT_SORT_KEYS;
 const statusKeys: readonly string[] = RECEIPT_STATUS_KEYS;
 
-/** Read model handed to `ListResults`; filters are URL-safe strings. */
+/**
+ * Read model handed to `ListResults`; filters are URL-safe strings. Page and
+ * size are not part of the URL or the state: the list is one infinite query,
+ * so they are fixed here only to satisfy the shared `ListQuery` shape.
+ */
 export type ReceiptListQuery = ListQuery<ReceiptSortKey>;
+
+/** Rows per server request; the list loads the next one on scroll. */
+export const RECEIPT_LIST_PAGE_SIZE: PageSize = DEFAULT_PAGE_SIZE;
+
+/** Server filter parameters: everything except the page envelope. */
+export type ReceiptFilterParams = Omit<
+  ReceiptListRequest,
+  "page" | "page_size"
+>;
 
 const STATUS_FILTER = "status";
 const CATEGORY_FILTER = "category";
@@ -113,15 +125,13 @@ export function receiptCategoryOf(
 }
 
 /**
- * Translate the typed list query into exactly the server's parameters. Blank
+ * Translate the list query into the server's filter and sort parameters. Blank
  * search text and "all" filters are omitted; trimming happens once here.
  */
-export function receiptListParams(query: ReceiptListQuery): ReceiptListRequest {
-  const params: ReceiptListRequest = {
-    page: query.page,
-    page_size: query.size,
-    sort: query.sort,
-  };
+export function receiptFilterParams(
+  query: Pick<ReceiptListQuery, "q" | "filters" | "sort">,
+): ReceiptFilterParams {
+  const params: ReceiptFilterParams = { sort: query.sort };
   const q = query.q.trim();
   if (q) params.q = q;
   const status = receiptStatusOf(query);
@@ -131,7 +141,19 @@ export function receiptListParams(query: ReceiptListQuery): ReceiptListRequest {
   return params;
 }
 
-/** Read the list state from a URL search string, ignoring stale values. */
+/** Full server parameters for one page of the list query. */
+export function receiptListParams(query: ReceiptListQuery): ReceiptListRequest {
+  return {
+    page: query.page,
+    page_size: query.size,
+    ...receiptFilterParams(query),
+  };
+}
+
+/**
+ * Read the list state from a URL search string. Only search, filters and sort
+ * are read; `page` and `size` from older links are ignored.
+ */
 export function receiptListQueryFromSearch(search: string): ReceiptListQuery {
   const params = new URLSearchParams(search);
   const filters: Record<string, string> = {};
@@ -140,8 +162,8 @@ export function receiptListQueryFromSearch(search: string): ReceiptListQuery {
   const category = params.get(CATEGORY_FILTER)?.trim();
   if (category) filters[CATEGORY_FILTER] = category;
   return {
-    page: pageFromSearch(search),
-    size: pageSizeFromSearch(search),
+    page: 1,
+    size: RECEIPT_LIST_PAGE_SIZE,
     q: params.get("q") ?? "",
     filters,
     sort: toReceiptSortKey(params.get("sort")),
@@ -149,11 +171,11 @@ export function receiptListQueryFromSearch(search: string): ReceiptListQuery {
 }
 
 /**
- * Canonical receipt URL. Page 1 and the default size are implied by the shared
- * contract; search, filter and sort stay explicit so the URL is the state.
+ * Canonical receipt URL: search, filter and sort only. Defaults are omitted, so
+ * a fresh list has no query string.
  */
 export function receiptListSearch(query: ReceiptListQuery): URLSearchParams {
-  const params = listSearchParams({ page: query.page, size: query.size });
+  const params = new URLSearchParams();
   const q = query.q.trim();
   if (q) params.set("q", q);
   const status = receiptStatusOf(query);
@@ -175,11 +197,12 @@ export function receiptsPageToResult(page: ReceiptPage): {
   };
 }
 
+/** Keep `list` as the prefix so `["receipts","list"]` invalidations refresh it. */
 export const receiptKeys = {
   all: ["receipts"] as const,
   list: ["receipts", "list"] as const,
-  listQuery: (params: ReceiptListRequest) =>
-    ["receipts", "list", params] as const,
+  listInfinite: (filters: ReceiptFilterParams) =>
+    ["receipts", "list", "infinite", filters] as const,
   detail: (id: ReceiptId) => ["receipts", "detail", id] as const,
   file: (id: string) => ["receipts", "file", id] as const,
   /** Paged revision list of one receipt. */
@@ -206,11 +229,33 @@ function invalidateReceiptRecord(client: QueryClient, receiptId: string) {
 
 export type ReceiptsStatus = "disabled" | "loading" | "ready" | "error";
 
+/** Next server page while the loaded rows are fewer than the server total. */
+export function nextReceiptPage(last: ReceiptPage): number | undefined {
+  return last.page * last.page_size < last.total ? last.page + 1 : undefined;
+}
+
+/** Flatten loaded pages into UI rows; a row shifted across a page edge is kept once. */
+export function receiptRowsFromPages(
+  pages: readonly ReceiptPage[] | undefined,
+): Receipt[] {
+  const seen = new Set<string>();
+  const rows: Receipt[] = [];
+  for (const page of pages ?? []) {
+    for (const receipt of receiptsPageToResult(page).items) {
+      if (seen.has(receipt.id)) continue;
+      seen.add(receipt.id);
+      rows.push(receipt);
+    }
+  }
+  return rows;
+}
+
 /**
- * One server page per query. Previous rows stay mounted while the next page or
- * a new filter loads, so the list never flashes empty between requests.
+ * Receipts loaded page by page for scroll-to-load. The query key holds search,
+ * filters and sort, never the page. Previous rows stay mounted while a new
+ * filter loads, so the list never flashes empty between requests.
  */
-export function useReceiptsList(
+export function useReceiptsInfiniteList(
   query: ReceiptListQuery,
   enabled = true,
 ): {
@@ -218,27 +263,47 @@ export function useReceiptsList(
   total: number;
   status: ListStatus;
   isFetching: boolean;
+  isFetchingNextPage: boolean;
+  hasMore: boolean;
+  loadMore: () => void;
   refetch: () => void;
 } {
-  const params = receiptListParams(query);
-  const result = useQuery({
-    queryKey: receiptKeys.listQuery(params),
-    queryFn: async () =>
-      receiptsPageToResult(await opsApi.listReceipts(params)),
-    enabled,
+  const filters = receiptFilterParams(query);
+  const result = useInfiniteQuery({
+    queryKey: receiptKeys.listInfinite(filters),
+    queryFn: ({ pageParam }) =>
+      opsApi.listReceipts({
+        ...filters,
+        page: pageParam,
+        page_size: RECEIPT_LIST_PAGE_SIZE,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: nextReceiptPage,
     placeholderData: keepPreviousData,
+    enabled,
   });
+  const pages = result.data?.pages;
+  const items = useMemo(() => receiptRowsFromPages(pages), [pages]);
+  const total = pages?.at(-1)?.total ?? 0;
+  // Placeholder pages belong to the previous filter: never page past them.
+  const settled = !result.isPlaceholderData;
   const status: ListStatus = result.isError
     ? "error"
     : result.isFetching || !result.data
       ? "loading"
       : "ready";
-  const items = useMemo(() => result.data?.items ?? [], [result.data]);
   return {
     items,
-    total: result.data?.total ?? 0,
+    total,
     status,
     isFetching: result.isFetching,
+    isFetchingNextPage: result.isFetchingNextPage,
+    hasMore: settled && result.hasNextPage,
+    loadMore: () => {
+      if (settled && result.hasNextPage && !result.isFetchingNextPage) {
+        void result.fetchNextPage();
+      }
+    },
     refetch: () => void result.refetch(),
   };
 }
