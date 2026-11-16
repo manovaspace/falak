@@ -7,11 +7,11 @@ import CatalogEntryDialog from "../CatalogEntryDialog";
 import { useDialog } from "../Dialog";
 
 export function AddItemDialog({
-  store,
   catalog,
   onClose,
 }: {
-  store: Store;
+  // Accepted because InventoryPage passes it; categories load from the server here.
+  store?: Store;
   catalog: CatalogActions;
   onClose: () => void;
 }) {
@@ -21,7 +21,6 @@ export function AddItemDialog({
   return (
     <CatalogEntryDialog
       kind="items"
-      store={store}
       onClose={onClose}
       onSave={async (entry) => {
         try {

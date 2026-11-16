@@ -1,21 +1,85 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import type { ListItemsData } from "@falak/core/api/generated";
+import { Button, EntityPagination } from "@manovaspace/ui";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { opsApi } from "../lib/api";
+import { inventoryKeys } from "../lib/data/inventory";
+import {
+  useCategories,
+  useItem,
+  useLocation,
+  useNames,
+} from "../lib/data/inventory-lookups";
 import { useLedgerPage } from "../lib/data/ledger";
+import { itemToUi } from "../lib/data/mappers";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import { localizedName } from "../lib/localized-name";
-import {
-  type CatalogActions,
-  type CatalogKind,
-  type Item,
-  itemBalance,
-  type NamedEntity,
-  type Store,
+import type {
+  CatalogActions,
+  CatalogKind,
+  Item,
+  NamedEntity,
+  Store,
 } from "../lib/store";
 import { useDialog } from "./Dialog";
+import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
-import { IconButton, ToneBadge } from "./ui";
+import { EmptyPanel, IconButton, ToneBadge } from "./ui";
+
+/** Rows per page in the linked-items section of a category or location. */
+const LINKED_PAGE_SIZE = 20;
+
+type ItemsQuery = Omit<
+  NonNullable<ListItemsData["query"]>,
+  "page" | "page_size"
+>;
+
+type EntityState = {
+  status: "loading" | "ready" | "error" | "missing";
+  entity?: Item | NamedEntity;
+  retry(): void;
+};
+
+/**
+ * The entry for `id`, read from its own endpoint: an item or location by id,
+ * a category from the category list, a reason from the fixed list.
+ */
+function useCatalogEntity(
+  kind: CatalogKind,
+  id: string,
+  store: Store,
+): EntityState {
+  const item = useItem(id, kind === "items");
+  const location = useLocation(id, kind === "locations");
+  const categories = useCategories(kind === "categories");
+
+  if (kind === "items") {
+    return { status: item.status, entity: item.data, retry: item.retry };
+  }
+  if (kind === "locations") {
+    return {
+      status: location.status,
+      entity: location.data,
+      retry: location.retry,
+    };
+  }
+  if (kind === "categories") {
+    if (categories.status !== "ready") {
+      return { status: categories.status, retry: categories.retry };
+    }
+    const category = categories.data?.find((entry) => entry.id === id);
+    return category
+      ? { status: "ready", entity: category, retry: categories.retry }
+      : { status: "missing", retry: categories.retry };
+  }
+  const reason = store.reasons.find((entry) => entry.id === id);
+  return reason
+    ? { status: "ready", entity: reason, retry: () => undefined }
+    : { status: "missing", retry: () => undefined };
+}
 
 export default function CatalogDetailPanel({
   kind,
@@ -30,17 +94,45 @@ export default function CatalogDetailPanel({
   store: Store;
   catalog: CatalogActions;
   onBack: () => void;
-  onEdit: () => void;
+  onEdit: (entity: Item | NamedEntity) => void;
 }) {
   const { locale, t } = useI18n();
   const { confirm } = useDialog();
+  const state = useCatalogEntity(kind, id, store);
+  const entity = state.entity;
 
-  const entity =
-    kind === "items"
-      ? store.items.find((i) => i.id === id)
-      : (store[kind] as NamedEntity[]).find((e) => e.id === id);
-
-  if (!entity) return null;
+  if (state.status !== "ready" || !entity) {
+    const missingTitle =
+      kind === "items"
+        ? t("itemNotFound")
+        : kind === "locations"
+          ? t("locationNotFound")
+          : t("catalogEntryNotFound");
+    return (
+      <div className="page catalog-detail">
+        <div className="catalog-detail__header">
+          <IconButton
+            className="page-back border-border bg-card"
+            icon="back"
+            label={t("back")}
+            onClick={onBack}
+          />
+        </div>
+        {state.status === "loading" && (
+          <p role="status" className="field-hint">
+            {t("loading")}
+          </p>
+        )}
+        {state.status === "error" && (
+          <InlineLoadError
+            message={t("catalogLoadFailed")}
+            onRetry={state.retry}
+          />
+        )}
+        {state.status === "missing" && <EmptyPanel title={missingTitle} />}
+      </div>
+    );
+  }
 
   const isActive = entity.active !== false;
   // Waste reasons are a fixed list owned by the API; catalog writes need the
@@ -93,7 +185,7 @@ export default function CatalogDetailPanel({
 
       {!readOnly && (
         <div className="catalog-detail__action-bar">
-          <Button variant="secondary" onClick={onEdit}>
+          <Button variant="secondary" onClick={() => onEdit(entity)}>
             {t("edit")}
           </Button>
           <Button variant="secondary" onClick={handleToggleActive}>
@@ -104,11 +196,7 @@ export default function CatalogDetailPanel({
 
       <div className="catalog-detail__body">
         {kind === "items" && (
-          <ItemDetailCards
-            item={entity as Item}
-            store={store}
-            locale={locale}
-          />
+          <ItemDetailCards item={entity as Item} store={store} />
         )}
         {kind === "locations" && (
           <LocationDetailCards
@@ -118,11 +206,7 @@ export default function CatalogDetailPanel({
           />
         )}
         {kind === "categories" && (
-          <CategoryDetailCards
-            category={entity as NamedEntity}
-            store={store}
-            locale={locale}
-          />
+          <CategoryDetailCards category={entity as NamedEntity} />
         )}
         {kind === "reasons" && (
           <ReasonDetailCards reason={entity as NamedEntity} locale={locale} />
@@ -132,18 +216,14 @@ export default function CatalogDetailPanel({
   );
 }
 
-function ItemDetailCards({
-  item,
-  store,
-  locale,
-}: {
-  item: Item;
-  store: Store;
-  locale: Locale;
-}) {
-  const { t, localizeDigits } = useI18n();
-  const category = store.categories.find((c) => c.id === item.categoryId);
-  const total = itemBalance(store, item.id);
+function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
+  const { locale, t, localizeDigits } = useI18n();
+  const categories = useCategories();
+  const category = categories.data?.find((c) => c.id === item.categoryId);
+  const stockLabel =
+    item.stock === undefined
+      ? "—"
+      : `${localizeDigits(String(item.stock))} ${t(item.unit)}`;
 
   return (
     <div className="detail-cards">
@@ -164,36 +244,76 @@ function ItemDetailCards({
             <dt>{t("storageCondition")}</dt>
             <dd>{t(item.condition)}</dd>
           </div>
-          <div>
-            <dt>{t("totalStock")}</dt>
-            <dd>
-              {localizeDigits(String(total))} {t(item.unit)}
-            </dd>
-          </div>
+          {store.balancesVisible && (
+            <div>
+              <dt>{t("totalStock")}</dt>
+              <dd>{stockLabel}</dd>
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="section-block">
-        <div className="section-heading">
-          <h3>{t("stockByLocation")}</h3>
-        </div>
-        <div className="management-list">
-          {store.locations.map((loc) => {
-            const bal = store.balances[`${item.id}:${loc.id}`] || 0;
-            return (
-              <div key={loc.id} className="management-row">
-                <span>
-                  <strong>{localizedName(loc, locale)}</strong>
-                </span>
-                <ToneBadge tone={bal > 0 ? "default" : "neutral"}>
-                  {localizeDigits(String(bal))} {t(item.unit)}
-                </ToneBadge>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {store.balancesVisible && <ItemStockByLocation item={item} />}
     </div>
+  );
+}
+
+/**
+ * Stock of one item at each location that has ledger rows for it. Locations
+ * with no movements are not listed; they hold no stock to show.
+ */
+function ItemStockByLocation({ item }: { item: Item }) {
+  const { locale, t, localizeDigits } = useI18n();
+  const balances = useQuery({
+    queryKey: [...inventoryKeys.balances, "item", item.id],
+    queryFn: () =>
+      opsApi.listBalances({
+        item_id: item.id,
+        has_movements: true,
+        page: 1,
+        page_size: 100,
+      }),
+  });
+  const rows = balances.data?.items ?? [];
+  const names = useNames({
+    itemIds: [],
+    locationIds: rows.map((row) => row.location_id),
+  });
+
+  return (
+    <section className="section-block">
+      <div className="section-heading">
+        <h3>{t("stockByLocation")}</h3>
+      </div>
+      {balances.isError && (
+        <InlineLoadError
+          message={t("catalogLoadFailed")}
+          onRetry={() => void balances.refetch()}
+        />
+      )}
+      {balances.data === undefined && !balances.isError && (
+        <p role="status" className="field-hint">
+          {t("loading")}
+        </p>
+      )}
+      <div className="management-list">
+        {rows.map((row) => {
+          const location = names.location(row.location_id);
+          return (
+            <div key={row.location_id} className="management-row">
+              <span>
+                <strong>
+                  {location ? localizedName(location, locale) : "—"}
+                </strong>
+              </span>
+              <ToneBadge tone={row.current_stock > 0 ? "default" : "neutral"}>
+                {localizeDigits(String(row.current_stock))} {t(item.unit)}
+              </ToneBadge>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -207,9 +327,6 @@ function LocationDetailCards({
   locale: Locale;
 }) {
   const { t, localizeDigits } = useI18n();
-  const storedItems = store.items.filter(
-    (item) => (store.balances[`${item.id}:${location.id}`] || 0) > 0,
-  );
 
   return (
     <div className="detail-cards">
@@ -222,80 +339,128 @@ function LocationDetailCards({
             <dt>{t("storageCondition")}</dt>
             <dd>{location.type ? t(location.type) : t("ambient")}</dd>
           </div>
-          <div>
-            <dt>{t("skuCount")}</dt>
-            <dd>{localizeDigits(String(storedItems.length))}</dd>
-          </div>
+          {store.balancesVisible && location.itemCount !== undefined && (
+            <div>
+              <dt>{t("skuCount")}</dt>
+              <dd>{localizeDigits(String(location.itemCount))}</dd>
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="section-block">
-        <div className="section-heading">
-          <h3>{t("storedItems")}</h3>
-        </div>
-        <div className="management-list">
-          {storedItems.length === 0 && (
-            <p className="field-hint">{t("empty")}</p>
-          )}
-          {storedItems.map((item) => {
-            const bal = store.balances[`${item.id}:${location.id}`] || 0;
-            return (
-              <div key={item.id} className="management-row">
-                <span>
-                  <strong>{localizedName(item, locale)}</strong>
-                </span>
-                <ToneBadge tone="default">
-                  {localizeDigits(String(bal))} {t(item.unit)}
-                </ToneBadge>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {store.balancesVisible && (
+        <LinkedItems
+          heading={t("storedItems")}
+          query={{ location_id: location.id, in_stock: true, sort: "name_asc" }}
+          rowEnd="stock"
+          locale={locale}
+        />
+      )}
     </div>
   );
 }
 
-function CategoryDetailCards({
-  category,
-  store,
-  locale,
-}: {
-  category: NamedEntity;
-  store: Store;
-  locale: Locale;
-}) {
-  const { t, localizeDigits } = useI18n();
-  const linkedItems = store.items.filter(
-    (item) => item.categoryId === category.id,
-  );
+function CategoryDetailCards({ category }: { category: NamedEntity }) {
+  const { locale, t } = useI18n();
 
   return (
     <div className="detail-cards">
-      <section className="section-block">
-        <div className="section-heading">
-          <h3>
-            {t("itemsInCategory")} ({localizeDigits(String(linkedItems.length))}
-            )
-          </h3>
-        </div>
-        <div className="management-list">
-          {linkedItems.length === 0 && (
-            <p className="field-hint">{t("empty")}</p>
-          )}
-          {linkedItems.map((item) => (
-            <div key={item.id} className="management-row">
-              <span>
-                <strong>{localizedName(item, locale)}</strong>
-              </span>
+      <LinkedItems
+        heading={t("itemsInCategory")}
+        query={{ category_id: category.id, sort: "name_asc" }}
+        rowEnd="status"
+        showCount
+        locale={locale}
+      />
+    </div>
+  );
+}
+
+/**
+ * One server page of items linked to a category or location. Counts and rows
+ * come from `/items` with the link as its filter; nothing is read from the
+ * preloaded catalog.
+ */
+function LinkedItems({
+  heading,
+  query,
+  rowEnd,
+  showCount = false,
+  locale,
+}: {
+  heading: string;
+  query: ItemsQuery;
+  rowEnd: "stock" | "status";
+  showCount?: boolean;
+  locale: Locale;
+}) {
+  const { t, localizeDigits } = useI18n();
+  const [page, setPage] = useState(1);
+  const params = { ...query, page, page_size: LINKED_PAGE_SIZE };
+  const result = useQuery({
+    queryKey: [...inventoryKeys.items, "linked", params],
+    queryFn: () => opsApi.listItems(params),
+    placeholderData: (previous) => previous,
+  });
+  const items = (result.data?.items ?? []).map(itemToUi);
+  const total = result.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / LINKED_PAGE_SIZE));
+  const count =
+    showCount && result.data ? ` (${localizeDigits(String(total))})` : "";
+
+  return (
+    <section className="section-block">
+      <div className="section-heading">
+        <h3>
+          {heading}
+          {count}
+        </h3>
+      </div>
+      {result.isError && (
+        <InlineLoadError
+          message={t("catalogLoadFailed")}
+          onRetry={() => void result.refetch()}
+        />
+      )}
+      <div className="management-list">
+        {result.data && total === 0 && (
+          <p className="field-hint">{t("empty")}</p>
+        )}
+        {items.map((item) => (
+          <div key={item.id} className="management-row">
+            <span>
+              <strong>{localizedName(item, locale)}</strong>
+            </span>
+            {rowEnd === "stock" ? (
+              item.stock === undefined ? null : (
+                <ToneBadge tone="default">
+                  {localizeDigits(String(item.stock))} {t(item.unit)}
+                </ToneBadge>
+              )
+            ) : (
               <ToneBadge tone={item.active !== false ? "success" : "neutral"}>
                 {item.active !== false ? t("active") : t("inactive")}
               </ToneBadge>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {totalPages > 1 && (
+        <EntityPagination
+          page={page}
+          totalPages={totalPages}
+          prevLabel={t("paginationPrevious")}
+          nextLabel={t("paginationNext")}
+          pageOf={({ page: p, total: tot }) =>
+            t("receiptsPageOf")
+              .replace("{page}", String(p))
+              .replace("{of}", String(tot))
+          }
+          onPageChange={setPage}
+          locale={locale === "fa" ? "fa-IR" : "en-US"}
+        />
+      )}
+    </section>
   );
 }
 

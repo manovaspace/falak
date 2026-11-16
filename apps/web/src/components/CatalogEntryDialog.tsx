@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import { countLabel } from "../lib/count-label";
+import { useCategories } from "../lib/data/inventory-lookups";
 import { useI18n } from "../lib/i18n";
 import { filterItemLogos, itemLogoSrc } from "../lib/item-logos";
 import type {
@@ -25,8 +26,8 @@ import type {
   CatalogKind,
   Item,
   NamedEntity,
-  Store,
 } from "../lib/store";
+import { InlineLoadError } from "./InlineLoadError";
 import ResponsiveSheet from "./Sheet";
 import { TextField } from "./ui";
 
@@ -56,14 +57,12 @@ function deriveGlyph(name: string) {
 
 export default function CatalogEntryDialog({
   kind,
-  store,
   item,
   initialValue,
   onSave,
   onClose,
 }: {
   kind: CatalogKind;
-  store: Store;
   // Backward compatibility alias: 'item' or generic 'initialValue'
   item?: Item;
   initialValue?: Item | NamedEntity;
@@ -87,9 +86,13 @@ export default function CatalogEntryDialog({
   const [locationCondition, setLocationCondition] = useState<
     "ambient" | "fridge" | "freezer"
   >((targetNamedEntity?.type as "ambient" | "fridge" | "freezer") ?? "ambient");
-  const [categoryId, setCategoryId] = useState(
-    targetItem?.categoryId ?? store.categories[0]?.id ?? "",
+  // The category list loads after the dialog opens. Until the user picks one,
+  // the first loaded category is the default.
+  const categories = useCategories(kind === "items");
+  const [categoryPick, setCategoryPick] = useState<string | null>(
+    targetItem?.categoryId ?? null,
   );
+  const categoryId = categoryPick ?? categories.data?.[0]?.id ?? "";
   const [unit, setUnit] = useState<Item["unit"]>(targetItem?.unit ?? "kg");
   const [condition, setCondition] = useState<Item["condition"]>(
     targetItem?.condition ?? "ambient",
@@ -272,7 +275,8 @@ export default function CatalogEntryDialog({
                 </label>
                 <Select
                   value={categoryId || undefined}
-                  onValueChange={(val: string) => setCategoryId(val)}
+                  onValueChange={(val: string) => setCategoryPick(val)}
+                  disabled={categories.status !== "ready"}
                 >
                   <SelectTrigger
                     id="catalog-item-category"
@@ -287,13 +291,19 @@ export default function CatalogEntryDialog({
                     />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
-                    {store.categories.map((category) => (
+                    {(categories.data ?? []).map((category) => (
                       <SelectItem value={category.id} key={category.id}>
                         {category.name[locale]}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {categories.status === "error" && (
+                  <InlineLoadError
+                    message={t("listLoadFailed")}
+                    onRetry={categories.retry}
+                  />
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">

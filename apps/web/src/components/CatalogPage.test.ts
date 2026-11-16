@@ -2,133 +2,203 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { calculateAdaptiveList } from "../lib/useAdaptiveList";
+import {
+  type CatalogQuery,
+  catalogPageQuery,
+  smallCatalogRows,
+} from "./CatalogPage";
 
-const createTestStore = () => ({
-  categories: [
-    { id: "c1", name: { fa: "پروتئین", en: "Protein" }, active: true },
-    { id: "c2", name: { fa: "مواد اولیه", en: "Ingredients" }, active: true },
-    { id: "c3", name: { fa: "نظافت", en: "Cleaning" }, active: true },
-    { id: "c4", name: { fa: "ملزومات", en: "Supplies" }, active: true },
-  ],
-  locations: [
-    { id: "l1", name: { fa: "انبار اصلی", en: "Main storage" }, active: true },
-    { id: "l2", name: { fa: "آشپزخانه", en: "Kitchen" }, active: true },
-    { id: "l3", name: { fa: "سردخانه", en: "Cold room" }, active: true },
-    { id: "l4", name: { fa: "سالن", en: "Dining area" }, active: true },
-  ],
-  items: Array.from({ length: 23 }, (_, i) => ({
-    id: `i${i + 1}`,
-    name: { fa: `کالا ${i + 1}`, en: `Item ${i + 1}` },
-    categoryId: "c1",
-    unit: "kg" as const,
-    condition: "ambient" as const,
-    glyph: "IT",
-    color: "gold",
-    active: true,
-  })),
-  reasons: Array.from({ length: 8 }, (_, i) => ({
-    id: `r${i + 1}`,
-    name: { fa: `دلیل ${i + 1}`, en: `Reason ${i + 1}` },
-    active: true,
-    type: "waste",
-  })),
+const componentPath = path.resolve(__dirname, "./CatalogPage.tsx");
+const content = fs.readFileSync(componentPath, "utf-8");
+
+describe("catalogPageQuery", () => {
+  it("sends paging, name order and nothing else for a blank search with all statuses", () => {
+    const query = catalogPageQuery({
+      q: "",
+      page: 2,
+      status: "all",
+      sort: "nameAsc",
+    });
+    assert.deepEqual(query, {
+      page: 2,
+      page_size: 15,
+      sort: "name_asc",
+    } satisfies CatalogQuery);
+  });
+
+  it("trims the search and sends it as q", () => {
+    const query = catalogPageQuery({
+      q: "  روغن ",
+      page: 1,
+      status: "active",
+      sort: "nameDesc",
+    });
+    assert.equal(query.q, "روغن");
+    assert.equal(query.sort, "name_desc");
+  });
+
+  it("maps the active and inactive pills to is_active and omits it for all", () => {
+    const base = { q: "", page: 1, sort: "nameAsc" as const };
+    assert.equal(
+      catalogPageQuery({ ...base, status: "active" }).is_active,
+      true,
+    );
+    assert.equal(
+      catalogPageQuery({ ...base, status: "inactive" }).is_active,
+      false,
+    );
+    assert.equal(
+      "is_active" in catalogPageQuery({ ...base, status: "all" }),
+      false,
+    );
+  });
+
+  it("treats a whitespace-only search as no search", () => {
+    const query = catalogPageQuery({
+      q: "   ",
+      page: 1,
+      status: "all",
+      sort: "nameAsc",
+    });
+    assert.equal("q" in query, false);
+  });
 });
 
-describe("CatalogPage adaptive search and discrete pagination", () => {
-  const componentPath = path.resolve(__dirname, "./CatalogPage.tsx");
-  const content = fs.readFileSync(componentPath, "utf-8");
+describe("smallCatalogRows", () => {
+  const entries = [
+    { id: "c2", name: { fa: "نظافت", en: "Cleaning" }, active: true },
+    { id: "c1", name: { fa: "پروتئین", en: "Protein" }, active: true },
+    { id: "c3", name: { fa: "ملزومات", en: "Supplies" }, active: false },
+  ];
 
-  it("imports and binds useAdaptiveList to activeEntities with pageSize: 15", () => {
+  it("keeps only active entries for the active pill, sorted by name", () => {
+    const rows = smallCatalogRows(entries, {
+      q: "",
+      status: "active",
+      sort: "nameAsc",
+      locale: "en",
+    });
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["c2", "c1"],
+    );
+  });
+
+  it("keeps only inactive entries for the inactive pill", () => {
+    const rows = smallCatalogRows(entries, {
+      q: "",
+      status: "inactive",
+      sort: "nameAsc",
+      locale: "en",
+    });
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["c3"],
+    );
+  });
+
+  it("reverses the order for name descending and does not change the input", () => {
+    const before = entries.map((entry) => entry.id);
+    const rows = smallCatalogRows(entries, {
+      q: "",
+      status: "all",
+      sort: "nameDesc",
+      locale: "en",
+    });
+    // English names descending: Supplies, Protein, Cleaning.
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["c3", "c1", "c2"],
+    );
+    assert.deepEqual(
+      entries.map((entry) => entry.id),
+      before,
+    );
+  });
+
+  it("matches the search against the name in the active locale", () => {
+    const rows = smallCatalogRows(entries, {
+      q: "PROTEIN",
+      status: "all",
+      sort: "nameAsc",
+      locale: "en",
+    });
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["c1"],
+    );
+    assert.equal(
+      smallCatalogRows(entries, {
+        q: "protein",
+        status: "all",
+        sort: "nameAsc",
+        locale: "fa",
+      }).length,
+      0,
+    );
+  });
+});
+
+describe("CatalogPage server-backed lists", () => {
+  it("reads items and locations through the server query, not the preloaded store", () => {
     assert.ok(
+      content.includes("opsApi.listItems(query)") &&
+        content.includes("opsApi.listLocations(query)"),
+      "CatalogPage must page items and locations on the server",
+    );
+    assert.ok(
+      content.includes("catalogPageQuery("),
+      "CatalogPage must build the server query with catalogPageQuery",
+    );
+  });
+
+  it("reads categories from useCategories and reasons from the static store list", () => {
+    assert.ok(
+      content.includes("useCategories("),
+      "CatalogPage must read categories from useCategories",
+    );
+    assert.ok(
+      content.includes("store.reasons"),
+      "CatalogPage may keep reading the static reasons list",
+    );
+  });
+
+  it("does not read the preloaded inventory collections", () => {
+    assert.doesNotMatch(
+      content,
+      /store\.(items|locations|categories|balances)\b|itemBalance\(|isLowStock\(|isOutOfStock\(/,
+    );
+    assert.equal(
       content.includes("useAdaptiveList"),
-      "CatalogPage must import and use useAdaptiveList",
-    );
-    assert.ok(
-      content.includes("activeEntities"),
-      "CatalogPage must compute activeEntities from store[catalog]",
-    );
-    assert.ok(
-      content.includes("pageSize: 15"),
-      "CatalogPage must configure pageSize: 15",
+      false,
+      "CatalogPage must not filter a preloaded collection with useAdaptiveList",
     );
   });
 
-  it("always renders search through ListToolbar", () => {
+  it("drives search through the server query and debounces typing", () => {
     assert.ok(
-      !content.includes("shouldShowSearch"),
-      "CatalogPage must not hide search behind a count threshold",
+      content.includes("useDebouncedValue(searchInput.trim()"),
+      "search must be debounced before it reaches the server",
     );
     assert.ok(
-      content.includes("<ListToolbar"),
-      "CatalogPage must render search through ListToolbar",
+      content.includes("value: searchInput"),
+      "ListToolbar search must show the typed value",
     );
   });
 
-  it("renders table rows from paginatedItems", () => {
-    assert.ok(
-      content.includes("paginatedItems"),
-      "CatalogPage must render rows using paginatedItems",
-    );
+  it("pages with EntityPagination and the bilingual labels", () => {
+    assert.ok(content.includes("EntityPagination"));
+    assert.ok(content.includes("totalPages > 1"));
+    assert.ok(content.includes('t("paginationPrevious")'));
+    assert.ok(content.includes('t("paginationNext")'));
+    assert.ok(content.includes("pageOf="));
   });
 
-  it("renders EntityPagination footer when totalPages > 1 with bilingual labels", () => {
+  it("shows a load error with a retry instead of an empty table", () => {
     assert.ok(
-      content.includes("EntityPagination"),
-      "CatalogPage must import and use EntityPagination",
-    );
-    assert.ok(
-      content.includes("totalPages > 1"),
-      "CatalogPage footer must render when totalPages > 1",
-    );
-    assert.ok(
-      content.includes('t("paginationPrevious")'),
-      "CatalogPage must provide bilingual prevLabel from the i18n catalog",
-    );
-    assert.ok(
-      content.includes('t("paginationNext")'),
-      "CatalogPage must provide bilingual nextLabel from the i18n catalog",
-    );
-    assert.ok(
-      content.includes("pageOf="),
-      "CatalogPage must provide pageOf formatter callback",
-    );
-  });
-
-  it("calculates discrete pagination correctly with pageSize: 15 and enables EntityPagination when totalPages > 1", () => {
-    const store = createTestStore();
-
-    const itemsResult = calculateAdaptiveList(
-      store.items,
-      {
-        pageSize: 15,
-        filter: (i, q) => i.name.en.toLowerCase().includes(q.toLowerCase()),
-      },
-      { query: "", chunkMultiplier: 1, page: 1 },
-    );
-    assert.equal(
-      itemsResult.totalPages,
-      2,
-      "23 items with pageSize 15 must yield 2 pages",
-    );
-    assert.equal(
-      itemsResult.paginatedItems.length,
-      15,
-      "Page 1 must contain exactly 15 items",
-    );
-
-    const page2Result = calculateAdaptiveList(
-      store.items,
-      {
-        pageSize: 15,
-        filter: (i, q) => i.name.en.toLowerCase().includes(q.toLowerCase()),
-      },
-      { query: "", chunkMultiplier: 1, page: 2 },
-    );
-    assert.equal(
-      page2Result.paginatedItems.length,
-      8,
-      "Page 2 must contain remaining 8 items",
+      content.includes("InlineLoadError") &&
+        content.includes('rowsStatus === "error"'),
+      "a failed list must render InlineLoadError with retry",
     );
   });
 
@@ -149,17 +219,6 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
     assert.ok(
       !content.includes("allLabel"),
       "Catalog status defaults to active, so it must not have an allLabel",
-    );
-  });
-
-  it("memoizes statusFilteredEntities and uses normalizeSearchText for search", () => {
-    assert.ok(
-      content.includes("normalizeSearchText"),
-      "CatalogPage must use normalizeSearchText for search filter",
-    );
-    assert.ok(
-      content.includes("statusFilteredEntities = useMemo("),
-      "CatalogPage must wrap statusFilteredEntities in useMemo",
     );
   });
 });
