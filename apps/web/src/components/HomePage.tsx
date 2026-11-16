@@ -12,6 +12,7 @@ import { useLoadingLabel } from "./loading/LoadingSpinner";
 import ModuleHomeGrid from "./ModuleHomeGrid";
 
 export type HomePageProps = {
+  /** Accepted for the inventory layout, which still passes it; HomePage never reads it. */
   store?: Store;
   user: User;
   pending?: boolean;
@@ -29,7 +30,6 @@ const quickOperations: Exclude<ActionType, "adjust">[] = [
 ];
 
 export default function HomePage({
-  store: _store,
   user,
   pending = false,
   sections,
