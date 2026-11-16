@@ -4,10 +4,10 @@ import { Button } from "@manovaspace/ui";
 import { useI18n } from "../../lib/i18n";
 import type { ListEmptyState } from "../../lib/list";
 
-/** Empty, filtered-empty and emptied-page copy for the receipts directory. */
+/** Empty and filtered-empty copy for the receipts directory. */
 export function useReceiptEmptyStates(
   clearFilters: () => void,
-  goFirstPage: () => void,
+  retry: () => void,
 ): ListEmptyState {
   const { t } = useI18n();
 
@@ -42,8 +42,8 @@ export function useReceiptEmptyStates(
         <p className="m-0 text-sm font-semibold text-foreground">
           {t("receiptsPageEmpty")}
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={goFirstPage}>
-          {t("receiptsGoFirstPage")}
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
+          {t("retry")}
         </Button>
       </div>
     ),

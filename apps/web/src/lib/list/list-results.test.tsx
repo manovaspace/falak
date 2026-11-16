@@ -84,3 +84,52 @@ describe("ListResults empty state", () => {
     }
   });
 });
+
+function renderLoadMore(
+  status: ListStatus,
+  overrides: Partial<{ hasMore: boolean; total: number; items: string[] }> = {},
+) {
+  return renderToStaticMarkup(
+    createElement(ListResults<string, "newest">, {
+      mode: "load-more",
+      storageKey: "test.items",
+      query: { page: 1, size: 20, q: "", filters: {}, sort: "newest" },
+      total: overrides.total ?? 40,
+      status,
+      items: overrides.items ?? ["first", "second"],
+      onPageChange() {},
+      onSizeChange() {},
+      onLoadMore() {},
+      hasMore: overrides.hasMore ?? true,
+      emptyState,
+      labels,
+      renderItem: (item: string) => createElement("span", null, item),
+    }),
+  );
+}
+
+describe("ListResults load-more mode", () => {
+  it("uses the infinite scroll trigger instead of a load-more button", () => {
+    const markup = renderLoadMore("ready");
+    assert.match(markup, /data-slot="infinite-scroll-trigger"/);
+    assert.doesNotMatch(markup, /data-slot="pagination"|aria-label="Next"/);
+  });
+
+  it("keeps rows rendered while the next page loads", () => {
+    const markup = renderLoadMore("loading");
+    assert.match(markup, />first</);
+    assert.match(markup, />second</);
+    assert.doesNotMatch(markup, /data-empty-state/);
+  });
+
+  it("offers a retry when the next page failed after rows loaded", () => {
+    const markup = renderLoadMore("error");
+    assert.match(markup, />first</);
+    assert.match(markup, /Try again/);
+  });
+
+  it("renders no trigger once every row is loaded", () => {
+    const markup = renderLoadMore("ready", { hasMore: false });
+    assert.doesNotMatch(markup, /data-slot="infinite-scroll-trigger"/);
+  });
+});

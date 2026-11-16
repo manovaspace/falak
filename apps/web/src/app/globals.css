@@ -20,6 +20,7 @@
   --color-success-ink: var(--success-ink);
   --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
+  --color-danger-ink: var(--danger-ink);
 }
 
 /* Product palette. Colour values come from public/theme.json through
@@ -51,6 +52,8 @@
   --slate-ink: #4a5750;
   /* Readable green for small text; the token green is 3.5:1 on white. */
   --success-ink: #047857;
+  /* Readable red for small text on a 10% danger tint; the token red is 4.1:1. */
+  --danger-ink: #b91c1c;
   --shadow-sm: 0 1px 2px rgb(26 26 26 / 5%), 0 5px 18px rgb(26 26 26 / 4%);
   --shadow-md: 0 18px 60px rgb(26 26 26 / 14%);
   --radius-sm: 0.5rem;
@@ -65,6 +68,7 @@
   --faint: #8a9096;
   --line-strong: #3a3a3a;
   --success-ink: #6ee7b7;
+  --danger-ink: #fca5a5;
 }
 
 @layer base {

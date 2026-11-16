@@ -1,6 +1,11 @@
 "use client";
 
-import { Button, EntitySearchField } from "@manovaspace/ui";
+import {
+  Button,
+  EntitySearchField,
+  FilterPillBar,
+  type FilterPillGroup,
+} from "@manovaspace/ui";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -48,6 +53,17 @@ type ListToolbarProps<T extends string> = {
     resultCount?: number;
     children: ReactNode;
   };
+  /**
+   * Inline filters: one horizontally scrollable pill row under the search.
+   * Use instead of `filter` and `chips`; the pills show the active filters.
+   * Lists with multi-select filters keep the `filter` sheet.
+   */
+  pills?: {
+    "aria-label": string;
+    groups: FilterPillGroup[];
+    /** Resets every group; shows a clear-all pill while any filter is set. */
+    onClearAll?: () => void;
+  };
   /** Active filter chips rendered below the toolbar row. */
   chips?: ListToolbarChip[];
   /** Optional handler to clear all chips when more than one chip is present. */
@@ -59,15 +75,16 @@ const toolButton =
   "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
- * Standard list toolbar: filter (start) · search (fill) · sort (end).
- * Filter opens a full-screen sheet and sort a bottom one, so the pattern stays
- * one row on phones.
+ * Standard list toolbar: filter (start) · search (fill) · sort (end), with
+ * an optional pill row of inline filters under it. Filter opens a full-screen
+ * sheet and sort a bottom one, so the pattern stays one row on phones.
  */
 export default function ListToolbar<T extends string>({
   id,
   search,
   sort,
   filter,
+  pills,
   chips,
   onClearChips,
   className = "",
@@ -189,6 +206,15 @@ export default function ListToolbar<T extends string>({
           </button>
         )}
       </div>
+
+      {pills && pills.groups.length > 0 && (
+        <FilterPillBar
+          aria-label={pills["aria-label"]}
+          groups={pills.groups}
+          clearLabel={t("clearAllFilters")}
+          onClearAll={pills.onClearAll}
+        />
+      )}
 
       {chips && chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

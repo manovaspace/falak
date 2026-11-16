@@ -132,6 +132,26 @@ describe("CatalogPage adaptive search and discrete pagination", () => {
     );
   });
 
+  it("filters by status through inline pills, keeping every option and no allLabel", () => {
+    assert.ok(
+      !content.includes("filter={{") && !content.includes("chips="),
+      "CatalogPage must not use the filter sheet or chips",
+    );
+    assert.ok(
+      content.includes('kind: "toggle"') &&
+        content.includes('"aria-label": t("filters")'),
+      "CatalogPage must pass a toggle status group through pills",
+    );
+    assert.ok(
+      content.includes("value: statusFilter,"),
+      "Catalog status pill value must stay the non-null statusFilter (default active)",
+    );
+    assert.ok(
+      !content.includes("allLabel"),
+      "Catalog status defaults to active, so it must not have an allLabel",
+    );
+  });
+
   it("memoizes statusFilteredEntities and uses normalizeSearchText for search", () => {
     assert.ok(
       content.includes("normalizeSearchText"),

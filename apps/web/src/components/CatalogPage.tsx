@@ -36,7 +36,7 @@ import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import { ItemAvatar } from "./ItemAvatar";
-import ListToolbar, { FilterGroup, type ListToolbarChip } from "./ListToolbar";
+import ListToolbar from "./ListToolbar";
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
 const COUNT_KINDS = {
@@ -351,18 +351,6 @@ export default function CatalogPage({
     );
   }
 
-  const catalogChips: ListToolbarChip[] = [];
-  if (statusFilter !== "active") {
-    catalogChips.push({
-      id: "status",
-      label: t(STATUS_LABEL_KEY[statusFilter]),
-      onRemove: () => {
-        setPage(1);
-        navigate({ status: "active" }, "replace");
-      },
-    });
-  }
-
   return (
     <div className="page !pt-4 !pb-28 lg:!pt-8 lg:!pb-10">
       <div className="mx-auto max-w-6xl space-y-4">
@@ -401,26 +389,30 @@ export default function CatalogPage({
             value: sort,
             onChange: setSort,
           }}
-          filter={{
-            activeCount: statusFilter !== "active" ? 1 : 0,
-            onReset: handleClearAll,
-            children: (
-              <FilterGroup
-                label={t("status")}
-                options={STATUSES.map((value) => ({
+          pills={{
+            "aria-label": t("filters"),
+            groups: [
+              {
+                // Default is "active", not "no filter": every option stays, value is never null,
+                // and tapping the selected pill (onChange(null)) resets to the default.
+                kind: "toggle",
+                id: "status",
+                label: t("status"),
+                options: STATUSES.map((value) => ({
                   value,
                   label: t(STATUS_LABEL_KEY[value]),
-                }))}
-                value={statusFilter}
-                onChange={(status) => {
+                })),
+                value: statusFilter,
+                onChange: (value) => {
+                  const status = STATUSES.find((s) => s === value) ?? "active";
                   setPage(1);
                   navigate({ status }, "replace");
-                }}
-              />
-            ),
+                },
+              },
+            ],
+            // The default status always holds a value, so clear-all shows only off the default.
+            onClearAll: statusFilter !== "active" ? handleClearAll : undefined,
           }}
-          chips={catalogChips.length > 0 ? catalogChips : undefined}
-          onClearChips={catalogChips.length > 1 ? handleClearAll : undefined}
         />
 
         <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">

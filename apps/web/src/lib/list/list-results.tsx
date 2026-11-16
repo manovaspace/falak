@@ -6,6 +6,7 @@ import {
   ArrowRightIcon,
   Button,
   DataValue,
+  InfiniteScrollTrigger,
 } from "@manovaspace/ui";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { type MessageKey, messages, useOptionalI18n } from "../i18n";
@@ -313,21 +314,22 @@ export function ListResults<T, TSort extends string>({
               </nav>
             </>
           ) : (
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
+            <div className="flex w-full flex-col items-center gap-1 sm:items-end">
               <span className="text-sm text-muted-foreground tabular-nums">
                 <DataValue value={loaded} locale={intlLocale} />
                 {t("listOfTotal")}
                 <DataValue value={total} locale={intlLocale} />
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={loading || !hasMore}
-                onClick={onLoadMore}
-              >
-                {labels.loadMore}
-              </Button>
+              {/* Rows stay mounted while the next page loads; the trigger only adds a spinner. */}
+              <InfiniteScrollTrigger
+                hasMore={hasMore}
+                loading={loading}
+                failed={failed && items.length > 0}
+                onLoadMore={onLoadMore}
+                loadMoreLabel={labels.loadMore}
+                retryLabel={t("retry")}
+                loadingLabel={t("loading")}
+              />
             </div>
           )}
         </footer>

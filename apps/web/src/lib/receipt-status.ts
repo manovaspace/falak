@@ -13,7 +13,7 @@ export const RECEIPT_ROW_STATUS_CLASSES = {
 export const RECEIPT_DETAIL_STATUS_CLASSES = {
   success: "bg-status-success/10 text-success-ink",
   warning: "bg-status-warning/10 text-status-warning",
-  danger: "bg-status-danger/10 text-status-danger",
+  danger: "bg-status-danger/10 text-danger-ink",
   muted: "bg-muted text-muted-foreground",
 } as const;
 

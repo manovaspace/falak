@@ -12,46 +12,41 @@ import {
   receiptListQueryFromSearch,
   receiptListSearch,
   receiptStatusOf,
-  useReceiptsList,
+  useReceiptsInfiniteList,
 } from "../../lib/data/receipts";
-import {
-  type PageSize,
-  pageForSizeChange,
-  replaceListSearch,
-} from "../../lib/list";
+import { replaceListSearch } from "../../lib/list";
 
 /**
- * URL-backed list state for the receipts directory: search, filters, sort and
- * paging all live in the query string, and every change replaces it.
+ * URL-backed list state for the receipts directory: search, filters and sort
+ * live in the query string, and every change replaces it. Rows load page by
+ * page on scroll, so there is no page or size state.
  */
 export function useReceiptsQuery() {
   const permissions = usePermissions();
   const searchParams = useSearchParams();
-  // The URL owns page, size, search, filter and sort state. Reading it once is
-  // enough: every change writes back through replaceListSearch below.
   const [query, setQuery] = useState<ReceiptListQuery>(() =>
     receiptListQueryFromSearch(searchParams.toString()),
   );
   const [searchInput, setSearchInput] = useState(query.q);
 
-  // Wait for a pause in typing, then reset the page and ask the server once.
+  // Wait for a pause in typing, then ask the server once for the new search.
   useEffect(() => {
     const next = searchInput.trim();
     const timer = setTimeout(() => {
       setQuery((current) =>
-        current.q === next ? current : { ...current, page: 1, q: next },
+        current.q === next ? current : { ...current, q: next },
       );
     }, RECEIPT_SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // Filters, sort and page changes all land in the URL with replace, never
-  // push, so browser back does not replay every keystroke or page.
+  // Search, filter and sort changes land in the URL with replace, never push,
+  // so browser back does not replay every keystroke.
   useEffect(() => {
     replaceListSearch(receiptListSearch(query));
   }, [query]);
 
-  const list = useReceiptsList(query, permissions.has("receipts.read"));
+  const list = useReceiptsInfiniteList(query, permissions.has("receipts.read"));
 
   const patchFilters = useCallback(
     (next: Record<string, string | undefined>) => {
@@ -61,26 +56,14 @@ export function useReceiptsQuery() {
           if (value) filters[key] = value;
           else delete filters[key];
         }
-        return { ...current, page: 1, filters };
+        return { ...current, filters };
       });
     },
     [],
   );
 
-  const changePage = useCallback((page: number) => {
-    setQuery((current) => ({ ...current, page }));
-  }, []);
-
-  const changeSize = useCallback((size: PageSize) => {
-    setQuery((current) => ({
-      ...current,
-      size,
-      page: pageForSizeChange(current.page, current.size, size),
-    }));
-  }, []);
-
   const setSort = useCallback((sort: ReceiptSortKey) => {
-    setQuery((current) => ({ ...current, page: 1, sort }));
+    setQuery((current) => ({ ...current, sort }));
   }, []);
 
   const setStatus = useCallback(
@@ -99,7 +82,7 @@ export function useReceiptsQuery() {
 
   const clearFilters = useCallback(() => {
     setSearchInput("");
-    setQuery((current) => ({ ...current, page: 1, q: "", filters: {} }));
+    setQuery((current) => ({ ...current, q: "", filters: {} }));
   }, []);
 
   return {
@@ -109,8 +92,6 @@ export function useReceiptsQuery() {
     list,
     statusFilter: receiptStatusOf(query),
     categoryFilter: receiptCategoryOf(query),
-    changePage,
-    changeSize,
     setSort,
     setStatus,
     setCategory,
