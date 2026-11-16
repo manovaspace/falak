@@ -213,3 +213,31 @@ func TestGetLocationByIDNotFound(t *testing.T) {
 		t.Fatalf("status = %d %s, want 404 location_not_found", response.StatusCode, envelope.Error)
 	}
 }
+
+// TestStockLocationParameterRefusalsBeforeTheStore covers stock_location_id
+// validation: a malformed uuid and a stock location that differs from
+// location_id both answer 400 before the store is reached.
+func TestStockLocationParameterRefusalsBeforeTheStore(t *testing.T) {
+	first, second := uuid.New(), uuid.New()
+	handler := NewHandler(fakeInventoryStore{err: errors.New("store must not be called")})
+	app := newErrorEnvelopeApp()
+	app.Get("/items", handler.GetItems)
+
+	for _, target := range []string{
+		"/items?stock_location_id=not-a-uuid",
+		"/items?location_id=" + first.String() + "&stock_location_id=" + second.String(),
+	} {
+		response, err := app.Test(httptest.NewRequest(http.MethodGet, target, nil), fiber.TestConfig{Timeout: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var envelope middleware.ErrorResponse
+		if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%s = %d %s, want 400", target, response.StatusCode, envelope.Error)
+		}
+	}
+}

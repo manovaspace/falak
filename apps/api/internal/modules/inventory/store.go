@@ -77,8 +77,15 @@ type LocationFilters struct {
 type ItemFilters struct {
 	Q          string
 	CategoryID *uuid.UUID
+	// LocationID filters rows to items with a balance row at the location and
+	// scopes the stock fields, in_stock and the stock sorts to it.
 	LocationID *uuid.UUID
-	IsActive   *bool
+	// StockLocationID scopes the stock fields, in_stock and the stock sorts to
+	// one location without filtering rows. It is used only when LocationID is
+	// nil; the store binds LocationID first, then StockLocationID, as the stock
+	// location.
+	StockLocationID *uuid.UUID
+	IsActive        *bool
 	// IDs keeps only the listed ids when non-nil; an empty list matches nothing.
 	IDs []uuid.UUID
 	// Status filters on the item-level stock classification: out is a total at

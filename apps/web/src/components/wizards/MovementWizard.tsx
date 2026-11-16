@@ -1,8 +1,8 @@
 "use client";
 
 import { ProgressiveDialog } from "@manovaspace/ui";
-import { useMemo, useRef, useState } from "react";
-import { useSourceBalances } from "../../lib/data/inventory";
+import { useRef, useState } from "react";
+import { useSelectedItemsAt } from "../../lib/data/wizard-queries";
 import { useI18n } from "../../lib/i18n";
 import {
   type ItemPickerState,
@@ -30,13 +30,7 @@ import {
 } from "../../lib/movements/request-key";
 import { movementRules } from "../../lib/movements/rules";
 import { actionMeta } from "../../lib/operations";
-import {
-  type ActionType,
-  itemBalance,
-  type Store,
-  type Transaction,
-  type User,
-} from "../../lib/store";
+import type { ActionType, Store, Transaction, User } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import { DetailsStep } from "./movement/DetailsStep";
 import { ItemsStep } from "./movement/ItemsStep";
@@ -77,29 +71,22 @@ export function MovementWizard({
     details: t(movementRules[type].needsReason ? "setUsage" : "setDetails"),
     review: t("review"),
   };
-  // Roles that cannot read the whole balance table still read the balance of
-  // the location the movement leaves from, so the flow sees exactly that.
   const [flow, setFlow] = useState<FlowState>(() => initialFlow(type));
   const dispatch = (action: FlowAction) =>
     setFlow((state) => reduceFlow(state, action, flowContext));
-  const sourceBalances = useSourceBalances(flow.source, !store.balancesVisible);
-  const balancesKnown =
-    store.balancesVisible || sourceBalances.status === "ready";
-  const flowStore = useMemo<Store>(
-    () =>
-      store.balancesVisible
-        ? store
-        : { ...store, balances: sourceBalances.balances },
-    [store, sourceBalances.balances],
-  );
+  // Names and the stock at the source for the items already chosen. Stock is
+  // read at the source the operator chose, so a change of source is re-read.
+  const picked = useSelectedItemsAt(flow.selected, flow.source);
+  const sourceKnown =
+    movementRules[type].needsSource && picked.status === "ready";
+  // Undefined when the source stock is unknown (not read yet, failed, or not
+  // returned to this role). Unknown never limits a draw: the server still
+  // rejects a draw larger than the stock it holds.
+  const stockAt = (itemId: string): number | undefined =>
+    sourceKnown ? picked.stock(itemId) : undefined;
   const flowContext: FlowContext = {
     kind: type,
-    // Unlimited when the balance is unknown: the server still rejects a draw
-    // larger than the stock it holds.
-    balance: (itemId, locationId) =>
-      balancesKnown
-        ? itemBalance(flowStore, itemId, locationId)
-        : Number.POSITIVE_INFINITY,
+    balance: (itemId) => stockAt(itemId) ?? Number.POSITIVE_INFINITY,
     reasonNeedsText: (reasonId) =>
       Boolean(store.reasons.find((entry) => entry.id === reasonId)?.isOther),
   };
@@ -228,7 +215,6 @@ export function MovementWizard({
     >
       {current === "source" && (
         <SourceStep
-          store={store}
           type={type}
           value={flow.source}
           onChoose={(locationId) =>
@@ -238,13 +224,12 @@ export function MovementWizard({
       )}
       {current === "items" && (
         <ItemsStep
-          store={flowStore}
+          balancesVisible={store.balancesVisible}
           type={type}
           source={flow.source}
           picker={picker}
           onPickerChange={setPicker}
           selected={flow.selected}
-          balanceStatus={sourceBalances.status}
           onToggle={(itemId) => dispatch({ type: "toggleItem", itemId })}
           onClear={() => dispatch({ type: "clearSelection" })}
           onAnotherLocation={goBack}
@@ -252,15 +237,16 @@ export function MovementWizard({
       )}
       {current === "details" && (
         <DetailsStep
-          store={flowStore}
+          store={store}
           type={type}
           flow={flow}
-          balancesKnown={balancesKnown}
+          picked={picked}
+          stockAt={stockAt}
           dispatch={dispatch}
         />
       )}
       {current === "review" && (
-        <ReviewStep store={flowStore} type={type} flow={flow} />
+        <ReviewStep store={store} type={type} flow={flow} picked={picked} />
       )}
     </ProgressiveDialog>
   );

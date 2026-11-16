@@ -95,7 +95,8 @@ describe("Movement step components", () => {
       "Destination options must exclude locations already used by the item",
     );
     assert.ok(
-      details.includes("rules.splitsItem && openDestination(itemId)"),
+      details.includes("rules.splitsItem &&") &&
+        details.includes("openLocationId(openIds, flow, item.id)"),
       "Only receive may add several locations per item, as set by the movement rules",
     );
   });

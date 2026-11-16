@@ -2,23 +2,30 @@
 
 import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
 import { useMemo, useRef, useState } from "react";
+import {
+  useBalanceAt,
+  useCategories,
+  useItem,
+  useLocation,
+} from "../../lib/data/inventory-lookups";
+import { useWizardItemsPage } from "../../lib/data/wizard-queries";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
+  categoryFilterOptions,
   type ItemPickerState,
   initialItemPickerState,
-  type PickerRow,
+  itemPickerRequest,
 } from "../../lib/item-picker";
 import {
   type MovementRequestKey,
   requestKeyFor,
   stableSignature,
 } from "../../lib/movements/request-key";
-import { type Item, itemBalance, type Store, type User } from "../../lib/store";
+import type { Store, User } from "../../lib/store";
 import { ItemPicker } from "./ItemPicker";
 import { StepSection, SuccessContent } from "./StepContent";
 import {
-  categoryOptions,
   ItemSelectCard,
   LocationSelector,
   localized,
@@ -36,8 +43,6 @@ export interface AdjustWizardProps {
   ) => Promise<void>;
   onClose: () => void;
 }
-
-type CountRow = PickerRow & { item: Item };
 
 const STEP_IDS = ["location", "item", "count"] as const;
 
@@ -60,12 +65,19 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const countKey = useRef<MovementRequestKey | null>(null);
   const submitState = useSubmitState();
 
-  const expected = item && location ? itemBalance(store, item, location) : 0;
+  const countedIds = countedAt[location] ?? [];
+  // The chosen item's name and unit, and its current quantity at the location.
+  const selectedItem = useItem(item);
+  const selectedLocation = useLocation(location);
+  const balance = useBalanceAt(item, location, step === 2);
+  const expectedKnown = balance.status === "ready";
+  const expected = balance.quantity;
   const hasActual = actual.trim() !== "";
   const numericActual = hasActual ? Number(actual) : 0;
   const validActual =
     hasActual && Number.isFinite(numericActual) && numericActual >= 0;
-  const difference = hasActual ? numericActual - expected : 0;
+  const difference =
+    hasActual && expectedKnown ? numericActual - expected : null;
 
   const dialogSteps = [
     { id: STEP_IDS[0], label: t("chooseLocation") },
@@ -78,20 +90,38 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     steps: t("wizardSteps"),
   };
 
-  const rows = useMemo<CountRow[]>(
-    () =>
-      store.items.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        categoryId: entry.categoryId,
-        balance: itemBalance(store, entry.id, location),
-        counted: (countedAt[location] ?? []).includes(entry.id),
-        item: entry,
-      })),
-    [store, location, countedAt],
+  // The item list is the server page for the picker state. The chosen location
+  // is stock-only: every item stays listed, and each row carries its stock there.
+  const items = useWizardItemsPage(
+    itemPickerRequest(picker, {
+      stockLocationId: location,
+      canReadStock: store.balancesVisible,
+    }),
+    step === 1 && location !== "",
   );
-  const countedCount = rows.filter((row) => row.counted).length;
-  const categories = categoryOptions(store, locale);
+  // The catalog total is the count the progress bar shows, whatever the filters.
+  const catalog = useWizardItemsPage(
+    itemPickerRequest(initialItemPickerState, {
+      canReadStock: store.balancesVisible,
+    }),
+    step === 1,
+  );
+  const categories = useCategories(step === 1);
+  const categoryOptions = categoryFilterOptions(
+    categories.data ?? [],
+    locale,
+    t("allItems"),
+  );
+  const categoryNames = useMemo(
+    () =>
+      new Map(
+        (categories.data ?? []).map((category) => [
+          category.id,
+          localized(category, locale),
+        ]),
+      ),
+    [categories.data, locale],
+  );
 
   const submit = async () => {
     const count = Number(actual);
@@ -183,51 +213,49 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     >
       {step === 0 && (
         <StepSection title={t("chooseLocation")}>
-          <LocationSelector
-            store={store}
-            value={location}
-            onChange={setLocation}
-          />
+          <LocationSelector value={location} onChange={setLocation} />
         </StepSection>
       )}
       {step === 1 && (
         <StepSection
           title={t("chooseItem")}
-          subtitle={localized(
-            store.locations.find((entry) => entry.id === location)!,
-            locale,
-          )}
+          subtitle={
+            selectedLocation.data
+              ? localized(selectedLocation.data, locale)
+              : undefined
+          }
         >
           <div>
             <p className="text-sm font-semibold text-foreground">
               {t("countProgress")
-                .replace("{counted}", localizeDigits(String(countedCount)))
-                .replace("{total}", localizeDigits(String(rows.length)))}
+                .replace("{counted}", localizeDigits(String(countedIds.length)))
+                .replace("{total}", localizeDigits(String(catalog.total)))}
             </p>
             <progress
               className="mt-2 h-2 w-full accent-primary"
-              value={countedCount}
-              max={rows.length || 1}
+              value={countedIds.length}
+              max={catalog.total || 1}
               aria-label={t("countStatus")}
             />
           </div>
           <ItemPicker
             id="adjust-items"
-            rows={rows}
+            page={items}
             state={picker}
             onChange={setPicker}
-            sorts={["stockFirst", "nameAsc", "stockHigh"]}
-            categories={categories}
-            showStock
-            showCount
-            renderItem={(row) => (
+            sorts={
+              store.balancesVisible ? ["stockFirst", "nameAsc"] : ["nameAsc"]
+            }
+            categories={categoryOptions}
+            showStock={store.balancesVisible}
+            renderItem={(entry) => (
               <ItemSelectCard
-                item={row.item}
-                store={store}
-                source={location}
-                selected={item === row.id}
-                counted={row.counted}
-                onClick={() => setItem(row.id)}
+                item={entry}
+                categoryName={categoryNames.get(entry.categoryId) ?? ""}
+                selected={item === entry.id}
+                counted={countedIds.includes(entry.id)}
+                showStock={store.balancesVisible}
+                onClick={() => setItem(entry.id)}
               />
             )}
           />
@@ -239,18 +267,15 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
             <div>
               <span>{t("expected")}</span>
               <strong>
-                {formatNumber(expected, locale)}{" "}
-                {item &&
-                  t(store.items.find((entry) => entry.id === item)!.unit)}
+                {expectedKnown ? formatNumber(expected, locale) : "—"}{" "}
+                {selectedItem.data && t(selectedItem.data.unit)}
               </strong>
             </div>
             <DecimalInput
               value={actual}
               onValueChange={setActual}
               unitLabel={
-                item
-                  ? t(store.items.find((entry) => entry.id === item)!.unit)
-                  : undefined
+                selectedItem.data ? t(selectedItem.data.unit) : undefined
               }
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               placeholder={localizeDigits("0")}
@@ -258,7 +283,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
             />
             <div className="difference-row">
               <span>{t("difference")}</span>
-              {!hasActual ? (
+              {difference === null ? (
                 <span className="text-muted-foreground">—</span>
               ) : difference === 0 ? (
                 <strong className="text-success-ink">
