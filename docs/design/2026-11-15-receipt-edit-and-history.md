@@ -28,7 +28,8 @@ port without cross-module SQL:
   editable state after the action), `changes jsonb` (field diffs
   `[{field, before, after}]`), `details jsonb` (action-specific facts, such as
   the payment of a payment action).
-- The record carries `version integer`, equal to its latest revision. Writes
+- Revision numbers and the version are `bigint`; the migration linter refuses 32-bit integer columns.
+- The record carries `version bigint`, equal to its latest revision. Writes
   that edit the record accept an expected version and refuse a stale one.
 - Package `apps/api/internal/platform/revisions` owns the action names, the
   `Change` type and the `Diff` function; each module owns its table and SQL.
@@ -42,7 +43,7 @@ port without cross-module SQL:
 ## Receipts API
 
 Migration `00048_receipt_revisions.sql`:
-- `receipts.receipts.version integer NOT NULL DEFAULT 1`.
+- `receipts.receipts.version bigint NOT NULL DEFAULT 1`.
 - `receipts.receipt_revisions` as above, `action` checked against
   `created, updated, restored, payment_recorded, payment_voided`, unique
   `(org_id, receipt_id, revision)`, foreign key `(org_id, receipt_id)` to
