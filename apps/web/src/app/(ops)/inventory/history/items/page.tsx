@@ -1,28 +1,34 @@
 "use client";
 
-import { Button, Checkbox, Row, RowList, SearchInput } from "@manovaspace/ui";
+import {
+  Button,
+  Checkbox,
+  Row,
+  RowList,
+  SearchInput,
+  Skeleton,
+} from "@manovaspace/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
+import { InlineLoadError } from "../../../../../components/InlineLoadError";
 import { ItemPickerSkeleton } from "../../../../../components/loading/Skeletons";
 import {
-  dropUnknownItemIds,
   parseActivityQuery,
   serializeActivityQuery,
 } from "../../../../../lib/activity-filter-url";
+import { useItemPickerPages } from "../../../../../lib/data/activity-lookups";
+import { useCategories } from "../../../../../lib/data/inventory-lookups";
 import { useI18n } from "../../../../../lib/i18n";
 import {
   addAllMatching,
-  matchesItemQuery,
   toggleSelection,
 } from "../../../../../lib/item-picker";
 import { useShellTitle } from "../../../../../lib/shell-title";
-import { ALL_FILTER_VALUE, useStore } from "../../../../../lib/store";
-import { useAdaptiveList } from "../../../../../lib/useAdaptiveList";
+import { useDebouncedValue } from "../../../../../lib/use-debounced-value";
 
 function ItemPickerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store } = useStore();
   const { locale, t, localizeDigits } = useI18n();
   useShellTitle(t("filterByItem"));
   const paramsString = searchParams.toString();
@@ -30,44 +36,17 @@ function ItemPickerContent() {
     () => parseActivityQuery(new URLSearchParams(paramsString)),
     [paramsString],
   );
-  const initialIds = useMemo(
-    () => dropUnknownItemIds(query.filter.itemIds, store.items),
-    [query.filter.itemIds, store.items],
-  );
   const [draft, setDraft] = useState<string[] | null>(null);
-  const selected = draft ?? initialIds;
+  const selected = draft ?? query.filter.itemIds;
 
-  const categoryId = query.filter.categoryId;
-  const candidateItems = useMemo(
-    () =>
-      store.items.filter(
-        (item) =>
-          !categoryId ||
-          categoryId === ALL_FILTER_VALUE ||
-          item.categoryId === categoryId,
-      ),
-    [store.items, categoryId],
-  );
-
-  const {
-    query: searchQuery,
-    setQuery,
-    visibleItems,
-    hasMore,
-    loadMore,
-    remainingCount,
-    totalMatching,
-  } = useAdaptiveList(candidateItems, {
-    chunkSize: 12,
-    filter: (item, value) => matchesItemQuery(item, value, locale),
-  });
-
-  const matchingIds = useMemo(
-    () =>
-      candidateItems
-        .filter((item) => matchesItemQuery(item, searchQuery, locale))
-        .map((item) => item.id),
-    [candidateItems, searchQuery, locale],
+  // The server searches and pages the items; only the loaded pages are held here.
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const picker = useItemPickerPages(debouncedSearch, query.filter.categoryId);
+  const categories = useCategories();
+  const categoryById = useMemo(
+    () => new Map((categories.data ?? []).map((entry) => [entry.id, entry])),
+    [categories.data],
   );
 
   const commit = () => {
@@ -77,6 +56,8 @@ function ItemPickerContent() {
     });
     router.replace(`/inventory/history${next ? `?${next}` : ""}`);
   };
+
+  const remaining = Math.max(0, picker.total - picker.items.length);
 
   return (
     <div className="page flex min-h-dvh flex-col gap-4 px-4 py-4">
@@ -94,8 +75,8 @@ function ItemPickerContent() {
 
       <SearchInput
         className="search-field"
-        value={searchQuery}
-        onChange={(event) => setQuery(event.target.value)}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
         placeholder={t("filterByItem")}
         aria-label={t("filterByItem")}
       />
@@ -106,7 +87,15 @@ function ItemPickerContent() {
           variant="outline"
           size="sm"
           className="min-h-11"
-          onClick={() => setDraft(addAllMatching(selected, matchingIds))}
+          disabled={picker.items.length === 0}
+          onClick={() =>
+            setDraft(
+              addAllMatching(
+                selected,
+                picker.items.map((item) => item.id),
+              ),
+            )
+          }
         >
           {t("selectAll")}
         </Button>
@@ -125,7 +114,25 @@ function ItemPickerContent() {
         {localizeDigits(String(selected.length))} {t("itemsSelected")}
       </p>
 
-      {totalMatching === 0 ? (
+      {picker.status === "error" ? (
+        <InlineLoadError message={t("listLoadFailed")} onRetry={picker.retry} />
+      ) : picker.status === "loading" ? (
+        <RowList variant="flush" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, row) => (
+            <Row
+              key={row}
+              leading={
+                <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
+              }
+            >
+              <div className="flex-1 space-y-2">
+                <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
+                <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
+              </div>
+            </Row>
+          ))}
+        </RowList>
+      ) : picker.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("noItemsFound")}</p>
       ) : (
         <fieldset
@@ -133,10 +140,8 @@ function ItemPickerContent() {
           className="m-0 border-0 p-0 pb-4"
         >
           <RowList variant="flush">
-            {visibleItems.map((item) => {
-              const category = store.categories.find(
-                (entry) => entry.id === item.categoryId,
-              );
+            {picker.items.map((item) => {
+              const category = categoryById.get(item.categoryId);
               const checked = selected.includes(item.id);
               const checkboxId = `activity-item-${item.id}`;
               return (
@@ -176,15 +181,16 @@ function ItemPickerContent() {
         </fieldset>
       )}
 
-      {hasMore ? (
+      {picker.hasMore ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="min-h-11"
-          onClick={loadMore}
+          disabled={picker.isFetchingMore}
+          onClick={picker.loadMore}
         >
-          {t("showMore")} (+{localizeDigits(String(remainingCount))})
+          {t("showMore")} (+{localizeDigits(String(remaining))})
         </Button>
       ) : null}
 

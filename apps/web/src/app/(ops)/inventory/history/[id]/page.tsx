@@ -6,6 +6,7 @@ import { use } from "react";
 import { InlineLoadError } from "../../../../../components/InlineLoadError";
 import { TransactionPage } from "../../../../../components/TransactionPage";
 import { useCurrentUser } from "../../../../../lib/auth";
+import { useTransactionOperatorName } from "../../../../../lib/data/activity-lookups";
 import { useLedgerPage } from "../../../../../lib/data/ledger";
 import { useI18n } from "../../../../../lib/i18n";
 import { useStore } from "../../../../../lib/store";
@@ -25,6 +26,12 @@ export default function TransactionRoute({
   const { t } = useI18n();
   const ledger = useLedgerPage(
     { transaction_id: id },
+    TRANSACTION_ROWS_LIMIT,
+    Boolean(activeUser),
+  );
+  // Same ledger query as above (shared cache), read for the operator's name.
+  const operatorName = useTransactionOperatorName(
+    id,
     TRANSACTION_ROWS_LIMIT,
     Boolean(activeUser),
   );
@@ -73,6 +80,7 @@ export default function TransactionRoute({
     <TransactionPage
       store={store}
       transaction={transaction}
+      operatorName={operatorName}
       onBack={() => router.back()}
     />
   );
