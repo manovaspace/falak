@@ -50,7 +50,11 @@ import type {
   ReceiptCategoryPatch,
   ReceiptPage,
   ReceiptPayment,
+  ReceiptRevision,
+  ReceiptRevisionPage,
+  ReceiptUpdateInput,
   RecordReceiptPaymentInput,
+  RestoreReceiptRevisionInput,
   RevokeMemberInviteResponses,
   RoleAssignment,
   RoleAssignmentPage,
@@ -80,6 +84,7 @@ import {
   getPeopleDocument,
   getPlan,
   getReceipt,
+  getReceiptRevision,
   listCategories,
   listIamAssignments,
   listIamAudit,
@@ -94,12 +99,14 @@ import {
   listMovementOperators,
   listMovements,
   listReceiptCategories,
+  listReceiptRevisions,
   listReceipts,
   listRoleAssignments,
   putPeopleDocument,
   recordReceiptPayment,
   removeMember,
   replaceRoleAssignment,
+  restoreReceiptRevision,
   revokeMemberInvite,
   setCategoryActive,
   setItemActive,
@@ -113,6 +120,7 @@ import {
   updateIamRole,
   updateItem,
   updateLocation,
+  updateReceipt,
   updateReceiptCategory,
   uploadBrandingIcon,
   uploadBrandingLogo,
@@ -677,6 +685,45 @@ export class OpsApiClient {
   /** Uploads the receipt file and metadata as one multipart request. */
   createReceipt(body: CreateReceiptData["body"]): Promise<Receipt> {
     return this.read(createReceipt({ client: this.sdkClient, body }));
+  }
+
+  /** Edits receipt fields. Send only the changed fields plus `expected_version`; a stale version is refused with 409. */
+  updateReceipt(id: string, body: ReceiptUpdateInput): Promise<Receipt> {
+    return this.read(
+      updateReceipt({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** One newest-first page of a receipt's revisions, without details or snapshots (needs receipts.history.read). */
+  listReceiptRevisions(
+    id: string,
+    query?: { page?: number; page_size?: number },
+  ): Promise<ReceiptRevisionPage> {
+    return this.read(
+      listReceiptRevisions({ client: this.sdkClient, path: { id }, query }),
+    );
+  }
+
+  /** One revision with its details and editable snapshot (needs receipts.history.read). */
+  getReceiptRevision(id: string, revision: number): Promise<ReceiptRevision> {
+    return this.read(
+      getReceiptRevision({ client: this.sdkClient, path: { id, revision } }),
+    );
+  }
+
+  /** Restores a receipt to an earlier revision; appends a restored revision (needs receipts.history.restore). */
+  restoreReceiptRevision(
+    id: string,
+    revision: number,
+    body: RestoreReceiptRevisionInput,
+  ): Promise<Receipt> {
+    return this.read(
+      restoreReceiptRevision({
+        client: this.sdkClient,
+        path: { id, revision },
+        body,
+      }),
+    );
   }
 
   /** Adds one payment to the receipt ledger; a full receipt rejects it with 409. */

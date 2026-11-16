@@ -31,6 +31,13 @@ var runtimeReadOnlyTables = map[string]bool{
 	"inventory.stock_balances": true,
 }
 
+// runtimeAppendOnlyTables are the tables the runtime role reads and inserts but
+// never updates or deletes. 00048 grants SELECT and INSERT on the receipt
+// version history and revokes the rest, so the history cannot be rewritten.
+var runtimeAppendOnlyTables = map[string]bool{
+	"receipts.receipt_revisions": true,
+}
+
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
 // with falak.app_role set to a fresh non-owner role, then proves that role can
 // do its work and cannot change the schema. It also proves tenant isolation
@@ -87,7 +94,7 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 			t.Fatal(err)
 		}
 		tables[name] = true
-		if runtimeReadOnlyTables[name] {
+		if runtimeReadOnlyTables[name] || runtimeAppendOnlyTables[name] {
 			continue
 		}
 		if !ok {
@@ -110,6 +117,20 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 		}
 		if !selectOK || writeOK {
 			t.Errorf("runtime role on %s: SELECT=%t write=%t, want SELECT only", name, selectOK, writeOK)
+		}
+	}
+	for name := range runtimeAppendOnlyTables {
+		var selectOK, insertOK, updateOK, deleteOK bool
+		if err := db.QueryRowContext(ctx, `
+			SELECT has_table_privilege($1::name, $2::regclass, 'SELECT'),
+			       has_table_privilege($1::name, $2::regclass, 'INSERT'),
+			       has_table_privilege($1::name, $2::regclass, 'UPDATE'),
+			       has_table_privilege($1::name, $2::regclass, 'DELETE')`, role, name).
+			Scan(&selectOK, &insertOK, &updateOK, &deleteOK); err != nil {
+			t.Fatalf("read privileges on %s: %v", name, err)
+		}
+		if !selectOK || !insertOK || updateOK || deleteOK {
+			t.Errorf("runtime role on %s: SELECT=%t INSERT=%t UPDATE=%t DELETE=%t, want SELECT and INSERT only", name, selectOK, insertOK, updateOK, deleteOK)
 		}
 	}
 	if !tables["public.outbox_events"] {

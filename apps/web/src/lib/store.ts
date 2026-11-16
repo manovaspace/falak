@@ -112,6 +112,8 @@ export type ReceiptPayment = {
 
 export type Receipt = {
   id: string;
+  /** Revision of the latest change; sent back as expected_version when editing. */
+  version: number;
   title?: string;
   categoryId: string;
   categoryNameFA?: string;

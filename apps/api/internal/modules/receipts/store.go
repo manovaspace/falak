@@ -88,7 +88,11 @@ type ReceiptPaymentInsert struct {
 // ReceiptUpdate is a validated metadata edit. SetDueOn distinguishes "leave the
 // due date alone" from "clear it" (DueOn nil with SetDueOn true).
 type ReceiptUpdate struct {
-	ID               uuid.UUID
+	ID uuid.UUID
+	// ExpectedVersion is the version the caller edited from. Nil skips the check.
+	ExpectedVersion *int
+	// Actor is the authenticated subject recorded on the revision the edit appends.
+	Actor            string
 	Title            *string
 	CategoryID       string
 	EnteredAmount    string
@@ -109,6 +113,17 @@ type ReceiptUpdate struct {
 	SetExtras       bool
 	Lines           []ReceiptLine
 	SetLines        bool
+}
+
+// RestoreInput asks the store to make a receipt match an earlier revision. The
+// caller loads the target snapshot and builds Edit from it after the same checks
+// an edit gets; the store sets the receipt, version and actor on Edit.
+type RestoreInput struct {
+	ReceiptID       uuid.UUID
+	Revision        int
+	ExpectedVersion *int
+	Actor           string
+	Edit            ReceiptUpdate
 }
 
 // PaymentRecord is a validated payment the store records against one receipt.
@@ -147,6 +162,14 @@ type Store interface {
 	UpdateReceipt(ctx context.Context, update ReceiptUpdate) error
 	ExportReceipts(ctx context.Context, where string, args []any) (io.ReadCloser, error)
 
+	// ListRevisions returns one page of a receipt's history, newest first, and
+	// the total number of revisions. Revision returns one revision with its
+	// snapshot. RestoreRevision applies an edit built from an older revision
+	// and appends a restored revision when the receipt changes.
+	ListRevisions(ctx context.Context, receiptID string, limit, offset int) ([]Revision, int, error)
+	Revision(ctx context.Context, receiptID string, revision int) (Revision, error)
+	RestoreRevision(ctx context.Context, input RestoreInput) error
+
 	RecordPayment(ctx context.Context, payment PaymentRecord) (Payment, error)
 	VoidPayment(ctx context.Context, receiptID, paymentID, actor, reason string) (Payment, error)
 
@@ -177,6 +200,11 @@ var (
 	ErrReceiptCategoryConflict = errors.New("receipt category with this name already exists")
 	ErrBankAccountNotFound     = errors.New("bank account not found")
 	ErrReceiverNotFound        = errors.New("receiver not found")
+	// ErrReceiptVersionConflict reports an edit or restore that started from a
+	// version the receipt no longer has. The HTTP layer maps it to 409.
+	ErrReceiptVersionConflict = errors.New("receipt was changed since it was loaded")
+	// ErrRevisionNotFound reports a revision number the receipt does not have.
+	ErrRevisionNotFound = errors.New("receipt revision not found")
 )
 
 // BankAccount is one organization bank account as the API returns it. A bank

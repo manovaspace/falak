@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -37,7 +38,10 @@ type Handler struct {
 }
 
 type Receipt struct {
-	ID               string  `json:"id"`
+	ID string `json:"id"`
+	// Version is the revision number of the receipt's latest revision. An edit
+	// sends it back as expected_version so a stale edit is refused (409).
+	Version          int     `json:"version"`
 	Title            *string `json:"title,omitempty"`
 	CategoryID       string  `json:"category_id"`
 	CategoryNameFA   string  `json:"category_name_fa"`
@@ -107,6 +111,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	// read as a receipt id.
 	api.Post("/receipts/:id/payments", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.recordPayment)
 	api.Post("/receipts/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermissionReceiptsPaymentsRecord), h.voidPayment)
+	// Revision routes precede the receipt-by-id routes for the same reason.
+	api.Get("/receipts/:id/revisions", h.Auth.Middleware(identity.PermReceiptsHistoryRead), h.listRevisions)
+	api.Get("/receipts/:id/revisions/:revision", h.Auth.Middleware(identity.PermReceiptsHistoryRead), h.getRevision)
+	api.Post("/receipts/:id/revisions/:revision/restore", h.Auth.Middleware(identity.PermReceiptsHistoryRestore), h.restoreRevision)
 	api.Get("/receipts/:id/file", h.Auth.Middleware(identity.PermissionReceiptsRead), h.download)
 	api.Get("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsRead), h.get)
 	api.Put("/receipts/:id", h.Auth.Middleware(identity.PermissionReceiptsWrite), h.update)
@@ -634,6 +642,12 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusConflict, apierr.ReceiptTotalBelowPaid, err.Error())
 	case errors.Is(err, ErrReceiptNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, err.Error())
+	case errors.Is(err, ErrReceiptVersionConflict):
+		return apierr.New(fiber.StatusConflict, apierr.ReceiptVersionConflict, err.Error())
+	case errors.Is(err, ErrRevisionNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiptRevisionNotFound, err.Error())
+	case errors.Is(err, errReceiptPayerRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
 	case errors.Is(err, ErrPaymentNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.PaymentNotFound, err.Error())
 	case errors.Is(err, ErrPaymentAlreadyVoided):
@@ -728,9 +742,15 @@ func (h Handler) update(c fiber.Ctx) error {
 		// keeps the stored reference, null or "" clears it, a UUID sets it.
 		PayerAccountID json.RawMessage `json:"payer_account_id"`
 		ReceiverID     json.RawMessage `json:"receiver_id"`
+		// expected_version is optional. When sent, the edit applies only if the
+		// receipt is still at that version.
+		ExpectedVersion *int `json:"expected_version"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid receipt body")
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
 	}
 	current, _, err := h.find(c)
 	if err != nil {
@@ -855,7 +875,8 @@ func (h Handler) update(c fiber.Ctx) error {
 		}
 	}
 	err = h.Store.UpdateReceipt(c.Context(), ReceiptUpdate{
-		ID: id, Title: title, CategoryID: categoryID,
+		ID: id, ExpectedVersion: request.ExpectedVersion, Actor: identity.Subject(c),
+		Title: title, CategoryID: categoryID,
 		EnteredAmount: amount, AmountMinorUnits: minor,
 		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
 		SetDueOn: setDueOn, DueOn: dueOn,
@@ -864,18 +885,8 @@ func (h Handler) update(c fiber.Ctx) error {
 		SetExtras: setExtras, Extras: extras,
 		SetLines: setLines, Lines: lines,
 	})
-	switch {
-	case err == nil:
-	case errors.Is(err, ErrReceiptNotFound):
-		return apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, "receipt not found")
-	case errors.Is(err, errPaymentAmount):
+	if err != nil {
 		return paymentError(err, "unable to update receipt")
-	default:
-		var belowPaid *TotalBelowPaidError
-		if errors.As(err, &belowPaid) {
-			return paymentError(err, "unable to update receipt")
-		}
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update receipt")
 	}
 	updated, _, err := h.find(c)
 	if err != nil {
@@ -1161,4 +1172,158 @@ func spreadsheetSafe(value string) string {
 		return "'" + value
 	}
 	return value
+}
+
+// checkExpectedVersion refuses an expected_version that cannot be a version.
+func checkExpectedVersion(value *int) error {
+	if value != nil && *value < 1 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "expected_version must be a positive integer")
+	}
+	return nil
+}
+
+// revisionError maps the history errors onto the HTTP envelope; every other
+// error goes through paymentError, which already names the receipt and version
+// failures a restore can meet.
+func revisionError(err error, fallback string) error {
+	if errors.Is(err, ErrRevisionNotFound) {
+		return apierr.New(fiber.StatusNotFound, apierr.ReceiptRevisionNotFound, err.Error())
+	}
+	return paymentError(err, fallback)
+}
+
+// revisionNumber reads the :revision path parameter, which is a positive integer.
+func revisionNumber(c fiber.Ctx) (int, error) {
+	value, err := strconv.Atoi(c.Params("revision"))
+	if err != nil || value < 1 {
+		return 0, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid revision number")
+	}
+	return value, nil
+}
+
+// listRevisions returns one page of a receipt's version history, newest first.
+func (h Handler) listRevisions(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receipt ID")
+	}
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
+	items, total, err := h.Store.ListRevisions(c.Context(), id.String(), page.PageSize, page.Offset())
+	if err != nil {
+		return revisionError(err, "unable to load receipt history")
+	}
+	return c.JSON(pagination.Result[Revision]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+// getRevision returns one revision with its details and snapshot.
+func (h Handler) getRevision(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receipt ID")
+	}
+	revision, err := revisionNumber(c)
+	if err != nil {
+		return err
+	}
+	item, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return revisionError(err, "unable to load receipt revision")
+	}
+	return c.JSON(item)
+}
+
+// restoreRevision makes the receipt match an earlier revision. The restored
+// values pass the same checks an edit gets, then the store applies them under
+// the receipt lock. The response is the receipt after the restore.
+func (h Handler) restoreRevision(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid receipt ID")
+	}
+	revision, err := revisionNumber(c)
+	if err != nil {
+		return err
+	}
+	var request struct {
+		ExpectedVersion *int `json:"expected_version"`
+	}
+	if len(c.Body()) > 0 {
+		if err := c.Bind().Body(&request); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid restore body")
+		}
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	target, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return revisionError(err, "unable to load receipt revision")
+	}
+	snapshot, err := snapshotFromMap(target.Snapshot)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore receipt revision")
+	}
+	edit, err := updateFromSnapshot(snapshot)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore receipt revision")
+	}
+	if err := h.checkRestoredEdit(c, edit, current); err != nil {
+		return err
+	}
+	err = h.Store.RestoreRevision(c.Context(), RestoreInput{
+		ReceiptID: id, Revision: revision, ExpectedVersion: request.ExpectedVersion,
+		Actor: identity.Subject(c), Edit: edit,
+	})
+	if err != nil {
+		return revisionError(err, "unable to restore receipt revision")
+	}
+	updated, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+// checkRestoredEdit applies to a restored snapshot the checks an ordinary edit
+// gets: the category, payer and receiver must still be active, a receipt with
+// recorded payments keeps a payer, and extras and lines pass the field rules.
+func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ReceiptUpdate, current Receipt) error {
+	categoryID, err := uuid.Parse(edit.CategoryID)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ReceiptInvalidCategoryID, "invalid category_id")
+	}
+	// A reference the receipt already points at stays valid even when it was
+	// deactivated since; only a reference the restore brings back must be active.
+	if categoryID.String() != canonicalUUID(current.CategoryID) {
+		if active, err := h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
+			return apierr.New(fiber.StatusBadRequest, apierr.ReceiptCategoryUnavailable, "receipt category is unavailable")
+		}
+	}
+	currentPayer := canonicalOptionalUUID(current.PayerAccountID)
+	currentReceiver := canonicalOptionalUUID(current.ReceiverID)
+	if edit.PayerAccountID != nil {
+		if currentPayer == nil || *currentPayer != edit.PayerAccountID.String() {
+			if _, err := h.activePayerAccount(c, edit.PayerAccountID.String()); err != nil {
+				return err
+			}
+		}
+	} else if isPositiveMinor(current.PaidMinorUnits) {
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errReceiptPayerRequired.Error())
+	}
+	if edit.ReceiverID != nil && (currentReceiver == nil || *currentReceiver != edit.ReceiverID.String()) {
+		if _, err := h.activeReceiver(c, edit.ReceiverID.String()); err != nil {
+			return err
+		}
+	}
+	if err := validateReceiptFields(c.Context(), h.Store, h.Items, edit.Extras, edit.Lines); err != nil {
+		return receiptFieldError(err)
+	}
+	return nil
 }

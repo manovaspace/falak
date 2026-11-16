@@ -111,7 +111,7 @@ func TestReceiptPayerAndReceiverAreOrganizationScoped(t *testing.T) {
 	if err := store.UpdateReceipt(ctxA, ReceiptUpdate{
 		ID: uuid.MustParse(receiptID), CategoryID: categoryA.String(),
 		EnteredAmount: "100", AmountMinorUnits: "1000", PurchaseAt: paidAt,
-		SetReceiverID: true, ReceiverID: nil,
+		SetReceiverID: true, ReceiverID: nil, Actor: "payer-actor-a",
 	}); err != nil {
 		t.Fatalf("clear receiver: %v", err)
 	}

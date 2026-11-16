@@ -15,6 +15,7 @@ const payment: ReceiptPayment = {
 
 const base: Receipt = {
   id: "r-1",
+  version: 1,
   title: "خرید هفتگی مواد اولیه",
   categoryId: CATEGORY_INGREDIENTS,
   amount: 10_000_000,

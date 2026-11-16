@@ -31,10 +31,14 @@ const (
 	// receipt metadata so a future role can keep one without the other.
 	PermReceiptsPaymentsRecord   = authorization.Permission("receipts.payments.record")
 	PermReceiptsCategoriesManage = authorization.Permission("receipts.categories.manage")
-	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
-	PermSystemManage             = authorization.Permission("system.manage")
-	PermReportsRead              = authorization.Permission("reports.read")
+	// Version history: reading shows every change to a receipt; restoring
+	// appends a new revision that copies an older one.
+	PermReceiptsHistoryRead    = authorization.Permission("receipts.history.read")
+	PermReceiptsHistoryRestore = authorization.Permission("receipts.history.restore")
+	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
+	PermSystemManage           = authorization.Permission("system.manage")
+	PermReportsRead            = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are one
 	// permission held by managers only. The People module is a subscription.
 	PermPeopleManage = authorization.Permission("people.manage")
@@ -79,6 +83,8 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermReceiptsExport, Description: "Export receipts"},
 	{Key: PermReceiptsPaymentsRecord, Description: "Record and void receipt payments"},
 	{Key: PermReceiptsCategoriesManage, Description: "Create and manage receipt categories"},
+	{Key: PermReceiptsHistoryRead, Description: "Read receipt version history"},
+	{Key: PermReceiptsHistoryRestore, Description: "Restore an earlier receipt version"},
 	{Key: PermUsersStaffManage, Description: "Assign staff roles"},
 	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
 	{Key: PermSystemManage, Description: "Manage system settings"},
@@ -107,6 +113,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermReceiptsExport,
 	PermReceiptsPaymentsRecord,
 	PermReceiptsCategoriesManage,
+	PermReceiptsHistoryRead,
+	PermReceiptsHistoryRestore,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -137,6 +145,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermReceiptsExport,
 			PermReceiptsPaymentsRecord,
 			PermReceiptsCategoriesManage,
+			PermReceiptsHistoryRead,
+			PermReceiptsHistoryRestore,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,

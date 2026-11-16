@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -428,6 +429,19 @@ func TestRecordPaymentOverpayIdempotencyAndVoid(t *testing.T) {
 	detail := getReceipt(t, server.receiptTestServer, receipt.ID)
 	if detail.Status != "partial" || detail.PaidEnteredAmount != "2000000" || detail.RemainingEnteredAmount != "8000000" || len(detail.Payments) != 1 {
 		t.Fatalf("receipt after first payment = %q / %q / %q with %d payments", detail.Status, detail.PaidEnteredAmount, detail.RemainingEnteredAmount, len(detail.Payments))
+	}
+	// The history list carries the payment facts of a payment revision.
+	historyResponse := server.postJSON(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID+"/revisions", "", server.token)
+	if historyResponse.StatusCode != fiber.StatusOK {
+		t.Fatalf("history status = %d", historyResponse.StatusCode)
+	}
+	var history pagination.Result[Revision]
+	if err := json.NewDecoder(historyResponse.Body).Decode(&history); err != nil {
+		t.Fatal(err)
+	}
+	_ = historyResponse.Body.Close()
+	if len(history.Items) == 0 || history.Items[0].Action != "payment_recorded" || history.Items[0].Details["payment_id"] != payment.ID || history.Items[0].Details["method"] != "cash" {
+		t.Fatalf("latest revision = %+v", history.Items)
 	}
 	var firstPaidAt time.Time
 	var firstRecordedAt time.Time

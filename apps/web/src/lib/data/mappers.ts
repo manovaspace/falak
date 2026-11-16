@@ -336,6 +336,7 @@ type ReceiptUploadBody = CreateReceiptData["body"] & {
 export function receiptToUi(receipt: ApiReceipt & ApiReceiptParties): Receipt {
   return {
     id: receipt.id,
+    version: receipt.version,
     title: receipt.title ?? undefined,
     categoryId: receipt.category_id,
     categoryNameFA: receipt.category_name_fa,
