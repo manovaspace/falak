@@ -1,8 +1,10 @@
 name: demo
 
 # ADR-044 demo runtime: GitHub builds the app and streams the output to the
-# deploy gate on the shared VPS. `demo` only takes merges from `main`; it is
-# not a development branch. The host never runs a build toolchain.
+# deploy gate on the shared VPS. The workflow runs after the `CI` workflow
+# succeeds on a push to `main` and deploys that commit (`workflow_run.head_sha`).
+# A manual run (`workflow_dispatch`) is allowed from `main` only and redeploys
+# the tip of `main`. The host never runs a build toolchain.
 #
 # Required repository secrets:
 #   DEMO_SSH_KEY          private key for the forced-command deploy key
@@ -11,12 +13,14 @@ name: demo
 #   DEMO_SSH_KNOWN_HOSTS  pinned host key lines (StrictHostKeyChecking=yes)
 
 on:
-  push:
-    branches: [demo]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: demo-${{ github.ref }}
+  group: demo-falak
   cancel-in-progress: false
 
 permissions:
@@ -25,13 +29,17 @@ permissions:
 jobs:
   deploy:
     # One demo job per repository; forks never receive the deploy secrets.
-    if: github.repository == 'manovaspace/falak'
+    if: >-
+      github.repository == 'manovaspace/falak' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
 
       # Same pinned versions the manovaspace/ci gate uses (ci/versions.env).
@@ -76,4 +84,4 @@ jobs:
               -o UserKnownHostsFile="$known_hosts" \
               -o IdentitiesOnly=yes \
               -o BatchMode=yes \
-              deploy@"$DEMO_SSH_HOST" "falak demo $GITHUB_SHA"
+              deploy@"$DEMO_SSH_HOST" "falak demo $DEPLOY_SHA"

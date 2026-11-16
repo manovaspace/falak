@@ -81,17 +81,20 @@ restarts containers that mount `current` read-only. The systemd units that ran
 the demo before the Falak rename are retired: do not start, restart or
 re-enable them.
 
-- **Branch.** `demo` only takes merges from `main`; it is not a development
-  branch. Merge or push to `main`, then merge `main` into `demo`.
-- **Build and deploy.** A push to `demo` (or a manual run of the `demo`
-  workflow) executes [`.github/workflows/demo.yml`](.github/workflows/demo.yml).
+- **Branch.** There is no `demo` branch. Every push to `main` deploys once the `CI`
+  workflow on that commit succeeds. A failed or cancelled CI run deploys nothing.
+- **Build and deploy.** [`.github/workflows/demo.yml`](.github/workflows/demo.yml) runs on
+  `workflow_run` after `CI` succeeds on `main` (or as a manual run from `main`) and deploys the
+  commit CI tested.
   It builds `apps/api` (`cmd/server` → `falak-api`, `cmd/migrate` → `falak-migrate`),
   assembles the API-only `dist/` with
   [`scripts/build-demo-dist.sh`](scripts/build-demo-dist.sh), refuses a tree over
   200 MiB, and streams it over SSH as `falak demo <sha>`. The deploy key is
   a forced-command key; the host holds no GitHub token and never compiles a
   demo. The web app is not part of this tarball: it is deployed to Vercel by
-  [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml).
+  [`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). That workflow deploys the web
+  app straight on the push to `main` without waiting for CI, so the web app can lead the API by
+  the few minutes CI takes.
 - **Host layout.** `/srv/demo/falak/releases/<sha>` holds each release and
   `current` is the symlink to the active one, the only path the containers
   mount. The gate keeps three releases.

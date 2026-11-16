@@ -3,9 +3,10 @@
 `falak` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
 the shared workspace packages under `packages/`. A release publishes no package and no image. The
 repository ships a `Dockerfile` and a `docker-compose.yml`; no workflow builds or publishes an
-image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo on a push to the
-`demo` branch, and `.github/workflows/vercel.yml` deploys the web app. Merging the release pull
-request deploys nothing by itself, so a release ends at the git tag and its GitHub release notes.
+image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo after CI passes on a
+push to `main`, and `.github/workflows/vercel.yml` deploys the web app on that same push. Merging the
+release pull request is such a push, so it redeploys dev like any other merge; the release tag and
+its GitHub release deploy nothing.
 
 ## How a release happens
 
@@ -15,13 +16,15 @@ to `main`, the `release-please` workflow opens or updates one bot release pull r
 reviewed, a maintainer merges it, and the same workflow creates the `vX.Y.Z` tag and the GitHub
 release with the generated notes. Nobody bumps a version or pushes a tag by hand.
 
-The release pull request bumps the `version` field in the root `package.json`. The root
+The release pull request bumps the `version` field in the root `package.json` and in
+`apps/web/package.json` (listed under `extra-files` in `release-please-config.json`). The root
 `package.json` and `CHANGELOG.md` are the version authority; `.release-please-manifest.json` records
 the last released version; its version matches the root `package.json` version.
 
 The release branch (`release-please--branches--main`) exists only while the pull request is open.
-There is no long-lived release branch. The `demo` branch is deploy-only: it only takes merges from
-`main`, and `.github/workflows/demo.yml` deploys it.
+There is no long-lived release branch. A push to `main` deploys the dev environment: the API after CI
+passes on that commit, the web app straight away. A release tag deploys nothing and is reserved for a
+production environment, which Falak does not have yet.
 
 ## Conventional Commit types and what bumps
 
@@ -48,10 +51,11 @@ also be a Conventional Commit.
 - **Title** — `chore(main): release X.Y.Z`.
 - **Branch** — `release-please--branches--main`.
 - **Label** — `autorelease: pending` until the release is tagged.
-- **Files** — only the `version` field in the root `package.json`, `CHANGELOG.md` (created on the
+- **Files** — only the `version` field in the root `package.json` and in `apps/web/package.json`
+  (listed under `extra-files` in `release-please-config.json`), `CHANGELOG.md` (created on the
   first release, a new version section after that) and `.release-please-manifest.json` (the new
-  version). Any other changed file means the release pull request is wrong. Workspace packages under
-  `apps/` and `packages/` keep their own versions; the bot does not bump them.
+  version). Any other changed file means the release pull request is wrong. Other workspace packages
+  under `apps/` and `packages/` keep their own versions; the bot does not bump them.
 - **Body** — the commits and the notes for the proposed version. It updates as new commits land on
   `main`, and the proposed version grows with them.
 
@@ -79,11 +83,11 @@ The merge push runs `release-please` again. It creates the tag `vX.Y.Z` on `main
 GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the pull request
 `autorelease: tagged`.
 
-Merging the release pull request publishes no image and deploys nothing by itself: no workflow
-builds or publishes an image, and no workflow runs on `v*` tags. The hosted Falak demo is updated by
-the `demo` workflow when `main` is merged into `demo`, as `DEPLOYMENT.md` describes; the web app is
-deployed to Vercel by `.github/workflows/vercel.yml`. Caddy routing is owned by `manova-infra`. A
-release does not trigger either deployment.
+Merging the release pull request publishes no image. No workflow builds or publishes an image, and no
+workflow runs on `v*` tags. The merge is itself a push to `main`, so it redeploys dev like any other
+merge: the hosted Falak demo is updated by the `demo` workflow after CI passes on `main`, as
+`DEPLOYMENT.md` describes, and the web app is deployed to Vercel by `.github/workflows/vercel.yml`.
+Caddy routing is owned by `manova-infra`. The release tag does not trigger either deployment.
 
 ## Rollback
 

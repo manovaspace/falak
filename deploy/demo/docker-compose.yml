@@ -15,7 +15,7 @@
 #   /srv/demo/falak/current -> releases/<sha>
 #   /srv/demo/falak/current/api/{falak-api,falak-migrate,falak-identity,falak-receipts,falak-inventory}
 #
-# Deploy: merge `main` into `demo`; .github/workflows/demo.yml streams
+# Deploy: a push to `main` that passes CI; .github/workflows/demo.yml streams
 # `falak demo <sha>` to the gate. Rollback: `falak rollback demo`.
 #
 # Network and ports:
