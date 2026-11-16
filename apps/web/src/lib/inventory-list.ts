@@ -209,10 +209,12 @@ export type InventoryItemsQuery = NonNullable<ListItemsData["query"]>;
 /**
  * Server parameters for `/items`: page, size, search, status and sort all map
  * to exactly one API parameter. Blank search and the "all" status are omitted
- * instead of being sent as empty filters.
+ * instead of being sent as empty filters. `inStock` adds `in_stock=true` only
+ * when set.
  */
 export function inventoryItemsQuery(
   state: InventoryListState,
+  inStock = false,
 ): InventoryItemsQuery {
   const q = state.q.trim();
   return {
@@ -224,6 +226,7 @@ export function inventoryItemsQuery(
       ? { status: state.status }
       : {}),
     ...(state.location ? { location_id: state.location } : {}),
+    ...(inStock ? { in_stock: true } : {}),
   };
 }
 

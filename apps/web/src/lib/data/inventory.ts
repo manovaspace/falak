@@ -279,8 +279,9 @@ function pageStatus(isError: boolean, hasData: boolean): InventoryPageStatus {
 export function useInventoryItemsPage(
   state: InventoryListState,
   enabled: boolean,
+  inStock = false,
 ): InventoryItemsPageResult {
-  const params = inventoryItemsQuery(state);
+  const params = inventoryItemsQuery(state, inStock);
   const result = useQuery({
     queryKey: [...inventoryKeys.items, "page", params],
     queryFn: () => opsApi.listItems(params),

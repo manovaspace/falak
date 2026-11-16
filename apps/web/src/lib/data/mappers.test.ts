@@ -30,6 +30,62 @@ const move = (over: Partial<StockMovement>): StockMovement => ({
   ...over,
 });
 
+describe("stock and count fields", () => {
+  const apiItem = {
+    id: "i1",
+    category_id: "c1",
+    sku: "S",
+    name_fa: "ف",
+    name_en: "E",
+    unit: "kg",
+    min_threshold: 0,
+    storage_requirement: "fridge",
+    color: "sage",
+    is_active: true,
+    target_stock: 0,
+    created_at: "",
+    updated_at: "",
+  };
+
+  it("maps stock and stock status when the server sends them", () => {
+    const item = itemToUi({
+      ...apiItem,
+      current_stock: 0,
+      stock_status: "OUT_OF_STOCK",
+    } as never);
+    assert.equal(item.stock, 0);
+    assert.equal(item.stockStatus, "OUT_OF_STOCK");
+  });
+
+  it("leaves stock undefined, not zero, when the server omits it", () => {
+    const item = itemToUi(apiItem as never);
+    assert.equal(item.stock, undefined);
+    assert.equal(item.stockStatus, undefined);
+    assert.equal("stock" in item, false);
+    assert.equal("stockStatus" in item, false);
+  });
+
+  it("maps a location item count when present and leaves it undefined otherwise", () => {
+    const counted = locationToUi({
+      id: "l1",
+      name_fa: "ف",
+      name_en: "Shelf",
+      is_active: true,
+      item_count: 4,
+    } as never);
+    assert.equal(counted.itemCount, 4);
+
+    const hidden = locationToUi({
+      id: "l2",
+      name_fa: "ف",
+      name_en: "Shelf",
+      is_active: true,
+    } as never);
+    assert.equal(hidden.itemCount, undefined);
+    assert.equal("itemCount" in hidden, false);
+  });
+});
+
 describe("storage condition mapping", () => {
   it("maps icebox to freezer and back", () => {
     assert.equal(conditionFromRequirement("icebox"), "freezer");
