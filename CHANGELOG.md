@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.22.0](https://github.com/manovaspace/falak/compare/v0.21.0...v0.22.0) (2026-11-16)
+
+
+### Features
+
+* **inventory:** stock on item and location rows ([#278](https://github.com/manovaspace/falak/issues/278)) ([c46da70](https://github.com/manovaspace/falak/commit/c46da7051041ed87d45785a0b4a6bdff85012b8b))
+* **web:** inventory lookup and paging hooks ([#286](https://github.com/manovaspace/falak/issues/286)) ([0e30118](https://github.com/manovaspace/falak/commit/0e301187a107ab102633c38032656bcd9c4b24a6))
+* **web:** page catalog screens on the server (WEB-1 C1) ([#287](https://github.com/manovaspace/falak/issues/287)) ([65365a5](https://github.com/manovaspace/falak/commit/65365a5fad063a6086a1bcb58e1db3e14f166b3d))
+* **web:** page inventory lists and details on the server (WEB-1 C2) ([#289](https://github.com/manovaspace/falak/issues/289)) ([e3da039](https://github.com/manovaspace/falak/commit/e3da039a9df0add5185842c17838f8b1a25a9a2f))
+* **web:** resolve history names from the server (WEB-1 C4) ([#288](https://github.com/manovaspace/falak/issues/288)) ([e9f7f63](https://github.com/manovaspace/falak/commit/e9f7f631b1b449652c170769fad7120d6103eec8))
+* **web:** server-searched pickers in the movement wizards (WEB-1 C3) ([#291](https://github.com/manovaspace/falak/issues/291)) ([4fc1b50](https://github.com/manovaspace/falak/commit/4fc1b50cb2cf1760c93c5dab7a1377d25ab7a73f))
+* **web:** server-side stock alerts in the app shell (WEB-1 C5) ([#290](https://github.com/manovaspace/falak/issues/290)) ([ba32ca5](https://github.com/manovaspace/falak/commit/ba32ca5cc282c5d3f802da5cff354d31629c96f3))
+
 ## [0.21.0](https://github.com/manovaspace/falak/compare/v0.20.0...v0.21.0) (2026-11-16)
 
 
