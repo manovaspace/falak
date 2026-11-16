@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.21.0](https://github.com/manovaspace/falak/compare/v0.20.0...v0.21.0) (2026-11-16)
+
+
+### Features
+
+* **api:** exact stock quantities and a stock_balances table ([#257](https://github.com/manovaspace/falak/issues/257)) ([7dcde9e](https://github.com/manovaspace/falak/commit/7dcde9e7b1d75032ead10dd922c09d80eadac04c))
+* **api:** stable error codes and OpenAPI enums (API-12) ([#260](https://github.com/manovaspace/falak/issues/260)) ([7911cf1](https://github.com/manovaspace/falak/commit/7911cf1de0ac5b05693d2ed337a2d4c8e5736d9c))
+* **auth:** bind the organization in the sign-in response ([#264](https://github.com/manovaspace/falak/issues/264)) ([27425a0](https://github.com/manovaspace/falak/commit/27425a0bc52a86e4313705552f0d2a28e8b8b71a))
+* **inventory:** by-id lookups, ids filter, category and operator search ([#276](https://github.com/manovaspace/falak/issues/276)) ([83f9059](https://github.com/manovaspace/falak/commit/83f9059816e9d5ca0844a25d8a911ac4ffa20511))
+* **receipts:** edit and version history in the receipt dialog ([725a43a](https://github.com/manovaspace/falak/commit/725a43aa877836ff36abf8edb24247ad7d11125b)), closes [#266](https://github.com/manovaspace/falak/issues/266)
+* **receipts:** receipt editing and version history ([a8e0253](https://github.com/manovaspace/falak/commit/a8e0253703b516bd2b5c91793404b5b564e58af4))
+* **receipts:** receipt version history with edit concurrency ([89ec751](https://github.com/manovaspace/falak/commit/89ec7512987e617a7846996b4ba363e4db440b9a)), closes [#266](https://github.com/manovaspace/falak/issues/266)
+* **web:** drop in-page list titles now the shell header shows them ([3c119bf](https://github.com/manovaspace/falak/commit/3c119bf4d27e9c09ddbafe856f531a77b0a8a3cd)), closes [#267](https://github.com/manovaspace/falak/issues/267)
+* **web:** module switcher in the mobile menu sheet header ([#269](https://github.com/manovaspace/falak/issues/269)) ([c31add2](https://github.com/manovaspace/falak/commit/c31add223a18678dab0bbe1a26f3d4c77d0143b7))
+* **web:** page title in the shell header on every page ([ab847c7](https://github.com/manovaspace/falak/commit/ab847c77433198ba9b346fc3f60f86e8b2e7a5b9))
+* **web:** page title in the shell header on every page ([9e503e1](https://github.com/manovaspace/falak/commit/9e503e1f00a386f990c18091b0dad2096c33f92d)), closes [#267](https://github.com/manovaspace/falak/issues/267)
+* **web:** scroll-to-load receipts, inline filter pills, new receipt card ([a205c1e](https://github.com/manovaspace/falak/commit/a205c1ea0f70db6c706a3c997c2426e65815fd1d))
+* **web:** scroll-to-load receipts, inline filter pills, new receipt card ([2a69a92](https://github.com/manovaspace/falak/commit/2a69a92431ffab1184023e1c49ceb10352f62c20)), closes [#268](https://github.com/manovaspace/falak/issues/268)
+
+
+### Bug Fixes
+
+* **api:** give isolated test database cleanup 60s ([#277](https://github.com/manovaspace/falak/issues/277)) ([4a6366f](https://github.com/manovaspace/falak/commit/4a6366ff2736843d7ad95817688fe7b9e0c55958))
+* **api:** use bigint for receipt version and revision columns ([702e8f7](https://github.com/manovaspace/falak/commit/702e8f72826fdf895532ffcbc05a068df486e158)), closes [#272](https://github.com/manovaspace/falak/issues/272)
+* **auth:** return the bound organization in the session ([#270](https://github.com/manovaspace/falak/issues/270)) ([f812d6e](https://github.com/manovaspace/falak/commit/f812d6ed5113592f288248514ee886cc69c47945))
+* **web,console:** show localized copy instead of server error text ([#263](https://github.com/manovaspace/falak/issues/263)) ([53a9131](https://github.com/manovaspace/falak/commit/53a91311a394c4df312c1e9a23a05a985025d3d8)), closes [#259](https://github.com/manovaspace/falak/issues/259)
+* **web:** show the list count once in untitled headers ([dfc489b](https://github.com/manovaspace/falak/commit/dfc489b231e3766fd817236e93614cf9679352c4)), closes [#274](https://github.com/manovaspace/falak/issues/274)
+
+
+### Performance Improvements
+
+* **api:** authenticate once per module request ([#262](https://github.com/manovaspace/falak/issues/262)) ([f28e0a6](https://github.com/manovaspace/falak/commit/f28e0a6e2d425c8a5c7852a94ee21414fdaff946))
+
 ## [0.20.0](https://github.com/manovaspace/falak/compare/v0.19.0...v0.20.0) (2026-11-15)
 
 
