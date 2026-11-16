@@ -106,6 +106,10 @@ export function locationToUi(location: ApiLocation): NamedEntity {
     type: capability
       ? conditionFromRequirement(capability as ItemInput["storage_requirement"])
       : undefined,
+    // Present only when the caller may read balances; absent is not zero.
+    ...(location.item_count !== undefined
+      ? { itemCount: location.item_count }
+      : {}),
   };
 }
 
@@ -122,6 +126,11 @@ export function itemToUi(item: ApiItem): Item {
     color: color ?? "sand",
     active: item.is_active,
     minStock: item.min_threshold > 0 ? item.min_threshold : undefined,
+    // Present only on list and detail rows when the caller may read balances.
+    ...(item.current_stock !== undefined ? { stock: item.current_stock } : {}),
+    ...(item.stock_status !== undefined
+      ? { stockStatus: item.stock_status }
+      : {}),
   };
 }
 

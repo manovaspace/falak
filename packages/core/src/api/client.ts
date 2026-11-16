@@ -79,7 +79,10 @@ import {
   deleteIamAssignment,
   deleteIamRole,
   getBranding,
+  getCategory,
   getDashboardSummary,
+  getItem,
+  getLocation,
   getMovementSummary,
   getPeopleDocument,
   getPlan,
@@ -353,12 +356,27 @@ export class OpsApiClient {
     return this.read(listItems({ client: this.sdkClient, query }));
   }
 
+  /** One item by id. A missing item fails with status 404 and code `item_not_found`. */
+  getItem(id: string): Promise<Item> {
+    return this.read(getItem({ client: this.sdkClient, path: { id } }));
+  }
+
   listLocations(query: NonNullable<ListLocationsData["query"]>) {
     return this.read(listLocations({ client: this.sdkClient, query }));
   }
 
+  /** One location by id. A missing location fails with status 404 and code `location_not_found`. */
+  getLocation(id: string): Promise<Location> {
+    return this.read(getLocation({ client: this.sdkClient, path: { id } }));
+  }
+
   listCategories(query: NonNullable<ListCategoriesData["query"]>) {
     return this.read(listCategories({ client: this.sdkClient, query }));
+  }
+
+  /** One category by id. A missing category fails with status 404 and code `category_not_found`. */
+  getCategory(id: string): Promise<Category> {
+    return this.read(getCategory({ client: this.sdkClient, path: { id } }));
   }
 
   listItemLocationSettings(

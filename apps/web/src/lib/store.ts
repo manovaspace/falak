@@ -52,6 +52,10 @@ export type Item = {
   // Low-stock threshold in the item's unit, compared with the total balance.
   // Undefined means no threshold has been set for this item.
   minStock?: number;
+  // Total stock across the caller's readable locations. Undefined when the
+  // caller may not read balances; never read an absent value as zero.
+  stock?: number;
+  stockStatus?: "NEGATIVE_STOCK" | "OUT_OF_STOCK" | "LOW_STOCK" | "NORMAL";
 };
 
 export type NamedEntity = {
@@ -61,6 +65,8 @@ export type NamedEntity = {
     en: string;
   };
   active: boolean;
+  // Items with non-zero stock at this location; undefined when not readable.
+  itemCount?: number;
   type?: "waste" | "consume" | "adjust" | "freezer" | "fridge" | "ambient";
   isOther?: boolean;
 };
