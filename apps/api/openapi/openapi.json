@@ -46,6 +46,15 @@
           "type": "string"
         }
       },
+      "InStock": {
+        "description": "Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.",
+        "in": "query",
+        "name": "in_stock",
+        "schema": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
       "IncludeInactive": {
         "description": "Include inactive rows. Defaults to false, so the list shows only active rows.",
         "in": "query",
@@ -81,7 +90,7 @@
         }
       },
       "ItemSort": {
-        "description": "Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations. Every order falls back to the item id so paging is deterministic.",
+        "description": "Catalog order: name_asc or name_desc by normalised name, stock_desc or stock_asc by the item's total across active locations within the caller's stock scope. Stock orders break ties by normalised name, then item id; every order ends with the item id so paging is deterministic. The stock orders need inventory.balance.read at that scope, otherwise 403 permission_required.",
         "in": "query",
         "name": "sort",
         "schema": {
@@ -1366,6 +1375,10 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "current_stock": {
+                "description": "List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.",
+                "type": "number"
+              },
               "id": {
                 "format": "uuid",
                 "type": "string"
@@ -1375,6 +1388,16 @@
               },
               "name_en": {
                 "description": "Read-only mirror of name_fa until multilingual names return",
+                "type": "string"
+              },
+              "stock_status": {
+                "description": "List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.",
+                "enum": [
+                  "NEGATIVE_STOCK",
+                  "OUT_OF_STOCK",
+                  "LOW_STOCK",
+                  "NORMAL"
+                ],
                 "type": "string"
               },
               "target_stock": {
@@ -1608,6 +1631,11 @@
               },
               "is_active": {
                 "type": "boolean"
+              },
+              "item_count": {
+                "description": "Items with non-zero stock at this location. Omitted without inventory.balance.read, and at locations outside the caller's readable scope.",
+                "minimum": 0,
+                "type": "integer"
               },
               "name_en": {
                 "description": "Read-only mirror of name_fa until multilingual names return",
@@ -6421,6 +6449,9 @@
           },
           {
             "$ref": "#/components/parameters/Ids"
+          },
+          {
+            "$ref": "#/components/parameters/InStock"
           }
         ],
         "responses": {
@@ -6432,7 +6463,16 @@
                 }
               }
             },
-            "description": "Inventory items"
+            "description": "Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id filter they cover the caller's readable locations."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query filter",
+            "sort or in_stock value": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "in_stock or a stock sort was requested without inventory.balance.read at that scope (permission_required)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -6697,7 +6737,7 @@
                 }
               }
             },
-            "description": "Location tree rows"
+            "description": "Location tree rows. item_count is present only when the caller may read balances, and then only for locations inside its readable scope."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

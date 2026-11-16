@@ -139,7 +139,15 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, IDs: ids})
+	stock, err := stockScopeFor(c, nil)
+	if err != nil {
+		return err
+	}
+	// The item-count orders read the same counts as the item_count field.
+	if !stock.Visible && isLocationItemSort(sort) {
+		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to sort locations by item count")
+	}
+	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, IDs: ids, Stock: stock})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -152,14 +160,19 @@ func (h *Handler) GetLocation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	location, err := h.store.GetLocationByID(c.Context(), id)
-	if errors.Is(err, ErrNotFound) {
-		return apierr.New(fiber.StatusNotFound, apierr.LocationNotFound, "location not found")
+	stock, err := stockScopeFor(c, nil)
+	if err != nil {
+		return err
 	}
+	// The list query serves the row, so item_count follows the list rule.
+	page, err := h.store.GetLocations(c.Context(), pagination.Params{Page: 1, PageSize: 1}, LocationFilters{IDs: []uuid.UUID{id}, Stock: stock})
 	if err != nil {
 		return inventoryError(err)
 	}
-	return c.JSON(location)
+	if len(page.Items) == 0 {
+		return apierr.New(fiber.StatusNotFound, apierr.LocationNotFound, "location not found")
+	}
+	return c.JSON(page.Items[0])
 }
 func (h *Handler) GetItems(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -194,7 +207,20 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort, IDs: ids})
+	inStock, err := queryInStock(c)
+	if err != nil {
+		return err
+	}
+	stock, err := stockScopeFor(c, locationID)
+	if err != nil {
+		return err
+	}
+	// Stock filters and sorts read the same totals as the stock fields, so a
+	// caller without balance access is refused rather than given a silent order.
+	if !stock.Visible && (inStock || isStockSort(sort)) {
+		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to filter or sort items by stock")
+	}
+	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort, IDs: ids, Stock: stock, InStock: inStock})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -207,14 +233,20 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	item, err := h.store.GetItemByID(c.Context(), id)
-	if errors.Is(err, ErrNotFound) {
-		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
+	stock, err := stockScopeFor(c, nil)
+	if err != nil {
+		return err
 	}
+	// The list query serves the row, so current_stock and stock_status follow
+	// the list rule.
+	result, err := h.store.GetItems(c.Context(), pagination.Params{Page: 1, PageSize: 1}, ItemFilters{IDs: []uuid.UUID{id}, Stock: stock})
 	if err != nil {
 		return inventoryError(err)
 	}
-	return c.JSON(item)
+	if len(result.Items) == 0 {
+		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
+	}
+	return c.JSON(result.Items[0])
 }
 func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -261,34 +293,17 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	// Recording a movement needs the balance at its source location, so a role
-	// with inventory.write may read one location at a time. Everything else,
-	// including the alert counts, needs the whole table. A scoped assignment
-	// that holds the permission at some locations lists only those.
-	filter := BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID}
-	switch {
-	case locationID != nil:
-		if !balancesReadAllowed(c, locationID) {
+	stock, err := stockScopeFor(c, locationID)
+	if err != nil {
+		return err
+	}
+	if !stock.Visible {
+		if locationID != nil {
 			return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances at this location")
 		}
-	case identity.CheckerFromCtx(c) == nil:
-		// The legacy evaluator has no scopes; keep its organization-wide rule.
-		if !balancesReadAllowed(c, nil) {
-			return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
-		}
-	default:
-		all, allowed, err := allowedLocations(c, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
-		if err != nil {
-			return errorFromLocationScope(err)
-		}
-		if !all {
-			if len(allowed) == 0 {
-				return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
-			}
-			filter.RestrictLocations = true
-			filter.AllowedLocations = allowed
-		}
+		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
 	}
+	filter := BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, RestrictLocations: stock.RestrictLocations, AllowedLocations: stock.AllowedLocations}
 	status := strings.TrimSpace(c.Query("status"))
 	switch status {
 	case "", "critical", "approaching", "ok", "alert":
@@ -629,6 +644,57 @@ func allowedLocations(c fiber.Ctx, permissions ...authorization.Permission) (boo
 
 func errorFromLocationScope(err error) error {
 	return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve location access")
+}
+
+// stockScopeFor decides which stock the caller may read. It is the one rule the
+// item list, the location list and GET /balances share. locationID is the
+// request's location_id filter, or nil.
+//   - A location_id filter needs inventory.balance.read or inventory.write at
+//     that location, and then covers that location only.
+//   - Without a location filter, inventory.balance.read on the whole
+//     organization covers every location. A scoped grant of balance read or
+//     write covers its allowed locations only; with none, nothing is visible.
+//   - The legacy evaluator has no scopes and keeps the organization-wide rule.
+func stockScopeFor(c fiber.Ctx, locationID *uuid.UUID) (StockScope, error) {
+	if locationID != nil {
+		return StockScope{Visible: balancesReadAllowed(c, locationID)}, nil
+	}
+	if identity.CheckerFromCtx(c) == nil {
+		return StockScope{Visible: balancesReadAllowed(c, nil)}, nil
+	}
+	all, allowed, err := allowedLocations(c, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+	if err != nil {
+		return StockScope{}, errorFromLocationScope(err)
+	}
+	if all {
+		return StockScope{Visible: true}, nil
+	}
+	if len(allowed) == 0 {
+		return StockScope{}, nil
+	}
+	return StockScope{Visible: true, RestrictLocations: true, AllowedLocations: allowed}, nil
+}
+
+// isStockSort reports whether an item sort orders by stock.
+func isStockSort(sort string) bool {
+	return sort == "stock_desc" || sort == "stock_asc"
+}
+
+// isLocationItemSort reports whether a location sort orders by item count.
+func isLocationItemSort(sort string) bool {
+	return sort == "items_desc" || sort == "items_asc"
+}
+
+// queryInStock reads in_stock; absent means false.
+func queryInStock(c fiber.Ctx) (bool, error) {
+	switch strings.TrimSpace(c.Query("in_stock")) {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "in_stock must be true or false")
+	}
 }
 
 // balancesReadAllowed reports whether the caller may read the requested slice

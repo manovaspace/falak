@@ -71,6 +71,8 @@ type LocationFilters struct {
 	Sort string
 	// IDs keeps only the listed ids when non-nil; an empty list matches nothing.
 	IDs []uuid.UUID
+	// Stock decides whether item_count is returned and which locations count.
+	Stock StockScope
 }
 type ItemFilters struct {
 	Q          string
@@ -86,6 +88,22 @@ type ItemFilters struct {
 	// Sort is name_asc, name_desc, stock_desc, or stock_asc. Empty keeps the
 	// catalog order the endpoint has always used.
 	Sort string
+	// Stock decides whether current_stock and stock_status are returned and
+	// which locations the stock covers.
+	Stock StockScope
+	// InStock keeps only items whose stock in Stock's scope is above zero.
+	InStock bool
+}
+
+// StockScope is the stock the caller may read, decided once by the handler for
+// the item and location lists and for GET /balances. Visible false omits the
+// stock fields; the handler refuses the stock filters and sorts. Restrict
+// limits the totals to AllowedLocations, and an empty list with the flag set
+// counts nothing.
+type StockScope struct {
+	Visible           bool
+	RestrictLocations bool
+	AllowedLocations  []uuid.UUID
 }
 
 // ItemStatusCounts are the chip totals for the current search and category.

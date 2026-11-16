@@ -44,6 +44,9 @@ type Location struct {
 	Depth             int        `json:"depth" db:"depth"`
 	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at" db:"updated_at"`
+	// ItemCount is the number of items with non-zero stock here. Omitted when
+	// the caller may not read stock, and at locations outside its grant.
+	ItemCount *int `json:"item_count,omitempty" db:"item_count"`
 }
 
 type Item struct {
@@ -65,6 +68,11 @@ type Item struct {
 	IsActive           bool           `json:"is_active" db:"is_active"`
 	CreatedAt          time.Time      `json:"created_at" db:"created_at"`
 	UpdatedAt          time.Time      `json:"updated_at" db:"updated_at"`
+	// CurrentStock and StockStatus are set by the item list only. Without a
+	// location filter they cover the caller's scope; with location_id they cover
+	// that location. Both are omitted when the caller may not read stock.
+	CurrentStock *float64 `json:"current_stock,omitempty" db:"current_stock"`
+	StockStatus  *string  `json:"stock_status,omitempty" db:"stock_status"`
 }
 
 type ItemLocationSettings struct {

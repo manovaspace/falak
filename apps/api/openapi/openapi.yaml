@@ -321,7 +321,9 @@ paths:
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Location tree rows
+          description: >-
+            Location tree rows. item_count is present only when the caller may read
+            balances, and then only for locations inside its readable scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LocationPage" }
@@ -420,13 +422,19 @@ paths:
         - $ref: "#/components/parameters/ItemStatus"
         - $ref: "#/components/parameters/LocationId"
         - $ref: "#/components/parameters/Ids"
+        - $ref: "#/components/parameters/InStock"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Inventory items
+          description: >-
+            Inventory items. current_stock and stock_status are present only when the
+            caller may read balances; without a location_id filter they cover the
+            caller's readable locations.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ItemPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query filter, sort or in_stock value }
+        "403": { $ref: "#/components/responses/ApiError", description: in_stock or a stock sort was requested without inventory.balance.read at that scope (permission_required) }
     post:
       operationId: createItem
       summary: Create an item (requires inventory.catalog.manage)
@@ -2257,8 +2265,10 @@ components:
       in: query
       description: >-
         Catalog order: name_asc or name_desc by normalised name, stock_desc or
-        stock_asc by the item's total across active locations. Every order falls
-        back to the item id so paging is deterministic.
+        stock_asc by the item's total across active locations within the caller's
+        stock scope. Stock orders break ties by normalised name, then item id; every
+        order ends with the item id so paging is deterministic. The stock orders
+        need inventory.balance.read at that scope, otherwise 403 permission_required.
       schema: { type: string, enum: [name_asc, name_desc, stock_desc, stock_asc] }
     ItemStatus:
       name: status
@@ -2269,6 +2279,14 @@ components:
         min_threshold. Per-location item_location_settings overrides apply only to
         the balances endpoint. "all" and an absent value return every item.
       schema: { type: string, enum: [all, low, out] }
+    InStock:
+      name: in_stock
+      in: query
+      description: >-
+        Keep only items whose stock is above zero, in the same scope as current_stock:
+        the caller's readable locations, or the location_id filter when given. Requires
+        inventory.balance.read at that scope, otherwise 403 permission_required.
+      schema: { type: boolean, default: false }
     LocationSort:
       name: sort
       in: query
@@ -3127,6 +3145,7 @@ components:
             path: { type: string }
             is_active: { type: boolean }
             depth: { type: integer, minimum: 0 }
+            item_count: { type: integer, minimum: 0, description: "Items with non-zero stock at this location. Omitted without inventory.balance.read, and at locations outside the caller's readable scope." }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
     FieldDefinition:
@@ -3187,6 +3206,8 @@ components:
             category_slug: { type: string }
             target_stock: { type: number }
             is_active: { type: boolean }
+            current_stock: { type: number, description: "List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read." }
+            stock_status: { type: string, enum: [NEGATIVE_STOCK, OUT_OF_STOCK, LOW_STOCK, NORMAL], description: "List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given." }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
     ItemLocationSettings:
