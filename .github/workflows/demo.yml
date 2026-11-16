@@ -1,10 +1,17 @@
 name: demo
 
+run-name: demo ${{ github.event.workflow_run.head_sha || github.sha }}
+
 # ADR-044 demo runtime: GitHub builds the app and streams the output to the
 # deploy gate on the shared VPS. The workflow runs after the `CI` workflow
 # succeeds on a push to `main` and deploys that commit (`workflow_run.head_sha`).
 # A manual run (`workflow_dispatch`) is allowed from `main` only and redeploys
 # the tip of `main`. The host never runs a build toolchain.
+#
+# A run deploys only when `apps/api/`, `deploy/`, the demo build script, the
+# Docker files or the shared CI/config files changed since the last commit this
+# workflow actually deployed (`scripts/ci/changes.sh`). A manual run always
+# deploys.
 #
 # Required repository secrets:
 #   DEMO_SSH_KEY          private key for the forced-command deploy key
@@ -25,16 +32,48 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
-  deploy:
+  plan:
     # One demo job per repository; forks never receive the deploy secrets.
     if: >-
       github.repository == 'manovaspace/falak' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.detect.outputs.api }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Manual runs always deploy. A workflow_run deploys when the API inputs
+      # changed since the last commit this workflow deployed successfully.
+      - name: Detect API changes
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            bash scripts/ci/changes.sh all
+          else
+            bash scripts/ci/changes.sh since-deploy demo.yml deploy main "$DEPLOY_SHA"
+          fi
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.api == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
-    env:
-      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
