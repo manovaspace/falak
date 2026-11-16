@@ -13,10 +13,14 @@ const receiptsPage = [
 ].join("\n");
 
 describe("receipts count copy", () => {
-  it("builds the count from the shared count label", () => {
+  it("shows no receipt count under the title", () => {
     assert.ok(
-      receiptsPage.includes('countLabel("receipt"'),
-      "ReceiptsPage must use countLabel for the receipt total",
+      !receiptsPage.includes("receiptCountText"),
+      "ReceiptsPage must not render a receipt total under the title",
+    );
+    assert.ok(
+      !receiptsPage.includes("resultMeta"),
+      "ReceiptsPage must not pass resultMeta to the entity browser",
     );
   });
 

@@ -60,6 +60,46 @@ describe("Single create action and ListToolbar order", () => {
     );
   });
 
+  it("each of the five add-capable list pages renders one FloatingActionButton below lg", () => {
+    const pages = [
+      "./ReceiptsPage.tsx",
+      "./InventoryPage.tsx",
+      "./members/MembersPage.tsx",
+      "./settings/RolesPage.tsx",
+      "./CatalogPage.tsx",
+    ];
+    for (const page of pages) {
+      const source = read(page);
+      assert.equal(
+        source.split("<FloatingActionButton").length - 1,
+        1,
+        `${page} must render exactly one FloatingActionButton`,
+      );
+      assert.ok(
+        source.includes('className="lg:hidden"'),
+        `${page} must hide the FloatingActionButton from lg up`,
+      );
+      assert.ok(
+        source.includes("hidden lg:inline-flex"),
+        `${page} must keep the header add button for lg and up only`,
+      );
+    }
+  });
+
+  it("pages with an EntityBrowser toolbar pin it with stickyToolbar", () => {
+    for (const page of [
+      "./ReceiptsPage.tsx",
+      "./InventoryPage.tsx",
+      "./members/MembersPage.tsx",
+      "./settings/RolesPage.tsx",
+    ]) {
+      assert.ok(
+        read(page).includes("stickyToolbar"),
+        `${page} must pass stickyToolbar to EntityBrowser`,
+      );
+    }
+  });
+
   it("each list page exposes exactly one add control in primaryAction", () => {
     const inventory = read("./InventoryPage.tsx");
     const receipts = read("./ReceiptsPage.tsx");

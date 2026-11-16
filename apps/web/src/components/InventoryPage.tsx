@@ -5,6 +5,7 @@ import {
   AlertDescription,
   Button,
   EntityBrowser,
+  FloatingActionButton,
 } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -191,7 +192,7 @@ export default function InventoryPage({
   );
 
   return (
-    <div className="page !pt-2 sm:!pt-4 !pb-4">
+    <div className="page !pt-2 sm:!pt-4 !pb-28 lg:!pb-4">
       {inventoryTruncated && (
         <Alert
           role="status"
@@ -203,6 +204,7 @@ export default function InventoryPage({
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
         aria-label={t("inventory")}
+        stickyToolbar
         resultMeta={
           <span className="text-xs text-muted-foreground font-medium tabular-nums">
             {tab === "items" && stockVisible
@@ -214,7 +216,7 @@ export default function InventoryPage({
           tab === "items" && store.canManageCatalog ? (
             <Button
               type="button"
-              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setAddingItem(true)}
               aria-label={t("addItem")}
             >
@@ -270,6 +272,15 @@ export default function InventoryPage({
           />
         )}
       </EntityBrowser>
+
+      {tab === "items" && store.canManageCatalog && (
+        <FloatingActionButton
+          className="lg:hidden"
+          label={t("addItem")}
+          icon={<Icon name="plus" className="size-6" />}
+          onClick={() => setAddingItem(true)}
+        />
+      )}
 
       {addingItem && (
         <AddItemDialog

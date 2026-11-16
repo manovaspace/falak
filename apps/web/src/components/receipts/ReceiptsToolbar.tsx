@@ -1,15 +1,18 @@
 "use client";
 
-import type { FilterPillGroup } from "@manovaspace/ui";
 import { useReceiptCategories } from "../../lib/data/receipt-categories";
-import {
-  type ReceiptListQuery,
-  type ReceiptSortKey,
-  type ReceiptStatusFilter,
-  toReceiptStatusFilter,
+import type {
+  ReceiptListQuery,
+  ReceiptSortKey,
+  ReceiptStatusFilter,
 } from "../../lib/data/receipts";
 import { useI18n } from "../../lib/i18n";
-import ListToolbar from "../ListToolbar";
+import type { ListStatus } from "../../lib/list";
+import ListToolbar, {
+  FilterGroup,
+  type ListToolbarChip,
+  type SortOption,
+} from "../ListToolbar";
 
 export function ReceiptsToolbar({
   query,
@@ -20,6 +23,7 @@ export function ReceiptsToolbar({
   setSort,
   setStatus,
   setCategory,
+  list,
 }: {
   query: ReceiptListQuery;
   searchInput: string;
@@ -29,45 +33,71 @@ export function ReceiptsToolbar({
   setSort: (sort: ReceiptSortKey) => void;
   setStatus: (status: ReceiptStatusFilter) => void;
   setCategory: (category: string) => void;
+  list: { total: number; status: ListStatus };
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useReceiptCategories();
 
-  // Inactive categories stay out of the picker, except the one already chosen.
-  const categoryOptions = categories
-    .filter((cat) => cat.is_active || cat.id === categoryFilter)
-    .map((cat) => ({
-      value: cat.id,
-      label: locale === "fa" ? cat.name_fa : cat.name_en,
-    }));
-
-  const pillGroups: FilterPillGroup[] = [
-    {
-      kind: "toggle",
-      id: "status",
-      label: t("status"),
-      allLabel: t("all"),
-      options: [
-        { value: "unpaid", label: t("receiptStatusUnpaid") },
-        { value: "partial", label: t("receiptStatusPartial") },
-        { value: "paid", label: t("receiptStatusPaid") },
-        { value: "overdue", label: t("receiptStatusOverdue") },
-      ],
-      value: statusFilter === "all" ? null : statusFilter,
-      onChange: (value) =>
-        setStatus(value === null ? "all" : toReceiptStatusFilter(value)),
-    },
-    {
-      kind: "menu",
-      id: "category",
-      label: t("receiptCategory"),
-      allLabel: t("allCategories"),
-      searchPlaceholder: t("searchCategories"),
-      options: categoryOptions,
-      value: categoryFilter ?? null,
-      onChange: (value) => setCategory(value ?? "all"),
-    },
+  const statusOptions: SortOption<ReceiptStatusFilter>[] = [
+    { value: "all", label: t("allStatuses") },
+    { value: "unpaid", label: t("receiptStatusUnpaid") },
+    { value: "partial", label: t("receiptStatusPartial") },
+    { value: "paid", label: t("receiptStatusPaid") },
+    { value: "overdue", label: t("receiptStatusOverdue") },
   ];
+
+  // Inactive categories stay out of the picker, except the one already chosen.
+  const categoryOptions: SortOption<string>[] = [
+    { value: "all", label: t("allCategories") },
+    ...categories
+      .filter((cat) => cat.is_active || cat.id === categoryFilter)
+      .map((cat) => ({
+        value: cat.id,
+        label: locale === "fa" ? cat.name_fa : cat.name_en,
+      })),
+  ];
+
+  const activeCount =
+    (statusFilter === "all" ? 0 : 1) + (categoryFilter ? 1 : 0);
+
+  const resetFilters = () => {
+    setStatus("all");
+    setCategory("all");
+  };
+
+  // One chip per active filter, each removes only its own filter.
+  const chips: ListToolbarChip[] = [];
+  if (statusFilter !== "all") {
+    const statusLabel =
+      statusOptions.find((option) => option.value === statusFilter)?.label ??
+      statusFilter;
+    chips.push({
+      id: "status",
+      label: statusLabel,
+      onRemove: () => setStatus("all"),
+    });
+  }
+  if (categoryFilter) {
+    const category = categories.find((cat) => cat.id === categoryFilter);
+    const categoryLabel = category
+      ? locale === "fa"
+        ? category.name_fa
+        : category.name_en
+      : t("receiptCategory");
+    chips.push({
+      id: "category",
+      label: categoryLabel,
+      onRemove: () => setCategory("all"),
+    });
+  }
+
+  const placeholder =
+    list.status === "ready"
+      ? t("searchReceiptsCount").replace(
+          "{n}",
+          localizeDigits(String(list.total)),
+        )
+      : t("searchReceipts");
 
   return (
     <ListToolbar
@@ -75,7 +105,7 @@ export function ReceiptsToolbar({
       search={{
         value: searchInput,
         onChange: setSearchInput,
-        placeholder: t("searchReceipts"),
+        placeholder,
       }}
       sort={{
         options: [
@@ -89,14 +119,29 @@ export function ReceiptsToolbar({
         value: query.sort,
         onChange: setSort,
       }}
-      pills={{
-        "aria-label": t("receiptFiltersLabel"),
-        groups: pillGroups,
-        onClearAll: () => {
-          setStatus("all");
-          setCategory("all");
-        },
+      filter={{
+        activeCount,
+        onReset: resetFilters,
+        resultCount: list.status === "ready" ? list.total : undefined,
+        children: (
+          <>
+            <FilterGroup<ReceiptStatusFilter>
+              label={t("status")}
+              options={statusOptions}
+              value={statusFilter}
+              onChange={setStatus}
+            />
+            <FilterGroup<string>
+              label={t("receiptCategory")}
+              options={categoryOptions}
+              value={categoryFilter ?? "all"}
+              onChange={setCategory}
+            />
+          </>
+        ),
       }}
+      chips={chips}
+      onClearChips={resetFilters}
     />
   );
 }

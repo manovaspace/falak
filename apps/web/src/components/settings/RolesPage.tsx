@@ -6,6 +6,7 @@ import {
   Checkbox,
   EntityBrowser,
   FieldMessage,
+  FloatingActionButton,
   Input,
   Label,
   Row,
@@ -353,16 +354,17 @@ export function RolesPage() {
   };
 
   return (
-    <div className="page !pt-1 !pb-4">
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
         aria-label={t("iamRolesTitle")}
+        stickyToolbar
         description={`${t("iamRolesHint")} · ${countText}`}
         primaryAction={
           canManage ? (
             <Button
               type="button"
-              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => setEditing({ mode: "create" })}
               aria-label={t("iamRoleNew")}
             >
@@ -505,6 +507,15 @@ export function RolesPage() {
           ))}
         </AdaptiveEntityTable>
       </EntityBrowser>
+
+      {canManage && (
+        <FloatingActionButton
+          className="lg:hidden"
+          label={t("iamRoleNew")}
+          icon={<Icon name="plus" className="size-6" />}
+          onClick={() => setEditing({ mode: "create" })}
+        />
+      )}
 
       {editing && (
         <RoleEditor target={editing} onClose={() => setEditing(null)} />

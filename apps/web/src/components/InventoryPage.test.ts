@@ -294,7 +294,7 @@ describe("InventoryPage server list", () => {
 
   it("applies tightened page top padding for dense lists", () => {
     assert.ok(
-      content.includes('className="page !pt-2 sm:!pt-4 !pb-4"'),
+      content.includes('className="page !pt-2 sm:!pt-4 !pb-28 lg:!pb-4"'),
       "Page container top padding is 8px (pt-2) on mobile and 16px (sm:pt-4) on desktop",
     );
   });

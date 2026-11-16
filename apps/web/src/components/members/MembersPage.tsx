@@ -6,6 +6,7 @@ import {
   EmptyState,
   EntityBrowser,
   FieldMessage,
+  FloatingActionButton,
   Pagination,
   RowList,
   TableHead,
@@ -270,16 +271,17 @@ export function MembersPage() {
   const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
 
   return (
-    <div className="page !pt-1 !pb-4">
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
         aria-label={t("sectionMembers")}
+        stickyToolbar
         description={t("membersDescription")}
         primaryAction={
           canInvite ? (
             <Button
               type="button"
-              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
               onClick={() => dispatch({ type: "openInvite" })}
               aria-label={t("inviteMember")}
             >
@@ -413,6 +415,15 @@ export function MembersPage() {
           </AdaptiveEntityTable>
         )}
       </EntityBrowser>
+
+      {canInvite && (
+        <FloatingActionButton
+          className="lg:hidden"
+          label={t("inviteMember")}
+          icon={<Icon name="plus" className="size-6" />}
+          onClick={() => dispatch({ type: "openInvite" })}
+        />
+      )}
 
       {canInvite && <PendingInvites canManage={canInvite} />}
 
