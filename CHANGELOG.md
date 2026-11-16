@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/manovaspace/falak/compare/v0.22.0...v0.23.0) (2026-11-16)
+
+
+### Features
+
+* **web:** floating add button and sticky list search ([#292](https://github.com/manovaspace/falak/issues/292)) ([1c17b84](https://github.com/manovaspace/falak/commit/1c17b84f5b6273474dc41b6d744f16683f107309))
+
 ## [0.22.0](https://github.com/manovaspace/falak/compare/v0.21.0...v0.22.0) (2026-11-16)
 
 
