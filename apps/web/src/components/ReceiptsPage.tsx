@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EntityBrowser } from "@manovaspace/ui";
+import { Button, EntityBrowser, FloatingActionButton } from "@manovaspace/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import { useReceiptCategories } from "../lib/data/receipt-categories";
@@ -9,7 +9,7 @@ import { displayName } from "../lib/display-name";
 import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
 import { asReceiptId, type ReceiptId } from "../lib/list";
-import { receiptCountText, receiptListLabels } from "../lib/receipt-list-copy";
+import { receiptListLabels } from "../lib/receipt-list-copy";
 import type { Receipt, ReceiptPayment } from "../lib/store";
 import Icon from "./Icon";
 import { PaymentSheet } from "./PaymentSheet";
@@ -97,29 +97,19 @@ export default function ReceiptsPage({
     receiptsQuery.clearFilters,
     list.refetch,
   );
-  const receiptCount = receiptCountText(
-    list.status,
-    list.total,
-    localizeDigits,
-    t,
-  );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="space-y-6 pb-28 lg:pb-6">
       {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
       <div className="page !pt-1 !pb-4">
         <EntityBrowser
           className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:last-child]:rounded-none [&>div:last-child]:border-0 [&>div:last-child]:shadow-none"
           aria-label={t("receiptsTitle")}
-          resultMeta={
-            <span className="text-xs text-muted-foreground font-medium tabular-nums">
-              {receiptCount}
-            </span>
-          }
+          stickyToolbar
           primaryAction={
             <Button
               type="button"
-              className="min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+              className="hidden lg:inline-flex min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
               onClick={onOpenReceiptWizard}
               aria-label={t("addReceipt")}
             >
@@ -137,6 +127,7 @@ export default function ReceiptsPage({
               setSort={receiptsQuery.setSort}
               setStatus={receiptsQuery.setStatus}
               setCategory={receiptsQuery.setCategory}
+              list={{ total: list.total, status: list.status }}
             />
           }
         >
@@ -151,6 +142,13 @@ export default function ReceiptsPage({
           />
         </EntityBrowser>
       </div>
+
+      <FloatingActionButton
+        className="lg:hidden"
+        label={t("addReceipt")}
+        icon={<Icon name="plus" className="size-6" />}
+        onClick={onOpenReceiptWizard}
+      />
 
       <ReceiptDetailDialog
         receipt={selectedReceipt}

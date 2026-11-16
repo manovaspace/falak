@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { navigationFor } from "../lib/access";
 import {
@@ -92,5 +94,39 @@ describe("Receipts Subsystem", () => {
       false,
     );
     assert.equal(financeFor(new Set(staffPermissions)), undefined);
+  });
+
+  it("filters receipts through the filter sheet and removable chips, not inline pills", () => {
+    const toolbar = fs.readFileSync(
+      path.resolve(__dirname, "./receipts/ReceiptsToolbar.tsx"),
+      "utf-8",
+    );
+    assert.ok(
+      toolbar.includes("filter={{"),
+      "toolbar must open a filter sheet",
+    );
+    assert.ok(
+      toolbar.includes("chips={chips}"),
+      "toolbar must show filter chips",
+    );
+    assert.ok(
+      !toolbar.includes("pills"),
+      "toolbar must not render the always-visible pill row",
+    );
+    assert.ok(
+      toolbar.includes("searchReceiptsCount"),
+      "search placeholder must carry the receipt count",
+    );
+  });
+
+  it("pins the receipts toolbar with stickyToolbar", () => {
+    const page = fs.readFileSync(
+      path.resolve(__dirname, "./ReceiptsPage.tsx"),
+      "utf-8",
+    );
+    assert.ok(
+      page.includes("stickyToolbar"),
+      "ReceiptsPage must pass stickyToolbar to EntityBrowser",
+    );
   });
 });

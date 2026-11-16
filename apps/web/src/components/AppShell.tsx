@@ -163,7 +163,14 @@ export default function AppShell({
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Content column */}
-      <div className="flex min-w-0 flex-1 flex-col pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0 [--entity-browser-sticky-top:calc(3.75rem+env(safe-area-inset-top,0px))] lg:[--entity-browser-sticky-top:4.5625rem]",
+          hasMobileModuleBar
+            ? "[--fab-bottom-offset:4rem]"
+            : "[--fab-bottom-offset:0px]",
+        )}
+      >
         <div className="sticky top-0 z-20 hidden backdrop-blur-md lg:block">
           {crumbs && (
             <Breadcrumb

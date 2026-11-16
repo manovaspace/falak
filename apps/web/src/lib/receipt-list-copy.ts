@@ -23,17 +23,3 @@ export function receiptListLabels(
     loadMore: t("paginationLoadMore"),
   };
 }
-
-/**
- * The receipt total under the title. A failed list shows a dash instead of a
- * misleading zero; a ready list prints its real total.
- */
-export function receiptCountText(
-  status: "loading" | "ready" | "error",
-  total: number,
-  localizeDigits: (value: string) => string,
-  t: (key: MessageKey) => string,
-): string {
-  if (status === "error") return "—";
-  return `${localizeDigits(String(total))} ${countLabel("receipt", total, t)}`;
-}

@@ -5,6 +5,7 @@ import {
   Button,
   type EntityListQueryState,
   EntityPagination,
+  FloatingActionButton,
   Row,
   RowList,
   TableCell,
@@ -501,7 +502,7 @@ export default function CatalogPage({
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
               type="button"
-              className="size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target shrink-0 gap-1.5 cursor-pointer"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target shrink-0 gap-1.5 cursor-pointer"
               onClick={() => setAddingEntry(true)}
               aria-label={t(catalogTitleKeys[catalog])}
             >
@@ -666,6 +667,15 @@ export default function CatalogPage({
           </div>
         ) : null}
       </div>
+
+      {store.canManageCatalog && catalog !== "reasons" && (
+        <FloatingActionButton
+          className="lg:hidden"
+          label={t(catalogTitleKeys[catalog])}
+          icon={<Icon name="plus" className="size-6" />}
+          onClick={() => setAddingEntry(true)}
+        />
+      )}
 
       {addingEntry && (
         <CatalogEntryDialog
