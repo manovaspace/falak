@@ -1,18 +1,24 @@
 "use client";
 
+import type { InventoryBalance } from "@falak/core/api/generated";
 import { RowList } from "@manovaspace/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  stockBadgeStatus,
+  useItemBalancesPage,
+} from "../../lib/data/inventory-detail";
+import { useItem, useNames } from "../../lib/data/inventory-lookups";
 import { useLedgerPage } from "../../lib/data/ledger";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { inventoryListLabels } from "../../lib/inventory-labels";
 import { localized } from "../../lib/inventory-view";
 import {
-  type Item,
-  itemBalance,
-  itemMovements,
-  type StockView,
-  stockStatus,
-} from "../../lib/store";
+  type ListEmptyState,
+  ListResults,
+  type PageSize,
+} from "../../lib/list";
+import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
 import { EmptyPanel, IconButton, PageTitle } from "../ui";
@@ -22,18 +28,34 @@ import { StockStatusBadge } from "./StockStatusBadge";
 const RECENT_MOVEMENT_LIMIT = 10;
 
 export function ItemDetailPage({
-  stock,
   item,
+  categories,
+  stockVisible,
   onBack,
 }: {
-  stock: StockView;
   item: Item;
+  /** Full category reference list; the item's category is found here. */
+  categories: readonly NamedEntity[];
+  stockVisible: boolean;
   onBack: () => void;
 }) {
-  const { locale, t } = useI18n();
-  const category = stock.categories.find(
-    (entry) => entry.id === item.categoryId,
+  const { locale, localizeDigits, t } = useI18n();
+  const category = categories.find((entry) => entry.id === item.categoryId);
+  // The by-id row carries current_stock and stock_status when the caller may
+  // read balances; undefined means no stock to show, never 0.
+  const itemRow = useItem(item.id);
+  const total = itemRow.data?.stock;
+  const totalStatus = stockBadgeStatus(itemRow.data?.stockStatus);
+
+  const [balancePage, setBalancePage] = useState(1);
+  const [balanceSize, setBalanceSize] = useState<PageSize>(10);
+  const balances = useItemBalancesPage(
+    item.id,
+    balancePage,
+    balanceSize,
+    stockVisible,
   );
+
   const { transactions, isError, retry } = useLedgerPage(
     { item_ids: item.id },
     RECENT_MOVEMENT_LIMIT,
@@ -42,6 +64,15 @@ export function ItemDetailPage({
     0,
     RECENT_MOVEMENT_LIMIT,
   );
+
+  // One batch of names for every location on this page: balance rows and the
+  // movement lines shown below.
+  const locationIds = [
+    ...balances.items.map((row: InventoryBalance) => row.location_id),
+    ...movements.flatMap(({ line }) => [line.from, line.to]),
+  ];
+  const names = useNames({ itemIds: [], locationIds });
+
   const panelRef = useRef<HTMLDivElement>(null);
 
   // The row that opened this view is gone; put focus on the detail panel so
@@ -49,6 +80,13 @@ export function ItemDetailPage({
   useEffect(() => {
     panelRef.current?.focus();
   }, []);
+
+  const balanceLabels = inventoryListLabels(t, localizeDigits);
+  const balanceEmptyState: ListEmptyState = {
+    none: <EmptyPanel title={t("noStockInLocation")} />,
+    noMatch: <EmptyPanel title={t("noStockInLocation")} />,
+    pageEmpty: <EmptyPanel title={t("noItemsOnPage")} />,
+  };
 
   return (
     <div
@@ -70,58 +108,99 @@ export function ItemDetailPage({
       />
       <section className="detail-summary">
         <ItemAvatar item={item} />
-        {stock.balancesVisible ? (
-          <dl className="detail-summary__facts">
-            <div>
-              <dt>{t("totalStock")}</dt>
-              <dd>
-                {formatNumber(itemBalance(stock, item.id), locale)}{" "}
-                {t(item.unit)}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("minimumStock")}</dt>
-              <dd>
-                {item.minStock === undefined
-                  ? t("notSet")
-                  : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("status")}</dt>
-              <dd>
-                <StockStatusBadge status={stockStatus(stock, item)} />
-              </dd>
-            </div>
-          </dl>
+        {stockVisible ? (
+          itemRow.status === "error" ? (
+            <InlineLoadError
+              message={t("loadFailed")}
+              onRetry={itemRow.retry}
+            />
+          ) : (
+            <dl className="detail-summary__facts">
+              {total !== undefined && (
+                <div>
+                  <dt>{t("totalStock")}</dt>
+                  <dd>
+                    {formatNumber(total, locale)} {t(item.unit)}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>{t("minimumStock")}</dt>
+                <dd>
+                  {item.minStock === undefined
+                    ? t("notSet")
+                    : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
+                </dd>
+              </div>
+              {totalStatus && (
+                <div>
+                  <dt>{t("status")}</dt>
+                  <dd>
+                    <StockStatusBadge status={totalStatus} />
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )
         ) : (
           <p className="text-sm text-muted-foreground">{t("stockHidden")}</p>
         )}
       </section>
-      {stock.balancesVisible && (
+      {stockVisible && (
         <section className="section-block">
           <div className="section-heading">
             <h2>{t("stockByLocation")}</h2>
           </div>
-          <div className="management-list">
-            {stock.locations.map((location) => (
-              <article className="management-row" key={location.id}>
-                <span className="list-dot" />
-                <span>
-                  <strong>{localized(location, locale)}</strong>
-                </span>
-                <span className="balance-value">
-                  <strong>
-                    {formatNumber(
-                      itemBalance(stock, item.id, location.id),
-                      locale,
-                    )}
-                  </strong>
-                  <small>{t(item.unit)}</small>
-                </span>
-              </article>
-            ))}
-          </div>
+          <ListResults<InventoryBalance, string>
+            mode="pages"
+            storageKey="inventory.item-locations"
+            pageSize={balanceSize}
+            query={{
+              page: balancePage,
+              size: balanceSize,
+              q: "",
+              filters: {},
+              sort: "",
+            }}
+            total={balances.total}
+            status={balances.status}
+            items={balances.items}
+            onPageChange={setBalancePage}
+            onSizeChange={(size) => {
+              setBalanceSize(size);
+              setBalancePage(1);
+            }}
+            onLoadMore={() => undefined}
+            hasMore={false}
+            emptyState={balanceEmptyState}
+            labels={balanceLabels}
+            errorState={
+              <InlineLoadError
+                message={t("loadFailed")}
+                onRetry={balances.retry}
+              />
+            }
+            renderItem={(row) => {
+              const location = names.location(row.location_id);
+              return (
+                <article
+                  className="management-row"
+                  key={`${row.item_id}-${row.location_id}`}
+                >
+                  <span className="list-dot" />
+                  <span>
+                    <strong>
+                      {location ? localized(location, locale) : null}
+                    </strong>
+                  </span>
+                  <span className="balance-value">
+                    <strong>{formatNumber(row.current_stock, locale)}</strong>
+                    <small>{t(item.unit)}</small>
+                  </span>
+                </article>
+              );
+            }}
+          />
         </section>
       )}
       <section className="section-block">
@@ -135,7 +214,7 @@ export function ItemDetailPage({
             {movements.map((movement, index) => (
               <ItemMovementRow
                 key={`${movement.transaction.id}-${index}`}
-                locations={stock.locations}
+                locationOf={names.location}
                 item={item}
                 movement={movement}
               />

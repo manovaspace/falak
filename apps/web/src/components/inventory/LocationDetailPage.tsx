@@ -1,31 +1,63 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { countLabel } from "../../lib/count-label";
+import { useInventoryItemsPage } from "../../lib/data/inventory";
+import { stockBadgeStatus } from "../../lib/data/inventory-detail";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { inventoryListLabels } from "../../lib/inventory-labels";
+import {
+  DEFAULT_INVENTORY_STATUS,
+  defaultInventoryListState,
+  type InventoryListState,
+} from "../../lib/inventory-list";
 import { localized } from "../../lib/inventory-view";
-import { itemBalance, type NamedEntity, type StockView } from "../../lib/store";
+import {
+  type ListEmptyState,
+  ListResults,
+  type PageSize,
+} from "../../lib/list";
+import type { Item, NamedEntity } from "../../lib/store";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
+import ListToolbar from "../ListToolbar";
 import { EmptyPanel, IconButton, PageTitle } from "../ui";
+import { StockStatusBadge } from "./StockStatusBadge";
 
 export function LocationDetailPage({
-  stock,
   location,
+  categories,
+  stockVisible,
   onBack,
 }: {
-  stock: StockView;
   location: NamedEntity;
+  /** Full category reference list; each item's category is found here. */
+  categories: readonly NamedEntity[];
+  stockVisible: boolean;
   onBack: () => void;
 }) {
-  const { locale, t } = useI18n();
-  const rows = stock.items
-    .map((item) => ({
-      item,
-      balance: itemBalance(stock, item.id, location.id),
-    }))
-    .filter((row) => row.balance !== 0);
+  const { locale, localizeDigits, t } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
+
+  const [searchInput, setSearchInput] = useState("");
+  const debouncedSearch = useDebouncedValue(searchInput, 300);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<PageSize>(10);
+
+  // Only the items with a non-zero balance here, negative included so a
+  // shortfall shows, one server page at a time. in_stock=true is that filter;
+  // each row's stock at this location comes back with location_id.
+  const listState: InventoryListState = {
+    ...defaultInventoryListState,
+    q: debouncedSearch.trim(),
+    page,
+    size,
+    status: DEFAULT_INVENTORY_STATUS,
+    location: location.id,
+  };
+  const itemsPage = useInventoryItemsPage(listState, stockVisible, true);
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -33,7 +65,7 @@ export function LocationDetailPage({
 
   // A location page is a balance page; without the permission it would show an
   // empty shelf for every location.
-  if (!stock.balancesVisible) {
+  if (!stockVisible) {
     return (
       <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
         <PageTitle
@@ -55,6 +87,28 @@ export function LocationDetailPage({
     );
   }
 
+  const labels = inventoryListLabels(t, localizeDigits);
+  const emptyState: ListEmptyState = {
+    none: (
+      <EmptyPanel
+        title={t("noStockInLocation")}
+        description={t("noStockInLocationHint")}
+      />
+    ),
+    noMatch: (
+      <EmptyPanel
+        title={t("noItemsFound")}
+        description={t("noItemsFoundHint")}
+      />
+    ),
+    pageEmpty: (
+      <EmptyPanel
+        title={t("noItemsOnPage")}
+        description={t("noItemsOnPageHint")}
+      />
+    ),
+  };
+
   return (
     <div
       ref={panelRef}
@@ -63,7 +117,7 @@ export function LocationDetailPage({
     >
       <PageTitle
         title={localized(location, locale)}
-        subtitle={`${formatNumber(rows.length, locale)} ${countLabel("item", rows.length, t)}`}
+        subtitle={`${formatNumber(itemsPage.total, locale)} ${countLabel("item", itemsPage.total, t)}`}
         leading={
           <IconButton
             className="page-back"
@@ -73,33 +127,69 @@ export function LocationDetailPage({
           />
         }
       />
-      {rows.length ? (
-        <div className="management-list">
-          {rows.map(({ item, balance }) => {
-            const category = stock.categories.find(
-              (c) => c.id === item.categoryId,
-            );
-            return (
-              <article className="management-row" key={item.id}>
-                <ItemAvatar item={item} />
-                <span>
-                  <strong>{localized(item, locale)}</strong>
-                  {category && <small>{localized(category, locale)}</small>}
-                </span>
-                <span className="balance-value">
-                  <strong>{formatNumber(balance, locale)}</strong>
-                  <small>{t(item.unit)}</small>
-                </span>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyPanel
-          title={t("noStockInLocation")}
-          description={t("noStockInLocationHint")}
-        />
-      )}
+      <ListToolbar
+        id="location-items"
+        search={{
+          value: searchInput,
+          onChange: (value) => {
+            setSearchInput(value);
+            setPage(1);
+          },
+          placeholder: t("searchItems"),
+        }}
+      />
+      <ListResults<Item, string>
+        mode="pages"
+        storageKey="inventory.location-items"
+        pageSize={size}
+        query={{
+          page,
+          size,
+          q: listState.q,
+          filters: {},
+          sort: listState.itemSort,
+        }}
+        total={itemsPage.total}
+        status={itemsPage.status}
+        items={itemsPage.items}
+        onPageChange={setPage}
+        onSizeChange={(next) => {
+          setSize(next);
+          setPage(1);
+        }}
+        onLoadMore={() => undefined}
+        hasMore={false}
+        emptyState={emptyState}
+        labels={labels}
+        errorState={
+          <InlineLoadError
+            message={t("loadFailed")}
+            onRetry={itemsPage.retry}
+          />
+        }
+        renderItem={(item) => {
+          const category = categories.find((c) => c.id === item.categoryId);
+          const badge = stockBadgeStatus(item.stockStatus);
+          return (
+            <article className="management-row" key={item.id}>
+              <ItemAvatar item={item} />
+              <span>
+                <strong>{localized(item, locale)}</strong>
+                {category && <small>{localized(category, locale)}</small>}
+              </span>
+              <span className="balance-value">
+                {item.stock !== undefined && (
+                  <>
+                    <strong>{formatNumber(item.stock, locale)}</strong>
+                    <small>{t(item.unit)}</small>
+                  </>
+                )}
+                {badge && <StockStatusBadge status={badge} />}
+              </span>
+            </article>
+          );
+        }}
+      />
     </div>
   );
 }

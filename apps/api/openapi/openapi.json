@@ -47,7 +47,7 @@
         }
       },
       "InStock": {
-        "description": "Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.",
+        "description": "Keep only items whose stock is not zero (a negative balance counts, so a shortfall stays visible), in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.",
         "in": "query",
         "name": "in_stock",
         "schema": {
@@ -1385,7 +1385,7 @@
                 "type": "string"
               },
               "current_stock": {
-                "description": "List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.",
+                "description": "List and by-id rows. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.",
                 "type": "number"
               },
               "id": {
@@ -1400,7 +1400,7 @@
                 "type": "string"
               },
               "stock_status": {
-                "description": "List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.",
+                "description": "List and by-id rows, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.",
                 "enum": [
                   "NEGATIVE_STOCK",
                   "OUT_OF_STOCK",

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "../../lib/i18n";
 import { defaultInventoryListState } from "../../lib/inventory-list";
-import type { Item, StockView } from "../../lib/store";
+import type { Item, NamedEntity } from "../../lib/store";
 import { ItemList } from "./ItemList";
 
 const item = {
@@ -18,15 +18,9 @@ const item = {
   active: true,
 } as unknown as Item;
 
-const stock = {
-  items: [item],
-  categories: [
-    { id: "cat-1", name: { fa: "لبنیات", en: "Dairy" }, active: true },
-  ],
-  locations: [],
-  balances: {},
-  balancesVisible: true,
-} as unknown as StockView;
+const categories: NamedEntity[] = [
+  { id: "cat-1", name: { fa: "لبنیات", en: "Dairy" }, active: true },
+];
 
 describe("ItemList markup", () => {
   it("renders each item as an li action row with a button action, not role=button", () => {
@@ -41,7 +35,7 @@ describe("ItemList markup", () => {
           list: defaultInventoryListState,
           itemsList: defaultInventoryListState,
           stockVisible: true,
-          stock,
+          categories,
           labels: {
             page: () => "",
             showing: () => "",
@@ -65,5 +59,52 @@ describe("ItemList markup", () => {
       /<tr\b[^>]*data-row-id="item-1"[^>]*>[\s\S]*?<button type="button"/,
     );
     assert.doesNotMatch(html, /role="button"/);
+  });
+});
+
+describe("ItemList stock from row fields", () => {
+  const renderList = (row: Item) =>
+    renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        null,
+        createElement(ItemList, {
+          items: [row],
+          total: 1,
+          status: "ready",
+          list: defaultInventoryListState,
+          itemsList: defaultInventoryListState,
+          stockVisible: true,
+          categories,
+          labels: {
+            page: () => "",
+            showing: () => "",
+            previous: "",
+            next: "",
+            loadMore: "",
+          } as never,
+          emptyState: {} as never,
+          onOpenItem: () => undefined,
+          onPageChange: () => undefined,
+          onSizeChange: () => undefined,
+          onRetry: () => undefined,
+        }),
+      ),
+    );
+
+  it("shows the row's stock and maps LOW_STOCK to the low badge", () => {
+    const html = renderList({
+      ...item,
+      stock: 7,
+      stockStatus: "LOW_STOCK",
+    });
+    assert.match(html, /۷|7/);
+    assert.match(html, /کم‌موجود/);
+  });
+
+  it("shows no number and no badge when the row carries no stock fields", () => {
+    const html = renderList(item);
+    assert.doesNotMatch(html, /undefined|NaN/);
+    assert.doesNotMatch(html, /کم‌موجود|ناموجود/);
   });
 });

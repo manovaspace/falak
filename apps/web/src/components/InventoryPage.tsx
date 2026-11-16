@@ -11,6 +11,12 @@ import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
 } from "../lib/data/inventory";
+import { useLocationOptions } from "../lib/data/inventory-detail";
+import {
+  useCategories,
+  useItem,
+  useLocation,
+} from "../lib/data/inventory-lookups";
 import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
 import {
@@ -25,9 +31,10 @@ import {
   withInventorySearch,
 } from "../lib/inventory-list";
 import { clampPage, type PageSize, pageForSizeChange } from "../lib/list";
-import type { CatalogActions, StockView, Store } from "../lib/store";
+import type { CatalogActions, Store } from "../lib/store";
 import { useDebouncedValue } from "../lib/use-debounced-value";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { AddItemDialog } from "./inventory/AddItemDialog";
 import {
   inventoryItemsEmptyState,
@@ -38,6 +45,7 @@ import { ItemDetailPage } from "./inventory/ItemDetailPage";
 import { ItemList } from "./inventory/ItemList";
 import { LocationDetailPage } from "./inventory/LocationDetailPage";
 import { LocationList } from "./inventory/LocationList";
+import { ListPageSkeleton } from "./loading/Skeletons";
 import { EmptyPanel } from "./ui";
 
 export default function InventoryPage({
@@ -66,7 +74,13 @@ export default function InventoryPage({
   // no quantities, status badges, stock filters or alert counts.
   const stockVisible = store.balancesVisible;
   const listVisible = view.kind === "list";
-  const stock: StockView = store;
+  // Detail views read one row by id; the list reads only its server page.
+  const itemLookup = useItem(view.kind === "item" ? view.itemId : "");
+  const locationLookup = useLocation(
+    view.kind === "location" ? view.locationId : "",
+  );
+  // Category names are a small reference list, read in full.
+  const categories = useCategories();
 
   // Search and paging are server-side: one page of `/items` or `/locations`,
   // never the whole catalog filtered in memory. Roles without balance access
@@ -82,6 +96,8 @@ export default function InventoryPage({
     list,
     listVisible && tab === "locations",
   );
+  // The location filter's options: the first page of locations in name order.
+  const locationOptions = useLocationOptions(listVisible && tab === "items");
   const activeTotal = tab === "items" ? itemsPage.total : locationsPage.total;
   const activeStatus =
     tab === "items" ? itemsPage.status : locationsPage.status;
@@ -128,37 +144,51 @@ export default function InventoryPage({
     setReturnFocusId(lastOpenedRowId.current);
   }
 
-  // Row detail views use the full catalog the store already holds; the list
-  // itself only reads the server page.
+  // Each detail view reads its own row by id and shows its own loading, not
+  // found and error states.
   if (view.kind === "item") {
-    const item = store.items.find((entry) => entry.id === view.itemId);
-    if (!item) {
+    const { data: item, status, retry } = itemLookup;
+    if (item) {
       return (
-        <div className="page p-6">
-          <EmptyPanel title={t("itemNotFound")} />
-        </div>
-      );
-    }
-    return <ItemDetailPage stock={stock} item={item} onBack={backToList} />;
-  }
-
-  if (view.kind === "location") {
-    const location = store.locations.find(
-      (entry) => entry.id === view.locationId,
-    );
-    if (!location) {
-      return (
-        <div className="page p-6">
-          <EmptyPanel title={t("locationNotFound")} />
-        </div>
+        <ItemDetailPage
+          item={item}
+          categories={categories.data ?? []}
+          stockVisible={stockVisible}
+          onBack={backToList}
+        />
       );
     }
     return (
-      <LocationDetailPage
-        stock={stock}
-        location={location}
-        onBack={backToList}
-      />
+      <div className="page p-6">
+        {status === "loading" && <ListPageSkeleton rows={3} />}
+        {status === "missing" && <EmptyPanel title={t("itemNotFound")} />}
+        {status === "error" && (
+          <InlineLoadError message={t("loadFailed")} onRetry={retry} />
+        )}
+      </div>
+    );
+  }
+
+  if (view.kind === "location") {
+    const { data: location, status, retry } = locationLookup;
+    if (location) {
+      return (
+        <LocationDetailPage
+          location={location}
+          categories={categories.data ?? []}
+          stockVisible={stockVisible}
+          onBack={backToList}
+        />
+      );
+    }
+    return (
+      <div className="page p-6">
+        {status === "loading" && <ListPageSkeleton rows={3} />}
+        {status === "missing" && <EmptyPanel title={t("locationNotFound")} />}
+        {status === "error" && (
+          <InlineLoadError message={t("loadFailed")} onRetry={retry} />
+        )}
+      </div>
     );
   }
 
@@ -232,7 +262,7 @@ export default function InventoryPage({
             list={list}
             onListChange={onListChange}
             filterCounts={filterCounts}
-            locations={store.locations}
+            locations={locationOptions.items}
           />
         }
       >
@@ -244,7 +274,7 @@ export default function InventoryPage({
             list={list}
             itemsList={itemsList}
             stockVisible={stockVisible}
-            stock={stock}
+            categories={categories.data ?? []}
             labels={labels}
             emptyState={itemsEmptyState}
             onOpenItem={(itemId) => openRow({ kind: "item", itemId }, itemId)}
@@ -258,7 +288,6 @@ export default function InventoryPage({
             total={locationsPage.total}
             status={locationsPage.status}
             list={list}
-            stock={stock}
             labels={labels}
             emptyState={locationsEmptyState}
             onOpenLocation={(locationId) =>

@@ -945,11 +945,11 @@ export type Item = ItemInput & {
     target_stock: number;
     is_active: boolean;
     /**
-     * List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.
+     * List and by-id rows. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read.
      */
     current_stock?: number;
     /**
-     * List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.
+     * List and by-id rows, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given.
      */
     stock_status?: 'NEGATIVE_STOCK' | 'OUT_OF_STOCK' | 'LOW_STOCK' | 'NORMAL';
     created_at: string;
@@ -1331,7 +1331,7 @@ export type ItemSort = 'name_asc' | 'name_desc' | 'stock_desc' | 'stock_asc';
 export type ItemStatus = 'all' | 'low' | 'out';
 
 /**
- * Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
+ * Keep only items whose stock is not zero (a negative balance counts, so a shortfall stays visible), in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
  */
 export type InStock = boolean;
 
@@ -2313,7 +2313,7 @@ export type ListItemsData = {
          */
         ids?: string;
         /**
-         * Keep only items whose stock is above zero, in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
+         * Keep only items whose stock is not zero (a negative balance counts, so a shortfall stays visible), in the same scope as current_stock: the caller's readable locations, or the location_id filter when given. Requires inventory.balance.read at that scope, otherwise 403 permission_required.
          */
         in_stock?: boolean;
     };

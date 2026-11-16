@@ -411,8 +411,8 @@ describe("InventoryPage server list", () => {
     const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
 
     assert.ok(
-      pageContent.includes("locations={store.locations}"),
-      "InventoryPage must pass locations to InventoryToolbar",
+      pageContent.includes("locations={locationOptions.items}"),
+      "InventoryPage must pass server location options to InventoryToolbar",
     );
     assert.ok(
       toolbarContent.includes("withInventoryLocationFilter"),
