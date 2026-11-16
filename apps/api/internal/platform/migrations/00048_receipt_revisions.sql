@@ -11,7 +11,7 @@ SET statement_timeout = '60s';
 -- Existing receipts start at version 1. Without revision rows, the first write
 -- stores a baseline revision 1 in the same transaction (see the receipts module).
 -- squawk-ignore adding-not-nullable-field -- the column has a constant default; PostgreSQL 11+ adds it without rewriting the table
-ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 1;
 
 -- The foreign key is declared inside CREATE TABLE on an empty new table, so no
 -- existing receipt row is scanned or locked by it. Deleting a receipt is refused
@@ -20,9 +20,9 @@ CREATE TABLE IF NOT EXISTS receipts.receipt_revisions (
   id uuid PRIMARY KEY,
   org_id uuid NOT NULL,
   receipt_id uuid NOT NULL,
-  revision integer NOT NULL CHECK (revision >= 1),
-  parent_revision integer CHECK (parent_revision IS NULL OR parent_revision >= 1),
-  restored_from integer,
+  revision bigint NOT NULL CHECK (revision >= 1),
+  parent_revision bigint CHECK (parent_revision IS NULL OR parent_revision >= 1),
+  restored_from bigint,
   action text NOT NULL CHECK (action IN ('created','updated','restored','payment_recorded','payment_voided')),
   actor_subject text NOT NULL CHECK (char_length(actor_subject) BETWEEN 1 AND 128),
   created_at timestamptz NOT NULL DEFAULT now(),
