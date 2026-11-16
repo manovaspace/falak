@@ -13,13 +13,24 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { countLabel } from "../lib/count-label";
 import {
   type ActivitySort,
   activityListQuery,
   useActivityMovements,
 } from "../lib/data/activity";
+import {
+  NAME_PLACEHOLDER_CLASS,
+  transactionNameRefs,
+} from "../lib/data/activity-lookups";
+import {
+  type NameLookup,
+  useCategories,
+  useItem,
+  useLocation,
+  useNames,
+} from "../lib/data/inventory-lookups";
 import type { DateRange } from "../lib/date-filter";
 import {
   activePreset,
@@ -65,23 +76,28 @@ export const actionToneMap: Record<
 export function TransactionMovementSummary({
   transaction,
   store,
+  names,
 }: {
   transaction: Transaction;
   store: Store;
+  names: NameLookup;
 }) {
   const { locale } = useI18n();
   const [firstLine] = transaction.lines;
   if (!firstLine) return <span>—</span>;
 
-  const fromLoc = firstLine.from
-    ? store.locations.find((l) => l.id === firstLine.from)
-    : undefined;
-  const toLoc = firstLine.to
-    ? store.locations.find((l) => l.id === firstLine.to)
-    : undefined;
+  const fromLoc = firstLine.from ? names.location(firstLine.from) : undefined;
+  const toLoc = firstLine.to ? names.location(firstLine.to) : undefined;
   const reason = firstLine.reasonId
     ? store.reasons.find((r) => r.id === firstLine.reasonId)
     : undefined;
+  // Only a location still being fetched shows a placeholder; a name that never
+  // resolves falls through to the summary built from what is known.
+  const pending =
+    names.status === "loading" &&
+    ((firstLine.from && !fromLoc) || (firstLine.to && !toLoc));
+  if (pending)
+    return <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />;
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
@@ -109,42 +125,61 @@ export function TransactionMovementSummary({
 
 export function ActivityItemSummary({
   transaction,
-  store,
+  names,
 }: {
   transaction: Transaction;
-  store: Store;
+  names: NameLookup;
 }) {
   const { locale, t } = useI18n();
   const [firstLine] = transaction.lines;
-  const item = firstLine
-    ? store.items.find((entry) => entry.id === firstLine.itemId)
-    : undefined;
-  if (!firstLine || !item) return null;
+  if (!firstLine) return null;
+  const item = names.item(firstLine.itemId);
   const extraLines = transaction.lines.length - 1;
+  const quantity = formatNumber(firstLine.quantity, locale);
+  const extra = extraLines > 0 ? ` +${formatNumber(extraLines, locale)}` : "";
+
+  if (!item) {
+    // Still loading: placeholder. Never resolved (deleted or foreign): dash.
+    if (names.status === "loading") {
+      return (
+        <small>
+          <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />{" "}
+          {quantity}
+          {extra}
+        </small>
+      );
+    }
+    return (
+      <small>
+        — {quantity}
+        {extra}
+      </small>
+    );
+  }
 
   return (
     <small>
-      {localizedName(item, locale)} {formatNumber(firstLine.quantity, locale)}{" "}
-      {t(item.unit)}
-      {extraLines > 0 && ` +${formatNumber(extraLines, locale)}`}
+      {localizedName(item, locale)} {quantity} {t(item.unit)}
+      {extra}
     </small>
   );
 }
 
 export function ActivityRow({
   transaction,
-  store,
+  names,
+  operatorName,
   onOpen,
   detailed = false,
 }: {
   transaction: Transaction;
-  store: Store;
+  names: NameLookup;
+  operatorName: string | undefined;
   onOpen: () => void;
   detailed?: boolean;
 }) {
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
-  const user = store.users.find((entry) => entry.id === transaction.userId);
   return (
     <Row
       chevron
@@ -166,10 +201,10 @@ export function ActivityRow({
           {t(transaction.type)}
         </strong>
         {detailed && (
-          <ActivityItemSummary transaction={transaction} store={store} />
+          <ActivityItemSummary transaction={transaction} names={names} />
         )}
         <small className="block text-xs text-muted-foreground">
-          {user ? localizedName(user, locale) : "—"} ·{" "}
+          {operatorName ?? "—"} ·{" "}
           {formatDateTime(transaction.createdAt, locale)}
         </small>
       </div>
@@ -183,16 +218,19 @@ export function ActivityRow({
  */
 export function ActivityCard({
   transaction,
+  names,
   store,
+  operatorName,
   onOpen,
 }: {
   transaction: Transaction;
+  names: NameLookup;
   store: Store;
+  operatorName: string | undefined;
   onOpen: () => void;
 }) {
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
-  const user = store.users.find((entry) => entry.id === transaction.userId);
 
   return (
     <Row
@@ -214,12 +252,16 @@ export function ActivityCard({
             <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
           )}
         </div>
-        <ActivityItemSummary transaction={transaction} store={store} />
+        <ActivityItemSummary transaction={transaction} names={names} />
         <small className="block text-xs text-muted-foreground">
-          <TransactionMovementSummary transaction={transaction} store={store} />
+          <TransactionMovementSummary
+            transaction={transaction}
+            store={store}
+            names={names}
+          />
         </small>
         <small className="block text-xs text-muted-foreground">
-          {user ? localizedName(user, locale) : "—"} ·{" "}
+          {operatorName ?? "—"} ·{" "}
           {formatDateTime(transaction.createdAt, locale)}
         </small>
       </div>
@@ -303,7 +345,18 @@ export default function ActivityPage({
     loadMore,
     retry,
     loadedRows,
+    operatorNames,
   } = useActivityMovements(listQuery, true);
+  // Names for the loaded rows only; the rows already carry operator names.
+  const nameRefs = useMemo(
+    () => transactionNameRefs(transactions),
+    [transactions],
+  );
+  const names = useNames(nameRefs);
+  const operatorLabel = (userId: string): string | undefined =>
+    userId === user.id
+      ? localizedName(user, locale)
+      : operatorNames.get(userId);
   const loading = status === "loading";
   // A same-query refresh keeps the rows on screen; the spinner only appears
   // when it runs long enough to be worth showing. Filter changes are a new
@@ -324,19 +377,21 @@ export default function ActivityPage({
     setSearch("");
   };
 
-  const selectedItem =
-    filter.itemIds.length > 0
-      ? store.items.find((item) => item.id === filter.itemIds[0])
-      : null;
-  const selectedUser = store.users.find((u) => u.id === effectiveUserId);
+  // Labels for the active filter chips come from the server by id; a filter
+  // whose name never resolves keeps its chip with a dash.
+  const singleItem = useItem(
+    filter.itemIds.length === 1 ? (filter.itemIds[0] ?? "") : "",
+  );
+  const categories = useCategories();
   const selectedCategory =
     filter.categoryId && filter.categoryId !== ALL_FILTER_VALUE
-      ? store.categories.find((c) => c.id === filter.categoryId)
-      : null;
-  const selectedLocation =
+      ? categories.data?.find((c) => c.id === filter.categoryId)
+      : undefined;
+  const selectedLocationId =
     filter.locationId && filter.locationId !== ALL_FILTER_VALUE
-      ? store.locations.find((l) => l.id === filter.locationId)
-      : null;
+      ? filter.locationId
+      : "";
+  const selectedLocation = useLocation(selectedLocationId);
   const selectedReason =
     filter.reasonId && filter.reasonId !== ALL_FILTER_VALUE
       ? store.reasons.find((r) => r.id === filter.reasonId)
@@ -368,17 +423,17 @@ export default function ActivityPage({
     filterChips.push({
       key: "item",
       label:
-        filter.itemIds.length === 1 && selectedItem
-          ? `${t("filterByItem")}: ${localizedName(selectedItem, locale)}`
+        filter.itemIds.length === 1 && singleItem.data
+          ? `${t("filterByItem")}: ${localizedName(singleItem.data, locale)}`
           : `${t("filterByItem")}: ${localizeDigits(String(filter.itemIds.length))} ${countLabel("item", filter.itemIds.length, t)}`,
       onRemove: () => handleFilterPatch({ itemIds: [] }),
     });
   }
 
-  if (selectedLocation) {
+  if (selectedLocationId) {
     filterChips.push({
       key: "location",
-      label: `${t("filterByLocation")}: ${localizedName(selectedLocation, locale)}`,
+      label: `${t("filterByLocation")}: ${selectedLocation.data ? localizedName(selectedLocation.data, locale) : "—"}`,
       onRemove: () => handleFilterPatch({ locationId: ALL_FILTER_VALUE }),
     });
   }
@@ -394,7 +449,7 @@ export default function ActivityPage({
   if (!isStaff && effectiveUserId !== defaultUserId) {
     filterChips.push({
       key: "user",
-      label: `${t("filterByUser")}: ${selectedUser ? localizedName(selectedUser, locale) : effectiveUserId}`,
+      label: `${t("filterByUser")}: ${operatorLabel(effectiveUserId) ?? "—"}`,
       onRemove: () => handleFilterPatch({ userId: defaultUserId }),
     });
   }
@@ -421,10 +476,6 @@ export default function ActivityPage({
       ? showAllTime
       : () => onDateRangeChange({ from: "" }),
   });
-
-  const operators = isStaff
-    ? null
-    : store.users.map((u) => ({ id: u.id, name: localizedName(u, locale) }));
 
   // The shared list owns empty, error and load-more states; the table only
   // renders the grouped operations it is given.
@@ -560,7 +611,8 @@ export default function ActivityPage({
                   dateRange={dateRange}
                   onDateRangeChange={onDateRangeChange}
                   today={today}
-                  operators={operators}
+                  showOperators={!isStaff}
+                  selectedOperatorName={operatorLabel(effectiveUserId)}
                   allowAllOperators={!isSupervisor}
                   itemsPickerHref={itemsPickerHref}
                 />
@@ -620,7 +672,9 @@ export default function ActivityPage({
                       <ActivityCard
                         key={tx.id}
                         transaction={tx}
+                        names={names}
                         store={store}
+                        operatorName={operatorLabel(tx.userId)}
                         onOpen={() => onOpenTransaction(tx.id)}
                       />
                     ))}
@@ -629,7 +683,7 @@ export default function ActivityPage({
               }
             >
               {items.map((tx) => {
-                const operator = store.users.find((u) => u.id === tx.userId);
+                const operator = operatorLabel(tx.userId);
                 return (
                   <TableRow
                     key={tx.id}
@@ -641,7 +695,7 @@ export default function ActivityPage({
                       <button
                         type="button"
                         aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
-                          operator ? `, ${localizedName(operator, locale)}` : ""
+                          operator ? `, ${operator}` : ""
                         }`}
                         className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                       >
@@ -654,16 +708,17 @@ export default function ActivityPage({
                       </ToneBadge>
                     </TableCell>
                     <TableCell className="py-3 px-4 text-xs font-medium">
-                      <ActivityItemSummary transaction={tx} store={store} />
+                      <ActivityItemSummary transaction={tx} names={names} />
                     </TableCell>
                     <TableCell className="py-3 px-4 text-xs text-muted-foreground">
                       <TransactionMovementSummary
                         transaction={tx}
                         store={store}
+                        names={names}
                       />
                     </TableCell>
                     <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {operator ? localizedName(operator, locale) : "—"}
+                      {operator ?? "—"}
                     </TableCell>
                     <TableCell className="py-3 px-4 text-end whitespace-nowrap">
                       {tx.flagged && (

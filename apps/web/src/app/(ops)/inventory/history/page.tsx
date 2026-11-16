@@ -7,7 +7,6 @@ import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
 import {
   ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
-  dropUnknownItemIds,
   parseActivityQuery,
   serializeActivityQuery,
 } from "../../../../lib/activity-filter-url";
@@ -20,16 +19,12 @@ function ActivityRouteContent() {
   const searchParams = useSearchParams();
   const { store } = useStore();
   const paramsString = searchParams.toString();
-  const { filter, dateRange } = useMemo<ActivityQuery>(() => {
-    const parsed = parseActivityQuery(new URLSearchParams(paramsString));
-    return {
-      filter: {
-        ...parsed.filter,
-        itemIds: dropUnknownItemIds(parsed.filter.itemIds, store.items),
-      },
-      dateRange: parsed.dateRange,
-    };
-  }, [paramsString, store.items]);
+  // Item ids are checked by the server (the filter chip shows a dash for one
+  // that does not resolve), so the URL is parsed as written.
+  const { filter, dateRange } = useMemo<ActivityQuery>(
+    () => parseActivityQuery(new URLSearchParams(paramsString)),
+    [paramsString],
+  );
   const activeUser = useCurrentUser();
   if (!activeUser) return null;
 

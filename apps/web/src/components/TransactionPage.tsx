@@ -1,6 +1,12 @@
 "use client";
 
 import { Row, RowList } from "@manovaspace/ui";
+import { useMemo } from "react";
+import {
+  NAME_PLACEHOLDER_CLASS,
+  transactionNameRefs,
+} from "../lib/data/activity-lookups";
+import { type NameLookup, useNames } from "../lib/data/inventory-lookups";
 import { formatNumber } from "../lib/format";
 import { formatDateTime } from "../lib/format-date";
 import { type Locale, useI18n } from "../lib/i18n";
@@ -14,25 +20,30 @@ import { ItemAvatar } from "./wizards";
 export interface TransactionMovementSummaryProps {
   transaction: Transaction;
   store: Store;
+  names: NameLookup;
 }
 
 export function TransactionMovementSummary({
   transaction,
   store,
+  names,
 }: TransactionMovementSummaryProps) {
   const { locale } = useI18n();
   const [firstLine] = transaction.lines;
   if (!firstLine) return <span>—</span>;
 
-  const fromLoc = firstLine.from
-    ? store.locations.find((l) => l.id === firstLine.from)
-    : undefined;
-  const toLoc = firstLine.to
-    ? store.locations.find((l) => l.id === firstLine.to)
-    : undefined;
+  const fromLoc = firstLine.from ? names.location(firstLine.from) : undefined;
+  const toLoc = firstLine.to ? names.location(firstLine.to) : undefined;
   const reason = firstLine.reasonId
     ? store.reasons.find((r) => r.id === firstLine.reasonId)
     : undefined;
+  // Only a location still being fetched shows a placeholder; a name that never
+  // resolves falls through to the summary built from what is known.
+  const pending =
+    names.status === "loading" &&
+    ((firstLine.from && !fromLoc) || (firstLine.to && !toLoc));
+  if (pending)
+    return <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />;
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
@@ -61,20 +72,33 @@ export function TransactionMovementSummary({
 export interface TransactionPageProps {
   store: Store;
   transaction: Transaction;
+  /** Operator who made the transaction; from the ledger row, not the directory. */
+  operatorName?: string;
   onBack: () => void;
 }
 
 export function TransactionPage({
   store,
   transaction,
+  operatorName,
   onBack,
 }: TransactionPageProps) {
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
-  const user = store.users.find((entry) => entry.id === transaction.userId);
+  const refs = useMemo(() => transactionNameRefs([transaction]), [transaction]);
+  const names = useNames(refs);
 
-  const nameOf = (entity?: { name: Record<Locale, string> }) =>
-    entity ? localizedName(entity, locale) : "—";
+  // A name still loading shows a placeholder; one that never resolves (deleted
+  // or foreign) shows a dash.
+  const pendingPlaceholder = names.status === "loading";
+  const nameOrPlaceholder = (entity?: { name: Record<Locale, string> }) => {
+    if (entity) return localizedName(entity, locale);
+    return pendingPlaceholder ? (
+      <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />
+    ) : (
+      "—"
+    );
+  };
 
   return (
     <div className="page">
@@ -97,7 +121,7 @@ export function TransactionPage({
         <dl className="detail-summary__facts">
           <div>
             <dt>{t("performedBy")}</dt>
-            <dd>{nameOf(user)}</dd>
+            <dd>{operatorName ?? "—"}</dd>
           </div>
           <div>
             <dt>{t("itemCount")}</dt>
@@ -110,7 +134,7 @@ export function TransactionPage({
       </section>
       <RowList variant="inset" className="transaction-lines">
         {transaction.lines.map((line, index) => {
-          const item = store.items.find((entry) => entry.id === line.itemId);
+          const item = names.item(line.itemId);
           const reason = store.reasons.find(
             (entry) => entry.id === line.reasonId,
           );
@@ -127,7 +151,7 @@ export function TransactionPage({
             >
               <div className="min-w-0 space-y-1.5">
                 <strong className="block text-sm font-semibold">
-                  {nameOf(item)}
+                  {nameOrPlaceholder(item)}
                 </strong>
                 {(line.from || line.to || reason || line.description) && (
                   <dl className="grid gap-1 text-xs">
@@ -135,11 +159,7 @@ export function TransactionPage({
                       <div className="flex items-center justify-between gap-2">
                         <dt className="text-muted-foreground">{t("source")}</dt>
                         <dd className="font-medium text-foreground">
-                          {nameOf(
-                            store.locations.find(
-                              (entry) => entry.id === line.from,
-                            ),
-                          )}
+                          {nameOrPlaceholder(names.location(line.from))}
                         </dd>
                       </div>
                     )}
@@ -149,11 +169,7 @@ export function TransactionPage({
                           {t("destination")}
                         </dt>
                         <dd className="font-medium text-foreground">
-                          {nameOf(
-                            store.locations.find(
-                              (entry) => entry.id === line.to,
-                            ),
-                          )}
+                          {nameOrPlaceholder(names.location(line.to))}
                         </dd>
                       </div>
                     )}
@@ -161,7 +177,7 @@ export function TransactionPage({
                       <div className="flex items-center justify-between gap-2">
                         <dt className="text-muted-foreground">{t("reason")}</dt>
                         <dd className="font-medium text-foreground">
-                          {nameOf(reason)}
+                          {nameOrPlaceholder(reason)}
                         </dd>
                       </div>
                     )}

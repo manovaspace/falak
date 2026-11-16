@@ -1,8 +1,17 @@
 "use client";
 
+import { Button, SearchInput } from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { countLabel } from "../lib/count-label";
+import { withSelectedOption } from "../lib/data/activity-lookups";
+import { useInventoryLocationsPage } from "../lib/data/inventory";
+import {
+  useCategories,
+  useItem,
+  useLocation,
+  useOperatorsPage,
+} from "../lib/data/inventory-lookups";
 import type { DateRange } from "../lib/date-filter";
 import {
   activePreset,
@@ -12,6 +21,7 @@ import {
   presetRange,
 } from "../lib/date-presets";
 import { useI18n } from "../lib/i18n";
+import { defaultInventoryListState } from "../lib/inventory-list";
 import { localizedName } from "../lib/localized-name";
 import {
   type ActionType,
@@ -19,8 +29,10 @@ import {
   ALL_FILTER_VALUE,
   type Store,
 } from "../lib/store";
+import { useDebouncedValue } from "../lib/use-debounced-value";
 import DatePicker from "./DatePicker";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { FilterGroup, FilterMultiGroup, type SortOption } from "./ListToolbar";
 
 const ACTION_TYPES: readonly ActionType[] = [
@@ -31,6 +43,9 @@ const ACTION_TYPES: readonly ActionType[] = [
   "adjust",
 ];
 
+/** Options per page in the location and operator filters. */
+const OPTION_PAGE_SIZE = 20;
+
 export type ActivityFiltersProps = {
   store: Store;
   filter: ActivityFilter;
@@ -38,8 +53,10 @@ export type ActivityFiltersProps = {
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
   today: string;
-  /** Operators the viewer may filter by; `null` hides the dimension (staff). */
-  operators: { id: string; name: string }[] | null;
+  /** Whether operators can be filtered by; false hides the dimension (staff). */
+  showOperators: boolean;
+  /** Name of the selected operator, used when the search page does not carry it. */
+  selectedOperatorName: string | undefined;
   /** Supervisors always see a single operator, so "all" is not offered. */
   allowAllOperators: boolean;
   itemsPickerHref: string;
@@ -53,7 +70,8 @@ export default function ActivityFilters({
   dateRange,
   onDateRangeChange,
   today,
-  operators,
+  showOperators,
+  selectedOperatorName,
   allowAllOperators,
   itemsPickerHref,
 }: ActivityFiltersProps) {
@@ -93,18 +111,13 @@ export default function ActivityFilters({
     label: t(type),
   }));
 
+  // Categories are a small reference list, so the whole list is read.
+  const categories = useCategories();
   const categoryOptions: SortOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allCategories") },
-    ...store.categories.map((category) => ({
+    ...(categories.data ?? []).map((category) => ({
       value: category.id,
       label: localizedName(category, locale),
-    })),
-  ];
-  const locationOptions: SortOption<string>[] = [
-    { value: ALL_FILTER_VALUE, label: t("allLocations") },
-    ...store.locations.map((location) => ({
-      value: location.id,
-      label: localizedName(location, locale),
     })),
   ];
   const reasonOptions: SortOption<string>[] = [
@@ -116,17 +129,115 @@ export default function ActivityFilters({
   ];
 
   const selectedItems = filter.itemIds.length;
-  const firstItem = store.items.find((item) => item.id === filter.itemIds[0]);
+  const singleItem = useItem(
+    selectedItems === 1 ? (filter.itemIds[0] ?? "") : "",
+  );
   const itemsLabel =
     selectedItems === 0
       ? t("allItems")
-      : selectedItems === 1 && firstItem
-        ? localizedName(firstItem, locale)
+      : selectedItems === 1 && singleItem.data
+        ? localizedName(singleItem.data, locale)
         : `${localizeDigits(String(selectedItems))} ${countLabel("item", selectedItems, t)}`;
+
+  // Locations are searched and paged by the server. The selected location is
+  // looked up by id, so its chip keeps the right label on any page.
+  const [locationSearch, setLocationSearch] = useState("");
+  const [locationPage, setLocationPage] = useState(1);
+  const debouncedLocationSearch = useDebouncedValue(locationSearch, 300);
+  const locations = useInventoryLocationsPage(
+    {
+      ...defaultInventoryListState,
+      size: OPTION_PAGE_SIZE,
+      q: debouncedLocationSearch,
+      page: locationPage,
+    },
+    true,
+  );
+  const selectedLocationId =
+    filter.locationId && filter.locationId !== ALL_FILTER_VALUE
+      ? filter.locationId
+      : "";
+  const selectedLocation = useLocation(selectedLocationId);
+  const locationOptions: SortOption<string>[] = [
+    { value: ALL_FILTER_VALUE, label: t("allLocations") },
+    ...withSelectedOption(
+      locations.items.map((location) => ({
+        value: location.id,
+        label: localizedName(location, locale),
+      })),
+      selectedLocationId,
+      selectedLocation.data
+        ? localizedName(selectedLocation.data, locale)
+        : "—",
+    ),
+  ];
+
+  // Operators are searched and paged by the server, like locations.
+  const [operatorSearch, setOperatorSearch] = useState("");
+  const [operatorPage, setOperatorPage] = useState(1);
+  const debouncedOperatorSearch = useDebouncedValue(operatorSearch, 300);
+  const operators = useOperatorsPage(
+    {
+      q: debouncedOperatorSearch,
+      page: operatorPage,
+      pageSize: OPTION_PAGE_SIZE,
+    },
+    showOperators,
+  );
+  const operatorOptions: SortOption<string>[] = [
+    ...(allowAllOperators
+      ? [{ value: ALL_FILTER_VALUE, label: t("allUsers") }]
+      : []),
+    ...withSelectedOption(
+      operators.items.map((operator) => ({
+        value: operator.operator_id,
+        label: operator.operator_name,
+      })),
+      filter.userId,
+      selectedOperatorName ?? "—",
+    ),
+  ];
 
   // Reasons only exist for waste, so offering them elsewhere is a dead end.
   const showReasons =
     filter.types.length === 0 || filter.types.includes("waste");
+
+  // Previous/next over one server page; hidden while everything fits on one.
+  const renderPager = (
+    page: number,
+    total: number,
+    onPage: (next: number) => void,
+  ) => {
+    const pageCount = Math.max(1, Math.ceil(total / OPTION_PAGE_SIZE));
+    if (pageCount <= 1) return null;
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        >
+          {t("paginationPrevious")}
+        </Button>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {t("pageOf")
+            .replace("{page}", localizeDigits(String(page)))
+            .replace("{total}", localizeDigits(String(pageCount)))}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          disabled={page >= pageCount}
+          onClick={() => onPage(page + 1)}
+        >
+          {t("paginationNext")}
+        </Button>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -212,30 +323,58 @@ export default function ActivityFilters({
         </Link>
       </div>
 
-      {store.locations.length > 0 && (
-        <FilterGroup
-          label={t("filterByLocation")}
-          options={locationOptions}
-          value={filter.locationId ?? ALL_FILTER_VALUE}
-          onChange={(locationId) => onFilterChange({ locationId })}
+      <div className="space-y-2">
+        <SearchInput
+          value={locationSearch}
+          onChange={(event) => {
+            setLocationSearch(event.target.value);
+            setLocationPage(1);
+          }}
+          placeholder={t("search")}
+          aria-label={t("filterByLocation")}
         />
-      )}
+        {locations.status === "error" ? (
+          <InlineLoadError
+            message={t("listLoadFailed")}
+            onRetry={locations.retry}
+          />
+        ) : (
+          <FilterGroup
+            label={t("filterByLocation")}
+            options={locationOptions}
+            value={filter.locationId ?? ALL_FILTER_VALUE}
+            onChange={(locationId) => onFilterChange({ locationId })}
+          />
+        )}
+        {renderPager(locationPage, locations.total, setLocationPage)}
+      </div>
 
-      {operators && (
-        <FilterGroup
-          label={t("operator")}
-          options={[
-            ...(allowAllOperators
-              ? [{ value: ALL_FILTER_VALUE, label: t("allUsers") }]
-              : []),
-            ...operators.map((operator) => ({
-              value: operator.id,
-              label: operator.name,
-            })),
-          ]}
-          value={filter.userId}
-          onChange={(userId) => onFilterChange({ userId })}
-        />
+      {showOperators && (
+        <div className="space-y-2">
+          <SearchInput
+            value={operatorSearch}
+            onChange={(event) => {
+              setOperatorSearch(event.target.value);
+              setOperatorPage(1);
+            }}
+            placeholder={t("search")}
+            aria-label={t("operator")}
+          />
+          {operators.status === "error" ? (
+            <InlineLoadError
+              message={t("listLoadFailed")}
+              onRetry={operators.retry}
+            />
+          ) : (
+            <FilterGroup
+              label={t("operator")}
+              options={operatorOptions}
+              value={filter.userId}
+              onChange={(userId) => onFilterChange({ userId })}
+            />
+          )}
+          {renderPager(operatorPage, operators.total, setOperatorPage)}
+        </div>
       )}
     </>
   );

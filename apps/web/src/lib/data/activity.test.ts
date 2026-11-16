@@ -8,6 +8,7 @@ import {
   type ActivityMovementPage,
   type ActivityQueryInput,
   activityListQuery,
+  activityOperatorNames,
   activityQueryKey,
   activityQueryParams,
   activityRowKey,
@@ -304,5 +305,34 @@ describe("nextActivityPage", () => {
     const second = page([shifted, next], 2, 1, 2);
     // Two unique rows are loaded, so the repeated copy must not ask for page three.
     assert.equal(nextActivityPage(second, [first, second]), undefined);
+  });
+});
+
+describe("activityOperatorNames", () => {
+  it("maps each operator id to the name its ledger rows carry", () => {
+    const names = activityOperatorNames([
+      page([
+        movement({ id: "a", operator_id: "u1", operator_name: "Sara" }),
+        movement({ id: "b", operator_id: "u2", operator_name: "Reza" }),
+      ]),
+    ]);
+    assert.equal(names.get("u1"), "Sara");
+    assert.equal(names.get("u2"), "Reza");
+    assert.equal(names.get("u3"), undefined);
+  });
+
+  it("keeps the first non-empty name and ignores blank names", () => {
+    const names = activityOperatorNames([
+      page([
+        movement({ id: "a", operator_id: "u1", operator_name: "" }),
+        movement({ id: "b", operator_id: "u1", operator_name: "Sara" }),
+        movement({ id: "c", operator_id: "u1", operator_name: "Other" }),
+      ]),
+    ]);
+    assert.equal(names.get("u1"), "Sara");
+  });
+
+  it("is empty before any page is loaded", () => {
+    assert.equal(activityOperatorNames(undefined).size, 0);
   });
 });

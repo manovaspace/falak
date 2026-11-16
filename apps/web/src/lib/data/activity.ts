@@ -169,8 +169,27 @@ export function activityQueryKey(
   return [...inventoryKeys.movements, "activity", params];
 }
 
+/**
+ * Operator display names keyed by operator id, read from the loaded ledger
+ * rows. The rows carry the name, so the list never needs the operator
+ * directory to label who did each operation.
+ */
+export function activityOperatorNames(
+  pages: ActivityMovementPage[] | undefined,
+): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const row of activityRows(pages)) {
+    if (row.operator_name && !names.has(row.operator_id)) {
+      names.set(row.operator_id, row.operator_name);
+    }
+  }
+  return names;
+}
+
 export type ActivityResult = {
   transactions: Transaction[];
+  /** Operator display name per operator id, from the loaded rows. */
+  operatorNames: ReadonlyMap<string, string>;
   /** Matching ledger rows on the server, across every page. */
   total: number;
   /** Matching whole operations on the server; a batch counts once. */
@@ -294,9 +313,11 @@ export function useActivityMovements(
     [pages, listQuery.sort],
   );
   const totals = activityTotals(pages);
+  const operatorNames = useMemo(() => activityOperatorNames(pages), [pages]);
 
   return {
     transactions,
+    operatorNames,
     total: totals.total,
     operationTotal: totals.operationTotal,
     loadedRows: totals.loadedRows,
