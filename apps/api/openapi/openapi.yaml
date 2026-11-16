@@ -421,6 +421,7 @@ paths:
         - $ref: "#/components/parameters/ItemSort"
         - $ref: "#/components/parameters/ItemStatus"
         - $ref: "#/components/parameters/LocationId"
+        - $ref: "#/components/parameters/StockLocationId"
         - $ref: "#/components/parameters/Ids"
         - $ref: "#/components/parameters/InStock"
       responses:
@@ -428,12 +429,12 @@ paths:
         "200":
           description: >-
             Inventory items. current_stock and stock_status are present only when the
-            caller may read balances; without a location_id filter they cover the
-            caller's readable locations.
+            caller may read balances; without a location_id or stock_location_id they cover
+            the caller's readable locations.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ItemPage" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid query filter, sort or in_stock value }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query filter, sort, in_stock value, or stock_location_id that differs from location_id }
         "403": { $ref: "#/components/responses/ApiError", description: in_stock or a stock sort was requested without inventory.balance.read at that scope (permission_required) }
     post:
       operationId: createItem
@@ -2332,6 +2333,14 @@ components:
       name: location_id
       in: query
       description: Filter by location UUID.
+      schema: { type: string, format: uuid }
+    StockLocationId:
+      name: stock_location_id
+      in: query
+      description: >-
+        Scopes the stock fields, in_stock and the stock sorts to one location without
+        filtering rows. Cannot differ from location_id; when both are given and differ
+        the request is invalid_filter.
       schema: { type: string, format: uuid }
     TransactionId:
       name: transaction_id

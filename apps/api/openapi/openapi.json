@@ -220,6 +220,15 @@
           "type": "string"
         }
       },
+      "StockLocationId": {
+        "description": "Scopes the stock fields, in_stock and the stock sorts to one location without filtering rows. Cannot differ from location_id; when both are given and differ the request is invalid_filter.",
+        "in": "query",
+        "name": "stock_location_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
       "To": {
         "description": "RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.",
         "in": "query",
@@ -6448,6 +6457,9 @@
             "$ref": "#/components/parameters/LocationId"
           },
           {
+            "$ref": "#/components/parameters/StockLocationId"
+          },
+          {
             "$ref": "#/components/parameters/Ids"
           },
           {
@@ -6463,12 +6475,14 @@
                 }
               }
             },
-            "description": "Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id filter they cover the caller's readable locations."
+            "description": "Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id or stock_location_id they cover the caller's readable locations."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
             "description": "Invalid query filter",
-            "sort or in_stock value": null
+            "in_stock value": null,
+            "or stock_location_id that differs from location_id": null,
+            "sort": null
           },
           "403": {
             "$ref": "#/components/responses/ApiError",

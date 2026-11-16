@@ -1,4 +1,10 @@
 import type { Locale } from "./i18n";
+import {
+  DEFAULT_INVENTORY_STATUS,
+  defaultInventoryListState,
+  type InventoryListState,
+} from "./inventory-list";
+import type { PageSize } from "./list";
 import { normalizeSearchText } from "./search-text";
 
 export { normalizeSearchText } from "./search-text";
@@ -29,90 +35,107 @@ export function addAllMatching(
   return next;
 }
 
-export function orderByStock<T>(
-  items: readonly T[],
-  balanceOf: (item: T) => number,
-): T[] {
-  const withStock: T[] = [];
-  const empty: T[] = [];
-  for (const item of items) {
-    if (balanceOf(item) === 0) empty.push(item);
-    else withStock.push(item);
-  }
-  return [...withStock, ...empty];
-}
-
 export type ItemSort = "nameAsc" | "stockFirst" | "stockHigh";
 export type StockFilter = "all" | "inStock" | "outOfStock";
-export type CountFilter = "all" | "counted" | "uncounted";
 
-export type PickerRow = {
-  id: string;
-  name: Record<Locale, string>;
-  categoryId: string;
-  balance: number;
-  counted: boolean;
-};
-
+/** What the operator chose in an item picker. The server applies all of it. */
 export type ItemPickerState = {
   query: string;
   sort: ItemSort;
-  categoryIds: string[];
+  /** One category UUID; empty for every category. */
+  categoryId: string;
   stock: StockFilter;
-  count: CountFilter;
   page: number;
 };
 
 export const initialItemPickerState: ItemPickerState = {
   query: "",
   sort: "nameAsc",
-  categoryIds: [],
+  categoryId: "",
   stock: "all",
-  count: "all",
   page: 1,
 };
 
-/** Search, filter and sort in one pass. Ties keep the catalogue's name order. */
-export function applyItemPicker<T extends PickerRow>(
-  rows: readonly T[],
-  state: ItemPickerState,
-  locale: Locale,
-): T[] {
-  const matching = rows.filter((row) => {
-    if (!matchesItemQuery(row, state.query, locale)) return false;
-    if (
-      state.categoryIds.length > 0 &&
-      !state.categoryIds.includes(row.categoryId)
-    )
-      return false;
-    const inStock = row.balance !== 0;
-    if (state.stock === "inStock" && !inStock) return false;
-    if (state.stock === "outOfStock" && inStock) return false;
-    if (state.count === "counted" && !row.counted) return false;
-    if (state.count === "uncounted" && row.counted) return false;
-    return true;
-  });
-  const byName = [...matching].sort((a, b) =>
-    a.name[locale].localeCompare(b.name[locale], locale),
-  );
-  if (state.sort === "stockHigh")
-    return byName.sort((a, b) => b.balance - a.balance);
-  if (state.sort === "stockFirst")
-    return orderByStock(byName, (row) => row.balance);
-  return byName;
+/** Rows per page of every item picker. */
+export const PICKER_PAGE_SIZE: PageSize = 10;
+
+/** Server request for one item picker page. */
+export interface ItemPickerRequest {
+  state: InventoryListState;
+  /** Category UUID, or empty for every category. */
+  category: string;
+  /** Only items with stock above zero, at the location when one is given. */
+  inStock: boolean;
+  /** Only active items. */
+  activeOnly: boolean;
+  /**
+   * Stock-only location: every item is listed and its stock, in_stock and stock
+   * sorts read this location. Omitted when no stock-only location applies.
+   */
+  stockLocationId?: string;
 }
 
-export function pageOf<T>(
-  rows: readonly T[],
-  page: number,
-  pageSize: number,
-): { page: number; totalPages: number; rows: T[] } {
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const safePage = Math.min(Math.max(1, page), totalPages);
-  const start = (safePage - 1) * pageSize;
+export interface ItemPickerRequestOptions {
+  /** Location whose stock the rows carry. Omitted when the movement has no source. */
+  locationId?: string;
+  /**
+   * Location whose stock the rows carry, without filtering rows to items with
+   * stock there. Dropped without canReadStock, as every stock parameter is.
+   */
+  stockLocationId?: string;
+  /**
+   * False when the role cannot read stock. Stock sorts and stock filters need
+   * inventory.balance.read and would be refused, so they are not sent.
+   */
+  canReadStock: boolean;
+  /** Movement sources list only items with stock there. Needs canReadStock. */
+  inStockOnly?: boolean;
+  activeOnly?: boolean;
+}
+
+/**
+ * Maps the picker's choices to the server's item list parameters. Stock sorts
+ * share one server order (stock_desc), so "stock first" and "highest stock"
+ * both send it; the name sort is name_asc.
+ */
+export function itemPickerRequest(
+  picker: ItemPickerState,
+  options: ItemPickerRequestOptions,
+): ItemPickerRequest {
+  const stockSort = options.canReadStock && picker.sort !== "nameAsc";
+  const stock = options.canReadStock ? picker.stock : "all";
   return {
-    page: safePage,
-    totalPages,
-    rows: rows.slice(start, start + pageSize),
+    state: {
+      ...defaultInventoryListState,
+      q: picker.query.trim(),
+      page: picker.page,
+      size: PICKER_PAGE_SIZE,
+      itemSort: stockSort ? "stock_desc" : "name_asc",
+      status: stock === "outOfStock" ? "out" : DEFAULT_INVENTORY_STATUS,
+      ...(options.locationId ? { location: options.locationId } : {}),
+    },
+    category: picker.categoryId,
+    inStock:
+      stock === "inStock" ||
+      Boolean(options.canReadStock && options.inStockOnly),
+    activeOnly: Boolean(options.activeOnly),
+    ...(options.canReadStock && options.stockLocationId
+      ? { stockLocationId: options.stockLocationId }
+      : {}),
   };
+}
+
+/** Category filter options: "all" first, then each category in the given order. */
+export function categoryFilterOptions(
+  categories: readonly { id: string; name: Record<Locale, string> }[],
+  locale: Locale,
+  allLabel: string,
+): { value: string; label: string }[] {
+  return [
+    { value: "", label: allLabel },
+    ...categories.map((category) => ({
+      value: category.id,
+      label: category.name[locale],
+    })),
+  ];
 }

@@ -3,82 +3,83 @@
 import { Button } from "@manovaspace/ui";
 import { useMemo } from "react";
 import { countLabel } from "../../../lib/count-label";
-import type { SourceBalancesStatus } from "../../../lib/data/inventory";
+import {
+  useCategories,
+  useLocation,
+} from "../../../lib/data/inventory-lookups";
+import { useWizardItemsPage } from "../../../lib/data/wizard-queries";
 import { useI18n } from "../../../lib/i18n";
-import type { ItemPickerState, PickerRow } from "../../../lib/item-picker";
+import {
+  categoryFilterOptions,
+  type ItemPickerState,
+  itemPickerRequest,
+} from "../../../lib/item-picker";
 import type { MovementKind } from "../../../lib/movements/rules";
-import { type Item, itemBalance, type Store } from "../../../lib/store";
 import { EmptyPanel } from "../../ui";
 import { ItemPicker } from "../ItemPicker";
 import { StepSection } from "../StepContent";
-import {
-  categoryOptions,
-  ItemSelectCard,
-  localized,
-} from "../WizardComponents";
-
-type MovementRow = PickerRow & { item: Item };
+import { ItemSelectCard, localized } from "../WizardComponents";
 
 export function ItemsStep({
-  store,
+  balancesVisible,
   type,
   source,
   picker,
   onPickerChange,
   selected,
-  balanceStatus,
   onToggle,
   onClear,
   onAnotherLocation,
 }: {
-  store: Store;
+  /** False when this role cannot read stock; the server then sends no stock. */
+  balancesVisible: boolean;
   type: MovementKind;
   source: string;
   picker: ItemPickerState;
   onPickerChange: (next: ItemPickerState) => void;
   selected: string[];
-  /** Whether the source location's balances are known yet. */
-  balanceStatus: SourceBalancesStatus;
   onToggle: (itemId: string) => void;
   onClear: () => void;
   onAnotherLocation: () => void;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const needsSource = type !== "receive";
-  const balancesReady = balanceStatus === "ready";
-  // Without balances the flow must not hide items it cannot measure; the
-  // server still rejects a draw larger than the stock it holds.
-  const filtersByStock = needsSource && balancesReady;
-  const candidateItems = useMemo(
+  // A movement that leaves a location offers only items with stock there,
+  // which the server applies; without stock reads the flow lists every item
+  // and the server enforces the limit.
+  const filtersByStock = needsSource && balancesVisible;
+  const page = useWizardItemsPage(
+    itemPickerRequest(picker, {
+      locationId: needsSource ? source : undefined,
+      canReadStock: balancesVisible,
+      inStockOnly: filtersByStock,
+      activeOnly: true,
+    }),
+  );
+  const categories = useCategories();
+  const categoryOptions = categoryFilterOptions(
+    categories.data ?? [],
+    locale,
+    t("allItems"),
+  );
+  const categoryNames = useMemo(
     () =>
-      store.items.filter(
-        (item) =>
-          item.active !== false &&
-          (!filtersByStock || itemBalance(store, item.id, source) > 0),
+      new Map(
+        (categories.data ?? []).map((category) => [
+          category.id,
+          localized(category, locale),
+        ]),
       ),
-    [store, filtersByStock, source],
+    [categories.data, locale],
   );
-  const rows = useMemo<MovementRow[]>(
-    () =>
-      candidateItems.map((item) => ({
-        id: item.id,
-        name: item.name,
-        categoryId: item.categoryId,
-        balance: itemBalance(store, item.id, source),
-        counted: false,
-        item,
-      })),
-    [candidateItems, store, source],
-  );
-  const categories = categoryOptions(store, locale);
-  const sourceLocation = store.locations.find((entry) => entry.id === source);
+  const sourceLocation = useLocation(source);
 
   return (
     <StepSection
       title={t("chooseItems")}
       subtitle={
-        sourceLocation
-          ? localized(sourceLocation, locale)
+        needsSource && sourceLocation.data
+          ? localized(sourceLocation.data, locale)
           : t(`${type}Hint` as "receiveHint")
       }
     >
@@ -104,30 +105,27 @@ export function ItemsStep({
       </div>
       <ItemPicker
         id="movement-items"
-        rows={rows}
+        page={page}
         state={picker}
         onChange={onPickerChange}
         sorts={filtersByStock ? ["nameAsc", "stockHigh"] : ["nameAsc"]}
-        categories={categories}
-        renderItem={(row) => (
+        categories={categoryOptions}
+        renderItem={(item) => (
           <ItemSelectCard
-            item={row.item}
-            store={store}
-            source={source}
-            balanceVisible={balancesReady}
-            selected={selected.includes(row.id)}
-            onClick={() => onToggle(row.id)}
+            item={item}
+            categoryName={categoryNames.get(item.categoryId) ?? ""}
+            showStock={filtersByStock}
+            selected={selected.includes(item.id)}
+            onClick={() => onToggle(item.id)}
           />
         )}
         emptyState={
-          picker.query ? (
+          picker.query || picker.categoryId ? (
             <EmptyPanel
               title={t("noItemsFound")}
               description={t("noItemsFoundHint")}
             />
-          ) : needsSource && balanceStatus === "loading" ? (
-            <EmptyPanel title={t("readingStock")} />
-          ) : needsSource && balancesReady ? (
+          ) : filtersByStock ? (
             <EmptyPanel
               title={t("noStockInLocation")}
               description={t("noStockForOperation")}

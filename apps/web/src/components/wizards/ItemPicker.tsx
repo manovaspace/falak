@@ -1,59 +1,53 @@
 "use client";
 
-import { EntityPagination, RowList } from "@manovaspace/ui";
+import { RowList } from "@manovaspace/ui";
 import { Fragment, type ReactNode } from "react";
+import type { WizardItemsPage } from "../../lib/data/wizard-queries";
 import { useI18n } from "../../lib/i18n";
 import {
-  applyItemPicker,
-  type CountFilter,
   type ItemPickerState,
   type ItemSort,
-  type PickerRow,
-  pageOf,
+  PICKER_PAGE_SIZE,
   type StockFilter,
 } from "../../lib/item-picker";
-import ListToolbar, {
-  FilterGroup,
-  FilterMultiGroup,
-  type SortOption,
-} from "../ListToolbar";
+import type { Item } from "../../lib/store";
+import { InlineLoadError } from "../InlineLoadError";
+import ListToolbar, { FilterGroup, type SortOption } from "../ListToolbar";
 import { EmptyPanel } from "../ui";
+import { PickerPagination } from "./WizardComponents";
 
-export interface ItemPickerProps<T extends PickerRow> {
+export interface ItemPickerProps {
   id: string;
-  rows: readonly T[];
+  /** The server page for the current picker request. */
+  page: WizardItemsPage;
   state: ItemPickerState;
   onChange: (next: ItemPickerState) => void;
   sorts: ItemSort[];
   categories: SortOption<string>[];
   showStock?: boolean;
-  showCount?: boolean;
-  pageSize?: number;
-  renderItem: (row: T) => ReactNode;
+  renderItem: (item: Item) => ReactNode;
+  /** Shown when the page has no rows. */
   emptyState?: ReactNode;
 }
 
 /**
- * Shared item list for wizards: search, category/stock/count filters and sort
- * in the standard ListToolbar, then pages. Selection lives with the caller, so
- * it survives every change of query, filter, sort or page.
+ * Shared item list for wizards: search, category and stock filters and sort in
+ * the standard ListToolbar, then server pages. Search, filters, sort and paging
+ * all go to the server through `page`; selection lives with the caller, so it
+ * survives every change of query, filter, sort or page.
  */
-export function ItemPicker<T extends PickerRow>({
+export function ItemPicker({
   id,
-  rows,
+  page,
   state,
   onChange,
   sorts,
   categories,
   showStock = false,
-  showCount = false,
-  pageSize = 10,
   renderItem,
   emptyState,
-}: ItemPickerProps<T>) {
-  const { locale, t, localizeDigits } = useI18n();
-  const matching = applyItemPicker(rows, state, locale);
-  const pageView = pageOf(matching, state.page, pageSize);
+}: ItemPickerProps) {
+  const { t } = useI18n();
 
   // Any change to the list starts again from the first page.
   const update = (patch: Partial<ItemPickerState>) =>
@@ -73,24 +67,17 @@ export function ItemPicker<T extends PickerRow>({
     { value: "inStock", label: t("inStock") },
     { value: "outOfStock", label: t("outOfStock") },
   ];
-  const countOptions: SortOption<CountFilter>[] = [
-    { value: "all", label: t("allItems") },
-    { value: "counted", label: t("counted") },
-    { value: "uncounted", label: t("notCounted") },
-  ];
 
   const activeCount =
-    (state.categoryIds.length > 0 ? 1 : 0) +
-    (showStock && state.stock !== "all" ? 1 : 0) +
-    (showCount && state.count !== "all" ? 1 : 0);
+    (state.categoryId ? 1 : 0) + (showStock && state.stock !== "all" ? 1 : 0);
 
   // With stock first, mark where the zero-balance items start on this page.
   const showNoStockDivider =
     state.sort === "stockFirst" && state.stock === "all";
-  const startsNoStock = (row: T, previous: T | undefined) =>
+  const startsNoStock = (item: Item, previous: Item | undefined) =>
     showNoStockDivider &&
-    row.balance === 0 &&
-    (previous === undefined || previous.balance !== 0);
+    isNoStock(item) &&
+    (previous === undefined || !isNoStock(previous));
 
   return (
     <>
@@ -112,16 +99,15 @@ export function ItemPicker<T extends PickerRow>({
         }
         filter={{
           activeCount,
-          resultCount: matching.length,
-          onReset: () =>
-            update({ categoryIds: [], stock: "all", count: "all" }),
+          resultCount: page.total,
+          onReset: () => update({ categoryId: "", stock: "all" }),
           children: (
             <>
-              <FilterMultiGroup
+              <FilterGroup
                 label={t("category")}
                 options={categories}
-                values={state.categoryIds}
-                onChange={(categoryIds) => update({ categoryIds })}
+                value={state.categoryId}
+                onChange={(categoryId) => update({ categoryId })}
               />
               {showStock && (
                 <FilterGroup
@@ -131,51 +117,43 @@ export function ItemPicker<T extends PickerRow>({
                   onChange={(stock) => update({ stock })}
                 />
               )}
-              {showCount && (
-                <FilterGroup
-                  label={t("countStatus")}
-                  options={countOptions}
-                  value={state.count}
-                  onChange={(count) => update({ count })}
-                />
-              )}
             </>
           ),
         }}
       />
-      {pageView.rows.length > 0 ? (
+      {page.status === "error" ? (
+        <InlineLoadError message={t("listLoadFailed")} onRetry={page.retry} />
+      ) : page.items.length > 0 ? (
         <RowList variant="inset" className="selection-list">
-          {pageView.rows.map((row, index) => (
-            <Fragment key={row.id}>
-              {startsNoStock(row, pageView.rows[index - 1]) && (
+          {page.items.map((item, index) => (
+            <Fragment key={item.id}>
+              {startsNoStock(item, page.items[index - 1]) && (
                 <li className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground list-none">
                   {t("noStockItems")}
                 </li>
               )}
-              {renderItem(row)}
+              {renderItem(item)}
             </Fragment>
           ))}
         </RowList>
+      ) : page.status === "loading" ? (
+        <EmptyPanel title={t("loading")} />
       ) : (
         (emptyState ?? <EmptyPanel title={t("noResults")} />)
       )}
-      {pageView.totalPages > 1 && (
-        <EntityPagination
-          page={pageView.page}
-          totalPages={pageView.totalPages}
-          prevLabel={t("paginationPrevious")}
-          nextLabel={t("paginationNext")}
-          pageOf={({ page: p, total: tot }) =>
-            t("pageOf")
-              .replace("{page}", localizeDigits(String(p)))
-              .replace("{total}", localizeDigits(String(tot)))
-          }
-          onPageChange={(page) => onChange({ ...state, page })}
-          locale={locale === "fa" ? "fa-IR" : "en-US"}
-        />
-      )}
+      <PickerPagination
+        page={state.page}
+        total={page.total}
+        pageSize={PICKER_PAGE_SIZE}
+        onPageChange={(next) => onChange({ ...state, page: next })}
+      />
     </>
   );
+}
+
+/** Zero or negative stock, as the stock-first order places them last. */
+function isNoStock(item: Item): boolean {
+  return item.stock !== undefined && item.stock <= 0;
 }
 
 export default ItemPicker;

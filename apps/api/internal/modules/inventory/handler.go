@@ -191,6 +191,15 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	stockLocationID, err := queryID(c, "stock_location_id")
+	if err != nil {
+		return err
+	}
+	// stock_location_id scopes the stock only. It may repeat location_id, but a
+	// different value would scope the stock and filter the rows to two places.
+	if locationID != nil && stockLocationID != nil && *locationID != *stockLocationID {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "stock_location_id must equal location_id when both are set")
+	}
 	active, err := queryActive(c)
 	if err != nil {
 		return err
@@ -211,7 +220,12 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	stock, err := stockScopeFor(c, locationID)
+	// The effective stock location is location_id when set, else stock_location_id.
+	effectiveStockLocation := locationID
+	if effectiveStockLocation == nil {
+		effectiveStockLocation = stockLocationID
+	}
+	stock, err := stockScopeFor(c, effectiveStockLocation)
 	if err != nil {
 		return err
 	}
@@ -220,7 +234,7 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if !stock.Visible && (inStock || isStockSort(sort)) {
 		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to filter or sort items by stock")
 	}
-	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort, IDs: ids, Stock: stock, InStock: inStock})
+	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, StockLocationID: stockLocationID, IsActive: active, Status: status, Sort: sort, IDs: ids, Stock: stock, InStock: inStock})
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -648,8 +662,9 @@ func errorFromLocationScope(err error) error {
 
 // stockScopeFor decides which stock the caller may read. It is the one rule the
 // item list, the location list and GET /balances share. locationID is the
-// request's location_id filter, or nil.
-//   - A location_id filter needs inventory.balance.read or inventory.write at
+// request's location, or nil: the location_id filter, else the item list's
+// stock_location_id.
+//   - A location filter needs inventory.balance.read or inventory.write at
 //     that location, and then covers that location only.
 //   - Without a location filter, inventory.balance.read on the whole
 //     organization covers every location. A scoped grant of balance read or

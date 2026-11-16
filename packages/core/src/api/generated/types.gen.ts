@@ -1376,6 +1376,11 @@ export type ReasonCode = string;
 export type LocationId = string;
 
 /**
+ * Scopes the stock fields, in_stock and the stock sorts to one location without filtering rows. Cannot differ from location_id; when both are given and differ the request is invalid_filter.
+ */
+export type StockLocationId = string;
+
+/**
  * Matches one history transaction by id: its batch id, or the movement id when the movement has no batch. Rows from other people are excluded for staff and supervisors.
  */
 export type TransactionId = string;
@@ -2300,6 +2305,10 @@ export type ListItemsData = {
          */
         location_id?: string;
         /**
+         * Scopes the stock fields, in_stock and the stock sorts to one location without filtering rows. Cannot differ from location_id; when both are given and differ the request is invalid_filter.
+         */
+        stock_location_id?: string;
+        /**
          * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
          */
         ids?: string;
@@ -2330,7 +2339,7 @@ export type ListItemsError = ListItemsErrors[keyof ListItemsErrors];
 
 export type ListItemsResponses = {
     /**
-     * Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id filter they cover the caller's readable locations.
+     * Inventory items. current_stock and stock_status are present only when the caller may read balances; without a location_id or stock_location_id they cover the caller's readable locations.
      */
     200: ItemPage;
 };

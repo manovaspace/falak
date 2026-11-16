@@ -44,13 +44,26 @@ describe("AdjustWizard structure and submit button presence", () => {
       "AdjustWizard must list items through ItemPicker, stock first by default",
     );
     assert.ok(
-      content.includes("showStock") && content.includes("showCount"),
-      "AdjustWizard must offer the stock and count-status filters",
+      content.includes("showStock={store.balancesVisible}"),
+      "AdjustWizard must offer the stock filter when balances are readable",
+    );
+    assert.equal(
+      content.includes("showCount"),
+      false,
+      "The count-status filter needs session state the server cannot filter on",
     );
     assert.equal(
       content.includes("useAdaptiveList") || content.includes("<SearchInput"),
       false,
       "AdjustWizard must not keep its own search or show-more list",
+    );
+  });
+
+  it("lists every item with the chosen location as stock-only, not as the row filter", () => {
+    assert.match(
+      content,
+      /itemPickerRequest\(\s*picker,\s*\{\s*stockLocationId: location,/,
+      "AdjustWizard must send the chosen location as stockLocationId so all items stay listed",
     );
   });
 
@@ -81,27 +94,34 @@ describe("AdjustWizard structure and submit button presence", () => {
   });
 });
 
-describe("LocationSelector adaptive behavior", () => {
+describe("LocationSelector server search and paging", () => {
   const wizardComponentsPath = path.resolve(
     __dirname,
     "./WizardComponents.tsx",
   );
   const content = fs.readFileSync(wizardComponentsPath, "utf-8");
 
-  it("integrates useAdaptiveList for location selection with chunks", () => {
+  it("searches and pages locations on the server, not in the browser", () => {
     assert.ok(
-      content.includes("useAdaptiveList(store.locations"),
-      "LocationSelector must use useAdaptiveList on store.locations",
+      content.includes("useInventoryLocationsPage(") &&
+        content.includes("q: query.trim()"),
+      "LocationSelector must read the server page for the typed search",
     );
+    assert.equal(
+      content.includes("useAdaptiveList"),
+      false,
+      "LocationSelector must not filter a full location list in the browser",
+    );
+  });
+
+  it("always renders SearchInput and pages with the shared pagination", () => {
     assert.ok(
       content.includes("<SearchInput") && content.includes("searchLocations"),
       "LocationSelector must always render SearchInput",
     );
     assert.ok(
-      content.includes("hasMore") &&
-        content.includes("loadMore") &&
-        content.includes('t("showMore")'),
-      "LocationSelector must render show more button when hasMore is true",
+      content.includes("<PickerPagination"),
+      "LocationSelector must page through server pages",
     );
   });
 });

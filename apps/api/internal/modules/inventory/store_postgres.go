@@ -106,6 +106,18 @@ func (s *PostgresStore) pageRows(ctx context.Context, page pagination.Params, or
 	return rows, total, err
 }
 
+// stockLocationArg binds the stock location ($10) of the item list: LocationID
+// when set, else StockLocationID, else NULL for no stock location.
+func stockLocationArg(filter ItemFilters) any {
+	if filter.LocationID != nil {
+		return *filter.LocationID
+	}
+	if filter.StockLocationID != nil {
+		return *filter.StockLocationID
+	}
+	return nil
+}
+
 // locationFilterArg binds the allowed-location list. NULL means no
 // restriction; an empty list with the flag set matches no rows.
 func locationFilterArg(restrict bool, ids []uuid.UUID) any {
@@ -292,18 +304,19 @@ const itemListWhere = `
 const itemListSource = itemListFrom + itemListWhere
 
 // itemScopedStockJoin totals an item over the stock the caller may read: active
-// locations only, as itemStockJoin does, narrowed to the location_id filter ($5)
-// and to the allowed locations ($8, NULL when unrestricted). The item_location_settings
-// row at the requested location supplies that location's minimum; it is absent
-// without a location filter.
+// locations only, as itemStockJoin does, narrowed to the effective stock location
+// ($10: location_id when set, else stock_location_id) and to the allowed locations
+// ($8, NULL when unrestricted). The item_location_settings row at the stock
+// location supplies that location's minimum; it is absent without a stock location.
+// $5 is the row filter only and is not used here.
 const itemScopedStockJoin = ` LEFT JOIN LATERAL (
 	SELECT SUM(sb.quantity)::float8 AS total_stock
 	FROM inventory.stock_balances sb JOIN inventory.locations sl ON sl.id=sb.location_id AND sl.is_active AND sl.org_id=$1
 	WHERE sb.org_id=$1 AND sb.item_id=i.id
-	  AND ($5::uuid IS NULL OR sb.location_id=$5)
+	  AND ($10::uuid IS NULL OR sb.location_id=$10)
 	  AND ($8::uuid[] IS NULL OR sb.location_id = ANY($8::uuid[]))
 ) st ON TRUE
-LEFT JOIN inventory.item_location_settings ils ON ils.org_id=$1 AND ils.item_id=i.id AND ils.location_id=$5`
+LEFT JOIN inventory.item_location_settings ils ON ils.org_id=$1 AND ils.item_id=i.id AND ils.location_id=$10`
 
 // itemScopedStockSelection adds current_stock and stock_status. The status uses
 // the same rule as the balances endpoint: NEGATIVE_STOCK below zero, OUT_OF_STOCK
@@ -360,7 +373,7 @@ func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, fi
 	source := itemListFrom + itemScopedStockJoin + itemListWhere + itemStatusPredicate + itemInStockPredicate
 	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection+itemScopedStockSelection, source, itemOrder(filter),
 		escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, idListArg(filter.IDs), filter.Status,
-		locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations), filter.InStock)
+		locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations), filter.InStock, stockLocationArg(filter))
 	if err != nil {
 		return ItemPage{}, err
 	}

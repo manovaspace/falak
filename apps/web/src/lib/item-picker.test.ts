@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addAllMatching,
-  applyItemPicker,
+  categoryFilterOptions,
   type ItemPickerState,
   initialItemPickerState,
+  itemPickerRequest,
   matchesItemQuery,
-  orderByStock,
-  type PickerRow,
-  pageOf,
   toggleSelection,
 } from "./item-picker";
 
@@ -37,130 +35,128 @@ describe("item picker", () => {
     assert.deepEqual(addAllMatching(["x"], ["a", "b"]), ["x", "a", "b"]);
     assert.deepEqual(addAllMatching(["x", "a"], ["a", "b"]), ["x", "a", "b"]);
   });
-
-  it("orders items with stock first and keeps each group's order", () => {
-    const rows = [
-      { id: "a", balance: 0 },
-      { id: "b", balance: 5 },
-      { id: "c", balance: 0 },
-      { id: "d", balance: -2 },
-    ];
-    const ordered = orderByStock(rows, (row) => row.balance);
-    assert.deepEqual(
-      ordered.map((row) => row.id),
-      ["b", "d", "a", "c"],
-    );
-    assert.deepEqual(
-      rows.map((row) => row.id),
-      ["a", "b", "c", "d"],
-    );
-  });
 });
 
-describe("item picker search, filter and sort", () => {
-  const row = (
-    id: string,
-    en: string,
-    balance: number,
-    categoryId = "dairy",
-    counted = false,
-  ): PickerRow => ({
-    id,
-    name: { en, fa: en },
-    categoryId,
-    balance,
-    counted,
-  });
-  const rows = [
-    row("milk", "Milk", 0, "dairy"),
-    row("apple", "Apple", 4, "fruit", true),
-    row("yogurt", "Yogurt", 2, "dairy"),
-    row("banana", "Banana", 0, "fruit"),
-    row("cheese", "Cheese", 7, "dairy", true),
-  ];
-  const state = (patch: Partial<ItemPickerState>): ItemPickerState => ({
+describe("item picker server request", () => {
+  const picker = (patch: Partial<ItemPickerState>): ItemPickerState => ({
     ...initialItemPickerState,
     ...patch,
   });
-  const ids = (list: PickerRow[]) => list.map((entry) => entry.id);
 
-  it("sorts by name by default", () => {
-    assert.deepEqual(ids(applyItemPicker(rows, state({}), "en")), [
-      "apple",
-      "banana",
-      "cheese",
-      "milk",
-      "yogurt",
-    ]);
-  });
-
-  it("puts stock first and keeps name order inside each group", () => {
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ sort: "stockFirst" }), "en")),
-      ["apple", "cheese", "yogurt", "banana", "milk"],
-    );
-  });
-
-  it("sorts by highest stock with name order on ties", () => {
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ sort: "stockHigh" }), "en")),
-      ["cheese", "apple", "yogurt", "banana", "milk"],
-    );
-  });
-
-  it("filters by several categories at once", () => {
-    const result = applyItemPicker(
-      rows,
-      state({ categoryIds: ["dairy", "fruit"], query: "" }),
-      "en",
-    );
-    assert.equal(result.length, 5);
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ categoryIds: ["fruit"] }), "en")),
-      ["apple", "banana"],
-    );
-  });
-
-  it("filters by stock presence and by count status", () => {
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ stock: "inStock" }), "en")),
-      ["apple", "cheese", "yogurt"],
-    );
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ stock: "outOfStock" }), "en")),
-      ["banana", "milk"],
-    );
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ count: "uncounted" }), "en")),
-      ["banana", "milk", "yogurt"],
-    );
-    assert.deepEqual(
-      ids(applyItemPicker(rows, state({ count: "counted" }), "en")),
-      ["apple", "cheese"],
-    );
-  });
-
-  it("combines search with filters", () => {
-    assert.deepEqual(
-      ids(
-        applyItemPicker(
-          rows,
-          state({ query: "e", categoryIds: ["dairy"], stock: "inStock" }),
-          "en",
-        ),
-      ),
-      ["cheese"],
-    );
-  });
-
-  it("clamps the page to the available range", () => {
-    const list = Array.from({ length: 23 }, (_, index) => index);
-    assert.deepEqual(pageOf(list, 3, 10), {
-      page: 3,
-      totalPages: 3,
-      rows: [20, 21, 22],
+  it("sends the trimmed search, the page and the picker page size", () => {
+    const request = itemPickerRequest(picker({ query: "  milk ", page: 3 }), {
+      canReadStock: true,
     });
-    assert.equal(pageOf(list, 9, 10).page, 3);
-    assert.equal(pageOf([], 1, 10).totalPages, 1);
+    assert.equal(request.state.q, "milk");
+    assert.equal(request.state.page, 3);
+    assert.equal(request.state.size, 10);
+  });
+
+  it("sends the source location so each row carries its stock there", () => {
+    const request = itemPickerRequest(initialItemPickerState, {
+      locationId: "loc-1",
+      canReadStock: true,
+    });
+    assert.equal(request.state.location, "loc-1");
+    const receive = itemPickerRequest(initialItemPickerState, {
+      canReadStock: true,
+    });
+    assert.equal(receive.state.location, undefined);
+  });
+
+  it("maps name sort to name_asc and both stock sorts to stock_desc", () => {
+    const byName = itemPickerRequest(picker({ sort: "nameAsc" }), {
+      canReadStock: true,
+    });
+    assert.equal(byName.state.itemSort, "name_asc");
+    for (const sort of ["stockFirst", "stockHigh"] as const) {
+      const request = itemPickerRequest(picker({ sort }), {
+        canReadStock: true,
+      });
+      assert.equal(request.state.itemSort, "stock_desc");
+    }
+  });
+
+  it("maps the stock filter to in_stock and out-of-stock status", () => {
+    const inStock = itemPickerRequest(picker({ stock: "inStock" }), {
+      canReadStock: true,
+    });
+    assert.equal(inStock.inStock, true);
+    assert.equal(inStock.state.status, "all");
+    const outOfStock = itemPickerRequest(picker({ stock: "outOfStock" }), {
+      canReadStock: true,
+    });
+    assert.equal(outOfStock.inStock, false);
+    assert.equal(outOfStock.state.status, "out");
+  });
+
+  it("sends the category as one UUID or none", () => {
+    assert.equal(
+      itemPickerRequest(picker({ categoryId: "dairy" }), { canReadStock: true })
+        .category,
+      "dairy",
+    );
+    assert.equal(
+      itemPickerRequest(initialItemPickerState, { canReadStock: true })
+        .category,
+      "",
+    );
+  });
+
+  it("forces in-stock only for movement sources that can read stock", () => {
+    const forced = itemPickerRequest(initialItemPickerState, {
+      locationId: "loc-1",
+      canReadStock: true,
+      inStockOnly: true,
+      activeOnly: true,
+    });
+    assert.equal(forced.inStock, true);
+    assert.equal(forced.activeOnly, true);
+  });
+
+  it("drops every stock parameter when the role cannot read stock", () => {
+    const request = itemPickerRequest(
+      picker({ sort: "stockHigh", stock: "outOfStock" }),
+      { locationId: "loc-1", canReadStock: false, inStockOnly: true },
+    );
+    assert.equal(request.state.itemSort, "name_asc");
+    assert.equal(request.state.status, "all");
+    assert.equal(request.inStock, false);
+    assert.equal(request.state.location, "loc-1");
+  });
+
+  it("carries the stock-only location without setting the row filter", () => {
+    const request = itemPickerRequest(initialItemPickerState, {
+      stockLocationId: "loc-2",
+      canReadStock: true,
+    });
+    assert.equal(request.stockLocationId, "loc-2");
+    assert.equal(request.state.location, undefined);
+  });
+
+  it("drops the stock-only location when the role cannot read stock", () => {
+    const request = itemPickerRequest(initialItemPickerState, {
+      stockLocationId: "loc-2",
+      canReadStock: false,
+    });
+    assert.equal(request.stockLocationId, undefined);
+  });
+});
+
+describe("categoryFilterOptions", () => {
+  it("lists the all option first, then categories in the localized name", () => {
+    const categories = [
+      { id: "dairy", name: { fa: "لبنیات", en: "Dairy" } },
+      { id: "fruit", name: { fa: "میوه", en: "Fruit" } },
+    ];
+    assert.deepEqual(categoryFilterOptions(categories, "en", "All"), [
+      { value: "", label: "All" },
+      { value: "dairy", label: "Dairy" },
+      { value: "fruit", label: "Fruit" },
+    ]);
+    assert.deepEqual(categoryFilterOptions([], "fa", "همه")[0], {
+      value: "",
+      label: "همه",
+    });
   });
 });

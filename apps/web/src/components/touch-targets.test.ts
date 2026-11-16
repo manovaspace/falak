@@ -188,7 +188,16 @@ describe("touch targets below the lg breakpoint", () => {
       details.includes("unitLabel={t(item.unit)}"),
       "The quantity field stays a compound DecimalInput with its unit badge",
     );
-    assert.ok(details.includes("<SelectTrigger"));
+    assert.ok(
+      details.includes("<LocationSearchSelect"),
+      "The destination is a server-searched combobox",
+    );
+    assert.ok(
+      read("components/wizards/WizardComponents.tsx").includes(
+        'role="combobox"',
+      ),
+      "LocationSearchSelect's trigger is a combobox, so the 44px field rule covers it",
+    );
     assert.ok(details.includes("<SearchableSelect"));
 
     const adjust = read("components/wizards/AdjustWizard.tsx");
