@@ -184,15 +184,15 @@ func TestItemStockFieldsTotalsLocationsAndFilters(t *testing.T) {
 		}
 	})
 
-	t.Run("in_stock keeps positive totals only", func(t *testing.T) {
+	t.Run("in_stock keeps non-zero totals, negative included", func(t *testing.T) {
 		filter := base
 		filter.InStock = true
 		result, err := store.GetItems(ctx, page, filter)
 		if err != nil {
 			t.Fatalf("in_stock: %v", err)
 		}
-		if !equalIDs(idsOf(result), fx.itemX, fx.itemY) {
-			t.Fatalf("in_stock = %v, want X and Y", idsOf(result))
+		if !equalIDs(idsOf(result), fx.itemN, fx.itemX, fx.itemY) {
+			t.Fatalf("in_stock = %v, want N, X and Y", idsOf(result))
 		}
 
 		filter.LocationID = &fx.locB
@@ -200,8 +200,8 @@ func TestItemStockFieldsTotalsLocationsAndFilters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("in_stock at B: %v", err)
 		}
-		if !equalIDs(idsOf(atB), fx.itemX) {
-			t.Fatalf("in_stock at B = %v, want X only", idsOf(atB))
+		if !equalIDs(idsOf(atB), fx.itemN, fx.itemX) {
+			t.Fatalf("in_stock at B = %v, want N and X", idsOf(atB))
 		}
 	})
 
@@ -260,8 +260,8 @@ func TestItemStockFieldsTotalsLocationsAndFilters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("scoped in_stock: %v", err)
 		}
-		if !equalIDs(idsOf(inStock), fx.itemX) {
-			t.Fatalf("scoped in_stock = %v, want X only", idsOf(inStock))
+		if !equalIDs(idsOf(inStock), fx.itemN, fx.itemX) {
+			t.Fatalf("scoped in_stock = %v, want N and X", idsOf(inStock))
 		}
 	})
 
