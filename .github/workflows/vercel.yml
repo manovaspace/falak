@@ -1,5 +1,7 @@
 name: Vercel
 
+run-name: Vercel ${{ github.event.pull_request.head.sha || github.sha }}
+
 on:
   pull_request:
     branches: [main, staging]
@@ -10,8 +12,48 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  actions: read
 
 jobs:
+  # Deploys the web app only when its inputs changed: on a pull request since
+  # the merge base, on a push since the last commit this workflow deployed on
+  # that branch (scripts/ci/changes.sh).
+  changes:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.detect.outputs.web }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect web changes
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            pull_request)
+              bash scripts/ci/changes.sh pr "$BASE" "$HEAD"
+              ;;
+            push)
+              bash scripts/ci/changes.sh since-deploy vercel.yml "deploy / deploy" "$BRANCH" "$HEAD"
+              ;;
+            *)
+              bash scripts/ci/changes.sh all
+              ;;
+          esac
+
   deploy:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     uses: manovaspace/ci/.github/workflows/vercel-deploy.yml@759971a73e0573fb9ddc679e49046ea1bbe9e8c8 # main, adds --archive=tgz (manovaspace/ci #21)
     secrets: inherit

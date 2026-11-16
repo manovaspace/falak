@@ -215,6 +215,21 @@ re-enable them.
 - The API image builds from `apps/api` and uses released Go modules, including
   the Orbit Auth version in `apps/api/go.mod`; it does not require a sibling Orbit checkout.
 
+### What runs for a change
+
+CI and the deploys skip the parts a change does not touch
+([`scripts/ci/changes.sh`](scripts/ci/changes.sh) sets the flags).
+
+| Workflow | Runs when |
+| --- | --- |
+| CI `check` (TypeScript gate) | A pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `.env.schema.yaml`). |
+| CI `go` and `go-integration` | A pull request changes `apps/api/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path. |
+| `demo` (API deploy) | A run changes one of the API inputs above since the last commit the demo deployed. |
+| `Vercel` (web deploy) | A run changes `apps/web/`, `packages/`, `apps/api/openapi/`, `openapi-ts.config.ts` or a shared path since the last commit deployed on that branch. |
+
+Pushes to `main` run every CI gate, the release PR (it changes `package.json`) runs them all, and manual runs always run everything, deploys included.
+The deploys compare against the last commit actually deployed, so a skipped or failed deploy is caught up by the next one.
+
 ## Adding staging or production later
 
 For each new environment:
