@@ -466,6 +466,8 @@ export const messages = {
       "با ثبت یک ورود یا انتقال، کالاها اینجا نشان داده می‌شوند.",
     itemNotFound: "این کالا پیدا ونشد؛ شاید پاک شده.",
     locationNotFound: "این مکان پیدا ونشد؛ شاید پاک شده.",
+    // WEB-1 C1
+    catalogEntryNotFound: "این مورد پیدا ونشد؛ شاید پاک شده.",
     noItemsYet: "هنوز کالایی تعریف نشده",
     noItemsYetHint: "از بخش کاتالوگ، اولین کالا را اضافه کنید.",
     noLocationsYet: "هنوز مکانی تعریف نشده",
@@ -1504,6 +1506,9 @@ export const messages = {
       "Receive or transfer stock here and it will show up.",
     itemNotFound: "This item can't be found. It may have been removed.",
     locationNotFound: "This location can't be found. It may have been removed.",
+    // WEB-1 C1
+    catalogEntryNotFound:
+      "This entry can't be found. It may have been removed.",
     noItemsYet: "No items have been set up yet.",
     noItemsYetHint: "Add your first item from the catalog.",
     noLocationsYet: "No locations have been set up yet.",

@@ -48,3 +48,23 @@ describe("CatalogEntryDialog accessibility and modal wrapping", () => {
     );
   });
 });
+
+describe("CatalogEntryDialog category options", () => {
+  const content = fs.readFileSync(
+    path.resolve(__dirname, "CatalogEntryDialog.tsx"),
+    "utf-8",
+  );
+
+  it("loads categories through useCategories and not the preloaded store", () => {
+    assert.ok(content.includes('useCategories(kind === "items")'));
+    assert.doesNotMatch(
+      content,
+      /store\.(items|locations|categories|balances)\b/,
+    );
+    assert.equal(content.includes("store: Store"), false);
+  });
+
+  it("defaults to the first loaded category until the user picks one", () => {
+    assert.ok(content.includes("categories.data?.[0]?.id"));
+  });
+});

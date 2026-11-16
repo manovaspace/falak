@@ -12,12 +12,17 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { opsApi } from "../lib/api";
 import { countLabel } from "../lib/count-label";
+import { inventoryKeys } from "../lib/data/inventory";
+import { useCategories } from "../lib/data/inventory-lookups";
+import { itemToUi, locationToUi } from "../lib/data/mappers";
 import { apiErrorMessageKey } from "../lib/errors";
-import { useI18n } from "../lib/i18n";
+import { type Locale, useI18n } from "../lib/i18n";
 import { localizedName } from "../lib/localized-name";
 import { normalizeSearchText } from "../lib/search-text";
 import { useShellTitle } from "../lib/shell-title";
@@ -29,12 +34,13 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
-import { useAdaptiveList } from "../lib/useAdaptiveList";
+import { useDebouncedValue } from "../lib/use-debounced-value";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 import { useDialog } from "./Dialog";
 import Icon from "./Icon";
+import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar from "./ListToolbar";
 
@@ -48,11 +54,18 @@ const COUNT_KINDS = {
 type StatusFilter = "all" | "active" | "inactive";
 const STATUSES: StatusFilter[] = ["active", "inactive", "all"];
 type NameSort = "nameAsc" | "nameDesc";
+type LoadStatus = "loading" | "ready" | "error";
+type CatalogRow = Item | NamedEntity;
 const STATUS_LABEL_KEY = {
   all: "allStatuses",
   active: "activeOnly",
   inactive: "inactiveOnly",
 } as const;
+
+/** Rows per page. Items and locations use the same size as the server page. */
+const PAGE_SIZE = 15;
+/** Debounce for typing in the search box before the server query runs. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 function StatusBadge({ active }: { active: boolean }) {
   const { t } = useI18n();
@@ -71,6 +84,119 @@ function StatusBadge({ active }: { active: boolean }) {
 }
 
 export const CATALOG_KINDS: readonly CatalogKind[] = KINDS;
+
+export interface CatalogPageParams {
+  q: string;
+  page: number;
+  status: StatusFilter;
+  sort: NameSort;
+}
+
+/**
+ * The query both `/items` and `/locations` accept for a catalog page: the
+ * sort values they share, and `is_active` for the status pill.
+ */
+export interface CatalogQuery {
+  page: number;
+  page_size: number;
+  sort: "name_asc" | "name_desc";
+  q?: string;
+  is_active?: boolean;
+}
+
+/**
+ * Wire query for one page of `/items` or `/locations`. Search, status and name
+ * order are sent to the server; a blank search and the "all" status are omitted.
+ */
+export function catalogPageQuery(params: CatalogPageParams): CatalogQuery {
+  const q = params.q.trim();
+  return {
+    page: params.page,
+    page_size: PAGE_SIZE,
+    sort: params.sort === "nameAsc" ? "name_asc" : "name_desc",
+    ...(q ? { q } : {}),
+    ...(params.status === "all"
+      ? {}
+      : { is_active: params.status === "active" }),
+  };
+}
+
+/**
+ * Search, status and name order for the small in-memory lists (categories and
+ * waste reasons). Never used for items or locations, which page on the server.
+ */
+export function smallCatalogRows<
+  T extends { name: Record<Locale, string>; active?: boolean },
+>(
+  entries: readonly T[],
+  params: { q: string; status: StatusFilter; sort: NameSort; locale: Locale },
+): T[] {
+  const needle = normalizeSearchText(params.q);
+  return entries
+    .filter((entry) => {
+      if (
+        needle &&
+        !normalizeSearchText(localizedName(entry, params.locale)).includes(
+          needle,
+        )
+      ) {
+        return false;
+      }
+      if (params.status === "all") return true;
+      const isActive = entry.active !== false;
+      return params.status === "active" ? isActive : !isActive;
+    })
+    .sort(
+      (a, b) =>
+        localizedName(a, params.locale).localeCompare(
+          localizedName(b, params.locale),
+          params.locale,
+        ) * (params.sort === "nameAsc" ? 1 : -1),
+    );
+}
+
+/**
+ * One server page of items or locations. Only the requested kind is enabled,
+ * so the other query never reaches the network.
+ */
+function useServerCatalogPage(
+  kind: "items" | "locations",
+  params: CatalogPageParams,
+  enabled: boolean,
+): { rows: CatalogRow[]; total: number; status: LoadStatus; retry(): void } {
+  const query = catalogPageQuery(params);
+  const items = useQuery({
+    queryKey: [...inventoryKeys.items, "catalog", query],
+    queryFn: () => opsApi.listItems(query),
+    enabled: enabled && kind === "items",
+    placeholderData: (previous) => previous,
+  });
+  const locations = useQuery({
+    queryKey: [...inventoryKeys.locations, "catalog", query],
+    queryFn: () => opsApi.listLocations(query),
+    enabled: enabled && kind === "locations",
+    placeholderData: (previous) => previous,
+  });
+  const active = kind === "items" ? items : locations;
+  const rows = useMemo<CatalogRow[]>(
+    () =>
+      kind === "items"
+        ? (items.data?.items ?? []).map(itemToUi)
+        : (locations.data?.items ?? []).map(locationToUi),
+    [kind, items.data, locations.data],
+  );
+  const status: LoadStatus = active.isError
+    ? "error"
+    : active.data === undefined
+      ? "loading"
+      : "ready";
+  return {
+    rows,
+    total: active.data?.total ?? 0,
+    status,
+    retry: () => void active.refetch(),
+  };
+}
 
 export default function CatalogPage({
   kind: catalog,
@@ -100,6 +226,15 @@ export default function CatalogPage({
   const selectedEntityId = params.get("id");
 
   const [sort, setSort] = useState<NameSort>("nameAsc");
+  const [searchInput, setSearchInput] = useState("");
+  const q = useDebouncedValue(searchInput.trim(), SEARCH_DEBOUNCE_MS);
+  // The page is stored with the query it belongs to, so any change to the
+  // query starts again at page 1 without an effect.
+  const queryKey = `${catalog}|${q}|${statusFilter}|${sort}`;
+  const [pageState, setPageState] = useState({ key: queryKey, page: 1 });
+  const page = pageState.key === queryKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ key: queryKey, page: next });
+
   const [addingEntry, setAddingEntry] = useState(false);
   const [editingEntry, setEditingEntry] = useState<{
     kind: CatalogKind;
@@ -142,63 +277,74 @@ export default function CatalogPage({
     }
   };
 
-  const activeEntities = store[catalog];
+  // The detail view reads its own entry; the list queries wait until it closes.
+  const listActive = !selectedEntityId;
+  const serverBacked = catalog === "items" || catalog === "locations";
+  const categories = useCategories(
+    listActive && (catalog === "items" || catalog === "categories"),
+  );
+  const server = useServerCatalogPage(
+    catalog === "items" ? "items" : "locations",
+    { q, page, status: statusFilter, sort },
+    listActive && serverBacked,
+  );
 
-  const statusFilteredEntities = useMemo(
+  const staticRows = useMemo(
     () =>
-      (activeEntities as (Item | NamedEntity)[])
-        .filter((entity) => {
-          if (statusFilter === "all") return true;
-          const isActive = entity.active !== false;
-          return statusFilter === "active" ? isActive : !isActive;
-        })
-        .sort(
-          (a, b) =>
-            localizedName(a, locale).localeCompare(
-              localizedName(b, locale),
-              locale,
-            ) * (sort === "nameAsc" ? 1 : -1),
-        ),
-    [activeEntities, statusFilter, sort, locale],
+      smallCatalogRows(
+        catalog === "categories"
+          ? (categories.data ?? [])
+          : catalog === "reasons"
+            ? store.reasons
+            : [],
+        { q, status: statusFilter, sort, locale },
+      ),
+    [catalog, categories.data, store.reasons, q, statusFilter, sort, locale],
   );
 
-  const filterCatalogEntity = useCallback(
-    (entity: Item | NamedEntity, q: string) => {
-      const normalizedQuery = normalizeSearchText(q);
-      if (!normalizedQuery) return true;
-      return normalizeSearchText(localizedName(entity, locale)).includes(
-        normalizedQuery,
-      );
-    },
-    [locale],
+  const rows: CatalogRow[] = serverBacked
+    ? server.rows
+    : staticRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const total = serverBacked ? server.total : staticRows.length;
+  const rowsStatus: LoadStatus = serverBacked
+    ? server.status
+    : catalog === "categories"
+      ? categories.status
+      : "ready";
+  const retry = serverBacked
+    ? server.retry
+    : catalog === "categories"
+      ? categories.retry
+      : () => undefined;
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // Rows removed on the last page move the view back inside the new total.
+  useEffect(() => {
+    if (rowsStatus === "ready" && page > totalPages) {
+      setPageState({ key: queryKey, page: totalPages });
+    }
+  }, [rowsStatus, page, totalPages, queryKey]);
+
+  const categoryById = useMemo(
+    () =>
+      new Map<string, NamedEntity>(
+        (categories.data ?? []).map((category) => [category.id, category]),
+      ),
+    [categories.data],
   );
 
-  const {
-    query: catalogQuery,
-    setQuery: setCatalogQuery,
-    clearQuery,
-    paginatedItems,
-    totalPages,
-    page,
-    setPage,
-    totalMatching,
-  } = useAdaptiveList(statusFilteredEntities, {
-    pageSize: 15,
-    filter: filterCatalogEntity,
-  });
-
-  const hasCatalogResults = totalMatching > 0;
-  const hasActiveFilters = statusFilter !== "active" || catalogQuery !== "";
+  const hasActiveFilters =
+    statusFilter !== "active" || searchInput.trim() !== "";
 
   const handleClearAll = () => {
-    clearQuery();
+    setSearchInput("");
     navigate({ status: "active" }, "replace");
   };
 
   const queryState: EntityListQueryState = {
-    isLoading: false,
+    isLoading: rowsStatus === "loading",
     isError: false,
-    isEmpty: !hasCatalogResults,
+    isEmpty: rowsStatus === "ready" && total === 0,
     hasActiveFilters,
     loadErrorMessage: t("catalogLoadFailed"),
     emptyMessage: t("noEntriesYet"),
@@ -278,7 +424,7 @@ export default function CatalogPage({
   const mobileList = (
     <RowList variant="flush" className="[--page-gutter:0px]">
       {catalog === "items"
-        ? (paginatedItems as Item[]).map((item) =>
+        ? (rows as Item[]).map((item) =>
             mobileRow(
               item.id,
               <ItemAvatar item={item} />,
@@ -287,7 +433,7 @@ export default function CatalogPage({
               item.active !== false,
             ),
           )
-        : (paginatedItems as NamedEntity[]).map((entry) =>
+        : (rows as NamedEntity[]).map((entry) =>
             mobileRow(
               entry.id,
               <span className="list-dot" />,
@@ -318,7 +464,6 @@ export default function CatalogPage({
   const editDialog = editingEntry && (
     <CatalogEntryDialog
       kind={editingEntry.kind}
-      store={store}
       initialValue={editingEntry.value}
       onClose={() => setEditingEntry(null)}
       onSave={async (entry) => {
@@ -327,13 +472,7 @@ export default function CatalogPage({
     />
   );
 
-  const selectedEntity = selectedEntityId
-    ? catalog === "items"
-      ? store.items.find((i) => i.id === selectedEntityId)
-      : (store[catalog] as NamedEntity[]).find((e) => e.id === selectedEntityId)
-    : null;
-
-  if (selectedEntityId && selectedEntity) {
+  if (selectedEntityId) {
     return (
       <>
         <CatalogDetailPanel
@@ -342,8 +481,8 @@ export default function CatalogPage({
           store={store}
           catalog={actions}
           onBack={closeEntity}
-          onEdit={() => {
-            setEditingEntry({ kind: catalog, value: selectedEntity });
+          onEdit={(value) => {
+            setEditingEntry({ kind: catalog, value });
           }}
         />
         {editDialog}
@@ -356,8 +495,8 @@ export default function CatalogPage({
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <p className="text-xs sm:text-sm font-medium tabular-nums text-muted-foreground">
-            {localizeDigits(String(totalMatching))}{" "}
-            {countLabel(COUNT_KINDS[catalog], totalMatching, t)}
+            {rowsStatus === "error" ? "—" : localizeDigits(String(total))}{" "}
+            {countLabel(COUNT_KINDS[catalog], total, t)}
           </p>
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
@@ -377,8 +516,8 @@ export default function CatalogPage({
         <ListToolbar
           id="catalog"
           search={{
-            value: catalogQuery,
-            onChange: setCatalogQuery,
+            value: searchInput,
+            onChange: setSearchInput,
             placeholder: t("search"),
           }}
           sort={{
@@ -405,7 +544,6 @@ export default function CatalogPage({
                 value: statusFilter,
                 onChange: (value) => {
                   const status = STATUSES.find((s) => s === value) ?? "active";
-                  setPage(1);
                   navigate({ status }, "replace");
                 },
               },
@@ -415,23 +553,66 @@ export default function CatalogPage({
           }}
         />
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">
-          <AdaptiveEntityTable
-            colSpan={catalog === "items" ? 5 : 4}
-            state={queryState}
-            header={tableHeader}
-            mobile={mobileList}
-          >
-            {catalog === "items"
-              ? (paginatedItems as Item[]).map((item) => {
-                  const category = store.categories.find(
-                    (c) => c.id === item.categoryId,
-                  );
-                  return (
+        {rowsStatus === "error" ? (
+          <InlineLoadError message={t("catalogLoadFailed")} onRetry={retry} />
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">
+            <AdaptiveEntityTable
+              colSpan={catalog === "items" ? 5 : 4}
+              state={queryState}
+              header={tableHeader}
+              mobile={mobileList}
+            >
+              {catalog === "items"
+                ? (rows as Item[]).map((item) => {
+                    const category = categoryById.get(item.categoryId);
+                    return (
+                      <TableRow
+                        key={item.id}
+                        className={rowClass}
+                        onClick={() => openEntity(item.id)}
+                      >
+                        <TableCell className={cellClass}>
+                          {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                          <button
+                            type="button"
+                            className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                          >
+                            <div className="flex items-center gap-3">
+                              <ItemAvatar item={item} />
+                              <span className="font-semibold text-foreground">
+                                {localizedName(item, locale)}
+                              </span>
+                            </div>
+                          </button>
+                        </TableCell>
+                        <TableCell
+                          className={`${cellClass} text-muted-foreground`}
+                        >
+                          {category ? localizedName(category, locale) : "—"}
+                        </TableCell>
+                        <TableCell
+                          className={`${cellClass} text-muted-foreground`}
+                        >
+                          {t(item.unit)} · {t(item.condition)}
+                        </TableCell>
+                        <TableCell className={`${cellClass} text-center`}>
+                          <StatusBadge active={item.active !== false} />
+                        </TableCell>
+                        <TableCell className={cellClass}>
+                          <Icon
+                            name="chevron"
+                            className="size-4 text-muted-foreground rtl:-scale-x-100"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                : (rows as NamedEntity[]).map((entry) => (
                     <TableRow
-                      key={item.id}
+                      key={entry.id}
                       className={rowClass}
-                      onClick={() => openEntity(item.id)}
+                      onClick={() => openEntity(entry.id)}
                     >
                       <TableCell className={cellClass}>
                         {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
@@ -440,9 +621,9 @@ export default function CatalogPage({
                           className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                         >
                           <div className="flex items-center gap-3">
-                            <ItemAvatar item={item} />
+                            <span className="list-dot" />
                             <span className="font-semibold text-foreground">
-                              {localizedName(item, locale)}
+                              {localizedName(entry, locale)}
                             </span>
                           </div>
                         </button>
@@ -450,15 +631,10 @@ export default function CatalogPage({
                       <TableCell
                         className={`${cellClass} text-muted-foreground`}
                       >
-                        {category ? localizedName(category, locale) : "—"}
-                      </TableCell>
-                      <TableCell
-                        className={`${cellClass} text-muted-foreground`}
-                      >
-                        {t(item.unit)} · {t(item.condition)}
+                        {entry.type ? t(entry.type) : "—"}
                       </TableCell>
                       <TableCell className={`${cellClass} text-center`}>
-                        <StatusBadge active={item.active !== false} />
+                        <StatusBadge active={entry.active !== false} />
                       </TableCell>
                       <TableCell className={cellClass}>
                         <Icon
@@ -467,44 +643,10 @@ export default function CatalogPage({
                         />
                       </TableCell>
                     </TableRow>
-                  );
-                })
-              : (paginatedItems as NamedEntity[]).map((entry) => (
-                  <TableRow
-                    key={entry.id}
-                    className={rowClass}
-                    onClick={() => openEntity(entry.id)}
-                  >
-                    <TableCell className={cellClass}>
-                      {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                      <button
-                        type="button"
-                        className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="list-dot" />
-                          <span className="font-semibold text-foreground">
-                            {localizedName(entry, locale)}
-                          </span>
-                        </div>
-                      </button>
-                    </TableCell>
-                    <TableCell className={`${cellClass} text-muted-foreground`}>
-                      {entry.type ? t(entry.type) : "—"}
-                    </TableCell>
-                    <TableCell className={`${cellClass} text-center`}>
-                      <StatusBadge active={entry.active !== false} />
-                    </TableCell>
-                    <TableCell className={cellClass}>
-                      <Icon
-                        name="chevron"
-                        className="size-4 text-muted-foreground rtl:-scale-x-100"
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-          </AdaptiveEntityTable>
-        </div>
+                  ))}
+            </AdaptiveEntityTable>
+          </div>
+        )}
 
         {totalPages > 1 ? (
           <div className="touch-target-group">
@@ -528,7 +670,6 @@ export default function CatalogPage({
       {addingEntry && (
         <CatalogEntryDialog
           kind={catalog}
-          store={store}
           onClose={() => setAddingEntry(false)}
           onSave={async (entry) => {
             if (await saveEntry(entry, true)) setAddingEntry(false);

@@ -329,8 +329,13 @@ export function useInventoryLocationsPage(
   };
 }
 
-/** Writes that change inventory; each refreshes the read model on success. */
-export function useInventoryActions(apiItems: ApiItem[] | undefined) {
+/**
+ * Writes that change inventory; each refreshes the read model on success.
+ * `_apiItems` is accepted for the store's existing call and is not read: an
+ * item update fetches the stored item by id first, so fields the form does not
+ * edit (sku, warn_threshold) never come from a truncated or stale preload.
+ */
+export function useInventoryActions(_apiItems?: ApiItem[] | undefined) {
   const client = useQueryClient();
   const refresh = () =>
     client.invalidateQueries({ queryKey: inventoryKeys.all });
@@ -351,11 +356,14 @@ export function useInventoryActions(apiItems: ApiItem[] | undefined) {
     }) => {
       switch (entry.kind) {
         case "items": {
-          const existing = apiItems?.find((item) => item.id === entry.value.id);
-          const input = itemInputFromUi(entry.value, existing);
-          return creating
-            ? opsApi.createItem(input)
-            : opsApi.updateItem(entry.value.id, input);
+          if (creating) {
+            return opsApi.createItem(itemInputFromUi(entry.value));
+          }
+          const stored = await opsApi.getItem(entry.value.id);
+          return opsApi.updateItem(
+            entry.value.id,
+            itemInputFromUi(entry.value, stored),
+          );
         }
         case "categories": {
           const input = categoryInputFromUi(entry.value);
