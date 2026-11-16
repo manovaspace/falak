@@ -177,7 +177,7 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			t.Fatalf("out-of-scope transaction rows = %+v, err %v", scopedOut, err)
 		}
 
-		operators, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, "")
+		operators, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, "", "")
 		if err != nil || operators.Total == 0 || operators.Total != len(operators.Items) {
 			t.Fatalf("operators = %+v, err %v", operators, err)
 		}
@@ -188,7 +188,7 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 			}
 			seen[op.OperatorID] = true
 		}
-		scoped, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, first.OperatorID)
+		scoped, err := store.GetMovementOperators(ctx, pagination.Params{Page: 1, PageSize: 100}, first.OperatorID, "")
 		if err != nil || scoped.Total != 1 || scoped.Items[0].OperatorID != first.OperatorID {
 			t.Fatalf("scoped operators = %+v, err %v", scoped, err)
 		}

@@ -244,6 +244,8 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Ids"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -268,6 +270,14 @@ paths:
   /api/v1/categories/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getCategory
+      summary: Read one inventory category
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Category row, content: { application/json: { schema: { $ref: "#/components/schemas/Category" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid category id (invalid_id) }
+        "404": { $ref: "#/components/responses/ApiError", description: Category not found in this organization (category_not_found) }
     put:
       operationId: updateCategory
       summary: Update a category (requires inventory.catalog.manage)
@@ -307,6 +317,7 @@ paths:
         - $ref: "#/components/parameters/IsActive"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/LocationSort"
+        - $ref: "#/components/parameters/Ids"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -331,6 +342,14 @@ paths:
   /api/v1/locations/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getLocation
+      summary: Read one inventory location
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Location row, content: { application/json: { schema: { $ref: "#/components/schemas/Location" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid location id (invalid_id) }
+        "404": { $ref: "#/components/responses/ApiError", description: Location not found in this organization (location_not_found) }
     put:
       operationId: updateLocation
       summary: Update a location (requires inventory.catalog.manage)
@@ -400,6 +419,7 @@ paths:
         - $ref: "#/components/parameters/ItemSort"
         - $ref: "#/components/parameters/ItemStatus"
         - $ref: "#/components/parameters/LocationId"
+        - $ref: "#/components/parameters/Ids"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -424,6 +444,14 @@ paths:
   /api/v1/items/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getItem
+      summary: Read one inventory item
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Item row, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid item id (invalid_id) }
+        "404": { $ref: "#/components/responses/ApiError", description: Item not found in this organization (item_not_found) }
     put:
       operationId: updateItem
       summary: Update an item (requires inventory.catalog.manage)
@@ -561,6 +589,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Search"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -2263,6 +2292,14 @@ components:
       in: query
       description: Filter by item UUID.
       schema: { type: string, format: uuid }
+    Ids:
+      name: ids
+      in: query
+      description: >-
+        Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids
+        and combines with the other filters. An absent or blank value is ignored; a
+        malformed id or more than 100 ids is invalid_filter.
+      schema: { type: string }
     ItemIds:
       name: item_ids
       in: query
@@ -2486,7 +2523,7 @@ components:
             admin_role_forbidden, asset_required, asset_too_large, assignment_not_found,
             authentication_required, bank_account_fields_required, bank_account_invalid_account_ref,
             bank_account_invalid_holder_subject, bank_account_not_found, bank_account_unavailable,
-            branding_asset_not_found, category_inactive, color_low_contrast, conflict, date_range_required,
+            branding_asset_not_found, category_inactive, category_not_found, color_low_contrast, conflict, date_range_required,
             display_name_required, duplicate_code, file_required, file_too_large, forbidden, gone,
             icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
             invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
@@ -2497,7 +2534,7 @@ components:
             invalid_pagination, invalid_people_record, invalid_quantity, invalid_query, invalid_reason,
             invalid_reason_type, invalid_recent_limit, invalid_request, invalid_role, invalid_scope,
             invalid_sort, invalid_status, invalid_subject, invalid_summary_interval, invalid_svg,
-            invalid_tier, invalid_timezone, invalid_token, invite_expired, item_logo_not_found, last_admin,
+            invalid_tier, invalid_timezone, invalid_token, invite_expired, item_logo_not_found, item_not_found, last_admin,
             last_owner, location_not_found, method_not_allowed, module_in_plan, module_not_enabled,
             module_not_found, module_not_in_plan, name_required, no_subscription, not_found, not_owner,
             note_too_long, optional_field_required, org_id_required, org_not_provisioned, org_required,

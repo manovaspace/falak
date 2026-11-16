@@ -108,7 +108,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_receipt_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receipt_category_exists' | 'receipt_category_id_required' | 'receipt_category_not_found' | 'receipt_category_unavailable' | 'receipt_field_config_invalid' | 'receipt_file_not_found' | 'receipt_invalid_category_id' | 'receipt_invalid_extras' | 'receipt_invalid_lines' | 'receipt_invalid_notes' | 'receipt_invalid_payer_account_id' | 'receipt_invalid_receiver_id' | 'receipt_invalid_title' | 'receipt_line_invalid' | 'receipt_line_item_unavailable' | 'receipt_lines_disabled' | 'receipt_not_found' | 'receipt_revision_not_found' | 'receipt_total_below_paid' | 'receipt_version_conflict' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
+    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_receipt_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receipt_category_exists' | 'receipt_category_id_required' | 'receipt_category_not_found' | 'receipt_category_unavailable' | 'receipt_field_config_invalid' | 'receipt_file_not_found' | 'receipt_invalid_category_id' | 'receipt_invalid_extras' | 'receipt_invalid_lines' | 'receipt_invalid_notes' | 'receipt_invalid_payer_account_id' | 'receipt_invalid_receiver_id' | 'receipt_invalid_title' | 'receipt_line_invalid' | 'receipt_line_item_unavailable' | 'receipt_lines_disabled' | 'receipt_not_found' | 'receipt_revision_not_found' | 'receipt_total_below_paid' | 'receipt_version_conflict' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
     message: string;
     requestId: string;
     timestamp: string;
@@ -1339,6 +1339,11 @@ export type CategoryId = string;
 export type ItemId = string;
 
 /**
+ * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
+ */
+export type Ids = string;
+
+/**
  * Comma-separated item UUIDs (up to 50); matches any listed item.
  */
 export type ItemIds = string;
@@ -1823,6 +1828,14 @@ export type ListCategoriesData = {
          * Filter by active state.
          */
         is_active?: boolean;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
+         */
+        ids?: string;
     };
     url: '/api/v1/categories';
 };
@@ -1881,6 +1894,41 @@ export type CreateCategoryResponses = {
 };
 
 export type CreateCategoryResponse = CreateCategoryResponses[keyof CreateCategoryResponses];
+
+export type GetCategoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type GetCategoryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetCategoryError = GetCategoryErrors[keyof GetCategoryErrors];
+
+export type GetCategoryResponses = {
+    /**
+     * Category row
+     */
+    200: Category;
+};
+
+export type GetCategoryResponse = GetCategoryResponses[keyof GetCategoryResponses];
 
 export type UpdateCategoryData = {
     body: CategoryInput;
@@ -1976,6 +2024,10 @@ export type ListLocationsData = {
          * Location order: name_asc or name_desc by normalised name, items_desc or items_asc by the number of distinct items with non-zero stock there. Every order falls back to the location id.
          */
         sort?: 'name_asc' | 'name_desc' | 'items_desc' | 'items_asc';
+        /**
+         * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
+         */
+        ids?: string;
     };
     url: '/api/v1/locations';
 };
@@ -2034,6 +2086,41 @@ export type CreateLocationResponses = {
 };
 
 export type CreateLocationResponse = CreateLocationResponses[keyof CreateLocationResponses];
+
+export type GetLocationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/locations/{id}';
+};
+
+export type GetLocationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetLocationError = GetLocationErrors[keyof GetLocationErrors];
+
+export type GetLocationResponses = {
+    /**
+     * Location row
+     */
+    200: Location;
+};
+
+export type GetLocationResponse = GetLocationResponses[keyof GetLocationResponses];
 
 export type UpdateLocationData = {
     body: LocationInput;
@@ -2195,6 +2282,10 @@ export type ListItemsData = {
          * Filter by location UUID.
          */
         location_id?: string;
+        /**
+         * Comma-separated UUIDs, at most 100 distinct. The list keeps only these ids and combines with the other filters. An absent or blank value is ignored; a malformed id or more than 100 ids is invalid_filter.
+         */
+        ids?: string;
     };
     url: '/api/v1/items';
 };
@@ -2253,6 +2344,41 @@ export type CreateItemResponses = {
 };
 
 export type CreateItemResponse = CreateItemResponses[keyof CreateItemResponses];
+
+export type GetItemData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/items/{id}';
+};
+
+export type GetItemErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetItemError = GetItemErrors[keyof GetItemErrors];
+
+export type GetItemResponses = {
+    /**
+     * Item row
+     */
+    200: Item;
+};
+
+export type GetItemResponse = GetItemResponses[keyof GetItemResponses];
 
 export type UpdateItemData = {
     body: ItemInput;
@@ -2554,6 +2680,10 @@ export type ListMovementOperatorsData = {
          * Page size; defaults to 50 and is capped at 100.
          */
         page_size?: number;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
     };
     url: '/api/v1/movements/operators';
 };

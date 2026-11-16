@@ -80,11 +80,11 @@ request per wave.
 | API-2 | Suspended or expired subscription: writes refused with 403 `subscription_suspended` / `subscription_expired`; reads and the plan page stay open; the web shows a read-only notice | DONE (wave 5) |
 | API-3 | Entitlements returns matching organization ids; provisioning pages and counts over an allow-list or exclusion list. No cross-module join | DONE (wave 5) |
 | API-6, API-7 | Receipt idempotency key; stored payment request hash | WAITS for the receipts branches |
-| API-9 | Authenticate once per module request | TODO |
+| API-9 | Authenticate once per module request | DONE (#262) |
 | API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | DONE (ledger branch) |
 | API-11 | Transactional `stock_balances` table kept with each movement, plus a reconcile test against the ledger | DONE (ledger branch) |
 | API-12 | Stable error codes in the envelope and OpenAPI enums for closed sets | DONE: every refusal carries a code from the `apierr` catalog (OpenAPI `ErrorEnvelope.error` enum, guarded by tests); the web picks copy by code |
-| WEB-1 | Page and search everywhere; no preload | TODO |
+| WEB-1 | Page and search everywhere; no preload | IN PROGRESS: [plan 003](003-web-1-page-and-search.md) |
 | WEB-4 | Console sign-in through Keycloak OIDC (code + PKCE) with an httpOnly session cookie | TODO; creating the Keycloak client is shared infrastructure and asks first |
 | WEB-5 | Shared workspace package for i18n and shell parts; digits and icons from the kit | TODO |
 | WEB-7 | Kit `DateTimePicker` and `Combobox` gain Jalali and min date, then the local pickers go | TODO (kit first) |

@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
@@ -53,8 +54,10 @@ type MovementOperator struct {
 // GetMovementOperators lists distinct operators from the ledger. A non-empty
 // operatorID narrows the list to that operator and is how staff see only
 // themselves. Names come from the identity port; ordering and paging happen
-// after the names are resolved because the name is part of the sort key.
-func (s *PostgresStore) GetMovementOperators(ctx context.Context, page pagination.Params, operatorID string) (pagination.Result[MovementOperator], error) {
+// after the names are resolved because the name is part of the sort key. A
+// non-empty q keeps the operators whose resolved name contains it, case
+// insensitively, before paging, so the total counts the matches only.
+func (s *PostgresStore) GetMovementOperators(ctx context.Context, page pagination.Params, operatorID, q string) (pagination.Result[MovementOperator], error) {
 	const source = `SELECT DISTINCT ON (sm.operator_id) sm.operator_id,
 		       COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END, '')
 		FROM inventory.stock_movements sm
@@ -91,6 +94,15 @@ func (s *PostgresStore) GetMovementOperators(ctx context.Context, page paginatio
 				list[i].OperatorName = name
 			}
 		}
+	}
+	if needle := strings.ToLower(strings.TrimSpace(q)); needle != "" {
+		matched := list[:0]
+		for _, item := range list {
+			if strings.Contains(strings.ToLower(item.OperatorName), needle) {
+				matched = append(matched, item)
+			}
+		}
+		list = matched
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		if list[i].OperatorName != list[j].OperatorName {

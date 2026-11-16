@@ -128,11 +128,26 @@ func searchPattern(q string) string {
 	}
 	return "%" + escapeSearch(q) + "%"
 }
+
+// idListArg binds an id filter. NULL means no restriction; a nil list is the
+// absent filter.
+func idListArg(ids []uuid.UUID) any {
+	if ids == nil {
+		return nil
+	}
+	return ids
+}
+
 func (s *PostgresStore) GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error) {
-	const source = ` FROM inventory.categories WHERE org_id=$1 AND ($2::boolean IS NULL OR is_active=$2)`
+	const source = ` FROM inventory.categories WHERE org_id=$1 AND ($2::boolean IS NULL OR is_active=$2)
+	  AND ($3::text = '' OR
+	    search_norm(name_fa) LIKE '%' || search_norm($3) || '%' OR
+	    search_norm(name_en) LIKE '%' || search_norm($3) || '%' OR
+	    search_norm(slug) LIKE '%' || search_norm($3) || '%')
+	  AND ($4::uuid[] IS NULL OR id = ANY($4::uuid[]))`
 	rows, total, err := s.pageRows(ctx, page, orgID(ctx), `
 		SELECT id, parent_id, slug, name_fa, name_en, icon, sort_order,
-		       path::text, depth, is_active, created_at`, source, ` ORDER BY path, sort_order, id`, filter.IsActive)
+		       path::text, depth, is_active, created_at`, source, ` ORDER BY path, sort_order, id`, filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs))
 	if err != nil {
 		return pagination.Result[models.Category]{}, err
 	}
@@ -163,7 +178,8 @@ const locationListSource = ` FROM inventory.locations l` + locationStockedItems 
 	  AND ($3::text = '' OR
 	    search_norm(l.name_fa) LIKE '%' || search_norm($3) || '%' OR
 	    search_norm(l.name_en) LIKE '%' || search_norm($3) || '%' OR
-	    search_norm(l.code) LIKE '%' || search_norm($3) || '%')`
+	    search_norm(l.code) LIKE '%' || search_norm($3) || '%')
+	  AND ($4::uuid[] IS NULL OR l.id = ANY($4::uuid[]))`
 
 const locationListSelection = `
 	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
@@ -188,7 +204,7 @@ func locationOrder(filter LocationFilters) string {
 }
 
 func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q))
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter), filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs))
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
@@ -222,12 +238,12 @@ const itemMinThreshold = `i.min_threshold`
 const itemLowPredicate = itemTotalStock + ` > 0 AND ` + itemTotalStock + ` <= ` + itemMinThreshold
 const itemOutPredicate = itemTotalStock + ` <= 0`
 
-// itemStatusPredicate binds the status filter as $6. Item-level status is
+// itemStatusPredicate binds the status filter as $7. Item-level status is
 // derived from the whole catalog row, so a filtered page is not a filtered
 // page-local list.
-const itemStatusPredicate = ` AND ($6::text = '' OR $6 = 'all'
-	OR ($6 = 'out' AND ` + itemOutPredicate + `)
-	OR ($6 = 'low' AND ` + itemLowPredicate + `))`
+const itemStatusPredicate = ` AND ($7::text = '' OR $7 = 'all'
+	OR ($7 = 'out' AND ` + itemOutPredicate + `)
+	OR ($7 = 'low' AND ` + itemLowPredicate + `))`
 
 // itemListSource is shared by the page and its status counts so the chip
 // numbers count exactly the rows the list can show.
@@ -242,7 +258,8 @@ const itemListSource = ` FROM inventory.items i JOIN inventory.categories c ON c
 	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
 	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
-	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=$5))`
+	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=$5))
+	AND ($6::uuid[] IS NULL OR i.id = ANY($6::uuid[]))`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,
@@ -276,12 +293,12 @@ func (s *PostgresStore) itemStatusCounts(ctx context.Context, filter ItemFilters
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
 		COUNT(*) FILTER (WHERE `+itemOutPredicate+`),
 		COUNT(*) FILTER (WHERE `+itemLowPredicate+`)
-		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID).Scan(&counts.All, &counts.Out, &counts.Low)
+		`+itemListSource, orgID(ctx), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, idListArg(filter.IDs)).Scan(&counts.All, &counts.Out, &counts.Low)
 	return counts, err
 }
 
 func (s *PostgresStore) GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error) {
-	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, filter.Status)
+	rows, total, err := s.pageRows(ctx, page, orgID(ctx), itemListSelection, itemListSource+itemStatusPredicate, itemOrder(filter), escapeSearch(filter.Q), filter.CategoryID, filter.IsActive, filter.LocationID, idListArg(filter.IDs), filter.Status)
 	if err != nil {
 		return ItemPage{}, err
 	}

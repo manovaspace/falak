@@ -44,16 +44,19 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	writeBatch := auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryWrite)
 
 	api.Get("/categories", read, h.GetCategories)
+	api.Get("/categories/:id", read, h.GetCategory)
 	api.Post("/categories", catalog, h.SaveCategory)
 	api.Put("/categories/:id", catalog, h.SaveCategory)
 	api.Patch("/categories/:id/active", catalog, h.SetCategoryActive)
 
 	api.Get("/locations", read, h.GetLocations)
+	api.Get("/locations/:id", read, h.GetLocation)
 	api.Post("/locations", catalog, h.SaveLocation)
 	api.Put("/locations/:id", catalog, h.SaveLocation)
 	api.Patch("/locations/:id/active", catalog, h.SetLocationActive)
 
 	api.Get("/items", read, h.GetItems)
+	api.Get("/items/:id", read, h.GetItem)
 	api.Post("/items", catalog, h.SaveItem)
 	api.Put("/items/:id", catalog, h.SaveItem)
 	api.Patch("/items/:id/active", catalog, h.SetItemActive)
@@ -84,12 +87,37 @@ func (h *Handler) GetCategories(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetCategories(c.Context(), page, CategoryFilters{IsActive: active})
+	q, err := querySearch(c)
+	if err != nil {
+		return err
+	}
+	ids, err := queryIDsFilter(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetCategories(c.Context(), page, CategoryFilters{IsActive: active, Q: q, IDs: ids})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
 }
+
+// GetCategory returns one category in the row shape of the list.
+func (h *Handler) GetCategory(c fiber.Ctx) error {
+	id, err := pathID(c)
+	if err != nil {
+		return err
+	}
+	category, err := h.store.GetCategoryByID(c.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		return apierr.New(fiber.StatusNotFound, apierr.CategoryNotFound, "category not found")
+	}
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(category)
+}
+
 func (h *Handler) GetLocations(c fiber.Ctx) error {
 	page, err := collectionPage(c)
 	if err != nil {
@@ -107,11 +135,31 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort})
+	ids, err := queryIDsFilter(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, IDs: ids})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
+}
+
+// GetLocation returns one location in the row shape of the list.
+func (h *Handler) GetLocation(c fiber.Ctx) error {
+	id, err := pathID(c)
+	if err != nil {
+		return err
+	}
+	location, err := h.store.GetLocationByID(c.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		return apierr.New(fiber.StatusNotFound, apierr.LocationNotFound, "location not found")
+	}
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(location)
 }
 func (h *Handler) GetItems(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -142,11 +190,31 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort})
+	ids, err := queryIDsFilter(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, IsActive: active, Status: status, Sort: sort, IDs: ids})
 	if err != nil {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
+}
+
+// GetItem returns one item in the row shape of the list.
+func (h *Handler) GetItem(c fiber.Ctx) error {
+	id, err := pathID(c)
+	if err != nil {
+		return err
+	}
+	item, err := h.store.GetItemByID(c.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
+	}
+	if err != nil {
+		return inventoryError(err)
+	}
+	return c.JSON(item)
 }
 func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -391,7 +459,11 @@ func (h *Handler) GetMovementOperators(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetMovementOperators(c.Context(), page, movementOperatorScope(c))
+	q, err := querySearch(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.store.GetMovementOperators(c.Context(), page, movementOperatorScope(c), q)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -604,6 +676,35 @@ func queryIDList(c fiber.Ctx, name string) ([]uuid.UUID, error) {
 			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, name+" must be a comma-separated list of UUIDs")
 		}
 		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// maxIDsFilterLen bounds the ids lookup filter. It counts distinct ids.
+const maxIDsFilterLen = 100
+
+// queryIDsFilter reads the ids filter: comma-separated UUIDs, each trimmed and
+// de-duplicated. Absent or blank is nil, which means no restriction.
+func queryIDsFilter(c fiber.Ctx) ([]uuid.UUID, error) {
+	raw := strings.TrimSpace(c.Query("ids"))
+	if raw == "" {
+		return nil, nil
+	}
+	seen := make(map[uuid.UUID]struct{})
+	ids := make([]uuid.UUID, 0)
+	for _, part := range strings.Split(raw, ",") {
+		id, err := uuid.Parse(strings.TrimSpace(part))
+		if err != nil {
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "ids must be a comma-separated list of UUIDs")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) > maxIDsFilterLen {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, fmt.Sprintf("ids accepts at most %d distinct values", maxIDsFilterLen))
 	}
 	return ids, nil
 }

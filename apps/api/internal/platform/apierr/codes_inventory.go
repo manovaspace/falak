@@ -18,6 +18,8 @@ const (
 	ReferenceConflict      Code = "reference_conflict"
 	RequestIDReused        Code = "request_id_reused"
 	ItemLogoNotFound       Code = "item_logo_not_found"
+	ItemNotFound           Code = "item_not_found"
+	CategoryNotFound       Code = "category_not_found"
 )
 
 // inventoryCodes holds codes owned by the inventory and itemlogos modules.
@@ -37,4 +39,6 @@ var inventoryCodes = []Code{
 	ReferenceConflict,
 	RequestIDReused,
 	ItemLogoNotFound,
+	ItemNotFound,
+	CategoryNotFound,
 }
