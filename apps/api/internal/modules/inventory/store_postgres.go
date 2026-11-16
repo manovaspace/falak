@@ -317,8 +317,9 @@ const itemScopedStockSelection = `,
 	  ELSE 'NORMAL'
 	END`
 
-// itemInStockPredicate binds the in_stock flag as $9.
-const itemInStockPredicate = ` AND ($9::boolean = false OR COALESCE(st.total_stock, 0) > 0)`
+// itemInStockPredicate binds the in_stock flag as $9. A negative balance counts,
+// so a shortfall stays on the location page.
+const itemInStockPredicate = ` AND ($9::boolean = false OR COALESCE(st.total_stock, 0) <> 0)`
 
 const itemListSelection = `
 	SELECT i.id, i.category_id, c.slug, i.sku, i.name_fa, i.name_en, i.unit,

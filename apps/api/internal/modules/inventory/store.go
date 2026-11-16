@@ -91,7 +91,8 @@ type ItemFilters struct {
 	// Stock decides whether current_stock and stock_status are returned and
 	// which locations the stock covers.
 	Stock StockScope
-	// InStock keeps only items whose stock in Stock's scope is above zero.
+	// InStock keeps only items with a non-zero balance in Stock's scope;
+	// negative balances stay so a shortfall is visible.
 	InStock bool
 }
 

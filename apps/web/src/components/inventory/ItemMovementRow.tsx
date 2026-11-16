@@ -10,11 +10,12 @@ import type { Item, ItemMovement, NamedEntity } from "../../lib/store";
 import Icon from "../Icon";
 
 export function ItemMovementRow({
-  locations,
+  locationOf,
   item,
   movement,
 }: {
-  locations: NamedEntity[];
+  /** Resolves a movement line's location id to its name; undefined while unknown. */
+  locationOf: (locationId: string) => NamedEntity | undefined;
   item: Item;
   movement: ItemMovement;
 }) {
@@ -23,7 +24,7 @@ export function ItemMovementRow({
   const meta = actionMeta[transaction.type];
   const sign = line.to && !line.from ? "+" : line.from && !line.to ? "−" : "";
   const placeOf = (label: string, locationId?: string) => {
-    const location = locations.find((entry) => entry.id === locationId);
+    const location = locationId ? locationOf(locationId) : undefined;
     return location ? `${label}: ${localized(location, locale)}` : null;
   };
   const places = [

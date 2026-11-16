@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import { stockBadgeStatus } from "../../lib/data/inventory-detail";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -22,12 +23,7 @@ import {
   ListResults,
   type PageSize,
 } from "../../lib/list";
-import {
-  type Item,
-  itemBalance,
-  type StockView,
-  stockStatus,
-} from "../../lib/store";
+import type { Item, NamedEntity } from "../../lib/store";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
@@ -40,7 +36,7 @@ export function ItemList({
   list,
   itemsList,
   stockVisible,
-  stock,
+  categories,
   labels,
   emptyState,
   onOpenItem,
@@ -54,7 +50,8 @@ export function ItemList({
   list: InventoryListState;
   itemsList: InventoryListState;
   stockVisible: boolean;
-  stock: StockView;
+  /** Full category reference list, used for each row's category name. */
+  categories: readonly NamedEntity[];
   labels: ListLabels;
   emptyState: ListEmptyState;
   onOpenItem: (itemId: string) => void;
@@ -123,9 +120,10 @@ export function ItemList({
           mobile={
             <RowList variant="flush">
               {rows.map((item) => {
-                const category = stock.categories.find(
+                const category = categories.find(
                   (c) => c.id === item.categoryId,
                 );
+                const badge = stockBadgeStatus(item.stockStatus);
                 return (
                   <Row
                     key={item.id}
@@ -134,10 +132,10 @@ export function ItemList({
                     onPress={() => onOpenItem(item.id)}
                     leading={<ItemAvatar item={item} size={48} />}
                     trailing={
-                      stockVisible ? (
+                      stockVisible && item.stock !== undefined ? (
                         <div className="flex flex-col items-end shrink-0 ms-3 text-end">
                           <span className="text-base font-bold tabular-nums text-foreground">
-                            {formatNumber(itemBalance(stock, item.id), locale)}
+                            {formatNumber(item.stock, locale)}
                           </span>
                           <span className="text-[11px] text-muted-foreground">
                             {t(item.unit)}
@@ -156,12 +154,9 @@ export function ItemList({
                             {localized(category, locale)}
                           </span>
                         )}
-                        {category && stockVisible && <span>·</span>}
-                        {stockVisible && (
-                          <StockStatusBadge
-                            status={stockStatus(stock, item)}
-                            variant="dot"
-                          />
+                        {category && badge && <span>·</span>}
+                        {stockVisible && badge && (
+                          <StockStatusBadge status={badge} variant="dot" />
                         )}
                       </div>
                     </div>
@@ -172,9 +167,8 @@ export function ItemList({
           }
         >
           {rows.map((item) => {
-            const category = stock.categories.find(
-              (c) => c.id === item.categoryId,
-            );
+            const category = categories.find((c) => c.id === item.categoryId);
+            const badge = stockBadgeStatus(item.stockStatus);
             return (
               <TableRow
                 key={item.id}
@@ -203,15 +197,19 @@ export function ItemList({
                 </TableCell>
                 {stockVisible && (
                   <TableCell className="py-2.5 px-3 text-end text-xs font-semibold tabular-nums text-foreground">
-                    {formatNumber(itemBalance(stock, item.id), locale)}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      {t(item.unit)}
-                    </span>
+                    {item.stock !== undefined && (
+                      <>
+                        {formatNumber(item.stock, locale)}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          {t(item.unit)}
+                        </span>
+                      </>
+                    )}
                   </TableCell>
                 )}
                 {stockVisible && (
                   <TableCell className="py-2.5 px-3">
-                    <StockStatusBadge status={stockStatus(stock, item)} />
+                    {badge && <StockStatusBadge status={badge} />}
                   </TableCell>
                 )}
               </TableRow>

@@ -2283,7 +2283,7 @@ components:
       name: in_stock
       in: query
       description: >-
-        Keep only items whose stock is above zero, in the same scope as current_stock:
+        Keep only items whose stock is not zero (a negative balance counts, so a shortfall stays visible), in the same scope as current_stock:
         the caller's readable locations, or the location_id filter when given. Requires
         inventory.balance.read at that scope, otherwise 403 permission_required.
       schema: { type: boolean, default: false }
@@ -3206,8 +3206,8 @@ components:
             category_slug: { type: string }
             target_stock: { type: number }
             is_active: { type: boolean }
-            current_stock: { type: number, description: "List rows only. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read." }
-            stock_status: { type: string, enum: [NEGATIVE_STOCK, OUT_OF_STOCK, LOW_STOCK, NORMAL], description: "List rows only, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given." }
+            current_stock: { type: number, description: "List and by-id rows. The total across the caller's readable active locations, or the stock at the location_id filter. Omitted without inventory.balance.read." }
+            stock_status: { type: string, enum: [NEGATIVE_STOCK, OUT_OF_STOCK, LOW_STOCK, NORMAL], description: "List and by-id rows, with current_stock. Uses the same vocabulary as InventoryBalance; the minimum is the item's own, or the location override when location_id is given." }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
     ItemLocationSettings:

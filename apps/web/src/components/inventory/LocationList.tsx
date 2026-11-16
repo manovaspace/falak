@@ -22,7 +22,7 @@ import {
   ListResults,
   type PageSize,
 } from "../../lib/list";
-import { itemBalance, type NamedEntity, type StockView } from "../../lib/store";
+import type { NamedEntity } from "../../lib/store";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
@@ -32,7 +32,6 @@ export function LocationList({
   total,
   status,
   list,
-  stock,
   labels,
   emptyState,
   onOpenLocation,
@@ -44,7 +43,6 @@ export function LocationList({
   total: number;
   status: "loading" | "ready" | "error";
   list: InventoryListState;
-  stock: StockView;
   labels: ListLabels;
   emptyState: ListEmptyState;
   onOpenLocation: (locationId: string) => void;
@@ -53,10 +51,6 @@ export function LocationList({
   onRetry: () => void;
 }) {
   const { locale, t } = useI18n();
-
-  const itemCount = (locationId: string) =>
-    stock.items.filter((item) => itemBalance(stock, item.id, locationId) !== 0)
-      .length;
 
   return (
     <ListResults<NamedEntity, InventoryLocationSort>
@@ -107,7 +101,7 @@ export function LocationList({
           mobile={
             <RowList variant="flush">
               {rows.map((location) => {
-                const count = itemCount(location.id);
+                const count = location.itemCount;
                 return (
                   <Row
                     key={location.id}
@@ -120,10 +114,12 @@ export function LocationList({
                       </div>
                     }
                     trailing={
-                      <span className="text-xs text-muted-foreground tabular-nums shrink-0 ms-3">
-                        {formatNumber(count, locale)}{" "}
-                        {countLabel("item", count, t)}
-                      </span>
+                      count !== undefined ? (
+                        <span className="text-xs text-muted-foreground tabular-nums shrink-0 ms-3">
+                          {formatNumber(count, locale)}{" "}
+                          {countLabel("item", count, t)}
+                        </span>
+                      ) : undefined
                     }
                   >
                     <span className="font-semibold text-sm text-foreground truncate">
@@ -136,7 +132,7 @@ export function LocationList({
           }
         >
           {rows.map((location) => {
-            const count = itemCount(location.id);
+            const count = location.itemCount;
             return (
               <TableRow
                 key={location.id}
@@ -159,7 +155,12 @@ export function LocationList({
                   </button>
                 </TableCell>
                 <TableCell className="py-2.5 px-3 text-end text-xs text-muted-foreground tabular-nums">
-                  {formatNumber(count, locale)} {countLabel("item", count, t)}
+                  {count !== undefined && (
+                    <>
+                      {formatNumber(count, locale)}{" "}
+                      {countLabel("item", count, t)}
+                    </>
+                  )}
                 </TableCell>
               </TableRow>
             );
