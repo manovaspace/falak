@@ -356,7 +356,7 @@ export function RolesPage() {
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
-        title={t("iamRolesTitle")}
+        aria-label={t("iamRolesTitle")}
         description={`${t("iamRolesHint")} · ${countText}`}
         primaryAction={
           canManage ? (

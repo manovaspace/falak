@@ -46,6 +46,7 @@ import { OperationsContext } from "../../lib/operations-context";
 import { completeOrgSwitch, useOrgSwitch } from "../../lib/org-switch";
 import { type Org, orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
+import { ShellTitleProvider } from "../../lib/shell-title";
 import {
   type InventoryFilter,
   type OperationAction,
@@ -421,9 +422,11 @@ export default function OpsLayout({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
       <DialogProvider>
-        <Suspense fallback={<StaticBootFallback />}>
-          <OpsLayoutContent>{children}</OpsLayoutContent>
-        </Suspense>
+        <ShellTitleProvider>
+          <Suspense fallback={<StaticBootFallback />}>
+            <OpsLayoutContent>{children}</OpsLayoutContent>
+          </Suspense>
+        </ShellTitleProvider>
       </DialogProvider>
     </I18nProvider>
   );

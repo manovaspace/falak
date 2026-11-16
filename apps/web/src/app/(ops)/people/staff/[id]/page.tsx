@@ -30,6 +30,7 @@ import {
 import { useSavedNotice } from "../../../../../components/people/saved-notice";
 import { shouldAdoptEmployee } from "../../../../../lib/employee-draft";
 import { useI18n } from "../../../../../lib/i18n";
+import { useShellTitle } from "../../../../../lib/shell-title";
 
 function numberValue(value: string) {
   const parsed = Number(value);
@@ -52,6 +53,13 @@ export default function EmployeePage() {
   const { locale, t } = useI18n();
   const saved = useSavedNotice();
   const employee = state?.employees.find((row) => row.id === employeeId);
+  useShellTitle(
+    employee
+      ? locale === "fa"
+        ? employee.nameFa || employee.name
+        : employee.name
+      : null,
+  );
   const [draft, setDraft] = useState<Employee | null>(employee ?? null);
   const [dirty, setDirty] = useState(false);
   const draftId = draft?.id;
@@ -120,9 +128,6 @@ export default function EmployeePage() {
           <Button asChild size="sm" variant="ghost">
             <Link href="/people/staff">{t("commonBackHome")}</Link>
           </Button>
-          <h1 className="mt-2 text-2xl font-semibold">
-            {locale === "fa" ? employee.nameFa || employee.name : employee.name}
-          </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "fa"
               ? employee.positionFa || employee.position

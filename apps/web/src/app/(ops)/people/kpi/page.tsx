@@ -19,11 +19,13 @@ import {
   usePeople,
 } from "../../../../components/people/people-provider";
 import { useI18n } from "../../../../lib/i18n";
+import { useShellTitle } from "../../../../lib/shell-title";
 
 export default function PeopleConfigPage() {
   const canManagePeople = useCanManagePeople();
   const { state, ready, setState } = usePeople();
   const { locale, t } = useI18n();
+  useShellTitle(t("peopleConfig"));
 
   if (!canManagePeople) {
     return (
@@ -41,7 +43,6 @@ export default function PeopleConfigPage() {
           <Button asChild size="sm" variant="ghost">
             <Link href="/people">{t("commonBackHome")}</Link>
           </Button>
-          <h1 className="mt-2 text-2xl font-semibold">{t("peopleConfig")}</h1>
         </div>
       </div>
       <Card>

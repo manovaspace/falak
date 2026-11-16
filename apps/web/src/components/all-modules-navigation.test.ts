@@ -27,9 +27,10 @@ describe("Task B4: all-modules home and navigation cleanup", () => {
     assert.equal(pageLabelKey("/"), "allModules");
   });
 
-  it("AllModulesPage renders tenant name as h1", () => {
+  it("AllModulesPage leaves the heading to the shell header", () => {
     const page = read("AllModulesPage.tsx");
-    assert.ok(page.includes("<h1"), "AllModulesPage must render an h1");
+    assert.ok(!page.includes("<h1"), "the shell header is the page's only h1");
+    assert.ok(page.includes('t("modulesOn")'), "the module count stays");
   });
 
   it("AppShell source has no direct href=/me avatar Link in top bars", () => {

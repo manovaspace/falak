@@ -170,7 +170,7 @@ export function AuditPage() {
     <div className="page !pt-1 !pb-4">
       <EntityBrowser
         className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
-        title={t("iamAuditTitle")}
+        aria-label={t("iamAuditTitle")}
         description={`${t("iamAuditHint")} · ${countText}`}
         toolbar={
           <ListToolbar

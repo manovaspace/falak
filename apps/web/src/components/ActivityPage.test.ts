@@ -60,9 +60,9 @@ describe("ActivityPage responsive ledger", () => {
       "A failed ledger must replace its count with a dash",
     );
     assert.ok(
-      pageContent.includes("description={totalLabel}") &&
+      !pageContent.includes("description={totalLabel}") &&
         pageContent.includes("{totalLabel}"),
-      "The description and result meta must share the failed-aware total",
+      "Only the result meta shows the failed-aware total, so the untitled header never repeats it",
     );
     assert.equal(
       (pageContent.match(/formatNumber\(operationTotal, locale\)/g) ?? [])

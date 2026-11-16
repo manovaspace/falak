@@ -42,6 +42,7 @@ import {
   useUploadBrandingAsset,
 } from "../../lib/data/branding";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useShellTitle } from "../../lib/shell-title";
 import TenantLogo from "../TenantLogo";
 import BrandPreview from "./BrandPreview";
 
@@ -234,6 +235,7 @@ function ColorField({
 
 function BrandSettings() {
   const { locale, t } = useI18n();
+  useShellTitle(t("brandSettingsOpen"));
   const branding = useBranding(true);
   const { session } = useAuthState();
   const orgId = session?.org?.id ?? null;
@@ -342,9 +344,6 @@ function BrandSettings() {
   return (
     <div className="page grid gap-6">
       <header className="grid gap-1">
-        <h1 className="m-0 text-2xl font-bold tracking-tight sm:text-3xl">
-          {t("brandSettingsOpen")}
-        </h1>
         <p className="m-0 text-sm text-muted-foreground">
           {t("brandSettingsHint")}
         </p>
@@ -485,12 +484,12 @@ function ForbiddenBrand() {
         <LockIcon className="size-7" aria-hidden="true" />
       </span>
       <div className="space-y-2">
-        <h1
+        <h2
           id="brand-forbidden-title"
           className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
         >
           {t("brandNoAccessTitle")}
-        </h1>
+        </h2>
         <p className="text-sm text-muted-foreground">
           {t("brandNoAccessHint")}
         </p>

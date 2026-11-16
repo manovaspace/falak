@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import { navigationFor } from "../lib/access";
-import { useModules, usePermissions, useSessionBranding } from "../lib/auth";
-import { tenantDisplayName } from "../lib/branding/document";
+import { useModules, usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { ModuleGrid } from "./ModuleGrid";
 import { buildLauncherTiles } from "./ModuleLauncher";
@@ -12,8 +11,6 @@ export function AllModulesPage() {
   const { localizeDigits, t } = useI18n();
   const permissions = usePermissions();
   const modules = useModules();
-  const branding = useSessionBranding();
-  const tenantName = tenantDisplayName(branding, t("appName"));
   const navigation = useMemo(
     () => navigationFor(permissions, modules),
     [permissions, modules],
@@ -32,15 +29,13 @@ export function AllModulesPage() {
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{tenantName}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("modulesOn").replace(
-            "{n}",
-            localizeDigits(String(navigation.modules.length)),
-          )}
-        </p>
-      </header>
+      {/* The shell header names the organization and the page; only the count stays here. */}
+      <p className="text-sm text-muted-foreground">
+        {t("modulesOn").replace(
+          "{n}",
+          localizeDigits(String(navigation.modules.length)),
+        )}
+      </p>
       <ModuleGrid tiles={tiles} />
     </section>
   );

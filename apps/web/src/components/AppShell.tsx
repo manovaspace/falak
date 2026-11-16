@@ -36,6 +36,7 @@ import { allModulesSet } from "../lib/modules";
 import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
 import type { Org } from "../lib/orgs";
 import { planName } from "../lib/plan";
+import { resolveShellTitle, useShellTitleOverride } from "../lib/shell-title";
 import {
   type InventoryFilter,
   ROLE_LABEL_KEYS,
@@ -86,6 +87,7 @@ export default function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const { locale, t } = useI18n();
+  const pageOverride = useShellTitleOverride();
   const permissions = usePermissions();
   const branding = useSessionBranding();
   const plan = useSessionPlan();
@@ -106,7 +108,13 @@ export default function AppShell({
   const location = locatePage(path);
   const moduleOn =
     location.module === null || moduleEnabled(location.module, modules);
-  const pageTitle = title ?? t(pageLabelKey(path));
+  const pageTitle = resolveShellTitle(
+    title,
+    pageOverride,
+    t(pageLabelKey(path)),
+  );
+  // The Workspace root keeps the tenant block in the phone bar; every other page shows its title.
+  const onWorkspaceRoot = path === "/";
   const navigation = navigationFor(permissions, modules);
   const sectionTabs =
     location.module && moduleOn
@@ -308,9 +316,13 @@ export default function AppShell({
           </div>
         }
         title={
-          <span className="truncate text-base font-semibold text-foreground">
-            {location.module ? t(location.module.labelKey) : tenantTitle}
-          </span>
+          onWorkspaceRoot ? (
+            tenantTitle
+          ) : (
+            <span className="block truncate text-base font-semibold text-foreground">
+              {pageTitle}
+            </span>
+          )
         }
         end={<div className="flex items-center gap-1">{bellButton}</div>}
       />

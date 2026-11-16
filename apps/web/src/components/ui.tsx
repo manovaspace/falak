@@ -12,6 +12,7 @@ import {
   toLatinNumerals,
   toPersianNumerals,
 } from "../lib/numerals";
+import { useShellTitle } from "../lib/shell-title";
 import Icon, { type IconName } from "./Icon";
 
 export function IconButton({
@@ -225,6 +226,10 @@ export function PhoneField({
   );
 }
 
+/**
+ * The page's back button and subtitle. The title itself is shown by the shell
+ * header, so the page only claims it here.
+ */
 export function PageTitle({
   title,
   subtitle,
@@ -234,13 +239,15 @@ export function PageTitle({
   subtitle?: string;
   leading?: ReactNode;
 }) {
+  useShellTitle(title);
   return (
     <header className="page-title">
       {leading}
-      <div>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
-      </div>
+      {subtitle && (
+        <div>
+          <p>{subtitle}</p>
+        </div>
+      )}
     </header>
   );
 }
