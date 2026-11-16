@@ -21,7 +21,6 @@ import {
   sumCounts,
   totalOf,
 } from "../lib/period";
-import type { Store } from "../lib/store";
 import ActivityChart, { type ChartBucket } from "./ActivityChart";
 import Icon from "./Icon";
 import { ReportsSkeleton } from "./loading/Skeletons";
@@ -35,15 +34,11 @@ const periodModeKeys = {
 } as const;
 
 export type ReportsPageProps = {
-  store: Store;
   onBack?: () => void;
   onOpenTransaction?: (id: string) => void;
 };
 
-export default function ReportsPage({
-  store: _store,
-  onBack: _onBack,
-}: ReportsPageProps) {
+export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [period, setPeriod] = useState<PeriodSelection>(() => ({
     mode: "week",

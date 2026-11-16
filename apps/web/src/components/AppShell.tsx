@@ -29,6 +29,7 @@ import {
 import { tenantDisplayName } from "../lib/branding/document";
 import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
 import { useBrandingImages } from "../lib/data/branding";
+import { useStockAlerts } from "../lib/data/inventory-lookups";
 import { hasDisplayName } from "../lib/display-name";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -41,7 +42,6 @@ import {
   type InventoryFilter,
   ROLE_LABEL_KEYS,
   type Store,
-  stockAlerts,
   type User,
 } from "../lib/store";
 import { useOnline } from "../lib/use-online";
@@ -101,8 +101,10 @@ export default function AppShell({
   const [launcherOpen, setLauncherOpen] = useState(false);
   const closeAlerts = useCallback(() => setAlertsOpen(false), []);
 
-  const alerts = stockAlerts(store);
-  const alertCount = alerts.out.length + alerts.low.length;
+  // Counts come from the server and only while balances are readable; no badge
+  // while loading or after a failed read.
+  const alerts = useStockAlerts(store.balancesVisible);
+  const alertCount = alerts.status === "ready" ? alerts.total : 0;
 
   const path = normalizePath(pathname);
   const location = locatePage(path);
@@ -359,7 +361,6 @@ export default function AppShell({
 
       {alertsOpen && (
         <AlertsSheet
-          store={store}
           onOpenInventory={(filter) => {
             setAlertsOpen(false);
             if (onOpenInventory) {

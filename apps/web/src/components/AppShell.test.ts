@@ -188,3 +188,29 @@ describe("AppShell Component Contract", () => {
     );
   });
 });
+
+describe("AppShell alert bell", () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "./AppShell.tsx"),
+    "utf-8",
+  );
+
+  it("counts alerts from the server, only while balances are readable", () => {
+    assert.ok(
+      source.includes("useStockAlerts(store.balancesVisible)"),
+      "Bell must read the server count gated on balancesVisible",
+    );
+    assert.equal(
+      source.includes("stockAlerts("),
+      false,
+      "Bell must not count alerts from the preloaded store",
+    );
+  });
+
+  it("shows no badge unless the alert count is ready", () => {
+    assert.ok(
+      source.includes('alerts.status === "ready" ? alerts.total : 0'),
+      "Bell badge must stay hidden while loading or on error",
+    );
+  });
+});
