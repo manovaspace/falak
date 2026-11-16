@@ -268,7 +268,7 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	}
 	t.Cleanup(func() {
 		_ = db.Close()
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cleanupCancel()
 		if _, err := baseDB.ExecContext(cleanupCtx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`); err != nil {
 			t.Errorf("drop isolated test database: %v", err)
