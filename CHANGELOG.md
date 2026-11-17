@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/manovaspace/falak/compare/v0.24.0...v0.25.0) (2026-11-17)
+
+
+### Features
+
+* **console:** route staff API calls through a same-origin proxy (WEB-4b) ([#304](https://github.com/manovaspace/falak/issues/304)) ([a0cfc24](https://github.com/manovaspace/falak/commit/a0cfc24022e0a3a09f23e0c904ce64c5903fa18f))
+
+
+### Code Refactoring
+
+* **web:** use the kit DatePicker (WEB-7) ([#299](https://github.com/manovaspace/falak/issues/299)) ([07a118a](https://github.com/manovaspace/falak/commit/07a118a187bc0a59bdbfd449709e734278cf20fb))
+
 ## [0.24.0](https://github.com/manovaspace/falak/compare/v0.23.0...v0.24.0) (2026-11-17)
 
 
