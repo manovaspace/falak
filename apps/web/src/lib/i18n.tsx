@@ -78,8 +78,6 @@ export const messages = {
     subscriptionSuspendedError: "اشتراک معلق است؛ ثبت و ویرایش ممکن نیست.",
     subscriptionExpiredError: "اشتراک تمام شده است؛ ثبت و ویرایش ممکن نیست.",
     peopleEmptyHint: "با «افزودن کارمند» اولین نفر رو ثبت کن.",
-    inventoryTruncated:
-      "فقط بخشی از موجودی بار شده؛ عددها و هشدارها ممکنه کامل نباشن. برای دیدن بقیه جستجو کنین.",
     bootSlow: "اتصال بیشتر از معمول طول کشید.",
     cannotReachServer: "به سرور وصل نشدیم.",
     bootTimeout: "سرور به‌موقع پاسخ نداد؛ دوباره تلاش کنید.",
@@ -1115,8 +1113,6 @@ export const messages = {
     subscriptionExpiredError:
       "The subscription has ended; changes are not saved.",
     peopleEmptyHint: "Add your first person with “Add employee”.",
-    inventoryTruncated:
-      "Only part of the inventory was loaded, so numbers and alerts may be incomplete. Search to find the rest.",
     bootSlow: "This is taking longer than usual.",
     cannotReachServer: "Cannot reach the server.",
     bootTimeout: "The server did not answer in time. Try again.",

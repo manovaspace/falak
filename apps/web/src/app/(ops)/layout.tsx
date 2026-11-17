@@ -1,16 +1,13 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
 import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useCallback, useEffect } from "react";
 import AppShell from "../../components/AppShell";
 import AccessBlocked from "../../components/access-blocked";
 import { DialogProvider } from "../../components/Dialog";
-import HomePage from "../../components/HomePage";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
-import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import ModuleUnavailable from "../../components/ModuleUnavailable";
 import NotAllowed from "../../components/NotAllowed";
 import NotTenantMember from "../../components/NotTenantMember";
@@ -53,8 +50,6 @@ import {
   useStore,
 } from "../../lib/store";
 import { tenantHostForSlug } from "../../lib/tenant/host";
-
-const noop = () => {};
 
 /**
  * The tenant host of the account's own organization, offered on the "not a
@@ -113,24 +108,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     permitted,
   });
 
-  // Nothing reads inventory until the organization is settled and the route's
-  // module is enabled, so the picker and disabled routes make no data calls.
-  const dataEnabled =
-    Boolean(user) &&
-    session !== null &&
-    orgsLoaded &&
-    hostMismatch === null &&
-    moduleAllowed &&
-    (sessionOrg !== null || sessionOrgs.length <= 1);
-
-  const {
-    store,
-    status,
-    refetch,
-    addTransaction,
-    setActualBalance,
-    createReceipt,
-  } = useStore(dataEnabled);
+  const { store, addTransaction, setActualBalance, createReceipt } = useStore();
 
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
@@ -296,50 +274,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
       >
         <NotAllowed />
       </AppShell>
-    );
-  }
-
-  if (status === "loading") {
-    // Keep the shell in place and fill the content area, so nothing jumps
-    // when the inventory arrives.
-    return (
-      <AppShell
-        user={user}
-        store={store}
-        modules={modules}
-        org={sessionOrg}
-        orgs={orgs}
-        onSwitchOrg={runSwitch}
-        onOpenInventory={handleOpenInventory}
-        onLogout={handleLogout}
-      >
-        {pathname === "/inventory" ? (
-          <HomePage
-            pending
-            store={store}
-            user={user}
-            onAction={handleAction}
-            onViewActivity={noop}
-            onOpenTransaction={noop}
-          />
-        ) : pathname === "/" ? (
-          children
-        ) : (
-          <ListPageSkeleton rows={8} />
-        )}
-      </AppShell>
-    );
-  }
-  if (status === "error") {
-    return (
-      <div className="page flex flex-col items-center gap-3 py-10 text-center">
-        <p role="alert" className="font-medium text-destructive">
-          {t("loadFailed")}
-        </p>
-        <Button variant="secondary" onClick={refetch}>
-          {t("retry")}
-        </Button>
-      </div>
     );
   }
 

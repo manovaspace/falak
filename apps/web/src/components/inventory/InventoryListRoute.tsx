@@ -15,8 +15,7 @@ import { ListPageSkeleton } from "../loading/Skeletons";
 function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, saveCatalogEntry, setCatalogEntryActive, inventoryTruncated } =
-    useStore();
+  const { store, saveCatalogEntry, setCatalogEntryActive } = useStore();
   const paramsString = searchParams.toString();
   const list = useMemo(
     () => parseInventoryListState(paramsString),
@@ -42,7 +41,6 @@ function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
       list={list}
       onListChange={writeList}
       tab={tab}
-      inventoryTruncated={inventoryTruncated}
     />
   );
 }

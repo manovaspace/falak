@@ -269,19 +269,6 @@ func (s *PostgresStore) getLocation(ctx context.Context, id uuid.UUID) (models.L
 	}, nil
 }
 
-// GetLocationByID reads one location of the caller's organization. A location
-// from another organization reads as not found, like the catalog itself.
-func (s *PostgresStore) GetLocationByID(ctx context.Context, id uuid.UUID) (*models.Location, error) {
-	location, err := s.getLocation(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &location, nil
-}
-
 func (s *PostgresStore) DeactivateLocation(ctx context.Context, id uuid.UUID) error {
 	org := orgID(ctx)
 	result, err := s.db.ExecContext(ctx, `UPDATE inventory.locations SET is_active=FALSE,updated_at=now()

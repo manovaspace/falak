@@ -1,7 +1,7 @@
-import { balanceKey, parseBalanceKey } from "@falak/core";
 import { useCallback, useMemo } from "react";
 import { useCurrentUser, useModules, usePermissions } from "./auth";
-import { useInventoryActions, useInventoryData } from "./data/inventory";
+import { useInventoryActions } from "./data/inventory";
+import { wasteReasons } from "./data/mappers";
 import { useReceiptActions } from "./data/receipts";
 import type { MessageKey } from "./i18n";
 
@@ -186,11 +186,7 @@ export type Store = {
   /** True when the role may create and edit catalog entries and thresholds. */
   canManageCatalog: boolean;
   users: User[];
-  items: Item[];
-  categories: NamedEntity[];
-  locations: NamedEntity[];
   reasons: NamedEntity[];
-  balances: Record<string, number>;
 };
 
 export type CatalogEntry =
@@ -205,31 +201,23 @@ export interface CatalogActions {
   setActive: (kind: CatalogKind, id: string, active: boolean) => Promise<void>;
 }
 
-export function useStore(enabled = true) {
+export function useStore() {
   const account = useCurrentUser();
   const permissions = usePermissions();
   const modules = useModules();
-  const inventory = useInventoryData(
-    enabled && Boolean(account) && modules.has("inventory"),
-    permissions,
-  );
-  const actions = useInventoryActions(inventory.apiItems);
+  const actions = useInventoryActions();
   const receiptActions = useReceiptActions();
-  const { data } = inventory;
 
-  const store = useMemo<Store>(() => {
-    const knownUsers = account ? [account] : [];
-    return {
-      users: [...knownUsers, ...data.operators(knownUsers)],
-      balancesVisible: inventory.canReadBalances && modules.has("inventory"),
+  const store = useMemo<Store>(
+    () => ({
+      users: account ? [account] : [],
+      balancesVisible:
+        permissions.has("inventory.balance.read") && modules.has("inventory"),
       canManageCatalog: permissions.has("inventory.catalog.manage"),
-      items: data.items,
-      categories: data.categories,
-      locations: data.locations,
-      reasons: data.reasons,
-      balances: data.balances,
-    };
-  }, [account, data, inventory.canReadBalances, permissions, modules]);
+      reasons: wasteReasons(),
+    }),
+    [account, permissions, modules],
+  );
 
   const setActualBalance = useCallback(
     (requestId: string, itemId: string, locationId: string, actual: number) =>
@@ -239,10 +227,6 @@ export function useStore(enabled = true) {
 
   return {
     store,
-    status: inventory.status,
-    /** True when a capped inventory preload stopped before all rows loaded. */
-    inventoryTruncated: inventory.truncated,
-    refetch: inventory.refetch,
     addTransaction: actions.recordTransaction,
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,
@@ -253,59 +237,7 @@ export function useStore(enabled = true) {
   };
 }
 
-/** The catalog slice a stock view reads; screens pass only this much. */
-export type StockView = Pick<
-  Store,
-  "items" | "categories" | "locations" | "balances" | "balancesVisible"
->;
-
-export function itemBalance(
-  store: Pick<Store, "balances">,
-  itemId: string,
-  locationId?: string,
-) {
-  if (locationId) return store.balances[balanceKey(itemId, locationId)] || 0;
-  return Object.entries(store.balances)
-    .filter(([key]) => parseBalanceKey(key).itemId === itemId)
-    .reduce((sum, [, value]) => sum + value, 0);
-}
-
-export function isLowStock(
-  store: Pick<Store, "items" | "balances">,
-  item: Item,
-) {
-  return (
-    item.minStock !== undefined && itemBalance(store, item.id) <= item.minStock
-  );
-}
-
-export function isOutOfStock(
-  store: Pick<Store, "items" | "balances">,
-  item: Item,
-) {
-  return itemBalance(store, item.id) <= 0;
-}
-
 export type StockStatus = "ok" | "low" | "out";
-
-// Out of stock takes precedence over low stock, since an empty item is also
-// at or below its threshold.
-export function stockStatus(
-  store: Pick<Store, "items" | "balances">,
-  item: Item,
-): StockStatus {
-  if (isOutOfStock(store, item)) return "out";
-  if (isLowStock(store, item)) return "low";
-  return "ok";
-}
-
-// Items that need attention, grouped so each item appears in one group only.
-export function stockAlerts(store: Pick<Store, "items" | "balances">) {
-  return {
-    out: store.items.filter((item) => stockStatus(store, item) === "out"),
-    low: store.items.filter((item) => stockStatus(store, item) === "low"),
-  };
-}
 
 export type ItemMovement = {
   transaction: Transaction;
@@ -325,21 +257,6 @@ export function itemMovements(
 }
 
 export type InventoryFilter = "all" | "low" | "out";
-
-export function matchesInventoryFilter(
-  store: Store,
-  item: Item,
-  filter: InventoryFilter,
-) {
-  switch (filter) {
-    case "all":
-      return true;
-    case "low":
-      return isLowStock(store, item);
-    case "out":
-      return isOutOfStock(store, item);
-  }
-}
 
 export const ALL_FILTER_VALUE = "all";
 
