@@ -74,6 +74,11 @@ type ReceiptInsert struct {
 	ReceiverID     *string
 	Extras         map[string]any
 	Lines          []ReceiptLine
+	// CreationKey and CreationHash are set together when the create carried an
+	// idempotency key; both are nil otherwise. The store writes them in the
+	// receipt's transaction.
+	CreationKey  *string
+	CreationHash *string
 }
 
 // ReceiptPaymentInsert is the optional payment recorded with a new receipt. It
@@ -155,6 +160,10 @@ type Store interface {
 	CountReceipts(ctx context.Context, where string, args []any) (int, error)
 	ListReceipts(ctx context.Context, query ReceiptListQuery) ([]Receipt, error)
 	Receipt(ctx context.Context, id string) (Receipt, *string, error)
+	// ReceiptByCreationKey returns the receipt created under an idempotency key in
+	// the caller's organization and the creation hash stored with it. found is
+	// false when no receipt holds the key.
+	ReceiptByCreationKey(ctx context.Context, key string) (receiptID, creationHash string, found bool, err error)
 	InsertReceipt(ctx context.Context, insert ReceiptInsert) error
 	// AdmitStorage refuses an upload of size bytes over the plan's storage limit
 	// before the file is written (planlimits.Limits.Admit).
@@ -205,6 +214,9 @@ var (
 	ErrReceiptVersionConflict = errors.New("receipt was changed since it was loaded")
 	// ErrRevisionNotFound reports a revision number the receipt does not have.
 	ErrRevisionNotFound = errors.New("receipt revision not found")
+	// errReceiptCreationKeyTaken reports that a concurrent create committed the
+	// same creation key first. The application looks that receipt up.
+	errReceiptCreationKeyTaken = errors.New("receipt creation key is already used")
 )
 
 // BankAccount is one organization bank account as the API returns it. A bank

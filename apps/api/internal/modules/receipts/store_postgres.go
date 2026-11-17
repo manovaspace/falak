@@ -66,7 +66,7 @@ const receiptReferenceJoins = ` LEFT JOIN receipts.bank_accounts pa ON pa.org_id
 
 const receiptSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.payer_account_id::text,pa.holder_name||' — '||pa.bank_name,r.receiver_id::text,rc.name,r.version FROM receipts.receipts r JOIN receipts.receipt_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + receiptReferenceJoins + receiptPaidLateral
 
-const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason FROM receipts.receipt_payments p`
+const paymentSelect = `SELECT p.id,p.receipt_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text FROM receipts.receipt_payments p`
 
 // scopeReceiptWhere appends the organization from the request context to a
 // filter fragment built by the HTTP layer. The caller's argument slice is not
@@ -321,6 +321,21 @@ func (s *PostgresStore) Receipt(ctx context.Context, id string) (Receipt, *strin
 	return item, key, nil
 }
 
+// ReceiptByCreationKey resolves a create's idempotency key inside the caller's
+// organization. The lookup is scoped by org_id, so another organization's key
+// is never visible here.
+func (s *PostgresStore) ReceiptByCreationKey(ctx context.Context, key string) (string, string, bool, error) {
+	var receiptID, creationHash string
+	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM receipts.receipts WHERE org_id=$1 AND creation_key=$2`, tenancy.MustOrg(ctx), key).Scan(&receiptID, &creationHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	return receiptID, creationHash, true, nil
+}
+
 func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) error {
 	// The receipt and its optional first payment commit together. A create-time
 	// payment has no idempotency key: NULL is the absence of one, not a value.
@@ -366,6 +381,17 @@ func (s *PostgresStore) InsertReceipt(ctx context.Context, input ReceiptInsert) 
 		Extras: extras, PayerAccountID: payerAccountID, ReceiverID: receiverID,
 	}); err != nil {
 		return err
+	}
+	// The creation key is written in the same transaction as the receipt. The
+	// unique index on (org_id, creation_key) rejects a concurrent create with the
+	// same key, which then rolls back with its own receipt and usage row.
+	if input.CreationKey != nil && input.CreationHash != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE receipts.receipts SET creation_key=$3,creation_hash=$4 WHERE org_id=$1 AND id=$2`, orgID, receiptID, *input.CreationKey, *input.CreationHash); err != nil {
+			if isUniqueViolation(err) {
+				return errReceiptCreationKeyTaken
+			}
+			return err
+		}
 	}
 	if input.InitialPayment != nil {
 		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
@@ -539,9 +565,13 @@ func (s *PostgresStore) ExportReceipts(ctx context.Context, where string, args [
 // callers therefore serialize on the receipt row and cannot overpay it.
 func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Payment, error) {
 	orgID := tenancy.MustOrg(ctx)
+	requestHash := paymentRequestHash(in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.Method)
 	if in.IdempotencyKey != "" {
 		existing, err := paymentForReceipt(ctx, s.db, orgID, in.IdempotencyKey, in.ReceiptID)
 		if err == nil {
+			if err := checkReplayHash(existing, requestHash); err != nil {
+				return Payment{}, err
+			}
 			return s.paymentWithName(ctx, existing)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -574,6 +604,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		if errors.As(err, &overpayment) && in.IdempotencyKey != "" {
 			existing, keyErr := paymentForReceipt(ctx, tx, orgID, in.IdempotencyKey, in.ReceiptID)
 			if keyErr == nil {
+				if hashErr := checkReplayHash(existing, requestHash); hashErr != nil {
+					return Payment{}, hashErr
+				}
 				if commitErr := tx.Commit(); commitErr != nil {
 					return Payment{}, commitErr
 				}
@@ -587,9 +620,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 
 	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), orgID, in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey)).Scan(&insertedID)
+	err = tx.QueryRowContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
+		uuid.NewString(), orgID, in.ReceiptID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
 		// when it belongs to this receipt; a key owned by another receipt is a
@@ -602,6 +635,9 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (org_id, idempotency_key)
 		}
 		if findErr != nil {
 			return Payment{}, findErr
+		}
+		if err := checkReplayHash(existing, requestHash); err != nil {
+			return Payment{}, err
 		}
 		if err := tx.Commit(); err != nil {
 			return Payment{}, err
@@ -912,7 +948,7 @@ func loadPayments(ctx context.Context, db *sql.DB, receiptID string) ([]Payment,
 	payments := make([]Payment, 0)
 	for rows.Next() {
 		var payment Payment
-		if err := rows.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason); err != nil {
+		if err := rows.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash); err != nil {
 			return nil, err
 		}
 		payments = append(payments, payment)
@@ -950,10 +986,20 @@ type paymentQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
+// checkReplayHash refuses a replay whose key was used for a different payment.
+// A stored payment with no request hash predates the idempotency columns and
+// keeps the replay it always had.
+func checkReplayHash(existing Payment, requestHash string) error {
+	if existing.RequestHash != "" && existing.RequestHash != requestHash {
+		return ErrIdempotencyKeyConflict
+	}
+	return nil
+}
+
 // scanPayment reads exactly the columns selected by paymentSelect.
 func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 	var payment Payment
-	err := scanner.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason)
+	err := scanner.Scan(&payment.ID, &payment.ReceiptID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash)
 	return payment, err
 }
 

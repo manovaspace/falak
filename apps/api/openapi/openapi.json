@@ -8549,6 +8549,11 @@
                     "format": "binary",
                     "type": "string"
                   },
+                  "idempotency_key": {
+                    "description": "Optional. Reuse across retries: the same key with the same body returns the receipt already created without a second upload; the same key with a different body is refused with payment_idempotency_key_conflict (409)",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
                   "lines": {
                     "description": "JSON array of receipt lines; requires receipt_lines_enabled for the organization",
                     "type": "string"
