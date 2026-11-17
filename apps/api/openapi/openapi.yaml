@@ -969,6 +969,7 @@ paths:
                 payment_method: { type: string, enum: [cash, card, transfer, cheque, other], description: Method for paid_amount; defaults to cash and is ignored without paid_amount }
                 paid_at: { type: string, format: date-time, description: Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount }
                 file: { type: string, format: binary, description: "Optional photo. PDF, JPEG, or PNG; default limit 10 MiB" }
+                idempotency_key: { type: string, maxLength: 64, description: "Optional. Reuse across retries: the same key with the same body returns the receipt already created without a second upload; the same key with a different body is refused with payment_idempotency_key_conflict (409)" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "201":

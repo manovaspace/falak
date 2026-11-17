@@ -3490,6 +3490,10 @@ export type CreateReceiptData = {
          * Optional photo. PDF, JPEG, or PNG; default limit 10 MiB
          */
         file?: Blob | File;
+        /**
+         * Optional. Reuse across retries: the same key with the same body returns the receipt already created without a second upload; the same key with a different body is refused with payment_idempotency_key_conflict (409)
+         */
+        idempotency_key?: string;
     };
     path?: never;
     query?: never;

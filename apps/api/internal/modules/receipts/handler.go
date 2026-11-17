@@ -308,6 +308,9 @@ func (h Handler) create(c fiber.Ctx) error {
 		quantity = &quantityText
 		quantityUnit = &unit
 	}
+	// requestedPurchaseAt is the purchase_at the client sent, captured before the
+	// server-time default below; only a sent value enters the idempotency hash.
+	var requestedPurchaseAt *time.Time
 	purchaseAt := time.Now().UTC()
 	if value := strings.TrimSpace(c.FormValue("purchase_at")); value != "" {
 		purchaseAt, err = time.Parse(time.RFC3339, value)
@@ -315,6 +318,8 @@ func (h Handler) create(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "purchase_at must be an ISO-8601 instant")
 		}
 		purchaseAt = purchaseAt.UTC()
+		sentPurchaseAt := purchaseAt
+		requestedPurchaseAt = &sentPurchaseAt
 	}
 	var dueOn *string
 	if value := strings.TrimSpace(c.FormValue("due_on")); value != "" {
@@ -333,6 +338,9 @@ func (h Handler) create(c fiber.Ctx) error {
 		if method == "" {
 			method = "cash"
 		}
+		// requestedPaidAt is the paid_at the client sent, captured before the
+		// purchase_at default below; only a sent value enters the idempotency hash.
+		var requestedPaidAt *time.Time
 		paidAt := purchaseAt
 		if value := strings.TrimSpace(c.FormValue("paid_at")); value != "" {
 			paidAt, err = time.Parse(time.RFC3339, value)
@@ -340,8 +348,10 @@ func (h Handler) create(c fiber.Ctx) error {
 				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "paid_at must be an ISO-8601 instant")
 			}
 			paidAt = paidAt.UTC()
+			sentPaidAt := paidAt
+			requestedPaidAt = &sentPaidAt
 		}
-		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt}
+		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt, RequestedPaidAt: requestedPaidAt}
 	}
 	payerAccountID, err := h.activePayerAccount(c, c.FormValue("payer_account_id"))
 	if err != nil {
@@ -368,9 +378,10 @@ func (h Handler) create(c fiber.Ctx) error {
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
-		DueOn: dueOn, InitialPayment: initialPayment,
+		DueOn: dueOn, InitialPayment: initialPayment, RequestedPurchaseAt: requestedPurchaseAt,
 		PayerAccountID: uuidText(payerAccountID), ReceiverID: uuidText(receiverID),
 		Extras: extras, Lines: lines,
+		IdempotencyKey: c.FormValue("idempotency_key"),
 	})
 	if err != nil {
 		var limit *planlimits.LimitError
@@ -394,6 +405,10 @@ func (h Handler) create(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
 		case errReceiptPayerRequired:
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
+		case errPaymentIdempotencyKey:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
+		case ErrIdempotencyKeyConflict:
+			return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
 		default:
 			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save receipt metadata")
 		}

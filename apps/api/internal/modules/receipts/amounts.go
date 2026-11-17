@@ -35,6 +35,9 @@ type Payment struct {
 	VoidedAt          *time.Time `json:"voided_at,omitempty"`
 	VoidedBySubject   *string    `json:"voided_by_subject,omitempty"`
 	VoidReason        *string    `json:"void_reason,omitempty"`
+	// RequestHash is the stored paymentRequestHash, read only to compare a replay.
+	// It is never serialized.
+	RequestHash string `json:"-"`
 }
 
 // fromMinorUnits converts Rial minor units to a Toman decimal string with

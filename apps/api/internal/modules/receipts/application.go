@@ -36,6 +36,9 @@ type CreatePaymentInput struct {
 	AmountMinorUnits string
 	Method           string
 	PaidAt           time.Time
+	// RequestedPaidAt is the paid_at the client sent, nil when it sent none. Only
+	// this value enters the creation hash; PaidAt holds the defaulted instant.
+	RequestedPaidAt *time.Time
 }
 
 // CreateReceiptInput carries the validated purchase fields and file bytes
@@ -50,18 +53,26 @@ type CreateReceiptInput struct {
 	QuantityUnit     *string
 	Notes            string
 	PurchaseAt       time.Time
-	UploaderSubject  string
-	OriginalFilename string
-	MediaType        string
-	Contents         []byte
-	DueOn            *string
-	InitialPayment   *CreatePaymentInput
+	// RequestedPurchaseAt is the purchase_at the client sent, nil when it sent
+	// none. Only this value enters the creation hash; PurchaseAt holds the
+	// defaulted server time.
+	RequestedPurchaseAt *time.Time
+	UploaderSubject     string
+	OriginalFilename    string
+	MediaType           string
+	Contents            []byte
+	DueOn               *string
+	InitialPayment      *CreatePaymentInput
 	// PayerAccountID and ReceiverID are canonical UUID text or nil; the HTTP
 	// layer has already checked that each row is active and in the organization.
 	PayerAccountID *string
 	ReceiverID     *string
 	Extras         map[string]any
 	Lines          []ReceiptLine
+	// IdempotencyKey is optional. Trimmed, at most 64 characters. A key makes a
+	// replayed create return the receipt it made when the body is the same, and
+	// refuses a different body with ErrIdempotencyKeyConflict. Empty means none.
+	IdempotencyKey string
 }
 
 // ReceiptCreationApplication coordinates private file upload, metadata insert,
@@ -149,6 +160,32 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 			PaidAt:           payment.PaidAt,
 		}
 	}
+	// An idempotency key makes a retried create return the receipt it made. The
+	// key and the request hash are checked before the upload, so a replay writes
+	// no object, row, usage or outbox event.
+	key := strings.TrimSpace(input.IdempotencyKey)
+	if utf8.RuneCountInString(key) > 64 {
+		return Receipt{}, errPaymentIdempotencyKey
+	}
+	var requestHash string
+	if key != "" {
+		hash, err := createRequestHash(input, hasFile, title, notes, initialPayment)
+		if err != nil {
+			return Receipt{}, errReceiptMetadata
+		}
+		requestHash = hash
+		storedID, storedHash, found, err := a.store.ReceiptByCreationKey(ctx, key)
+		if err != nil {
+			return Receipt{}, errReceiptMetadata
+		}
+		if found {
+			return a.replayCreate(ctx, storedID, storedHash, requestHash)
+		}
+	}
+	var creationKey, creationHash *string
+	if key != "" {
+		creationKey, creationHash = &key, &requestHash
+	}
 	var storedKey, filename, mediaType *string
 	var fileSize *int64
 	if hasFile {
@@ -174,9 +211,20 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
 		PayerAccountID: input.PayerAccountID, ReceiverID: input.ReceiverID,
 		Extras: input.Extras, Lines: input.Lines,
+		CreationKey: creationKey, CreationHash: creationHash,
 	}); err != nil {
 		if errors.Is(err, planlimits.ErrLimitReached) {
 			return Receipt{}, err
+		}
+		if errors.Is(err, errReceiptCreationKeyTaken) {
+			// A concurrent create with this key committed first. The deferred cleanup
+			// deletes this request's object; its key is unique to this request, so
+			// the winner's object is not touched.
+			storedID, storedHash, found, lookupErr := a.store.ReceiptByCreationKey(ctx, key)
+			if lookupErr != nil || !found {
+				return Receipt{}, errReceiptMetadata
+			}
+			return a.replayCreate(ctx, storedID, storedHash, requestHash)
 		}
 		return Receipt{}, errReceiptMetadata
 	}
@@ -189,6 +237,65 @@ func (a *ReceiptCreationApplication) Create(ctx context.Context, input CreateRec
 		return Receipt{}, errReceiptMetadata
 	}
 	return created, nil
+}
+
+// replayCreate answers a create whose key is already held. The same body returns
+// the stored receipt; a different body is refused and nothing is written.
+func (a *ReceiptCreationApplication) replayCreate(ctx context.Context, receiptID, storedHash, requestHash string) (Receipt, error) {
+	if storedHash != requestHash {
+		return Receipt{}, ErrIdempotencyKeyConflict
+	}
+	receipt, _, err := a.store.Receipt(ctx, receiptID)
+	if err != nil {
+		return Receipt{}, errReceiptMetadata
+	}
+	return receipt, nil
+}
+
+// createRequestHash hashes the create body as a replay must repeat it: the
+// normalized text, the purchase_at and paid_at the client sent (never the
+// server defaults), the file digest and name, the initial payment, extras and
+// lines. The file fields are hashed only when a file is sent.
+func createRequestHash(input CreateReceiptInput, hasFile bool, title, notes *string, payment *ReceiptPaymentInsert) (string, error) {
+	extras, err := canonicalJSON(input.Extras)
+	if err != nil {
+		return "", err
+	}
+	lines, err := canonicalJSON(input.Lines)
+	if err != nil {
+		return "", err
+	}
+	fields := receiptHashFields{
+		Title: textOrEmpty(title), CategoryID: input.CategoryID,
+		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
+		Quantity: textOrEmpty(input.Quantity), QuantityUnit: textOrEmpty(input.QuantityUnit),
+		Notes: textOrEmpty(notes), PurchaseAt: optionalHashTime(input.RequestedPurchaseAt), DueOn: textOrEmpty(input.DueOn),
+		PayerAccountID: textOrEmpty(input.PayerAccountID), ReceiverID: textOrEmpty(input.ReceiverID),
+		Extras: extras, Lines: lines,
+	}
+	if hasFile {
+		fields.FileDigest = fileDigest(input.Contents)
+		fields.OriginalFilename = cleanFilename(input.OriginalFilename)
+		fields.MediaType = input.MediaType
+	}
+	if payment != nil {
+		fields.HasPayment = true
+		fields.PaymentEnteredAmount = payment.EnteredAmount
+		fields.PaymentAmountMinorUnits = payment.AmountMinorUnits
+		fields.PaymentMethod = payment.Method
+		if input.InitialPayment != nil {
+			fields.PaymentPaidAt = optionalHashTime(input.InitialPayment.RequestedPaidAt)
+		}
+	}
+	return receiptRequestHash(fields), nil
+}
+
+// textOrEmpty reads an optional text field; an absent field hashes as "".
+func textOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 func validPaymentMethod(method string) bool {
