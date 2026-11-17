@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { opsApi } from "../lib/api";
 import { inventoryKeys } from "../lib/data/inventory";
+import { useItemBalancesPage } from "../lib/data/inventory-detail";
 import {
   useCategories,
   useItem,
@@ -16,6 +17,7 @@ import { useLedgerPage } from "../lib/data/ledger";
 import { itemToUi } from "../lib/data/mappers";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
+import type { PageSize } from "../lib/list";
 import { localizedName } from "../lib/localized-name";
 import type {
   CatalogActions,
@@ -258,23 +260,24 @@ function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
   );
 }
 
+/** Stock rows per page in the stock-by-location section. */
+const STOCK_PAGE_SIZE: PageSize = 10;
+
 /**
  * Stock of one item at each location that has ledger rows for it. Locations
- * with no movements are not listed; they hold no stock to show.
+ * with no movements are not listed; they hold no stock to show. One server
+ * page at a time, so an item with many locations is never cut off.
  */
 function ItemStockByLocation({ item }: { item: Item }) {
   const { locale, t, localizeDigits } = useI18n();
-  const balances = useQuery({
-    queryKey: [...inventoryKeys.balances, "item", item.id],
-    queryFn: () =>
-      opsApi.listBalances({
-        item_id: item.id,
-        has_movements: true,
-        page: 1,
-        page_size: 100,
-      }),
-  });
-  const rows = balances.data?.items ?? [];
+  // Stored with the item it belongs to, so a different item starts at page 1.
+  const [pageState, setPageState] = useState({ itemId: item.id, page: 1 });
+  const page = pageState.itemId === item.id ? pageState.page : 1;
+  const setPage = (next: number) =>
+    setPageState({ itemId: item.id, page: next });
+  const balances = useItemBalancesPage(item.id, page, STOCK_PAGE_SIZE, true);
+  const rows = balances.items;
+  const totalPages = Math.max(1, Math.ceil(balances.total / STOCK_PAGE_SIZE));
   const names = useNames({
     itemIds: [],
     locationIds: rows.map((row) => row.location_id),
@@ -285,16 +288,19 @@ function ItemStockByLocation({ item }: { item: Item }) {
       <div className="section-heading">
         <h3>{t("stockByLocation")}</h3>
       </div>
-      {balances.isError && (
+      {balances.status === "error" && (
         <InlineLoadError
           message={t("catalogLoadFailed")}
-          onRetry={() => void balances.refetch()}
+          onRetry={balances.retry}
         />
       )}
-      {balances.data === undefined && !balances.isError && (
+      {balances.status === "loading" && (
         <p role="status" className="field-hint">
           {t("loading")}
         </p>
+      )}
+      {balances.status === "ready" && balances.total === 0 && (
+        <p className="field-hint">{t("empty")}</p>
       )}
       <div className="management-list">
         {rows.map((row) => {
@@ -313,6 +319,21 @@ function ItemStockByLocation({ item }: { item: Item }) {
           );
         })}
       </div>
+      {totalPages > 1 && (
+        <EntityPagination
+          page={page}
+          totalPages={totalPages}
+          prevLabel={t("paginationPrevious")}
+          nextLabel={t("paginationNext")}
+          pageOf={({ page: p, total: tot }) =>
+            t("receiptsPageOf")
+              .replace("{page}", String(p))
+              .replace("{of}", String(tot))
+          }
+          onPageChange={setPage}
+          locale={locale === "fa" ? "fa-IR" : "en-US"}
+        />
+      )}
     </section>
   );
 }

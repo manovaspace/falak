@@ -69,13 +69,20 @@ function pageStatus(isError: boolean, hasData: boolean): InventoryPageStatus {
  * One server page of the item catalog. Search, status, sort and paging happen
  * in SQL so the count stays true past the first page; balances are joined by
  * the screen for these rows only, never fetched as a dump here.
+ *
+ * `isActive` adds `is_active` to the query when it is set. When it is
+ * undefined the parameter is omitted, so the server returns both states.
  */
 export function useInventoryItemsPage(
   state: InventoryListState,
   enabled: boolean,
   inStock = false,
+  isActive?: boolean,
 ): InventoryItemsPageResult {
-  const params = inventoryItemsQuery(state, inStock);
+  const params = {
+    ...inventoryItemsQuery(state, inStock),
+    ...(isActive === undefined ? {} : { is_active: isActive }),
+  };
   const result = useQuery({
     queryKey: [...inventoryKeys.items, "page", params],
     queryFn: () => opsApi.listItems(params),
@@ -97,12 +104,19 @@ export function useInventoryItemsPage(
   };
 }
 
-/** One server page of locations, searched and ordered by the API. */
+/**
+ * One server page of locations, searched and ordered by the API. `isActive`
+ * adds `is_active` only when it is set; when undefined both states come back.
+ */
 export function useInventoryLocationsPage(
   state: InventoryListState,
   enabled: boolean,
+  isActive?: boolean,
 ): InventoryPageResult<NamedEntity> {
-  const params = inventoryLocationsQuery(state);
+  const params = {
+    ...inventoryLocationsQuery(state),
+    ...(isActive === undefined ? {} : { is_active: isActive }),
+  };
   const result = useQuery({
     queryKey: [...inventoryKeys.locations, "page", params],
     queryFn: () => opsApi.listLocations(params),
