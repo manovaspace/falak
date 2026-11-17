@@ -8,12 +8,12 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
-ALTER TABLE receipts.receipt_payments ADD COLUMN request_hash text;
+ALTER TABLE receipts.receipt_payments ADD COLUMN IF NOT EXISTS request_hash text;
 
-ALTER TABLE receipts.receipts ADD COLUMN creation_key text, ADD COLUMN creation_hash text;
+ALTER TABLE receipts.receipts ADD COLUMN IF NOT EXISTS creation_key text, ADD COLUMN IF NOT EXISTS creation_hash text;
 
 -- squawk-ignore require-concurrent-index-creation -- goose wraps this migration in a transaction; the columns were added above and are NULL on every row, so the partial index starts empty
-CREATE UNIQUE INDEX receipts_creation_key_uq ON receipts.receipts (org_id, creation_key) WHERE creation_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS receipts_creation_key_uq ON receipts.receipts (org_id, creation_key) WHERE creation_key IS NOT NULL;
 
 -- +goose Down
 SET lock_timeout = '5s';
