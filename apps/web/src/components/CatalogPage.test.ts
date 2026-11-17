@@ -21,7 +21,7 @@ describe("catalogPageQuery", () => {
     });
     assert.deepEqual(query, {
       page: 2,
-      page_size: 15,
+      page_size: 20,
       sort: "name_asc",
     } satisfies CatalogQuery);
   });
@@ -142,13 +142,9 @@ describe("smallCatalogRows", () => {
 describe("CatalogPage server-backed lists", () => {
   it("reads items and locations through the server query, not the preloaded store", () => {
     assert.ok(
-      content.includes("opsApi.listItems(query)") &&
-        content.includes("opsApi.listLocations(query)"),
-      "CatalogPage must page items and locations on the server",
-    );
-    assert.ok(
-      content.includes("catalogPageQuery("),
-      "CatalogPage must build the server query with catalogPageQuery",
+      content.includes("useInventoryItemsPage(") &&
+        content.includes("useInventoryLocationsPage("),
+      "CatalogPage must page items and locations on the server through the shared hooks",
     );
   });
 

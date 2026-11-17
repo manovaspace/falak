@@ -13,17 +13,18 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { opsApi } from "../lib/api";
 import { countLabel } from "../lib/count-label";
-import { inventoryKeys } from "../lib/data/inventory";
+import {
+  useInventoryItemsPage,
+  useInventoryLocationsPage,
+} from "../lib/data/inventory";
 import { useCategories } from "../lib/data/inventory-lookups";
-import { itemToUi, locationToUi } from "../lib/data/mappers";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
+import type { InventoryListState } from "../lib/inventory-list";
 import { localizedName } from "../lib/localized-name";
 import { normalizeSearchText } from "../lib/search-text";
 import { useShellTitle } from "../lib/shell-title";
@@ -64,7 +65,7 @@ const STATUS_LABEL_KEY = {
 } as const;
 
 /** Rows per page. Items and locations use the same size as the server page. */
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20;
 /** Debounce for typing in the search box before the server query runs. */
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -156,49 +157,6 @@ export function smallCatalogRows<
     );
 }
 
-/**
- * One server page of items or locations. Only the requested kind is enabled,
- * so the other query never reaches the network.
- */
-function useServerCatalogPage(
-  kind: "items" | "locations",
-  params: CatalogPageParams,
-  enabled: boolean,
-): { rows: CatalogRow[]; total: number; status: LoadStatus; retry(): void } {
-  const query = catalogPageQuery(params);
-  const items = useQuery({
-    queryKey: [...inventoryKeys.items, "catalog", query],
-    queryFn: () => opsApi.listItems(query),
-    enabled: enabled && kind === "items",
-    placeholderData: (previous) => previous,
-  });
-  const locations = useQuery({
-    queryKey: [...inventoryKeys.locations, "catalog", query],
-    queryFn: () => opsApi.listLocations(query),
-    enabled: enabled && kind === "locations",
-    placeholderData: (previous) => previous,
-  });
-  const active = kind === "items" ? items : locations;
-  const rows = useMemo<CatalogRow[]>(
-    () =>
-      kind === "items"
-        ? (items.data?.items ?? []).map(itemToUi)
-        : (locations.data?.items ?? []).map(locationToUi),
-    [kind, items.data, locations.data],
-  );
-  const status: LoadStatus = active.isError
-    ? "error"
-    : active.data === undefined
-      ? "loading"
-      : "ready";
-  return {
-    rows,
-    total: active.data?.total ?? 0,
-    status,
-    retry: () => void active.refetch(),
-  };
-}
-
 export default function CatalogPage({
   kind: catalog,
   store,
@@ -284,11 +242,31 @@ export default function CatalogPage({
   const categories = useCategories(
     listActive && (catalog === "items" || catalog === "categories"),
   );
-  const server = useServerCatalogPage(
-    catalog === "items" ? "items" : "locations",
-    { q, page, status: statusFilter, sort },
-    listActive && serverBacked,
+  // The status pill is not part of the list state: it goes to the shared
+  // hooks as isActive, and "all" leaves is_active out of the query.
+  const isActive =
+    statusFilter === "all" ? undefined : statusFilter === "active";
+  const sortKey = sort === "nameAsc" ? "name_asc" : "name_desc";
+  const listState: InventoryListState = {
+    q,
+    page,
+    size: PAGE_SIZE,
+    itemSort: sortKey,
+    locationSort: sortKey,
+    status: "all",
+  };
+  const itemsPage = useInventoryItemsPage(
+    listState,
+    listActive && catalog === "items",
+    false,
+    isActive,
   );
+  const locationsPage = useInventoryLocationsPage(
+    listState,
+    listActive && catalog === "locations",
+    isActive,
+  );
+  const server = catalog === "items" ? itemsPage : locationsPage;
 
   const staticRows = useMemo(
     () =>
@@ -304,7 +282,7 @@ export default function CatalogPage({
   );
 
   const rows: CatalogRow[] = serverBacked
-    ? server.rows
+    ? server.items
     : staticRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const total = serverBacked ? server.total : staticRows.length;
   const rowsStatus: LoadStatus = serverBacked
