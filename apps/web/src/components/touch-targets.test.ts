@@ -204,12 +204,7 @@ describe("touch targets below the lg breakpoint", () => {
     assert.ok(receipt.includes("<PriceInput"));
   });
 
-  it("raises DatePicker, Receipts, Timeline, Profile controls, and filter chips to 44px", () => {
-    const datePicker = read("components/DatePicker.tsx");
-    assert.ok(
-      datePicker.includes("touch-target"),
-      "DatePicker must apply touch-target to trigger and clear button",
-    );
+  it("raises Receipts, Timeline, Profile controls, and filter chips to 44px", () => {
     const receipts = read("components/ReceiptsPage.tsx");
     assert.ok(
       receipts.includes("min-h-11"),

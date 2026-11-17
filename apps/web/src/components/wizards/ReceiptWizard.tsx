@@ -11,6 +11,7 @@ import {
   DialogTitle,
   ProgressiveDialog,
 } from "@manovaspace/ui";
+import { DatePicker } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BankAccount,
@@ -32,7 +33,6 @@ import {
 } from "../../lib/receipt-draft";
 import type { ReceiptDraft } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
-import DatePicker from "../DatePicker";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
 import { PriceInput } from "../PriceInput";

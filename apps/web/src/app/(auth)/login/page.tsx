@@ -12,6 +12,7 @@ import {
   useTenantDocumentIdentity,
 } from "../../../lib/branding/use-tenant-document";
 import { I18nProvider, useI18n } from "../../../lib/i18n";
+import { KitLocaleBridge } from "../../../lib/kit-locale";
 import { toE164IranMobile } from "../../../lib/phone";
 import { useHostTenant } from "../../../lib/tenant/use-host-tenant";
 
@@ -89,7 +90,9 @@ function LoginRouteContent() {
 export default function LoginRoutePage() {
   return (
     <I18nProvider>
-      <LoginRouteContent />
+      <KitLocaleBridge>
+        <LoginRouteContent />
+      </KitLocaleBridge>
     </I18nProvider>
   );
 }

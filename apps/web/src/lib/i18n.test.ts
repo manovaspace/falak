@@ -34,7 +34,6 @@ const SMOKE_FILES = [
   "components/InventoryPage.tsx",
   "components/ActivityPage.tsx",
   "components/ActivityFilters.tsx",
-  "components/DatePicker.tsx",
   "components/wizards/MovementWizard.tsx",
   "components/wizards/ItemPicker.tsx",
   "components/wizards/StepContent.tsx",
