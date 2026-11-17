@@ -119,11 +119,3 @@ export function serializeActivityQuery(query: ActivityQuery): string {
 
   return params.toString();
 }
-
-export function dropUnknownItemIds(
-  ids: string[],
-  items: { id: string }[],
-): string[] {
-  const known = new Set(items.map((item) => item.id));
-  return ids.filter((id) => known.has(id));
-}

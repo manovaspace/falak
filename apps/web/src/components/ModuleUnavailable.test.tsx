@@ -39,12 +39,9 @@ describe("ops layout data gating", () => {
     "utf-8",
   );
 
-  it("enables the store only after the route module is allowed", () => {
-    const start = source.indexOf("const dataEnabled");
-    assert.notEqual(start, -1);
-    const block = source.slice(start, source.indexOf("const {", start));
-    assert.match(block, /moduleAllowed/);
-    assert.match(source, /useStore\(dataEnabled\)/);
+  it("reads the store without a preload gate", () => {
+    assert.equal(source.includes("dataEnabled"), false);
+    assert.match(source, /useStore\(\)/);
   });
 
   it("renders the module empty state before permissions and data screens", () => {

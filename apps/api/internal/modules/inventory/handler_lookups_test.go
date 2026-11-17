@@ -42,11 +42,6 @@ func (s *lookupStore) GetItemByID(context.Context, uuid.UUID) (*models.Item, err
 	return s.item, s.err
 }
 
-func (s *lookupStore) GetLocationByID(context.Context, uuid.UUID) (*models.Location, error) {
-	s.calls++
-	return s.location, s.err
-}
-
 func (s *lookupStore) GetCategoryByID(context.Context, uuid.UUID) (*models.Category, error) {
 	s.calls++
 	return s.category, s.err

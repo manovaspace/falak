@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
-  dropUnknownItemIds,
   parseActivityQuery,
   serializeActivityQuery,
 } from "./activity-filter-url";
@@ -110,11 +109,6 @@ describe("activity filter URL", () => {
   it("skips item ids with malformed escapes", () => {
     const parsed = parseActivityQuery(new URLSearchParams("items=%E0%A4%A,ok"));
     assert.deepEqual(parsed.filter.itemIds, ["ok"]);
-  });
-
-  it("dropUnknownItemIds keeps only ids present in items, preserving order", () => {
-    const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
-    assert.deepEqual(dropUnknownItemIds(["c", "x", "a"], items), ["c", "a"]);
   });
 
   it("lists every key the serializer can write so the route can clear them", () => {

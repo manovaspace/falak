@@ -53,7 +53,6 @@ describe("HomePage Component Contract & Architecture", () => {
 
     const testProps: Partial<HomePageProps> = {
       user: staffUser,
-      pending: false,
     };
     assert.equal(testProps.user?.role, "staff");
   });
@@ -163,20 +162,6 @@ describe("HomePage Rendering & Quick Action Row", () => {
       htmlAdmin.includes("adjust-strip"),
       "Admin must see the adjust action",
     );
-  });
-
-  it("disables action buttons and renders sr-only loading text when pending", () => {
-    const htmlPending = render(
-      createElement(HomePage, {
-        user: supervisorUser,
-        pending: true,
-        onAction: () => {},
-      }),
-    );
-
-    assert.ok(htmlPending.includes("disabled"));
-    assert.ok(htmlPending.includes('role="status"'));
-    assert.ok(htmlPending.includes("sr-only"));
   });
 
   it("renders ModuleHomeGrid sections beneath the quick action row", () => {

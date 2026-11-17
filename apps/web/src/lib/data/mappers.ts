@@ -27,13 +27,13 @@ import type {
 } from "../store";
 
 /** Waste reasons are a fixed server-side list; the API rejects anything else. */
-export const WASTE_REASON_CODES = [
+const WASTE_REASON_CODES = [
   "spoiled",
   "damaged",
   "prep_error",
   "other",
 ] as const;
-export type WasteReasonCode = (typeof WASTE_REASON_CODES)[number];
+type WasteReasonCode = (typeof WASTE_REASON_CODES)[number];
 
 const WASTE_REASON_NAMES: Record<WasteReasonCode, { fa: string; en: string }> =
   {

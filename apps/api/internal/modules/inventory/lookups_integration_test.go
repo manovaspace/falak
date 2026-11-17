@@ -63,15 +63,6 @@ func TestLookupsByIDAndIDsFiltersStayInTheOrganization(t *testing.T) {
 		if _, err := store.GetItemByID(ctxA, uuid.New()); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("unknown item err = %v, want ErrNotFound", err)
 		}
-		if location, err := store.GetLocationByID(ctxA, cold.ID); err != nil || location.Code != "LKP-A" {
-			t.Fatalf("own location = %+v, err %v", location, err)
-		}
-		if _, err := store.GetLocationByID(ctxB, cold.ID); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("foreign location err = %v, want ErrNotFound", err)
-		}
-		if _, err := store.GetLocationByID(ctxA, uuid.New()); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("unknown location err = %v, want ErrNotFound", err)
-		}
 		if category, err := store.GetCategoryByID(ctxA, dairy.ID); err != nil || category.Slug != "lookup-dairy" {
 			t.Fatalf("own category = %+v, err %v", category, err)
 		}

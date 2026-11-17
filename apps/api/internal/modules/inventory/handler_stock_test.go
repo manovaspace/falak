@@ -164,9 +164,9 @@ func TestGetItemByIDNotFound(t *testing.T) {
 	}
 }
 
-// TestGetLocationByIDRunsOneRowListQuery checks that GET /locations/:id reads
+// TestGetLocationRunsOneRowListQuery checks that GET /locations/:id reads
 // through the list query filtered to the id, with a page of one.
-func TestGetLocationByIDRunsOneRowListQuery(t *testing.T) {
+func TestGetLocationRunsOneRowListQuery(t *testing.T) {
 	id := uuid.New()
 	store := &recordingStockStore{locations: []models.Location{{ID: id, Code: "LOC-1"}}}
 	app := newErrorEnvelopeApp()
@@ -195,7 +195,7 @@ func TestGetLocationByIDRunsOneRowListQuery(t *testing.T) {
 	}
 }
 
-func TestGetLocationByIDNotFound(t *testing.T) {
+func TestGetLocationNotFound(t *testing.T) {
 	store := &recordingStockStore{}
 	app := newErrorEnvelopeApp()
 	app.Get("/locations/:id", NewHandler(store).GetLocation)

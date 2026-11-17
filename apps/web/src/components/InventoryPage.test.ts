@@ -4,31 +4,6 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { pageSlice } from "../lib/list";
 
-const createTestStore = () => ({
-  categories: [
-    { id: "c1", name: { fa: "پروتئین", en: "Protein" }, active: true },
-    { id: "c2", name: { fa: "مواد اولیه", en: "Ingredients" }, active: true },
-    { id: "c3", name: { fa: "نظافت", en: "Cleaning" }, active: true },
-    { id: "c4", name: { fa: "ملزومات", en: "Supplies" }, active: true },
-  ],
-  locations: [
-    { id: "l1", name: { fa: "انبار اصلی", en: "Main storage" }, active: true },
-    { id: "l2", name: { fa: "آشپزخانه", en: "Kitchen" }, active: true },
-    { id: "l3", name: { fa: "سردخانه", en: "Cold room" }, active: true },
-    { id: "l4", name: { fa: "سالن", en: "Dining area" }, active: true },
-  ],
-  items: Array.from({ length: 23 }, (_, i) => ({
-    id: `i${i + 1}`,
-    name: { fa: `کالا ${i + 1}`, en: `Item ${i + 1}` },
-    categoryId: "c1",
-    unit: "kg" as const,
-    condition: "ambient" as const,
-    glyph: "IT",
-    color: "gold",
-    active: true,
-  })),
-});
-
 const inventoryDir = path.resolve(__dirname, "./inventory");
 const inventoryFiles = [
   "InventoryPage.tsx",
@@ -395,8 +370,7 @@ describe("InventoryPage server list", () => {
   });
 
   it("pages 20 rows at a time over a 23-item store", () => {
-    const store = createTestStore();
-    const total = store.items.length;
+    const total = 23;
     const size = 20;
 
     const first = pageSlice(1, size, total);

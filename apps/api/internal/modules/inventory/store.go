@@ -20,7 +20,6 @@ type Store interface {
 	// GetItemByID is the cross-module item port the receipts module reads
 	// through (ADR-052). It never exposes inventory SQL to another module.
 	GetItemByID(ctx context.Context, id uuid.UUID) (*models.Item, error)
-	GetLocationByID(ctx context.Context, id uuid.UUID) (*models.Location, error)
 	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.Category, error)
 	GetLocationSettings(ctx context.Context, page pagination.Params, filter LocationSettingsFilters) (pagination.Result[models.ItemLocationSettings], error)
 	GetInventoryBalances(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error)
