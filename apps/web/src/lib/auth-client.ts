@@ -7,6 +7,7 @@ import {
   reportAccessBlock,
 } from "./access-block";
 import { normalizeBrandColor } from "./branding/palette";
+import { clearDrafts, clearSignedOut, markSignedOut } from "./drafts";
 import { type ModuleName, modulesFromSession } from "./modules";
 import {
   getOrgDirectory,
@@ -623,6 +624,7 @@ export async function signIn(
   }
   try {
     await adoptSession(token);
+    clearSignedOut();
   } catch (error) {
     clearSession();
     // A 401/403 from `/auth/session` means the token names no organization.
@@ -638,6 +640,14 @@ export async function signIn(
 export async function signOut() {
   generation += 1;
   clearSession();
+  if (typeof window !== "undefined") {
+    try {
+      clearDrafts(window.localStorage);
+    } catch {
+      // Blocked storage holds no drafts to clear.
+    }
+  }
+  markSignedOut();
   try {
     await timedFetch(
       `${API_BASE}/auth/logout`,
