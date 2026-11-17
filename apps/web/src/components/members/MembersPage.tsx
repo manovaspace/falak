@@ -281,7 +281,7 @@ export function MembersPage() {
           canInvite ? (
             <Button
               type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
               onClick={() => dispatch({ type: "openInvite" })}
               aria-label={t("inviteMember")}
             >
