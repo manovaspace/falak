@@ -60,11 +60,9 @@ const messages = {
     no_permission_title: "عدم دسترسی پرسنل",
     no_permission_desc:
       "حساب کاربری شما دارای نقش staff نیست. لطفاً با دسترسی معتبر وارد شوید.",
-    token_login_title: "ورود با توکن دسترسی پرسنل",
-    token_login_desc:
-      "برای ورود در محیط محلی یا تست، توکن JWT پرسنل را وارد کنید.",
-    token_input_placeholder: "eyJh...",
-    submit_login: "ورود به کنسول",
+    sign_in_title: "ورود به کنسول پرسنل",
+    sign_in_desc: "برای ادامه با حساب کاربری پرسنل خود وارد شوید.",
+    sign_in_failed: "ورود انجام نشد. دوباره تلاش کنید.",
     seats: "کاربران (صندلی)",
     active_items: "اقلام فعال انبار",
     receipts_per_month: "رسیدها در ماه",
@@ -200,11 +198,9 @@ const messages = {
     no_permission_title: "Access Denied",
     no_permission_desc:
       "Your account does not have the 'staff' platform role. Please sign in with an authorized account.",
-    token_login_title: "Sign in with Staff Token",
-    token_login_desc:
-      "Enter a valid staff JWT bearer token to access local or staging console.",
-    token_input_placeholder: "eyJh...",
-    submit_login: "Sign In",
+    sign_in_title: "Sign in to the staff console",
+    sign_in_desc: "Continue with your staff account.",
+    sign_in_failed: "Sign-in did not complete. Try again.",
     seats: "Seats",
     active_items: "Active Items",
     receipts_per_month: "Monthly Receipts",
