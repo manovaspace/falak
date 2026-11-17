@@ -109,7 +109,7 @@ export default function ReceiptsPage({
           primaryAction={
             <Button
               type="button"
-              className="hidden lg:inline-flex min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+              className="hidden lg:inline-flex min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
               onClick={onOpenReceiptWizard}
               aria-label={t("addReceipt")}
             >

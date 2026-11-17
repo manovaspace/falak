@@ -502,7 +502,7 @@ export default function CatalogPage({
           {store.canManageCatalog && catalog !== "reasons" && (
             <Button
               type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target shrink-0 gap-1.5 cursor-pointer"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold shrink-0 gap-1.5 cursor-pointer"
               onClick={() => setAddingEntry(true)}
               aria-label={t(catalogTitleKeys[catalog])}
             >

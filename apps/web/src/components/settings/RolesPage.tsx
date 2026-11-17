@@ -364,7 +364,7 @@ export function RolesPage() {
           canManage ? (
             <Button
               type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold touch-target gap-1.5 cursor-pointer shrink-0"
+              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
               onClick={() => setEditing({ mode: "create" })}
               aria-label={t("iamRoleNew")}
             >
