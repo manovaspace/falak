@@ -1,23 +1,21 @@
 "use client";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  Input,
-  Label,
-  LockIcon,
-  Skeleton,
-} from "@manovaspace/ui";
-import { type ReactNode, useState } from "react";
+import { Button, Card, CardContent, LockIcon, Skeleton } from "@manovaspace/ui";
+import { type ReactNode, useEffect, useState } from "react";
 import { useStaffSession } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 
 export function StaffAuthGate({ children }: { children: ReactNode }) {
-  const { session, loading, loginWithToken, logout } = useStaffSession();
+  const { session, loading, logout } = useStaffSession();
   const { t } = useI18n();
-  const [tokenInput, setTokenInput] = useState("");
-  const [error, setError] = useState("");
+  const [authFailed, setAuthFailed] = useState(false);
+
+  // The OIDC callback returns failed sign-ins to the console with auth=failed.
+  useEffect(() => {
+    setAuthFailed(
+      new URLSearchParams(window.location.search).get("auth") === "failed",
+    );
+  }, []);
 
   if (loading) {
     return (
@@ -30,21 +28,8 @@ export function StaffAuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  // Not signed in: Show staff token login (dev/testing)
+  // Not signed in: start the Keycloak sign-in flow.
   if (!session) {
-    const handleLogin = (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!tokenInput.trim()) {
-        setError("Token is required");
-        return;
-      }
-      try {
-        loginWithToken(tokenInput.trim());
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Invalid token");
-      }
-    };
-
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md border-border shadow-md">
@@ -54,38 +39,31 @@ export function StaffAuthGate({ children }: { children: ReactNode }) {
                 <LockIcon className="size-6" />
               </div>
               <h1 className="text-xl font-bold tracking-tight text-foreground">
-                {t("token_login_title")}
+                {t("sign_in_title")}
               </h1>
               <p className="text-xs text-muted-foreground">
-                {t("token_login_desc")}
+                {t("sign_in_desc")}
               </p>
             </div>
 
-            <form onSubmit={handleLogin} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="staff-token" className="text-xs font-semibold">
-                  JWT Bearer Token
-                </Label>
-                <Input
-                  id="staff-token"
-                  type="password"
-                  placeholder={t("token_input_placeholder")}
-                  value={tokenInput}
-                  onChange={(e) => {
-                    setTokenInput(e.target.value);
-                    setError("");
-                  }}
-                  className="font-mono text-xs"
-                />
-                {error && (
-                  <span className="text-xs text-destructive">{error}</span>
-                )}
-              </div>
+            <div className="flex flex-col gap-4">
+              {authFailed && (
+                <p
+                  role="alert"
+                  className="text-center text-xs text-destructive"
+                >
+                  {t("sign_in_failed")}
+                </p>
+              )}
 
-              <Button type="submit" className="w-full font-semibold">
-                {t("submit_login")}
+              <Button
+                type="button"
+                className="w-full font-semibold"
+                onClick={() => window.location.assign("/auth/login")}
+              >
+                {t("sign_in")}
               </Button>
-            </form>
+            </div>
           </CardContent>
         </Card>
       </div>
