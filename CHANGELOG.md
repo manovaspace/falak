@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.24.0](https://github.com/manovaspace/falak/compare/v0.23.0...v0.24.0) (2026-11-17)
+
+
+### Features
+
+* **api:** idempotent receipt creation and payment replay checks (API-6, API-7) ([#302](https://github.com/manovaspace/falak/issues/302)) ([f2e88f5](https://github.com/manovaspace/falak/commit/f2e88f50e7b57fae526d431915ea87570e8977d7))
+* **console:** Keycloak OIDC sign-in routes with PKCE (WEB-4a) ([#303](https://github.com/manovaspace/falak/issues/303)) ([2759e87](https://github.com/manovaspace/falak/commit/2759e87d13068a3640ef4173b54c4c10ac3d5108))
+
+
+### Bug Fixes
+
+* **web:** hide header add button below lg ([#296](https://github.com/manovaspace/falak/issues/296)) ([62d4264](https://github.com/manovaspace/falak/commit/62d4264ba394a84281459a3c8025a7d3b046edec))
+* **web:** scope receipt drafts to the organization and clear them on sign-out (WEB-8) ([#300](https://github.com/manovaspace/falak/issues/300)) ([cb20bce](https://github.com/manovaspace/falak/commit/cb20bceb39941123610757f76602153f73b967da))
+
+
+### Code Refactoring
+
+* **web:** catalog lists use the shared inventory hooks (WEB-1 wave D) ([#301](https://github.com/manovaspace/falak/issues/301)) ([fd75ef5](https://github.com/manovaspace/falak/commit/fd75ef5da2d77901855a736d09f87f0f5fbffd9b))
+* **web:** remove the inventory preload (WEB-1 wave D) ([#297](https://github.com/manovaspace/falak/issues/297)) ([cbb4b2e](https://github.com/manovaspace/falak/commit/cbb4b2e1323f31108ac7cb2b240700059b90f9d8))
+
 ## [0.23.0](https://github.com/manovaspace/falak/compare/v0.22.0...v0.23.0) (2026-11-16)
 
 
