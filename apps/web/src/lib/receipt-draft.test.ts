@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { clearSignedOut, markSignedOut } from "./drafts";
 import {
   clearReceiptDraft,
   type DraftStorage,
   draftForStorage,
   isEmptyReceiptDraft,
   MAX_DRAFT_IMAGE_CHARS,
-  RECEIPT_DRAFT_STORAGE_KEY,
   type ReceiptWizardDraft,
   readReceiptDraft,
+  receiptDraftKey,
   writeReceiptDraft,
 } from "./receipt-draft";
+
+const ORG = "org-1";
+const KEY = receiptDraftKey(ORG);
 
 function memoryStorage(): DraftStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -46,50 +50,66 @@ const draft = (
 describe("receipt draft storage", () => {
   it("restores the draft saved for the same account", () => {
     const storage = memoryStorage();
-    assert.equal(writeReceiptDraft(storage, "u1", draft()), true);
-    assert.deepEqual(readReceiptDraft(storage, "u1"), draft());
+    assert.equal(writeReceiptDraft(storage, ORG, "u1", draft()), true);
+    assert.deepEqual(readReceiptDraft(storage, ORG, "u1"), draft());
   });
 
   it("keeps one draft per account", () => {
     const storage = memoryStorage();
-    writeReceiptDraft(storage, "u1", draft({ title: "one" }));
-    writeReceiptDraft(storage, "u2", draft({ title: "two" }));
-    assert.equal(readReceiptDraft(storage, "u1")?.title, "one");
-    assert.equal(readReceiptDraft(storage, "u2")?.title, "two");
+    writeReceiptDraft(storage, ORG, "u1", draft({ title: "one" }));
+    writeReceiptDraft(storage, ORG, "u2", draft({ title: "two" }));
+    assert.equal(readReceiptDraft(storage, ORG, "u1")?.title, "one");
+    assert.equal(readReceiptDraft(storage, ORG, "u2")?.title, "two");
+  });
+
+  it("keeps organizations apart: another organization sees no draft", () => {
+    const storage = memoryStorage();
+    writeReceiptDraft(storage, "org-1", "u1", draft({ title: "one" }));
+    assert.equal(readReceiptDraft(storage, "org-2", "u1"), null);
+    assert.equal(readReceiptDraft(storage, "org-1", "u1")?.title, "one");
+    assert.notEqual(receiptDraftKey("org-1"), receiptDraftKey("org-2"));
+  });
+
+  it("neither reads nor writes without an organization id", () => {
+    const storage = memoryStorage();
+    assert.equal(writeReceiptDraft(storage, "", "u1", draft()), false);
+    assert.equal(readReceiptDraft(storage, "", "u1"), null);
+    clearReceiptDraft(storage, "", "u1");
+    assert.equal(storage.data.size, 0);
   });
 
   it("returns null when nothing is stored or the JSON is corrupt", () => {
     const storage = memoryStorage();
-    assert.equal(readReceiptDraft(storage, "u1"), null);
-    storage.setItem(RECEIPT_DRAFT_STORAGE_KEY, "{not json");
-    assert.equal(readReceiptDraft(storage, "u1"), null);
-    storage.setItem(RECEIPT_DRAFT_STORAGE_KEY, "[]");
-    assert.equal(readReceiptDraft(storage, "u1"), null);
+    assert.equal(readReceiptDraft(storage, ORG, "u1"), null);
+    storage.setItem(KEY, "{not json");
+    assert.equal(readReceiptDraft(storage, ORG, "u1"), null);
+    storage.setItem(KEY, "[]");
+    assert.equal(readReceiptDraft(storage, ORG, "u1"), null);
   });
 
   it("ignores malformed entries and keeps valid ones", () => {
     const storage = memoryStorage();
     storage.setItem(
-      RECEIPT_DRAFT_STORAGE_KEY,
+      KEY,
       JSON.stringify({ bad: "nope", good: { amount: "10" } }),
     );
-    assert.equal(readReceiptDraft(storage, "bad"), null);
-    assert.equal(readReceiptDraft(storage, "good")?.amount, "10");
-    assert.equal(readReceiptDraft(storage, "good")?.paidAll, false);
-    assert.equal(readReceiptDraft(storage, "good")?.paidAmount, "");
-    assert.equal(readReceiptDraft(storage, "good")?.payerAccountId, "");
-    assert.equal(readReceiptDraft(storage, "good")?.step, 0);
+    assert.equal(readReceiptDraft(storage, ORG, "bad"), null);
+    assert.equal(readReceiptDraft(storage, ORG, "good")?.amount, "10");
+    assert.equal(readReceiptDraft(storage, ORG, "good")?.paidAll, false);
+    assert.equal(readReceiptDraft(storage, ORG, "good")?.paidAmount, "");
+    assert.equal(readReceiptDraft(storage, ORG, "good")?.payerAccountId, "");
+    assert.equal(readReceiptDraft(storage, ORG, "good")?.step, 0);
   });
 
   it("clears only one account and removes the key when it was the last", () => {
     const storage = memoryStorage();
-    writeReceiptDraft(storage, "u1", draft());
-    writeReceiptDraft(storage, "u2", draft());
-    clearReceiptDraft(storage, "u1");
-    assert.equal(readReceiptDraft(storage, "u1"), null);
-    assert.notEqual(readReceiptDraft(storage, "u2"), null);
-    clearReceiptDraft(storage, "u2");
-    assert.equal(storage.data.has(RECEIPT_DRAFT_STORAGE_KEY), false);
+    writeReceiptDraft(storage, ORG, "u1", draft());
+    writeReceiptDraft(storage, ORG, "u2", draft());
+    clearReceiptDraft(storage, ORG, "u1");
+    assert.equal(readReceiptDraft(storage, ORG, "u1"), null);
+    assert.notEqual(readReceiptDraft(storage, ORG, "u2"), null);
+    clearReceiptDraft(storage, ORG, "u2");
+    assert.equal(storage.data.has(KEY), false);
   });
 
   it("reports a refused write instead of throwing", () => {
@@ -100,18 +120,19 @@ describe("receipt draft storage", () => {
       },
       removeItem: () => undefined,
     };
-    assert.equal(writeReceiptDraft(storage, "u1", draft()), false);
+    assert.equal(writeReceiptDraft(storage, ORG, "u1", draft()), false);
   });
 
   it("keeps a small photo and drops one over the budget", () => {
     const storage = memoryStorage();
     writeReceiptDraft(
       storage,
+      ORG,
       "u1",
       draft({ imageData: "data:image/png;base64,AAAA", imageSize: 3 }),
     );
     assert.equal(
-      readReceiptDraft(storage, "u1")?.imageData,
+      readReceiptDraft(storage, ORG, "u1")?.imageData,
       "data:image/png;base64,AAAA",
     );
 
@@ -126,10 +147,11 @@ describe("receipt draft storage", () => {
     const storage = memoryStorage();
     writeReceiptDraft(
       storage,
+      ORG,
       "u1",
       draft({ paidAmount: "", paidAll: true, payerAccountId: "bank-9" }),
     );
-    const restored = readReceiptDraft(storage, "u1");
+    const restored = readReceiptDraft(storage, ORG, "u1");
     assert.equal(restored?.paidAll, true);
     assert.equal(restored?.payerAccountId, "bank-9");
     assert.equal(restored?.receiverId, "receiver-1");
@@ -138,12 +160,27 @@ describe("receipt draft storage", () => {
   it("drops the retired pay-now/pay-later choice from stored drafts", () => {
     const storage = memoryStorage();
     storage.setItem(
-      RECEIPT_DRAFT_STORAGE_KEY,
+      KEY,
       JSON.stringify({ u1: { amount: "10", paymentChoice: "later" } }),
     );
-    const restored = readReceiptDraft(storage, "u1");
+    const restored = readReceiptDraft(storage, ORG, "u1");
     assert.equal(restored?.amount, "10");
     assert.equal("paymentChoice" in (restored ?? {}), false);
+  });
+
+  it("writes nothing after sign-out and saves again after sign-in", () => {
+    const storage = memoryStorage();
+    try {
+      markSignedOut();
+      assert.equal(writeReceiptDraft(storage, ORG, "u1", draft()), false);
+      assert.equal(storage.data.size, 0);
+
+      clearSignedOut();
+      assert.equal(writeReceiptDraft(storage, ORG, "u1", draft()), true);
+      assert.notEqual(readReceiptDraft(storage, ORG, "u1"), null);
+    } finally {
+      clearSignedOut();
+    }
   });
 
   it("treats a draft with no text, money or photo as empty", () => {

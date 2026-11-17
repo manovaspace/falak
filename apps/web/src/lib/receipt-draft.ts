@@ -1,6 +1,9 @@
+import { draftKey, isSignedOut } from "./drafts";
+
 /**
- * Receipt wizard draft, kept per signed-in account so an expired session does
- * not throw away what the operator already typed or attached.
+ * Receipt wizard draft, kept per organization and signed-in account so an
+ * expired session does not throw away what the operator already typed or
+ * attached, and so one organization's draft never shows in another.
  *
  * The photo is stored as a data URL only while it fits the localStorage
  * budget; a larger photo is dropped and its text fields are kept. All
@@ -8,7 +11,10 @@
  * `window` and stays testable.
  */
 
-export const RECEIPT_DRAFT_STORAGE_KEY = "falak.receipts.draft.v1";
+/** The storage key of one organization's receipt drafts (one map per key). */
+export function receiptDraftKey(orgId: string): string {
+  return draftKey(orgId, "receipts");
+}
 
 /** About 1.5 MiB of base64, leaving room for the rest of the browser data. */
 export const MAX_DRAFT_IMAGE_CHARS = 2_000_000;
@@ -87,9 +93,9 @@ function parseDraft(value: unknown): ReceiptWizardDraft | null {
   };
 }
 
-function readAll(storage: DraftStorage): StoredDrafts {
+function readAll(storage: DraftStorage, orgId: string): StoredDrafts {
   try {
-    const raw = storage.getItem(RECEIPT_DRAFT_STORAGE_KEY);
+    const raw = storage.getItem(receiptDraftKey(orgId));
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return {};
@@ -104,12 +110,17 @@ function readAll(storage: DraftStorage): StoredDrafts {
   }
 }
 
-/** The saved draft for one account, or null when there is none. */
+/**
+ * The saved draft for one account in one organization, or null when there is
+ * none. An empty organization id reads nothing.
+ */
 export function readReceiptDraft(
   storage: DraftStorage,
+  orgId: string,
   userId: string,
 ): ReceiptWizardDraft | null {
-  return readAll(storage)[userId] ?? null;
+  if (!orgId) return null;
+  return readAll(storage, orgId)[userId] ?? null;
 }
 
 /**
@@ -142,32 +153,45 @@ export function isEmptyReceiptDraft(draft: ReceiptWizardDraft): boolean {
   );
 }
 
-/** Save one account's draft. Returns false when the browser refuses the write. */
+/**
+ * Save one account's draft in one organization. Returns false when the
+ * browser refuses the write or the organization id is empty.
+ */
 export function writeReceiptDraft(
   storage: DraftStorage,
+  orgId: string,
   userId: string,
   draft: ReceiptWizardDraft,
 ): boolean {
-  const drafts = readAll(storage);
+  if (!orgId || isSignedOut()) return false;
+  const drafts = readAll(storage, orgId);
   drafts[userId] = draftForStorage(draft);
   try {
-    storage.setItem(RECEIPT_DRAFT_STORAGE_KEY, JSON.stringify(drafts));
+    storage.setItem(receiptDraftKey(orgId), JSON.stringify(drafts));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Remove one account's draft; the storage key goes when no drafts remain. */
-export function clearReceiptDraft(storage: DraftStorage, userId: string): void {
-  const drafts = readAll(storage);
+/**
+ * Remove one account's draft in one organization; the storage key goes when
+ * no drafts remain.
+ */
+export function clearReceiptDraft(
+  storage: DraftStorage,
+  orgId: string,
+  userId: string,
+): void {
+  if (!orgId || isSignedOut()) return;
+  const drafts = readAll(storage, orgId);
   if (!(userId in drafts)) return;
   delete drafts[userId];
   try {
     if (Object.keys(drafts).length === 0) {
-      storage.removeItem(RECEIPT_DRAFT_STORAGE_KEY);
+      storage.removeItem(receiptDraftKey(orgId));
     } else {
-      storage.setItem(RECEIPT_DRAFT_STORAGE_KEY, JSON.stringify(drafts));
+      storage.setItem(receiptDraftKey(orgId), JSON.stringify(drafts));
     }
   } catch {
     // A failed cleanup is not worth failing the screen for.

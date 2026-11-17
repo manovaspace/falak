@@ -82,6 +82,8 @@ const categoryIcons: Record<string, IconName> = {
 export type ReceiptWizardProps = {
   onSubmit: (draft: ReceiptDraft) => Promise<void>;
   onClose: () => void;
+  /** The active organization; drafts are kept per organization. Null keeps no draft. */
+  orgId: string | null;
   /** The signed-in account; drafts are kept per account in localStorage. */
   userId: string;
 };
@@ -90,9 +92,12 @@ const DRAFT_WRITE_DELAY_MS = 400;
 /** Pause before a typed picker search is sent to the server. */
 const PICKER_SEARCH_DELAY_MS = 250;
 
-function readInitialDraft(userId: string): ReceiptWizardDraft | null {
-  if (typeof window === "undefined") return null;
-  return readReceiptDraft(window.localStorage, userId);
+function readInitialDraft(
+  orgId: string | null,
+  userId: string,
+): ReceiptWizardDraft | null {
+  if (typeof window === "undefined" || !orgId) return null;
+  return readReceiptDraft(window.localStorage, orgId, userId);
 }
 
 /** Rebuild the attached file from a stored data URL; null when unreadable. */
@@ -116,13 +121,17 @@ function fileFromDraft(draft: ReceiptWizardDraft): File | null {
 export function ReceiptWizard({
   onSubmit,
   onClose,
+  orgId,
   userId,
 }: ReceiptWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const initialDraft = useMemo(() => readInitialDraft(userId), [userId]);
+  const initialDraft = useMemo(
+    () => readInitialDraft(orgId, userId),
+    [orgId, userId],
+  );
 
   // Step 0: Receipt Image, Step 1: Fields
   const [step, setStep] = useState(initialDraft?.step === 1 ? 1 : 0);
@@ -222,8 +231,8 @@ export function ReceiptWizard({
 
   function finishDraft() {
     finishedRef.current = true;
-    if (typeof window !== "undefined") {
-      clearReceiptDraft(window.localStorage, userId);
+    if (typeof window !== "undefined" && orgId) {
+      clearReceiptDraft(window.localStorage, orgId, userId);
     }
   }
 
@@ -239,11 +248,12 @@ export function ReceiptWizard({
   useEffect(() => {
     if (finishedRef.current || isEmptyReceiptDraft(draftRef.current)) return;
     const timer = setTimeout(() => {
-      if (typeof window === "undefined") return;
-      writeReceiptDraft(window.localStorage, userId, draftRef.current);
+      if (typeof window === "undefined" || !orgId) return;
+      writeReceiptDraft(window.localStorage, orgId, userId, draftRef.current);
     }, DRAFT_WRITE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
+    orgId,
     userId,
     step,
     amount,
@@ -265,10 +275,10 @@ export function ReceiptWizard({
   useEffect(() => {
     return () => {
       if (finishedRef.current || isEmptyReceiptDraft(draftRef.current)) return;
-      if (typeof window === "undefined") return;
-      writeReceiptDraft(window.localStorage, userId, draftRef.current);
+      if (typeof window === "undefined" || !orgId) return;
+      writeReceiptDraft(window.localStorage, orgId, userId, draftRef.current);
     };
-  }, [userId]);
+  }, [orgId, userId]);
 
   // Payer and receiver lists: the full list drives the field labels and the
   // unfiltered page; a typed search asks the server for matching rows only.
