@@ -34,6 +34,7 @@ import { clearCachedBranding } from "../../lib/branding/theme";
 import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
+import { KitLocaleBridge } from "../../lib/kit-locale";
 import {
   OPERATION_PARAM,
   operationFromParam,
@@ -356,13 +357,15 @@ function StaticBootFallback() {
 export default function OpsLayout({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
-      <DialogProvider>
-        <ShellTitleProvider>
-          <Suspense fallback={<StaticBootFallback />}>
-            <OpsLayoutContent>{children}</OpsLayoutContent>
-          </Suspense>
-        </ShellTitleProvider>
-      </DialogProvider>
+      <KitLocaleBridge>
+        <DialogProvider>
+          <ShellTitleProvider>
+            <Suspense fallback={<StaticBootFallback />}>
+              <OpsLayoutContent>{children}</OpsLayoutContent>
+            </Suspense>
+          </ShellTitleProvider>
+        </DialogProvider>
+      </KitLocaleBridge>
     </I18nProvider>
   );
 }

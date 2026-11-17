@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, SearchInput } from "@manovaspace/ui";
+import { DatePicker } from "@manovaspace/ui/experimental";
 import Link from "next/link";
 import { useState } from "react";
 import { countLabel } from "../lib/count-label";
@@ -30,7 +31,6 @@ import {
   type Store,
 } from "../lib/store";
 import { useDebouncedValue } from "../lib/use-debounced-value";
-import DatePicker from "./DatePicker";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { FilterGroup, FilterMultiGroup, type SortOption } from "./ListToolbar";

@@ -1,13 +1,13 @@
 "use client";
 
 import { Button, Input } from "@manovaspace/ui";
+import { DatePicker } from "@manovaspace/ui/experimental";
 import { useI18n } from "../../lib/i18n";
 import type {
   ReceiptEditErrors,
   ReceiptEditForm,
 } from "../../lib/receipt-edit";
 import type { Receipt } from "../../lib/store";
-import DatePicker from "../DatePicker";
 import Icon from "../Icon";
 import { PriceInput } from "../PriceInput";
 import {
