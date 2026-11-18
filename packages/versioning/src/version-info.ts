@@ -30,6 +30,23 @@ export function formatVisibleVersion(
   return persianize ? toPersianDigits(version) : version;
 }
 
+/**
+ * Formats an ISO build timestamp for display in UTC. Returns "" when the
+ * value is empty, unparseable, or the 1970 epoch placeholder.
+ */
+export function formatBuildTime(iso: string, locale = "en-US"): string {
+  const trimmed = iso.trim();
+  if (!trimmed) return "";
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return "";
+  return `${new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+    calendar: "gregory",
+  }).format(date)} UTC`;
+}
+
 export async function fetchApiVersion(
   url = "/api/v1/meta/version",
   signal?: AbortSignal,

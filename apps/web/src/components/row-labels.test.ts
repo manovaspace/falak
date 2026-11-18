@@ -20,15 +20,15 @@ describe("list rows name themselves from their visible text", () => {
     }
   });
 
-  it("does not label receipt rows with a summary that differs from the row", () => {
-    const row = read("./receipts/ReceiptRow.tsx");
+  it("does not label expense rows with a summary that differs from the row", () => {
+    const row = read("./expenses/ExpenseRow.tsx");
     assert.equal(row.includes("aria-label={label}"), false);
   });
 });
 
-describe("receipt list markup", () => {
+describe("expense list markup", () => {
   it("keeps the loading rows inside a table body", () => {
-    const directory = read("./receipts/ReceiptDirectory.tsx");
+    const directory = read("./expenses/ExpenseDirectory.tsx");
     const table = directory.indexOf("<table");
     const body = directory.indexOf("<tbody>");
     const rows = directory.indexOf("<TableRowsSkeleton");

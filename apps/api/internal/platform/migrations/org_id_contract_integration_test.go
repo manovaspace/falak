@@ -45,28 +45,28 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 	}
 
 	categoryB := uuid.New()
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipt_categories(id,org_id,slug,name_fa,name_en,sort_order) VALUES($1,$2,'contract-b','دسته','Contract B',1)`, categoryB, orgB); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expense_categories(id,org_id,slug,name_fa,name_en,sort_order) VALUES($1,$2,'contract-b','دسته','Contract B',1)`, categoryB, orgB); err != nil {
 		t.Fatalf("insert organization B category: %v", err)
 	}
-	receiptA, receiptB := uuid.New(), uuid.New()
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject)
+	expenseA, expenseB := uuid.New(), uuid.New()
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject)
 		VALUES($1,$2,'A','c1111111-1111-1111-1111-111111111111','IRR','toman','10','100',now(),$3),($4,$5,'B',$6,'IRR','toman','10','100',now(),$3)`,
-		receiptA, orgA, subject, receiptB, orgB, categoryB); err != nil {
-		t.Fatalf("insert receipts in two organizations: %v", err)
+		expenseA, orgA, subject, expenseB, orgB, categoryB); err != nil {
+		t.Fatalf("insert expenses in two organizations: %v", err)
 	}
 	const sharedKey = "shared-contract-key"
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
 		VALUES($1,$2,$3,'1','10',now(),'cash',$4,$5)`,
-		uuid.New(), orgA, receiptA, subject, sharedKey); err != nil {
+		uuid.New(), orgA, expenseA, subject, sharedKey); err != nil {
 		t.Fatalf("insert organization A payment: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
 		VALUES($1,$2,$3,'1','10',now(),'cash',$4,$5)`,
-		uuid.New(), orgB, receiptB, subject, sharedKey); err != nil {
+		uuid.New(), orgB, expenseB, subject, sharedKey); err != nil {
 		t.Fatalf("insert organization B payment with the same key: %v", err)
 	}
 	var paymentRows int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM receipts.receipt_payments WHERE idempotency_key=$1`, sharedKey).Scan(&paymentRows); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.expense_payments WHERE idempotency_key=$1`, sharedKey).Scan(&paymentRows); err != nil {
 		t.Fatal(err)
 	}
 	if paymentRows != 2 {
@@ -84,10 +84,10 @@ func TestOrgIDContractScopesKeysAndEnforcesRLS(t *testing.T) {
 		_, _ = db.Exec(`DROP OWNED BY ` + role)
 		_, _ = db.Exec(`DROP ROLE IF EXISTS ` + role)
 	})
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT USAGE ON SCHEMA receipts, inventory, identity, entitlements, provisioning, branding TO %q`, role)); err != nil {
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT USAGE ON SCHEMA expenses, inventory, identity, entitlements, provisioning, branding TO %q`, role)); err != nil {
 		t.Fatalf("grant schema usage: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA receipts, inventory, identity, entitlements, provisioning, branding TO %q`, role)); err != nil {
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA expenses, inventory, identity, entitlements, provisioning, branding TO %q`, role)); err != nil {
 		t.Fatalf("grant table access: %v", err)
 	}
 
@@ -171,13 +171,13 @@ func TestOrgIDContractRollback(t *testing.T) {
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	receiptID := uuid.New()
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipts(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject)
-		VALUES($1,$2,'rollback','c1111111-1111-1111-1111-111111111111','IRR','toman','10','100',now(),'rollback-subject')`, receiptID, orgID); err != nil {
+	expenseID := uuid.New()
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,purchase_at,uploader_subject)
+		VALUES($1,$2,'rollback','c1111111-1111-1111-1111-111111111111','IRR','toman','10','100',now(),'rollback-subject')`, expenseID, orgID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO receipts.receipt_payments(id,org_id,receipt_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
-		VALUES($1,$2,$3,'1','10',now(),'cash','rollback-subject','rollback-key')`, uuid.New(), orgID, receiptID); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
+		VALUES($1,$2,$3,'1','10',now(),'cash','rollback-subject','rollback-key')`, uuid.New(), orgID, expenseID); err != nil {
 		t.Fatalf("insert rollback payment: %v", err)
 	}
 

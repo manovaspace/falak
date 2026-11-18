@@ -6,7 +6,7 @@
 // A module supplies the usage count of the meters it owns as a Usage function
 // and counts its own rows. No module reads another module's tables, and the
 // usage projection in the metering module is not the source of these checks:
-// it has no monthly receipts dimension, and it records no seats or storage.
+// it has no monthly expenses dimension, and it records no seats or storage.
 //
 // Concurrency. AdmitTx runs in the caller's transaction. It locks the
 // organization's subscription row FOR UPDATE before it counts, so the checked
@@ -35,16 +35,16 @@ const (
 	MeterSeats Meter = "seats"
 	// MeterActiveItems counts the active inventory items.
 	MeterActiveItems Meter = "active_items"
-	// MeterReceiptsPerMonth counts the receipts created in the current calendar
+	// MeterExpensesPerMonth counts the expenses created in the current calendar
 	// month, in UTC.
-	MeterReceiptsPerMonth Meter = "receipts_per_month"
-	// MeterStorageBytes sums the bytes of the stored receipt files.
+	MeterExpensesPerMonth Meter = "expenses_per_month"
+	// MeterStorageBytes sums the bytes of the stored expense files.
 	MeterStorageBytes Meter = "storage_bytes"
 )
 
 // Meters returns every meter in the order the plan response lists them.
 func Meters() []Meter {
-	return []Meter{MeterSeats, MeterActiveItems, MeterReceiptsPerMonth, MeterStorageBytes}
+	return []Meter{MeterSeats, MeterActiveItems, MeterExpensesPerMonth, MeterStorageBytes}
 }
 
 // ErrorCode is the error field of the 403 body a refused write returns.

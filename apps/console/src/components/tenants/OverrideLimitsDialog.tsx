@@ -25,7 +25,7 @@ interface OverrideLimitsDialogProps {
   currentOverrides?: {
     seats?: number | null;
     active_items?: number | null;
-    receipts_per_month?: number | null;
+    expenses_per_month?: number | null;
     storage_bytes?: number | null;
   } | null;
 }
@@ -47,9 +47,9 @@ export function OverrideLimitsDialog({
       ? String(currentOverrides.active_items)
       : "",
   );
-  const [receiptsPerMonth, setReceiptsPerMonth] = useState(
-    currentOverrides?.receipts_per_month != null
-      ? String(currentOverrides.receipts_per_month)
+  const [expensesPerMonth, setExpensesPerMonth] = useState(
+    currentOverrides?.expenses_per_month != null
+      ? String(currentOverrides.expenses_per_month)
       : "",
   );
   const [storageBytes, setStorageBytes] = useState(
@@ -81,7 +81,7 @@ export function OverrideLimitsDialog({
           limits: {
             seats: parseLimit(seats),
             active_items: parseLimit(activeItems),
-            receipts_per_month: parseLimit(receiptsPerMonth),
+            expenses_per_month: parseLimit(expensesPerMonth),
             storage_bytes: parseLimit(storageBytes),
           },
           reason: trimmedReason,
@@ -147,17 +147,17 @@ export function OverrideLimitsDialog({
             />
           </div>
 
-          {/* Receipts Per Month */}
+          {/* Expenses Per Month */}
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs font-semibold">
-              {t("receipts_per_month")}
+              {t("expenses_per_month")}
             </Label>
             <Input
               type="number"
               min="0"
               placeholder={t("unlimited")}
-              value={receiptsPerMonth}
-              onChange={(e) => setReceiptsPerMonth(e.target.value)}
+              value={expensesPerMonth}
+              onChange={(e) => setExpensesPerMonth(e.target.value)}
               className="h-9 text-xs"
             />
           </div>

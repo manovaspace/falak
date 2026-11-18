@@ -254,7 +254,7 @@ func TestStockBalancesBackfillAsNonSuperuserOwner(t *testing.T) {
 		// The objects are reassigned back before DROP OWNED, so the drop does
 		// not remove the inventory schema or its tables.
 		bg := context.Background()
-		if _, err := db.ExecContext(bg, fmt.Sprintf(`REASSIGN OWNED BY "%s" TO postgres`, owner)); err != nil {
+		if _, err := db.ExecContext(bg, fmt.Sprintf(`REASSIGN OWNED BY "%s" TO CURRENT_USER`, owner)); err != nil {
 			t.Errorf("reassign owned by stock owner: %v", err)
 		}
 		if _, err := db.ExecContext(bg, fmt.Sprintf(`DROP OWNED BY "%s"`, owner)); err != nil {

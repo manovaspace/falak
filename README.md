@@ -1,7 +1,7 @@
 # Falak
 
 Falak is the operations SaaS platform owned by Manova (inventory, finance, and
-tenant operations). Fryto is tenant #1. Receipts, authentication, product roles
+tenant operations). Fryto is tenant #1. Expenses, authentication, product roles
 and Inventory use the Go API and PostgreSQL. People is a separately subscribed module whose records live on the API.
 
 ## Monorepo
@@ -45,15 +45,15 @@ roles, upload storage, and export behavior.
 
 `cmd/all` (and its thin alias `cmd/server`) runs every module in one process
 through the in-process identity client. The demo runs it on port `10101`
-alongside the three split processes below behind Caddy. `cmd/receipts` runs only receipts with its own HTTP server and its
-own database connection; the receipts tables live in schema `receipts`.
+alongside the three split processes below behind Caddy. `cmd/expenses` runs only expenses with its own HTTP server and its
+own database connection; the expenses tables live in schema `expenses`.
 `cmd/identity` runs only identity, its public routes and the internal service
 API; the identity tables live in schema `identity`. `cmd/inventory` runs only
 inventory and item logos; the inventory tables live in schema `inventory`, and
 item logos come from object storage.
 
 ```bash
-go -C apps/api run ./cmd/receipts
+go -C apps/api run ./cmd/expenses
 go -C apps/api run ./cmd/identity
 go -C apps/api run ./cmd/inventory
 ```
@@ -63,7 +63,7 @@ They read `DATABASE_URL`, `PORT`, `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RECEIPT_MAX_BYTES`,
 `COOKIE_SECURE`, and `DEPLOYMENT_ENVIRONMENT`. `cmd/identity` does not read the
 S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; `cmd/inventory` requires the
-S3 settings for item logos. A split receipts or inventory process sets
+S3 settings for item logos. A split expenses or inventory process sets
 `IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
 services are opt-in: `docker compose --profile split up`. The root `docker-compose.yml`
 reads `FALAK_DATABASE_URL` and the `FALAK_S3_*` settings from `.env` (see `.env.example`)
@@ -79,20 +79,20 @@ are in `apps/api/internal/modules/identity/permissions.go`. Bootstrap the first 
 `go -C apps/api run ./cmd/assign-role -subject <orbit-subject> -role admin`.
 An Orbit account with no Falak assignment receives a pending-access screen.
 
-### Receipts
+### Expenses
 
-Authorized users can upload PDF/JPEG/PNG receipts, maintain metadata, select a
+Authorized users can upload PDF/JPEG/PNG expense files, maintain metadata, select a
 purchase date/time with Falak's timezone-aware control built from Manova UI
 inputs, and export spreadsheet-safe
 UTF-8 CSV for Google Sheets. Amounts are entered in tomans and stored as exact
-Rial values. A receipt can also be recorded without a file when only its amount
-is known. Every receipt carries an optional due date and tracks money against
+Rial values. An expense can also be recorded without a file when only its amount
+is known. Every expense carries an optional due date and tracks money against
 an append-only payment ledger: partial payments in cash, card, transfer, cheque,
 or other; voids with a reason; and paid, remaining, overdue, and status values
-derived on every read. Receipt
+derived on every read. Expense
 metadata is in PostgreSQL; private file objects are in the
 environment's private bucket (`falak-dev` in dev) on Manova's shared S3-compatible object storage.
-Receipt lists support search, category/date filters, bounded pages, and matching
+Expense lists support search, category/date filters, bounded pages, and matching
 CSV filters; the export appends the payment columns after its original ones.
 
 Inventory is server-authoritative. Existing browser-only Inventory mock data is

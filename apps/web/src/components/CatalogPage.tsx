@@ -635,7 +635,7 @@ export default function CatalogPage({
               prevLabel={t("paginationPrevious")}
               nextLabel={t("paginationNext")}
               pageOf={({ page: p, total: tot }) =>
-                t("receiptsPageOf")
+                t("expensesPageOf")
                   .replace("{page}", String(p))
                   .replace("{of}", String(tot))
               }

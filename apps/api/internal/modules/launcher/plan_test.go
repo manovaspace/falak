@@ -38,7 +38,7 @@ func TestPlanReportsThePlanAndEveryMeter(t *testing.T) {
 		Meters: []entitlements.MeterStatus{
 			{Meter: planlimits.MeterSeats, Limit: int64Pointer(5), Used: 2},
 			{Meter: planlimits.MeterActiveItems, Limit: nil, Used: 40},
-			{Meter: planlimits.MeterReceiptsPerMonth, Limit: int64Pointer(100), Used: 0},
+			{Meter: planlimits.MeterExpensesPerMonth, Limit: int64Pointer(100), Used: 0},
 			{Meter: planlimits.MeterStorageBytes, Limit: nil, Used: 1024},
 		},
 	}}

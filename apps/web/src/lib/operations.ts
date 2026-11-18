@@ -13,7 +13,7 @@ export const actionMeta: Record<
   waste: { icon: "waste", tone: "coral" },
   consume: { icon: "consume", tone: "gold" },
   adjust: { icon: "adjust", tone: "slate" },
-  receipt: { icon: "receipt", tone: "brand" },
+  expense: { icon: "receipt", tone: "brand" },
 };
 
 export const operationTitles = {
@@ -22,7 +22,7 @@ export const operationTitles = {
   consume: "consumeAction",
   waste: "wasteAction",
   adjust: "adjust",
-  receipt: "receiptAction",
+  expense: "expenseAction",
 } as const;
 
 export const quickOperations: OperationAction[] = [
@@ -39,10 +39,10 @@ export function operationsForRole(
   const actions: OperationAction[] =
     role === "staff"
       ? ["receive", "transfer", "consume", "waste"]
-      : ["receive", "transfer", "consume", "waste", "adjust", "receipt"];
+      : ["receive", "transfer", "consume", "waste", "adjust", "expense"];
   if (!modules) return actions;
   return actions.filter((action) =>
-    action === "receipt" ? modules.has("finance") : modules.has("inventory"),
+    action === "expense" ? modules.has("finance") : modules.has("inventory"),
   );
 }
 
@@ -52,7 +52,7 @@ export function transactionHref(id: string): string {
   return `/inventory/history/${encodeURIComponent(id)}`;
 }
 
-// Staff never get the adjust or receipt wizards, even when the URL asks for one.
+// Staff never get the adjust or expense wizards, even when the URL asks for one.
 export function operationFromParam(
   value: string | null,
   role: Role | undefined,

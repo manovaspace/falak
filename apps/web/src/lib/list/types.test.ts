@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  asExpenseId,
   asItemId,
   asLocationId,
-  asReceiptId,
   asSubjectId,
   DEFAULT_PAGE_SIZE,
   isPageMode,
@@ -57,7 +57,7 @@ describe("branded ids", () => {
   it("constructors preserve the underlying value", () => {
     assert.equal(asItemId("item-1"), "item-1");
     assert.equal(asLocationId("loc-1"), "loc-1");
-    assert.equal(asReceiptId("receipt-1"), "receipt-1");
+    assert.equal(asExpenseId("expense-1"), "expense-1");
     assert.equal(asSubjectId("subject-1"), "subject-1");
   });
 });

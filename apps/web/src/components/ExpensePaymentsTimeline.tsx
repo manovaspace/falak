@@ -1,0 +1,164 @@
+"use client";
+
+import { Badge, Button, cn, Row, RowList } from "@manovaspace/ui";
+import { displayName } from "../lib/display-name";
+import {
+  formatExpenseDate,
+  paymentMethodLabelKeys,
+} from "../lib/expense-payments";
+import { useI18n } from "../lib/i18n";
+import type { Expense, ExpensePayment } from "../lib/store";
+import { PriceValue } from "./PriceValue";
+
+export type ExpensePaymentsTimelineProps = {
+  expense: Expense;
+  /** True when the role may record and void payments. */
+  canVoid: boolean;
+  onVoid: (payment: ExpensePayment) => void;
+  /** The ledger is still loading; list rows arrive without payments. */
+  loading?: boolean;
+  /** The detail query failed, so an empty ledger is unknown, not empty. */
+  error?: boolean;
+  onRetry?: () => void;
+};
+
+/** Every ledger entry, oldest first; voided rows stay visible and muted. */
+export function ExpensePaymentsTimeline({
+  expense,
+  canVoid,
+  onVoid,
+  loading = false,
+  error = false,
+  onRetry,
+}: ExpensePaymentsTimelineProps) {
+  const { locale, t, localizeDigits } = useI18n();
+  const payments = expense.payments;
+  const activeCount = payments.filter((payment) => !payment.voidedAt).length;
+
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-muted-foreground">
+          {t("payments")}
+        </span>
+        {payments.length > 0 && (
+          <span className="text-[11px] text-muted-foreground tabular-nums">
+            {localizeDigits(String(activeCount))}
+          </span>
+        )}
+      </div>
+
+      {error && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
+          <p className="m-0 text-[11px] text-destructive">
+            {t("paymentsLoadFailed")}
+          </p>
+          {onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 min-h-11 touch-target px-3 text-[11px]"
+              onClick={onRetry}
+            >
+              {t("retry")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {payments.length === 0 ? (
+        error ? null : (
+          <p className="m-0 rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">
+            {loading ? t("commonLoading") : t("noPaymentsYet")}
+          </p>
+        )
+      ) : (
+        <RowList variant="inset">
+          {payments.map((payment) => {
+            const voided = Boolean(payment.voidedAt);
+            return (
+              <Row
+                key={payment.id}
+                trailing={
+                  <span
+                    className={cn(
+                      "shrink-0 text-sm font-bold tabular-nums",
+                      voided
+                        ? "text-muted-foreground line-through"
+                        : "text-foreground",
+                    )}
+                  >
+                    <PriceValue amount={payment.amount} locale={locale} />
+                  </span>
+                }
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "text-xs font-semibold tabular-nums",
+                        voided && "text-muted-foreground line-through",
+                      )}
+                    >
+                      {formatExpenseDate(payment.paidAt, locale)}
+                    </span>
+                    <Badge
+                      variant="secondary"
+                      className="py-0 px-1.5 text-[10px] font-normal"
+                    >
+                      {t(paymentMethodLabelKeys[payment.method])}
+                    </Badge>
+                    {voided && (
+                      <Badge
+                        variant="outline"
+                        className="py-0 px-1.5 text-[10px] font-normal text-muted-foreground"
+                      >
+                        {t("voidedPayment")}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                    {payment.recordedByName && (
+                      <p className="m-0">
+                        {t("operator")}:{" "}
+                        {displayName(payment.recordedByName)[locale]}
+                      </p>
+                    )}
+                    {payment.reference && (
+                      <p className="m-0">
+                        {t("paymentReference")}:{" "}
+                        <span className="tabular-nums">
+                          {localizeDigits(payment.reference)}
+                        </span>
+                      </p>
+                    )}
+                    {payment.note && (
+                      <p className="m-0 whitespace-pre-wrap">{payment.note}</p>
+                    )}
+                    {voided && (
+                      <p className="m-0 text-destructive">
+                        {t("voidedReason")}: {payment.voidReason || "—"}
+                      </p>
+                    )}
+                  </div>
+
+                  {canVoid && !voided && (
+                    <button
+                      type="button"
+                      onClick={() => onVoid(payment)}
+                      className="mt-1 text-[11px] font-semibold text-destructive hover:underline cursor-pointer"
+                    >
+                      {t("voidPayment")}
+                    </button>
+                  )}
+                </div>
+              </Row>
+            );
+          })}
+        </RowList>
+      )}
+    </section>
+  );
+}

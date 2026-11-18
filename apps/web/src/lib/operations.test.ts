@@ -10,13 +10,13 @@ import {
 describe("operation URL state", () => {
   it("reads a known action for each role", () => {
     assert.equal(operationFromParam("transfer", "admin"), "transfer");
-    assert.equal(operationFromParam("receipt", "admin"), "receipt");
+    assert.equal(operationFromParam("expense", "admin"), "expense");
     assert.equal(operationFromParam("transfer", "staff"), "transfer");
   });
 
-  it("hides adjust and receipt from staff even when the URL names them", () => {
+  it("hides adjust and expense from staff even when the URL names them", () => {
     assert.equal(operationFromParam("adjust", "staff"), null);
-    assert.equal(operationFromParam("receipt", "staff"), null);
+    assert.equal(operationFromParam("expense", "staff"), null);
   });
 
   it("ignores unknown or missing values", () => {
@@ -63,7 +63,7 @@ describe("operation URL state", () => {
       "consume",
       "waste",
       "adjust",
-      "receipt",
+      "expense",
     ]);
     assert.deepEqual(operationsForRole("supervisor"), [
       "receive",
@@ -71,16 +71,16 @@ describe("operation URL state", () => {
       "consume",
       "waste",
       "adjust",
-      "receipt",
+      "expense",
     ]);
   });
 
-  it("drops receipts without the finance module and stock actions without inventory", () => {
+  it("drops expenses without the finance module and stock actions without inventory", () => {
     const finance = new Set(["finance"]);
-    assert.deepEqual(operationsForRole("admin", finance), ["receipt"]);
+    assert.deepEqual(operationsForRole("admin", finance), ["expense"]);
     const inventory = new Set(["inventory"]);
     assert.equal(
-      operationsForRole("admin", inventory).includes("receipt"),
+      operationsForRole("admin", inventory).includes("expense"),
       false,
     );
     assert.equal(operationsForRole("admin", inventory).includes("waste"), true);

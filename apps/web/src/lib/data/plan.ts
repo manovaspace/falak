@@ -13,7 +13,7 @@ export function usePlanStatus() {
   return useQuery({
     queryKey: PLAN_STATUS_QUERY_KEY,
     queryFn: () => opsApi.getPlanStatus(),
-    staleTime: 60 * 1000, // one minute: usage moves with every receipt and item
+    staleTime: 60 * 1000, // one minute: usage moves with every expense and item
   });
 }
 

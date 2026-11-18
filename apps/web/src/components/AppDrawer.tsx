@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import webPackage from "../../package.json";
 import { useI18n } from "../lib/i18n";
 import { ROLE_LABEL_KEYS, type User } from "../lib/store";
+import { systemVersionLabels } from "../lib/system-version";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
 import Icon from "./Icon";
 
@@ -125,6 +126,7 @@ export default function AppDrawer({
             <SystemVersion
               placement="inline"
               fetchOnOpen
+              labels={systemVersionLabels(t)}
               locale={locale === "fa" ? "fa-IR" : "en-US"}
               persianDigits={locale === "fa"}
               packageVersion={webPackage.version}

@@ -31,13 +31,13 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
  * so a flush RowList rendered inside it is not clipped. The workaround class must not
  * be repeated there. Callers traced to an EntityBrowser body:
  * - ActivityPage: its own EntityBrowser
- * - receipts/ReceiptDirectory: child of ReceiptsPage's EntityBrowser
+ * - expenses/ExpenseDirectory: child of ExpensesPage's EntityBrowser
  * - inventory/ItemList, inventory/LocationList: children of InventoryPage's EntityBrowser
  * - members/MembersPage, settings/AuditPage, settings/RolesPage, people/staff page: own EntityBrowser
  */
 const ENTITY_BROWSER_LISTS = [
   "components/ActivityPage.tsx",
-  "components/receipts/ReceiptDirectory.tsx",
+  "components/expenses/ExpenseDirectory.tsx",
   "components/inventory/ItemList.tsx",
   "components/inventory/LocationList.tsx",
   "components/members/MembersPage.tsx",
@@ -61,7 +61,7 @@ const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
     reason:
       "ListPageSkeleton is a route or Suspense placeholder rendered outside any EntityBrowser",
   },
-  "components/receipts/ReceiptRow.stories.tsx": {
+  "components/expenses/ExpenseRow.stories.tsx": {
     count: 2,
     reason:
       "Storybook decorator and render: the list is rendered without an EntityBrowser",

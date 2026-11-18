@@ -23,9 +23,9 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -212,12 +212,12 @@ func newContractHarness(t *testing.T) contractHarness {
 	objects := &contractObjectStore{objects: map[string][]byte{}}
 	dependencies := httpapi.RouteDependencies{
 		Database:       db,
-		ReceiptStore:   receipts.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
+		ExpenseStore:   expenses.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		AccessStore:    identity.NewPostgresAccessStore(db),
 		InventoryStore: inventory.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		Branding:       branding.NewStore(db, objects),
 		ObjectStore:    objects,
-		ReceiptMax:     1 << 20,
+		ExpenseMax:     1 << 20,
 		AuthGateway:    gateway.URL,
 		HTTPClient:     &http.Client{Timeout: 5 * time.Second},
 		CookieSecure:   false,
@@ -243,7 +243,7 @@ func contractApp(t *testing.T, dependencies httpapi.RouteDependencies, origins [
 	app := fiber.New(fiber.Config{
 		ErrorHandler:    middleware.ErrorHandler,
 		AppName:         "Falak API",
-		BodyLimit:       int(dependencies.ReceiptMax + 1<<20),
+		BodyLimit:       int(dependencies.ExpenseMax + 1<<20),
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
 	})
@@ -514,7 +514,7 @@ func TestContractPaginationAndValidation(t *testing.T) {
 		{"/api/v1/movements/summary?from=2026-01-01&to=2027-06-01", apierr.SummaryRangeTooLarge, "range for interval day is at most 366 days"},
 		{"/api/v1/dashboard-summary?recent_limit=0", apierr.InvalidRecentLimit, "recent_limit must be an integer from 1 to 10"},
 		{"/api/v1/reasons?type=other", apierr.InvalidReasonType, "type must be waste or consume"},
-		{"/api/v1/receipts/not-a-uuid", apierr.InvalidID, "invalid receipt ID"},
+		{"/api/v1/expenses/not-a-uuid", apierr.InvalidID, "invalid expense ID"},
 		{"/api/v1/admin/users/roles?role=owner", apierr.InvalidRole, "role must be developer, admin, supervisor, or staff"},
 	}
 	for _, test := range cases {
@@ -726,32 +726,32 @@ func TestContractAuthRoutes(t *testing.T) {
 	requireStatus(t, profile, http.StatusOK)
 }
 
-func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
+func TestContractExpenseUploadDownloadAndExport(t *testing.T) {
 	h := newContractHarness(t)
 
-	categories := h.request(t, http.MethodGet, "/api/v1/receipt-categories", contractStaff, nil)
+	categories := h.request(t, http.MethodGet, "/api/v1/expense-categories", contractStaff, nil)
 	requireError(t, categories, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
-	adminCategories := h.request(t, http.MethodGet, "/api/v1/receipt-categories", contractAdmin, nil)
+	adminCategories := h.request(t, http.MethodGet, "/api/v1/expense-categories", contractAdmin, nil)
 	requireStatus(t, adminCategories, http.StatusOK)
 	list := decodeBody[[]struct {
 		ID   string `json:"id"`
 		Slug string `json:"slug"`
 	}](t, adminCategories)
 	if len(list) == 0 {
-		t.Fatal("receipt categories are empty")
+		t.Fatal("expense categories are empty")
 	}
 
-	missingCategory := h.upload(t, "/api/v1/receipts", map[string]string{"amount": "25000"}, "note.png", pngFixture())
-	requireError(t, missingCategory, http.StatusBadRequest, apierr.ReceiptCategoryIDRequired, "valid category_id is required")
+	missingCategory := h.upload(t, "/api/v1/expenses", map[string]string{"amount": "25000"}, "note.png", pngFixture())
+	requireError(t, missingCategory, http.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
 
-	created := h.upload(t, "/api/v1/receipts", map[string]string{
+	created := h.upload(t, "/api/v1/expenses", map[string]string{
 		"category_id": list[0].ID,
 		"amount":      "25000",
-		"title":       "Contract receipt",
+		"title":       "Contract expense",
 	}, "note.png", pngFixture())
 	requireStatus(t, created, http.StatusCreated)
-	receipt := decodeBody[struct {
+	expense := decodeBody[struct {
 		ID               string `json:"id"`
 		Title            string `json:"title"`
 		CategoryID       string `json:"category_id"`
@@ -766,13 +766,13 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 		FileSize         int64  `json:"file_size"`
 		CreatedAt        string `json:"created_at"`
 	}](t, created)
-	if receipt.ID == "" || receipt.CurrencyCode != "IRR" || receipt.CurrencyLabel != "Rial" || receipt.Denomination != "toman" ||
-		receipt.EnteredAmount != "25000.00000000" || receipt.AmountMinorUnits != "250000" || receipt.Status != "unpaid" ||
-		receipt.OriginalFilename != "note.png" || receipt.MediaType != "image/png" || receipt.FileSize == 0 || receipt.CreatedAt == "" {
-		t.Fatalf("created receipt = %+v", receipt)
+	if expense.ID == "" || expense.CurrencyCode != "IRR" || expense.CurrencyLabel != "Rial" || expense.Denomination != "toman" ||
+		expense.EnteredAmount != "25000.00000000" || expense.AmountMinorUnits != "250000" || expense.Status != "unpaid" ||
+		expense.OriginalFilename != "note.png" || expense.MediaType != "image/png" || expense.FileSize == 0 || expense.CreatedAt == "" {
+		t.Fatalf("created expense = %+v", expense)
 	}
 
-	download := h.request(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID+"/file", contractAdmin, nil)
+	download := h.request(t, http.MethodGet, "/api/v1/expenses/"+expense.ID+"/file", contractAdmin, nil)
 	requireStatus(t, download, http.StatusOK)
 	file, err := io.ReadAll(download.Body)
 	if err != nil {
@@ -792,31 +792,31 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 		t.Fatalf("download Content-Disposition = %q", got)
 	}
 
-	listResponse := h.request(t, http.MethodGet, "/api/v1/receipts?page=1&page_size=1", contractAdmin, nil)
+	listResponse := h.request(t, http.MethodGet, "/api/v1/expenses?page=1&page_size=1", contractAdmin, nil)
 	requireStatus(t, listResponse, http.StatusOK)
-	receiptPage := decodeBody[struct {
+	expensePage := decodeBody[struct {
 		Items    []map[string]any `json:"items"`
 		Page     int              `json:"page"`
 		PageSize int              `json:"page_size"`
 		Total    int              `json:"total"`
 	}](t, listResponse)
-	if receiptPage.Page != 1 || receiptPage.PageSize != 1 || receiptPage.Total != 1 || len(receiptPage.Items) != 1 {
-		t.Fatalf("receipt page = %+v", receiptPage)
+	if expensePage.Page != 1 || expensePage.PageSize != 1 || expensePage.Total != 1 || len(expensePage.Items) != 1 {
+		t.Fatalf("expense page = %+v", expensePage)
 	}
 
-	get := h.request(t, http.MethodGet, "/api/v1/receipts/"+receipt.ID, contractAdmin, nil)
+	get := h.request(t, http.MethodGet, "/api/v1/expenses/"+expense.ID, contractAdmin, nil)
 	requireStatus(t, get, http.StatusOK)
 	_ = decodeBody[map[string]any](t, get)
 
-	missing := h.request(t, http.MethodGet, "/api/v1/receipts/"+uuid.NewString(), contractAdmin, nil)
-	requireError(t, missing, http.StatusNotFound, apierr.ReceiptNotFound, "receipt not found")
+	missing := h.request(t, http.MethodGet, "/api/v1/expenses/"+uuid.NewString(), contractAdmin, nil)
+	requireError(t, missing, http.StatusNotFound, apierr.ExpenseNotFound, "expense not found")
 
-	export := h.request(t, http.MethodGet, "/api/v1/receipts/export.csv", contractAdmin, nil)
+	export := h.request(t, http.MethodGet, "/api/v1/expenses/export.csv", contractAdmin, nil)
 	requireStatus(t, export, http.StatusOK)
 	if got := export.Header.Get("Content-Type"); got != "text/csv; charset=utf-8" {
 		t.Fatalf("export Content-Type = %q", got)
 	}
-	if got := export.Header.Get("Content-Disposition"); got != "attachment; filename=receipts.csv" {
+	if got := export.Header.Get("Content-Disposition"); got != "attachment; filename=expenses.csv" {
 		t.Fatalf("export Content-Disposition = %q", got)
 	}
 	csvBody, err := io.ReadAll(export.Body)
@@ -828,13 +828,13 @@ func TestContractReceiptUploadDownloadAndExport(t *testing.T) {
 		t.Fatalf("export CSV = %q", csvBody)
 	}
 
-	// Over the receipt limit but under the BodyLimit, so the handler's own 413
+	// Over the expense limit but under the BodyLimit, so the handler's own 413
 	// message is the contract rather than the transport's.
-	tooLarge := h.upload(t, "/api/v1/receipts", map[string]string{
+	tooLarge := h.upload(t, "/api/v1/expenses", map[string]string{
 		"category_id": list[0].ID,
 		"amount":      "25000",
 	}, "large.png", append(pngFixture(), bytes.Repeat([]byte{0}, 1<<20)...))
-	requireError(t, tooLarge, http.StatusRequestEntityTooLarge, apierr.FileTooLarge, "receipt file exceeds the configured size limit")
+	requireError(t, tooLarge, http.StatusRequestEntityTooLarge, apierr.FileTooLarge, "expense file exceeds the configured size limit")
 }
 
 func TestContractItemLogos(t *testing.T) {

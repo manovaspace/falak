@@ -1,0 +1,1344 @@
+package expenses
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"mime"
+	"net/http"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
+	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+)
+
+const defaultMaxUpload = 10 << 20
+
+type Handler struct {
+	Store     Store
+	Storage   storage.ObjectStore
+	Items     ItemPort
+	MaxUpload int64
+	Auth      identity.Authenticator
+}
+
+type Expense struct {
+	ID string `json:"id"`
+	// Version is the revision number of the expense's latest revision. An edit
+	// sends it back as expected_version so a stale edit is refused (409).
+	Version          int     `json:"version"`
+	Title            *string `json:"title,omitempty"`
+	CategoryID       string  `json:"category_id"`
+	CategoryNameFA   string  `json:"category_name_fa"`
+	CategoryNameEN   string  `json:"category_name_en"`
+	CurrencyCode     string  `json:"currency_code"`
+	CurrencyLabel    string  `json:"currency_label"`
+	Denomination     string  `json:"denomination"`
+	EnteredAmount    string  `json:"entered_amount"`
+	AmountMinorUnits string  `json:"amount_minor_units"`
+	DueOn            *string `json:"due_on"`
+	// PayerAccountID and ReceiverID are null when the expense names none. The
+	// names are resolved in the same query as the row.
+	PayerAccountID   *string `json:"payer_account_id"`
+	PayerAccountName *string `json:"payer_account_name"`
+	ReceiverID       *string `json:"receiver_id"`
+	ReceiverName     *string `json:"receiver_name"`
+
+	// Derived from the payment ledger on every read; never stored on expenses.
+	PaidEnteredAmount      string    `json:"paid_entered_amount"`
+	PaidMinorUnits         string    `json:"paid_minor_units"`
+	RemainingEnteredAmount string    `json:"remaining_entered_amount"`
+	RemainingMinorUnits    string    `json:"remaining_minor_units"`
+	Status                 string    `json:"status"`
+	IsOverdue              bool      `json:"is_overdue"`
+	Payments               []Payment `json:"payments,omitempty"`
+
+	Quantity         *string        `json:"quantity,omitempty"`
+	QuantityUnit     *string        `json:"quantity_unit,omitempty"`
+	Notes            *string        `json:"notes,omitempty"`
+	Extras           map[string]any `json:"extras,omitempty"`
+	Lines            []ExpenseLine  `json:"lines,omitempty"`
+	PurchaseAt       time.Time      `json:"purchase_at"`
+	UploaderSubject  string         `json:"uploader_subject"`
+	UploaderName     string         `json:"uploader_name"`
+	OriginalFilename *string        `json:"original_filename"`
+	MediaType        *string        `json:"media_type"`
+	FileSize         *int64         `json:"file_size"`
+	CreatedAt        time.Time      `json:"created_at"`
+}
+
+// ExpenseLine is one relational line item on an expense. The table exists for
+// every organization; the capability flag only changes whether writes accept
+// lines (ADR-053).
+type ExpenseLine struct {
+	ID          string         `json:"id"`
+	ExpenseID   string         `json:"expense_id,omitempty"`
+	ItemID      *string        `json:"item_id,omitempty"`
+	Description string         `json:"description"`
+	Quantity    float64        `json:"quantity"`
+	UnitPrice   float64        `json:"unit_price"`
+	TotalPrice  float64        `json:"total_price"`
+	Extras      map[string]any `json:"extras,omitempty"`
+}
+
+func (h Handler) RegisterRoutes(api fiber.Router) {
+	api.Get("/expense-categories", h.Auth.Middleware(identity.PermissionExpensesRead), h.categories)
+	api.Post("/expense-categories", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.createCategory)
+	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.updateCategory)
+	api.Post("/expenses", h.Auth.Middleware(identity.PermissionExpensesWrite), h.create)
+	api.Get("/expenses", h.Auth.Middleware(identity.PermissionExpensesRead), h.list)
+	// Field configuration precedes the expense-by-id routes so "field-config"
+	// is never read as an expense id.
+	api.Get("/expenses/field-config", h.Auth.Middleware(identity.PermissionExpensesRead), h.getFieldConfig)
+	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermissionExpensesWrite), h.saveFieldConfig)
+	api.Get("/expenses/export.csv", h.Auth.Middleware(identity.PermissionExpensesExport), h.exportCSV)
+	// Payment routes precede the expense-by-id routes so "payments" is never
+	// read as an expense id.
+	api.Post("/expenses/:id/payments", h.Auth.Middleware(identity.PermissionExpensesPaymentsRecord), h.recordPayment)
+	api.Post("/expenses/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermissionExpensesPaymentsRecord), h.voidPayment)
+	// Revision routes precede the expense-by-id routes for the same reason.
+	api.Get("/expenses/:id/revisions", h.Auth.Middleware(identity.PermExpensesHistoryRead), h.listRevisions)
+	api.Get("/expenses/:id/revisions/:revision", h.Auth.Middleware(identity.PermExpensesHistoryRead), h.getRevision)
+	api.Post("/expenses/:id/revisions/:revision/restore", h.Auth.Middleware(identity.PermExpensesHistoryRestore), h.restoreRevision)
+	api.Get("/expenses/:id/file", h.Auth.Middleware(identity.PermissionExpensesRead), h.download)
+	api.Get("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.get)
+	api.Put("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.update)
+	// Bank accounts and receivers are reference lists for expenses (00043).
+	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listBankAccounts)
+	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createBankAccount)
+	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateBankAccount)
+	api.Get("/receivers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listReceivers)
+	api.Post("/receivers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createReceiver)
+	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateReceiver)
+}
+
+func (h Handler) categories(c fiber.Ctx) error {
+	includeInactive := c.Query("include_inactive") == "true"
+	if includeInactive {
+		if !identity.HasPermission(c, identity.PermExpensesCategoriesManage) {
+			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+		}
+	}
+	list, err := h.Store.Categories(c.Context(), includeInactive)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expense categories")
+	}
+	return c.JSON(list)
+}
+
+type createCategoryRequest struct {
+	NameFA string `json:"name_fa"`
+	NameEN string `json:"name_en"`
+}
+
+func (h Handler) createCategory(c fiber.Ctx) error {
+	var req createCategoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
+	}
+	req.NameFA = strings.TrimSpace(req.NameFA)
+	req.NameEN = strings.TrimSpace(req.NameEN)
+	if req.NameFA == "" || req.NameEN == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa and name_en are required")
+	}
+	if len([]rune(req.NameFA)) > 100 || len([]rune(req.NameEN)) > 100 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
+	}
+	slug := slugify(req.NameEN)
+	if slug == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "name_en must contain at least one alphanumeric character")
+	}
+	id := uuid.New().String()
+	cat, err := h.Store.InsertExpenseCategory(c.Context(), ExpenseCategoryInsert{
+		ID: id, Slug: slug, NameFA: req.NameFA, NameEN: req.NameEN,
+	})
+	if err != nil {
+		if errors.Is(err, ErrExpenseCategoryConflict) {
+			return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryExists, "a category with this name already exists")
+		}
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create expense category")
+	}
+	return c.Status(201).JSON(cat)
+}
+
+type updateCategoryRequest struct {
+	NameFA   *string `json:"name_fa,omitempty"`
+	NameEN   *string `json:"name_en,omitempty"`
+	IsActive *bool   `json:"is_active,omitempty"`
+}
+
+func (h Handler) updateCategory(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid category id")
+	}
+	var req updateCategoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
+	}
+	update := ExpenseCategoryUpdate{ID: id}
+	if req.NameFA != nil {
+		v := strings.TrimSpace(*req.NameFA)
+		if v == "" {
+			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa must not be empty")
+		}
+		if len([]rune(v)) > 100 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
+		}
+		update.NameFA = &v
+	}
+	if req.NameEN != nil {
+		v := strings.TrimSpace(*req.NameEN)
+		if v == "" {
+			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_en must not be empty")
+		}
+		if len([]rune(v)) > 100 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
+		}
+		update.NameEN = &v
+	}
+	if req.IsActive != nil {
+		update.SetActive = true
+		update.Active = *req.IsActive
+	}
+	cat, err := h.Store.UpdateExpenseCategory(c.Context(), update)
+	if err != nil {
+		if errors.Is(err, ErrExpenseCategoryNotFound) {
+			return apierr.New(fiber.StatusNotFound, apierr.ExpenseCategoryNotFound, "expense category not found")
+		}
+		if errors.Is(err, ErrExpenseCategoryConflict) {
+			return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryExists, "a category with this name already exists")
+		}
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update expense category")
+	}
+	return c.JSON(cat)
+}
+
+var nonAlphanumericRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slugify(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = nonAlphanumericRe.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-")
+	if len(s) > 50 {
+		s = s[:50]
+	}
+	return s
+}
+
+// readExpenseFile reads the optional photo. A missing or unreadable form file
+// means the expense is recorded without one; malformed fields fail the checks
+// in create.
+func (h Handler) readExpenseFile(c fiber.Ctx) (filename, mediaType string, contents []byte, err error) {
+	fileHeader, formErr := c.FormFile("file")
+	if formErr != nil || fileHeader == nil {
+		return "", "", nil, nil
+	}
+	maxUpload := h.MaxUpload
+	if maxUpload <= 0 {
+		maxUpload = defaultMaxUpload
+	}
+	if fileHeader.Size <= 0 || fileHeader.Size > maxUpload {
+		return "", "", nil, apierr.New(fiber.StatusRequestEntityTooLarge, apierr.FileTooLarge, "expense file exceeds the configured size limit")
+	}
+	file, err := fileHeader.Open()
+	if err != nil {
+		return "", "", nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFile, "unable to read expense file")
+	}
+	defer func() { _ = file.Close() }()
+	contents, err = io.ReadAll(io.LimitReader(file, maxUpload+1))
+	if err != nil {
+		return "", "", nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidFile, "unable to read expense file")
+	}
+	if int64(len(contents)) > maxUpload {
+		return "", "", nil, apierr.New(fiber.StatusRequestEntityTooLarge, apierr.FileTooLarge, "expense file exceeds the configured size limit")
+	}
+	mediaType = http.DetectContentType(contents[:min(512, len(contents))])
+	if mediaType != "application/pdf" && mediaType != "image/jpeg" && mediaType != "image/png" {
+		return "", "", nil, apierr.New(fiber.StatusUnsupportedMediaType, apierr.UnsupportedFileType, "expense must be a PDF, JPEG, or PNG")
+	}
+	return fileHeader.Filename, mediaType, contents, nil
+}
+
+func (h Handler) create(c fiber.Ctx) error {
+	filename, mediaType, contents, err := h.readExpenseFile(c)
+	if err != nil {
+		return err
+	}
+	categoryID, err := uuid.Parse(strings.TrimSpace(c.FormValue("category_id")))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
+	}
+	var active bool
+	if active, err = h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+	}
+	categoryNameFA, categoryNameEN, err := h.Store.CategoryNames(c.Context(), categoryID)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+	}
+	amount := strings.TrimSpace(c.FormValue("amount"))
+	minorUnits, err := toMinorUnits(amount)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
+	}
+	var quantity *string
+	var quantityUnit *string
+	quantityText := strings.TrimSpace(c.FormValue("quantity"))
+	unit := strings.TrimSpace(c.FormValue("quantity_unit"))
+	if quantityText != "" || unit != "" {
+		if !validQuantity(quantityText, unit) {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "quantity and a supported unit must be provided together")
+		}
+		quantity = &quantityText
+		quantityUnit = &unit
+	}
+	// requestedPurchaseAt is the purchase_at the client sent, captured before the
+	// server-time default below; only a sent value enters the idempotency hash.
+	var requestedPurchaseAt *time.Time
+	purchaseAt := time.Now().UTC()
+	if value := strings.TrimSpace(c.FormValue("purchase_at")); value != "" {
+		purchaseAt, err = time.Parse(time.RFC3339, value)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "purchase_at must be an ISO-8601 instant")
+		}
+		purchaseAt = purchaseAt.UTC()
+		sentPurchaseAt := purchaseAt
+		requestedPurchaseAt = &sentPurchaseAt
+	}
+	var dueOn *string
+	if value := strings.TrimSpace(c.FormValue("due_on")); value != "" {
+		dueOn = &value
+	}
+	// No paid_amount means no payment, whatever payment_method or paid_at say.
+	// A paid_amount of zero is the same as no payment; any other value is a
+	// recorded payment and needs a payer below.
+	var initialPayment *CreatePaymentInput
+	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" && !isZeroAmount(paidAmount) {
+		paidMinor, err := toMinorUnits(paidAmount)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "paid_amount must be a positive whole Toman value")
+		}
+		method := strings.ToLower(strings.TrimSpace(c.FormValue("payment_method")))
+		if method == "" {
+			method = "cash"
+		}
+		// requestedPaidAt is the paid_at the client sent, captured before the
+		// purchase_at default below; only a sent value enters the idempotency hash.
+		var requestedPaidAt *time.Time
+		paidAt := purchaseAt
+		if value := strings.TrimSpace(c.FormValue("paid_at")); value != "" {
+			paidAt, err = time.Parse(time.RFC3339, value)
+			if err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "paid_at must be an ISO-8601 instant")
+			}
+			paidAt = paidAt.UTC()
+			sentPaidAt := paidAt
+			requestedPaidAt = &sentPaidAt
+		}
+		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt, RequestedPaidAt: requestedPaidAt}
+	}
+	payerAccountID, err := h.activePayerAccount(c, c.FormValue("payer_account_id"))
+	if err != nil {
+		return err
+	}
+	receiverID, err := h.activeReceiver(c, c.FormValue("receiver_id"))
+	if err != nil {
+		return err
+	}
+	extras, err := decodeExtrasForm(c.FormValue("extras"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidExtras, "extras must be a JSON object")
+	}
+	lines, err := decodeLinesForm(c.FormValue("lines"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
+	}
+	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
+		return expenseFieldError(err)
+	}
+	created, err := NewExpenseCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateExpenseInput{
+		Title: c.FormValue("title"), CategoryID: categoryID.String(),
+		EnteredAmount: amount, AmountMinorUnits: minorUnits,
+		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
+		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
+		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
+		DueOn: dueOn, InitialPayment: initialPayment, RequestedPurchaseAt: requestedPurchaseAt,
+		PayerAccountID: uuidText(payerAccountID), ReceiverID: uuidText(receiverID),
+		Extras: extras, Lines: lines,
+		IdempotencyKey: c.FormValue("idempotency_key"),
+	})
+	if err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
+		switch err {
+		case errExpenseStorageUnavailable, errExpenseUpload:
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, err.Error())
+		case errExpenseTitleTooLong:
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, err.Error())
+		case errExpenseNotesTooLong:
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, err.Error())
+		case errExpenseDueOnInvalid:
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, err.Error())
+		case errExpensePaymentInvalid:
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+		case errExpensePaymentExceedsTotal:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentExceedsExpenseTotal, err.Error())
+		case errExpensePaymentMethod:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+		case errExpensePayerRequired:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
+		case errPaymentIdempotencyKey:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
+		case ErrIdempotencyKeyConflict:
+			return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
+		default:
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save expense metadata")
+		}
+	}
+	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
+	created.CurrencyLabel = "Rial"
+	return c.Status(201).JSON(created)
+}
+
+func (h Handler) list(c fiber.Ctx) error {
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
+	where, args, rank, err := expenseFilters(c)
+	if err != nil {
+		return err
+	}
+	// A search still ranks prefix, contains, and fuzzy hits ahead of the time
+	// sorts; the value sorts order by the key the caller asked for.
+	sort, err := expenseSort(c.Query("sort"))
+	if err != nil {
+		return err
+	}
+	order := " ORDER BY "
+	if rank != "" && sort.ranked {
+		order += rank + ","
+	}
+	order += sort.orderBy
+	total, err := h.Store.CountExpenses(c.Context(), where, args)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to count expenses")
+	}
+	items, err := h.Store.ListExpenses(c.Context(), ExpenseListQuery{
+		Where: where, Args: args, Order: order,
+		PageSize: page.PageSize, Offset: page.Offset(),
+	})
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expenses")
+	}
+	return c.JSON(pagination.Result[Expense]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+// expenseSortSpec is one accepted sort: the ORDER BY body and whether a search
+// relevance rank stays ahead of it. Every order ends with r.id so a page never
+// repeats or skips a row.
+type expenseSortSpec struct {
+	ranked  bool
+	orderBy string
+}
+
+// expenseSorts is the API's sort contract. Time sorts keep the search rank in
+// front; value sorts order by the requested key, because a caller sorting by
+// amount means it.
+var expenseSorts = map[string]expenseSortSpec{
+	"newest":         {ranked: true, orderBy: "r.purchase_at DESC,r.created_at DESC,r.id DESC"},
+	"oldest":         {ranked: true, orderBy: "r.purchase_at ASC,r.created_at ASC,r.id ASC"},
+	"amount_desc":    {orderBy: "r.amount_minor_units DESC,r.id DESC"},
+	"amount_asc":     {orderBy: "r.amount_minor_units ASC,r.id ASC"},
+	"remaining_desc": {orderBy: "(r.amount_minor_units - pay.paid) DESC,r.id DESC"},
+	"due_asc":        {orderBy: "r.due_on ASC NULLS LAST,r.id ASC"},
+}
+
+func expenseSort(value string) (expenseSortSpec, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		value = "newest"
+	}
+	spec, ok := expenseSorts[value]
+	if !ok {
+		return expenseSortSpec{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
+	}
+	return spec, nil
+}
+
+// statusFilterOverdue is a list filter, never a stored expense status: it is
+// the overdue badge as a query predicate.
+const statusFilterOverdue = "overdue"
+
+// expenseStatusCondition returns the SQL predicate for one derived status and
+// whether it binds the status value as the next $n argument. The ledger
+// statuses reuse the deriveExpenseForDay rules; overdue reuses the badge rule,
+// a due date before the current Tehran day with a remaining balance.
+func expenseStatusCondition(status string, next int) (condition string, binds bool, err error) {
+	switch status {
+	case statusUnpaid, statusPartial, statusPaid:
+		return fmt.Sprintf(`(CASE WHEN pay.paid = 0 THEN 'unpaid' WHEN pay.paid >= r.amount_minor_units THEN 'paid' ELSE 'partial' END) = $%d`, next), true, nil
+	case statusFilterOverdue:
+		return `(r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < r.amount_minor_units)`, false, nil
+	default:
+		return "", false, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
+	}
+}
+
+func likeEscaped(value string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
+}
+
+func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
+	conditions := make([]string, 0, 6)
+	args := make([]any, 0, 6)
+	rank := ""
+	add := func(condition string, value any) {
+		args = append(args, value)
+		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
+	}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		if len(value) > 200 {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		}
+		// Escape LIKE metacharacters before the database normalises the term, so
+		// a literal % or _ in the search stays literal.
+		args = append(args, likeEscaped(value))
+		normalized := fmt.Sprintf("search_norm($%d)", len(args))
+		starts := func(column string) string {
+			return "search_norm(" + column + ") LIKE " + normalized + " || '%'"
+		}
+		contains := func(column string) string {
+			return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+		}
+		fuzzy := func(column string) string {
+			return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
+		}
+		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
+			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+
+			" OR "+fuzzy("r.title")+" OR "+fuzzy("r.notes")+" OR "+fuzzy("r.original_filename")+")")
+		// Prefix beats contains, which beats a fuzzy hit; ties fall through to
+		// the purchase date in the list query.
+		rank = "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + starts("r.original_filename") +
+			" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + contains("r.original_filename") +
+			" THEN 1 ELSE 2 END"
+	}
+	if value := strings.TrimSpace(c.Query("status")); value != "" {
+		// Status is derived from the ledger with the same rules as
+		// deriveExpenseForDay; overdue is the badge rule as a predicate.
+		condition, binds, err := expenseStatusCondition(value, len(args)+1)
+		if err != nil {
+			return "", nil, "", err
+		}
+		if binds {
+			args = append(args, value)
+		}
+		conditions = append(conditions, condition)
+	}
+	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
+		categoryID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
+		}
+		add(`r.category_id=$%d`, categoryID)
+	}
+	if value := strings.TrimSpace(c.Query("from")); value != "" {
+		from, err := parseFilterTime(value, false)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at >= $%d`, from)
+	}
+	if value := strings.TrimSpace(c.Query("to")); value != "" {
+		to, err := parseFilterTime(value, true)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at < $%d`, to)
+	}
+	if len(conditions) == 0 {
+		return "", args, rank, nil
+	}
+	return " WHERE " + strings.Join(conditions, " AND "), args, rank, nil
+}
+
+func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
+	location, err := time.LoadLocation("Asia/Tehran")
+	if err != nil {
+		return time.Time{}, err
+	}
+	if date, err := time.ParseInLocation("2006-01-02", value, location); err == nil {
+		if endOfDay {
+			return date.AddDate(0, 0, 1), nil
+		}
+		return date, nil
+	}
+	instant, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return instant, nil
+}
+
+func (h Handler) recordPayment(c fiber.Ctx) error {
+	var request struct {
+		Amount         string     `json:"amount"`
+		Method         string     `json:"method"`
+		PaidAt         *time.Time `json:"paid_at"`
+		Reference      string     `json:"reference"`
+		Note           string     `json:"note"`
+		IdempotencyKey string     `json:"idempotency_key"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid payment body")
+	}
+	var paidAt time.Time
+	if request.PaidAt != nil {
+		paidAt = request.PaidAt.UTC()
+	}
+	payment, err := NewPaymentApplication(h.Store).Record(c.Context(), RecordPaymentInput{
+		ExpenseID:      c.Params("id"),
+		EnteredAmount:  request.Amount,
+		Method:         request.Method,
+		PaidAt:         paidAt,
+		Reference:      request.Reference,
+		Note:           request.Note,
+		ActorSubject:   identity.Subject(c),
+		IdempotencyKey: request.IdempotencyKey,
+	})
+	if err != nil {
+		return paymentError(err, "unable to save expense payment")
+	}
+	return c.Status(201).JSON(payment)
+}
+
+func (h Handler) voidPayment(c fiber.Ctx) error {
+	var request struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid void body")
+	}
+	payment, err := NewPaymentApplication(h.Store).Void(c.Context(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
+	if err != nil {
+		return paymentError(err, "unable to void expense payment")
+	}
+	return c.JSON(payment)
+}
+
+// paymentError maps expense payment errors onto the HTTP envelope: a stale
+// ledger is 409, a missing row is 404, and caller input is 400. The fallback
+// names the operation so a database failure never reads as a payment failure.
+func paymentError(err error, fallback string) error {
+	var overpayment *OverpaymentError
+	var belowPaid *TotalBelowPaidError
+	switch {
+	case errors.As(err, &overpayment):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentExceedsRemaining, err.Error())
+	case errors.As(err, &belowPaid):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseTotalBelowPaid, err.Error())
+	case errors.Is(err, ErrExpenseNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, err.Error())
+	case errors.Is(err, ErrExpenseVersionConflict):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVersionConflict, err.Error())
+	case errors.Is(err, ErrRevisionNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseRevisionNotFound, err.Error())
+	case errors.Is(err, errExpensePayerRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
+	case errors.Is(err, ErrPaymentNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.PaymentNotFound, err.Error())
+	case errors.Is(err, ErrPaymentAlreadyVoided):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentAlreadyVoided, err.Error())
+	case errors.Is(err, ErrIdempotencyKeyConflict):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
+	case errors.Is(err, errInvalidExpenseID):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, err.Error())
+	case errors.Is(err, errInvalidPaymentID):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, err.Error())
+	case errors.Is(err, errPaymentAmount):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+	case errors.Is(err, errPaymentMethod):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+	case errors.Is(err, errPaymentReference):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidReference, err.Error())
+	case errors.Is(err, errPaymentNote):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidNote, err.Error())
+	case errors.Is(err, errPaymentIdempotencyKey):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
+	case errors.Is(err, errPaymentActor):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentActorRequired, err.Error())
+	case errors.Is(err, errVoidReason):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, err.Error())
+	default:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, fallback)
+	}
+}
+
+func (h Handler) get(c fiber.Ctx) error {
+	item, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(item)
+}
+
+func (h Handler) find(c fiber.Ctx) (Expense, *string, error) {
+	item, key, err := h.Store.Expense(c.Context(), c.Params("id"))
+	switch {
+	case err == nil:
+		return item, key, nil
+	case errors.Is(err, errInvalidExpenseID):
+		return Expense{}, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	case errors.Is(err, ErrExpenseNotFound):
+		return Expense{}, nil, apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "expense not found")
+	default:
+		return Expense{}, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense")
+	}
+}
+
+func (h Handler) download(c fiber.Ctx) error {
+	item, key, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if key == nil {
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseFileNotFound, "expense has no file")
+	}
+	if h.Storage == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "expense storage is unavailable")
+	}
+	file, err := h.Storage.Get(c.Context(), *key)
+	if err != nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "expense file storage is unavailable")
+	}
+	// fasthttp owns and closes this ReadCloser after transmission.
+	c.Set(fiber.HeaderContentType, *item.MediaType)
+	c.Set("X-Content-Type-Options", "nosniff")
+	c.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": *item.OriginalFilename}))
+	return c.SendStream(observability.Stream(c.Context(), file))
+}
+
+func (h Handler) update(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	}
+	var request struct {
+		Title        *string    `json:"title"`
+		CategoryID   *string    `json:"category_id"`
+		Amount       *string    `json:"amount"`
+		Quantity     *string    `json:"quantity"`
+		QuantityUnit *string    `json:"quantity_unit"`
+		Notes        *string    `json:"notes"`
+		PurchaseAt   *time.Time `json:"purchase_at"`
+		// RawMessage keeps absent, null, and a string distinct.
+		DueOn  json.RawMessage `json:"due_on"`
+		Extras json.RawMessage `json:"extras"`
+		Lines  json.RawMessage `json:"lines"`
+		// payer_account_id and receiver_id are three-state like due_on: absent
+		// keeps the stored reference, null or "" clears it, a UUID sets it.
+		PayerAccountID json.RawMessage `json:"payer_account_id"`
+		ReceiverID     json.RawMessage `json:"receiver_id"`
+		// expected_version is optional. When sent, the edit applies only if the
+		// expense is still at that version.
+		ExpectedVersion *int `json:"expected_version"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid expense body")
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	title := current.Title
+	if request.Title != nil {
+		title = optionalTrim(*request.Title)
+	}
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, "title must be at most 200 characters")
+	}
+	categoryID := current.CategoryID
+	if request.CategoryID != nil {
+		parsedCategory, err := uuid.Parse(*request.CategoryID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid category_id")
+		}
+		var active bool
+		if active, err = h.Store.CategoryActive(c.Context(), parsedCategory); err != nil || !active {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+		}
+		categoryID = parsedCategory.String()
+	}
+	amount := current.EnteredAmount
+	if request.Amount != nil {
+		amount = strings.TrimSpace(*request.Amount)
+	}
+	minor, err := toMinorUnits(amount)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
+	}
+	quantity := current.Quantity
+	if request.Quantity != nil {
+		quantity = optionalTrim(*request.Quantity)
+	}
+	unit := current.QuantityUnit
+	if request.QuantityUnit != nil {
+		unit = optionalTrim(*request.QuantityUnit)
+	}
+	if quantity != nil || unit != nil {
+		if quantity == nil || unit == nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "quantity and quantity_unit must be provided together")
+		}
+		if !validQuantity(*quantity, *unit) {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "invalid quantity or unit")
+		}
+	}
+	purchaseAt := current.PurchaseAt
+	if request.PurchaseAt != nil {
+		purchaseAt = request.PurchaseAt.UTC()
+	}
+	notes := current.Notes
+	if request.Notes != nil {
+		notes = optionalTrim(*request.Notes)
+	}
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	// due_on is three-state: a valid date sets it, null or an empty string clears
+	// it, and an absent field keeps it. RawMessage preserves that distinction.
+	setDueOn := len(request.DueOn) > 0
+	var dueOn *time.Time
+	if setDueOn {
+		if raw := bytes.TrimSpace(request.DueOn); !bytes.Equal(raw, []byte("null")) {
+			var value string
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be a calendar date (YYYY-MM-DD) or null")
+			}
+			if value = strings.TrimSpace(value); value != "" {
+				parsed, err := time.Parse("2006-01-02", value)
+				if err != nil {
+					return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be a calendar date (YYYY-MM-DD) or null")
+				}
+				dueOn = &parsed
+			}
+		}
+	}
+	setExtras := len(request.Extras) > 0
+	extras := current.Extras
+	if setExtras {
+		if extras, err = decodeExtrasJSON(request.Extras); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidExtras, "extras must be a JSON object")
+		}
+	}
+	setLines := len(request.Lines) > 0
+	lines := current.Lines
+	if setLines {
+		if lines, err = decodeLinesJSON(request.Lines); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
+		}
+	}
+	if setExtras || setLines {
+		if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
+			return expenseFieldError(err)
+		}
+	}
+	setPayer := len(request.PayerAccountID) > 0
+	var payerAccountID *uuid.UUID
+	if setPayer {
+		raw, err := optionalJSONString(request.PayerAccountID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidPayerAccountID, "payer_account_id must be a UUID or null")
+		}
+		if payerAccountID, err = h.activePayerAccount(c, raw); err != nil {
+			return err
+		}
+		// Clearing the payer is refused while the expense has recorded payments.
+		if payerAccountID == nil && isPositiveMinor(current.PaidMinorUnits) {
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errExpensePayerRequired.Error())
+		}
+	}
+	setReceiver := len(request.ReceiverID) > 0
+	var receiverID *uuid.UUID
+	if setReceiver {
+		raw, err := optionalJSONString(request.ReceiverID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReceiverID, "receiver_id must be a UUID or null")
+		}
+		if receiverID, err = h.activeReceiver(c, raw); err != nil {
+			return err
+		}
+	}
+	err = h.Store.UpdateExpense(c.Context(), ExpenseUpdate{
+		ID: id, ExpectedVersion: request.ExpectedVersion, Actor: identity.Subject(c),
+		Title: title, CategoryID: categoryID,
+		EnteredAmount: amount, AmountMinorUnits: minor,
+		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
+		SetDueOn: setDueOn, DueOn: dueOn,
+		SetPayerAccount: setPayer, PayerAccountID: payerAccountID,
+		SetReceiverID: setReceiver, ReceiverID: receiverID,
+		SetExtras: setExtras, Extras: extras,
+		SetLines: setLines, Lines: lines,
+	})
+	if err != nil {
+		return paymentError(err, "unable to update expense")
+	}
+	updated, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) exportCSV(c fiber.Ctx) error {
+	where, args, _, err := expenseFilters(c)
+	if err != nil {
+		return err
+	}
+	stream, err := h.Store.ExportExpenses(c.Context(), where, args)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to export expenses")
+	}
+	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
+	c.Set("Content-Disposition", "attachment; filename=expenses.csv")
+	// Read one row at a time under socket backpressure. fasthttp closes the
+	// reader (and DB rows) on completion or client disconnect. A read error
+	// aborts chunked transmission, so a partial CSV cannot end successfully.
+	return c.SendStream(observability.Stream(c.Context(), stream))
+}
+
+func (h Handler) getFieldConfig(c fiber.Ctx) error {
+	config, err := h.Store.GetFieldConfig(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense field configuration")
+	}
+	return c.JSON(config)
+}
+
+func (h Handler) saveFieldConfig(c fiber.Ctx) error {
+	var config OrgFieldConfig
+	if err := c.Bind().Body(&config); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid field configuration body")
+	}
+	saved, err := h.Store.SaveFieldConfig(c.Context(), config)
+	if err != nil {
+		if errors.Is(err, errExpenseLineInvalid) {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseFieldConfigInvalid, err.Error())
+		}
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save expense field configuration")
+	}
+	return c.JSON(saved)
+}
+
+// expenseFieldError maps field validation onto the HTTP envelope: caller input
+// is 400, while a failed configuration read is a server error.
+func expenseFieldError(err error) error {
+	var unknown *fieldconfig.UnknownFieldError
+	var missing *fieldconfig.MissingFieldError
+	var invalidType *fieldconfig.InvalidFieldTypeError
+	switch {
+	case errors.Is(err, errExpenseFieldConfig):
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense field configuration")
+	case errors.As(err, &unknown):
+		return apierr.New(fiber.StatusBadRequest, apierr.UnknownOptionalField, err.Error())
+	case errors.As(err, &missing):
+		return apierr.New(fiber.StatusBadRequest, apierr.OptionalFieldRequired, err.Error())
+	case errors.As(err, &invalidType):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidOptionalField, err.Error())
+	case errors.Is(err, errExpenseLinesDisabled):
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseLinesDisabled, err.Error())
+	case errors.Is(err, errExpenseLineInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseLineInvalid, err.Error())
+	case errors.Is(err, errExpenseLineItem):
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseLineItemUnavailable, err.Error())
+	default:
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+}
+
+func decodeExtrasForm(raw string) (map[string]any, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal([]byte(raw), &extras); err != nil {
+		return nil, err
+	}
+	return extras, nil
+}
+
+func decodeExtrasJSON(raw json.RawMessage) (map[string]any, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return map[string]any{}, nil
+	}
+	var extras map[string]any
+	if err := json.Unmarshal(trimmed, &extras); err != nil {
+		return nil, err
+	}
+	if extras == nil {
+		extras = map[string]any{}
+	}
+	return extras, nil
+}
+
+func decodeLinesForm(raw string) ([]ExpenseLine, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var lines []ExpenseLine
+	if err := json.Unmarshal([]byte(raw), &lines); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
+func decodeLinesJSON(raw json.RawMessage) ([]ExpenseLine, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	var lines []ExpenseLine
+	if err := json.Unmarshal(trimmed, &lines); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
+func toMinorUnits(value string) (string, error) {
+	if !validDecimal(value, 16, 8) {
+		return "", fmt.Errorf("invalid amount")
+	}
+	rat, ok := new(big.Rat).SetString(value)
+	if !ok || rat.Sign() <= 0 {
+		return "", fmt.Errorf("invalid amount")
+	}
+	rat.Mul(rat, big.NewRat(10, 1))
+	if !rat.IsInt() {
+		return "", fmt.Errorf("fractional rial")
+	}
+	return rat.Num().String(), nil
+}
+
+// isZeroAmount reports whether value is a well-formed decimal equal to zero.
+// toMinorUnits rejects zero (a payment must be positive); paid_amount treats it
+// as no payment instead.
+func isZeroAmount(value string) bool {
+	if !validDecimal(value, 16, 8) {
+		return false
+	}
+	rat, ok := new(big.Rat).SetString(value)
+	return ok && rat.Sign() == 0
+}
+
+// isPositiveMinor reports whether a Rial decimal string is greater than zero.
+func isPositiveMinor(value string) bool {
+	amount, ok := new(big.Int).SetString(strings.TrimSpace(value), 10)
+	return ok && amount.Sign() > 0
+}
+
+// optionalJSONString reads a JSON string or null. null reads as the empty
+// string, which callers treat as "clear".
+func optionalJSONString(raw json.RawMessage) (string, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return "", nil
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(value), nil
+}
+
+// uuidText returns the canonical text of an optional id, or nil.
+func uuidText(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	value := id.String()
+	return &value
+}
+
+// activePayerAccount parses an optional payer_account_id and checks that the
+// bank account exists, is active, and belongs to the caller's organization. A
+// blank value means no payer and returns nil without a store call.
+func (h Handler) activePayerAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidPayerAccountID, "invalid payer_account_id")
+	}
+	account, err := h.Store.BankAccount(c.Context(), id)
+	if err != nil || !account.IsActive {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.BankAccountUnavailable, "payer account is unavailable")
+	}
+	return &id, nil
+}
+
+// activeReceiver is activePayerAccount for receiver_id.
+func (h Handler) activeReceiver(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReceiverID, "invalid receiver_id")
+	}
+	receiver, err := h.Store.Receiver(c.Context(), id)
+	if err != nil || !receiver.IsActive {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiverUnavailable, "receiver is unavailable")
+	}
+	return &id, nil
+}
+
+func validDecimal(value string, maxIntegerDigits, maxFractionDigits int) bool {
+	if value == "" {
+		return false
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) > 2 || len(parts[0]) == 0 || len(parts[0]) > maxIntegerDigits {
+		return false
+	}
+	for _, digit := range parts[0] {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	if len(parts) == 2 {
+		if len(parts[1]) == 0 || len(parts[1]) > maxFractionDigits {
+			return false
+		}
+		for _, digit := range parts[1] {
+			if digit < '0' || digit > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+func validUnit(unit string) bool {
+	switch unit {
+	case "kg", "g", "l", "ml", "count", "pack":
+		return true
+	}
+	return false
+}
+
+func validQuantity(value, unit string) bool {
+	quantity, ok := new(big.Rat).SetString(value)
+	return ok && quantity.Sign() > 0 && validDecimal(value, 14, 6) && validUnit(unit)
+}
+
+func optionalTrim(value string) *string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func cleanFilename(value string) string {
+	value = filepath.Base(strings.ReplaceAll(value, "\\", "/"))
+	value = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, value))
+	if value == "" || value == "." {
+		return "expense"
+	}
+	runes := []rune(value)
+	if len(runes) > 255 {
+		value = string(runes[len(runes)-255:])
+	}
+	return value
+}
+
+func spreadsheetSafe(value string) string {
+	trimmed := strings.TrimLeft(value, " \t\r\n")
+	if len(trimmed) > 0 && strings.ContainsRune("=+-@", rune(trimmed[0])) {
+		return "'" + value
+	}
+	return value
+}
+
+// checkExpectedVersion refuses an expected_version that cannot be a version.
+func checkExpectedVersion(value *int) error {
+	if value != nil && *value < 1 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "expected_version must be a positive integer")
+	}
+	return nil
+}
+
+// revisionError maps the history errors onto the HTTP envelope; every other
+// error goes through paymentError, which already names the expense and version
+// failures a restore can meet.
+func revisionError(err error, fallback string) error {
+	if errors.Is(err, ErrRevisionNotFound) {
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseRevisionNotFound, err.Error())
+	}
+	return paymentError(err, fallback)
+}
+
+// revisionNumber reads the :revision path parameter, which is a positive integer.
+func revisionNumber(c fiber.Ctx) (int, error) {
+	value, err := strconv.Atoi(c.Params("revision"))
+	if err != nil || value < 1 {
+		return 0, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid revision number")
+	}
+	return value, nil
+}
+
+// listRevisions returns one page of a expense's version history, newest first.
+func (h Handler) listRevisions(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	}
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
+	items, total, err := h.Store.ListRevisions(c.Context(), id.String(), page.PageSize, page.Offset())
+	if err != nil {
+		return revisionError(err, "unable to load expense history")
+	}
+	return c.JSON(pagination.Result[Revision]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+// getRevision returns one revision with its details and snapshot.
+func (h Handler) getRevision(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	}
+	revision, err := revisionNumber(c)
+	if err != nil {
+		return err
+	}
+	item, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return revisionError(err, "unable to load expense revision")
+	}
+	return c.JSON(item)
+}
+
+// restoreRevision makes the expense match an earlier revision. The restored
+// values pass the same checks an edit gets, then the store applies them under
+// the expense lock. The response is the expense after the restore.
+func (h Handler) restoreRevision(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	}
+	revision, err := revisionNumber(c)
+	if err != nil {
+		return err
+	}
+	var request struct {
+		ExpectedVersion *int `json:"expected_version"`
+	}
+	if len(c.Body()) > 0 {
+		if err := c.Bind().Body(&request); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid restore body")
+		}
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	target, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return revisionError(err, "unable to load expense revision")
+	}
+	snapshot, err := snapshotFromMap(target.Snapshot)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	edit, err := updateFromSnapshot(snapshot)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	if err := h.checkRestoredEdit(c, edit, current); err != nil {
+		return err
+	}
+	err = h.Store.RestoreRevision(c.Context(), RestoreInput{
+		ExpenseID: id, Revision: revision, ExpectedVersion: request.ExpectedVersion,
+		Actor: identity.Subject(c), Edit: edit,
+	})
+	if err != nil {
+		return revisionError(err, "unable to restore expense revision")
+	}
+	updated, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+// checkRestoredEdit applies to a restored snapshot the checks an ordinary edit
+// gets: the category, payer and receiver must still be active, a expense with
+// recorded payments keeps a payer, and extras and lines pass the field rules.
+func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expense) error {
+	categoryID, err := uuid.Parse(edit.CategoryID)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid category_id")
+	}
+	// A reference the expense already points at stays valid even when it was
+	// deactivated since; only a reference the restore brings back must be active.
+	if categoryID.String() != canonicalUUID(current.CategoryID) {
+		if active, err := h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+		}
+	}
+	currentPayer := canonicalOptionalUUID(current.PayerAccountID)
+	currentReceiver := canonicalOptionalUUID(current.ReceiverID)
+	if edit.PayerAccountID != nil {
+		if currentPayer == nil || *currentPayer != edit.PayerAccountID.String() {
+			if _, err := h.activePayerAccount(c, edit.PayerAccountID.String()); err != nil {
+				return err
+			}
+		}
+	} else if isPositiveMinor(current.PaidMinorUnits) {
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errExpensePayerRequired.Error())
+	}
+	if edit.ReceiverID != nil && (currentReceiver == nil || *currentReceiver != edit.ReceiverID.String()) {
+		if _, err := h.activeReceiver(c, edit.ReceiverID.String()); err != nil {
+			return err
+		}
+	}
+	if err := validateExpenseFields(c.Context(), h.Store, h.Items, edit.Extras, edit.Lines); err != nil {
+		return expenseFieldError(err)
+	}
+	return nil
+}

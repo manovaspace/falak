@@ -128,7 +128,7 @@ function mix(foreground: string, background: string, alpha: number): Rgb {
 
 /**
  * The warning tone is used both as the status text and as a 10–15% tint behind
- * that text (offline banner, flagged badges, receipt statuses). It has to clear
+ * that text (offline banner, flagged badges, expense statuses). It has to clear
  * WCAG AA for small text in both schemes; the light value is authored in
  * theme.json and the dark value is derived from it.
  */

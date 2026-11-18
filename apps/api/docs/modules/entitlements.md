@@ -8,11 +8,11 @@ later, and an operator drives them today through `cmd/entitlements`.
 
 - `entitlements.org_modules` holds one row per `(org_id, module)`. Its primary
   key is `(org_id, module)`, `org_id` is required, and every query filters by
-  it. `module` is `inventory`, `finance` or `people`; receipts are the first
+  it. `module` is `inventory`, `finance` or `people`; expenses are the first
   finance feature.
 - `entitlements.plans` is the global plan catalog (ADR-061). A plan lists the
   modules it allows and the limits on the billable meters (`limit_seats`,
-  `limit_active_items`, `limit_receipts_per_month`, `limit_storage_bytes`; null
+  `limit_active_items`, `limit_expenses_per_month`, `limit_storage_bytes`; null
   is unlimited). `active` says whether new subscriptions may use it. Migration
   00039 seeds the `pilot` plan, which allows every module and has no limits.
 - `entitlements.org_subscriptions` holds one subscription per organization: the
@@ -24,7 +24,7 @@ later, and an operator drives them today through `cmd/entitlements`.
   suspended; `active` or `trial` past `ends_at` is `expired`; `trial` is `trial`;
   otherwise `active`. An organization without a row is `active`. `suspended` and
   `expired` refuse writes (any method other than GET, HEAD or OPTIONS) on the
-  inventory, receipts and people routes with 403 `subscription_suspended` or
+  inventory, expenses and people routes with 403 `subscription_suspended` or
   `subscription_expired`, and keep reads. Identity, members, roles, branding,
   launcher, plan and staff routes are not gated. `GET /api/v1/plan` and the
   session `plan` object carry the state as `state`.
@@ -48,7 +48,7 @@ later, and an operator drives them today through `cmd/entitlements`.
 - Provisioning gives every new organization the plan named by `DEFAULT_PLAN`
   (default `pilot`) and enables only the `DEFAULT_MODULES` that plan allows. See
   [`provisioning.md`](provisioning.md).
-- `RequireModule(module)` is registered on the inventory, receipts and people route
+- `RequireModule(module)` is registered on the inventory, expenses and people route
   prefixes before the permission middleware. A disabled module answers
   `403 {"error":"module_not_enabled","module":"…"}`, distinct from
   `insufficient permission`.
@@ -74,7 +74,7 @@ order. The web maps `icon` to its icon set.
 | Key | `name_fa` / `name_en` | `description_fa` / `description_en` | `icon` |
 | --- | --- | --- | --- |
 | `inventory` | انبار / Inventory | موجودی، ورود و خروج، انتقال و شمارش / Stock, receiving, transfers and counts | `box` |
-| `finance` | مالی / Finance | فاکتورها، پرداخت‌ها و دسته‌های هزینه / Receipts, payments and expense categories | `receipt` |
+| `finance` | مالی / Finance | خریدها، پرداخت‌ها و دسته‌های هزینه / Expenses, payments and expense categories | `receipt` |
 | `people` | پرسنل / People | حقوق، ارزیابی و پرونده کارکنان / Payroll, KPIs and staff records | `people` |
 
 Each entry's `state`:
@@ -147,7 +147,7 @@ go run ./cmd/entitlements list    [--org <uuid>] [--module inventory|finance]
 go run ./cmd/entitlements plan list
 go run ./cmd/entitlements plan set --key lite --name-fa سبک --name-en Lite \
   --modules inventory [--limit-seats N] [--limit-active-items N] \
-  [--limit-receipts-per-month N] [--limit-storage-bytes N] [--inactive]
+  [--limit-expenses-per-month N] [--limit-storage-bytes N] [--inactive]
 go run ./cmd/entitlements subscription list [--org <uuid>]
 go run ./cmd/entitlements subscription set --org <uuid> --plan lite \
   [--status active|trial|suspended] --reason "downgraded after the pilot"

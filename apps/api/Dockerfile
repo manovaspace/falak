@@ -1,22 +1,25 @@
 FROM golang:1.27.4-alpine AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
+ARG API_VERSION=0.0.0-dev
+ARG BUILD_COMMIT=local
+ARG BUILD_TIMESTAMP=
 RUN GOWORK=off go mod download
 COPY . .
-RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/receipts ./cmd/receipts \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/identity ./cmd/identity \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/inventory ./cmd/inventory \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/seed ./cmd/seed \
- && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/assign-role ./cmd/assign-role
+RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/server ./cmd/server \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/expenses ./cmd/expenses \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/identity ./cmd/identity \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/inventory ./cmd/inventory \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/migrate ./cmd/migrate \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/seed ./cmd/seed \
+ && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/assign-role ./cmd/assign-role
 
 FROM alpine:3.24
 RUN apk add --no-cache ca-certificates curl tzdata \
  && addgroup -S -g 10001 falak \
  && adduser -S -D -H -u 10001 -G falak falak
 COPY --from=builder /out/server /usr/local/bin/falak-api
-COPY --from=builder /out/receipts /usr/local/bin/falak-receipts
+COPY --from=builder /out/expenses /usr/local/bin/falak-expenses
 COPY --from=builder /out/identity /usr/local/bin/falak-identity
 COPY --from=builder /out/inventory /usr/local/bin/falak-inventory
 COPY --from=builder /out/migrate /usr/local/bin/falak-migrate

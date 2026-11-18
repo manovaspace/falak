@@ -14,11 +14,11 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
@@ -33,7 +33,7 @@ import (
 )
 
 // moduleIdentity is the union of the identity client methods the inventory and
-// receipts modules and the authenticator need. The in-process and HTTP
+// expenses modules and the authenticator need. The in-process and HTTP
 // strategies both implement it, so wiring chooses the strategy and not the
 // call sites.
 type moduleIdentity interface {
@@ -49,7 +49,7 @@ type moduleIdentity interface {
 // the identity service's internal HTTP API instead of the in-process strategy.
 // cmd/all always stays in-process even if IDENTITY_MODE is set.
 func usesHTTPIdentity(mode Mode, cfg config.Config) bool {
-	return (mode == ModeReceipts || mode == ModeInventory) && cfg.IdentityMode == "http"
+	return (mode == ModeExpenses || mode == ModeInventory) && cfg.IdentityMode == "http"
 }
 
 // Run starts one process shape. Every entrypoint under cmd/ calls this function
@@ -113,7 +113,7 @@ func Run(mode Mode) error {
 	if err := migrations.EnsureCurrent(db); err != nil {
 		return errors.New("database schema is not current; run migrations")
 	}
-	// The identity service serves no receipt files and is started without the
+	// The identity service serves no expense files and is started without the
 	// object-storage settings every other mode requires. Inventory serves item
 	// logos from object storage, so it uses the default configuration that
 	// requires the S3 settings.
@@ -133,7 +133,7 @@ func Run(mode Mode) error {
 		return errors.New("authorization evaluator initialization failed")
 	}
 	// A module that runs beside identity resolves roles and names through the
-	// in-process strategy. A receipts or inventory process configured for the
+	// in-process strategy. A process that runs expenses or inventory and is configured for the
 	// split shape resolves them through the identity service's internal HTTP API
 	// instead. Either way the route checks go through an authorization.Checker:
 	// the in-process RBAC engine or the identity service's Check endpoint.
@@ -164,7 +164,7 @@ func Run(mode Mode) error {
 		identityModule = identity.NewAuthorizedClient(accessStore, authorizer)
 	}
 	// Provisioning is read from the shared database in every mode. cmd/all and
-	// cmd/identity start the event consumer; the split inventory and receipts
+	// cmd/identity start the event consumer; the split inventory and expenses
 	// processes only read the row, matching how they read entitlements.
 	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan)
 	authenticator := identity.Authenticator{
@@ -211,9 +211,9 @@ func Run(mode Mode) error {
 			}
 			orbit.Logger().Info("provisioning consumer subscribed", "transport", cfg.BusTransport)
 		}
-		// The process that writes receipts publishes their events. Any shape may
+		// The process that writes expenses publishes their events. Any shape may
 		// relay because the lock is SKIP LOCKED, but only the writer has rows.
-		if mode == ModeAll || mode == ModeReceipts {
+		if mode == ModeAll || mode == ModeExpenses {
 			var relayCtx context.Context
 			relay = &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
 			relayCtx, stopRelay = context.WithCancel(context.Background())
@@ -257,7 +257,7 @@ func Run(mode Mode) error {
 
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
-		ReceiptStore:          receipts.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore),
+		ExpenseStore:          expenses.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore),
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
@@ -267,7 +267,7 @@ func Run(mode Mode) error {
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),
 		ObjectStore:           objectStore,
-		ReceiptMax:            cfg.ReceiptMaxBytes,
+		ExpenseMax:            cfg.ExpenseMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,
 		HTTPClient:            &http.Client{Timeout: 8 * time.Second},
 		CookieSecure:          cfg.CookieSecure,
@@ -281,7 +281,7 @@ func Run(mode Mode) error {
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,
 		AllowedOrigins:      cfg.AllowedOrigins,
-		BodyLimit:           int(cfg.ReceiptMaxBytes + 1<<20),
+		BodyLimit:           int(cfg.ExpenseMaxBytes + 1<<20),
 		TrustPrivateProxies: cfg.TrustPrivateProxies,
 	}, dependencies)
 

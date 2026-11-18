@@ -27,7 +27,7 @@ func TestValidatePlanAcceptsAWellFormedPlan(t *testing.T) {
 	plan.Limits = entitlements.Limits{
 		Seats:            int64Ptr(5),
 		ActiveItems:      int64Ptr(0),
-		ReceiptsPerMonth: int64Ptr(100),
+		ExpensesPerMonth: int64Ptr(100),
 		StorageBytes:     int64Ptr(1 << 40),
 	}
 	if err := entitlements.ValidatePlan(plan); err != nil {
@@ -76,7 +76,7 @@ func TestValidatePlanRejectsNegativeLimits(t *testing.T) {
 	cases := map[string]entitlements.Limits{
 		"seats":    {Seats: int64Ptr(-1)},
 		"items":    {ActiveItems: int64Ptr(-1)},
-		"receipts": {ReceiptsPerMonth: int64Ptr(-1)},
+		"expenses": {ExpensesPerMonth: int64Ptr(-1)},
 		"storage":  {StorageBytes: int64Ptr(-1)},
 	}
 	for name, limits := range cases {

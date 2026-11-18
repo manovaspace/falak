@@ -43,7 +43,7 @@ func TestDecideRefusesAWriteThatWouldPassTheLimit(t *testing.T) {
 }
 
 func TestDecideRefusesWhenUsageAlreadyExceedsALoweredLimit(t *testing.T) {
-	err := planlimits.Decide(planlimits.MeterReceiptsPerMonth, limitOf(3), 7, 1)
+	err := planlimits.Decide(planlimits.MeterExpensesPerMonth, limitOf(3), 7, 1)
 	var limit *planlimits.LimitError
 	if !errors.As(err, &limit) || limit.Used != 7 || limit.Limit != 3 {
 		t.Fatalf("used 7 over limit 3 = %v, want a refusal reporting used 7 of 3", err)
@@ -81,7 +81,7 @@ func TestLimitErrorResponseBodyIsTheDocumentedJSON(t *testing.T) {
 
 func TestMetersListsEveryMeterInResponseOrder(t *testing.T) {
 	got := planlimits.Meters()
-	want := []planlimits.Meter{planlimits.MeterSeats, planlimits.MeterActiveItems, planlimits.MeterReceiptsPerMonth, planlimits.MeterStorageBytes}
+	want := []planlimits.Meter{planlimits.MeterSeats, planlimits.MeterActiveItems, planlimits.MeterExpensesPerMonth, planlimits.MeterStorageBytes}
 	if len(got) != len(want) {
 		t.Fatalf("meters = %v, want %v", got, want)
 	}

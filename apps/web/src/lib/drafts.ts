@@ -14,8 +14,8 @@ export function draftKey(orgId: string, name: string): string {
   return `${DRAFT_PREFIX}${orgId}.${name}`;
 }
 
-/** The pre-organization receipt draft key; sign-out removes it too. */
-const LEGACY_RECEIPT_DRAFT_KEY = "falak.receipts.draft.v1";
+/** The pre-organization expense draft key; sign-out removes it too. */
+const LEGACY_EXPENSE_DRAFT_KEY = "falak.expenses.draft.v1";
 
 /**
  * True after an explicit sign-out until the next sign-in. Draft writers check
@@ -46,7 +46,7 @@ export function isSignedOut(): boolean {
  */
 export function clearDrafts(storage: Storage): void {
   try {
-    storage.removeItem(LEGACY_RECEIPT_DRAFT_KEY);
+    storage.removeItem(LEGACY_EXPENSE_DRAFT_KEY);
   } catch {
     // A refused removal of the old key is not worth failing sign-out for.
   }

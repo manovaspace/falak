@@ -32,8 +32,8 @@ describe("KitLocaleBridge", () => {
   it("DatePicker callers import the kit DatePicker", () => {
     for (const file of [
       "components/ActivityFilters.tsx",
-      "components/receipts/ReceiptEditFields.tsx",
-      "components/wizards/ReceiptWizard.tsx",
+      "components/expenses/ExpenseEditFields.tsx",
+      "components/wizards/ExpenseWizard.tsx",
     ]) {
       const source = read(file);
       assert.ok(

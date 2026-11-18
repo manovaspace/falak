@@ -19,7 +19,7 @@ import { InlineLoadError } from "../InlineLoadError";
 const METER_LABEL_KEY = {
   seats: "planMeterSeats",
   active_items: "planMeterActiveItems",
-  receipts_per_month: "planMeterReceipts",
+  expenses_per_month: "planMeterExpenses",
   storage_bytes: "planMeterStorage",
 } as const satisfies Record<PlanMeter["meter"], MessageKey>;
 

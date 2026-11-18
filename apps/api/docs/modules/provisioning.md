@@ -63,7 +63,7 @@ provisioning row answers:
 
 The tenancy fallback organization (`DEFAULT_ORG_ID`) is provisioned by the
 migration seed. The same store is wired in every process shape, including the
-split inventory and receipts services, which read the shared database the way
+split inventory and expenses services, which read the shared database the way
 they read entitlements today.
 
 ## Events
@@ -83,7 +83,7 @@ is returned so the transport retries. Handlers are idempotent on the envelope
 id in process, and every operation behind them is idempotent on its own.
 
 The consumer starts only in `cmd/all` and `cmd/identity` (the processes that own
-identity data), never in the receipts or inventory split services. With
+identity data), never in the expenses or inventory split services. With
 `BUS_TRANSPORT=inproc` the consumer is not started and the process logs one line
 that provisioning events are disabled; the in-process transport cannot receive
 events from another service. Graceful shutdown closes the bus after the HTTP

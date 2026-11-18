@@ -1,12 +1,12 @@
 import { balanceKey } from "@falak/core";
 import type {
+  Expense as ApiExpense,
+  ExpensePayment as ApiExpensePayment,
   Item as ApiItem,
   Location as ApiLocation,
-  Receipt as ApiReceipt,
-  ReceiptPayment as ApiReceiptPayment,
   Category,
   CategoryInput,
-  CreateReceiptData,
+  CreateExpenseData,
   InventoryBalance,
   ItemInput,
   LocationInput,
@@ -16,12 +16,12 @@ import type {
 import { displayName } from "../display-name";
 import type {
   ActionType,
+  Expense,
+  ExpenseDraft,
+  ExpensePayment,
   Item,
   MovementLine,
   NamedEntity,
-  Receipt,
-  ReceiptDraft,
-  ReceiptPayment,
   Transaction,
   User,
 } from "../store";
@@ -313,7 +313,7 @@ function optionalNumber(value: string | null | undefined): number | undefined {
 }
 
 /** Maps one ledger row; voided rows stay in the list for audit. */
-export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
+export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
   return {
     id: payment.id,
     amount: optionalNumber(payment.entered_amount) ?? 0,
@@ -328,8 +328,8 @@ export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
   };
 }
 
-/** Payer and receiver fields the API adds to receipt responses and the upload form. */
-type ApiReceiptParties = {
+/** Payer and receiver fields the API adds to expense responses and the upload form. */
+type ApiExpenseParties = {
   payer_account_id?: string | null;
   payer_account_name?: string | null;
   receiver_id?: string | null;
@@ -337,47 +337,47 @@ type ApiReceiptParties = {
 };
 
 /** Upload body with the payer and receiver fields the generated type does not list yet. */
-type ReceiptUploadBody = CreateReceiptData["body"] & {
+type ExpenseUploadBody = CreateExpenseData["body"] & {
   payer_account_id?: string;
   receiver_id?: string;
 };
 
-export function receiptToUi(receipt: ApiReceipt & ApiReceiptParties): Receipt {
+export function expenseToUi(expense: ApiExpense & ApiExpenseParties): Expense {
   return {
-    id: receipt.id,
-    version: receipt.version,
-    title: receipt.title ?? undefined,
-    categoryId: receipt.category_id,
-    categoryNameFA: receipt.category_name_fa,
-    categoryNameEN: receipt.category_name_en,
-    amount: optionalNumber(receipt.entered_amount) ?? 0,
-    dueOn: receipt.due_on ?? undefined,
+    id: expense.id,
+    version: expense.version,
+    title: expense.title ?? undefined,
+    categoryId: expense.category_id,
+    categoryNameFA: expense.category_name_fa,
+    categoryNameEN: expense.category_name_en,
+    amount: optionalNumber(expense.entered_amount) ?? 0,
+    dueOn: expense.due_on ?? undefined,
     // Rows written before the payment ledger existed have no totals; default
     // rather than emit NaN.
-    paid: optionalNumber(receipt.paid_entered_amount) ?? 0,
-    remaining: optionalNumber(receipt.remaining_entered_amount) ?? 0,
-    status: receipt.status ?? "unpaid",
-    isOverdue: receipt.is_overdue ?? false,
-    payments: (receipt.payments ?? []).map(paymentToUi),
-    quantity: optionalNumber(receipt.quantity),
-    quantityUnit: receipt.quantity_unit ?? undefined,
-    notes: receipt.notes ?? undefined,
-    purchaseAt: receipt.purchase_at,
-    uploaderSubject: receipt.uploader_subject,
-    uploaderName: receipt.uploader_name,
-    payerAccountId: receipt.payer_account_id ?? undefined,
-    payerAccountName: receipt.payer_account_name ?? undefined,
-    receiverId: receipt.receiver_id ?? undefined,
-    receiverName: receipt.receiver_name ?? undefined,
-    originalFilename: receipt.original_filename ?? undefined,
-    mediaType: receipt.media_type ?? undefined,
-    fileSize: receipt.file_size ?? undefined,
-    createdAt: receipt.created_at,
+    paid: optionalNumber(expense.paid_entered_amount) ?? 0,
+    remaining: optionalNumber(expense.remaining_entered_amount) ?? 0,
+    status: expense.status ?? "unpaid",
+    isOverdue: expense.is_overdue ?? false,
+    payments: (expense.payments ?? []).map(paymentToUi),
+    quantity: optionalNumber(expense.quantity),
+    quantityUnit: expense.quantity_unit ?? undefined,
+    notes: expense.notes ?? undefined,
+    purchaseAt: expense.purchase_at,
+    uploaderSubject: expense.uploader_subject,
+    uploaderName: expense.uploader_name,
+    payerAccountId: expense.payer_account_id ?? undefined,
+    payerAccountName: expense.payer_account_name ?? undefined,
+    receiverId: expense.receiver_id ?? undefined,
+    receiverName: expense.receiver_name ?? undefined,
+    originalFilename: expense.original_filename ?? undefined,
+    mediaType: expense.media_type ?? undefined,
+    fileSize: expense.file_size ?? undefined,
+    createdAt: expense.created_at,
   };
 }
 
-/** Multipart body for the receipt upload; amounts travel as exact decimal strings. */
-export function receiptDraftToBody(draft: ReceiptDraft): ReceiptUploadBody {
+/** Multipart body for the expense upload; amounts travel as exact decimal strings. */
+export function expenseDraftToBody(draft: ExpenseDraft): ExpenseUploadBody {
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),

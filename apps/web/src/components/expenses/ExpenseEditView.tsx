@@ -1,0 +1,140 @@
+"use client";
+
+import { apiErrorCode } from "@falak/core";
+import { Alert, AlertDescription, Button } from "@manovaspace/ui";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useUpdateExpense } from "../../lib/data/expenses";
+import { apiErrorMessageKey } from "../../lib/errors";
+import {
+  type ExpenseEditForm,
+  expenseEditBody,
+  expenseEditErrors,
+  expenseEditFormFrom,
+  expenseEditHasChanges,
+} from "../../lib/expense-edit";
+import { useI18n } from "../../lib/i18n";
+import type { Expense } from "../../lib/store";
+import { type EditPicker, ExpenseEditFields } from "./ExpenseEditFields";
+import { useExpenseEditOptions } from "./use-expense-edit-options";
+
+export type ExpenseEditViewProps = {
+  expense: Expense;
+  onCancel: () => void;
+  /** Called after the save is stored; the message is the inline confirmation. */
+  onSaved: (message: string) => void;
+};
+
+/**
+ * Edit form for the expense's fields. Save sends only the changed fields with
+ * the version the form started from. A stale version (409) reloads the form
+ * from the expense the refetch returns, and says so.
+ */
+export function ExpenseEditView({
+  expense,
+  onCancel,
+  onSaved,
+}: ExpenseEditViewProps) {
+  const { t } = useI18n();
+  const update = useUpdateExpense();
+  const options = useExpenseEditOptions(expense);
+  const [form, setForm] = useState<ExpenseEditForm>(() =>
+    expenseEditFormFrom(expense),
+  );
+  const [picker, setPicker] = useState<EditPicker | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  // Set by a 409; the next expense from the refetch replaces the form values.
+  const reloadOnNextExpense = useRef(false);
+
+  useEffect(() => {
+    if (!reloadOnNextExpense.current) return;
+    reloadOnNextExpense.current = false;
+    setForm(expenseEditFormFrom(expense));
+  }, [expense]);
+
+  const errors = useMemo(
+    () => expenseEditErrors(expense, form),
+    [expense, form],
+  );
+  const hasErrors = Object.keys(errors).length > 0;
+  const changed = expenseEditHasChanges(expense, form);
+
+  function setField<K extends keyof ExpenseEditForm>(
+    key: K,
+    value: ExpenseEditForm[K],
+  ) {
+    setForm((current) => ({ ...current, [key]: value }));
+    setFailure(null);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!changed || hasErrors || update.isPending) return;
+    setConflict(false);
+    setFailure(null);
+    try {
+      await update.mutateAsync({
+        id: expense.id,
+        body: expenseEditBody(expense, form),
+      });
+      onSaved(t("expenseSavedNotice"));
+    } catch (error) {
+      if (apiErrorCode(error) === "expense_version_conflict") {
+        reloadOnNextExpense.current = true;
+        setConflict(true);
+        return;
+      }
+      setFailure(t(apiErrorMessageKey(error)));
+    }
+  }
+
+  return (
+    <>
+      <form
+        id="expense-edit-form"
+        noValidate
+        onSubmit={save}
+        className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
+      >
+        {conflict && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{t("expenseVersionConflict")}</AlertDescription>
+          </Alert>
+        )}
+        {failure && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
+        )}
+        <ExpenseEditFields
+          expense={expense}
+          form={form}
+          errors={errors}
+          options={options}
+          picker={picker}
+          onPickerChange={setPicker}
+          onFieldChange={setField}
+        />
+      </form>
+
+      <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 text-xs px-4"
+          onClick={onCancel}
+        >
+          {t("cancel")}
+        </Button>
+        <Button
+          type="submit"
+          form="expense-edit-form"
+          className="min-h-11 text-xs px-4"
+          disabled={!changed || update.isPending}
+        >
+          {update.isPending ? t("expenseEditSaving") : t("save")}
+        </Button>
+      </div>
+    </>
+  );
+}

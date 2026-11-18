@@ -17,7 +17,7 @@ type Store interface {
 	GetCategories(ctx context.Context, page pagination.Params, filter CategoryFilters) (pagination.Result[models.Category], error)
 	GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error)
 	GetItems(ctx context.Context, page pagination.Params, filter ItemFilters) (ItemPage, error)
-	// GetItemByID is the cross-module item port the receipts module reads
+	// GetItemByID is the cross-module item port the expenses module reads
 	// through (ADR-052). It never exposes inventory SQL to another module.
 	GetItemByID(ctx context.Context, id uuid.UUID) (*models.Item, error)
 	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.Category, error)

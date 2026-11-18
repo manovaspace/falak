@@ -7,13 +7,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
   useDirection,
 } from "@manovaspace/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
   ApiVersionMetadata,
   SystemVersionPlacement,
@@ -22,6 +21,7 @@ import type {
 import {
   buildSystemInfoClipboardJson,
   fetchApiVersion,
+  formatBuildTime,
   formatVisibleVersion,
 } from "../version-info";
 import { resolveWebVersionIdentity } from "../web-version-identity";
@@ -94,6 +94,42 @@ function placementClassName(
   return className ? `${base} ${className}` : base;
 }
 
+function SectionStatusDot({ available }: { available: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`h-2 w-2 shrink-0 rounded-full ${
+        available ? "bg-status-success" : "bg-muted-foreground"
+      }`}
+    />
+  );
+}
+
+function IdentityField({
+  label,
+  value,
+  locale,
+  title,
+}: {
+  label: ReactNode;
+  value: string;
+  locale: string;
+  title?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd
+        title={title}
+        dir="ltr"
+        className="text-end font-data text-sm font-medium text-foreground tabular-nums"
+      >
+        <DataValue value={value} locale={locale} dir="ltr" />
+      </dd>
+    </div>
+  );
+}
+
 export function SystemVersion({
   placement = "rail",
   apiEndpoint = "/api/v1/meta/version",
@@ -162,6 +198,12 @@ export function SystemVersion({
       : formatVisibleVersion(webIdentity.version, persianDigits);
   const visibleVersion = legacyVisibleVersion ?? webIdentity.version;
 
+  const webBuiltAt = formatBuildTime(webIdentity.builtAt, locale);
+  const apiBuiltAt =
+    apiMeta.status === "available"
+      ? formatBuildTime(apiMeta.identity.builtAt, locale)
+      : "";
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <div dir={dir} className={placementClassName(placement, className)}>
@@ -196,16 +238,16 @@ export function SystemVersion({
 
       <DialogContent
         dir={dir}
-        className="max-h-[min(90vh,48rem)] space-y-4 overflow-y-auto [&_[data-slot=dialog-close]]:hidden"
+        className="sm:max-w-md w-[calc(100vw-2rem)] max-h-[min(90vh,48rem)] space-y-4 overflow-y-auto [&_[data-slot=dialog-close]]:hidden"
       >
-        <DialogHeader className="flex-row items-center justify-between border-b border-border pb-3">
-          <div className="flex items-center gap-2">
-            <DialogTitle className="text-base">
+        <DialogHeader className="flex items-start justify-between gap-3 border-b border-border pb-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <DialogTitle className="text-lg font-semibold leading-tight">
               {labels.dialogTitle}
             </DialogTitle>
             <Badge
               variant="outline"
-              className="text-[10px] font-data uppercase"
+              className="text-[11px] font-data uppercase tracking-wide"
             >
               {webIdentity.environment}
             </Badge>
@@ -214,7 +256,7 @@ export function SystemVersion({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="h-11 w-11 shrink-0"
             onClick={() => setIsOpen(false)}
             aria-label={labels.close}
           >
@@ -225,105 +267,89 @@ export function SystemVersion({
           {labels.openDetails}
         </DialogDescription>
 
-        <div className="space-y-3 text-xs">
+        <div className="space-y-4 text-sm">
           <section
-            className="space-y-1.5 rounded-lg bg-muted/40 p-3"
+            className="rounded-xl border border-border bg-muted/30 p-4"
             dir="ltr"
             aria-label={labels.webFrontend}
           >
-            <h3 className="font-sans font-semibold text-muted-foreground">
-              {labels.webFrontend}
-            </h3>
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">
-                {labels.versionField}
-              </span>
-              <DataValue
+            <div className="flex items-center gap-2">
+              <SectionStatusDot available />
+              <h3 className="font-sans text-sm font-semibold text-foreground">
+                {labels.webFrontend}
+              </h3>
+            </div>
+            <dl className="mt-3 divide-y divide-border">
+              <IdentityField
+                label={labels.versionField}
                 value={webIdentity.version}
                 locale={locale}
-                dir="ltr"
-                className="font-bold tabular-nums"
               />
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">
-                {labels.buildIdField}
-              </span>
-              <DataValue
+              <IdentityField
+                label={labels.buildIdField}
                 value={webIdentity.buildId}
                 locale={locale}
-                dir="ltr"
+                title={webIdentity.buildId}
               />
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">
-                {labels.builtAtField}
-              </span>
-              <DataValue
-                value={webIdentity.builtAt}
+              <IdentityField
+                label={labels.builtAtField}
+                value={webBuiltAt || "—"}
                 locale={locale}
-                dir="ltr"
-                className="text-[11px]"
+                title={webIdentity.builtAt}
               />
-            </div>
+            </dl>
           </section>
 
           <section
-            className="space-y-1.5 rounded-lg bg-muted/40 p-3"
+            className="rounded-xl border border-border bg-muted/30 p-4"
             dir="ltr"
             aria-label={labels.apiBackend}
           >
-            <h3 className="font-sans font-semibold text-muted-foreground">
-              {labels.apiBackend}
-            </h3>
+            <div className="flex items-center gap-2">
+              <SectionStatusDot available={apiMeta.status === "available"} />
+              <h3 className="font-sans text-sm font-semibold text-foreground">
+                {labels.apiBackend}
+              </h3>
+            </div>
             {apiMeta.status === "available" ? (
-              <>
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">
-                    {labels.versionField}
-                  </span>
-                  <DataValue
-                    value={apiMeta.identity.version}
-                    locale={locale}
-                    dir="ltr"
-                    className="font-bold tabular-nums"
-                  />
-                </div>
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">
-                    {labels.buildIdField}
-                  </span>
-                  <DataValue
-                    value={apiMeta.identity.buildId}
-                    locale={locale}
-                    dir="ltr"
-                  />
-                </div>
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">
-                    {labels.contractVersionField}
-                  </span>
-                  <DataValue
-                    value={apiMeta.identity.contractVersion}
-                    locale={locale}
-                    dir="ltr"
-                    className="tabular-nums"
-                  />
-                </div>
-              </>
+              <dl className="mt-3 divide-y divide-border">
+                <IdentityField
+                  label={labels.versionField}
+                  value={apiMeta.identity.version}
+                  locale={locale}
+                />
+                <IdentityField
+                  label={labels.buildIdField}
+                  value={apiMeta.identity.buildId}
+                  locale={locale}
+                  title={apiMeta.identity.buildId}
+                />
+                <IdentityField
+                  label={labels.builtAtField}
+                  value={apiBuiltAt || "—"}
+                  locale={locale}
+                  title={apiMeta.identity.builtAt}
+                />
+                <IdentityField
+                  label={labels.contractVersionField}
+                  value={apiMeta.identity.contractVersion}
+                  locale={locale}
+                />
+              </dl>
             ) : (
-              <p className="font-sans italic text-muted-foreground">
+              <p className="mt-3 text-sm text-muted-foreground">
                 {labels.apiUnavailable}
               </p>
             )}
           </section>
         </div>
 
-        <DialogFooter className="flex-row justify-end pt-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11"
             onClick={handleCopy}
           >
             {copyState === "copied"
@@ -336,11 +362,12 @@ export function SystemVersion({
             type="button"
             variant="default"
             size="sm"
+            className="min-h-11"
             onClick={() => setIsOpen(false)}
           >
             {labels.close}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

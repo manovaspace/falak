@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useCurrentUser, useModules, usePermissions } from "./auth";
+import { useExpenseActions } from "./data/expenses";
 import { useInventoryActions } from "./data/inventory";
 import { wasteReasons } from "./data/mappers";
-import { useReceiptActions } from "./data/receipts";
 import type { MessageKey } from "./i18n";
 
 export type Role = "developer" | "owner" | "admin" | "supervisor" | "staff";
@@ -22,7 +22,7 @@ export type ActionType =
   | "consume"
   | "adjust";
 
-export type OperationAction = ActionType | "receipt";
+export type OperationAction = ActionType | "expense";
 
 export type User = {
   id: string;
@@ -93,14 +93,14 @@ export type Transaction = {
   flagged?: boolean;
 };
 
-export type { ReceiptCategory } from "./data/receipt-categories";
+export type { ExpenseCategory } from "./data/expense-categories";
 
-export type ReceiptStatus = "unpaid" | "partial" | "paid";
+export type ExpenseStatus = "unpaid" | "partial" | "paid";
 
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 
-/** One entry of a receipt's payment ledger. */
-export type ReceiptPayment = {
+/** One entry of a expense's payment ledger. */
+export type ExpensePayment = {
   id: string;
   /** Paid Toman amount as a number. */
   amount: number;
@@ -116,7 +116,7 @@ export type ReceiptPayment = {
   voidReason?: string;
 };
 
-export type Receipt = {
+export type Expense = {
   id: string;
   /** Revision of the latest change; sent back as expected_version when editing. */
   version: number;
@@ -125,17 +125,17 @@ export type Receipt = {
   categoryNameFA?: string;
   categoryNameEN?: string;
   amount: number;
-  /** Calendar due date (YYYY-MM-DD); absent when the receipt has none. */
+  /** Calendar due date (YYYY-MM-DD); absent when the expense has none. */
   dueOn?: string;
   /** Toman amount paid, derived from the unvoided payment ledger. */
   paid: number;
   /** Toman amount still owed; never negative. */
   remaining: number;
-  status: ReceiptStatus;
+  status: ExpenseStatus;
   /** True when a due date has passed and money is still owed. */
   isOverdue: boolean;
   /** Payment ledger, oldest first; empty when nothing has been paid. */
-  payments: ReceiptPayment[];
+  payments: ExpensePayment[];
   quantity?: number;
   quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
   notes?: string;
@@ -143,38 +143,38 @@ export type Receipt = {
   uploaderSubject: string;
   /** Current name of the uploader; empty when unset. */
   uploaderName: string;
-  /** Bank account that paid the receipt; absent when none was recorded. */
+  /** Bank account that paid the expense; absent when none was recorded. */
   payerAccountId?: string;
   payerAccountName?: string;
-  /** Receiver the receipt was paid to; absent when none was recorded. */
+  /** Receiver the expense was paid to; absent when none was recorded. */
   receiverId?: string;
   receiverName?: string;
-  /** Absent when the receipt was recorded without a photo. */
+  /** Absent when the expense was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
   fileSize?: number;
   createdAt: string;
 };
 
-/** What the receipt wizard collects; the API assigns id, uploader and timestamps. */
-export type ReceiptDraft = {
+/** What the expense wizard collects; the API assigns id, uploader and timestamps. */
+export type ExpenseDraft = {
   title?: string;
   categoryId: string;
   amount: number;
   /** Calendar due date (YYYY-MM-DD); omitted means no due date. */
   dueOn?: string;
-  /** First payment, as a Toman amount; omitted means the receipt is unpaid. */
+  /** First payment, as a Toman amount; omitted means the expense is unpaid. */
   paidAmount?: number;
   /** Method for `paidAmount`; the API assumes cash when omitted. */
   paymentMethod?: PaymentMethod;
   /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
   paidAt?: string;
-  /** Bank account that paid the receipt; required by the API when `paidAmount` is set. */
+  /** Bank account that paid the expense; required by the API when `paidAmount` is set. */
   payerAccountId?: string;
-  /** Receiver the receipt was paid to; optional. */
+  /** Receiver the expense was paid to; optional. */
   receiverId?: string;
   quantity?: number;
-  quantityUnit?: Receipt["quantityUnit"];
+  quantityUnit?: Expense["quantityUnit"];
   notes?: string;
   purchaseAt: string;
   file?: File;
@@ -206,7 +206,7 @@ export function useStore() {
   const permissions = usePermissions();
   const modules = useModules();
   const actions = useInventoryActions();
-  const receiptActions = useReceiptActions();
+  const expenseActions = useExpenseActions();
 
   const store = useMemo<Store>(
     () => ({
@@ -231,9 +231,9 @@ export function useStore() {
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,
     setCatalogEntryActive: actions.setActive,
-    createReceipt: receiptActions.createReceipt,
-    recordPayment: receiptActions.recordPayment,
-    voidPayment: receiptActions.voidPayment,
+    createExpense: expenseActions.createExpense,
+    recordPayment: expenseActions.recordPayment,
+    voidPayment: expenseActions.voidPayment,
   };
 }
 

@@ -142,7 +142,7 @@ func testDatabaseName(rawURL string) (string, error) {
 const defaultTestOrgID = "461c9ad2-afef-4f6c-810c-0a828a51c23f"
 
 // OpenPostgres creates a fresh database for one test and returns its
-// connection. A receipts schema is database-wide, so schema-only isolation can
+// connection. The expenses schema is database-wide, so schema-only isolation can
 // no longer keep tests apart; a disposable database per test keeps every test
 // isolated while leaving the release-tier variables unchanged. The database is
 // dropped on cleanup. It sets falak.default_org_id so migration 00019 can
@@ -232,11 +232,11 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	}
 	parsedURL.Path = "/" + isolatedName
 	query := parsedURL.Query()
-	// Receipts tables live in the receipts schema, identity tables in the
+	// Expenses tables live in the expenses schema, identity tables in the
 	// identity schema and inventory tables in the inventory schema. Tests may
 	// still use unqualified names for their fixtures; production code always
 	// qualifies.
-	query.Set("search_path", "public,receipts,identity,inventory")
+	query.Set("search_path", "public,expenses,identity,inventory")
 	for key, value := range runtimeParams {
 		query.Set(key, value)
 	}

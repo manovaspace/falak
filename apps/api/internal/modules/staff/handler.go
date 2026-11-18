@@ -298,8 +298,8 @@ func usageFromMeters(meters []entitlements.MeterStatus) entitlements.Usage {
 			usage.Seats = m.Used
 		case planlimits.MeterActiveItems:
 			usage.ActiveItems = m.Used
-		case planlimits.MeterReceiptsPerMonth:
-			usage.ReceiptsPerMonth = m.Used
+		case planlimits.MeterExpensesPerMonth:
+			usage.ExpensesPerMonth = m.Used
 		case planlimits.MeterStorageBytes:
 			usage.StorageBytes = m.Used
 		}

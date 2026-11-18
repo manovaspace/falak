@@ -3,12 +3,12 @@
 import { apiErrorCode } from "@falak/core";
 import { Button, cn, FieldMessage, Label } from "@manovaspace/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import type { PaymentInput } from "../lib/data/receipts";
+import type { PaymentInput } from "../lib/data/expenses";
 import { getTodayDateString } from "../lib/date-filter";
 import { apiErrorKind } from "../lib/errors";
+import { paymentMethodLabelKeys } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
-import { paymentMethodLabelKeys } from "../lib/receipt-payments";
-import type { PaymentMethod, Receipt } from "../lib/store";
+import type { Expense, PaymentMethod } from "../lib/store";
 import {
   canClose,
   canSubmit as canSubmitPhase,
@@ -40,7 +40,7 @@ const paymentErrorKeys = {
 } as const;
 
 export type PaymentSheetProps = {
-  receipt: Receipt;
+  expense: Expense;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Records the payment; a rejected promise keeps the sheet open with its message. */
@@ -55,9 +55,9 @@ const pillClass = (selected: boolean) =>
       : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground",
   );
 
-/** Bottom sheet that records one payment against a receipt. */
+/** Bottom sheet that records one payment against a expense. */
 export function PaymentSheet({
-  receipt,
+  expense,
   open,
   onOpenChange,
   onSubmit,
@@ -95,7 +95,7 @@ export function PaymentSheet({
     // phase and the key so the in-flight payment cannot be sent again.
     if (phaseRef.current.kind === "submitting") return;
     setAmount(
-      receipt.remaining > 0 ? String(Math.round(receipt.remaining)) : "",
+      expense.remaining > 0 ? String(Math.round(expense.remaining)) : "",
     );
     setPaidAt(getTodayDateString());
     setMethod("cash");
@@ -103,18 +103,18 @@ export function PaymentSheet({
     setNote("");
     setTouched(false);
     idempotencyKey.current = crypto.randomUUID();
-  }, [open, receipt.remaining, send]);
+  }, [open, expense.remaining, send]);
 
   const error = phase.kind === "failed" ? phase.error : null;
   const value = Number(amount || "0");
-  const exceeds = value > receipt.remaining;
+  const exceeds = value > expense.remaining;
   const empty = value <= 0;
   const canSubmit =
     canSubmitPhase(phase) &&
     !empty &&
     !exceeds &&
     Boolean(paidAt) &&
-    receipt.remaining > 0;
+    expense.remaining > 0;
   // The messages below the amount describe the field while they are shown.
   const amountErrorId = "payment-amount-error";
   const amountRequiredId = "payment-amount-required";
@@ -127,7 +127,7 @@ export function PaymentSheet({
       .join(" ") || undefined;
 
   function applyAmount(next: number) {
-    const bounded = Math.min(receipt.remaining, Math.max(0, Math.round(next)));
+    const bounded = Math.min(expense.remaining, Math.max(0, Math.round(next)));
     setAmount(bounded > 0 ? String(bounded) : "");
     setTouched(true);
     send({ type: "edited" });
@@ -235,14 +235,14 @@ export function PaymentSheet({
             <button
               type="button"
               className={pillClass(false)}
-              onClick={() => applyAmount(receipt.remaining)}
+              onClick={() => applyAmount(expense.remaining)}
             >
               {t("paymentChipFull")}
             </button>
             <button
               type="button"
               className={pillClass(false)}
-              onClick={() => applyAmount(receipt.remaining / 2)}
+              onClick={() => applyAmount(expense.remaining / 2)}
             >
               {t("paymentChipHalf")}
             </button>
@@ -257,7 +257,7 @@ export function PaymentSheet({
           <p className="m-0 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>{t("paymentRemainingHint")}</span>
             <span className="font-semibold tabular-nums text-foreground">
-              <PriceValue amount={receipt.remaining} locale={locale} />{" "}
+              <PriceValue amount={expense.remaining} locale={locale} />{" "}
               {t("toman")}
             </span>
           </p>

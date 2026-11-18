@@ -15,10 +15,12 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// runtimeGrantSchemas are the schemas 00037 grants the runtime role. They must
-// match the schema list in 00037_runtime_role_grants.sql.
+// runtimeGrantSchemas are the schemas the runtime role can use after every
+// migration. 00037 granted the receipts schema, and 00050 renames it to expenses
+// and grants the same privileges on the new name; the list must match the schema
+// lists in 00037 and 00050 as they stand after the rename.
 var runtimeGrantSchemas = []string{
-	"receipts", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people",
+	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people",
 }
 
 // runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants
@@ -35,7 +37,7 @@ var runtimeReadOnlyTables = map[string]bool{
 // never updates or deletes. 00048 grants SELECT and INSERT on the receipt
 // version history and revokes the rest, so the history cannot be rewritten.
 var runtimeAppendOnlyTables = map[string]bool{
-	"receipts.receipt_revisions": true,
+	"expenses.expense_revisions": true,
 }
 
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner

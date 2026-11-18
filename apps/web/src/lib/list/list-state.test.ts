@@ -192,7 +192,7 @@ describe("page size storage", () => {
       "10",
     );
     assert.notEqual(
-      globalThis.localStorage.getItem(pageSizeStorageKey("receipts")),
+      globalThis.localStorage.getItem(pageSizeStorageKey("expenses")),
       "10",
     );
   });
@@ -201,7 +201,7 @@ describe("page size storage", () => {
     install("localStorage", fakeStorage());
     assert.equal(readStoredPageSize(key), null);
     assert.equal(readPageSize(key), DEFAULT_PAGE_SIZE);
-    assert.equal(readPageSize("receipts"), 20);
+    assert.equal(readPageSize("expenses"), 20);
   });
 
   it("clamps a malformed stored value to the default", () => {
