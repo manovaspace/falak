@@ -18,30 +18,51 @@ SET statement_timeout = '60s';
 -- reads these migrations to type-check the queries and does not model a schema
 -- rename.
 CREATE SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receipts SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receipt_categories SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receipt_payments SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receipt_lines SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.org_field_configs SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.exchange_rates SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.currencies SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.currency_denominations SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.bank_accounts SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receivers SET SCHEMA expenses;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS receipts.receipt_revisions SET SCHEMA expenses;
+-- squawk-ignore ban-drop-schema -- intentional: the receipts schema is empty once its tables have moved
 DROP SCHEMA receipts;
 
 -- b. Tables
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.receipts RENAME TO expenses;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.receipt_categories RENAME TO expense_categories;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.receipt_payments RENAME TO expense_payments;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.receipt_lines RENAME TO expense_lines;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.receipt_revisions RENAME TO expense_revisions;
 
 -- c. Columns
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_payments RENAME COLUMN receipt_id TO expense_id;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_lines RENAME COLUMN receipt_id TO expense_id;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_revisions RENAME COLUMN receipt_id TO expense_id;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.org_field_configs RENAME COLUMN receipt_lines_enabled TO expense_lines_enabled;
 
 -- d. Constraints and indexes named explicitly by earlier migrations. A name that
@@ -161,9 +182,12 @@ $$;
 -- the 00042 reader, whose RETURNS TABLE names the column; PostgreSQL cannot change
 -- a function's return columns with CREATE OR REPLACE, so it is dropped and created
 -- again with the same body and grants.
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE entitlements.plans RENAME COLUMN limit_receipts_per_month TO limit_expenses_per_month;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE entitlements.org_limit_overrides RENAME COLUMN limit_receipts_per_month TO limit_expenses_per_month;
 
+-- squawk-ignore ban-drop-function -- intentional: the function is recreated with the same body and grants, or replaced by the renamed copy
 DROP FUNCTION IF EXISTS entitlements.list_org_limit_overrides();
 -- +goose StatementBegin
 CREATE FUNCTION entitlements.list_org_limit_overrides()
@@ -193,8 +217,10 @@ GRANT EXECUTE ON FUNCTION entitlements.list_org_limit_overrides() TO PUBLIC;
 -- its CHECK names the meters. The constraint is dropped, the rows are rewritten
 -- and the constraint is added again. metering.processed_events is an event log
 -- and keeps its history.
+-- squawk-ignore ban-drop-constraint -- intentional: the CHECK on meter names is dropped and re-added in the same migration
 ALTER TABLE metering.org_usage_projections DROP CONSTRAINT IF EXISTS org_usage_meter_valid;
 UPDATE metering.org_usage_projections SET meter = 'expenses' WHERE meter = 'receipts';
+-- squawk-ignore constraint-missing-not-valid -- intentional: the projection table has one row per organization and meter, so the validating scan is short
 ALTER TABLE metering.org_usage_projections ADD CONSTRAINT org_usage_meter_valid
   CHECK (meter IN ('seats', 'active_items', 'expenses', 'storage_bytes'));
 
@@ -308,14 +334,19 @@ UPDATE identity.role_permissions
 SET permission = 'receipts.' || substring(permission FROM length('expenses.') + 1)
 WHERE permission LIKE 'expenses.%';
 
+-- squawk-ignore ban-drop-constraint -- intentional: the CHECK on meter names is dropped and re-added in the same migration
 ALTER TABLE metering.org_usage_projections DROP CONSTRAINT IF EXISTS org_usage_meter_valid;
 UPDATE metering.org_usage_projections SET meter = 'receipts' WHERE meter = 'expenses';
+-- squawk-ignore constraint-missing-not-valid -- intentional: the projection table has one row per organization and meter, so the validating scan is short
 ALTER TABLE metering.org_usage_projections ADD CONSTRAINT org_usage_meter_valid
   CHECK (meter IN ('seats', 'active_items', 'receipts', 'storage_bytes'));
 
 -- Entitlement limit columns and the 00042 reader.
+-- squawk-ignore ban-drop-function -- intentional: the function is recreated with the same body and grants, or replaced by the renamed copy
 DROP FUNCTION IF EXISTS entitlements.list_org_limit_overrides();
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE entitlements.plans RENAME COLUMN limit_expenses_per_month TO limit_receipts_per_month;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE entitlements.org_limit_overrides RENAME COLUMN limit_expenses_per_month TO limit_receipts_per_month;
 
 -- +goose StatementBegin
@@ -376,12 +407,17 @@ DROP TRIGGER IF EXISTS expense_payments_append_only ON expenses.expense_payments
 CREATE TRIGGER receipt_payments_append_only
   BEFORE UPDATE OR DELETE ON expenses.expense_payments
   FOR EACH ROW EXECUTE FUNCTION public.receipt_payments_append_only();
+-- squawk-ignore ban-drop-function -- intentional: the function is recreated with the same body and grants, or replaced by the renamed copy
 DROP FUNCTION IF EXISTS expenses.expense_payments_append_only();
 
 -- Column names, back to receipt_id and receipt_lines_enabled.
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.org_field_configs RENAME COLUMN expense_lines_enabled TO receipt_lines_enabled;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_lines RENAME COLUMN expense_id TO receipt_id;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_payments RENAME COLUMN expense_id TO receipt_id;
+-- squawk-ignore prefer-robust-stmts,renaming-column -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE expenses.expense_revisions RENAME COLUMN expense_id TO receipt_id;
 
 -- Sweep back: every constraint, index, sequence, policy and trigger whose name
@@ -438,23 +474,40 @@ $$;
 
 -- Tables, then the schema. The schema is recreated and the tables move back, as
 -- in the Up step, and the runtime role's privileges on the schema are restored.
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.expense_lines RENAME TO receipt_lines;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.expense_payments RENAME TO receipt_payments;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.expense_categories RENAME TO receipt_categories;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.expense_revisions RENAME TO receipt_revisions;
+-- squawk-ignore prefer-robust-stmts,renaming-table -- goose wraps this migration in a transaction; intentional: product rename receipts -> expenses, deployed with the API that reads the new names
 ALTER TABLE IF EXISTS expenses.expenses RENAME TO receipts;
 CREATE SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receipts SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receipt_categories SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receipt_payments SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receipt_lines SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.org_field_configs SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.exchange_rates SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.currencies SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.currency_denominations SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.bank_accounts SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receivers SET SCHEMA receipts;
+-- squawk-ignore ban-set-schema,prefer-robust-stmts -- intentional: the receipts tables move to the expenses schema (product rename); goose wraps this migration in a transaction
 ALTER TABLE IF EXISTS expenses.receipt_revisions SET SCHEMA receipts;
+-- squawk-ignore ban-drop-schema -- intentional: the receipts schema is empty once its tables have moved
 DROP SCHEMA expenses;
 
 -- +goose StatementBegin
