@@ -11,7 +11,7 @@ import {
   DialogTitle,
   ProgressiveDialog,
 } from "@manovaspace/ui";
-import { DatePicker } from "@manovaspace/ui/experimental";
+import { DatePicker, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BankAccount,
@@ -893,7 +893,7 @@ export function ExpenseWizard({
                         </button>
                       </div>
                     </div>
-                    <DatePicker
+                    <WheelDatePicker
                       placeholder={t("expenseDate")}
                       value={purchaseDate}
                       onValueChange={setPurchaseDate}
