@@ -4,9 +4,9 @@ import (
 	"context"
 	"log"
 
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -32,8 +32,8 @@ func main() {
 	if err := inventory.NewPostgresStore(db, identityClient).SeedDemoData(ctx); err != nil {
 		log.Fatal(err)
 	}
-	if err := receipts.SeedDemoReceipts(ctx, db, identityClient); err != nil {
+	if err := expenses.SeedDemoExpenses(ctx, db, identityClient); err != nil {
 		log.Fatal(err)
 	}
-	log.Print("development inventory and receipt samples inserted; schema migration remains a separate command")
+	log.Print("development inventory and expense samples inserted; schema migration remains a separate command")
 }

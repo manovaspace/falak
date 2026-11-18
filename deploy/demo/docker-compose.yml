@@ -13,14 +13,14 @@
 #   /srv/demo/falak/env/demo.env        API env, chmod 600, outside the mount
 #   /srv/demo/falak/env/runtime.env     DATABASE_URL for the runtime role falak_app, chmod 600
 #   /srv/demo/falak/current -> releases/<sha>
-#   /srv/demo/falak/current/api/{falak-api,falak-migrate,falak-identity,falak-receipts,falak-inventory}
+#   /srv/demo/falak/current/api/{falak-api,falak-migrate,falak-identity,falak-expenses,falak-inventory}
 #
 # Deploy: a push to `main` that passes CI; .github/workflows/demo.yml streams
 # `falak demo <sha>` to the gate. Rollback: `falak rollback demo`.
 #
 # Network and ports:
 #   Falak uses ADR-058 block 2 (10100-10149): api 10101, identity 10108,
-#   inventory 10110, receipts 10111. Each process listens on its own block port
+#   inventory 10110, expenses 10111. Each process listens on its own block port
 #   inside its container. The demo Caddy site (manova-infra caddy/falak-api.caddy)
 #   routes to these host ports.
 #   Shared Caddy is itself a container. It reaches the host as
@@ -31,7 +31,7 @@
 #   172.18.0.1 is host-local and only the shared bridge can reach it.
 #   PostgreSQL lives only on the external `manova-db` bridge
 #   (manova-postgres:5432); its host port is loopback-only, so migrate and api
-#   join that network next to the project network. Receipt objects live in
+#   join that network next to the project network. Expense objects live in
 #   Garage on the external `manova-prod` bridge (`garage:3900`); that host port
 #   is loopback-only too, so only api joins `manova-prod`.
 #
@@ -104,7 +104,7 @@ services:
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
       # Split mode runs the event owner separately: identity consumes and
-      # receipts relays. This fallback process serves branding and the version
+      # expenses relays. This fallback process serves branding and the version
       # routes only. An inproc bus keeps it from subscribing to the same durable
       # JetStream consumers as identity, which the broker refuses.
       BUS_TRANSPORT: "inproc"
@@ -132,7 +132,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     # Overrides the anchor's `networks`. Postgres is only on manova-db;
-    # `manova-prod` carries Garage (S3) for receipt objects, api only.
+    # `manova-prod` carries Garage (S3) for expense objects, api only.
     networks:
       - demo
       - manova-db
@@ -191,10 +191,10 @@ services:
       start_period: 15s
       retries: 3
 
-  receipts:
+  expenses:
     <<: *demo-common
     image: alpine:3.24
-    command: ["/app/api/falak-receipts"]
+    command: ["/app/api/falak-expenses"]
     depends_on:
       migrate:
         condition: service_completed_successfully

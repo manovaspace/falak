@@ -23,7 +23,7 @@ func (q *Queries) DeleteOrgLimitOverrides(ctx context.Context, orgID uuid.UUID) 
 }
 
 const getOrgLimitOverrides = `-- name: GetOrgLimitOverrides :one
-SELECT org_id, limit_seats, limit_active_items, limit_receipts_per_month, limit_storage_bytes, changed_by, reason, updated_at
+SELECT org_id, limit_seats, limit_active_items, limit_expenses_per_month, limit_storage_bytes, changed_by, reason, updated_at
 FROM entitlements.org_limit_overrides
 WHERE org_id = $1
 `
@@ -35,7 +35,7 @@ func (q *Queries) GetOrgLimitOverrides(ctx context.Context, orgID uuid.UUID) (En
 		&i.OrgID,
 		&i.LimitSeats,
 		&i.LimitActiveItems,
-		&i.LimitReceiptsPerMonth,
+		&i.LimitExpensesPerMonth,
 		&i.LimitStorageBytes,
 		&i.ChangedBy,
 		&i.Reason,
@@ -46,25 +46,25 @@ func (q *Queries) GetOrgLimitOverrides(ctx context.Context, orgID uuid.UUID) (En
 
 const upsertOrgLimitOverrides = `-- name: UpsertOrgLimitOverrides :one
 INSERT INTO entitlements.org_limit_overrides (
-  org_id, limit_seats, limit_active_items, limit_receipts_per_month, limit_storage_bytes, changed_by, reason, updated_at
+  org_id, limit_seats, limit_active_items, limit_expenses_per_month, limit_storage_bytes, changed_by, reason, updated_at
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT (org_id) DO UPDATE
 SET limit_seats = EXCLUDED.limit_seats,
     limit_active_items = EXCLUDED.limit_active_items,
-    limit_receipts_per_month = EXCLUDED.limit_receipts_per_month,
+    limit_expenses_per_month = EXCLUDED.limit_expenses_per_month,
     limit_storage_bytes = EXCLUDED.limit_storage_bytes,
     changed_by = EXCLUDED.changed_by,
     reason = EXCLUDED.reason,
     updated_at = now()
-RETURNING org_id, limit_seats, limit_active_items, limit_receipts_per_month, limit_storage_bytes, changed_by, reason, updated_at
+RETURNING org_id, limit_seats, limit_active_items, limit_expenses_per_month, limit_storage_bytes, changed_by, reason, updated_at
 `
 
 type UpsertOrgLimitOverridesParams struct {
 	OrgID                 uuid.UUID
 	LimitSeats            sql.NullInt64
 	LimitActiveItems      sql.NullInt64
-	LimitReceiptsPerMonth sql.NullInt64
+	LimitExpensesPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	ChangedBy             string
 	Reason                string
@@ -75,7 +75,7 @@ func (q *Queries) UpsertOrgLimitOverrides(ctx context.Context, arg UpsertOrgLimi
 		arg.OrgID,
 		arg.LimitSeats,
 		arg.LimitActiveItems,
-		arg.LimitReceiptsPerMonth,
+		arg.LimitExpensesPerMonth,
 		arg.LimitStorageBytes,
 		arg.ChangedBy,
 		arg.Reason,
@@ -85,7 +85,7 @@ func (q *Queries) UpsertOrgLimitOverrides(ctx context.Context, arg UpsertOrgLimi
 		&i.OrgID,
 		&i.LimitSeats,
 		&i.LimitActiveItems,
-		&i.LimitReceiptsPerMonth,
+		&i.LimitExpensesPerMonth,
 		&i.LimitStorageBytes,
 		&i.ChangedBy,
 		&i.Reason,

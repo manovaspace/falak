@@ -33,7 +33,7 @@ func limitsToMap(l Limits) map[string]any {
 	return map[string]any{
 		"seats":              l.Seats,
 		"active_items":       l.ActiveItems,
-		"receipts_per_month": l.ReceiptsPerMonth,
+		"expenses_per_month": l.ExpensesPerMonth,
 		"storage_bytes":      l.StorageBytes,
 	}
 }
@@ -52,7 +52,7 @@ func (s *PostgresStore) GetLimitOverrides(ctx context.Context, orgID uuid.UUID) 
 		Limits: Limits{
 			Seats:            fromNullInt64(row.LimitSeats),
 			ActiveItems:      fromNullInt64(row.LimitActiveItems),
-			ReceiptsPerMonth: fromNullInt64(row.LimitReceiptsPerMonth),
+			ExpensesPerMonth: fromNullInt64(row.LimitExpensesPerMonth),
 			StorageBytes:     fromNullInt64(row.LimitStorageBytes),
 		},
 		ChangedBy: row.ChangedBy,
@@ -94,14 +94,14 @@ func (s *PostgresStore) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, 
 		beforeLimits = Limits{
 			Seats:            fromNullInt64(existing.LimitSeats),
 			ActiveItems:      fromNullInt64(existing.LimitActiveItems),
-			ReceiptsPerMonth: fromNullInt64(existing.LimitReceiptsPerMonth),
+			ExpensesPerMonth: fromNullInt64(existing.LimitExpensesPerMonth),
 			StorageBytes:     fromNullInt64(existing.LimitStorageBytes),
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return LimitOverrides{}, fmt.Errorf("read current overrides: %w", err)
 	}
 
-	allNil := limits.Seats == nil && limits.ActiveItems == nil && limits.ReceiptsPerMonth == nil && limits.StorageBytes == nil
+	allNil := limits.Seats == nil && limits.ActiveItems == nil && limits.ExpensesPerMonth == nil && limits.StorageBytes == nil
 	var result LimitOverrides
 
 	if allNil {
@@ -120,7 +120,7 @@ func (s *PostgresStore) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, 
 			OrgID:                 orgID,
 			LimitSeats:            toNullInt64(limits.Seats),
 			LimitActiveItems:      toNullInt64(limits.ActiveItems),
-			LimitReceiptsPerMonth: toNullInt64(limits.ReceiptsPerMonth),
+			LimitExpensesPerMonth: toNullInt64(limits.ExpensesPerMonth),
 			LimitStorageBytes:     toNullInt64(limits.StorageBytes),
 			ChangedBy:             actor,
 			Reason:                validReason,
@@ -133,7 +133,7 @@ func (s *PostgresStore) SetLimitOverrides(ctx context.Context, orgID uuid.UUID, 
 			Limits: Limits{
 				Seats:            fromNullInt64(row.LimitSeats),
 				ActiveItems:      fromNullInt64(row.LimitActiveItems),
-				ReceiptsPerMonth: fromNullInt64(row.LimitReceiptsPerMonth),
+				ExpensesPerMonth: fromNullInt64(row.LimitExpensesPerMonth),
 				StorageBytes:     fromNullInt64(row.LimitStorageBytes),
 			},
 			ChangedBy: row.ChangedBy,
@@ -196,8 +196,8 @@ func mergeLimits(plan Limits, override Limits) Limits {
 	if override.ActiveItems != nil {
 		effective.ActiveItems = override.ActiveItems
 	}
-	if override.ReceiptsPerMonth != nil {
-		effective.ReceiptsPerMonth = override.ReceiptsPerMonth
+	if override.ExpensesPerMonth != nil {
+		effective.ExpensesPerMonth = override.ExpensesPerMonth
 	}
 	if override.StorageBytes != nil {
 		effective.StorageBytes = override.StorageBytes
@@ -234,8 +234,8 @@ func (s *PostgresStore) Usage(ctx context.Context, orgID uuid.UUID) (Usage, erro
 			usage.Seats = val
 		case "active_items":
 			usage.ActiveItems = val
-		case "receipts":
-			usage.ReceiptsPerMonth = val
+		case "expenses":
+			usage.ExpensesPerMonth = val
 		case "storage_bytes":
 			usage.StorageBytes = val
 		}
@@ -249,7 +249,7 @@ func (s *PostgresStore) Usage(ctx context.Context, orgID uuid.UUID) (Usage, erro
 // ListLimitOverrides reads all tenant limit overrides using the SECURITY DEFINER console function.
 func (s *PostgresStore) ListLimitOverrides(ctx context.Context) ([]LimitOverrides, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT org_id, limit_seats, limit_active_items, limit_receipts_per_month, limit_storage_bytes, changed_by, reason, updated_at
+		SELECT org_id, limit_seats, limit_active_items, limit_expenses_per_month, limit_storage_bytes, changed_by, reason, updated_at
 		FROM entitlements.list_org_limit_overrides()`)
 	if err != nil {
 		return nil, fmt.Errorf("list limit overrides: %w", err)
@@ -280,7 +280,7 @@ func (s *PostgresStore) ListLimitOverrides(ctx context.Context) ([]LimitOverride
 		item.Limits = Limits{
 			Seats:            fromNullInt64(seats),
 			ActiveItems:      fromNullInt64(activeItems),
-			ReceiptsPerMonth: fromNullInt64(rcpts),
+			ExpensesPerMonth: fromNullInt64(rcpts),
 			StorageBytes:     fromNullInt64(bytes),
 		}
 		items = append(items, item)

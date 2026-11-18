@@ -42,7 +42,7 @@ func TestMigrationSeedsPilotPlanAndSubscribesExistingOrganizations(t *testing.T)
 	if len(plan.Modules) != 3 || !plan.Active {
 		t.Fatalf("pilot = %+v, want all three modules and active", plan)
 	}
-	if plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ReceiptsPerMonth != nil || plan.Limits.StorageBytes != nil {
+	if plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ExpensesPerMonth != nil || plan.Limits.StorageBytes != nil {
 		t.Fatalf("pilot limits = %+v, want all unlimited", plan.Limits)
 	}
 
@@ -250,7 +250,7 @@ func TestPlanCatalogRoundTripsLimitsAndModules(t *testing.T) {
 	if fmt.Sprint(got.Modules) != "[inventory people]" || got.Limits.Seats == nil || *got.Limits.Seats != 7 {
 		t.Fatalf("plan round trip = %+v", got)
 	}
-	if got.Limits.ActiveItems != nil || got.Limits.ReceiptsPerMonth != nil || got.Limits.StorageBytes == nil || *got.Limits.StorageBytes != storage {
+	if got.Limits.ActiveItems != nil || got.Limits.ExpensesPerMonth != nil || got.Limits.StorageBytes == nil || *got.Limits.StorageBytes != storage {
 		t.Fatalf("plan limits round trip = %+v", got.Limits)
 	}
 	if stored.Key != got.Key {

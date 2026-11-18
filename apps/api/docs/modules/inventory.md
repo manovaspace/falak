@@ -4,7 +4,7 @@
 thresholds, immutable movement ledger, and derived balances. Item logos
 (`internal/modules/itemlogos`) are catalog art served from object storage. Since
 migration `00018` the module owns schema `inventory`, and every query qualifies
-`inventory.<table>`. The module does not own connection setup, auth, receipt
+`inventory.<table>`. The module does not own connection setup, auth, expense
 tables, or server startup migrations.
 
 Every catalog, location, threshold, reason, balance and movement query is
@@ -25,7 +25,7 @@ back to the shared key for that organization. Existing objects are never moved.
 `cmd/inventory` runs inventory and item logos as their own process with its own
 database connection and object-storage configuration. Its public routes are the
 inventory and `/api/v1/item-logos/:slug` routes below; it does not serve
-identity, admin, receipt or auth routes. Identity roles and display names come
+identity, admin, expense or auth routes. Identity roles and display names come
 through the identity client port: `IDENTITY_MODE=inproc` (the default) reads the
 identity tables in-process, and `IDENTITY_MODE=http` calls the identity
 service's internal API with `IDENTITY_URL` and `IDENTITY_INTERNAL_TOKEN`.
@@ -116,7 +116,7 @@ The movement batch write response continues to return its complete ledger rows.
 
 SQL parameters bind all values and page bounds; count and row queries share
 predicates and ordering includes unique IDs. Balances page active item/location
-pairs before summing their complete ledger history. The active receipt-category
+pairs before summing their complete ledger history. The active expense-category
 option lookup remains a small unpaged array. OpenAPI and the generated client
 must describe and consume these page responses in the collection contract slice.
 

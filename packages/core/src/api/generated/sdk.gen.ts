@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, CreateBankAccountData, CreateBankAccountErrors, CreateBankAccountResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiptCategoryData, CreateReceiptCategoryErrors, CreateReceiptCategoryResponses, CreateReceiptData, CreateReceiptErrors, CreateReceiptResponses, CreateReceiverData, CreateReceiverErrors, CreateReceiverResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DownloadReceiptFileData, DownloadReceiptFileErrors, DownloadReceiptFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, ExportReceiptsCsvData, ExportReceiptsCsvErrors, ExportReceiptsCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReceiptData, GetReceiptErrors, GetReceiptFieldConfigData, GetReceiptFieldConfigErrors, GetReceiptFieldConfigResponses, GetReceiptResponses, GetReceiptRevisionData, GetReceiptRevisionErrors, GetReceiptRevisionResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListBankAccountsData, ListBankAccountsErrors, ListBankAccountsResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiptCategoriesData, ListReceiptCategoriesErrors, ListReceiptCategoriesResponses, ListReceiptRevisionsData, ListReceiptRevisionsErrors, ListReceiptRevisionsResponses, ListReceiptsData, ListReceiptsErrors, ListReceiptsResponses, ListReceiversData, ListReceiversErrors, ListReceiversResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, RecordReceiptPaymentData, RecordReceiptPaymentErrors, RecordReceiptPaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreReceiptRevisionData, RestoreReceiptRevisionErrors, RestoreReceiptRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SaveReceiptFieldConfigData, SaveReceiptFieldConfigErrors, SaveReceiptFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBankAccountData, UpdateBankAccountErrors, UpdateBankAccountResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiptCategoryData, UpdateReceiptCategoryErrors, UpdateReceiptCategoryResponses, UpdateReceiptData, UpdateReceiptErrors, UpdateReceiptResponses, UpdateReceiverData, UpdateReceiverErrors, UpdateReceiverResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidReceiptPaymentData, VoidReceiptPaymentErrors, VoidReceiptPaymentResponses } from './types.gen';
+import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, CreateBankAccountData, CreateBankAccountErrors, CreateBankAccountResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateExpenseCategoryData, CreateExpenseCategoryErrors, CreateExpenseCategoryResponses, CreateExpenseData, CreateExpenseErrors, CreateExpenseResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiverData, CreateReceiverErrors, CreateReceiverResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DownloadExpenseFileData, DownloadExpenseFileErrors, DownloadExpenseFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, ExportExpensesCsvData, ExportExpensesCsvErrors, ExportExpensesCsvResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetExpenseData, GetExpenseErrors, GetExpenseFieldConfigData, GetExpenseFieldConfigErrors, GetExpenseFieldConfigResponses, GetExpenseResponses, GetExpenseRevisionData, GetExpenseRevisionErrors, GetExpenseRevisionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, ListBankAccountsData, ListBankAccountsErrors, ListBankAccountsResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListExpenseCategoriesData, ListExpenseCategoriesErrors, ListExpenseCategoriesResponses, ListExpenseRevisionsData, ListExpenseRevisionsErrors, ListExpenseRevisionsResponses, ListExpensesData, ListExpensesErrors, ListExpensesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiversData, ListReceiversErrors, ListReceiversResponses, ListRoleAssignmentsData, ListRoleAssignmentsErrors, ListRoleAssignmentsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, RecordExpensePaymentData, RecordExpensePaymentErrors, RecordExpensePaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, ReplaceRoleAssignmentData, ReplaceRoleAssignmentErrors, ReplaceRoleAssignmentResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreExpenseRevisionData, RestoreExpenseRevisionErrors, RestoreExpenseRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, SaveExpenseFieldConfigData, SaveExpenseFieldConfigErrors, SaveExpenseFieldConfigResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UpdateAccountDisplayNameData, UpdateAccountDisplayNameErrors, UpdateAccountDisplayNameResponses, UpdateBankAccountData, UpdateBankAccountErrors, UpdateBankAccountResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateExpenseCategoryData, UpdateExpenseCategoryErrors, UpdateExpenseCategoryResponses, UpdateExpenseData, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiverData, UpdateReceiverErrors, UpdateReceiverResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidExpensePaymentData, VoidExpensePaymentErrors, VoidExpensePaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -462,20 +462,20 @@ export const setReasonActive = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * List active predefined receipt categories
+ * List active predefined expense categories
  */
-export const listReceiptCategories = <ThrowOnError extends boolean = false>(options?: Options<ListReceiptCategoriesData, ThrowOnError>): RequestResult<ListReceiptCategoriesResponses, ListReceiptCategoriesErrors, ThrowOnError> => (options?.client ?? client).get<ListReceiptCategoriesResponses, ListReceiptCategoriesErrors, ThrowOnError>({
+export const listExpenseCategories = <ThrowOnError extends boolean = false>(options?: Options<ListExpenseCategoriesData, ThrowOnError>): RequestResult<ListExpenseCategoriesResponses, ListExpenseCategoriesErrors, ThrowOnError> => (options?.client ?? client).get<ListExpenseCategoriesResponses, ListExpenseCategoriesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipt-categories',
+    url: '/api/v1/expense-categories',
     ...options
 });
 
 /**
- * Create a new receipt category (requires receipts.categories.manage)
+ * Create a new expense category (requires expenses.categories.manage)
  */
-export const createReceiptCategory = <ThrowOnError extends boolean = false>(options: Options<CreateReceiptCategoryData, ThrowOnError>): RequestResult<CreateReceiptCategoryResponses, CreateReceiptCategoryErrors, ThrowOnError> => (options.client ?? client).post<CreateReceiptCategoryResponses, CreateReceiptCategoryErrors, ThrowOnError>({
+export const createExpenseCategory = <ThrowOnError extends boolean = false>(options: Options<CreateExpenseCategoryData, ThrowOnError>): RequestResult<CreateExpenseCategoryResponses, CreateExpenseCategoryErrors, ThrowOnError> => (options.client ?? client).post<CreateExpenseCategoryResponses, CreateExpenseCategoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipt-categories',
+    url: '/api/v1/expense-categories',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -484,11 +484,11 @@ export const createReceiptCategory = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * Rename or deactivate a receipt category (requires receipts.categories.manage)
+ * Rename or deactivate a expense category (requires expenses.categories.manage)
  */
-export const updateReceiptCategory = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiptCategoryData, ThrowOnError>): RequestResult<UpdateReceiptCategoryResponses, UpdateReceiptCategoryErrors, ThrowOnError> => (options.client ?? client).patch<UpdateReceiptCategoryResponses, UpdateReceiptCategoryErrors, ThrowOnError>({
+export const updateExpenseCategory = <ThrowOnError extends boolean = false>(options: Options<UpdateExpenseCategoryData, ThrowOnError>): RequestResult<UpdateExpenseCategoryResponses, UpdateExpenseCategoryErrors, ThrowOnError> => (options.client ?? client).patch<UpdateExpenseCategoryResponses, UpdateExpenseCategoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipt-categories/{id}',
+    url: '/api/v1/expense-categories/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -497,7 +497,7 @@ export const updateReceiptCategory = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * List bank accounts (requires receipts.read)
+ * List bank accounts (requires expenses.read)
  */
 export const listBankAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListBankAccountsData, ThrowOnError>): RequestResult<ListBankAccountsResponses, ListBankAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListBankAccountsResponses, ListBankAccountsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -506,7 +506,7 @@ export const listBankAccounts = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Create a bank account (requires receipts.write)
+ * Create a bank account (requires expenses.write)
  */
 export const createBankAccount = <ThrowOnError extends boolean = false>(options: Options<CreateBankAccountData, ThrowOnError>): RequestResult<CreateBankAccountResponses, CreateBankAccountErrors, ThrowOnError> => (options.client ?? client).post<CreateBankAccountResponses, CreateBankAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -519,7 +519,7 @@ export const createBankAccount = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Update a bank account; only the fields sent change (requires receipts.write)
+ * Update a bank account; only the fields sent change (requires expenses.write)
  */
 export const updateBankAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateBankAccountData, ThrowOnError>): RequestResult<UpdateBankAccountResponses, UpdateBankAccountErrors, ThrowOnError> => (options.client ?? client).patch<UpdateBankAccountResponses, UpdateBankAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -532,7 +532,7 @@ export const updateBankAccount = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * List receivers (requires receipts.read)
+ * List receivers (requires expenses.read)
  */
 export const listReceivers = <ThrowOnError extends boolean = false>(options?: Options<ListReceiversData, ThrowOnError>): RequestResult<ListReceiversResponses, ListReceiversErrors, ThrowOnError> => (options?.client ?? client).get<ListReceiversResponses, ListReceiversErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -541,7 +541,7 @@ export const listReceivers = <ThrowOnError extends boolean = false>(options?: Op
 });
 
 /**
- * Create a receiver (requires receipts.write)
+ * Create a receiver (requires expenses.write)
  */
 export const createReceiver = <ThrowOnError extends boolean = false>(options: Options<CreateReceiverData, ThrowOnError>): RequestResult<CreateReceiverResponses, CreateReceiverErrors, ThrowOnError> => (options.client ?? client).post<CreateReceiverResponses, CreateReceiverErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -554,7 +554,7 @@ export const createReceiver = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Update a receiver; only the fields sent change (requires receipts.write)
+ * Update a receiver; only the fields sent change (requires expenses.write)
  */
 export const updateReceiver = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiverData, ThrowOnError>): RequestResult<UpdateReceiverResponses, UpdateReceiverErrors, ThrowOnError> => (options.client ?? client).patch<UpdateReceiverResponses, UpdateReceiverErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -567,20 +567,20 @@ export const updateReceiver = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Read the organization's optional receipt fields and receipt-line capability
+ * Read the organization's optional expense fields and expense-line capability
  */
-export const getReceiptFieldConfig = <ThrowOnError extends boolean = false>(options?: Options<GetReceiptFieldConfigData, ThrowOnError>): RequestResult<GetReceiptFieldConfigResponses, GetReceiptFieldConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetReceiptFieldConfigResponses, GetReceiptFieldConfigErrors, ThrowOnError>({
+export const getExpenseFieldConfig = <ThrowOnError extends boolean = false>(options?: Options<GetExpenseFieldConfigData, ThrowOnError>): RequestResult<GetExpenseFieldConfigResponses, GetExpenseFieldConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetExpenseFieldConfigResponses, GetExpenseFieldConfigErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/field-config',
+    url: '/api/v1/expenses/field-config',
     ...options
 });
 
 /**
- * Replace the organization's optional receipt fields and receipt-line capability (requires receipts.write)
+ * Replace the organization's optional expense fields and expense-line capability (requires expenses.write)
  */
-export const saveReceiptFieldConfig = <ThrowOnError extends boolean = false>(options: Options<SaveReceiptFieldConfigData, ThrowOnError>): RequestResult<SaveReceiptFieldConfigResponses, SaveReceiptFieldConfigErrors, ThrowOnError> => (options.client ?? client).put<SaveReceiptFieldConfigResponses, SaveReceiptFieldConfigErrors, ThrowOnError>({
+export const saveExpenseFieldConfig = <ThrowOnError extends boolean = false>(options: Options<SaveExpenseFieldConfigData, ThrowOnError>): RequestResult<SaveExpenseFieldConfigResponses, SaveExpenseFieldConfigErrors, ThrowOnError> => (options.client ?? client).put<SaveExpenseFieldConfigResponses, SaveExpenseFieldConfigErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/field-config',
+    url: '/api/v1/expenses/field-config',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -589,23 +589,23 @@ export const saveReceiptFieldConfig = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Search receipts using bounded pages and purchase metadata filters
+ * Search expenses using bounded pages and purchase metadata filters
  *
  * RFC3339 `from` is inclusive and RFC3339 `to` is exclusive. Date-only values use Asia/Tehran; a date-only `to` includes that full business day.
  */
-export const listReceipts = <ThrowOnError extends boolean = false>(options?: Options<ListReceiptsData, ThrowOnError>): RequestResult<ListReceiptsResponses, ListReceiptsErrors, ThrowOnError> => (options?.client ?? client).get<ListReceiptsResponses, ListReceiptsErrors, ThrowOnError>({
+export const listExpenses = <ThrowOnError extends boolean = false>(options?: Options<ListExpensesData, ThrowOnError>): RequestResult<ListExpensesResponses, ListExpensesErrors, ThrowOnError> => (options?.client ?? client).get<ListExpensesResponses, ListExpensesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts',
+    url: '/api/v1/expenses',
     ...options
 });
 
 /**
- * Upload a receipt and metadata
+ * Upload an expense and metadata
  */
-export const createReceipt = <ThrowOnError extends boolean = false>(options: Options<CreateReceiptData, ThrowOnError>): RequestResult<CreateReceiptResponses, CreateReceiptErrors, ThrowOnError> => (options.client ?? client).post<CreateReceiptResponses, CreateReceiptErrors, ThrowOnError>({
+export const createExpense = <ThrowOnError extends boolean = false>(options: Options<CreateExpenseData, ThrowOnError>): RequestResult<CreateExpenseResponses, CreateExpenseErrors, ThrowOnError> => (options.client ?? client).post<CreateExpenseResponses, CreateExpenseErrors, ThrowOnError>({
     ...formDataBodySerializer,
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts',
+    url: '/api/v1/expenses',
     ...options,
     headers: {
         'Content-Type': null,
@@ -614,31 +614,31 @@ export const createReceipt = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Export all receipts matching the supported metadata filters as spreadsheet-safe UTF-8 CSV
+ * Export all expenses matching the supported metadata filters as spreadsheet-safe UTF-8 CSV
  *
- * Uses the same metadata filters as receipt listing and exports every matching row. `page` and `page_size` are ignored. RFC3339 `to` is exclusive; a date-only `to` includes the full Asia/Tehran day.
+ * Uses the same metadata filters as expense listing and exports every matching row. `page` and `page_size` are ignored. RFC3339 `to` is exclusive; a date-only `to` includes the full Asia/Tehran day.
  */
-export const exportReceiptsCsv = <ThrowOnError extends boolean = false>(options?: Options<ExportReceiptsCsvData, ThrowOnError>): RequestResult<ExportReceiptsCsvResponses, ExportReceiptsCsvErrors, ThrowOnError> => (options?.client ?? client).get<ExportReceiptsCsvResponses, ExportReceiptsCsvErrors, ThrowOnError>({
+export const exportExpensesCsv = <ThrowOnError extends boolean = false>(options?: Options<ExportExpensesCsvData, ThrowOnError>): RequestResult<ExportExpensesCsvResponses, ExportExpensesCsvErrors, ThrowOnError> => (options?.client ?? client).get<ExportExpensesCsvResponses, ExportExpensesCsvErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/export.csv',
+    url: '/api/v1/expenses/export.csv',
     ...options
 });
 
 /**
- * Fetch receipt metadata
+ * Fetch expense metadata
  */
-export const getReceipt = <ThrowOnError extends boolean = false>(options: Options<GetReceiptData, ThrowOnError>): RequestResult<GetReceiptResponses, GetReceiptErrors, ThrowOnError> => (options.client ?? client).get<GetReceiptResponses, GetReceiptErrors, ThrowOnError>({
+export const getExpense = <ThrowOnError extends boolean = false>(options: Options<GetExpenseData, ThrowOnError>): RequestResult<GetExpenseResponses, GetExpenseErrors, ThrowOnError> => (options.client ?? client).get<GetExpenseResponses, GetExpenseErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}',
+    url: '/api/v1/expenses/{id}',
     ...options
 });
 
 /**
- * Update receipt metadata without replacing the uploaded file
+ * Update expense metadata without replacing the uploaded file
  */
-export const updateReceipt = <ThrowOnError extends boolean = false>(options: Options<UpdateReceiptData, ThrowOnError>): RequestResult<UpdateReceiptResponses, UpdateReceiptErrors, ThrowOnError> => (options.client ?? client).put<UpdateReceiptResponses, UpdateReceiptErrors, ThrowOnError>({
+export const updateExpense = <ThrowOnError extends boolean = false>(options: Options<UpdateExpenseData, ThrowOnError>): RequestResult<UpdateExpenseResponses, UpdateExpenseErrors, ThrowOnError> => (options.client ?? client).put<UpdateExpenseResponses, UpdateExpenseErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}',
+    url: '/api/v1/expenses/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -647,13 +647,13 @@ export const updateReceipt = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Record a payment against a receipt (requires receipts.payments.record)
+ * Record a payment against an expense (requires expenses.payments.record)
  *
- * The payment ledger is append-only. A payment may not take the receipt past its total; a retried `idempotency_key` returns the payment already recorded for this receipt.
+ * The payment ledger is append-only. A payment may not take the expense past its total; a retried `idempotency_key` returns the payment already recorded for this expense.
  */
-export const recordReceiptPayment = <ThrowOnError extends boolean = false>(options: Options<RecordReceiptPaymentData, ThrowOnError>): RequestResult<RecordReceiptPaymentResponses, RecordReceiptPaymentErrors, ThrowOnError> => (options.client ?? client).post<RecordReceiptPaymentResponses, RecordReceiptPaymentErrors, ThrowOnError>({
+export const recordExpensePayment = <ThrowOnError extends boolean = false>(options: Options<RecordExpensePaymentData, ThrowOnError>): RequestResult<RecordExpensePaymentResponses, RecordExpensePaymentErrors, ThrowOnError> => (options.client ?? client).post<RecordExpensePaymentResponses, RecordExpensePaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/payments',
+    url: '/api/v1/expenses/{id}/payments',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -662,13 +662,13 @@ export const recordReceiptPayment = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Void one recorded receipt payment (requires receipts.payments.record)
+ * Void one recorded expense payment (requires expenses.payments.record)
  *
- * Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the receipt total.
+ * Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the expense total.
  */
-export const voidReceiptPayment = <ThrowOnError extends boolean = false>(options: Options<VoidReceiptPaymentData, ThrowOnError>): RequestResult<VoidReceiptPaymentResponses, VoidReceiptPaymentErrors, ThrowOnError> => (options.client ?? client).post<VoidReceiptPaymentResponses, VoidReceiptPaymentErrors, ThrowOnError>({
+export const voidExpensePayment = <ThrowOnError extends boolean = false>(options: Options<VoidExpensePaymentData, ThrowOnError>): RequestResult<VoidExpensePaymentResponses, VoidExpensePaymentErrors, ThrowOnError> => (options.client ?? client).post<VoidExpensePaymentResponses, VoidExpensePaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/payments/{paymentId}/void',
+    url: '/api/v1/expenses/{id}/payments/{paymentId}/void',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -677,33 +677,33 @@ export const voidReceiptPayment = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List a receipt version history, newest first (requires receipts.history.read)
+ * List a expense version history, newest first (requires expenses.history.read)
  *
- * Each edit or restore that changes a receipt, and each payment recorded or voided, appends one revision. A receipt with no revision rows reads as one created revision built from its current state.
+ * Each edit or restore that changes a expense, and each payment recorded or voided, appends one revision. A expense with no revision rows reads as one created revision built from its current state.
  */
-export const listReceiptRevisions = <ThrowOnError extends boolean = false>(options: Options<ListReceiptRevisionsData, ThrowOnError>): RequestResult<ListReceiptRevisionsResponses, ListReceiptRevisionsErrors, ThrowOnError> => (options.client ?? client).get<ListReceiptRevisionsResponses, ListReceiptRevisionsErrors, ThrowOnError>({
+export const listExpenseRevisions = <ThrowOnError extends boolean = false>(options: Options<ListExpenseRevisionsData, ThrowOnError>): RequestResult<ListExpenseRevisionsResponses, ListExpenseRevisionsErrors, ThrowOnError> => (options.client ?? client).get<ListExpenseRevisionsResponses, ListExpenseRevisionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/revisions',
+    url: '/api/v1/expenses/{id}/revisions',
     ...options
 });
 
 /**
- * Read one revision with its details and snapshot (requires receipts.history.read)
+ * Read one revision with its details and snapshot (requires expenses.history.read)
  */
-export const getReceiptRevision = <ThrowOnError extends boolean = false>(options: Options<GetReceiptRevisionData, ThrowOnError>): RequestResult<GetReceiptRevisionResponses, GetReceiptRevisionErrors, ThrowOnError> => (options.client ?? client).get<GetReceiptRevisionResponses, GetReceiptRevisionErrors, ThrowOnError>({
+export const getExpenseRevision = <ThrowOnError extends boolean = false>(options: Options<GetExpenseRevisionData, ThrowOnError>): RequestResult<GetExpenseRevisionResponses, GetExpenseRevisionErrors, ThrowOnError> => (options.client ?? client).get<GetExpenseRevisionResponses, GetExpenseRevisionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/revisions/{revision}',
+    url: '/api/v1/expenses/{id}/revisions/{revision}',
     ...options
 });
 
 /**
- * Restore a receipt to an earlier revision (requires receipts.history.restore)
+ * Restore a expense to an earlier revision (requires expenses.history.restore)
  *
- * The restored values pass the same checks as an edit: the category, payer and receiver must be active, and a receipt with recorded payments keeps a payer. A restore that changes nothing appends no revision. A restore that changes the receipt appends a restored revision that names the revision it copied.
+ * The restored values pass the same checks as an edit: the category, payer and receiver must be active, and a expense with recorded payments keeps a payer. A restore that changes nothing appends no revision. A restore that changes the expense appends a restored revision that names the revision it copied.
  */
-export const restoreReceiptRevision = <ThrowOnError extends boolean = false>(options: Options<RestoreReceiptRevisionData, ThrowOnError>): RequestResult<RestoreReceiptRevisionResponses, RestoreReceiptRevisionErrors, ThrowOnError> => (options.client ?? client).post<RestoreReceiptRevisionResponses, RestoreReceiptRevisionErrors, ThrowOnError>({
+export const restoreExpenseRevision = <ThrowOnError extends boolean = false>(options: Options<RestoreExpenseRevisionData, ThrowOnError>): RequestResult<RestoreExpenseRevisionResponses, RestoreExpenseRevisionErrors, ThrowOnError> => (options.client ?? client).post<RestoreExpenseRevisionResponses, RestoreExpenseRevisionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/revisions/{revision}/restore',
+    url: '/api/v1/expenses/{id}/revisions/{revision}/restore',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -712,11 +712,11 @@ export const restoreReceiptRevision = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Download the receipt file
+ * Download the expense file
  */
-export const downloadReceiptFile = <ThrowOnError extends boolean = false>(options: Options<DownloadReceiptFileData, ThrowOnError>): RequestResult<DownloadReceiptFileResponses, DownloadReceiptFileErrors, ThrowOnError> => (options.client ?? client).get<DownloadReceiptFileResponses, DownloadReceiptFileErrors, ThrowOnError>({
+export const downloadExpenseFile = <ThrowOnError extends boolean = false>(options: Options<DownloadExpenseFileData, ThrowOnError>): RequestResult<DownloadExpenseFileResponses, DownloadExpenseFileErrors, ThrowOnError> => (options.client ?? client).get<DownloadExpenseFileResponses, DownloadExpenseFileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/receipts/{id}/file',
+    url: '/api/v1/expenses/{id}/file',
     ...options
 });
 

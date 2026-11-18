@@ -26,7 +26,7 @@ type Config struct {
 	S3Bucket              string
 	S3AccessKeyID         string
 	S3SecretAccessKey     string
-	ReceiptMaxBytes       int64
+	ExpenseMaxBytes       int64
 	CookieSecure          bool
 	IdentityMode          string
 	IdentityURL           string
@@ -71,7 +71,7 @@ func Load() (Config, error) {
 }
 
 // LoadWithoutObjectStorage reads the same configuration but does not require
-// the S3 settings a process that serves no receipt files never uses.
+// the S3 settings a process that serves no expense files never uses.
 func LoadWithoutObjectStorage() (Config, error) {
 	return load(false)
 }
@@ -143,13 +143,14 @@ func load(requireObjectStorage bool) (Config, error) {
 			return Config{}, fmt.Errorf("STAFF_JWKS_URL must use HTTPS in production")
 		}
 	}
-	cfg.ReceiptMaxBytes = 10 << 20
+	cfg.ExpenseMaxBytes = 10 << 20
+	// RECEIPT_MAX_BYTES keeps its name: deployed environments already set it.
 	if value := strings.TrimSpace(os.Getenv("RECEIPT_MAX_BYTES")); value != "" {
 		maxBytes, parseErr := strconv.ParseInt(value, 10, 64)
 		if parseErr != nil || maxBytes < 1 || maxBytes > 100<<20 {
 			return Config{}, fmt.Errorf("RECEIPT_MAX_BYTES must be between 1 and 104857600")
 		}
-		cfg.ReceiptMaxBytes = maxBytes
+		cfg.ExpenseMaxBytes = maxBytes
 	}
 	cookieSecure := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE")))
 	cfg.CookieSecure = cookieSecure == "true" || (cookieSecure == "" && (strings.EqualFold(os.Getenv("DEPLOYMENT_ENVIRONMENT"), "production") || strings.EqualFold(os.Getenv("DEPLOYMENT_ENVIRONMENT"), "prod")))

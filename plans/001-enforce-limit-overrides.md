@@ -21,7 +21,7 @@
 ## Why this matters
 
 Manova staff can raise or lower a tenant's limits in the console (seats, active
-items, receipts per month, storage). The override is saved and audited, and the
+items, expenses per month, storage). The override is saved and audited, and the
 console shows it as the "effective limit", but the code that admits or refuses
 a write reads only the plan's limits. A raised limit never helps the tenant and
 a lowered one never binds. The tenant's own plan page ignores the override too.

@@ -200,20 +200,20 @@ describe("touch targets below the lg breakpoint", () => {
 
     const adjust = read("components/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
-    const receipt = read("components/wizards/ReceiptWizard.tsx");
-    assert.ok(receipt.includes("<PriceInput"));
+    const expense = read("components/wizards/ExpenseWizard.tsx");
+    assert.ok(expense.includes("<PriceInput"));
   });
 
-  it("raises Receipts, Timeline, Profile controls, and filter chips to 44px", () => {
-    const receipts = read("components/ReceiptsPage.tsx");
+  it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {
+    const expenses = read("components/ExpensesPage.tsx");
     assert.ok(
-      receipts.includes("min-h-11"),
-      "ReceiptsPage add receipt button must meet 44px touch target",
+      expenses.includes("min-h-11"),
+      "ExpensesPage add expense button must meet 44px touch target",
     );
-    const timeline = read("components/ReceiptPaymentsTimeline.tsx");
+    const timeline = read("components/ExpensePaymentsTimeline.tsx");
     assert.ok(
       timeline.includes("min-h-11 touch-target"),
-      "ReceiptPaymentsTimeline retry button must meet 44px touch target",
+      "ExpensePaymentsTimeline retry button must meet 44px touch target",
     );
     const profile = read("components/ProfilePage.tsx");
     assert.ok(

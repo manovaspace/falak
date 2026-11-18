@@ -1,0 +1,289 @@
+package expenses
+
+import (
+	"context"
+	"errors"
+	"io"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ExpenseCategory is one active expense category as the API returns it.
+type ExpenseCategory struct {
+	ID        string `json:"id"`
+	Slug      string `json:"slug"`
+	NameFA    string `json:"name_fa"`
+	NameEN    string `json:"name_en"`
+	SortOrder int    `json:"sort_order"`
+	IsActive  bool   `json:"is_active"`
+}
+
+// ExpenseCategoryInsert is a validated new category to create for an org.
+type ExpenseCategoryInsert struct {
+	ID        string
+	Slug      string
+	NameFA    string
+	NameEN    string
+	SortOrder int
+}
+
+// ExpenseCategoryUpdate is a partial update for an existing category.
+// SetActive distinguishes "leave alone" from an explicit toggle.
+type ExpenseCategoryUpdate struct {
+	ID        uuid.UUID
+	NameFA    *string
+	NameEN    *string
+	SetActive bool
+	Active    bool
+}
+
+// ExpenseListQuery is one page of the expense list. The HTTP layer builds the
+// filter, rank, and order fragments from its query string; the store owns every
+// statement that runs.
+type ExpenseListQuery struct {
+	Where    string
+	Args     []any
+	Order    string
+	PageSize int
+	Offset   int
+}
+
+// ExpenseInsert is a validated expense and its optional first payment. Both rows
+// commit in one transaction, exactly as the create workflow always did.
+type ExpenseInsert struct {
+	ID               string
+	Title            *string
+	CategoryID       string
+	EnteredAmount    string
+	AmountMinorUnits string
+	Quantity         *string
+	QuantityUnit     *string
+	Notes            *string
+	PurchaseAt       time.Time
+	UploaderSubject  string
+	OriginalFilename *string
+	MediaType        *string
+	FileSize         *int64
+	ObjectKey        *string
+	DueOn            *time.Time
+	InitialPayment   *ExpensePaymentInsert
+	// PayerAccountID and ReceiverID are canonical UUID text or nil. The HTTP
+	// layer has already checked that each row is active and in the organization.
+	PayerAccountID *string
+	ReceiverID     *string
+	Extras         map[string]any
+	Lines          []ExpenseLine
+	// CreationKey and CreationHash are set together when the create carried an
+	// idempotency key; both are nil otherwise. The store writes them in the
+	// expense's transaction.
+	CreationKey  *string
+	CreationHash *string
+}
+
+// ExpensePaymentInsert is the optional payment recorded with a new expense. It
+// carries no idempotency key: a create-time payment is never retried alone.
+type ExpensePaymentInsert struct {
+	EnteredAmount    string
+	AmountMinorUnits string
+	Method           string
+	PaidAt           time.Time
+}
+
+// ExpenseUpdate is a validated metadata edit. SetDueOn distinguishes "leave the
+// due date alone" from "clear it" (DueOn nil with SetDueOn true).
+type ExpenseUpdate struct {
+	ID uuid.UUID
+	// ExpectedVersion is the version the caller edited from. Nil skips the check.
+	ExpectedVersion *int
+	// Actor is the authenticated subject recorded on the revision the edit appends.
+	Actor            string
+	Title            *string
+	CategoryID       string
+	EnteredAmount    string
+	AmountMinorUnits string
+	Quantity         *string
+	QuantityUnit     *string
+	Notes            *string
+	PurchaseAt       time.Time
+	SetDueOn         bool
+	DueOn            *time.Time
+	// SetPayerAccount and SetReceiverID distinguish "leave alone" from "clear"
+	// (the field set with a nil value).
+	SetPayerAccount bool
+	PayerAccountID  *uuid.UUID
+	SetReceiverID   bool
+	ReceiverID      *uuid.UUID
+	Extras          map[string]any
+	SetExtras       bool
+	Lines           []ExpenseLine
+	SetLines        bool
+}
+
+// RestoreInput asks the store to make a expense match an earlier revision. The
+// caller loads the target snapshot and builds Edit from it after the same checks
+// an edit gets; the store sets the expense, version and actor on Edit.
+type RestoreInput struct {
+	ExpenseID       uuid.UUID
+	Revision        int
+	ExpectedVersion *int
+	Actor           string
+	Edit            ExpenseUpdate
+}
+
+// PaymentRecord is a validated payment the store records against one expense.
+type PaymentRecord struct {
+	ExpenseID        string
+	EnteredAmount    string
+	AmountMinorUnits string
+	Method           string
+	PaidAt           time.Time
+	Reference        *string
+	Note             *string
+	ActorSubject     string
+	IdempotencyKey   string
+}
+
+// Store is everything the expenses module does with the database: categories,
+// expense reads and writes, the payment ledger, and the CSV export. SQL and
+// transaction boundaries live in the Postgres implementation, never in the
+// HTTP handlers.
+type Store interface {
+	// Categories returns active categories. If includeInactive is true,
+	// returns all categories (requires the caller to check expenses.categories.manage).
+	Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error)
+	CategoryActive(ctx context.Context, id uuid.UUID) (bool, error)
+	CategoryNames(ctx context.Context, id uuid.UUID) (nameFA, nameEN string, err error)
+	InsertExpenseCategory(ctx context.Context, insert ExpenseCategoryInsert) (ExpenseCategory, error)
+	UpdateExpenseCategory(ctx context.Context, update ExpenseCategoryUpdate) (ExpenseCategory, error)
+
+	CountExpenses(ctx context.Context, where string, args []any) (int, error)
+	ListExpenses(ctx context.Context, query ExpenseListQuery) ([]Expense, error)
+	Expense(ctx context.Context, id string) (Expense, *string, error)
+	// ExpenseByCreationKey returns the expense created under an idempotency key in
+	// the caller's organization and the creation hash stored with it. found is
+	// false when no expense holds the key.
+	ExpenseByCreationKey(ctx context.Context, key string) (expenseID, creationHash string, found bool, err error)
+	InsertExpense(ctx context.Context, insert ExpenseInsert) error
+	// AdmitStorage refuses an upload of size bytes over the plan's storage limit
+	// before the file is written (planlimits.Limits.Admit).
+	AdmitStorage(ctx context.Context, size int64) error
+	UpdateExpense(ctx context.Context, update ExpenseUpdate) error
+	ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error)
+
+	// ListRevisions returns one page of a expense's history, newest first, and
+	// the total number of revisions. Revision returns one revision with its
+	// snapshot. RestoreRevision applies an edit built from an older revision
+	// and appends a restored revision when the expense changes.
+	ListRevisions(ctx context.Context, expenseID string, limit, offset int) ([]Revision, int, error)
+	Revision(ctx context.Context, expenseID string, revision int) (Revision, error)
+	RestoreRevision(ctx context.Context, input RestoreInput) error
+
+	RecordPayment(ctx context.Context, payment PaymentRecord) (Payment, error)
+	VoidPayment(ctx context.Context, expenseID, paymentID, actor, reason string) (Payment, error)
+
+	// GetFieldConfig and SaveFieldConfig own the organization's optional
+	// expense field allowlist and the expense-line capability (ADR-053).
+	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
+	SaveFieldConfig(ctx context.Context, config OrgFieldConfig) (OrgFieldConfig, error)
+
+	// Bank accounts and receivers are organization reference lists. Every
+	// method is scoped to the organization in the context.
+	BankAccounts(ctx context.Context, filter ReferenceListFilter) ([]BankAccount, error)
+	BankAccount(ctx context.Context, id uuid.UUID) (BankAccount, error)
+	InsertBankAccount(ctx context.Context, input BankAccountInput) (BankAccount, error)
+	UpdateBankAccount(ctx context.Context, id uuid.UUID, patch BankAccountPatch) (BankAccount, error)
+
+	Receivers(ctx context.Context, filter ReferenceListFilter) ([]Receiver, error)
+	Receiver(ctx context.Context, id uuid.UUID) (Receiver, error)
+	InsertReceiver(ctx context.Context, input ReceiverInput) (Receiver, error)
+	UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error)
+}
+
+// ErrExpenseCategoryNotFound reports a category that does not exist in the org.
+// ErrExpenseCategoryConflict reports a duplicate slug within the org.
+// ErrBankAccountNotFound and ErrReceiverNotFound report a reference row that
+// does not exist in the caller's organization. The HTTP layer maps both to 404.
+var (
+	ErrExpenseCategoryNotFound = errors.New("expense category not found")
+	ErrExpenseCategoryConflict = errors.New("expense category with this name already exists")
+	ErrBankAccountNotFound     = errors.New("bank account not found")
+	ErrReceiverNotFound        = errors.New("receiver not found")
+	// ErrExpenseVersionConflict reports an edit or restore that started from a
+	// version the expense no longer has. The HTTP layer maps it to 409.
+	ErrExpenseVersionConflict = errors.New("expense was changed since it was loaded")
+	// ErrRevisionNotFound reports a revision number the expense does not have.
+	ErrRevisionNotFound = errors.New("expense revision not found")
+	// errExpenseCreationKeyTaken reports that a concurrent create committed the
+	// same creation key first. The application looks that expense up.
+	errExpenseCreationKeyTaken = errors.New("expense creation key is already used")
+)
+
+// BankAccount is one organization bank account as the API returns it. A bank
+// account belongs to exactly one holder: HolderSubject is set only when that
+// holder has a system account.
+type BankAccount struct {
+	ID            string    `json:"id"`
+	HolderName    string    `json:"holder_name"`
+	HolderSubject *string   `json:"holder_subject"`
+	BankName      string    `json:"bank_name"`
+	AccountRef    *string   `json:"account_ref"`
+	IsActive      bool      `json:"is_active"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// Receiver is one organization receiver as the API returns it.
+type Receiver struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description *string   `json:"description"`
+	Phone       *string   `json:"phone"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ReferenceListFilter is the query shared by the bank account and receiver
+// lists. Search is the raw term; the store escapes and normalises it.
+type ReferenceListFilter struct {
+	IncludeInactive bool
+	Search          string
+}
+
+// BankAccountInput creates a bank account. A nil or empty optional field is
+// stored as NULL.
+type BankAccountInput struct {
+	HolderName    string
+	HolderSubject *string
+	BankName      string
+	AccountRef    *string
+}
+
+// BankAccountPatch changes the fields that are set. A nil field keeps its
+// stored value; an empty optional string clears it.
+type BankAccountPatch struct {
+	HolderName    *string
+	HolderSubject *string
+	BankName      *string
+	AccountRef    *string
+	IsActive      *bool
+}
+
+// ReceiverInput creates a receiver. A nil or empty optional field is stored as
+// NULL; IsActive defaults to true when the caller leaves it nil.
+type ReceiverInput struct {
+	Name        string
+	Description *string
+	Phone       *string
+	IsActive    *bool
+}
+
+// ReceiverPatch changes the fields that are set, with the same rules as
+// BankAccountPatch.
+type ReceiverPatch struct {
+	Name        *string
+	Description *string
+	Phone       *string
+	IsActive    *bool
+}

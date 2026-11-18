@@ -13,7 +13,7 @@ import {
 describe("shell title claims", () => {
   it("has no claim, so the route label is the header title", () => {
     assert.equal(currentTitleClaim([]), null);
-    assert.equal(resolveShellTitle(undefined, null, "Receipts"), "Receipts");
+    assert.equal(resolveShellTitle(undefined, null, "Expenses"), "Expenses");
   });
 
   it("lets the mounted page's claim override the route label", () => {

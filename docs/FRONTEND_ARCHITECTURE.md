@@ -23,8 +23,8 @@ apps/web/src/app/
     ├── me/page.tsx                # /me -> MeRoute (ProfilePage, LanguageSettings, WorkspaceSwitcher)
     ├── finance/
     │   ├── page.tsx               # /finance -> ModuleHomeGrid
-    │   ├── categories/page.tsx    # /finance/categories -> ReceiptCategoriesPage
-    │   └── receipts/page.tsx      # /finance/receipts -> ReceiptsPage
+    │   ├── categories/page.tsx    # /finance/categories -> ExpenseCategoriesPage
+    │   └── expenses/page.tsx      # /finance/expenses -> ExpensesPage
     ├── inventory/
     │   ├── page.tsx               # /inventory -> HomePage (module overview)
     │   ├── items/page.tsx         # /inventory/items -> InventoryListRoute (tab items)
@@ -52,7 +52,7 @@ apps/web/src/app/
         └── roles/page.tsx         # /org/roles -> RolesPage
 ```
 
-The old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/receipts`, `/settings`, `/profile`, `/people/:id`) exist only as redirects, defined in `apps/web/next.config.ts` (`redirects()`) and tested by `apps/web/src/lib/legacy-routes.test.ts`.
+The old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings`, `/profile`, `/people/:id`) exist only as redirects, defined in `apps/web/next.config.ts` (`redirects()`) and tested by `apps/web/src/lib/legacy-routes.test.ts`.
 
 ---
 

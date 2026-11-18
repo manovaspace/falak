@@ -11,7 +11,7 @@ import (
 )
 
 // MovementSummaryBucket counts the operations that started in one time bucket.
-// An operation is a whole workflow (a batch), so a receipt of five items counts
+// An operation is a whole workflow (a batch), so an expense of five items counts
 // once. Adjustments are included; callers decide whether to chart them.
 type MovementSummaryBucket struct {
 	Start    time.Time `json:"start"`

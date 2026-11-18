@@ -12,18 +12,35 @@ import (
 	"github.com/google/uuid"
 )
 
-const deleteReceiptLines = `-- name: DeleteReceiptLines :exec
-DELETE FROM receipts.receipt_lines WHERE org_id=$1 AND receipt_id=$2
+const deleteExpenseLines = `-- name: DeleteExpenseLines :exec
+DELETE FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2
 `
 
-type DeleteReceiptLinesParams struct {
+type DeleteExpenseLinesParams struct {
 	OrgID     uuid.UUID
-	ReceiptID uuid.UUID
+	ExpenseID uuid.UUID
 }
 
-func (q *Queries) DeleteReceiptLines(ctx context.Context, arg DeleteReceiptLinesParams) error {
-	_, err := q.db.ExecContext(ctx, deleteReceiptLines, arg.OrgID, arg.ReceiptID)
+func (q *Queries) DeleteExpenseLines(ctx context.Context, arg DeleteExpenseLinesParams) error {
+	_, err := q.db.ExecContext(ctx, deleteExpenseLines, arg.OrgID, arg.ExpenseID)
 	return err
+}
+
+const getExpenseFieldConfig = `-- name: GetExpenseFieldConfig :one
+SELECT org_id,expense_lines_enabled,fields,created_at,updated_at FROM expenses.org_field_configs WHERE org_id=$1
+`
+
+func (q *Queries) GetExpenseFieldConfig(ctx context.Context, orgID uuid.UUID) (ExpensesOrgFieldConfig, error) {
+	row := q.db.QueryRowContext(ctx, getExpenseFieldConfig, orgID)
+	var i ExpensesOrgFieldConfig
+	err := row.Scan(
+		&i.OrgID,
+		&i.ExpenseLinesEnabled,
+		&i.Fields,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getOrgFieldConfig = `-- name: GetOrgFieldConfig :one
@@ -42,32 +59,15 @@ func (q *Queries) GetOrgFieldConfig(ctx context.Context, orgID uuid.UUID) (Inven
 	return i, err
 }
 
-const getReceiptFieldConfig = `-- name: GetReceiptFieldConfig :one
-SELECT org_id,receipt_lines_enabled,fields,created_at,updated_at FROM receipts.org_field_configs WHERE org_id=$1
-`
-
-func (q *Queries) GetReceiptFieldConfig(ctx context.Context, orgID uuid.UUID) (ReceiptsOrgFieldConfig, error) {
-	row := q.db.QueryRowContext(ctx, getReceiptFieldConfig, orgID)
-	var i ReceiptsOrgFieldConfig
-	err := row.Scan(
-		&i.OrgID,
-		&i.ReceiptLinesEnabled,
-		&i.Fields,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const insertReceiptLine = `-- name: InsertReceiptLine :exec
-INSERT INTO receipts.receipt_lines(id,org_id,receipt_id,item_id,description,quantity,unit_price,total_price,extras)
+const insertExpenseLine = `-- name: InsertExpenseLine :exec
+INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,description,quantity,unit_price,total_price,extras)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
 `
 
-type InsertReceiptLineParams struct {
+type InsertExpenseLineParams struct {
 	ID          uuid.UUID
 	OrgID       uuid.UUID
-	ReceiptID   uuid.UUID
+	ExpenseID   uuid.UUID
 	ItemID      uuid.NullUUID
 	Description string
 	Quantity    string
@@ -76,11 +76,11 @@ type InsertReceiptLineParams struct {
 	Extras      json.RawMessage
 }
 
-func (q *Queries) InsertReceiptLine(ctx context.Context, arg InsertReceiptLineParams) error {
-	_, err := q.db.ExecContext(ctx, insertReceiptLine,
+func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLineParams) error {
+	_, err := q.db.ExecContext(ctx, insertExpenseLine,
 		arg.ID,
 		arg.OrgID,
-		arg.ReceiptID,
+		arg.ExpenseID,
 		arg.ItemID,
 		arg.Description,
 		arg.Quantity,
@@ -91,19 +91,19 @@ func (q *Queries) InsertReceiptLine(ctx context.Context, arg InsertReceiptLinePa
 	return err
 }
 
-const listReceiptLines = `-- name: ListReceiptLines :many
-SELECT id,receipt_id,item_id,description,quantity::text,unit_price::text,total_price::text,extras
-FROM receipts.receipt_lines WHERE org_id=$1 AND receipt_id=$2 ORDER BY created_at,id
+const listExpenseLines = `-- name: ListExpenseLines :many
+SELECT id,expense_id,item_id,description,quantity::text,unit_price::text,total_price::text,extras
+FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY created_at,id
 `
 
-type ListReceiptLinesParams struct {
+type ListExpenseLinesParams struct {
 	OrgID     uuid.UUID
-	ReceiptID uuid.UUID
+	ExpenseID uuid.UUID
 }
 
-type ListReceiptLinesRow struct {
+type ListExpenseLinesRow struct {
 	ID          uuid.UUID
-	ReceiptID   uuid.UUID
+	ExpenseID   uuid.UUID
 	ItemID      uuid.NullUUID
 	Description string
 	Quantity    string
@@ -112,18 +112,18 @@ type ListReceiptLinesRow struct {
 	Extras      json.RawMessage
 }
 
-func (q *Queries) ListReceiptLines(ctx context.Context, arg ListReceiptLinesParams) ([]ListReceiptLinesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listReceiptLines, arg.OrgID, arg.ReceiptID)
+func (q *Queries) ListExpenseLines(ctx context.Context, arg ListExpenseLinesParams) ([]ListExpenseLinesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpenseLines, arg.OrgID, arg.ExpenseID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListReceiptLinesRow
+	var items []ListExpenseLinesRow
 	for rows.Next() {
-		var i ListReceiptLinesRow
+		var i ListExpenseLinesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.ReceiptID,
+			&i.ExpenseID,
 			&i.ItemID,
 			&i.Description,
 			&i.Quantity,
@@ -144,6 +144,23 @@ func (q *Queries) ListReceiptLines(ctx context.Context, arg ListReceiptLinesPara
 	return items, nil
 }
 
+const upsertExpenseFieldConfig = `-- name: UpsertExpenseFieldConfig :exec
+INSERT INTO expenses.org_field_configs(org_id,expense_lines_enabled,fields,updated_at)
+VALUES($1,$2,$3,now())
+ON CONFLICT(org_id) DO UPDATE SET expense_lines_enabled=EXCLUDED.expense_lines_enabled,fields=EXCLUDED.fields,updated_at=now()
+`
+
+type UpsertExpenseFieldConfigParams struct {
+	OrgID               uuid.UUID
+	ExpenseLinesEnabled bool
+	Fields              json.RawMessage
+}
+
+func (q *Queries) UpsertExpenseFieldConfig(ctx context.Context, arg UpsertExpenseFieldConfigParams) error {
+	_, err := q.db.ExecContext(ctx, upsertExpenseFieldConfig, arg.OrgID, arg.ExpenseLinesEnabled, arg.Fields)
+	return err
+}
+
 const upsertOrgFieldConfig = `-- name: UpsertOrgFieldConfig :exec
 INSERT INTO inventory.org_field_configs(org_id,fields,updated_at)
 VALUES($1,$2,now())
@@ -157,22 +174,5 @@ type UpsertOrgFieldConfigParams struct {
 
 func (q *Queries) UpsertOrgFieldConfig(ctx context.Context, arg UpsertOrgFieldConfigParams) error {
 	_, err := q.db.ExecContext(ctx, upsertOrgFieldConfig, arg.OrgID, arg.Fields)
-	return err
-}
-
-const upsertReceiptFieldConfig = `-- name: UpsertReceiptFieldConfig :exec
-INSERT INTO receipts.org_field_configs(org_id,receipt_lines_enabled,fields,updated_at)
-VALUES($1,$2,$3,now())
-ON CONFLICT(org_id) DO UPDATE SET receipt_lines_enabled=EXCLUDED.receipt_lines_enabled,fields=EXCLUDED.fields,updated_at=now()
-`
-
-type UpsertReceiptFieldConfigParams struct {
-	OrgID               uuid.UUID
-	ReceiptLinesEnabled bool
-	Fields              json.RawMessage
-}
-
-func (q *Queries) UpsertReceiptFieldConfig(ctx context.Context, arg UpsertReceiptFieldConfigParams) error {
-	_, err := q.db.ExecContext(ctx, upsertReceiptFieldConfig, arg.OrgID, arg.ReceiptLinesEnabled, arg.Fields)
 	return err
 }

@@ -41,7 +41,7 @@ func (s *PostgresStore) ListPlans(ctx context.Context) ([]Plan, error) {
 	plans := make([]Plan, 0, len(rows))
 	for _, row := range rows {
 		plans = append(plans, planFromRow(row.Key, row.NameFa, row.NameEn, row.ModulesCsv,
-			row.LimitSeats, row.LimitActiveItems, row.LimitReceiptsPerMonth, row.LimitStorageBytes, row.Active))
+			row.LimitSeats, row.LimitActiveItems, row.LimitExpensesPerMonth, row.LimitStorageBytes, row.Active))
 	}
 	return plans, nil
 }
@@ -56,7 +56,7 @@ func (s *PostgresStore) GetPlan(ctx context.Context, key string) (Plan, error) {
 		return Plan{}, err
 	}
 	return planFromRow(row.Key, row.NameFa, row.NameEn, row.ModulesCsv,
-		row.LimitSeats, row.LimitActiveItems, row.LimitReceiptsPerMonth, row.LimitStorageBytes, row.Active), nil
+		row.LimitSeats, row.LimitActiveItems, row.LimitExpensesPerMonth, row.LimitStorageBytes, row.Active), nil
 }
 
 // UpsertPlan validates and stores a plan. Plans are global, so the write has no
@@ -79,7 +79,7 @@ func (s *PostgresStore) UpsertPlan(ctx context.Context, plan Plan) (Plan, error)
 		ModulesCsv:            strings.Join(modules, ","),
 		LimitSeats:            nullInt64(plan.Limits.Seats),
 		LimitActiveItems:      nullInt64(plan.Limits.ActiveItems),
-		LimitReceiptsPerMonth: nullInt64(plan.Limits.ReceiptsPerMonth),
+		LimitExpensesPerMonth: nullInt64(plan.Limits.ExpensesPerMonth),
 		LimitStorageBytes:     nullInt64(plan.Limits.StorageBytes),
 		Active:                plan.Active,
 	})
@@ -87,7 +87,7 @@ func (s *PostgresStore) UpsertPlan(ctx context.Context, plan Plan) (Plan, error)
 		return Plan{}, err
 	}
 	return planFromRow(row.Key, row.NameFa, row.NameEn, row.ModulesCsv,
-		row.LimitSeats, row.LimitActiveItems, row.LimitReceiptsPerMonth, row.LimitStorageBytes, row.Active), nil
+		row.LimitSeats, row.LimitActiveItems, row.LimitExpensesPerMonth, row.LimitStorageBytes, row.Active), nil
 }
 
 // GetSubscription returns the organization's subscription, or nil when it has
@@ -301,7 +301,7 @@ func insertSubscriptionEventTx(ctx context.Context, tx *sql.Tx, subscription Sub
 
 // planFromRow maps the columns every plan query returns. The sqlc row types
 // are one struct per query, so the columns are passed separately.
-func planFromRow(key, nameFa, nameEn, modulesCSV string, seats, activeItems, receipts, storage sql.NullInt64, active bool) Plan {
+func planFromRow(key, nameFa, nameEn, modulesCSV string, seats, activeItems, expenses, storage sql.NullInt64, active bool) Plan {
 	return Plan{
 		Key:     key,
 		NameFa:  nameFa,
@@ -310,7 +310,7 @@ func planFromRow(key, nameFa, nameEn, modulesCSV string, seats, activeItems, rec
 		Limits: Limits{
 			Seats:            int64Ptr(seats),
 			ActiveItems:      int64Ptr(activeItems),
-			ReceiptsPerMonth: int64Ptr(receipts),
+			ExpensesPerMonth: int64Ptr(expenses),
 			StorageBytes:     int64Ptr(storage),
 		},
 		Active: active,

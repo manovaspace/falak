@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
@@ -14,7 +14,7 @@ func PlanUsages() planlimits.Usages {
 	return planlimits.Usages{
 		planlimits.MeterSeats:            identity.SeatsUsage,
 		planlimits.MeterActiveItems:      inventory.ActiveItemsUsage,
-		planlimits.MeterReceiptsPerMonth: receipts.ReceiptsThisMonthUsage,
-		planlimits.MeterStorageBytes:     receipts.StorageBytesUsage,
+		planlimits.MeterExpensesPerMonth: expenses.ExpensesThisMonthUsage,
+		planlimits.MeterStorageBytes:     expenses.StorageBytesUsage,
 	}
 }

@@ -333,7 +333,7 @@ func TestInternalIdentityChecksPermission(t *testing.T) {
 		t.Fatalf("allowed body = %+v", allowedBody)
 	}
 
-	denied := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/check", internalTestToken, `{"subject":"orbit-1","permission":"receipts.read","scopes":[]}`)
+	denied := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/check", internalTestToken, `{"subject":"orbit-1","permission":"expenses.read","scopes":[]}`)
 	if denied.StatusCode != fiber.StatusOK {
 		t.Fatalf("denied check status = %d", denied.StatusCode)
 	}

@@ -65,8 +65,8 @@ func (s *PostgresStore) GetProjection(ctx context.Context, orgID uuid.UUID) (Usa
 			proj.Seats = val
 		case MeterActiveItems:
 			proj.ActiveItems = val
-		case MeterReceipts:
-			proj.Receipts = val
+		case MeterExpenses:
+			proj.Expenses = val
 		case MeterStorageBytes:
 			proj.StorageBytes = val
 		}
@@ -92,11 +92,11 @@ func (s *PostgresStore) ApplyEvent(ctx context.Context, env messagebus.Envelope)
 	)
 
 	switch env.Type {
-	case SubjectReceiptsCreated:
-		meter = MeterReceipts
-		var p ReceiptsCreatedPayload
+	case SubjectExpensesCreated:
+		meter = MeterExpenses
+		var p ExpensesCreatedPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return fmt.Errorf("metering: unmarshal receipts payload: %w", err)
+			return fmt.Errorf("metering: unmarshal expenses payload: %w", err)
 		}
 		delta = p.Delta
 		if delta == 0 {

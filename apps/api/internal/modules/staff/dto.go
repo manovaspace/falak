@@ -46,7 +46,7 @@ type SubscriptionDTO struct {
 type LimitsDTO struct {
 	Seats            *int64 `json:"seats"`
 	ActiveItems      *int64 `json:"active_items"`
-	ReceiptsPerMonth *int64 `json:"receipts_per_month"`
+	ExpensesPerMonth *int64 `json:"expenses_per_month"`
 	StorageBytes     *int64 `json:"storage_bytes"`
 }
 
@@ -54,7 +54,7 @@ func FromDomainLimits(l entitlements.Limits) LimitsDTO {
 	return LimitsDTO{
 		Seats:            l.Seats,
 		ActiveItems:      l.ActiveItems,
-		ReceiptsPerMonth: l.ReceiptsPerMonth,
+		ExpensesPerMonth: l.ExpensesPerMonth,
 		StorageBytes:     l.StorageBytes,
 	}
 }
@@ -63,7 +63,7 @@ func (l LimitsDTO) ToDomainLimits() entitlements.Limits {
 	return entitlements.Limits{
 		Seats:            l.Seats,
 		ActiveItems:      l.ActiveItems,
-		ReceiptsPerMonth: l.ReceiptsPerMonth,
+		ExpensesPerMonth: l.ExpensesPerMonth,
 		StorageBytes:     l.StorageBytes,
 	}
 }

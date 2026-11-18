@@ -30,21 +30,21 @@ describe("activity and reports row migration", () => {
     );
   });
 
-  it("uses Row and RowList in ReceiptPaymentsTimeline", () => {
-    const timeline = read("ReceiptPaymentsTimeline.tsx");
+  it("uses Row and RowList in ExpensePaymentsTimeline", () => {
+    const timeline = read("ExpensePaymentsTimeline.tsx");
     assert.ok(
       timeline.includes("<RowList"),
-      "ReceiptPaymentsTimeline must render payments in RowList",
+      "ExpensePaymentsTimeline must render payments in RowList",
     );
     assert.ok(
       timeline.includes("<Row"),
-      "ReceiptPaymentsTimeline must render each payment in a Row",
+      "ExpensePaymentsTimeline must render each payment in a Row",
     );
     assert.ok(
       !timeline.includes(
         'className="m-0 list-none divide-y divide-border rounded-xl border border-border p-0"',
       ),
-      "ReceiptPaymentsTimeline must not use legacy divide-y ol",
+      "ExpensePaymentsTimeline must not use legacy divide-y ol",
     );
   });
 });

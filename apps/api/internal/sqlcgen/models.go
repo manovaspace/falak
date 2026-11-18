@@ -41,7 +41,7 @@ type EntitlementsOrgLimitOverride struct {
 	OrgID                 uuid.UUID
 	LimitSeats            sql.NullInt64
 	LimitActiveItems      sql.NullInt64
-	LimitReceiptsPerMonth sql.NullInt64
+	LimitExpensesPerMonth sql.NullInt64
 	LimitStorageBytes     sql.NullInt64
 	ChangedBy             string
 	Reason                string
@@ -59,6 +59,14 @@ type EntitlementsOrgSubscription struct {
 	UpdatedAt time.Time
 }
 
+type ExpensesOrgFieldConfig struct {
+	OrgID               uuid.UUID
+	ExpenseLinesEnabled bool
+	Fields              json.RawMessage
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
 type InventoryOrgFieldConfig struct {
 	OrgID     uuid.UUID
 	Fields    json.RawMessage
@@ -72,12 +80,4 @@ type ProvisioningOrg struct {
 	Source        string
 	Name          string
 	Slug          string
-}
-
-type ReceiptsOrgFieldConfig struct {
-	OrgID               uuid.UUID
-	ReceiptLinesEnabled bool
-	Fields              json.RawMessage
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
 }

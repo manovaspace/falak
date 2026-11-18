@@ -586,7 +586,7 @@ func TestTenantDetailUsageComesFromPlanStatus(t *testing.T) {
 	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Acme", Slug: "acme", ProvisionedAt: time.Now()}
 	store.used[planlimits.MeterSeats] = 7
 	store.used[planlimits.MeterActiveItems] = 42
-	store.used[planlimits.MeterReceiptsPerMonth] = 3
+	store.used[planlimits.MeterExpensesPerMonth] = 3
 	store.used[planlimits.MeterStorageBytes] = 1024
 	app := setupTestApp(store, &mockAuditReader{})
 
@@ -602,9 +602,9 @@ func TestTenantDetailUsageComesFromPlanStatus(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
 		t.Fatal(err)
 	}
-	want := entitlements.Usage{Seats: 7, ActiveItems: 42, ReceiptsPerMonth: 3, StorageBytes: 1024}
+	want := entitlements.Usage{Seats: 7, ActiveItems: 42, ExpensesPerMonth: 3, StorageBytes: 1024}
 	if detail.Usage.Seats != want.Seats || detail.Usage.ActiveItems != want.ActiveItems ||
-		detail.Usage.ReceiptsPerMonth != want.ReceiptsPerMonth || detail.Usage.StorageBytes != want.StorageBytes {
+		detail.Usage.ExpensesPerMonth != want.ExpensesPerMonth || detail.Usage.StorageBytes != want.StorageBytes {
 		t.Fatalf("usage = %+v, want %+v", detail.Usage, want)
 	}
 

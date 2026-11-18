@@ -26,7 +26,7 @@ one-handed in seconds; desk pages may ask for more learning.
 | `/inventory/catalog/*` | manager | tablet, desktop | admin table | fine; tabs 40 px high |
 | `/inventory/reports` | manager | tablet, desktop | overview | fine |
 | `/finance` | manager | any | overview | one tile only (U5) |
-| `/finance/receipts` | manager, accountant | phone, desktop | scan then act | rows cramped at 390 px (owner's redesign in progress) |
+| `/finance/expenses` | manager, accountant | phone, desktop | scan then act | rows cramped at 390 px (owner's redesign in progress) |
 | `/finance/categories` | manager | desktop | admin table | blocked on demo until the API is deployed |
 | `/people`, `/people/staff`, `/payroll`, `/kpi` | owner at a desk | desktop, tablet | dense is acceptable | inconsistent with the rest (U6, U7) |
 | `/org/members`, `/roles`, `/audit`, `/brand`, `/plan` | owner, admin | desktop, tablet | advanced | raw ids and English role names (U8, U9); plan is a stub (U10) |
@@ -44,10 +44,10 @@ Severity: **A** blocks or misleads, **B** slows or confuses, **C** polish.
 | Id | Sev | Page | What is wrong | Recommendation |
 |---|---|---|---|---|
 | U1 | A | all phone lists | Rows clipped 20 px each side | **Fixed.** Move the fix into the kit (`EntityBrowser` should zero the gutter) |
-| U2 | A | `/finance/receipts`, `/finance/categories` | Category requests went out without a token (401) | **Fixed** |
+| U2 | A | `/finance/expenses`, `/finance/categories` | Category requests went out without a token (401) | **Fixed** |
 | U3 | B | `/inventory/history` | First visit shows "nothing found with these filters" although the user chose none; the default period is invisible | Show the active period as a chip above the list, and default to the last 7 days when today is empty |
 | U4 | B | `/inventory/history/items` | Item filter is a separate page with the module's bottom bar still showing; "done" sits below the fold; "show more (+185)" pages a list that already has search | Full-screen sheet with a sticky confirm button, as `docs/PRODUCT-CONSTRAINTS.md` asks for multi-step flows below `md` |
-| U5 | B | `/finance` | A whole page for one tile; no bottom bar although inventory and people have one; Categories is not reachable from it | Until finance has three sections, open receipts directly and put Categories in the receipts filter menu or the page header |
+| U5 | B | `/finance` | A whole page for one tile; no bottom bar although inventory and people have one; Categories is not reachable from it | Until finance has three sections, open expenses directly and put Categories in the expenses filter menu or the page header |
 | U6 | B | `/people/staff` | "Add employee" is an inline form inside the list card, with labels touching the card edge; every other list uses one create button and a sheet | Use the shared create button and a sheet |
 | U7 | B | `/people/payroll` | Native month input shows "November 2026" in Latin, Gregorian, on a Persian page; empty state says "no employees" with no next step | Jalali month stepper (the reports page already has one); empty state links to "add employee" |
 | U8 | B | `/org/members`, `/org/audit` | People are shown as "no name" plus a raw id fragment; audit rows print `subject: <uuid>`; the date collides with the id at 390 px | Show phone number or invited contact when there is no name; never show a raw subject outside a details view; stack date under the title on phones |
@@ -56,12 +56,12 @@ Severity: **A** blocks or misleads, **B** slows or confuses, **C** polish.
 | U11 | C | `/me` | Language buttons 28 px high, sign-out 40 px, version toggle 23 px; the `dl` structure is invalid for assistive tech; the phone row shows no value | 44 px targets; valid `dl`; show the number or hide the row |
 | U12 | C | shell, desktop | Section tabs are 32 px high; fine with a mouse, short for touch laptops and tablets in landscape | 40 px minimum from `lg` |
 | U13 | C | `/inventory/history`, `/org/brand` | Secondary buttons 32 px high on phones | 44 px |
-| U14 | C | all list pages | axe: `ul` with role-carrying `li` (critical), nested interactive controls in receipt rows | Kit fix (KIT-1 in `plans/README.md`) |
+| U14 | C | all list pages | axe: `ul` with role-carrying `li` (critical), nested interactive controls in expense rows | Kit fix (KIT-1 in `plans/README.md`) |
 | U15 | C | `/org/members` header | "نقش‌های Falak" uses the Latin product name inside Persian copy | "فلک" |
-| U16 | C | `/` and module homes | Large empty area under the tiles on phones | Use it for "needs attention" (alerts, unpaid receipts): principle 1 says overview answers that first |
+| U16 | C | `/` and module homes | Large empty area under the tiles on phones | Use it for "needs attention" (alerts, unpaid expenses): principle 1 says overview answers that first |
 
 Not reviewed visually: wizards (receive, transfer, consume, waste, adjust),
-receipt wizard and detail, payment sheets, member invite, role editor, brand
+expense wizard and detail, payment sheets, member invite, role editor, brand
 upload states, the console.
 
 ### Status after the follow-up pull request (wave 2)
@@ -70,7 +70,7 @@ upload states, the console.
 |---|---|
 | U3 | Done: the active period is always shown as a removable chip; the whole chip is the button (44 px hit area). The default period itself is unchanged |
 | U4 | Part done (wave 4): the confirm button is pinned above the dock and all controls are 44 px. It is still a page, not a sheet |
-| U5 | Open. With `receipts.categories.manage` the home shows two tiles; the single tile was partly a demo-permission effect. `ModuleHomeGrid` is shared with the inventory home, so no redirect was added |
+| U5 | Open. With `expenses.categories.manage` the home shows two tiles; the single tile was partly a demo-permission effect. `ModuleHomeGrid` is shared with the inventory home, so no redirect was added |
 | U6 | Done: one create button opens a full-screen sheet; empty state has the same action |
 | U7 | Half done: the empty state links to "add employee". The month control is still Gregorian: payroll periods are stored as Gregorian months, so a Jalali control needs a domain decision first |
 | U8 | Half done: audit rows on phones show the action, a short id and the date without overlap. Members still show "no name" plus an id fragment, because the member record carries no phone or email |
@@ -92,12 +92,12 @@ upload states, the console.
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "Receipt lightbox" as L {
+    state "Expense lightbox" as L {
         [*] --> loading
         loading --> ready: image loaded
         loading --> error: download failed / image broken
         error --> loading: retry
-        ready --> loading: other receipt
+        ready --> loading: other expense
     }
 ```
 
@@ -130,8 +130,8 @@ stateDiagram-v2
 
 | # | Machine | Where | Bad state possible today | Explicit form | Why it waits |
 |---|---|---|---|---|---|
-| S1 | Receipts overlay stack | `ReceiptsPage.tsx:46-52` | payment sheet and void sheet open together; two payment sheets mounted | one `Overlay` union and reducer | receipts are being redesigned on two other branches |
-| S2 | Receipt wizard pages | `ReceiptWizard.tsx:128-186` | payer and receiver pickers "open" at once; draft rewritten 400 ms after it was cleared | `page` union beside `step`, as `MovementWizard` does | same |
+| S1 | Expenses overlay stack | `ExpensesPage.tsx:46-52` | payment sheet and void sheet open together; two payment sheets mounted | one `Overlay` union and reducer | expenses are being redesigned on two other branches |
+| S2 | Expense wizard pages | `ExpenseWizard.tsx:128-186` | payer and receiver pickers "open" at once; draft rewritten 400 ms after it was cleared | `page` union beside `step`, as `MovementWizard` does | same |
 | S3 | Payment sheet submit | `PaymentSheet.tsx:84-132` | close during a slow request, reopen: a second payment is sent with a new idempotency key | shared submit phase that blocks close while submitting | same; highest value of the three |
 | S4 | Organization switch | `layout.tsx:94`, `org-picker.tsx`, `workspace-switcher.tsx`, `access-blocked.tsx` | three implementations; an error from one shows on another screen | one `useOrgSwitch()` | shell code; failure states could not be checked visually |
 | S5 | Status vocabulary | Go consts, SQL `CHECK`, OpenAPI (`type: string`), TS unions | `owner` role missing from the web `SessionRole`; console repeats label switches | enums in OpenAPI, generated types, one label map per status | touches generated client and three apps |
@@ -143,7 +143,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "S1 receipts overlay (proposed)" as O {
+    state "S1 expenses overlay (proposed)" as O {
         [*] --> none
         none --> detail: open(id)
         detail --> pay: pay

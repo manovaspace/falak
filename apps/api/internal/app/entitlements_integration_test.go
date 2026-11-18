@@ -16,10 +16,10 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/app"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
 
@@ -71,15 +71,15 @@ func TestDisabledInventoryAnswersModuleNotEnabledOnEveryRoute(t *testing.T) {
 		requireModuleNotEnabled(t, response, entitlements.ModuleInventory)
 	}
 
-	// Finance is a separate entitlement: receipts stay available while
+	// Finance is a separate entitlement: expenses stay available while
 	// inventory is off.
-	receiptsList := server.requestAs(t, server.token, http.MethodGet, "/api/v1/receipts", "", "")
-	if receiptsList.StatusCode != fiber.StatusOK {
-		body, _ := io.ReadAll(receiptsList.Body)
-		_ = receiptsList.Body.Close()
-		t.Fatalf("receipts status = %d, want 200; body = %s", receiptsList.StatusCode, body)
+	expensesList := server.requestAs(t, server.token, http.MethodGet, "/api/v1/expenses", "", "")
+	if expensesList.StatusCode != fiber.StatusOK {
+		body, _ := io.ReadAll(expensesList.Body)
+		_ = expensesList.Body.Close()
+		t.Fatalf("expenses status = %d, want 200; body = %s", expensesList.StatusCode, body)
 	}
-	_ = receiptsList.Body.Close()
+	_ = expensesList.Body.Close()
 
 	// The session still answers and now lists only the enabled module, so the
 	// web app can hide the inventory menus.
@@ -109,8 +109,8 @@ func TestDisabledFinanceLeavesInventoryAvailable(t *testing.T) {
 	if err := store.Disable(ctx, orgID, entitlements.ModuleFinance, "test"); err != nil {
 		t.Fatal(err)
 	}
-	receiptsList := server.requestAs(t, server.token, http.MethodGet, "/api/v1/receipts", "", "")
-	requireModuleNotEnabled(t, receiptsList, entitlements.ModuleFinance)
+	expensesList := server.requestAs(t, server.token, http.MethodGet, "/api/v1/expenses", "", "")
+	requireModuleNotEnabled(t, expensesList, entitlements.ModuleFinance)
 
 	items := server.requestAs(t, server.token, http.MethodGet, "/api/v1/items", "", "")
 	if items.StatusCode != fiber.StatusOK {
@@ -142,13 +142,13 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 	store := entitlements.NewPostgresStore(fixture.db)
 	dependencies := httpapi.RouteDependencies{
 		Database:       fixture.db,
-		ReceiptStore:   receipts.NewPostgresStore(fixture.db, identityClient),
+		ExpenseStore:   expenses.NewPostgresStore(fixture.db, identityClient),
 		AccessStore:    accessStore,
 		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Entitlements:   store,
 		People:         people.NewStore(fixture.db),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
-		ReceiptMax:     1 << 20,
+		ExpenseMax:     1 << 20,
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    fixture.verifier,

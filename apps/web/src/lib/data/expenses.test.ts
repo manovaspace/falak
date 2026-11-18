@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ExpensePage } from "@falak/core/api/generated";
+import {
+  EXPENSE_SORT_KEYS,
+  EXPENSE_STATUS_KEYS,
+  type ExpenseListQuery,
+  expenseFilterParams,
+  expenseListParams,
+  expenseListQueryFromSearch,
+  expenseListSearch,
+  expenseRowsFromPages,
+  expensesPageToResult,
+  nextExpensePage,
+  toExpenseSortKey,
+  toExpenseStatusFilter,
+} from "./expenses";
+
+const emptyQuery: ExpenseListQuery = {
+  page: 1,
+  size: 20,
+  q: "",
+  filters: {},
+  sort: "newest",
+};
+
+function apiExpense(
+  overrides: Partial<ExpensePage["items"][number]> = {},
+): ExpensePage["items"][number] {
+  return {
+    id: "expense-1",
+    version: 1,
+    category_id: "category-1",
+    category_name_fa: "دسته",
+    category_name_en: "Category",
+    currency_code: "IRR",
+    currency_label: "Rial",
+    denomination: "toman",
+    entered_amount: "450000",
+    amount_minor_units: "4500000",
+    due_on: null,
+    payer_account_id: null,
+    payer_account_name: null,
+    receiver_id: null,
+    receiver_name: null,
+    paid_entered_amount: "0",
+    paid_minor_units: "0",
+    remaining_entered_amount: "450000",
+    remaining_minor_units: "4500000",
+    status: "unpaid",
+    is_overdue: false,
+    purchase_at: "2026-10-01T10:00:00.000Z",
+    uploader_subject: "subject-1",
+    uploader_name: "Sara",
+    original_filename: null,
+    media_type: null,
+    file_size: null,
+    created_at: "2026-10-01T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("expenseListParams", () => {
+  it("builds exactly the server parameters for one page", () => {
+    const params = expenseListParams({
+      page: 3,
+      size: 10,
+      q: "  روغن ",
+      filters: { status: "partial" },
+      sort: "oldest",
+    });
+    assert.deepEqual(params, {
+      page: 3,
+      page_size: 10,
+      q: "روغن",
+      status: "partial",
+      sort: "oldest",
+    });
+    assert.deepEqual(Object.keys(params).sort(), [
+      "page",
+      "page_size",
+      "q",
+      "sort",
+      "status",
+    ]);
+  });
+
+  it("omits blank search and the all filter", () => {
+    assert.deepEqual(expenseListParams({ ...emptyQuery, q: "   " }), {
+      page: 1,
+      page_size: 20,
+      sort: "newest",
+    });
+    assert.deepEqual(
+      expenseListParams({ ...emptyQuery, filters: { status: "all" } }),
+      { page: 1, page_size: 20, sort: "newest" },
+    );
+  });
+
+  it("passes the category filter as category_id", () => {
+    assert.equal(
+      expenseListParams({ ...emptyQuery, filters: { category: "cat-1" } })
+        .category_id,
+      "cat-1",
+    );
+  });
+
+  it("omits category_id when category filter is not set or blank", () => {
+    assert.equal(
+      expenseListParams({ ...emptyQuery, filters: {} }).category_id,
+      undefined,
+    );
+    assert.equal(
+      expenseListParams({ ...emptyQuery, filters: { category: "   " } })
+        .category_id,
+      undefined,
+    );
+  });
+
+  it("does not debounce q a second time", () => {
+    const original = globalThis.setTimeout;
+    let timers = 0;
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      timers += 1;
+      return original(...args);
+    }) as typeof setTimeout;
+    try {
+      const params = expenseListParams({ ...emptyQuery, q: " milk " });
+      assert.equal(params.q, "milk");
+      assert.equal(timers, 0);
+    } finally {
+      globalThis.setTimeout = original;
+    }
+  });
+});
+
+describe("expense list URL state", () => {
+  it("reads search, status, category and sort; page and size are ignored", () => {
+    const query = expenseListQueryFromSearch(
+      "?page=2&size=10&q=نان&status=paid&category=cat-1&sort=oldest",
+    );
+    assert.deepEqual(query, {
+      page: 1,
+      size: 20,
+      q: "نان",
+      filters: { status: "paid", category: "cat-1" },
+      sort: "oldest",
+    });
+  });
+
+  it("drops page and size from the canonical URL", () => {
+    const search = expenseListSearch({
+      page: 1,
+      size: 20,
+      q: "",
+      filters: { status: "paid" },
+      sort: "newest",
+    }).toString();
+    assert.equal(search, "status=paid&sort=newest");
+    assert.doesNotMatch(search, /page|size/);
+  });
+
+  it("falls back to page 1, size 20 and newest for stale values", () => {
+    assert.deepEqual(
+      expenseListQueryFromSearch("?page=0&size=50&status=void"),
+      {
+        page: 1,
+        size: 20,
+        q: "",
+        filters: {},
+        sort: "newest",
+      },
+    );
+  });
+
+  it("writes a canonical search string", () => {
+    assert.equal(expenseListSearch(emptyQuery).toString(), "sort=newest");
+    assert.equal(
+      expenseListSearch({
+        page: 1,
+        size: 20,
+        q: " نان ",
+        filters: { status: "unpaid", category: "cat-1" },
+        sort: "oldest",
+      }).toString(),
+      "q=%D9%86%D8%A7%D9%86&status=unpaid&category=cat-1&sort=oldest",
+    );
+  });
+});
+
+describe("expense infinite list", () => {
+  it("keeps page out of the filter key", () => {
+    const params = expenseFilterParams({
+      q: " milk ",
+      filters: { status: "partial" },
+      sort: "due_asc",
+    });
+    assert.deepEqual(params, { q: "milk", status: "partial", sort: "due_asc" });
+    assert.equal("page" in params, false);
+    assert.equal("page_size" in params, false);
+  });
+
+  it("requests the next page only while rows remain on the server", () => {
+    const pageOf = (page: number, total: number): ExpensePage => ({
+      items: [],
+      page,
+      page_size: 20,
+      total,
+    });
+    assert.equal(nextExpensePage(pageOf(1, 20)), undefined);
+    assert.equal(nextExpensePage(pageOf(1, 21)), 2);
+    assert.equal(nextExpensePage(pageOf(2, 41)), 3);
+    assert.equal(nextExpensePage(pageOf(3, 41)), undefined);
+  });
+
+  it("flattens loaded pages and keeps a shifted row once", () => {
+    const first = apiExpense({ id: "a" });
+    const second = apiExpense({ id: "b" });
+    const repeated = apiExpense({ id: "a" });
+    const rows = expenseRowsFromPages([
+      { page: 1, page_size: 20, total: 3, items: [first, second] },
+      { page: 2, page_size: 20, total: 3, items: [repeated] },
+    ]);
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["a", "b"],
+    );
+    assert.deepEqual(expenseRowsFromPages(undefined), []);
+  });
+});
+
+describe("expense list values", () => {
+  it("narrows every generated sort and status value", () => {
+    for (const sort of EXPENSE_SORT_KEYS) {
+      assert.equal(toExpenseSortKey(sort), sort);
+    }
+    for (const status of EXPENSE_STATUS_KEYS) {
+      assert.equal(toExpenseStatusFilter(status), status);
+    }
+    assert.equal(toExpenseSortKey("amountHigh"), "newest");
+    assert.equal(toExpenseStatusFilter("void"), "all");
+  });
+
+  it("maps the restored chips to the server sort params", () => {
+    const cases = [
+      ["amount_desc", "amount_desc"],
+      ["amount_asc", "amount_asc"],
+      ["remaining_desc", "remaining_desc"],
+      ["due_asc", "due_asc"],
+    ] as const;
+    for (const [chip, serverSort] of cases) {
+      const query = expenseListQueryFromSearch(`?sort=${chip}&status=overdue`);
+      assert.deepEqual(
+        { ...expenseListParams(query) },
+        { page: 1, page_size: 20, status: "overdue", sort: serverSort },
+      );
+    }
+  });
+
+  it("takes the total from the server response", () => {
+    const result = expensesPageToResult({
+      page: 1,
+      page_size: 20,
+      total: 57,
+      items: [apiExpense()],
+    });
+    assert.equal(result.total, 57);
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0]?.id, "expense-1");
+  });
+});

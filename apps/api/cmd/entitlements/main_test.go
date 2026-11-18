@@ -202,7 +202,7 @@ func TestPlanListPrintsEveryLimitWithADashForUnlimited(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("plan list lines = %d, want header and two plans: %q", len(lines), out)
 	}
-	wantHeader := []string{"key", "name_en", "modules", "limit_seats", "limit_active_items", "limit_receipts_per_month", "limit_storage_bytes", "active"}
+	wantHeader := []string{"key", "name_en", "modules", "limit_seats", "limit_active_items", "limit_expenses_per_month", "limit_storage_bytes", "active"}
 	if got := strings.Fields(lines[0]); strings.Join(got, ",") != strings.Join(wantHeader, ",") {
 		t.Fatalf("header = %v, want %v", got, wantHeader)
 	}
@@ -218,7 +218,7 @@ func TestPlanSetStoresEveryFlag(t *testing.T) {
 	store := &fakeStore{}
 	_, err := runArgs(t, store, "plan", "set", "--key", "lite", "--name-fa", "سبک", "--name-en", "Lite",
 		"--modules", "inventory,finance", "--limit-seats", "5", "--limit-active-items", "100",
-		"--limit-receipts-per-month", "50", "--limit-storage-bytes", "1024", "--inactive")
+		"--limit-expenses-per-month", "50", "--limit-storage-bytes", "1024", "--inactive")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestPlanSetStoresEveryFlag(t *testing.T) {
 		t.Fatalf("modules = %v, want [inventory finance]", plan.Modules)
 	}
 	if plan.Limits.Seats == nil || *plan.Limits.Seats != 5 || *plan.Limits.ActiveItems != 100 ||
-		*plan.Limits.ReceiptsPerMonth != 50 || *plan.Limits.StorageBytes != 1024 {
+		*plan.Limits.ExpensesPerMonth != 50 || *plan.Limits.StorageBytes != 1024 {
 		t.Fatalf("limits = %+v, want 5/100/50/1024", plan.Limits)
 	}
 }
@@ -245,7 +245,7 @@ func TestPlanSetDefaultsToActiveAndUnlimited(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan := store.upserted[0]
-	if !plan.Active || plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ReceiptsPerMonth != nil || plan.Limits.StorageBytes != nil {
+	if !plan.Active || plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ExpensesPerMonth != nil || plan.Limits.StorageBytes != nil {
 		t.Fatalf("plan = %+v, want active and unlimited", plan)
 	}
 	if !strings.Contains(out, "starter") || !strings.Contains(out, "true") {

@@ -4,7 +4,7 @@ sql:
     schema: "internal/platform/migrations"
     queries:
       - "internal/modules/identity/queries"
-      - "internal/modules/receipts/queries"
+      - "internal/modules/expenses/queries"
       - "internal/modules/inventory/queries"
       - "internal/modules/entitlements/queries"
       - "internal/modules/provisioning/queries"

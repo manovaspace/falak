@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { navigationFor } from "../lib/access";
+import {
+  categoryName,
+  type ExpenseCategory,
+} from "../lib/data/expense-categories";
+import { operationsForRole } from "../lib/operations";
+
+const adminPermissions = new Set([
+  "inventory.catalog.manage",
+  "inventory.balance.read",
+  "expenses.read",
+  "expenses.categories.manage",
+  "users.staff.manage",
+  "reports.read",
+]);
+const staffPermissions = new Set([
+  "inventory.catalog.read",
+  "inventory.write",
+  "movements.read.own",
+]);
+
+describe("Expenses Subsystem", () => {
+  it("resolves category names localized or falls back to id", () => {
+    const categories: ExpenseCategory[] = [
+      {
+        id: "cat-1",
+        slug: "ingredients",
+        name_fa: "مواد اولیه",
+        name_en: "Ingredients",
+        sort_order: 1,
+        is_active: true,
+      },
+    ];
+    assert.equal(categoryName(categories, "cat-1", "fa"), "مواد اولیه");
+    assert.equal(categoryName(categories, "cat-1", "en"), "Ingredients");
+    assert.equal(categoryName(categories, "missing-id", "fa"), "missing-id");
+  });
+
+  it("configures operations menu based on user role", () => {
+    const adminOps = operationsForRole("admin");
+    assert.deepEqual(adminOps, [
+      "receive",
+      "transfer",
+      "consume",
+      "waste",
+      "adjust",
+      "expense",
+    ]);
+
+    const devOps = operationsForRole("developer");
+    assert.deepEqual(devOps, [
+      "receive",
+      "transfer",
+      "consume",
+      "waste",
+      "adjust",
+      "expense",
+    ]);
+
+    const staffOps = operationsForRole("staff");
+    assert.deepEqual(staffOps, ["receive", "transfer", "consume", "waste"]);
+    assert.equal(staffOps.includes("expense"), false);
+    assert.equal(staffOps.includes("adjust"), false);
+  });
+
+  it("shows the finance module with expenses to admin and hides it from staff", () => {
+    const enabled = new Set(["inventory", "finance"]);
+    const financeFor = (permissions: ReadonlySet<string>) =>
+      navigationFor(permissions, enabled).modules.find(
+        (group) => group.manifest.key === "finance",
+      );
+
+    const adminFinance = financeFor(new Set(adminPermissions));
+    assert.equal(
+      adminFinance?.sections.some((section) => section.key === "expenses"),
+      true,
+    );
+    assert.equal(
+      adminFinance?.sections.some((section) => section.key === "categories"),
+      true,
+    );
+
+    const readOnlyFinance = financeFor(new Set(["expenses.read"]));
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "expenses"),
+      true,
+    );
+    assert.equal(
+      readOnlyFinance?.sections.some((section) => section.key === "categories"),
+      false,
+    );
+    assert.equal(financeFor(new Set(staffPermissions)), undefined);
+  });
+
+  it("filters expenses through the filter sheet and removable chips, not inline pills", () => {
+    const toolbar = fs.readFileSync(
+      path.resolve(__dirname, "./expenses/ExpensesToolbar.tsx"),
+      "utf-8",
+    );
+    assert.ok(
+      toolbar.includes("filter={{"),
+      "toolbar must open a filter sheet",
+    );
+    assert.ok(
+      toolbar.includes("chips={chips}"),
+      "toolbar must show filter chips",
+    );
+    assert.ok(
+      !toolbar.includes("pills"),
+      "toolbar must not render the always-visible pill row",
+    );
+    assert.ok(
+      toolbar.includes("searchExpensesCount"),
+      "search placeholder must carry the expense count",
+    );
+  });
+
+  it("pins the expenses toolbar with stickyToolbar", () => {
+    const page = fs.readFileSync(
+      path.resolve(__dirname, "./ExpensesPage.tsx"),
+      "utf-8",
+    );
+    assert.ok(
+      page.includes("stickyToolbar"),
+      "ExpensesPage must pass stickyToolbar to EntityBrowser",
+    );
+  });
+});

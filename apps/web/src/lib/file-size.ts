@@ -2,7 +2,7 @@ import type { Locale, MessageKey } from "./i18n";
 
 /**
  * Human-readable file size. Persian output uses Persian numerals and units so
- * receipts read the same way as every other number in the app.
+ * expenses read the same way as every other number in the app.
  */
 export function formatFileSize(
   bytes: number,

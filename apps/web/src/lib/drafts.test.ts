@@ -28,16 +28,16 @@ function memoryStorage(data: Map<string, string>): Storage {
 
 describe("draft keys", () => {
   it("starts with the draft prefix and includes the organization id", () => {
-    const key = draftKey("org-1", "receipts");
+    const key = draftKey("org-1", "expenses");
     assert.ok(key.startsWith(DRAFT_PREFIX));
     assert.ok(key.includes("org-1"));
-    assert.equal(key, "falak.draft.org-1.receipts");
+    assert.equal(key, "falak.draft.org-1.expenses");
   });
 
   it("gives two organizations different keys for the same draft", () => {
     assert.notEqual(
-      draftKey("org-1", "receipts"),
-      draftKey("org-2", "receipts"),
+      draftKey("org-1", "expenses"),
+      draftKey("org-2", "expenses"),
     );
   });
 });
@@ -45,14 +45,14 @@ describe("draft keys", () => {
 describe("clearDrafts", () => {
   it("removes only draft keys and leaves other keys", () => {
     const data = new Map<string, string>([
-      [draftKey("org-1", "receipts"), "{}"],
-      [draftKey("org-2", "receipts"), "{}"],
+      [draftKey("org-1", "expenses"), "{}"],
+      [draftKey("org-2", "expenses"), "{}"],
       ["falak-locale", "fa"],
       ["falak.draftsomething", "kept"],
     ]);
     clearDrafts(memoryStorage(data));
-    assert.equal(data.has(draftKey("org-1", "receipts")), false);
-    assert.equal(data.has(draftKey("org-2", "receipts")), false);
+    assert.equal(data.has(draftKey("org-1", "expenses")), false);
+    assert.equal(data.has(draftKey("org-2", "expenses")), false);
     assert.equal(data.get("falak-locale"), "fa");
     assert.equal(data.get("falak.draftsomething"), "kept");
   });
@@ -83,8 +83,8 @@ describe("clearDrafts", () => {
 
   it("keeps removing the other drafts when one removal throws", () => {
     const data = new Map<string, string>([
-      [draftKey("org-1", "receipts"), "{}"],
-      [draftKey("org-2", "receipts"), "{}"],
+      [draftKey("org-1", "expenses"), "{}"],
+      [draftKey("org-2", "expenses"), "{}"],
     ]);
     const storage = memoryStorage(data);
     const refusing = {
@@ -95,7 +95,7 @@ describe("clearDrafts", () => {
       getItem: (key: string) => storage.getItem(key),
       setItem: (key: string, value: string) => storage.setItem(key, value),
       removeItem: (key: string) => {
-        if (key === draftKey("org-1", "receipts")) {
+        if (key === draftKey("org-1", "expenses")) {
           throw new Error("storage denied");
         }
         storage.removeItem(key);
@@ -103,16 +103,16 @@ describe("clearDrafts", () => {
       clear: () => storage.clear(),
     } as Storage;
     assert.doesNotThrow(() => clearDrafts(refusing));
-    assert.equal(data.has(draftKey("org-2", "receipts")), false);
+    assert.equal(data.has(draftKey("org-2", "expenses")), false);
   });
 
-  it("removes the legacy receipt draft key", () => {
+  it("removes the legacy expense draft key", () => {
     const data = new Map<string, string>([
-      ["falak.receipts.draft.v1", "{}"],
+      ["falak.expenses.draft.v1", "{}"],
       ["falak-locale", "fa"],
     ]);
     clearDrafts(memoryStorage(data));
-    assert.equal(data.has("falak.receipts.draft.v1"), false);
+    assert.equal(data.has("falak.expenses.draft.v1"), false);
     assert.equal(data.get("falak-locale"), "fa");
   });
 });

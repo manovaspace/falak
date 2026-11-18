@@ -169,7 +169,7 @@ func TestRequestWritesAuditAndOutboxRows(t *testing.T) {
 	orgID := uuid.New()
 	subscribeLite(t, store, orgID)
 
-	request, err := store.CreateModuleRequest(ctx, orgID, entitlements.ModuleFinance, "member-1", "need receipts")
+	request, err := store.CreateModuleRequest(ctx, orgID, entitlements.ModuleFinance, "member-1", "need expenses")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestRequestWritesAuditAndOutboxRows(t *testing.T) {
 	if err := json.Unmarshal(env.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.OrgID != orgID.String() || payload.Module != "finance" || payload.RequestedBy != "member-1" || payload.Note != "need receipts" {
+	if payload.OrgID != orgID.String() || payload.Module != "finance" || payload.RequestedBy != "member-1" || payload.Note != "need expenses" {
 		t.Fatalf("falak.module.requested payload = %+v", payload)
 	}
 

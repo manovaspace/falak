@@ -88,7 +88,7 @@ describe("accountNameMutationOptions", () => {
   it("invalidates specific related caches without purging unrelated queries", async () => {
     const client = new QueryClient();
     client.setQueryData(accountKeys.list, { items: [] });
-    client.setQueryData(["receipts", "list"], { items: [] });
+    client.setQueryData(["expenses", "list"], { items: [] });
     client.setQueryData(["inventory", "movements"], { items: [] });
     client.setQueryData(["inventory", "categories"], { items: [] });
 
@@ -97,7 +97,7 @@ describe("accountNameMutationOptions", () => {
 
     assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
     assert.equal(
-      client.getQueryState(["receipts", "list"])?.isInvalidated,
+      client.getQueryState(["expenses", "list"])?.isInvalidated,
       true,
     );
     assert.equal(

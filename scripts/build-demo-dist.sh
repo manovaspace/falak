@@ -5,7 +5,7 @@
 #   dist/api/falak-api        all-in-one API binary
 #   dist/api/falak-migrate    static Go migration binary
 #   dist/api/falak-identity   split identity service
-#   dist/api/falak-receipts   split receipts service
+#   dist/api/falak-expenses   split expenses service
 #   dist/api/falak-inventory  split inventory service
 #   dist/deploy/health.sh     deploy health gate (checks /readyz on every API process)
 #
@@ -25,20 +25,31 @@ fail() {
 command -v go >/dev/null 2>&1 || fail "go is not installed"
 command -v tar >/dev/null 2>&1 || fail "tar is not installed"
 
+# Link-time identity for the API binaries (read by apps/api/internal/versioning).
+version="$(sed -n 's/.*"\.": *"\([^"]*\)".*/\1/p' "$root/.release-please-manifest.json" 2>/dev/null | head -n1 || true)"
+[[ -n "$version" ]] || fail "could not read release version from .release-please-manifest.json"
+commit="${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD 2>/dev/null || true)}"
+commit="${commit:0:7}"
+[[ -n "$commit" ]] || commit="unknown"
+built_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+module="github.com/manovaspace/falak/apps/api/internal/versioning"
+ldflags="-s -w -X ${module}.releaseVersion=${version} -X ${module}.buildCommit=${commit} -X ${module}.buildTimestamp=${built_at}"
+printf 'build-demo-dist: version=%s commit=%s built_at=%s\n' "$version" "$commit" "$built_at"
+
 echo "build-demo-dist: building API binaries"
 rm -rf -- "$dist"
 mkdir -p -- "$dist/api"
 (
   cd "$root/apps/api"
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
     -o "$dist/api/falak-api" ./cmd/server
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
     -o "$dist/api/falak-migrate" ./cmd/migrate
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
     -o "$dist/api/falak-identity" ./cmd/identity
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
-    -o "$dist/api/falak-receipts" ./cmd/receipts
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
+    -o "$dist/api/falak-expenses" ./cmd/expenses
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
     -o "$dist/api/falak-inventory" ./cmd/inventory
 )
 

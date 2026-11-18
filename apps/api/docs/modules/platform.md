@@ -6,7 +6,7 @@
 - `platform/database` owns PostgreSQL pool limits, connectivity checks, and
   shutdown through the process root.
 - `platform/storage` provides a provider-neutral object-store port and private
-  S3-compatible adapter. Receipt modules do not build provider URLs or paths.
+  S3-compatible adapter. Expense modules do not build provider URLs or paths.
 - `platform/migrations` embeds Goose SQL migrations and checks the current
   schema version before serving traffic. Only `cmd/migrate` applies them.
 - `platform/observability` bridges Orbit logger/tracer context to Fiber and
@@ -48,7 +48,7 @@ Fiber middleware directly. The local adapter extracts W3C `traceparent` and
 Orbit's `Tracer()`, and calls `c.SetUserContext` with the derived context and
 generated correlation ID. Request handlers forward `c.UserContext()` to DB,
 storage, and HTTP operations; `c.Context()` is the separate fasthttp context
-and would lose the span. Receipt upload rollback uses `context.WithoutCancel`
+and would lose the span. Expense upload rollback uses `context.WithoutCancel`
 with a five-second timeout to preserve correlation while allowing cleanup.
 Orbit Auth proxy requests also inject W3C headers and the generated request ID.
 The existing DB/S3 clients receive the context; this does not add automatic
@@ -58,7 +58,7 @@ The adapter invokes the configured Fiber error handler before recording final
 response status. It uses Orbit's `Logger()` and logs only the method, route
 template, status, duration, and correlation ID; trace/span IDs are provided by
 Orbit's log handler. Server errors set the span error status without recording
-raw errors. Literal URLs, query strings, request/response bodies, receipt
+raw errors. Literal URLs, query strings, request/response bodies, expense
 metadata, credentials, cookies, and arbitrary headers/baggage are excluded.
 The response `X-Request-ID`, error envelope, and downstream context share the
 same generated ID. Keep Fiber request/response access, status mapping, and

@@ -1,5 +1,5 @@
 // Package fieldconfig holds the tenant field configuration shared by the
-// inventory and receipts modules (ADR-053). A module stores its own allowlist
+// inventory and expenses modules (ADR-053). A module stores its own allowlist
 // per organization; this package only validates a submitted extras document
 // against one.
 package fieldconfig
@@ -24,7 +24,7 @@ type FieldDefinition struct {
 // organization.
 type OrgFieldConfig struct {
 	OrgID               uuid.UUID         `json:"org_id,omitempty"`
-	ReceiptLinesEnabled bool              `json:"receipt_lines_enabled,omitempty"`
+	ExpenseLinesEnabled bool              `json:"expense_lines_enabled,omitempty"`
 	Fields              []FieldDefinition `json:"fields"`
 }
 

@@ -2,9 +2,16 @@ package versioning
 
 import (
 	"os"
-	"time"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
+)
+
+// Set at link time with -ldflags -X (see scripts/build-demo-dist.sh and apps/api/Dockerfile).
+var (
+	releaseVersion = "0.0.0-dev"
+	buildCommit    = "local"
+	buildTimestamp = ""
 )
 
 type VersionIdentity struct {
@@ -17,17 +24,20 @@ type VersionIdentity struct {
 }
 
 func GetCurrentIdentity() VersionIdentity {
-	version := os.Getenv("API_VERSION")
+	version := strings.TrimSpace(os.Getenv("API_VERSION"))
 	if version == "" {
-		version = "1.0.0"
+		version = releaseVersion
 	}
-	buildID := os.Getenv("BUILD_ID")
+	buildID := strings.TrimSpace(os.Getenv("BUILD_ID"))
+	if buildID == "" {
+		buildID = buildCommit
+	}
 	if buildID == "" {
 		buildID = "local"
 	}
-	builtAt := os.Getenv("BUILD_TIME")
+	builtAt := strings.TrimSpace(os.Getenv("BUILD_TIME"))
 	if builtAt == "" {
-		builtAt = time.Now().UTC().Format(time.RFC3339)
+		builtAt = buildTimestamp
 	}
 	env := os.Getenv("NODE_ENV")
 	if env == "" {

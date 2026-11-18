@@ -12,7 +12,7 @@ const read = (...segments: string[]) =>
 const WIZARDS = [
   "MovementWizard.tsx",
   "AdjustWizard.tsx",
-  "ReceiptWizard.tsx",
+  "ExpenseWizard.tsx",
 ] as const;
 
 describe("Dialog footer errors", () => {

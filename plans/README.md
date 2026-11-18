@@ -28,13 +28,13 @@ once the owner picks them.
 
 | Finding | Evidence | What changed |
 |---|---|---|
-| Receipt categories called the API without a token: `401 GET /api/v1/receipt-categories` on the live receipts page | `apps/web/src/lib/data/receipt-categories.ts` used the generated SDK's global client | Calls go through `OpsApiClient`; conflict detection uses `OpsApiError.status` |
+| Expense categories called the API without a token: `401 GET /api/v1/expense-categories` on the live expenses page | `apps/web/src/lib/data/expense-categories.ts` used the generated SDK's global client | Calls go through `OpsApiClient`; conflict detection uses `OpsApiError.status` |
 | Every phone list lost 20 px on both sides of each row (quantities, names, action buttons cut off) | kit `RowList variant="flush"` bleeds by `--page-gutter`; the `EntityBrowser` card is `overflow-hidden` | `[--page-gutter:0px]` on the nine lists inside cards, with a guard test |
-| Receipt lightbox spun forever when the download failed | `ReceiptLightbox.tsx` ignored `failed` | Explicit `loading / ready / error` view with retry |
+| Expense lightbox spun forever when the download failed | `ExpenseLightbox.tsx` ignored `failed` | Explicit `loading / ready / error` view with retry |
 | Double submit possible in wizards | `useSubmitState` guarded on closure state | Synchronous in-flight ref |
 | Expired invites showed as pending | `isPendingInvite` never read `expires_at` | `inviteState(invite, now)`; expired invites keep their row and get a badge |
 | Console dialogs kept the previous request's reason and error | form state seeded once from props | Dialogs keyed by subject |
-| Persian receipt titles refused at about 100 letters | `len(*title) > 200` counts bytes (4 sites) | `utf8.RuneCountInString` |
+| Persian expense titles refused at about 100 letters | `len(*title) > 200` counts bytes (4 sites) | `utf8.RuneCountInString` |
 | Malformed staff audit filter ran the query across all tenants | `staff/handler.go` ignored parse errors | 400 `invalid_filter` |
 | A panic in any handler stopped the API for every tenant | no recover middleware | Fiber recover first in `NewRouter` |
 | Staff tokens without `exp` accepted; nil subscription dereferenced | `staff/auth.go`, `staff/handler.go` | `WithExpirationRequired`; nil guards |
@@ -79,7 +79,7 @@ request per wave.
 |---|---|---|
 | API-2 | Suspended or expired subscription: writes refused with 403 `subscription_suspended` / `subscription_expired`; reads and the plan page stay open; the web shows a read-only notice | DONE (wave 5) |
 | API-3 | Entitlements returns matching organization ids; provisioning pages and counts over an allow-list or exclusion list. No cross-module join | DONE (wave 5) |
-| API-6, API-7 | Receipt idempotency key; stored payment request hash | WAITS for the receipts branches |
+| API-6, API-7 | Expense idempotency key; stored payment request hash | WAITS for the expenses branches |
 | API-9 | Authenticate once per module request | DONE (#262) |
 | API-10 | Exact fixed-point quantities (`int64` thousandths) in Go; JSON contract unchanged | DONE (ledger branch) |
 | API-11 | Transactional `stock_balances` table kept with each movement, plus a reconcile test against the ledger | DONE (ledger branch) |
@@ -88,7 +88,7 @@ request per wave.
 | WEB-4 | Console sign-in through Keycloak OIDC (code + PKCE) with an httpOnly session cookie | TODO; creating the Keycloak client is shared infrastructure and asks first |
 | WEB-5 | Shared workspace package for i18n and shell parts; digits and icons from the kit | TODO |
 | WEB-7 | Kit `DateTimePicker` and `Combobox` gain Jalali and min date, then the local pickers go | TODO (kit first) |
-| WEB-8 | Drafts keyed by organization and cleared on sign-out | WAITS for the receipts branches |
+| WEB-8 | Drafts keyed by organization and cleared on sign-out | WAITS for the expenses branches |
 | WEB-10 | The catalog is the single Next.js version (16.4.6); apps use `catalog:` | DONE (wave 6) |
 | WEB-12 | Do the organization switch server-side in the login response; the Orbit Auth grace window is a separate issue | TODO |
 | KIT-1 | `Row` is always an `li`; `onPress` and `asChild` render the action inside it | DONE (`@manovaspace/ui` 1.5.0; adopted in wave 6) |
@@ -100,7 +100,7 @@ request per wave.
 Still open from this list: WEB-3 (behavioural tests instead of source-text
 tests) and WEB-9 (raw `<button>` / `<input>` elements).
 
-State-machine findings not done here (receipts overlays, receipt wizard pages,
+State-machine findings not done here (expenses overlays, expense wizard pages,
 organization switch, members overlays, branding asset, staff draft, status
 vocabulary) and the page-by-page UX review are in
 `docs/design/2026-11-14-ux-and-state-review.md`.
@@ -119,4 +119,4 @@ vocabulary) and the page-by-page UX review are in
 - People stored as one JSON document per organization: recorded decision.
 - No browser test suite: factory decision; the audit used a throwaway capture script instead.
 - `Sheet.tsx` and `Dialog.tsx` local wrappers: legitimate compositions over kit primitives, not duplicates.
-- Inline `style` for dynamic widths in `ReceiptPaymentProgress` and `ActivityChart`: the only way to set a computed width; not a token violation.
+- Inline `style` for dynamic widths in `ExpensePaymentProgress` and `ActivityChart`: the only way to set a computed width; not a token violation.

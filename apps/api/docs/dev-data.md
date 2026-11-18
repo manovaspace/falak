@@ -18,7 +18,7 @@ database receives on `go run ./cmd/migrate`:
 | `locations` | 4: `REST-MAIN` › `COLD-ROOM` › `FREEZER-1` › `FRZ-1-SHELF-B` | `00001_inventory.sql` |
 | `currencies` | 1: `IRR` | `00003_receipts.sql` |
 | `currency_denominations` | 1: Toman (`IRR`) | `00003_receipts.sql` |
-| `receipt_categories` | 6 | `00003_receipts.sql` |
+| `expense_categories` | 6 | `00003_receipts.sql` |
 
 Migration 00007 creates the access-subject table and backfills it from existing
 role rows; `00017` moves both identity tables into schema `identity`. On an
@@ -28,7 +28,7 @@ a subject.
 ## What `cmd/seed` adds
 
 `go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
-a large multi-site restaurant, then four demo receipts with their payments.
+a large multi-site restaurant, then four demo expenses with their payments.
 Every item gets a logo from the food set
 (`image_slug`, stored in object storage; see the handbook page
 `handbook/docs/clients/manova/products/falak/item-logos.md`). Re-running the seed fills the logo
@@ -42,9 +42,9 @@ of rows that have none.
 | `reasons` | 7 | Four waste reasons (the same codes the API accepts) and three usage reasons |
 | `inventory_movement_batches` | 35 | About two weeks of history, 16–28 October |
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
-| `receipts` | 4 | Amount-only demo receipts with no file (see below) |
-| `receipt_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
-| `identity.access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo receipts |
+| `expenses` | 4 | Amount-only demo expenses with no file (see below) |
+| `expense_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
+| `identity.access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo expenses |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
 Some items are out at the restaurant but stocked at the warehouse, some are
@@ -54,9 +54,9 @@ The first five items are the original demo SKUs. They keep their names and
 thresholds. Two of them, `RAW-CHK-01` and `SAU-FRY-01`, move from the legacy
 Raw Ingredients and Sauces categories to Protein and Sauces & Condiments.
 
-### Seeded receipts
+### Seeded expenses
 
-Four file-less receipts cover the states the receipts screens render. The
+Four file-less expenses cover the states the expenses screens render. The
 `seed-demo` subject records all of them. Dates are relative to the Tehran
 calendar day when the rows are first inserted; a later re-run adds nothing, so
 it does not move them.
@@ -80,7 +80,7 @@ adds nothing. It does not import anything from a browser.
 
 A database that has only run migrations and `cmd/seed` has:
 
-- **No receipt files.** Receipt rows are inserted without a file, and the seed
+- **No expense files.** Expense rows are inserted without a file, and the seed
   never uploads anything to object storage.
 - **No Orbit accounts and no Falak role assignments.** Sign-in is handled by Orbit
   Auth, and a Falak role must be granted to an existing subject (see below).
@@ -101,14 +101,14 @@ These queries are read-only. Run them with the environment's `DATABASE_URL`
 psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM inventory.items;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM inventory.locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM inventory.stock_movements;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS receipts FROM receipts.receipts;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM receipts.receipt_payments;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS expenses FROM expenses.expenses;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM expenses.expense_payments;"
 psql "$DATABASE_URL" -c "SELECT role_key, count(*) FROM identity.role_assignments GROUP BY role_key ORDER BY role_key;"
 ```
 
 A freshly seeded database that has run migrations 00001–00014 should show
 `items = 197`, `locations = 16`, `item_location_settings = 412`,
-`stock_movements = 2036`, `receipts = 4` and `receipt_payments = 4`. Role counts
+`stock_movements = 2036`, `expenses = 4` and `expense_payments = 4`. Role counts
 depend on who has been bootstrapped.
 
 ## Getting a signed-in account with a Falak role

@@ -3,9 +3,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add admin-editable receipt categories to Falak's Finance module — new API endpoints, a `receipts.categories.manage` permission, a web admin page at `/finance/categories`, and replace the static client-side category list with live API data.
+**Goal:** Add admin-editable expense categories to Falak's Finance module — new API endpoints, a `expenses.categories.manage` permission, a web admin page at `/finance/categories`, and replace the static client-side category list with live API data.
 
-**Architecture:** New `POST /api/v1/receipt-categories` and `PATCH /api/v1/receipt-categories/:id` endpoints on the Go receipts handler, gated behind a new `receipts.categories.manage` permission. The web removes its hard-coded `RECEIPT_CATEGORIES` static array and replaces all usages with a TanStack Query hook over the existing `GET /api/v1/receipt-categories`. A new Finance › Categories section (route + page) lets admins manage categories.
+**Architecture:** New `POST /api/v1/expense-categories` and `PATCH /api/v1/expense-categories/:id` endpoints on the Go expenses handler, gated behind a new `expenses.categories.manage` permission. The web removes its hard-coded `EXPENSE_CATEGORIES` static array and replaces all usages with a TanStack Query hook over the existing `GET /api/v1/expense-categories`. A new Finance › Categories section (route + page) lets admins manage categories.
 
 **Tech Stack:** Go 1.24, Fiber v3, sqlc, goose migrations, Next.js 16 App Router, TanStack Query, `@manovaspace/ui`, Bun, Biome, Tailwind 4, TypeScript.
 
@@ -18,7 +18,7 @@
 - Module boundary: finance never imports inventory internals.
 - Conventional Commits — `feat:`, `fix:` prefixes.
 - Run `bun run typecheck && bun run lint` after each web task before committing.
-- Run `go build ./...` and `go test ./internal/modules/receipts/...` after each API task before committing.
+- Run `go build ./...` and `go test ./internal/modules/expenses/...` after each API task before committing.
 - Spec: `docs/superpowers/specs/2026-11-13-finance-category-management-design.md`
 
 ---
@@ -29,7 +29,7 @@
 - Create: `apps/api/internal/platform/migrations/00031_receipt_category_manage.sql`
 
 **Interfaces:**
-- Produces: unique `(org_id, slug)` constraint on `receipts.receipt_categories` for new slug validation.
+- Produces: unique `(org_id, slug)` constraint on `expenses.expense_categories` for new slug validation.
 
 - [ ] **Step 1: Create the branch**
 
@@ -47,13 +47,13 @@ git -C /path/to/falak checkout -b feat/finance-category-mgmt
 -- +goose Up
 -- Drop the global unique constraint on slug (it was always implicitly per-org after org_id was added).
 -- Add a composite unique constraint scoped to (org_id, slug).
-ALTER TABLE receipts.receipt_categories DROP CONSTRAINT IF EXISTS receipt_categories_slug_key;
-ALTER TABLE receipts.receipt_categories ADD CONSTRAINT receipt_categories_org_slug_uniq UNIQUE (org_id, slug);
+ALTER TABLE expenses.expense_categories DROP CONSTRAINT IF EXISTS expense_categories_slug_key;
+ALTER TABLE expenses.expense_categories ADD CONSTRAINT expense_categories_org_slug_uniq UNIQUE (org_id, slug);
 
 -- +goose Down
-ALTER TABLE receipts.receipt_categories DROP CONSTRAINT IF EXISTS receipt_categories_org_slug_uniq;
+ALTER TABLE expenses.expense_categories DROP CONSTRAINT IF EXISTS expense_categories_org_slug_uniq;
 -- Restore global unique so the previous binary still works.
-ALTER TABLE receipts.receipt_categories ADD CONSTRAINT receipt_categories_slug_key UNIQUE (slug);
+ALTER TABLE expenses.expense_categories ADD CONSTRAINT expense_categories_slug_key UNIQUE (slug);
 ```
 
 - [ ] **Step 3: Verify migration compiles (dry run)**
@@ -69,7 +69,7 @@ Expected: no errors.
 
 ```bash
 git add apps/api/internal/platform/migrations/00031_receipt_category_manage.sql
-git commit -m "feat(api): add per-org slug uniqueness constraint on receipt_categories"
+git commit -m "feat(api): add per-org slug uniqueness constraint on expense_categories"
 ```
 
 ---
@@ -78,32 +78,32 @@ git commit -m "feat(api): add per-org slug uniqueness constraint on receipt_cate
 
 **Files:**
 - Modify: `apps/api/internal/modules/identity/permissions.go`
-- Modify: `apps/api/internal/modules/receipts/store.go`
+- Modify: `apps/api/internal/modules/expenses/store.go`
 
 **Interfaces:**
-- Produces: `identity.PermReceiptsCategoriesManage` permission constant; `ReceiptCategoryInsert`, `ReceiptCategoryUpdate` store types; `InsertReceiptCategory`, `UpdateReceiptCategory`, `SetReceiptCategoryActive` methods on `Store` interface.
+- Produces: `identity.PermExpensesCategoriesManage` permission constant; `ExpenseCategoryInsert`, `ExpenseCategoryUpdate` store types; `InsertExpenseCategory`, `UpdateExpenseCategory`, `SetExpenseCategoryActive` methods on `Store` interface.
 
 - [ ] **Step 1: Add permission constant**
 
-In `apps/api/internal/modules/identity/permissions.go`, after `PermReceiptsPaymentsRecord`:
+In `apps/api/internal/modules/identity/permissions.go`, after `PermExpensesPaymentsRecord`:
 
 ```go
-PermReceiptsCategoriesManage = authorization.Permission("receipts.categories.manage")
+PermExpensesCategoriesManage = authorization.Permission("expenses.categories.manage")
 ```
 
 Also add it to `permissionSpecs`:
 
 ```go
-{Key: PermReceiptsCategoriesManage, Description: "Create and manage receipt categories"},
+{Key: PermExpensesCategoriesManage, Description: "Create and manage expense categories"},
 ```
 
 - [ ] **Step 2: Add input/update types to store.go**
 
-Add after the existing `ReceiptCategory` struct in `apps/api/internal/modules/receipts/store.go`:
+Add after the existing `ExpenseCategory` struct in `apps/api/internal/modules/expenses/store.go`:
 
 ```go
-// ReceiptCategoryInsert is a validated new category to create for an org.
-type ReceiptCategoryInsert struct {
+// ExpenseCategoryInsert is a validated new category to create for an org.
+type ExpenseCategoryInsert struct {
 	ID        string
 	Slug      string
 	NameFA    string
@@ -111,9 +111,9 @@ type ReceiptCategoryInsert struct {
 	SortOrder int
 }
 
-// ReceiptCategoryUpdate is a partial update for an existing category.
+// ExpenseCategoryUpdate is a partial update for an existing category.
 // SetActive distinguishes "leave alone" from an explicit toggle.
-type ReceiptCategoryUpdate struct {
+type ExpenseCategoryUpdate struct {
 	ID       uuid.UUID
 	NameFA   *string
 	NameEN   *string
@@ -127,8 +127,8 @@ type ReceiptCategoryUpdate struct {
 Add to the `Store` interface in `store.go` after `CategoryNames`:
 
 ```go
-InsertReceiptCategory(ctx context.Context, insert ReceiptCategoryInsert) (ReceiptCategory, error)
-UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error)
+InsertExpenseCategory(ctx context.Context, insert ExpenseCategoryInsert) (ExpenseCategory, error)
+UpdateExpenseCategory(ctx context.Context, update ExpenseCategoryUpdate) (ExpenseCategory, error)
 ```
 
 - [ ] **Step 4: Build to catch interface drift**
@@ -142,8 +142,8 @@ Expected: compilation errors about unimplemented methods — that's correct at t
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/internal/modules/identity/permissions.go apps/api/internal/modules/receipts/store.go
-git commit -m "feat(api): add receipts.categories.manage permission and category mutation store interface"
+git add apps/api/internal/modules/identity/permissions.go apps/api/internal/modules/expenses/store.go
+git commit -m "feat(api): add expenses.categories.manage permission and category mutation store interface"
 ```
 
 ---
@@ -151,35 +151,35 @@ git commit -m "feat(api): add receipts.categories.manage permission and category
 ## Task 3: sqlc Queries + Postgres Implementation
 
 **Files:**
-- Modify: `apps/api/internal/modules/receipts/queries/receipts.sql`
-- Modify: `apps/api/internal/modules/receipts/store_postgres.go`
-- Regenerate: `apps/api/internal/sqlcgen/receipts.sql.go` (via `sqlc generate`)
+- Modify: `apps/api/internal/modules/expenses/queries/expenses.sql`
+- Modify: `apps/api/internal/modules/expenses/store_postgres.go`
+- Regenerate: `apps/api/internal/sqlcgen/expenses.sql.go` (via `sqlc generate`)
 
 **Interfaces:**
-- Consumes: `ReceiptCategoryInsert`, `ReceiptCategoryUpdate` from Task 2.
-- Produces: `PostgresStore.InsertReceiptCategory`, `PostgresStore.UpdateReceiptCategory` implementations.
+- Consumes: `ExpenseCategoryInsert`, `ExpenseCategoryUpdate` from Task 2.
+- Produces: `PostgresStore.InsertExpenseCategory`, `PostgresStore.UpdateExpenseCategory` implementations.
 
 - [ ] **Step 1: Add SQL queries**
 
-Append to `apps/api/internal/modules/receipts/queries/receipts.sql`:
+Append to `apps/api/internal/modules/expenses/queries/expenses.sql`:
 
 ```sql
--- name: InsertReceiptCategory :one
-INSERT INTO receipts.receipt_categories (id, org_id, slug, name_fa, name_en, sort_order)
+-- name: InsertExpenseCategory :one
+INSERT INTO expenses.expense_categories (id, org_id, slug, name_fa, name_en, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, slug, name_fa, name_en, sort_order;
 
--- name: MaxReceiptCategorySortOrder :one
-SELECT COALESCE(MAX(sort_order), 0) FROM receipts.receipt_categories WHERE org_id=$1;
+-- name: MaxExpenseCategorySortOrder :one
+SELECT COALESCE(MAX(sort_order), 0) FROM expenses.expense_categories WHERE org_id=$1;
 
--- name: UpdateReceiptCategoryNames :one
-UPDATE receipts.receipt_categories
+-- name: UpdateExpenseCategoryNames :one
+UPDATE expenses.expense_categories
 SET name_fa=COALESCE($2, name_fa), name_en=COALESCE($3, name_en)
 WHERE id=$1 AND org_id=$4
 RETURNING id, slug, name_fa, name_en, sort_order;
 
--- name: SetReceiptCategoryActive :exec
-UPDATE receipts.receipt_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
+-- name: SetExpenseCategoryActive :exec
+UPDATE expenses.expense_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
 ```
 
 - [ ] **Step 2: Regenerate sqlc**
@@ -188,20 +188,20 @@ UPDATE receipts.receipt_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
 cd apps/api && sqlc generate
 ```
 
-Expected: `apps/api/internal/sqlcgen/receipts.sql.go` updated with new generated functions.
+Expected: `apps/api/internal/sqlcgen/expenses.sql.go` updated with new generated functions.
 
-- [ ] **Step 3: Implement InsertReceiptCategory on PostgresStore**
+- [ ] **Step 3: Implement InsertExpenseCategory on PostgresStore**
 
-Add to `apps/api/internal/modules/receipts/store_postgres.go`:
+Add to `apps/api/internal/modules/expenses/store_postgres.go`:
 
 ```go
-func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert ReceiptCategory​Insert) (ReceiptCategory, error) {
+func (s *PostgresStore) InsertExpenseCategory(ctx context.Context, insert ExpenseCategory​Insert) (ExpenseCategory, error) {
 	org := tenancy.MustOrg(ctx)
-	maxOrder, err := s.queries.MaxReceiptCategorySortOrder(ctx, nullableOrg(org))
+	maxOrder, err := s.queries.MaxExpenseCategorySortOrder(ctx, nullableOrg(org))
 	if err != nil {
-		return ReceiptCategory{}, err
+		return ExpenseCategory{}, err
 	}
-	row, err := s.queries.InsertReceiptCategory(ctx, sqlcgen.InsertReceiptCategoryParams{
+	row, err := s.queries.InsertExpenseCategory(ctx, sqlcgen.InsertExpenseCategoryParams{
 		ID:        insert.ID,
 		OrgID:     nullableOrg(org),
 		Slug:      insert.Slug,
@@ -210,9 +210,9 @@ func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert Receip
 		SortOrder: int32(maxOrder + 1),
 	})
 	if err != nil {
-		return ReceiptCategory{}, err
+		return ExpenseCategory{}, err
 	}
-	return ReceiptCategory{
+	return ExpenseCategory{
 		ID:        row.ID,
 		Slug:      row.Slug,
 		NameFA:    row.NameFa,
@@ -222,30 +222,30 @@ func (s *PostgresStore) InsertReceiptCategory(ctx context.Context, insert Receip
 }
 ```
 
-- [ ] **Step 4: Implement UpdateReceiptCategory on PostgresStore**
+- [ ] **Step 4: Implement UpdateExpenseCategory on PostgresStore**
 
 ```go
-func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update ReceiptCategoryUpdate) (ReceiptCategory, error) {
+func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update ExpenseCategoryUpdate) (ExpenseCategory, error) {
 	org := tenancy.MustOrg(ctx)
 	if update.SetActive {
-		if err := s.queries.SetReceiptCategoryActive(ctx, sqlcgen.SetReceiptCategoryActiveParams{
+		if err := s.queries.SetExpenseCategoryActive(ctx, sqlcgen.SetExpenseCategoryActiveParams{
 			ID:    update.ID,
 			OrgID: nullableOrg(org),
 			IsActive: update.Active,
 		}); err != nil {
-			return ReceiptCategory{}, err
+			return ExpenseCategory{}, err
 		}
 	}
-	row, err := s.queries.UpdateReceiptCategoryNames(ctx, sqlcgen.UpdateReceiptCategoryNamesParams{
+	row, err := s.queries.UpdateExpenseCategoryNames(ctx, sqlcgen.UpdateExpenseCategoryNamesParams{
 		ID:     update.ID.String(),
 		OrgID:  nullableOrg(org),
 		NameFa: nullStringPtr(update.NameFA),
 		NameEn: nullStringPtr(update.NameEN),
 	})
 	if err != nil {
-		return ReceiptCategory{}, err
+		return ExpenseCategory{}, err
 	}
-	return ReceiptCategory{
+	return ExpenseCategory{
 		ID:        row.ID,
 		Slug:      row.Slug,
 		NameFA:    row.NameFa,
@@ -257,10 +257,10 @@ func (s *PostgresStore) UpdateReceiptCategory(ctx context.Context, update Receip
 
 > **Note:** `nullStringPtr` converts `*string` to `pgtype.Text` or `sql.NullString` matching the sqlc-generated param types. Add a small helper if one does not already exist in `store_postgres.go`.
 
-- [ ] **Step 5: Build and run receipts tests**
+- [ ] **Step 5: Build and run expenses tests**
 
 ```bash
-cd apps/api && go build ./... && go test ./internal/modules/receipts/... -count=1 -timeout 60s
+cd apps/api && go build ./... && go test ./internal/modules/expenses/... -count=1 -timeout 60s
 ```
 
 Expected: all existing tests pass; no compile errors.
@@ -268,10 +268,10 @@ Expected: all existing tests pass; no compile errors.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add apps/api/internal/modules/receipts/queries/receipts.sql \
+git add apps/api/internal/modules/expenses/queries/expenses.sql \
         apps/api/internal/sqlcgen/ \
-        apps/api/internal/modules/receipts/store_postgres.go
-git commit -m "feat(api): implement InsertReceiptCategory and UpdateReceiptCategory on PostgresStore"
+        apps/api/internal/modules/expenses/store_postgres.go
+git commit -m "feat(api): implement InsertExpenseCategory and UpdateExpenseCategory on PostgresStore"
 ```
 
 ---
@@ -279,22 +279,22 @@ git commit -m "feat(api): implement InsertReceiptCategory and UpdateReceiptCateg
 ## Task 4: HTTP Handler + OpenAPI Spec
 
 **Files:**
-- Modify: `apps/api/internal/modules/receipts/handler.go`
+- Modify: `apps/api/internal/modules/expenses/handler.go`
 - Modify: `apps/api/internal/httpapi/routes.go`
 - Modify: `apps/api/openapi/openapi.yaml`
 - Regenerate: `packages/core/src/api/generated/` (via `bun run openapi-ts` from workspace root or `apps/web`)
 
 **Interfaces:**
-- Consumes: `PermReceiptsCategoriesManage`, `InsertReceiptCategory`, `UpdateReceiptCategory` from Tasks 2–3.
-- Produces: `POST /api/v1/receipt-categories` → 201 `ReceiptCategory`, `PATCH /api/v1/receipt-categories/:id` → 200 `ReceiptCategory`.
+- Consumes: `PermExpensesCategoriesManage`, `InsertExpenseCategory`, `UpdateExpenseCategory` from Tasks 2–3.
+- Produces: `POST /api/v1/expense-categories` → 201 `ExpenseCategory`, `PATCH /api/v1/expense-categories/:id` → 200 `ExpenseCategory`.
 
 - [ ] **Step 1: Register routes in handler.go**
 
-In `Handler.RegisterRoutes`, after the existing `api.Get("/receipt-categories", ...)`:
+In `Handler.RegisterRoutes`, after the existing `api.Get("/expense-categories", ...)`:
 
 ```go
-api.Post("/receipt-categories", h.Auth.Middleware(identity.PermReceiptsCategoriesManage), h.createCategory)
-api.Patch("/receipt-categories/:id", h.Auth.Middleware(identity.PermReceiptsCategoriesManage), h.updateCategory)
+api.Post("/expense-categories", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.createCategory)
+api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.updateCategory)
 ```
 
 - [ ] **Step 2: Implement createCategory handler**
@@ -319,14 +319,14 @@ func (h Handler) createCategory(c fiber.Ctx) error {
 	}
 	slug := slugify(req.NameEN)
 	id := uuid.New().String()
-	cat, err := h.Store.InsertReceiptCategory(c.Context(), ReceiptCategoryInsert{
+	cat, err := h.Store.InsertExpenseCategory(c.Context(), ExpenseCategoryInsert{
 		ID: id, Slug: slug, NameFA: req.NameFA, NameEN: req.NameEN,
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
 			return fiber.NewError(409, "a category with this name already exists")
 		}
-		return fiber.NewError(500, "unable to create receipt category")
+		return fiber.NewError(500, "unable to create expense category")
 	}
 	return c.Status(201).JSON(cat)
 }
@@ -374,7 +374,7 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(400, "invalid request body")
 	}
-	update := ReceiptCategoryUpdate{ID: id}
+	update := ExpenseCategoryUpdate{ID: id}
 	if req.NameFA != nil {
 		v := strings.TrimSpace(*req.NameFA)
 		if v == "" {
@@ -393,9 +393,9 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 		update.SetActive = true
 		update.Active = *req.IsActive
 	}
-	cat, err := h.Store.UpdateReceiptCategory(c.Context(), update)
+	cat, err := h.Store.UpdateExpenseCategory(c.Context(), update)
 	if err != nil {
-		return fiber.NewError(500, "unable to update receipt category")
+		return fiber.NewError(500, "unable to update expense category")
 	}
 	return c.JSON(cat)
 }
@@ -403,34 +403,34 @@ func (h Handler) updateCategory(c fiber.Ctx) error {
 
 - [ ] **Step 4: Update openapi.yaml**
 
-Under `/api/v1/receipt-categories`, add POST:
+Under `/api/v1/expense-categories`, add POST:
 
 ```yaml
     post:
-      operationId: createReceiptCategory
-      summary: Create a new receipt category (requires receipts.categories.manage)
+      operationId: createExpenseCategory
+      summary: Create a new expense category (requires expenses.categories.manage)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReceiptCategoryInput" }
+            schema: { $ref: "#/components/schemas/ExpenseCategoryInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "201":
           description: Category created.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ReceiptCategory" }
+              schema: { $ref: "#/components/schemas/ExpenseCategory" }
         "409": { $ref: "#/components/responses/ApiError", description: Slug conflict }
 ```
 
 Add new path:
 
 ```yaml
-  /api/v1/receipt-categories/{id}:
+  /api/v1/expense-categories/{id}:
     patch:
-      operationId: updateReceiptCategory
-      summary: Rename or deactivate a receipt category (requires receipts.categories.manage)
+      operationId: updateExpenseCategory
+      summary: Rename or deactivate a expense category (requires expenses.categories.manage)
       parameters:
         - name: id
           in: path
@@ -440,27 +440,27 @@ Add new path:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReceiptCategoryPatch" }
+            schema: { $ref: "#/components/schemas/ExpenseCategoryPatch" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
           description: Category updated.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ReceiptCategory" }
+              schema: { $ref: "#/components/schemas/ExpenseCategory" }
         "404": { $ref: "#/components/responses/ApiError", description: Category not found }
 ```
 
 Add schemas under `components/schemas`:
 
 ```yaml
-    ReceiptCategoryInput:
+    ExpenseCategoryInput:
       type: object
       required: [name_fa, name_en]
       properties:
         name_fa: { type: string, maxLength: 100 }
         name_en: { type: string, maxLength: 100 }
-    ReceiptCategoryPatch:
+    ExpenseCategoryPatch:
       type: object
       properties:
         name_fa: { type: string, maxLength: 100 }
@@ -477,22 +477,22 @@ bun run openapi-ts
 
 (Or whatever the project's codegen command is — check `package.json` root scripts or `openapi-ts.config.ts`.)
 
-Expected: `packages/core/src/api/generated/` updated with `createReceiptCategory`, `updateReceiptCategory`, `ReceiptCategoryInput`, `ReceiptCategoryPatch`.
+Expected: `packages/core/src/api/generated/` updated with `createExpenseCategory`, `updateExpenseCategory`, `ExpenseCategoryInput`, `ExpenseCategoryPatch`.
 
 - [ ] **Step 6: Build API**
 
 ```bash
-cd apps/api && go build ./... && go test ./internal/modules/receipts/... -count=1
+cd apps/api && go build ./... && go test ./internal/modules/expenses/... -count=1
 ```
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add apps/api/internal/modules/receipts/handler.go \
+git add apps/api/internal/modules/expenses/handler.go \
         apps/api/internal/httpapi/routes.go \
         apps/api/openapi/ \
         packages/core/src/api/generated/
-git commit -m "feat(api): POST/PATCH receipt-categories endpoints + OpenAPI + generated client"
+git commit -m "feat(api): POST/PATCH expense-categories endpoints + OpenAPI + generated client"
 ```
 
 ---
@@ -500,39 +500,39 @@ git commit -m "feat(api): POST/PATCH receipt-categories endpoints + OpenAPI + ge
 ## Task 5: Web — Live Category Hook (replace static array)
 
 **Files:**
-- Create: `apps/web/src/lib/data/receipt-categories.ts`
-- Delete: `apps/web/src/lib/receipt-categories.ts`
-- Modify: `apps/web/src/lib/store.ts` (remove re-export of `RECEIPT_CATEGORIES`)
-- Modify: `apps/web/src/components/receipts/ReceiptsToolbar.tsx`
-- Modify: `apps/web/src/components/receipts/ReceiptDetailDialog.tsx`
-- Modify: `apps/web/src/components/ReceiptsPage.tsx`
-- Modify: `apps/web/src/components/wizards/ReceiptWizard.tsx`
-- Modify: any other file importing from `receipt-categories.ts` (run `grep -r "receipt-categories" src/` to find all)
+- Create: `apps/web/src/lib/data/expense-categories.ts`
+- Delete: `apps/web/src/lib/expense-categories.ts`
+- Modify: `apps/web/src/lib/store.ts` (remove re-export of `EXPENSE_CATEGORIES`)
+- Modify: `apps/web/src/components/expenses/ExpensesToolbar.tsx`
+- Modify: `apps/web/src/components/expenses/ExpenseDetailDialog.tsx`
+- Modify: `apps/web/src/components/ExpensesPage.tsx`
+- Modify: `apps/web/src/components/wizards/ExpenseWizard.tsx`
+- Modify: any other file importing from `expense-categories.ts` (run `grep -r "expense-categories" src/` to find all)
 
 **Interfaces:**
-- Produces: `useReceiptCategories(): { data: ReceiptCategory[], isLoading: boolean }` from `src/lib/data/receipt-categories.ts`.
+- Produces: `useExpenseCategories(): { data: ExpenseCategory[], isLoading: boolean }` from `src/lib/data/expense-categories.ts`.
 
 > **Important:** Before writing UI, read `apps/web/node_modules/@manovaspace/ui/dist/agents/index.md` to confirm available components.
 
 - [ ] **Step 1: Create the query hook**
 
 ```ts
-// apps/web/src/lib/data/receipt-categories.ts
+// apps/web/src/lib/data/expense-categories.ts
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { listReceiptCategories } from "@falak/core/api/generated";
-import type { ReceiptCategory } from "@falak/core/api/generated";
+import { listExpenseCategories } from "@falak/core/api/generated";
+import type { ExpenseCategory } from "@falak/core/api/generated";
 
-export type { ReceiptCategory };
+export type { ExpenseCategory };
 
-export const RECEIPT_CATEGORIES_QUERY_KEY = ["receipt-categories"] as const;
+export const EXPENSE_CATEGORIES_QUERY_KEY = ["expense-categories"] as const;
 
-export function useReceiptCategories() {
+export function useExpenseCategories() {
   return useQuery({
-    queryKey: RECEIPT_CATEGORIES_QUERY_KEY,
+    queryKey: EXPENSE_CATEGORIES_QUERY_KEY,
     queryFn: async () => {
-      const { data } = await listReceiptCategories({ throwOnError: true });
+      const { data } = await listExpenseCategories({ throwOnError: true });
       return data ?? [];
     },
     staleTime: 5 * 60 * 1000, // 5 minutes — categories change rarely
@@ -541,7 +541,7 @@ export function useReceiptCategories() {
 
 /** Resolve a category id to its localized name. Returns the id if not found. */
 export function categoryName(
-  categories: ReceiptCategory[],
+  categories: ExpenseCategory[],
   id: string,
   locale: "fa" | "en",
 ): string {
@@ -553,36 +553,36 @@ export function categoryName(
 
 - [ ] **Step 2: Update all callers to use the hook**
 
-For each file found by `grep -rl "receipt-categories\|RECEIPT_CATEGORIES" src/ --include="*.ts" --include="*.tsx"`:
+For each file found by `grep -rl "expense-categories\|EXPENSE_CATEGORIES" src/ --include="*.ts" --include="*.tsx"`:
 
 Replace:
 ```ts
-import { RECEIPT_CATEGORIES } from "../lib/receipt-categories";
+import { EXPENSE_CATEGORIES } from "../lib/expense-categories";
 // ...
-const cat = RECEIPT_CATEGORIES.find((c) => c.id === categoryFilter);
+const cat = EXPENSE_CATEGORIES.find((c) => c.id === categoryFilter);
 ```
 
 With:
 ```ts
-import { useReceiptCategories } from "../lib/data/receipt-categories";
+import { useExpenseCategories } from "../lib/data/expense-categories";
 // ...
-const { data: categories = [] } = useReceiptCategories();
+const { data: categories = [] } = useExpenseCategories();
 const cat = categories.find((c) => c.id === categoryFilter);
 ```
 
-For `ReceiptsToolbar.tsx`, `ReceiptsPage.tsx`, and `ReceiptWizard.tsx`: add `useReceiptCategories()` call at the top of the component; pass `categories` down where needed or use it inline.
+For `ExpensesToolbar.tsx`, `ExpensesPage.tsx`, and `ExpenseWizard.tsx`: add `useExpenseCategories()` call at the top of the component; pass `categories` down where needed or use it inline.
 
 - [ ] **Step 3: Delete the static file**
 
 ```bash
-rm apps/web/src/lib/receipt-categories.ts
+rm apps/web/src/lib/expense-categories.ts
 ```
 
 Remove the re-export from `store.ts`:
 ```ts
 // Remove these lines from store.ts:
-import { RECEIPT_CATEGORIES, ... } from "./receipt-categories";
-export { RECEIPT_CATEGORIES, ... };
+import { EXPENSE_CATEGORIES, ... } from "./expense-categories";
+export { EXPENSE_CATEGORIES, ... };
 ```
 
 - [ ] **Step 4: Typecheck and lint**
@@ -605,30 +605,30 @@ Expected: passes.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add apps/web/src/lib/data/receipt-categories.ts \
+git add apps/web/src/lib/data/expense-categories.ts \
         apps/web/src/lib/store.ts \
-        apps/web/src/components/receipts/ \
-        apps/web/src/components/wizards/ReceiptWizard.tsx \
-        apps/web/src/components/ReceiptsPage.tsx
-git rm apps/web/src/lib/receipt-categories.ts
-git commit -m "feat(web): replace static RECEIPT_CATEGORIES with live API hook"
+        apps/web/src/components/expenses/ \
+        apps/web/src/components/wizards/ExpenseWizard.tsx \
+        apps/web/src/components/ExpensesPage.tsx
+git rm apps/web/src/lib/expense-categories.ts
+git commit -m "feat(web): replace static EXPENSE_CATEGORIES with live API hook"
 ```
 
 ---
 
-## Task 6: Web — Receipt Categories Admin Page
+## Task 6: Web — Expense Categories Admin Page
 
 **Files:**
 - Create: `apps/web/src/app/(ops)/finance/categories/page.tsx`
-- Create: `apps/web/src/components/receipts/ReceiptCategoryDialog.tsx`
-- Create: `apps/web/src/components/receipts/ReceiptCategoriesPage.tsx`
+- Create: `apps/web/src/components/expenses/ExpenseCategoryDialog.tsx`
+- Create: `apps/web/src/components/expenses/ExpenseCategoriesPage.tsx`
 - Modify: `apps/web/src/modules/finance/manifest.ts`
 - Modify: `apps/web/src/lib/access.ts`
 - Modify: `apps/web/src/lib/i18n.tsx` (new translation keys)
 
 **Interfaces:**
-- Consumes: `useReceiptCategories()` from Task 5; `createReceiptCategory`, `updateReceiptCategory` from generated client (Task 4).
-- Produces: `/finance/categories` route visible to users with `receipts.categories.manage`.
+- Consumes: `useExpenseCategories()` from Task 5; `createExpenseCategory`, `updateExpenseCategory` from generated client (Task 4).
+- Produces: `/finance/categories` route visible to users with `expenses.categories.manage`.
 
 > **Before writing UI:** Read `apps/web/node_modules/@manovaspace/ui/dist/agents/index.md` to confirm `RowList`, `Row`, `Badge`, `Button`, `Spinner`, `ResponsiveSheet` or `Sheet` are available, and their exact import paths.
 
@@ -636,7 +636,7 @@ git commit -m "feat(web): replace static RECEIPT_CATEGORIES with live API hook"
 
 ```ts
 // In ACCESS_PERMISSIONS array in src/lib/access.ts, add:
-"receipts.categories.manage",
+"expenses.categories.manage",
 ```
 
 - [ ] **Step 2: Add translation keys to i18n.tsx**
@@ -645,48 +645,48 @@ In both the `fa` and `en` locale objects in `src/lib/i18n.tsx`:
 
 ```ts
 // Persian (fa):
-receiptCategories: "دسته‌بندی‌های مالی",
-addReceiptCategory: "افزودن دسته‌بندی",
-editReceiptCategory: "ویرایش دسته‌بندی",
-receiptCategoryNameFA: "نام فارسی",
-receiptCategoryNameEN: "نام انگلیسی",
+expenseCategories: "دسته‌بندی‌های مالی",
+addExpenseCategory: "افزودن دسته‌بندی",
+editExpenseCategory: "ویرایش دسته‌بندی",
+expenseCategoryNameFA: "نام فارسی",
+expenseCategoryNameEN: "نام انگلیسی",
 deactivateCategory: "غیرفعال کردن",
 activateCategory: "فعال کردن",
-receiptCategoriesEmpty: "هنوز هیچ دسته‌بندی تعریف نشده.",
+expenseCategoriesEmpty: "هنوز هیچ دسته‌بندی تعریف نشده.",
 
 // English (en):
-receiptCategories: "Expense Categories",
-addReceiptCategory: "Add Category",
-editReceiptCategory: "Edit Category",
-receiptCategoryNameFA: "Persian Name",
-receiptCategoryNameEN: "English Name",
+expenseCategories: "Expense Categories",
+addExpenseCategory: "Add Category",
+editExpenseCategory: "Edit Category",
+expenseCategoryNameFA: "Persian Name",
+expenseCategoryNameEN: "English Name",
 deactivateCategory: "Deactivate",
 activateCategory: "Activate",
-receiptCategoriesEmpty: "No expense categories defined yet.",
+expenseCategoriesEmpty: "No expense categories defined yet.",
 ```
 
-- [ ] **Step 3: Create ReceiptCategoryDialog**
+- [ ] **Step 3: Create ExpenseCategoryDialog**
 
 ```tsx
-// apps/web/src/components/receipts/ReceiptCategoryDialog.tsx
+// apps/web/src/components/expenses/ExpenseCategoryDialog.tsx
 "use client";
 
 import { Button, Spinner } from "@manovaspace/ui";
 import { useState } from "react";
-import { createReceiptCategory, updateReceiptCategory } from "@falak/core/api/generated";
-import type { ReceiptCategory } from "@falak/core/api/generated";
+import { createExpenseCategory, updateExpenseCategory } from "@falak/core/api/generated";
+import type { ExpenseCategory } from "@falak/core/api/generated";
 import { useQueryClient } from "@tanstack/react-query";
-import { RECEIPT_CATEGORIES_QUERY_KEY } from "../../lib/data/receipt-categories";
+import { EXPENSE_CATEGORIES_QUERY_KEY } from "../../lib/data/expense-categories";
 import { useI18n } from "../../lib/i18n";
 import ResponsiveSheet from "../Sheet";
 import { TextField } from "../ui";
 
-export function ReceiptCategoryDialog({
+export function ExpenseCategoryDialog({
   category,
   open,
   onClose,
 }: {
-  category?: ReceiptCategory;
+  category?: ExpenseCategory;
   open: boolean;
   onClose: () => void;
 }) {
@@ -705,18 +705,18 @@ export function ReceiptCategoryDialog({
     setError(null);
     try {
       if (isEditing) {
-        await updateReceiptCategory({
+        await updateExpenseCategory({
           path: { id: category.id },
           body: { name_fa: nameFA.trim(), name_en: nameEN.trim() },
           throwOnError: true,
         });
       } else {
-        await createReceiptCategory({
+        await createExpenseCategory({
           body: { name_fa: nameFA.trim(), name_en: nameEN.trim() },
           throwOnError: true,
         });
       }
-      await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
+      await qc.invalidateQueries({ queryKey: EXPENSE_CATEGORIES_QUERY_KEY });
       onClose();
     } catch {
       setError("errorGeneric");
@@ -729,18 +729,18 @@ export function ReceiptCategoryDialog({
     <ResponsiveSheet
       open={open}
       onClose={onClose}
-      title={isEditing ? t("editReceiptCategory") : t("addReceiptCategory")}
+      title={isEditing ? t("editExpenseCategory") : t("addExpenseCategory")}
     >
       <div className="flex flex-col gap-4 p-4">
         <TextField
-          label={t("receiptCategoryNameFA")}
+          label={t("expenseCategoryNameFA")}
           value={nameFA}
           onChange={(e) => setNameFA(e.target.value)}
           dir="rtl"
           required
         />
         <TextField
-          label={t("receiptCategoryNameEN")}
+          label={t("expenseCategoryNameEN")}
           value={nameEN}
           onChange={(e) => setNameEN(e.target.value)}
           required
@@ -765,10 +765,10 @@ export function ReceiptCategoryDialog({
 }
 ```
 
-- [ ] **Step 4: Create ReceiptCategoriesPage**
+- [ ] **Step 4: Create ExpenseCategoriesPage**
 
 ```tsx
-// apps/web/src/components/receipts/ReceiptCategoriesPage.tsx
+// apps/web/src/components/expenses/ExpenseCategoriesPage.tsx
 "use client";
 
 import {
@@ -782,42 +782,42 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { useState } from "react";
-import { updateReceiptCategory } from "@falak/core/api/generated";
-import type { ReceiptCategory } from "@falak/core/api/generated";
+import { updateExpenseCategory } from "@falak/core/api/generated";
+import type { ExpenseCategory } from "@falak/core/api/generated";
 import { useQueryClient } from "@tanstack/react-query";
-import { RECEIPT_CATEGORIES_QUERY_KEY, useReceiptCategories } from "../../lib/data/receipt-categories";
+import { EXPENSE_CATEGORIES_QUERY_KEY, useExpenseCategories } from "../../lib/data/expense-categories";
 import { useI18n } from "../../lib/i18n";
 import Icon from "../Icon";
-import { ReceiptCategoryDialog } from "./ReceiptCategoryDialog";
+import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 
-export default function ReceiptCategoriesPage() {
+export default function ExpenseCategoriesPage() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
-  const { data: categories = [], isLoading } = useReceiptCategories();
+  const { data: categories = [], isLoading } = useExpenseCategories();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<ReceiptCategory | undefined>();
+  const [editing, setEditing] = useState<ExpenseCategory | undefined>();
 
-  async function toggleActive(cat: ReceiptCategory) {
-    await updateReceiptCategory({
+  async function toggleActive(cat: ExpenseCategory) {
+    await updateExpenseCategory({
       path: { id: cat.id },
       body: { is_active: !cat.is_active },
       throwOnError: true,
     });
-    await qc.invalidateQueries({ queryKey: RECEIPT_CATEGORIES_QUERY_KEY });
+    await qc.invalidateQueries({ queryKey: EXPENSE_CATEGORIES_QUERY_KEY });
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-foreground">
-          {t("receiptCategories")}
+          {t("expenseCategories")}
         </h2>
         <Button
           size="sm"
           onClick={() => { setEditing(undefined); setDialogOpen(true); }}
         >
           <Icon name="plus" className="size-4" />
-          {t("addReceiptCategory")}
+          {t("addExpenseCategory")}
         </Button>
       </div>
 
@@ -864,7 +864,7 @@ export default function ReceiptCategoriesPage() {
         ))}
       </RowList>
 
-      <ReceiptCategoryDialog
+      <ExpenseCategoryDialog
         category={editing}
         open={dialogOpen}
         onClose={() => { setDialogOpen(false); setEditing(undefined); }}
@@ -874,7 +874,7 @@ export default function ReceiptCategoriesPage() {
 }
 ```
 
-> **Note:** `ReceiptCategory` from the generated client does not have `is_active` in the GET response (the API only returns active ones). The PATCH endpoint uses `is_active` as input. For the admin list, fetch all categories including inactive ones — you'll need to add a separate admin query or extend `GET /api/v1/receipt-categories` with an `include_inactive=true` query param (gated by `receipts.categories.manage`). **Simpler path:** add `?include_inactive=true` to `GET /api/v1/receipt-categories` in the API and have `useReceiptCategoriesAdmin()` use it.
+> **Note:** `ExpenseCategory` from the generated client does not have `is_active` in the GET response (the API only returns active ones). The PATCH endpoint uses `is_active` as input. For the admin list, fetch all categories including inactive ones — you'll need to add a separate admin query or extend `GET /api/v1/expense-categories` with an `include_inactive=true` query param (gated by `expenses.categories.manage`). **Simpler path:** add `?include_inactive=true` to `GET /api/v1/expense-categories` in the API and have `useExpenseCategoriesAdmin()` use it.
 
 - [ ] **Step 5: Create the route page**
 
@@ -884,12 +884,12 @@ export default function ReceiptCategoriesPage() {
 
 import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
-import ReceiptCategoriesPage from "../../../../components/receipts/ReceiptCategoriesPage";
+import ExpenseCategoriesPage from "../../../../components/expenses/ExpenseCategoriesPage";
 
 export default function FinanceCategoriesRoute() {
   return (
     <Suspense fallback={<ListPageSkeleton rows={6} />}>
-      <ReceiptCategoriesPage />
+      <ExpenseCategoriesPage />
     </Suspense>
   );
 }
@@ -903,8 +903,8 @@ export default function FinanceCategoriesRoute() {
 {
   key: "categories",
   path: "/finance/categories",
-  labelKey: "receiptCategories",
-  permission: "receipts.categories.manage",
+  labelKey: "expenseCategories",
+  permission: "expenses.categories.manage",
   icon: "list",
 },
 ```
@@ -928,37 +928,37 @@ Expected: all pass.
 
 ```bash
 git add apps/web/src/app/(ops)/finance/categories/ \
-        apps/web/src/components/receipts/ReceiptCategoryDialog.tsx \
-        apps/web/src/components/receipts/ReceiptCategoriesPage.tsx \
+        apps/web/src/components/expenses/ExpenseCategoryDialog.tsx \
+        apps/web/src/components/expenses/ExpenseCategoriesPage.tsx \
         apps/web/src/modules/finance/manifest.ts \
         apps/web/src/lib/access.ts \
         apps/web/src/lib/i18n.tsx
-git commit -m "feat(web): Finance > Categories admin page — CRUD for receipt categories"
+git commit -m "feat(web): Finance > Categories admin page — CRUD for expense categories"
 ```
 
 ---
 
-## Task 7: API — Support `include_inactive` on GET /receipt-categories
+## Task 7: API — Support `include_inactive` on GET /expense-categories
 
 **Files:**
-- Modify: `apps/api/internal/modules/receipts/handler.go` (`categories` handler)
-- Modify: `apps/api/internal/modules/receipts/store.go` (`Categories` interface)
-- Modify: `apps/api/internal/modules/receipts/store_postgres.go`
-- Modify: `apps/api/internal/modules/receipts/queries/receipts.sql`
+- Modify: `apps/api/internal/modules/expenses/handler.go` (`categories` handler)
+- Modify: `apps/api/internal/modules/expenses/store.go` (`Categories` interface)
+- Modify: `apps/api/internal/modules/expenses/store_postgres.go`
+- Modify: `apps/api/internal/modules/expenses/queries/expenses.sql`
 - Modify: `apps/api/openapi/openapi.yaml`
 - Regenerate: `packages/core/src/api/generated/`
 
 **Interfaces:**
-- Consumes: `PermReceiptsCategoriesManage` (Task 2).
-- Produces: `GET /api/v1/receipt-categories?include_inactive=true` returns all categories (active + inactive), only callable by users with `receipts.categories.manage`.
+- Consumes: `PermExpensesCategoriesManage` (Task 2).
+- Produces: `GET /api/v1/expense-categories?include_inactive=true` returns all categories (active + inactive), only callable by users with `expenses.categories.manage`.
 
 - [ ] **Step 1: Add SQL query for all categories**
 
-Append to `queries/receipts.sql`:
+Append to `queries/expenses.sql`:
 
 ```sql
--- name: ListAllReceiptCategories :many
-SELECT id, slug, name_fa, name_en, sort_order, is_active FROM receipts.receipt_categories
+-- name: ListAllExpenseCategories :many
+SELECT id, slug, name_fa, name_en, sort_order, is_active FROM expenses.expense_categories
 WHERE org_id=$1 ORDER BY sort_order, slug;
 ```
 
@@ -968,14 +968,14 @@ In `store.go`, change `Categories` signature:
 
 ```go
 // Categories returns active categories. If includeInactive is true,
-// returns all categories (requires the caller to check receipts.categories.manage).
-Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error)
+// returns all categories (requires the caller to check expenses.categories.manage).
+Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error)
 ```
 
-Add `IsActive bool` field to `ReceiptCategory`:
+Add `IsActive bool` field to `ExpenseCategory`:
 
 ```go
-type ReceiptCategory struct {
+type ExpenseCategory struct {
 	ID        string `json:"id"`
 	Slug      string `json:"slug"`
 	NameFA    string `json:"name_fa"`
@@ -988,13 +988,13 @@ type ReceiptCategory struct {
 - [ ] **Step 3: Implement in store_postgres.go**
 
 ```go
-func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ReceiptCategory, error) {
+func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error) {
 	org := nullableOrg(tenancy.MustOrg(ctx))
 	if includeInactive {
-		rows, err := s.queries.ListAllReceiptCategories(ctx, org)
-		// ... map rows to []ReceiptCategory with IsActive
+		rows, err := s.queries.ListAllExpenseCategories(ctx, org)
+		// ... map rows to []ExpenseCategory with IsActive
 	}
-	rows, err := s.queries.ListReceiptCategories(ctx, org)
+	rows, err := s.queries.ListExpenseCategories(ctx, org)
 	// ... existing mapping
 }
 ```
@@ -1005,13 +1005,13 @@ func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([
 func (h Handler) categories(c fiber.Ctx) error {
 	includeInactive := c.Query("include_inactive") == "true"
 	if includeInactive {
-		if !identity.HasPermission(c, identity.PermReceiptsCategoriesManage) {
+		if !identity.HasPermission(c, identity.PermExpensesCategoriesManage) {
 			return fiber.NewError(403, "insufficient permissions")
 		}
 	}
 	list, err := h.Store.Categories(c.Context(), includeInactive)
 	if err != nil {
-		return fiber.NewError(500, "unable to list receipt categories")
+		return fiber.NewError(500, "unable to list expense categories")
 	}
 	return c.JSON(list)
 }
@@ -1029,21 +1029,21 @@ cd /home/opmc/Dev/Manova/clients/manova/falak && bun run openapi-ts
 - [ ] **Step 6: Build + test**
 
 ```bash
-cd apps/api && go build ./... && go test ./internal/modules/receipts/... -count=1
+cd apps/api && go build ./... && go test ./internal/modules/expenses/... -count=1
 cd /home/opmc/Dev/Manova/clients/manova/falak && bun run typecheck
 ```
 
-- [ ] **Step 7: Update ReceiptCategoriesPage to use admin query**
+- [ ] **Step 7: Update ExpenseCategoriesPage to use admin query**
 
-In `ReceiptCategoriesPage.tsx`, replace `useReceiptCategories()` with an admin variant:
+In `ExpenseCategoriesPage.tsx`, replace `useExpenseCategories()` with an admin variant:
 
 ```ts
-// In receipt-categories.ts, add:
-export function useReceiptCategoriesAdmin() {
+// In expense-categories.ts, add:
+export function useExpenseCategoriesAdmin() {
   return useQuery({
-    queryKey: [...RECEIPT_CATEGORIES_QUERY_KEY, "all"],
+    queryKey: [...EXPENSE_CATEGORIES_QUERY_KEY, "all"],
     queryFn: async () => {
-      const { data } = await listReceiptCategories({
+      const { data } = await listExpenseCategories({
         query: { include_inactive: true },
         throwOnError: true,
       });
@@ -1054,9 +1054,9 @@ export function useReceiptCategoriesAdmin() {
 }
 ```
 
-In `ReceiptCategoriesPage.tsx`:
+In `ExpenseCategoriesPage.tsx`:
 ```ts
-const { data: categories = [] } = useReceiptCategoriesAdmin();
+const { data: categories = [] } = useExpenseCategoriesAdmin();
 ```
 
 - [ ] **Step 8: Typecheck + lint + tests**
@@ -1068,13 +1068,13 @@ bun run typecheck && bun run lint && bun run test
 - [ ] **Step 9: Commit**
 
 ```bash
-git add apps/api/internal/modules/receipts/ \
+git add apps/api/internal/modules/expenses/ \
         apps/api/internal/sqlcgen/ \
         apps/api/openapi/ \
         packages/core/src/api/generated/ \
-        apps/web/src/lib/data/receipt-categories.ts \
-        apps/web/src/components/receipts/ReceiptCategoriesPage.tsx
-git commit -m "feat(api,web): include_inactive query param on GET /receipt-categories for admin view"
+        apps/web/src/lib/data/expense-categories.ts \
+        apps/web/src/components/expenses/ExpenseCategoriesPage.tsx
+git commit -m "feat(api,web): include_inactive query param on GET /expense-categories for admin view"
 ```
 
 ---
@@ -1082,65 +1082,65 @@ git commit -m "feat(api,web): include_inactive query param on GET /receipt-categ
 ## Task 8: Tests
 
 **Files:**
-- Create: `apps/api/internal/modules/receipts/categories_integration_test.go`
-- Modify: `apps/web/src/components/ReceiptsSubsystem.test.ts`
-- Modify: `apps/web/src/lib/data/receipts.test.ts`
+- Create: `apps/api/internal/modules/expenses/categories_integration_test.go`
+- Modify: `apps/web/src/components/ExpensesSubsystem.test.ts`
+- Modify: `apps/web/src/lib/data/expenses.test.ts`
 
 **Interfaces:**
 - Consumes: all handler endpoints and store methods from Tasks 2–7.
 
 - [ ] **Step 1: Write API integration tests**
 
-Create `apps/api/internal/modules/receipts/categories_integration_test.go`:
+Create `apps/api/internal/modules/expenses/categories_integration_test.go`:
 
 ```go
-package receipts_test
+package expenses_test
 
 import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	// ... import test helpers used in receipts_integration_test.go
+	// ... import test helpers used in expenses_integration_test.go
 )
 
-func TestCreateReceiptCategory(t *testing.T) {
-	// Use the existing test harness pattern from receipts_integration_test.go.
-	// 1. Authenticate as a user WITH receipts.categories.manage.
-	// 2. POST /api/v1/receipt-categories {"name_fa":"آزمایش","name_en":"Test"}
+func TestCreateExpenseCategory(t *testing.T) {
+	// Use the existing test harness pattern from expenses_integration_test.go.
+	// 1. Authenticate as a user WITH expenses.categories.manage.
+	// 2. POST /api/v1/expense-categories {"name_fa":"آزمایش","name_en":"Test"}
 	// 3. Assert 201 and returned id/slug/name fields.
-	// 4. GET /api/v1/receipt-categories → assert new category appears.
+	// 4. GET /api/v1/expense-categories → assert new category appears.
 }
 
-func TestCreateReceiptCategoryForbidden(t *testing.T) {
-	// 1. Authenticate as a user WITHOUT receipts.categories.manage.
-	// 2. POST /api/v1/receipt-categories → assert 403.
+func TestCreateExpenseCategoryForbidden(t *testing.T) {
+	// 1. Authenticate as a user WITHOUT expenses.categories.manage.
+	// 2. POST /api/v1/expense-categories → assert 403.
 }
 
-func TestUpdateReceiptCategory(t *testing.T) {
+func TestUpdateExpenseCategory(t *testing.T) {
 	// 1. Create a category (as above).
-	// 2. PATCH /api/v1/receipt-categories/:id {"name_en":"Updated"}
+	// 2. PATCH /api/v1/expense-categories/:id {"name_en":"Updated"}
 	// 3. Assert 200 with updated name.
 }
 
-func TestDeactivateReceiptCategory(t *testing.T) {
+func TestDeactivateExpenseCategory(t *testing.T) {
 	// 1. Create a category.
-	// 2. PATCH /api/v1/receipt-categories/:id {"is_active": false}
-	// 3. GET /api/v1/receipt-categories → category not in list.
-	// 4. GET /api/v1/receipt-categories?include_inactive=true (with manage perm) → appears.
+	// 2. PATCH /api/v1/expense-categories/:id {"is_active": false}
+	// 3. GET /api/v1/expense-categories → category not in list.
+	// 4. GET /api/v1/expense-categories?include_inactive=true (with manage perm) → appears.
 }
 ```
 
 - [ ] **Step 2: Run API tests**
 
 ```bash
-cd apps/api && go test ./internal/modules/receipts/... -run TestCreate -v -count=1
+cd apps/api && go test ./internal/modules/expenses/... -run TestCreate -v -count=1
 ```
 
 Expected: pass.
 
 - [ ] **Step 3: Update web subsystem test**
 
-In `ReceiptsSubsystem.test.ts`, add `"receipts.categories.manage"` to the admin permission set used in existing tests if needed; ensure no test relies on the deleted static array.
+In `ExpensesSubsystem.test.ts`, add `"expenses.categories.manage"` to the admin permission set used in existing tests if needed; ensure no test relies on the deleted static array.
 
 - [ ] **Step 4: Run web tests**
 
@@ -1153,10 +1153,10 @@ Expected: all pass.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/internal/modules/receipts/categories_integration_test.go \
-        apps/web/src/components/ReceiptsSubsystem.test.ts \
-        apps/web/src/lib/data/receipts.test.ts
-git commit -m "test(api,web): receipt category management integration and unit tests"
+git add apps/api/internal/modules/expenses/categories_integration_test.go \
+        apps/web/src/components/ExpensesSubsystem.test.ts \
+        apps/web/src/lib/data/expenses.test.ts
+git commit -m "test(api,web): expense category management integration and unit tests"
 ```
 
 ---
@@ -1174,14 +1174,14 @@ git commit -m "test(api,web): receipt category management integration and unit t
 Add a new section to `finance.md`:
 
 ```markdown
-## Receipt Category Management
+## Expense Category Management
 
-Admins with `receipts.categories.manage` can create, rename, and deactivate receipt categories at **Finance › Categories** (`/finance/categories`). Regular users always see the live category list from the API; the previous hard-coded client-side list has been removed.
+Admins with `expenses.categories.manage` can create, rename, and deactivate expense categories at **Finance › Categories** (`/finance/categories`). Regular users always see the live category list from the API; the previous hard-coded client-side list has been removed.
 
 API endpoints:
-- `POST /api/v1/receipt-categories` — create a new org-scoped category
-- `PATCH /api/v1/receipt-categories/:id` — rename or toggle `is_active`
-- `GET /api/v1/receipt-categories?include_inactive=true` — full list for admins
+- `POST /api/v1/expense-categories` — create a new org-scoped category
+- `PATCH /api/v1/expense-categories/:id` — rename or toggle `is_active`
+- `GET /api/v1/expense-categories?include_inactive=true` — full list for admins
 ```
 
 - [ ] **Step 2: Final full verification**
@@ -1207,10 +1207,10 @@ git commit -m "docs: document Finance > Categories admin feature in finance modu
 - [ ] **Step 4: Open PR**
 
 ```bash
-o pr create --title "feat(finance): admin-editable receipt categories" \
+o pr create --title "feat(finance): admin-editable expense categories" \
             --body "Closes #<issue-number>
 
-Adds Finance › Categories admin section. Admins can create, rename, and deactivate receipt categories via new API endpoints (\`receipts.categories.manage\` permission). The static hard-coded category list in the web client is replaced with live API data throughout."
+Adds Finance › Categories admin section. Admins can create, rename, and deactivate expense categories via new API endpoints (\`expenses.categories.manage\` permission). The static hard-coded category list in the web client is replaced with live API data throughout."
 ```
 
 ---
@@ -1219,5 +1219,5 @@ Adds Finance › Categories admin section. Admins can create, rename, and deacti
 
 - [x] **Spec coverage:** Migration (Task 1) ✓, permission (Task 2) ✓, store types + interface (Task 2) ✓, sqlc + postgres (Task 3) ✓, HTTP + OpenAPI (Task 4) ✓, static array removal (Task 5) ✓, admin page (Task 6) ✓, include_inactive (Task 7) ✓, tests (Task 8) ✓, docs + PR (Task 9) ✓.
 - [x] **Placeholders:** None — all code blocks are complete.
-- [x] **Type consistency:** `ReceiptCategoryInsert`/`ReceiptCategoryUpdate` defined in Task 2, used in Tasks 3–4. `useReceiptCategories` defined in Task 5, used in Tasks 6–7. `RECEIPT_CATEGORIES_QUERY_KEY` defined in Task 5, used in Tasks 6–7. `PermReceiptsCategoriesManage` defined in Task 2, used in Tasks 4, 7.
+- [x] **Type consistency:** `ExpenseCategoryInsert`/`ExpenseCategoryUpdate` defined in Task 2, used in Tasks 3–4. `useExpenseCategories` defined in Task 5, used in Tasks 6–7. `EXPENSE_CATEGORIES_QUERY_KEY` defined in Task 5, used in Tasks 6–7. `PermExpensesCategoriesManage` defined in Task 2, used in Tasks 4, 7.
 - [x] **Scope:** Finance-only. No inventory files touched.

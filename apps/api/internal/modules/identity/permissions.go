@@ -24,17 +24,17 @@ const (
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
 	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
 	PermMovementsReadAll       = authorization.Permission("movements.read.all")
-	PermReceiptsRead           = authorization.Permission("receipts.read")
-	PermReceiptsWrite          = authorization.Permission("receipts.write")
-	PermReceiptsExport         = authorization.Permission("receipts.export")
+	PermExpensesRead           = authorization.Permission("expenses.read")
+	PermExpensesWrite          = authorization.Permission("expenses.write")
+	PermExpensesExport         = authorization.Permission("expenses.export")
 	// Recording and voiding a payment moves money; it is narrower than editing
-	// receipt metadata so a future role can keep one without the other.
-	PermReceiptsPaymentsRecord   = authorization.Permission("receipts.payments.record")
-	PermReceiptsCategoriesManage = authorization.Permission("receipts.categories.manage")
-	// Version history: reading shows every change to a receipt; restoring
+	// expense metadata so a future role can keep one without the other.
+	PermExpensesPaymentsRecord   = authorization.Permission("expenses.payments.record")
+	PermExpensesCategoriesManage = authorization.Permission("expenses.categories.manage")
+	// Version history: reading shows every change to a expense; restoring
 	// appends a new revision that copies an older one.
-	PermReceiptsHistoryRead    = authorization.Permission("receipts.history.read")
-	PermReceiptsHistoryRestore = authorization.Permission("receipts.history.restore")
+	PermExpensesHistoryRead    = authorization.Permission("expenses.history.read")
+	PermExpensesHistoryRestore = authorization.Permission("expenses.history.restore")
 	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
 	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
 	PermSystemManage           = authorization.Permission("system.manage")
@@ -60,12 +60,12 @@ const (
 	PermissionCatalogManage  = PermInventoryCatalogManage
 	PermissionInventoryRead  = PermInventoryCatalogRead
 	PermissionInventoryWrite = PermInventoryWrite
-	PermissionReceiptsRead   = PermReceiptsRead
-	PermissionReceiptsWrite  = PermReceiptsWrite
-	PermissionReceiptsExport = PermReceiptsExport
+	PermissionExpensesRead   = PermExpensesRead
+	PermissionExpensesWrite  = PermExpensesWrite
+	PermissionExpensesExport = PermExpensesExport
 	PermissionRolesManage    = PermUsersStaffManage
-	// PermissionReceiptsPaymentsRecord guards recording and voiding payments.
-	PermissionReceiptsPaymentsRecord = PermReceiptsPaymentsRecord
+	// PermissionExpensesPaymentsRecord guards recording and voiding payments.
+	PermissionExpensesPaymentsRecord = PermExpensesPaymentsRecord
 )
 
 // permissionSpecs is the product's permission catalog. A permission that is
@@ -78,13 +78,13 @@ var permissionSpecs = []authorization.PermissionSpec{
 	{Key: PermInventoryAdjust, Description: "Record inventory adjustments"},
 	{Key: PermMovementsReadOwn, Description: "Read the caller's movements"},
 	{Key: PermMovementsReadAll, Description: "Read all movements"},
-	{Key: PermReceiptsRead, Description: "Read receipts"},
-	{Key: PermReceiptsWrite, Description: "Create and edit receipts"},
-	{Key: PermReceiptsExport, Description: "Export receipts"},
-	{Key: PermReceiptsPaymentsRecord, Description: "Record and void receipt payments"},
-	{Key: PermReceiptsCategoriesManage, Description: "Create and manage receipt categories"},
-	{Key: PermReceiptsHistoryRead, Description: "Read receipt version history"},
-	{Key: PermReceiptsHistoryRestore, Description: "Restore an earlier receipt version"},
+	{Key: PermExpensesRead, Description: "Read expenses"},
+	{Key: PermExpensesWrite, Description: "Create and edit expenses"},
+	{Key: PermExpensesExport, Description: "Export expenses"},
+	{Key: PermExpensesPaymentsRecord, Description: "Record and void expense payments"},
+	{Key: PermExpensesCategoriesManage, Description: "Create and manage expense categories"},
+	{Key: PermExpensesHistoryRead, Description: "Read expense version history"},
+	{Key: PermExpensesHistoryRestore, Description: "Restore an earlier expense version"},
 	{Key: PermUsersStaffManage, Description: "Assign staff roles"},
 	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
 	{Key: PermSystemManage, Description: "Manage system settings"},
@@ -108,13 +108,13 @@ var adminRolePermissions = []authorization.Permission{
 	PermInventoryAdjust,
 	PermInventoryWrite,
 	PermMovementsReadAll,
-	PermReceiptsRead,
-	PermReceiptsWrite,
-	PermReceiptsExport,
-	PermReceiptsPaymentsRecord,
-	PermReceiptsCategoriesManage,
-	PermReceiptsHistoryRead,
-	PermReceiptsHistoryRestore,
+	PermExpensesRead,
+	PermExpensesWrite,
+	PermExpensesExport,
+	PermExpensesPaymentsRecord,
+	PermExpensesCategoriesManage,
+	PermExpensesHistoryRead,
+	PermExpensesHistoryRestore,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -140,13 +140,13 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryWrite,
 			PermMovementsReadAll,
 			PermMovementsReadOwn,
-			PermReceiptsRead,
-			PermReceiptsWrite,
-			PermReceiptsExport,
-			PermReceiptsPaymentsRecord,
-			PermReceiptsCategoriesManage,
-			PermReceiptsHistoryRead,
-			PermReceiptsHistoryRestore,
+			PermExpensesRead,
+			PermExpensesWrite,
+			PermExpensesExport,
+			PermExpensesPaymentsRecord,
+			PermExpensesCategoriesManage,
+			PermExpensesHistoryRead,
+			PermExpensesHistoryRestore,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,

@@ -22,11 +22,11 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "inventory.write",
     "movements.read.all",
     "movements.read.own",
-    "receipts.read",
-    "receipts.write",
-    "receipts.export",
-    "receipts.payments.record",
-    "receipts.categories.manage",
+    "expenses.read",
+    "expenses.write",
+    "expenses.export",
+    "expenses.payments.record",
+    "expenses.categories.manage",
     "users.staff.manage",
     "users.admins.manage",
     "system.manage",
@@ -45,11 +45,11 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "inventory.adjust",
     "inventory.write",
     "movements.read.all",
-    "receipts.read",
-    "receipts.write",
-    "receipts.export",
-    "receipts.payments.record",
-    "receipts.categories.manage",
+    "expenses.read",
+    "expenses.write",
+    "expenses.export",
+    "expenses.payments.record",
+    "expenses.categories.manage",
     "users.staff.manage",
     "users.admins.manage",
     "reports.read",
@@ -67,11 +67,11 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "inventory.adjust",
     "inventory.write",
     "movements.read.all",
-    "receipts.read",
-    "receipts.write",
-    "receipts.export",
-    "receipts.payments.record",
-    "receipts.categories.manage",
+    "expenses.read",
+    "expenses.write",
+    "expenses.export",
+    "expenses.payments.record",
+    "expenses.categories.manage",
     "users.staff.manage",
     "reports.read",
     "people.manage",
@@ -120,9 +120,9 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/inventory/catalog/locations", allowed: [true, true, false, false] },
   { path: "/inventory/reports", allowed: [true, true, false, false] },
   { path: "/finance", allowed: [true, true, false, false] },
-  // Receipts need receipts.read on the route as well as in navigation; the
-  // access page is the shell's, not the receipts page's own copy.
-  { path: "/finance/receipts", allowed: [true, true, false, false] },
+  // Expenses need expenses.read on the route as well as in navigation; the
+  // access page is the shell's, not the expenses page's own copy.
+  { path: "/finance/expenses", allowed: [true, true, false, false] },
   { path: "/finance/categories", allowed: [true, true, false, false] },
   { path: "/people", allowed: [true, true, false, false] },
   { path: "/people/staff", allowed: [true, true, false, false] },
@@ -264,14 +264,14 @@ describe("access manifest navigation", () => {
           "inventory",
           ["overview", "items", "locations", "history", "catalog", "reports"],
         ],
-        ["finance", ["overview", "receipts", "categories"]],
+        ["finance", ["overview", "expenses", "categories"]],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],
       organization: ["members", "roles", "audit", "brand", "plan"],
     });
   });
 
-  it("hides receipts from roles the receipts page denies", () => {
+  it("hides expenses from roles the expenses page denies", () => {
     for (const role of ["supervisor", "staff"] as const) {
       const finance = navigationFor(
         permissionsFor(role),
@@ -285,9 +285,9 @@ describe("access manifest navigation", () => {
         ALL_MODULES,
       ).modules.find((group) => group.manifest.key === "finance");
       assert.equal(
-        finance?.sections.some((section) => section.key === "receipts"),
+        finance?.sections.some((section) => section.key === "expenses"),
         true,
-        `${role} must see the receipts section`,
+        `${role} must see the expenses section`,
       );
     }
   });
@@ -353,7 +353,7 @@ describe("module-gated routes", () => {
     assert.equal(routeModuleFor("/inventory/locations"), "inventory");
     assert.equal(routeModuleFor("/inventory/catalog/items"), "inventory");
     assert.equal(routeModuleFor("/inventory/history/items"), "inventory");
-    assert.equal(routeModuleFor("/finance/receipts"), "finance");
+    assert.equal(routeModuleFor("/finance/expenses"), "finance");
     assert.equal(routeModuleFor("/people"), "people");
     assert.equal(routeModuleFor("/people/staff/abc"), "people");
   });
@@ -397,10 +397,10 @@ describe("module-gated routes", () => {
   it("refuses a route when its module is disabled", () => {
     assert.equal(canUseModule("/inventory/items", new Set(["finance"])), false);
     assert.equal(
-      canUseModule("/finance/receipts", new Set(["inventory"])),
+      canUseModule("/finance/expenses", new Set(["inventory"])),
       false,
     );
-    assert.equal(canUseModule("/finance/receipts", new Set(["finance"])), true);
+    assert.equal(canUseModule("/finance/expenses", new Set(["finance"])), true);
     assert.equal(
       canUseModule("/inventory/items", new Set(["inventory"])),
       true,
