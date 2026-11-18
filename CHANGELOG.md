@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.26.0](https://github.com/manovaspace/falak/compare/v0.25.0...v0.26.0) (2026-11-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename receipts to expenses across the stack ([#307](https://github.com/manovaspace/falak/issues/307))
+
+### Code Refactoring
+
+* rename receipts to expenses across the stack ([#307](https://github.com/manovaspace/falak/issues/307)) ([a5516d8](https://github.com/manovaspace/falak/commit/a5516d8f5d1a5ed140deeded603afbf3ba1ba487))
+
 ## [0.25.0](https://github.com/manovaspace/falak/compare/v0.24.0...v0.25.0) (2026-11-17)
 
 
