@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.0](https://github.com/manovaspace/falak/compare/v0.26.0...v0.27.0) (2026-11-18)
+
+
+### Features
+
+* **web:** use the wheel date picker for the expense date ([#309](https://github.com/manovaspace/falak/issues/309)) ([5e146fa](https://github.com/manovaspace/falak/commit/5e146fac0c8674358990db81c15fb3ccaf0903bb))
+
+
+### Bug Fixes
+
+* **api:** lift forced row security for the expenses rename rewrites ([#311](https://github.com/manovaspace/falak/issues/311)) ([6686cec](https://github.com/manovaspace/falak/commit/6686cec866c6794fb111149237cbd5d7bd05a341))
+
 ## [0.26.0](https://github.com/manovaspace/falak/compare/v0.25.0...v0.26.0) (2026-11-18)
 
 
