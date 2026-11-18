@@ -1,5 +1,9 @@
 :10101 {
-    handle /api/v1/expenses/* {
+    # Expenses and expense categories are served by the expenses process. The
+    # bare collection paths are listed explicitly because `/x/*` does not
+    # reliably match `/x` itself.
+    @expenses path /api/v1/expenses /api/v1/expenses/* /api/v1/expense-categories /api/v1/expense-categories/*
+    handle @expenses {
         reverse_proxy expenses:10111
     }
 
