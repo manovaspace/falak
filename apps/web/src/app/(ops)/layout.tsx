@@ -25,8 +25,8 @@ import PendingAccess from "../../components/PendingAccess";
 import { ShellOrgProvider } from "../../components/shell-org";
 import {
   AdjustWizard,
+  ExpenseWizard,
   MovementWizard,
-  ReceiptWizard,
 } from "../../components/wizards";
 import { canAccess, canUseModule, routeModuleFor } from "../../lib/access";
 import {
@@ -135,7 +135,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     refetch,
     addTransaction,
     setActualBalance,
-    createReceipt,
+    createExpense,
   } = useStore(dataEnabled);
 
   const activeAction = operationFromParam(
@@ -370,11 +370,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
               onSubmit={setActualBalance}
               onClose={closeAction}
             />
-          ) : activeAction === "receipt" ? (
-            <ReceiptWizard
+          ) : activeAction === "expense" ? (
+            <ExpenseWizard
               userId={user.id}
               onSubmit={async (draft) => {
-                await createReceipt(draft);
+                await createExpense(draft);
               }}
               onClose={closeAction}
             />

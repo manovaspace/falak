@@ -8,8 +8,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { OpsApiError, opsApi } from "../api";
+import { expenseKeys } from "./expenses";
 import { inventoryKeys } from "./inventory";
-import { receiptKeys } from "./receipts";
 
 export const accountKeys = {
   all: ["accounts"] as const,
@@ -92,14 +92,14 @@ export function accountNameMutationOptions(client: QueryClient) {
       opsApi.updateAccountDisplayName(subject, name),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: accountKeys.all });
-      void client.invalidateQueries({ queryKey: receiptKeys.all });
+      void client.invalidateQueries({ queryKey: expenseKeys.all });
       void client.invalidateQueries({ queryKey: inventoryKeys.movements });
       void client.invalidateQueries({ queryKey: inventoryKeys.operators });
     },
   };
 }
 
-/** Saves another account's name. Names are shown across receipts and history, so those caches are refreshed too. */
+/** Saves another account's name. Names are shown across expenses and history, so those caches are refreshed too. */
 export function useUpdateAccountName() {
   const client = useQueryClient();
   return useMutation(accountNameMutationOptions(client));

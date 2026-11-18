@@ -10,12 +10,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
-	"github.com/manovaspace/falak/apps/api/internal/modules/receipts"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -34,7 +34,7 @@ type Database interface {
 // The route checker passes zero values because registration does not call them.
 type RouteDependencies struct {
 	Database       Database
-	ReceiptStore   receipts.Store
+	ExpenseStore   expenses.Store
 	AccessStore    identity.AccessStore
 	InventoryStore inventory.Store
 	ObjectStore    storage.ObjectStore
@@ -47,14 +47,14 @@ type RouteDependencies struct {
 	// People is the payroll and KPI document store. nil answers 503.
 	People people.Persister
 	// Entitlements answers the module check that runs before every inventory
-	// and receipts permission check. nil is permissive and exists for route
+	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
 	Entitlements entitlements.Entitlements
 	// PlanUsages counts each plan meter for the plan route (GET /api/v1/plan).
 	// It is set by the all-in-one process; the route answers without it only
 	// in the route-table check.
 	PlanUsages    planlimits.Usages
-	ReceiptMax    int64
+	ExpenseMax    int64
 	AuthGateway   string
 	HTTPClient    *http.Client
 	CookieSecure  bool
@@ -78,7 +78,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	versioning.RegisterRoutes(app, dependencies.Version)
 	RegisterIdentity(app, dependencies)
 	RegisterInventory(app, dependencies)
-	RegisterReceipts(app, dependencies)
+	RegisterExpenses(app, dependencies)
 	RegisterItemLogos(app, dependencies)
 	RegisterBranding(app, dependencies)
 	RegisterTenantEntry(app, dependencies)
@@ -97,7 +97,7 @@ func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 		if err := dependencies.Database.PingContext(pingCtx); err != nil {
 			return fiber.NewError(fiber.StatusServiceUnavailable, "database unavailable")
 		}
-		// The identity service serves no receipt files and passes no object
+		// The identity service serves no expense files and passes no object
 		// store; a process that does must prove storage is reachable.
 		if dependencies.ObjectStore != nil {
 			if err := dependencies.ObjectStore.Ping(pingCtx); err != nil {
@@ -108,11 +108,11 @@ func RegisterHealth(app *fiber.App, dependencies RouteDependencies) {
 	})
 }
 
-// itemPort adapts the inventory store to the receipts module's item lookup
-// port. Receipts never imports inventory (ADR-052).
+// itemPort adapts the inventory store to the expenses module's item lookup
+// port. Expenses never imports inventory (ADR-052).
 type itemPort struct{ store inventory.Store }
 
-func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*receipts.InventoryItem, error) {
+func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*expenses.InventoryItem, error) {
 	if p.store == nil {
 		return nil, errors.New("inventory item lookup is unavailable")
 	}
@@ -120,7 +120,7 @@ func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*receipts.Inventor
 	if err != nil {
 		return nil, err
 	}
-	return &receipts.InventoryItem{
+	return &expenses.InventoryItem{
 		ID: item.ID, SKU: item.SKU, NameFA: item.NameFA, NameEN: item.NameEN, Unit: item.Unit,
 	}, nil
 }
@@ -190,19 +190,19 @@ func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
 	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
 }
 
-// RegisterReceipts mounts the receipts module. It is the only module the
-// receipts split entrypoint registers. Finance is today's entitlement name for
-// receipts (ADR-045 D8).
-func RegisterReceipts(app *fiber.App, dependencies RouteDependencies) {
-	app.Use(receiptsRoutePrefixes,
+// RegisterExpenses mounts the expenses module. It is the only module the
+// expenses split entrypoint registers. Finance is today's entitlement name for
+// expenses (ADR-045 D8).
+func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(expensesRoutePrefixes,
 		dependencies.Authenticator.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
 	)
 	v1 := app.Group("/api/v1")
-	receipts.Handler{
-		Store: dependencies.ReceiptStore, Storage: dependencies.ObjectStore,
+	expenses.Handler{
+		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
-		MaxUpload: dependencies.ReceiptMax, Auth: dependencies.Authenticator,
+		MaxUpload: dependencies.ExpenseMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
 
@@ -317,10 +317,10 @@ var inventoryRoutePrefixes = []string{
 	"/api/v1/inventory",
 }
 
-// receiptsRoutePrefixes are the paths the receipts handler registers.
-var receiptsRoutePrefixes = []string{
-	"/api/v1/receipt-categories",
-	"/api/v1/receipts",
+// expensesRoutePrefixes are the paths the expenses handler registers.
+var expensesRoutePrefixes = []string{
+	"/api/v1/expense-categories",
+	"/api/v1/expenses",
 }
 
 // moduleLister adapts the entitlement port to the identity session response.

@@ -30,15 +30,15 @@ Run every check before calling UI work done:
 - [ ] Keyboard-only pass
 - [ ] axe
 
-## 2. Finance and receipts boundary (ADR-052, ADR-053)
+## 2. Finance and expenses boundary (ADR-052, ADR-053)
 
-Finance and receipts are an active, bounded module — not a pending separation. `finance` owns receipts, payments and receipt categories; `inventory` owns stock, items, locations and movements. They are two bounded modules in one deployable.
+Finance and expenses are an active, bounded module — not a pending separation. `finance` owns expenses, payments and expense categories; `inventory` owns stock, items, locations and movements. They are two bounded modules in one deployable.
 
 ### Rules
 
-- **Cross-module access goes through Go port interfaces.** A receipt references inventory items but never writes inventory tables. Do not query or join another module's tables directly; a new cross-module read needs a port method and a contract test.
+- **Cross-module access goes through Go port interfaces.** An expense references inventory items but never writes inventory tables. Do not query or join another module's tables directly; a new cross-module read needs a port method and a contract test.
 - **The `inventory` and `finance` entitlement keys are the product boundary.** They gate screens and routes. Service extraction remains a later deploy decision, made possible by the ports, not a rewrite.
-- **Receipt data access stays behind typed API clients** — `apps/web/src/lib/data/receipts.ts` in the web app. Inventory, receipts and identity remain API/PostgreSQL-backed.
-- **`receipt_lines` is a real relational table.** Receipt lines alter totals, tax calculations, reports and inventory movements, so they are not stored in the optional `extras` JSON. The organization capability `receipt_lines_enabled` toggles UI presentation and API line-item validation; the table stays intact for every tenant.
+- **Expense data access stays behind typed API clients** — `apps/web/src/lib/data/expenses.ts` in the web app. Inventory, expenses and identity remain API/PostgreSQL-backed.
+- **`expense_lines` is a real relational table.** Expense lines alter totals, tax calculations, reports and inventory movements, so they are not stored in the optional `extras` JSON. The organization capability `expense_lines_enabled` toggles UI presentation and API line-item validation; the table stays intact for every tenant.
 - **Optional fields are configuration, not schema.** Required fields stay relational columns; optional fields live in a validated `extras` JSON column carrying a schema version, checked against a per-organization allowlist. No per-tenant DDL.
-- **Receipt work is active.** Do not describe receipts as paused or pending separation.
+- **Expense work is active.** Do not describe expenses as paused or pending separation.

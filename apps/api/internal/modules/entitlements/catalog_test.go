@@ -16,7 +16,7 @@ func TestCatalogListsEveryKnownModuleWithItsLauncherFields(t *testing.T) {
 		{entitlements.ModuleInventory, "انبار", "Inventory", "box",
 			"موجودی، ورود و خروج، انتقال و شمارش", "Stock, receiving, transfers and counts"},
 		{entitlements.ModuleFinance, "مالی", "Finance", "receipt",
-			"فاکتورها، پرداخت‌ها و دسته‌های هزینه", "Receipts, payments and expense categories"},
+			"خریدها، پرداخت‌ها و دسته‌های هزینه", "Expenses, payments and expense categories"},
 		{entitlements.ModulePeople, "پرسنل", "People", "people",
 			"حقوق، ارزیابی و پرونده کارکنان", "Payroll, KPIs and staff records"},
 	}

@@ -31,7 +31,7 @@ const usage = `usage:
   entitlements list    [--org <uuid>] [--module <inventory|finance|people>]
   entitlements plan list
   entitlements plan set --key <key> --name-fa <name> --name-en <name> --modules <inventory,finance,people>
-                        [--limit-seats N] [--limit-active-items N] [--limit-receipts-per-month N]
+                        [--limit-seats N] [--limit-active-items N] [--limit-expenses-per-month N]
                         [--limit-storage-bytes N] [--inactive]
   entitlements subscription list [--org <uuid>]
   entitlements subscription set --org <uuid> --plan <key> [--status active|trial|suspended] --reason <text>`
@@ -43,7 +43,7 @@ var commandFlags = map[string][]string{
 	"disable":           {"org", "module"},
 	"list":              {"org", "module"},
 	"plan list":         {},
-	"plan set":          {"key", "name-fa", "name-en", "modules", "limit-seats", "limit-active-items", "limit-receipts-per-month", "limit-storage-bytes", "inactive"},
+	"plan set":          {"key", "name-fa", "name-en", "modules", "limit-seats", "limit-active-items", "limit-expenses-per-month", "limit-storage-bytes", "inactive"},
 	"subscription list": {"org"},
 	"subscription set":  {"org", "plan", "status", "reason"},
 }
@@ -65,7 +65,7 @@ type options struct {
 	org, module                              string
 	key, nameFA, nameEN, modules             string
 	limitSeats, limitActiveItems             string
-	limitReceiptsPerMonth, limitStorageBytes string
+	limitExpensesPerMonth, limitStorageBytes string
 	inactive                                 bool
 	plan, status, reason                     string
 }
@@ -129,7 +129,7 @@ func parseArgs(args []string) (string, options, error) {
 	flags.StringVar(&opts.modules, "modules", "", "comma list of the modules the plan allows")
 	flags.StringVar(&opts.limitSeats, "limit-seats", "", "seat limit; omitted means unlimited")
 	flags.StringVar(&opts.limitActiveItems, "limit-active-items", "", "active item limit; omitted means unlimited")
-	flags.StringVar(&opts.limitReceiptsPerMonth, "limit-receipts-per-month", "", "receipts per calendar month; omitted means unlimited")
+	flags.StringVar(&opts.limitExpensesPerMonth, "limit-expenses-per-month", "", "expenses per calendar month; omitted means unlimited")
 	flags.StringVar(&opts.limitStorageBytes, "limit-storage-bytes", "", "storage limit in bytes; omitted means unlimited")
 	flags.BoolVar(&opts.inactive, "inactive", false, "store the plan as inactive")
 	flags.StringVar(&opts.plan, "plan", "", "plan key")
@@ -230,7 +230,7 @@ func runCommand(ctx context.Context, store operatorStore, command, rawOrg, rawMo
 	}
 }
 
-var planHeader = []string{"key", "name_en", "modules", "limit_seats", "limit_active_items", "limit_receipts_per_month", "limit_storage_bytes", "active"}
+var planHeader = []string{"key", "name_en", "modules", "limit_seats", "limit_active_items", "limit_expenses_per_month", "limit_storage_bytes", "active"}
 
 func runPlanList(ctx context.Context, store operatorStore, out io.Writer) error {
 	plans, err := store.ListPlans(ctx)
@@ -335,7 +335,7 @@ func planFromOptions(opts options) (entitlements.Plan, error) {
 	if err != nil {
 		return entitlements.Plan{}, err
 	}
-	receipts, err := parseLimit("limit-receipts-per-month", opts.limitReceiptsPerMonth)
+	expenses, err := parseLimit("limit-expenses-per-month", opts.limitExpensesPerMonth)
 	if err != nil {
 		return entitlements.Plan{}, err
 	}
@@ -351,7 +351,7 @@ func planFromOptions(opts options) (entitlements.Plan, error) {
 		Limits: entitlements.Limits{
 			Seats:            seats,
 			ActiveItems:      activeItems,
-			ReceiptsPerMonth: receipts,
+			ExpensesPerMonth: expenses,
 			StorageBytes:     storage,
 		},
 		Active: !opts.inactive,
@@ -398,7 +398,7 @@ func planRow(plan entitlements.Plan) []string {
 		formatModules(plan.Modules),
 		formatLimit(plan.Limits.Seats),
 		formatLimit(plan.Limits.ActiveItems),
-		formatLimit(plan.Limits.ReceiptsPerMonth),
+		formatLimit(plan.Limits.ExpensesPerMonth),
 		formatLimit(plan.Limits.StorageBytes),
 		strconv.FormatBool(plan.Active),
 	}

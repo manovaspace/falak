@@ -48,8 +48,8 @@ linters:
           deny:
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: identity must not depend on the inventory module
-            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
-              desc: identity must not depend on the receipts module
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/expenses
+              desc: identity must not depend on the expenses module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: identity must not depend on the itemlogos module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/entitlements
@@ -65,37 +65,37 @@ linters:
               desc: entitlements must not depend on the identity module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: entitlements must not depend on the inventory module
-            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
-              desc: entitlements must not depend on the receipts module
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/expenses
+              desc: entitlements must not depend on the expenses module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: entitlements must not depend on the itemlogos module
-        # Receipts stay independent of inventory and its logo assets.
-        receipts-boundary:
+        # Expenses stay independent of inventory and its logo assets.
+        expenses-boundary:
           files:
-            - "**/internal/modules/receipts/**"
+            - "**/internal/modules/expenses/**"
             - "!$test"
           deny:
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
-              desc: receipts must not depend on the inventory module
+              desc: expenses must not depend on the inventory module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
-              desc: receipts must not depend on the itemlogos module
-        # Inventory owns stock; receipts and logos are separate domains.
+              desc: expenses must not depend on the itemlogos module
+        # Inventory owns stock; expenses and logos are separate domains.
         inventory-boundary:
           files:
             - "**/internal/modules/inventory/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
-              desc: inventory must not depend on the receipts module
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/expenses
+              desc: inventory must not depend on the expenses module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/itemlogos
               desc: inventory must not depend on the itemlogos module
-        # Logos are static catalog art, not stock or receipts.
+        # Logos are static catalog art, not stock or expenses.
         itemlogos-boundary:
           files:
             - "**/internal/modules/itemlogos/**"
             - "!$test"
           deny:
-            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/receipts
-              desc: itemlogos must not depend on the receipts module
+            - pkg: github.com/manovaspace/falak/apps/api/internal/modules/expenses
+              desc: itemlogos must not depend on the expenses module
             - pkg: github.com/manovaspace/falak/apps/api/internal/modules/inventory
               desc: itemlogos must not depend on the inventory module

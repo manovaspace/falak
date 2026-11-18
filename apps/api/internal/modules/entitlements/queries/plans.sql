@@ -1,19 +1,19 @@
 -- name: ListPlans :many
 SELECT key, name_fa, name_en, CAST(COALESCE(array_to_string(modules, ','), '') AS text) AS modules_csv, limit_seats, limit_active_items,
-       limit_receipts_per_month, limit_storage_bytes, active, created_at, updated_at
+       limit_expenses_per_month, limit_storage_bytes, active, created_at, updated_at
 FROM entitlements.plans
 ORDER BY key;
 
 -- name: GetPlan :one
 SELECT key, name_fa, name_en, CAST(COALESCE(array_to_string(modules, ','), '') AS text) AS modules_csv, limit_seats, limit_active_items,
-       limit_receipts_per_month, limit_storage_bytes, active, created_at, updated_at
+       limit_expenses_per_month, limit_storage_bytes, active, created_at, updated_at
 FROM entitlements.plans
 WHERE key = $1;
 
 -- name: UpsertPlan :one
 INSERT INTO entitlements.plans (
   key, name_fa, name_en, modules, limit_seats, limit_active_items,
-  limit_receipts_per_month, limit_storage_bytes, active, updated_at
+  limit_expenses_per_month, limit_storage_bytes, active, updated_at
 )
 VALUES ($1, $2, $3, string_to_array(sqlc.arg(modules_csv)::text, ','), $4, $5, $6, $7, $8, now())
 ON CONFLICT (key) DO UPDATE
@@ -22,12 +22,12 @@ SET name_fa = EXCLUDED.name_fa,
     modules = EXCLUDED.modules,
     limit_seats = EXCLUDED.limit_seats,
     limit_active_items = EXCLUDED.limit_active_items,
-    limit_receipts_per_month = EXCLUDED.limit_receipts_per_month,
+    limit_expenses_per_month = EXCLUDED.limit_expenses_per_month,
     limit_storage_bytes = EXCLUDED.limit_storage_bytes,
     active = EXCLUDED.active,
     updated_at = now()
 RETURNING key, name_fa, name_en, CAST(COALESCE(array_to_string(modules, ','), '') AS text) AS modules_csv, limit_seats, limit_active_items,
-          limit_receipts_per_month, limit_storage_bytes, active, created_at, updated_at;
+          limit_expenses_per_month, limit_storage_bytes, active, created_at, updated_at;
 
 -- name: GetOrgSubscription :one
 SELECT org_id, plan_key, status, started_at, ends_at, changed_by, reason, updated_at

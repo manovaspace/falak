@@ -11,7 +11,7 @@ web
 Two groups use Falak equally, and the product serves both without making either feel secondary (owner, 2026-11-09):
 
 - **Shift staff** — kitchen, warehouse and floor staff of a tenant business (Fryto, a restaurant group, is tenant #1). They record stock movements during a shift on a phone, often one-handed and in a hurry: receive goods, transfer between locations, record consumption and waste, adjust to a physical count. Success is "done in seconds, correct, and I can get back to work".
-- **Managers and owners** — the same business's managers and owners on tablets and desktops. They review stock and alerts, enter and pay receipts, run payroll and KPI records, look at reports, and manage members, roles, branding, modules and the plan.
+- **Managers and owners** — the same business's managers and owners on tablets and desktops. They review stock and alerts, enter and pay expenses, run payroll and KPI records, look at reports, and manage members, roles, branding, modules and the plan.
 
 A third, internal audience uses the **staff console**: Manova staff who provision tenants, assign plans, approve upgrade requests and help tenants. They work on desktops.
 
@@ -29,7 +29,7 @@ One calm workspace for the business, with modules as tools inside it, added as t
 - Sign-in is mobile number and password through Orbit Auth; members are invited by phone with a shareable link (ADR-061).
 - Access is layered: module entitlement (plan) before permission (role). Organization tiers owner/admin/member manage membership; product roles grant module permissions, optionally scoped to a location.
 - Owners turn modules on or off within their plan; outside the plan they request an upgrade, which staff resolve in the console.
-- Plans carry limits on seats, active items, receipts per month and storage.
+- Plans carry limits on seats, active items, expenses per month and storage.
 - Staff use the console (`console.falak.<env>`) with their Keycloak staff identity; every staff write needs a reason and is audited. The console has no role editor.
 
 ## Capabilities and Constraints
@@ -48,7 +48,7 @@ One calm workspace for the business, with modules as tools inside it, added as t
 
 ## Evidence on Hand
 
-- Real demo tenant data on `fryto.falak.demo.manova.space` (items with logos, locations, movements, receipts).
+- Real demo tenant data on `fryto.falak.demo.manova.space` (items with logos, locations, movements, expenses).
 - Item logo set served from `/api/v1/item-logos/<slug>`.
 - No testimonials, customer logos, pricing or plan prices exist; do not invent them.
 

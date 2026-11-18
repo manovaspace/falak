@@ -34,7 +34,7 @@ type LimitOverrides struct {
 type Usage struct {
 	Seats            int64     `json:"seats"`
 	ActiveItems      int64     `json:"active_items"`
-	ReceiptsPerMonth int64     `json:"receipts_per_month"`
+	ExpensesPerMonth int64     `json:"expenses_per_month"`
 	StorageBytes     int64     `json:"storage_bytes"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
@@ -47,8 +47,8 @@ func ValidateLimits(l Limits) error {
 	if l.ActiveItems != nil && *l.ActiveItems < 0 {
 		return fmt.Errorf("%w: active_items", ErrInvalidLimits)
 	}
-	if l.ReceiptsPerMonth != nil && *l.ReceiptsPerMonth < 0 {
-		return fmt.Errorf("%w: receipts_per_month", ErrInvalidLimits)
+	if l.ExpensesPerMonth != nil && *l.ExpensesPerMonth < 0 {
+		return fmt.Errorf("%w: expenses_per_month", ErrInvalidLimits)
 	}
 	if l.StorageBytes != nil && *l.StorageBytes < 0 {
 		return fmt.Errorf("%w: storage_bytes", ErrInvalidLimits)
@@ -210,7 +210,7 @@ func planLimitsTx(ctx context.Context, queries *sqlcgen.Queries, planKey string)
 		return Limits{}, err
 	}
 	return planFromRow(row.Key, row.NameFa, row.NameEn, row.ModulesCsv,
-		row.LimitSeats, row.LimitActiveItems, row.LimitReceiptsPerMonth, row.LimitStorageBytes, row.Active).Limits, nil
+		row.LimitSeats, row.LimitActiveItems, row.LimitExpensesPerMonth, row.LimitStorageBytes, row.Active).Limits, nil
 }
 
 // limitFor returns the cap of one meter. A nil result is unlimited. An unknown
@@ -221,8 +221,8 @@ func limitFor(limits Limits, meter planlimits.Meter) (*int64, error) {
 		return limits.Seats, nil
 	case planlimits.MeterActiveItems:
 		return limits.ActiveItems, nil
-	case planlimits.MeterReceiptsPerMonth:
-		return limits.ReceiptsPerMonth, nil
+	case planlimits.MeterExpensesPerMonth:
+		return limits.ExpensesPerMonth, nil
 	case planlimits.MeterStorageBytes:
 		return limits.StorageBytes, nil
 	default:

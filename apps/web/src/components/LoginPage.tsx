@@ -49,7 +49,7 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
 
   // Signing in unmounts this form while the password field still holds the
   // secret. Browsers read that as a successful sign-in and offer to save it on
-  // the next form submit, such as a receipt. Empty the field as the form leaves.
+  // the next form submit, such as a expense. Empty the field as the form leaves.
   useLayoutEffect(() => {
     const input = passwordRef.current;
     return () => {

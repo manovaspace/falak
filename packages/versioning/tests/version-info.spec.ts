@@ -2,9 +2,30 @@ import { describe, expect, it } from "vitest";
 import type { ApiVersionMetadata, WebVersionIdentity } from "../src/types";
 import {
   buildSystemInfoClipboardJson,
+  formatBuildTime,
   formatVisibleVersion,
   toPersianDigits,
 } from "../src/version-info";
+
+describe("formatBuildTime", () => {
+  it("returns empty string for the 1970 epoch placeholder", () => {
+    expect(formatBuildTime("1970-01-01T00:00:00.000Z")).toBe("");
+  });
+
+  it("returns empty string for an invalid date", () => {
+    expect(formatBuildTime("not a date")).toBe("");
+  });
+
+  it("returns empty string for empty input", () => {
+    expect(formatBuildTime("")).toBe("");
+  });
+
+  it("formats a valid timestamp in UTC", () => {
+    const formatted = formatBuildTime("2026-09-17T04:00:00.000Z", "en-US");
+    expect(formatted).toContain("2026");
+    expect(formatted.endsWith(" UTC")).toBe(true);
+  });
+});
 
 describe("version-info utilities", () => {
   it("converts ascii digits to Persian digits", () => {

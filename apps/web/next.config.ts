@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,10 +20,49 @@ const monorepoRoot = path.join(
   "../..",
 );
 
+const webPackageVersion: string = (
+  require("./package.json") as { version: string }
+).version;
+
+function readGitShortSha(): string | undefined {
+  try {
+    const sha = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
+      cwd: monorepoRoot,
+      stdio: ["ignore", "pipe", "ignore"],
+      encoding: "utf8",
+    }).trim();
+    return sha || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Build identity, computed once when the config loads.
+const buildId: string | undefined =
+  process.env.NEXT_PUBLIC_BUILD_ID?.trim() ||
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
+  readGitShortSha();
+const buildTime: string =
+  process.env.NEXT_PUBLIC_BUILD_TIME?.trim() || new Date().toISOString();
+// Undefined means the runtime NODE_ENV rule applies.
+const deployEnv: string | undefined =
+  process.env.NEXT_PUBLIC_DEPLOY_ENV?.trim() ||
+  (process.env.VERCEL_ENV === "production"
+    ? "production"
+    : process.env.VERCEL_ENV === "preview"
+      ? "staging"
+      : undefined);
+const appVersion: string =
+  process.env.NEXT_PUBLIC_APP_VERSION?.trim() || webPackageVersion;
+
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_IS_VERCEL: process.env.VERCEL ? "true" : "false",
     NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV || "",
+    NEXT_PUBLIC_APP_VERSION: appVersion,
+    NEXT_PUBLIC_BUILD_TIME: buildTime,
+    ...(buildId ? { NEXT_PUBLIC_BUILD_ID: buildId } : {}),
+    ...(deployEnv ? { NEXT_PUBLIC_DEPLOY_ENV: deployEnv } : {}),
   },
   // Standalone output is only for the container image, which sets
   // NEXT_STANDALONE=1. Host builds use plain `next start`, which Next rejects
@@ -64,7 +104,12 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/receipts",
-        destination: "/finance/receipts",
+        destination: "/finance/expenses",
+        permanent: false,
+      },
+      {
+        source: "/finance/receipts",
+        destination: "/finance/expenses",
         permanent: false,
       },
       {

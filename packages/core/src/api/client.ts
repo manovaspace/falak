@@ -4,7 +4,10 @@ import type {
   Branding,
   Category,
   CategoryInput,
-  CreateReceiptData,
+  CreateExpenseData,
+  Expense,
+  ExpensePage,
+  ExpensePayment,
   GetMovementSummaryData,
   IamAssignment,
   IamAssignmentInput,
@@ -19,6 +22,7 @@ import type {
   ItemInput,
   ItemLocationSettings,
   ListCategoriesData,
+  ListExpensesData,
   ListIamAuditData,
   ListInventoryBalancesData,
   ListItemLocationSettingsData,
@@ -27,7 +31,6 @@ import type {
   ListMembersData,
   ListMovementOperatorsData,
   ListMovementsData,
-  ListReceiptsData,
   ListRoleAssignmentsData,
   Location,
   LocationInput,
@@ -43,10 +46,7 @@ import type {
   MovementPage,
   MovementSummary,
   PeopleDocument,
-  Receipt,
-  ReceiptPage,
-  ReceiptPayment,
-  RecordReceiptPaymentInput,
+  RecordExpensePaymentInput,
   RevokeMemberInviteResponses,
   RoleAssignment,
   RoleAssignmentPage,
@@ -54,27 +54,28 @@ import type {
   SetMemberTierResponses,
   StockMovement,
   ThresholdInput,
-  VoidReceiptPaymentInput,
+  VoidExpensePaymentInput,
 } from "./generated";
 import {
   createCategory,
+  createExpense,
   createIamAssignment,
   createIamRole,
   createItem,
   createLocation,
   createMemberInvite,
   createMovementBatch,
-  createReceipt,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteIamAssignment,
   deleteIamRole,
   getBranding,
   getDashboardSummary,
+  getExpense,
   getMovementSummary,
   getPeopleDocument,
-  getReceipt,
   listCategories,
+  listExpenses,
   listIamAssignments,
   listIamAudit,
   listIamPermissions,
@@ -87,10 +88,9 @@ import {
   listMembers,
   listMovementOperators,
   listMovements,
-  listReceipts,
   listRoleAssignments,
   putPeopleDocument,
-  recordReceiptPayment,
+  recordExpensePayment,
   removeMember,
   replaceRoleAssignment,
   revokeMemberInvite,
@@ -108,7 +108,7 @@ import {
   updateLocation,
   uploadBrandingIcon,
   uploadBrandingLogo,
-  voidReceiptPayment,
+  voidExpensePayment,
 } from "./generated";
 import { createClient as createFetchClient } from "./generated/client";
 
@@ -374,15 +374,15 @@ export class OpsApiClient {
     );
   }
 
-  listReceipts(
-    query: NonNullable<ListReceiptsData["query"]>,
-  ): Promise<ReceiptPage> {
-    return this.read(listReceipts({ client: this.sdkClient, query }));
+  listExpenses(
+    query: NonNullable<ListExpensesData["query"]>,
+  ): Promise<ExpensePage> {
+    return this.read(listExpenses({ client: this.sdkClient, query }));
   }
 
-  /** One receipt with its payment ledger; list rows omit the ledger. */
-  getReceipt(id: string): Promise<Receipt> {
-    return this.read(getReceipt({ client: this.sdkClient, path: { id } }));
+  /** One expense with its payment ledger; list rows omit the ledger. */
+  getExpense(id: string): Promise<Expense> {
+    return this.read(getExpense({ client: this.sdkClient, path: { id } }));
   }
 
   /**
@@ -582,29 +582,29 @@ export class OpsApiClient {
     return this.read(listIamAudit({ client: this.sdkClient, query }));
   }
 
-  /** Uploads the receipt file and metadata as one multipart request. */
-  createReceipt(body: CreateReceiptData["body"]): Promise<Receipt> {
-    return this.read(createReceipt({ client: this.sdkClient, body }));
+  /** Uploads the expense file and metadata as one multipart request. */
+  createExpense(body: CreateExpenseData["body"]): Promise<Expense> {
+    return this.read(createExpense({ client: this.sdkClient, body }));
   }
 
-  /** Adds one payment to the receipt ledger; a full receipt rejects it with 409. */
-  recordReceiptPayment(
+  /** Adds one payment to the expense ledger; a full expense rejects it with 409. */
+  recordExpensePayment(
     id: string,
-    body: RecordReceiptPaymentInput,
-  ): Promise<ReceiptPayment> {
+    body: RecordExpensePaymentInput,
+  ): Promise<ExpensePayment> {
     return this.read(
-      recordReceiptPayment({ client: this.sdkClient, path: { id }, body }),
+      recordExpensePayment({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
   /** Voids one recorded payment; the row stays in the ledger and leaves the paid total. */
-  voidReceiptPayment(
+  voidExpensePayment(
     id: string,
     paymentId: string,
-    body: VoidReceiptPaymentInput,
-  ): Promise<ReceiptPayment> {
+    body: VoidExpensePaymentInput,
+  ): Promise<ExpensePayment> {
     return this.read(
-      voidReceiptPayment({
+      voidExpensePayment({
         client: this.sdkClient,
         path: { id, paymentId },
         body,
@@ -612,10 +612,10 @@ export class OpsApiClient {
     );
   }
 
-  /** Fetches the stored receipt file; the endpoint needs the bearer token, so it cannot be an <img src>. */
-  async downloadReceiptFile(id: string): Promise<Blob> {
+  /** Fetches the stored expense file; the endpoint needs the bearer token, so it cannot be an <img src>. */
+  async downloadExpenseFile(id: string): Promise<Blob> {
     const response = await this.request(
-      `/receipts/${encodeURIComponent(id)}/file`,
+      `/expenses/${encodeURIComponent(id)}/file`,
     );
     if (!response.ok) throw await this.error(response, undefined);
     return response.blob();

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// inventoryTables and receiptsTables are the cross-module table names ADR-052
+// inventoryTables and expensesTables are the cross-module table names ADR-052
 // forbids each package from naming. The lists are explicit so a new ledger
 // table must be added here deliberately.
 var inventoryTables = []string{
@@ -23,27 +23,27 @@ var inventoryTables = []string{
 	"inventory.org_field_configs",
 }
 
-var receiptsTables = []string{
-	"receipts.receipts",
-	"receipts.receipt_lines",
-	"receipts.receipt_categories",
-	"receipts.receipt_payments",
-	"receipts.currencies",
-	"receipts.currency_denominations",
-	"receipts.exchange_rates",
-	"receipts.org_field_configs",
+var expensesTables = []string{
+	"expenses.expenses",
+	"expenses.expense_lines",
+	"expenses.expense_categories",
+	"expenses.expense_payments",
+	"expenses.currencies",
+	"expenses.currency_denominations",
+	"expenses.exchange_rates",
+	"expenses.org_field_configs",
 }
 
-// TestCrossModuleSQLBoundary is the ADR-052 enforcement point: receipts may not
-// name an inventory table and inventory may not name a receipts table. Cross-
+// TestCrossModuleSQLBoundary is the ADR-052 enforcement point: expenses may not
+// name an inventory table and inventory may not name an expenses table. Cross-
 // module reads go through a Go port instead.
 func TestCrossModuleSQLBoundary(t *testing.T) {
 	for _, check := range []struct {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "receipts", forbidden: inventoryTables},
-		{dir: "inventory", forbidden: receiptsTables},
+		{dir: "expenses", forbidden: inventoryTables},
+		{dir: "inventory", forbidden: expensesTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
 			t.Error(err)
@@ -55,7 +55,7 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 	if err := checkText("SELECT id FROM inventory.items WHERE org_id=$1", inventoryTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy inventory reference")
 	}
-	if err := checkText("SELECT id FROM receipts.receipt_lines WHERE org_id=$1", receiptsTables); err == nil {
+	if err := checkText("SELECT id FROM expenses.expense_lines WHERE org_id=$1", expensesTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy receipts reference")
 	}
 }

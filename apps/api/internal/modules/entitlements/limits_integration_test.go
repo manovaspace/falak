@@ -26,7 +26,7 @@ func TestLimitsOverridesAndEffectiveResolution(t *testing.T) {
 	planKey := "metered-test"
 	planSeats := int64(10)
 	planItems := int64(500)
-	planReceipts := int64(100)
+	planExpenses := int64(100)
 	planStorage := int64(1024 * 1024)
 	if _, err := store.UpsertPlan(ctx, entitlements.Plan{
 		Key:     planKey,
@@ -36,7 +36,7 @@ func TestLimitsOverridesAndEffectiveResolution(t *testing.T) {
 		Limits: entitlements.Limits{
 			Seats:            &planSeats,
 			ActiveItems:      &planItems,
-			ReceiptsPerMonth: &planReceipts,
+			ExpensesPerMonth: &planExpenses,
 			StorageBytes:     &planStorage,
 		},
 		Active: true,
@@ -82,9 +82,9 @@ func TestLimitsOverridesAndEffectiveResolution(t *testing.T) {
 	if effective.ActiveItems == nil || *effective.ActiveItems != overrideItems {
 		t.Fatalf("effective active items = %v, want override %d", effective.ActiveItems, overrideItems)
 	}
-	// Plan value remains for untouched receipts per month and storage bytes
-	if effective.ReceiptsPerMonth == nil || *effective.ReceiptsPerMonth != planReceipts {
-		t.Fatalf("effective receipts = %v, want plan %d", effective.ReceiptsPerMonth, planReceipts)
+	// Plan value remains for untouched expenses per month and storage bytes
+	if effective.ExpensesPerMonth == nil || *effective.ExpensesPerMonth != planExpenses {
+		t.Fatalf("effective expenses = %v, want plan %d", effective.ExpensesPerMonth, planExpenses)
 	}
 
 	// 4. Verify audit row has actor, reason, before, after
@@ -318,7 +318,7 @@ func TestPlanStatusReportsUsageAboveALoweredLimit(t *testing.T) {
 	usages := planlimits.Usages{
 		planlimits.MeterSeats:            fixedUsage(4),
 		planlimits.MeterActiveItems:      fixedUsage(3),
-		planlimits.MeterReceiptsPerMonth: fixedUsage(0),
+		planlimits.MeterExpensesPerMonth: fixedUsage(0),
 		planlimits.MeterStorageBytes:     fixedUsage(0),
 	}
 	status, err := store.PlanStatus(ctx, testutil.OrgID, usages)
@@ -331,7 +331,7 @@ func TestPlanStatusReportsUsageAboveALoweredLimit(t *testing.T) {
 	want := []entitlements.MeterStatus{
 		{Meter: planlimits.MeterSeats, Limit: nil, Used: 4},
 		{Meter: planlimits.MeterActiveItems, Limit: testutil.Int64(1), Used: 3},
-		{Meter: planlimits.MeterReceiptsPerMonth, Limit: nil, Used: 0},
+		{Meter: planlimits.MeterExpensesPerMonth, Limit: nil, Used: 0},
 		{Meter: planlimits.MeterStorageBytes, Limit: nil, Used: 0},
 	}
 	if len(status.Meters) != len(want) {
@@ -350,7 +350,7 @@ func TestPlanStatusWithoutASubscriptionIsUnlimited(t *testing.T) {
 	status, err := store.PlanStatus(context.Background(), uuid.New(), planlimits.Usages{
 		planlimits.MeterSeats:            fixedUsage(0),
 		planlimits.MeterActiveItems:      fixedUsage(0),
-		planlimits.MeterReceiptsPerMonth: fixedUsage(0),
+		planlimits.MeterExpensesPerMonth: fixedUsage(0),
 		planlimits.MeterStorageBytes:     fixedUsage(0),
 	})
 	if err != nil {

@@ -13,7 +13,7 @@ func TestValidateLimitsAcceptsNonNegativeAndNil(t *testing.T) {
 	limits := entitlements.Limits{
 		Seats:            &val0,
 		ActiveItems:      &val10,
-		ReceiptsPerMonth: nil,
+		ExpensesPerMonth: nil,
 		StorageBytes:     nil,
 	}
 	if err := entitlements.ValidateLimits(limits); err != nil {
@@ -26,7 +26,7 @@ func TestValidateLimitsRejectsNegativeValues(t *testing.T) {
 	for _, l := range []entitlements.Limits{
 		{Seats: &neg},
 		{ActiveItems: &neg},
-		{ReceiptsPerMonth: &neg},
+		{ExpensesPerMonth: &neg},
 		{StorageBytes: &neg},
 	} {
 		if err := entitlements.ValidateLimits(l); !errors.Is(err, entitlements.ErrInvalidLimits) {

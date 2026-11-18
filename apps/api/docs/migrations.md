@@ -85,7 +85,7 @@ schema. The dump is the recovery point if anything else goes wrong.
 The identity service (`cmd/identity`) reads `DATABASE_URL`, `PORT`,
 `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`,
 `COOKIE_SECURE`, `DEPLOYMENT_ENVIRONMENT` and `IDENTITY_INTERNAL_TOKEN`. It does
-not read the S3 settings. A receipts process in split mode additionally reads
+not read the S3 settings. An expenses process in split mode additionally reads
 `IDENTITY_MODE=http`, `IDENTITY_URL` and the same `IDENTITY_INTERNAL_TOKEN`.
 `cmd/all` ignores `IDENTITY_MODE` and always uses the in-process strategy. The
 token value lives only in the environment; no value is committed.
@@ -158,18 +158,18 @@ backfills existing rows with that value through the migration-time setting
 `falak.default_org_id`; `cmd/migrate` reads it from `DEFAULT_ORG_ID` and sets it
 on every connection it opens.
 
-Every table in the `receipts`, `inventory` and `identity` schemas is
+Every table in the `expenses`, `inventory` and `identity` schemas is
 tenant-owned unless the table is global reference data that is identical for
 every customer and is never edited by one:
 
 | Schema | Table | Ownership | Reason |
 | --- | --- | --- | --- |
-| `receipts` | `receipt_categories` | tenant-owned | Categories are product data and may diverge per organization. |
-| `receipts` | `currencies` | global reference | ISO currency list; identical for every customer and not edited by one. |
-| `receipts` | `currency_denominations` | global reference | Denominations are tied to the global currency list. |
-| `receipts` | `exchange_rates` | tenant-owned | Effective-dated rate rows; default tenant-owned until a shared rate source is decided. |
-| `receipts` | `receipts` | tenant-owned | Purchase records belong to one organization. |
-| `receipts` | `receipt_payments` | tenant-owned | Payments belong to a receipt. |
+| `expenses` | `expense_categories` | tenant-owned | Categories are product data and may diverge per organization. |
+| `expenses` | `currencies` | global reference | ISO currency list; identical for every customer and not edited by one. |
+| `expenses` | `currency_denominations` | global reference | Denominations are tied to the global currency list. |
+| `expenses` | `exchange_rates` | tenant-owned | Effective-dated rate rows; default tenant-owned until a shared rate source is decided. |
+| `expenses` | `expenses` | tenant-owned | Purchase records belong to one organization. |
+| `expenses` | `expense_payments` | tenant-owned | Payments belong to an expense. |
 | `inventory` | `categories` | tenant-owned | Catalog rows belong to one organization. |
 | `inventory` | `locations` | tenant-owned | Physical locations belong to one organization. |
 | `inventory` | `items` | tenant-owned | Catalog rows belong to one organization. |
@@ -280,7 +280,7 @@ and one table:
 | `entitlements.org_modules` | One row per `(org_id, module)` with `enabled`, an optional `valid_until` and `updated_at` |
 
 The table is tenant-owned: `org_id` is part of the primary key and every query
-filters by it. The module names are `inventory` and `finance`; receipts are the
+filters by it. The module names are `inventory` and `finance`; expenses are the
 first finance feature. The migration enables both modules for every
 organization that already owns identity data, plus the organization in
 `falak.default_org_id` (`fryto.default_org_id` before the rename), and leaves an operator's existing choice alone on a
@@ -304,7 +304,7 @@ does not allow. `list` prints one row per `(org, module)`, including
 [`modules/entitlements.md`](modules/entitlements.md).
 
 `internal/modules/entitlements` checks the module on every inventory and
-receipts route before the permission check. A disabled or expired module
+expenses route before the permission check. A disabled or expired module
 answers `403 {"error":"module_not_enabled","module":"…"}`. `/auth/session`
 returns the enabled module names in `modules` so the web app can hide menus.
 
@@ -395,7 +395,7 @@ The table is append-only. This repository's compose and deploy shapes connect
 with one `DATABASE_URL`, which is the database owner, so a table privilege grant
 to a separate application role is not expressible here. The migration therefore
 enforces append-only with `identity.iam_audit_append_only`, a trigger that
-raises on every `UPDATE` and `DELETE` (the same shape as the receipt-payment
+raises on every `UPDATE` and `DELETE` (the same shape as the expense-payment
 ledger). A deployment that introduces a non-owner application role should grant
 that role `INSERT` and `SELECT` only; do not grant `UPDATE` or `DELETE`.
 
@@ -455,15 +455,15 @@ The keys that identify a row inside a tenant now include `org_id`:
 | `inventory.item_location_settings` | `(org_id, item_id, location_id)`, `(org_id, id)` |
 | `inventory.inventory_movement_batches` | `(org_id, request_id)`, `(org_id, id)` |
 | `inventory.reasons` | `(org_id, slug)` |
-| `receipts.receipt_categories` | `(org_id, slug)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
-| `receipts.receipts` | `(org_id, object_key)`, `(org_id, id)` |
-| `receipts.receipt_payments` | `(org_id, idempotency_key)`, `(org_id, id)` |
-| `receipts.exchange_rates` | `(org_id, base_currency, quote_currency, effective_at)` |
+| `expenses.expense_categories` | `(org_id, slug)`, `(org_id, name_fa)`, `(org_id, name_en)`, `(org_id, id)` |
+| `expenses.expenses` | `(org_id, object_key)`, `(org_id, id)` |
+| `expenses.expense_payments` | `(org_id, idempotency_key)`, `(org_id, id)` |
+| `expenses.exchange_rates` | `(org_id, base_currency, quote_currency, effective_at)` |
 
 Foreign keys between tenant tables include `org_id`, so a child cannot point at
 another organization's parent: category parent, location parent, item category,
-item-location settings, stock movements (item, location, batch), receipt
-category and payment receipt. The stores' `ON CONFLICT` targets match the new
+item-location settings, stock movements (item, location, batch), expense
+category and payment expense. The stores' `ON CONFLICT` targets match the new
 keys, including `(org_id, subject_id)`, `(org_id, subject_id, role)`,
 `(org_id, idempotency_key)`, `(org_id, request_id)` and
 `(org_id, item_id, location_id)`.

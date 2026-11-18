@@ -1,12 +1,12 @@
 import { balanceKey } from "@falak/core";
 import type {
+  Expense as ApiExpense,
+  ExpensePayment as ApiExpensePayment,
   Item as ApiItem,
   Location as ApiLocation,
-  Receipt as ApiReceipt,
-  ReceiptPayment as ApiReceiptPayment,
   Category,
   CategoryInput,
-  CreateReceiptData,
+  CreateExpenseData,
   InventoryBalance,
   ItemInput,
   LocationInput,
@@ -16,12 +16,12 @@ import type {
 import { displayName } from "../display-name";
 import type {
   ActionType,
+  Expense,
+  ExpenseDraft,
+  ExpensePayment,
   Item,
   MovementLine,
   NamedEntity,
-  Receipt,
-  ReceiptDraft,
-  ReceiptPayment,
   Transaction,
   User,
 } from "../store";
@@ -304,7 +304,7 @@ function optionalNumber(value: string | null | undefined): number | undefined {
 }
 
 /** Maps one ledger row; voided rows stay in the list for audit. */
-export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
+export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
   return {
     id: payment.id,
     amount: optionalNumber(payment.entered_amount) ?? 0,
@@ -319,37 +319,37 @@ export function paymentToUi(payment: ApiReceiptPayment): ReceiptPayment {
   };
 }
 
-export function receiptToUi(receipt: ApiReceipt): Receipt {
+export function expenseToUi(expense: ApiExpense): Expense {
   return {
-    id: receipt.id,
-    title: receipt.title ?? undefined,
-    categoryId: receipt.category_id,
-    amount: optionalNumber(receipt.entered_amount) ?? 0,
-    dueOn: receipt.due_on ?? undefined,
+    id: expense.id,
+    title: expense.title ?? undefined,
+    categoryId: expense.category_id,
+    amount: optionalNumber(expense.entered_amount) ?? 0,
+    dueOn: expense.due_on ?? undefined,
     // Rows written before the payment ledger existed have no totals; default
     // rather than emit NaN.
-    paid: optionalNumber(receipt.paid_entered_amount) ?? 0,
-    remaining: optionalNumber(receipt.remaining_entered_amount) ?? 0,
-    status: receipt.status ?? "unpaid",
-    isOverdue: receipt.is_overdue ?? false,
-    payments: (receipt.payments ?? []).map(paymentToUi),
-    quantity: optionalNumber(receipt.quantity),
-    quantityUnit: receipt.quantity_unit ?? undefined,
-    notes: receipt.notes ?? undefined,
-    purchaseAt: receipt.purchase_at,
-    uploaderSubject: receipt.uploader_subject,
-    uploaderName: receipt.uploader_name,
-    originalFilename: receipt.original_filename ?? undefined,
-    mediaType: receipt.media_type ?? undefined,
-    fileSize: receipt.file_size ?? undefined,
-    createdAt: receipt.created_at,
+    paid: optionalNumber(expense.paid_entered_amount) ?? 0,
+    remaining: optionalNumber(expense.remaining_entered_amount) ?? 0,
+    status: expense.status ?? "unpaid",
+    isOverdue: expense.is_overdue ?? false,
+    payments: (expense.payments ?? []).map(paymentToUi),
+    quantity: optionalNumber(expense.quantity),
+    quantityUnit: expense.quantity_unit ?? undefined,
+    notes: expense.notes ?? undefined,
+    purchaseAt: expense.purchase_at,
+    uploaderSubject: expense.uploader_subject,
+    uploaderName: expense.uploader_name,
+    originalFilename: expense.original_filename ?? undefined,
+    mediaType: expense.media_type ?? undefined,
+    fileSize: expense.file_size ?? undefined,
+    createdAt: expense.created_at,
   };
 }
 
-/** Multipart body for the receipt upload; amounts travel as exact decimal strings. */
-export function receiptDraftToBody(
-  draft: ReceiptDraft,
-): CreateReceiptData["body"] {
+/** Multipart body for the expense upload; amounts travel as exact decimal strings. */
+export function expenseDraftToBody(
+  draft: ExpenseDraft,
+): CreateExpenseData["body"] {
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),

@@ -4,8 +4,8 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | `${string}://${string}` | `${string}://${string}` | (string & {});
 };
 
-export type ReceiptPage = {
-    items: Array<Receipt>;
+export type ExpensePage = {
+    items: Array<Expense>;
     page: number;
     page_size: number;
     total: number;
@@ -205,7 +205,7 @@ export type RoleAssignment = {
     last_seen_at: string;
 };
 
-export type ReceiptCategory = {
+export type ExpenseCategory = {
     id: string;
     slug: string;
     name_fa: string;
@@ -213,7 +213,7 @@ export type ReceiptCategory = {
     sort_order: number;
 };
 
-export type Receipt = {
+export type Expense = {
     id: string;
     title?: string | null;
     category_id: string;
@@ -225,7 +225,7 @@ export type Receipt = {
     entered_amount: string;
     amount_minor_units: string;
     /**
-     * Calendar due date as YYYY-MM-DD, or null when the receipt has none
+     * Calendar due date as YYYY-MM-DD, or null when the expense has none
      */
     due_on: string | null;
     /**
@@ -252,7 +252,7 @@ export type Receipt = {
     /**
      * Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty
      */
-    payments?: Array<ReceiptPayment>;
+    payments?: Array<ExpensePayment>;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -263,7 +263,7 @@ export type Receipt = {
      */
     uploader_name: string;
     /**
-     * Null when the receipt has no photo
+     * Null when the expense has no photo
      */
     original_filename: string | null;
     media_type: string | null;
@@ -276,14 +276,14 @@ export type Receipt = {
         [key: string]: unknown;
     };
     /**
-     * Relational line items; empty unless the organization enables receipt_lines_enabled
+     * Relational line items; empty unless the organization enables expense_lines_enabled
      */
-    lines?: Array<ReceiptLine>;
+    lines?: Array<ExpenseLine>;
 };
 
-export type ReceiptLine = {
+export type ExpenseLine = {
     id: string;
-    receipt_id: string;
+    expense_id: string;
     /**
      * Inventory item resolved through the inventory port
      */
@@ -297,9 +297,9 @@ export type ReceiptLine = {
     };
 };
 
-export type ReceiptPayment = {
+export type ExpensePayment = {
     id: string;
-    receipt_id: string;
+    expense_id: string;
     /**
      * Toman decimal exactly as recorded
      */
@@ -326,7 +326,7 @@ export type ReceiptPayment = {
     void_reason?: string | null;
 };
 
-export type ReceiptLineInput = {
+export type ExpenseLineInput = {
     /**
      * Inventory item resolved through the inventory port
      */
@@ -340,7 +340,7 @@ export type ReceiptLineInput = {
     };
 };
 
-export type RecordReceiptPaymentInput = {
+export type RecordExpensePaymentInput = {
     /**
      * Positive Toman decimal; stored as exact Rial value
      */
@@ -358,14 +358,14 @@ export type RecordReceiptPaymentInput = {
     idempotency_key?: string | null;
 };
 
-export type VoidReceiptPaymentInput = {
+export type VoidExpensePaymentInput = {
     /**
      * Why the payment is voided; kept with the voided row for audit
      */
     reason: string;
 };
 
-export type ReceiptUpdateInput = {
+export type ExpenseUpdateInput = {
     title?: string | null;
     category_id?: string;
     /**
@@ -387,9 +387,9 @@ export type ReceiptUpdateInput = {
         [key: string]: unknown;
     };
     /**
-     * Absent keeps the current lines; requires receipt_lines_enabled
+     * Absent keeps the current lines; requires expense_lines_enabled
      */
-    lines?: Array<ReceiptLineInput>;
+    lines?: Array<ExpenseLineInput>;
 };
 
 export type IamPermission = {
@@ -688,14 +688,14 @@ export type InventoryFieldConfigInput = {
     fields: Array<FieldDefinition>;
 };
 
-export type ReceiptFieldConfig = {
+export type ExpenseFieldConfig = {
     org_id: string;
-    receipt_lines_enabled: boolean;
+    expense_lines_enabled: boolean;
     fields: Array<FieldDefinition>;
 };
 
-export type ReceiptFieldConfigInput = {
-    receipt_lines_enabled: boolean;
+export type ExpenseFieldConfigInput = {
+    expense_lines_enabled: boolean;
     fields: Array<FieldDefinition>;
 };
 
@@ -871,7 +871,7 @@ export type ModuleRequest = {
 export type StaffLimits = {
     seats?: number | null;
     active_items?: number | null;
-    receipts_per_month?: number | null;
+    expenses_per_month?: number | null;
     storage_bytes?: number | null;
 };
 
@@ -930,7 +930,7 @@ export type StaffOpenRequest = {
 export type StaffUsage = {
     seats: number;
     active_items: number;
-    receipts_per_month: number;
+    expenses_per_month: number;
     storage_bytes: number;
     updated_at: string;
 };
@@ -1020,7 +1020,7 @@ export type StaffAuditItem = {
 };
 
 export type PlanMeter = {
-    meter: 'seats' | 'active_items' | 'receipts_per_month' | 'storage_bytes';
+    meter: 'seats' | 'active_items' | 'expenses_per_month' | 'storage_bytes';
     /**
      * The plan's cap on the meter; null when the plan leaves it unlimited
      */
@@ -1044,7 +1044,7 @@ export type PlanStatus = {
  */
 export type PlanLimitError = {
     error: 'plan_limit_reached';
-    meter: 'seats' | 'active_items' | 'receipts_per_month' | 'storage_bytes';
+    meter: 'seats' | 'active_items' | 'expenses_per_month' | 'storage_bytes';
     /**
      * The plan's cap on the meter
      */
@@ -2601,64 +2601,64 @@ export type SetReasonActiveResponses = {
 
 export type SetReasonActiveResponse = SetReasonActiveResponses[keyof SetReasonActiveResponses];
 
-export type ListReceiptCategoriesData = {
+export type ListExpenseCategoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/receipt-categories';
+    url: '/api/v1/expense-categories';
 };
 
-export type ListReceiptCategoriesErrors = {
+export type ListExpenseCategoriesErrors = {
     /**
      * Standard API error envelope.
      */
     default: ErrorEnvelope;
 };
 
-export type ListReceiptCategoriesError = ListReceiptCategoriesErrors[keyof ListReceiptCategoriesErrors];
+export type ListExpenseCategoriesError = ListExpenseCategoriesErrors[keyof ListExpenseCategoriesErrors];
 
-export type ListReceiptCategoriesResponses = {
+export type ListExpenseCategoriesResponses = {
     /**
-     * Active receipt categories remain an unpaged array.
+     * Active expense categories remain an unpaged array.
      */
-    200: Array<ReceiptCategory>;
+    200: Array<ExpenseCategory>;
 };
 
-export type ListReceiptCategoriesResponse = ListReceiptCategoriesResponses[keyof ListReceiptCategoriesResponses];
+export type ListExpenseCategoriesResponse = ListExpenseCategoriesResponses[keyof ListExpenseCategoriesResponses];
 
-export type GetReceiptFieldConfigData = {
+export type GetExpenseFieldConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/receipts/field-config';
+    url: '/api/v1/expenses/field-config';
 };
 
-export type GetReceiptFieldConfigErrors = {
+export type GetExpenseFieldConfigErrors = {
     /**
      * Standard API error envelope.
      */
     default: ErrorEnvelope;
 };
 
-export type GetReceiptFieldConfigError = GetReceiptFieldConfigErrors[keyof GetReceiptFieldConfigErrors];
+export type GetExpenseFieldConfigError = GetExpenseFieldConfigErrors[keyof GetExpenseFieldConfigErrors];
 
-export type GetReceiptFieldConfigResponses = {
+export type GetExpenseFieldConfigResponses = {
     /**
-     * Configured optional receipt fields.
+     * Configured optional expense fields.
      */
-    200: ReceiptFieldConfig;
+    200: ExpenseFieldConfig;
 };
 
-export type GetReceiptFieldConfigResponse = GetReceiptFieldConfigResponses[keyof GetReceiptFieldConfigResponses];
+export type GetExpenseFieldConfigResponse = GetExpenseFieldConfigResponses[keyof GetExpenseFieldConfigResponses];
 
-export type SaveReceiptFieldConfigData = {
-    body: ReceiptFieldConfigInput;
+export type SaveExpenseFieldConfigData = {
+    body: ExpenseFieldConfigInput;
     path?: never;
     query?: never;
-    url: '/api/v1/receipts/field-config';
+    url: '/api/v1/expenses/field-config';
 };
 
-export type SaveReceiptFieldConfigErrors = {
+export type SaveExpenseFieldConfigErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2669,18 +2669,18 @@ export type SaveReceiptFieldConfigErrors = {
     default: ErrorEnvelope;
 };
 
-export type SaveReceiptFieldConfigError = SaveReceiptFieldConfigErrors[keyof SaveReceiptFieldConfigErrors];
+export type SaveExpenseFieldConfigError = SaveExpenseFieldConfigErrors[keyof SaveExpenseFieldConfigErrors];
 
-export type SaveReceiptFieldConfigResponses = {
+export type SaveExpenseFieldConfigResponses = {
     /**
-     * Saved optional receipt fields.
+     * Saved optional expense fields.
      */
-    200: ReceiptFieldConfig;
+    200: ExpenseFieldConfig;
 };
 
-export type SaveReceiptFieldConfigResponse = SaveReceiptFieldConfigResponses[keyof SaveReceiptFieldConfigResponses];
+export type SaveExpenseFieldConfigResponse = SaveExpenseFieldConfigResponses[keyof SaveExpenseFieldConfigResponses];
 
-export type ListReceiptsData = {
+export type ListExpensesData = {
     body?: never;
     path?: never;
     query?: {
@@ -2701,7 +2701,7 @@ export type ListReceiptsData = {
          */
         status?: 'unpaid' | 'partial' | 'paid' | 'overdue';
         /**
-         * Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the receipt id, so paging never repeats or skips a row.
+         * Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the expense id, so paging never repeats or skips a row.
          */
         sort?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc' | 'due_asc';
         /**
@@ -2717,10 +2717,10 @@ export type ListReceiptsData = {
          */
         to?: string;
     };
-    url: '/api/v1/receipts';
+    url: '/api/v1/expenses';
 };
 
-export type ListReceiptsErrors = {
+export type ListExpensesErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2731,18 +2731,18 @@ export type ListReceiptsErrors = {
     default: ErrorEnvelope;
 };
 
-export type ListReceiptsError = ListReceiptsErrors[keyof ListReceiptsErrors];
+export type ListExpensesError = ListExpensesErrors[keyof ListExpensesErrors];
 
-export type ListReceiptsResponses = {
+export type ListExpensesResponses = {
     /**
-     * Receipt page
+     * Expense page
      */
-    200: ReceiptPage;
+    200: ExpensePage;
 };
 
-export type ListReceiptsResponse = ListReceiptsResponses[keyof ListReceiptsResponses];
+export type ListExpensesResponse = ListExpensesResponses[keyof ListExpensesResponses];
 
-export type CreateReceiptData = {
+export type CreateExpenseData = {
     body: {
         title?: string;
         category_id: string;
@@ -2769,7 +2769,7 @@ export type CreateReceiptData = {
          */
         extras?: string;
         /**
-         * JSON array of receipt lines; requires receipt_lines_enabled for the organization
+         * JSON array of expense lines; requires expense_lines_enabled for the organization
          */
         lines?: string;
         /**
@@ -2791,10 +2791,10 @@ export type CreateReceiptData = {
     };
     path?: never;
     query?: never;
-    url: '/api/v1/receipts';
+    url: '/api/v1/expenses';
 };
 
-export type CreateReceiptErrors = {
+export type CreateExpenseErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2817,18 +2817,18 @@ export type CreateReceiptErrors = {
     default: ErrorEnvelope;
 };
 
-export type CreateReceiptError = CreateReceiptErrors[keyof CreateReceiptErrors];
+export type CreateExpenseError = CreateExpenseErrors[keyof CreateExpenseErrors];
 
-export type CreateReceiptResponses = {
+export type CreateExpenseResponses = {
     /**
-     * Receipt metadata created.
+     * Expense metadata created.
      */
-    201: Receipt;
+    201: Expense;
 };
 
-export type CreateReceiptResponse = CreateReceiptResponses[keyof CreateReceiptResponses];
+export type CreateExpenseResponse = CreateExpenseResponses[keyof CreateExpenseResponses];
 
-export type ExportReceiptsCsvData = {
+export type ExportExpensesCsvData = {
     body?: never;
     path?: never;
     query?: {
@@ -2849,37 +2849,37 @@ export type ExportReceiptsCsvData = {
          */
         to?: string;
     };
-    url: '/api/v1/receipts/export.csv';
+    url: '/api/v1/expenses/export.csv';
 };
 
-export type ExportReceiptsCsvErrors = {
+export type ExportExpensesCsvErrors = {
     /**
      * Standard API error envelope.
      */
     default: ErrorEnvelope;
 };
 
-export type ExportReceiptsCsvError = ExportReceiptsCsvErrors[keyof ExportReceiptsCsvErrors];
+export type ExportExpensesCsvError = ExportExpensesCsvErrors[keyof ExportExpensesCsvErrors];
 
-export type ExportReceiptsCsvResponses = {
+export type ExportExpensesCsvResponses = {
     /**
      * CSV export
      */
     200: string;
 };
 
-export type ExportReceiptsCsvResponse = ExportReceiptsCsvResponses[keyof ExportReceiptsCsvResponses];
+export type ExportExpensesCsvResponse = ExportExpensesCsvResponses[keyof ExportExpensesCsvResponses];
 
-export type GetReceiptData = {
+export type GetExpenseData = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/receipts/{id}';
+    url: '/api/v1/expenses/{id}';
 };
 
-export type GetReceiptErrors = {
+export type GetExpenseErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2890,27 +2890,27 @@ export type GetReceiptErrors = {
     default: ErrorEnvelope;
 };
 
-export type GetReceiptError = GetReceiptErrors[keyof GetReceiptErrors];
+export type GetExpenseError = GetExpenseErrors[keyof GetExpenseErrors];
 
-export type GetReceiptResponses = {
+export type GetExpenseResponses = {
     /**
-     * Receipt metadata.
+     * Expense metadata.
      */
-    200: Receipt;
+    200: Expense;
 };
 
-export type GetReceiptResponse = GetReceiptResponses[keyof GetReceiptResponses];
+export type GetExpenseResponse = GetExpenseResponses[keyof GetExpenseResponses];
 
-export type UpdateReceiptData = {
-    body: ReceiptUpdateInput;
+export type UpdateExpenseData = {
+    body: ExpenseUpdateInput;
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/receipts/{id}';
+    url: '/api/v1/expenses/{id}';
 };
 
-export type UpdateReceiptErrors = {
+export type UpdateExpenseErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2921,27 +2921,27 @@ export type UpdateReceiptErrors = {
     default: ErrorEnvelope;
 };
 
-export type UpdateReceiptError = UpdateReceiptErrors[keyof UpdateReceiptErrors];
+export type UpdateExpenseError = UpdateExpenseErrors[keyof UpdateExpenseErrors];
 
-export type UpdateReceiptResponses = {
+export type UpdateExpenseResponses = {
     /**
-     * Updated receipt metadata.
+     * Updated expense metadata.
      */
-    200: Receipt;
+    200: Expense;
 };
 
-export type UpdateReceiptResponse = UpdateReceiptResponses[keyof UpdateReceiptResponses];
+export type UpdateExpenseResponse = UpdateExpenseResponses[keyof UpdateExpenseResponses];
 
-export type RecordReceiptPaymentData = {
-    body: RecordReceiptPaymentInput;
+export type RecordExpensePaymentData = {
+    body: RecordExpensePaymentInput;
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/receipts/{id}/payments';
+    url: '/api/v1/expenses/{id}/payments';
 };
 
-export type RecordReceiptPaymentErrors = {
+export type RecordExpensePaymentErrors = {
     /**
      * Standard API error envelope.
      */
@@ -2960,28 +2960,28 @@ export type RecordReceiptPaymentErrors = {
     default: ErrorEnvelope;
 };
 
-export type RecordReceiptPaymentError = RecordReceiptPaymentErrors[keyof RecordReceiptPaymentErrors];
+export type RecordExpensePaymentError = RecordExpensePaymentErrors[keyof RecordExpensePaymentErrors];
 
-export type RecordReceiptPaymentResponses = {
+export type RecordExpensePaymentResponses = {
     /**
      * Payment recorded.
      */
-    201: ReceiptPayment;
+    201: ExpensePayment;
 };
 
-export type RecordReceiptPaymentResponse = RecordReceiptPaymentResponses[keyof RecordReceiptPaymentResponses];
+export type RecordExpensePaymentResponse = RecordExpensePaymentResponses[keyof RecordExpensePaymentResponses];
 
-export type VoidReceiptPaymentData = {
-    body: VoidReceiptPaymentInput;
+export type VoidExpensePaymentData = {
+    body: VoidExpensePaymentInput;
     path: {
         id: string;
         paymentId: string;
     };
     query?: never;
-    url: '/api/v1/receipts/{id}/payments/{paymentId}/void';
+    url: '/api/v1/expenses/{id}/payments/{paymentId}/void';
 };
 
-export type VoidReceiptPaymentErrors = {
+export type VoidExpensePaymentErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3000,43 +3000,43 @@ export type VoidReceiptPaymentErrors = {
     default: ErrorEnvelope;
 };
 
-export type VoidReceiptPaymentError = VoidReceiptPaymentErrors[keyof VoidReceiptPaymentErrors];
+export type VoidExpensePaymentError = VoidExpensePaymentErrors[keyof VoidExpensePaymentErrors];
 
-export type VoidReceiptPaymentResponses = {
+export type VoidExpensePaymentResponses = {
     /**
      * Payment voided; the response carries the void fields.
      */
-    200: ReceiptPayment;
+    200: ExpensePayment;
 };
 
-export type VoidReceiptPaymentResponse = VoidReceiptPaymentResponses[keyof VoidReceiptPaymentResponses];
+export type VoidExpensePaymentResponse = VoidExpensePaymentResponses[keyof VoidExpensePaymentResponses];
 
-export type DownloadReceiptFileData = {
+export type DownloadExpenseFileData = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/receipts/{id}/file';
+    url: '/api/v1/expenses/{id}/file';
 };
 
-export type DownloadReceiptFileErrors = {
+export type DownloadExpenseFileErrors = {
     /**
      * Standard API error envelope.
      */
     default: ErrorEnvelope;
 };
 
-export type DownloadReceiptFileError = DownloadReceiptFileErrors[keyof DownloadReceiptFileErrors];
+export type DownloadExpenseFileError = DownloadExpenseFileErrors[keyof DownloadExpenseFileErrors];
 
-export type DownloadReceiptFileResponses = {
+export type DownloadExpenseFileResponses = {
     /**
-     * Receipt file bytes.
+     * Expense file bytes.
      */
     200: Blob | File;
 };
 
-export type DownloadReceiptFileResponse = DownloadReceiptFileResponses[keyof DownloadReceiptFileResponses];
+export type DownloadExpenseFileResponse = DownloadExpenseFileResponses[keyof DownloadExpenseFileResponses];
 
 export type GetItemLogoData = {
     body?: never;

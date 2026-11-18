@@ -1,4 +1,4 @@
-// Package outbox is the receipts producer's transactional outbox.
+// Package outbox is the expenses producer's transactional outbox.
 //
 // A payment writes its event in the same transaction as the ledger row, and a
 // Relay publishes committed rows to the message bus. The schema mirrors

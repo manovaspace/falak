@@ -2026,7 +2026,7 @@
             "enum": [
               "seats",
               "active_items",
-              "receipts_per_month",
+              "expenses_per_month",
               "storage_bytes"
             ],
             "type": "string"
@@ -2059,7 +2059,7 @@
             "enum": [
               "seats",
               "active_items",
-              "receipts_per_month",
+              "expenses_per_month",
               "storage_bytes"
             ],
             "type": "string"
@@ -2217,7 +2217,7 @@
           }
         ]
       },
-      "Receipt": {
+      "Expense": {
         "properties": {
           "amount_minor_units": {
             "type": "string"
@@ -2246,7 +2246,7 @@
             "type": "string"
           },
           "due_on": {
-            "description": "Calendar due date as YYYY-MM-DD, or null when the receipt has none",
+            "description": "Calendar due date as YYYY-MM-DD, or null when the expense has none",
             "type": [
               "string",
               "null"
@@ -2276,9 +2276,9 @@
             "type": "boolean"
           },
           "lines": {
-            "description": "Relational line items; empty unless the organization enables receipt_lines_enabled",
+            "description": "Relational line items; empty unless the organization enables expense_lines_enabled",
             "items": {
-              "$ref": "#/components/schemas/ReceiptLine"
+              "$ref": "#/components/schemas/ExpenseLine"
             },
             "type": "array"
           },
@@ -2295,7 +2295,7 @@
             ]
           },
           "original_filename": {
-            "description": "Null when the receipt has no photo",
+            "description": "Null when the expense has no photo",
             "type": [
               "string",
               "null"
@@ -2312,7 +2312,7 @@
           "payments": {
             "description": "Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty",
             "items": {
-              "$ref": "#/components/schemas/ReceiptPayment"
+              "$ref": "#/components/schemas/ExpensePayment"
             },
             "type": "array"
           },
@@ -2398,7 +2398,7 @@
         ],
         "type": "object"
       },
-      "ReceiptCategory": {
+      "ExpenseCategory": {
         "properties": {
           "id": {
             "format": "uuid",
@@ -2426,7 +2426,7 @@
         ],
         "type": "object"
       },
-      "ReceiptFieldConfig": {
+      "ExpenseFieldConfig": {
         "properties": {
           "fields": {
             "items": {
@@ -2438,18 +2438,18 @@
             "format": "uuid",
             "type": "string"
           },
-          "receipt_lines_enabled": {
+          "expense_lines_enabled": {
             "type": "boolean"
           }
         },
         "required": [
           "org_id",
-          "receipt_lines_enabled",
+          "expense_lines_enabled",
           "fields"
         ],
         "type": "object"
       },
-      "ReceiptFieldConfigInput": {
+      "ExpenseFieldConfigInput": {
         "properties": {
           "fields": {
             "items": {
@@ -2457,17 +2457,17 @@
             },
             "type": "array"
           },
-          "receipt_lines_enabled": {
+          "expense_lines_enabled": {
             "type": "boolean"
           }
         },
         "required": [
-          "receipt_lines_enabled",
+          "expense_lines_enabled",
           "fields"
         ],
         "type": "object"
       },
-      "ReceiptLine": {
+      "ExpenseLine": {
         "properties": {
           "description": {
             "maxLength": 500,
@@ -2493,7 +2493,7 @@
             "minimum": 0,
             "type": "number"
           },
-          "receipt_id": {
+          "expense_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -2508,7 +2508,7 @@
         },
         "required": [
           "id",
-          "receipt_id",
+          "expense_id",
           "description",
           "quantity",
           "unit_price",
@@ -2516,7 +2516,7 @@
         ],
         "type": "object"
       },
-      "ReceiptLineInput": {
+      "ExpenseLineInput": {
         "properties": {
           "description": {
             "maxLength": 500,
@@ -2554,11 +2554,11 @@
         ],
         "type": "object"
       },
-      "ReceiptPage": {
+      "ExpensePage": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/Receipt"
+              "$ref": "#/components/schemas/Expense"
             },
             "type": "array"
           },
@@ -2584,7 +2584,7 @@
         ],
         "type": "object"
       },
-      "ReceiptPayment": {
+      "ExpensePayment": {
         "properties": {
           "amount_minor_units": {
             "description": "Exact Rial value",
@@ -2619,7 +2619,7 @@
             "format": "date-time",
             "type": "string"
           },
-          "receipt_id": {
+          "expense_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -2665,7 +2665,7 @@
         },
         "required": [
           "id",
-          "receipt_id",
+          "expense_id",
           "entered_amount",
           "amount_minor_units",
           "paid_at",
@@ -2676,7 +2676,7 @@
         ],
         "type": "object"
       },
-      "ReceiptUpdateInput": {
+      "ExpenseUpdateInput": {
         "properties": {
           "amount": {
             "description": "Positive Toman decimal. Must not fall below the amount already paid.",
@@ -2699,9 +2699,9 @@
             "type": "object"
           },
           "lines": {
-            "description": "Absent keeps the current lines; requires receipt_lines_enabled",
+            "description": "Absent keeps the current lines; requires expense_lines_enabled",
             "items": {
-              "$ref": "#/components/schemas/ReceiptLineInput"
+              "$ref": "#/components/schemas/ExpenseLineInput"
             },
             "type": "array"
           },
@@ -2747,7 +2747,7 @@
         },
         "type": "object"
       },
-      "RecordReceiptPaymentInput": {
+      "RecordExpensePaymentInput": {
         "properties": {
           "amount": {
             "description": "Positive Toman decimal; stored as exact Rial value",
@@ -3086,7 +3086,7 @@
               "null"
             ]
           },
-          "receipts_per_month": {
+          "expenses_per_month": {
             "minimum": 0,
             "type": [
               "integer",
@@ -3544,7 +3544,7 @@
           "active_items": {
             "type": "integer"
           },
-          "receipts_per_month": {
+          "expenses_per_month": {
             "type": "integer"
           },
           "seats": {
@@ -3561,7 +3561,7 @@
         "required": [
           "seats",
           "active_items",
-          "receipts_per_month",
+          "expenses_per_month",
           "storage_bytes",
           "updated_at"
         ],
@@ -3706,7 +3706,7 @@
         ],
         "type": "object"
       },
-      "VoidReceiptPaymentInput": {
+      "VoidExpensePaymentInput": {
         "properties": {
           "reason": {
             "description": "Why the payment is voided; kept with the voided row for audit",
@@ -7130,34 +7130,34 @@
         "summary": "Activate or deactivate a reason (requires inventory.catalog.manage)"
       }
     },
-    "/api/v1/receipt-categories": {
+    "/api/v1/expense-categories": {
       "get": {
-        "operationId": "listReceiptCategories",
+        "operationId": "listExpenseCategories",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ReceiptCategory"
+                    "$ref": "#/components/schemas/ExpenseCategory"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "Active receipt categories remain an unpaged array."
+            "description": "Active expense categories remain an unpaged array."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List active predefined receipt categories"
+        "summary": "List active predefined expense categories"
       }
     },
-    "/api/v1/receipts": {
+    "/api/v1/expenses": {
       "get": {
         "description": "RFC3339 `from` is inclusive and RFC3339 `to` is exclusive. Date-only values use Asia/Tehran; a date-only `to` includes that full business day.",
-        "operationId": "listReceipts",
+        "operationId": "listExpenses",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -7183,7 +7183,7 @@
             }
           },
           {
-            "description": "Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the receipt id, so paging never repeats or skips a row.",
+            "description": "Result order; defaults to newest. Time sorts keep search relevance first. Every order ends with the expense id, so paging never repeats or skips a row.",
             "in": "query",
             "name": "sort",
             "schema": {
@@ -7214,11 +7214,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiptPage"
+                  "$ref": "#/components/schemas/ExpensePage"
                 }
               }
             },
-            "description": "Receipt page"
+            "description": "Expense page"
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -7228,10 +7228,10 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Search receipts using bounded pages and purchase metadata filters"
+        "summary": "Search expenses using bounded pages and purchase metadata filters"
       },
       "post": {
-        "operationId": "createReceipt",
+        "operationId": "createExpense",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -7259,7 +7259,7 @@
                     "type": "string"
                   },
                   "lines": {
-                    "description": "JSON array of receipt lines; requires receipt_lines_enabled for the organization",
+                    "description": "JSON array of expense lines; requires expense_lines_enabled for the organization",
                     "type": "string"
                   },
                   "notes": {
@@ -7326,11 +7326,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Receipt"
+                  "$ref": "#/components/schemas/Expense"
                 }
               }
             },
-            "description": "Receipt metadata created."
+            "description": "Expense metadata created."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -7338,7 +7338,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The receipts_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)"
+            "description": "The expenses_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError)"
           },
           "413": {
             "$ref": "#/components/responses/ApiError",
@@ -7352,13 +7352,13 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Upload a receipt and metadata"
+        "summary": "Upload an expense and metadata"
       }
     },
-    "/api/v1/receipts/export.csv": {
+    "/api/v1/expenses/export.csv": {
       "get": {
-        "description": "Uses the same metadata filters as receipt listing and exports every matching row. `page` and `page_size` are ignored. RFC3339 `to` is exclusive; a date-only `to` includes the full Asia/Tehran day.",
-        "operationId": "exportReceiptsCsv",
+        "description": "Uses the same metadata filters as expense listing and exports every matching row. `page` and `page_size` are ignored. RFC3339 `to` is exclusive; a date-only `to` includes the full Asia/Tehran day.",
+        "operationId": "exportExpensesCsv",
         "parameters": [
           {
             "$ref": "#/components/parameters/Search"
@@ -7388,36 +7388,36 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Export all receipts matching the supported metadata filters as spreadsheet-safe UTF-8 CSV"
+        "summary": "Export all expenses matching the supported metadata filters as spreadsheet-safe UTF-8 CSV"
       }
     },
-    "/api/v1/receipts/field-config": {
+    "/api/v1/expenses/field-config": {
       "get": {
-        "operationId": "getReceiptFieldConfig",
+        "operationId": "getExpenseFieldConfig",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiptFieldConfig"
+                  "$ref": "#/components/schemas/ExpenseFieldConfig"
                 }
               }
             },
-            "description": "Configured optional receipt fields."
+            "description": "Configured optional expense fields."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Read the organization's optional receipt fields and receipt-line capability"
+        "summary": "Read the organization's optional expense fields and expense-line capability"
       },
       "put": {
-        "operationId": "saveReceiptFieldConfig",
+        "operationId": "saveExpenseFieldConfig",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceiptFieldConfigInput"
+                "$ref": "#/components/schemas/ExpenseFieldConfigInput"
               }
             }
           },
@@ -7428,11 +7428,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiptFieldConfig"
+                  "$ref": "#/components/schemas/ExpenseFieldConfig"
                 }
               }
             },
-            "description": "Saved optional receipt fields."
+            "description": "Saved optional expense fields."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -7442,32 +7442,32 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Replace the organization's optional receipt fields and receipt-line capability (requires receipts.write)"
+        "summary": "Replace the organization's optional expense fields and expense-line capability (requires expenses.write)"
       }
     },
-    "/api/v1/receipts/{id}": {
+    "/api/v1/expenses/{id}": {
       "get": {
-        "operationId": "getReceipt",
+        "operationId": "getExpense",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Receipt"
+                  "$ref": "#/components/schemas/Expense"
                 }
               }
             },
-            "description": "Receipt metadata."
+            "description": "Expense metadata."
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Receipt not found"
+            "description": "Expense not found"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Fetch receipt metadata"
+        "summary": "Fetch expense metadata"
       },
       "parameters": [
         {
@@ -7481,12 +7481,12 @@
         }
       ],
       "put": {
-        "operationId": "updateReceipt",
+        "operationId": "updateExpense",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceiptUpdateInput"
+                "$ref": "#/components/schemas/ExpenseUpdateInput"
               }
             }
           },
@@ -7497,11 +7497,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Receipt"
+                  "$ref": "#/components/schemas/Expense"
                 }
               }
             },
-            "description": "Updated receipt metadata."
+            "description": "Updated expense metadata."
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7511,12 +7511,12 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Update receipt metadata without replacing the uploaded file"
+        "summary": "Update expense metadata without replacing the uploaded file"
       }
     },
-    "/api/v1/receipts/{id}/file": {
+    "/api/v1/expenses/{id}/file": {
       "get": {
-        "operationId": "downloadReceiptFile",
+        "operationId": "downloadExpenseFile",
         "responses": {
           "200": {
             "content": {
@@ -7527,13 +7527,13 @@
                 }
               }
             },
-            "description": "Receipt file bytes."
+            "description": "Expense file bytes."
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Download the receipt file"
+        "summary": "Download the expense file"
       },
       "parameters": [
         {
@@ -7547,7 +7547,7 @@
         }
       ]
     },
-    "/api/v1/receipts/{id}/payments": {
+    "/api/v1/expenses/{id}/payments": {
       "parameters": [
         {
           "in": "path",
@@ -7560,13 +7560,13 @@
         }
       ],
       "post": {
-        "description": "The payment ledger is append-only. A payment may not take the receipt past its total; a retried `idempotency_key` returns the payment already recorded for this receipt.",
-        "operationId": "recordReceiptPayment",
+        "description": "The payment ledger is append-only. A payment may not take the expense past its total; a retried `idempotency_key` returns the payment already recorded for this expense.",
+        "operationId": "recordExpensePayment",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordReceiptPaymentInput"
+                "$ref": "#/components/schemas/RecordExpensePaymentInput"
               }
             }
           },
@@ -7577,7 +7577,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiptPayment"
+                  "$ref": "#/components/schemas/ExpensePayment"
                 }
               }
             },
@@ -7585,24 +7585,24 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid receipt ID, amount, method, reference, note, or idempotency key"
+            "description": "Invalid expense ID, amount, method, reference, note, or idempotency key"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Receipt not found"
+            "description": "Expense not found"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Payment exceeds the remaining total, or the idempotency key belongs to another receipt"
+            "description": "Payment exceeds the remaining total, or the idempotency key belongs to another expense"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Record a payment against a receipt (requires receipts.payments.record)"
+        "summary": "Record a payment against an expense (requires expenses.payments.record)"
       }
     },
-    "/api/v1/receipts/{id}/payments/{paymentId}/void": {
+    "/api/v1/expenses/{id}/payments/{paymentId}/void": {
       "parameters": [
         {
           "in": "path",
@@ -7624,13 +7624,13 @@
         }
       ],
       "post": {
-        "description": "Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the receipt total.",
-        "operationId": "voidReceiptPayment",
+        "description": "Voiding keeps the row and excludes it from the paid total. It lowers the paid amount, so it never conflicts with the expense total.",
+        "operationId": "voidExpensePayment",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VoidReceiptPaymentInput"
+                "$ref": "#/components/schemas/VoidExpensePaymentInput"
               }
             }
           },
@@ -7641,7 +7641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiptPayment"
+                  "$ref": "#/components/schemas/ExpensePayment"
                 }
               }
             },
@@ -7649,11 +7649,11 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid receipt or payment ID, or void reason outside 3-200 characters"
+            "description": "Invalid expense or payment ID, or void reason outside 3-200 characters"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Receipt or payment not found for this receipt"
+            "description": "Expense or payment not found for this expense"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -7663,7 +7663,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Void one recorded receipt payment (requires receipts.payments.record)"
+        "summary": "Void one recorded expense payment (requires expenses.payments.record)"
       }
     },
     "/api/v1/session/org": {

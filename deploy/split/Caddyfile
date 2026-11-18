@@ -1,6 +1,6 @@
 :10101 {
-    handle /api/v1/receipts/* {
-        reverse_proxy receipts:10111
+    handle /api/v1/expenses/* {
+        reverse_proxy expenses:10111
     }
 
     handle /api/v1/inventory/* {

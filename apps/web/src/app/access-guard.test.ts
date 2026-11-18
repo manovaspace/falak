@@ -44,7 +44,7 @@ describe("Ops layout access guard", () => {
       "the denial shell must show a neutral title, not the route title",
     );
     assert.equal(
-      /title=\{t\("balance"\)\}|title=\{t\("receipts"\)\}/.test(deniedBlock),
+      /title=\{t\("balance"\)\}|title=\{t\("expenses"\)\}/.test(deniedBlock),
       false,
       "the denial shell must not render route-specific titles",
     );

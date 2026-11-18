@@ -23,8 +23,8 @@ const adminPermissions = new Set([
   "inventory.adjust",
   "inventory.write",
   "movements.read.all",
-  "receipts.read",
-  "receipts.write",
+  "expenses.read",
+  "expenses.write",
   "reports.read",
   "users.staff.manage",
   "people.manage",
@@ -90,7 +90,7 @@ describe("phone dock active item", () => {
   it("marks the module a page belongs to", () => {
     assert.equal(activeDockId("/inventory/items", items), "inventory");
     assert.equal(activeDockId("/inventory/history/abc", items), "inventory");
-    assert.equal(activeDockId("/finance/receipts", items), "finance");
+    assert.equal(activeDockId("/finance/expenses", items), "finance");
     assert.equal(activeDockId("/people/staff/abc", items), "people");
   });
 

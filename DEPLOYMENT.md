@@ -108,7 +108,7 @@ re-enable them.
     `ORBIT_JWKS_URL` must keep a `host.docker.internal`, `localhost` or
     `127.0.0.1` hostname: `orbit-auth`'s verifier only permits plain HTTP for
     those hosts, and the demo has no CA bundle. Splitting the services means
-    identity, inventory and receipts all need the bus; a stale `BUS_NATS_URL`
+    identity, inventory and expenses all need the bus; a stale `BUS_NATS_URL`
     stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
   `demo-falak`; the deploy gate's service name is `falak`.
@@ -133,14 +133,14 @@ re-enable them.
   The release carries `deploy/health.sh` (from `deploy/demo/health.sh`), which
   the gate runs from the host every 2 s until its deadline. It passes only when
   all four API processes (10101 api, 10108 identity, 10110 inventory, 10111
-  receipts) answer `/readyz`, which pings PostgreSQL and object storage; on a
+  expenses) answer `/readyz`, which pings PostgreSQL and object storage; on a
   failure the gate restores the previous release. It polls `172.18.0.1`
   because the processes bind there only; polling the public hostname would
   also test DNS and Caddy and turn a Caddy problem into a failed deploy. A
   release older than this script has no `deploy/health.sh`, so a rollback past
   it fails its health check: switch the line back to
   `health_url=http://172.18.0.1:10101/readyz` first.
-- **Shutdown.** On SIGTERM each process stops HTTP, then the receipts writer
+- **Shutdown.** On SIGTERM each process stops HTTP, then the expenses writer
   stops its outbox relay after the batch in flight and drains the rows the last
   requests committed, all within 20 s. Compose gives every container a 25 s
   stop grace period. `DB_MAX_OPEN_CONNS` and `DB_MAX_IDLE_CONNS` size each
@@ -186,7 +186,7 @@ re-enable them.
   `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from
   `apps/api` against the demo database (the demo tarball ships only
   `falak-api` and `falak-migrate`).
-- Receipt files use the self-hosted Garage store on the Manova VPS (see
+- Expense files use the self-hosted Garage store on the Manova VPS (see
   `handbook/docs/clients/manova/object-storage.md`). Create the bucket and a
   bucket-scoped key there, then set `S3_ENDPOINT` (`http://garage:3900`),
   `S3_REGION` (`garage`), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and
@@ -197,11 +197,11 @@ re-enable them.
   cannot reach it; the demo `api` service joins `manova-prod` and resolves
   `garage` on that network, while `migrate` does not. Never commit
   these values. Keep public access disabled.
-- Receipt objects use opaque `receipts/{uuid}` keys and are streamed through
+- Expense objects use opaque `expenses/{uuid}` keys for new uploads; objects written before the rename keep their stored `receipts/{uuid}` keys. They are streamed through
   authenticated API routes. Configure object retention/versioning and include
   the bucket in the same recovery plan as PostgreSQL. Verify that a restore
   recovers both metadata and files before production use.
-- Inventory, receipts, role assignments, and People use PostgreSQL. localStorage
+- Inventory, expenses, role assignments, and People use PostgreSQL. localStorage
   is not an authorization boundary. Existing browser Inventory mock data is not
   imported at cutover.
 - The API image builds from `apps/api` and uses released Go modules, including

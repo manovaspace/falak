@@ -27,8 +27,8 @@ var catalog = []Descriptor{
 		Key:           ModuleFinance,
 		NameFA:        "مالی",
 		NameEN:        "Finance",
-		DescriptionFA: "فاکتورها، پرداخت‌ها و دسته‌های هزینه",
-		DescriptionEN: "Receipts, payments and expense categories",
+		DescriptionFA: "خریدها، پرداخت‌ها و دسته‌های هزینه",
+		DescriptionEN: "Expenses, payments and expense categories",
 		Icon:          "receipt",
 	},
 	{

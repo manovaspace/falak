@@ -43,11 +43,11 @@ var (
 var planKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,39}$`)
 
 // Limits are the per-organization caps on the billable meters. A nil field is
-// unlimited. ReceiptsPerMonth applies per calendar month.
+// unlimited. ExpensesPerMonth applies per calendar month.
 type Limits struct {
 	Seats            *int64
 	ActiveItems      *int64
-	ReceiptsPerMonth *int64
+	ExpensesPerMonth *int64
 	StorageBytes     *int64
 }
 
@@ -120,7 +120,7 @@ func ValidatePlan(plan Plan) error {
 	}{
 		{"limit_seats", plan.Limits.Seats, math.MaxInt64},
 		{"limit_active_items", plan.Limits.ActiveItems, math.MaxInt64},
-		{"limit_receipts_per_month", plan.Limits.ReceiptsPerMonth, math.MaxInt64},
+		{"limit_expenses_per_month", plan.Limits.ExpensesPerMonth, math.MaxInt64},
 		{"limit_storage_bytes", plan.Limits.StorageBytes, math.MaxInt64},
 	}
 	for _, limit := range limits {

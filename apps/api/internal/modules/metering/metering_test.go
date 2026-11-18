@@ -60,12 +60,12 @@ func TestIdempotency(t *testing.T) {
 	orgID := uuid.New()
 
 	eventID := uuid.NewString()
-	payload := metering.ReceiptsCreatedPayload{
+	payload := metering.ExpensesCreatedPayload{
 		OrgID:     orgID.String(),
-		ReceiptID: uuid.NewString(),
+		ExpenseID: uuid.NewString(),
 		Delta:     1,
 	}
-	env := makeEnvelope(t, eventID, metering.SubjectReceiptsCreated, payload)
+	env := makeEnvelope(t, eventID, metering.SubjectExpensesCreated, payload)
 
 	// Apply the event the first time.
 	if err := store.ApplyEvent(ctx, env); err != nil {
@@ -76,8 +76,8 @@ func TestIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection: %v", err)
 	}
-	if proj.Receipts != 1 {
-		t.Fatalf("Receipts = %d, want 1", proj.Receipts)
+	if proj.Expenses != 1 {
+		t.Fatalf("Expenses = %d, want 1", proj.Expenses)
 	}
 
 	// Replay the exact same event 5 times.
@@ -91,8 +91,8 @@ func TestIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection after replay: %v", err)
 	}
-	if projAfter.Receipts != 1 {
-		t.Fatalf("Receipts after replay = %d, want 1 (double-counted!)", projAfter.Receipts)
+	if projAfter.Expenses != 1 {
+		t.Fatalf("Expenses after replay = %d, want 1 (double-counted!)", projAfter.Expenses)
 	}
 }
 
@@ -104,15 +104,15 @@ func TestProjectionSurvivesReplay(t *testing.T) {
 	orgID := uuid.New()
 
 	events := []messagebus.Envelope{
-		// 2 receipts
-		makeEnvelope(t, uuid.NewString(), metering.SubjectReceiptsCreated, metering.ReceiptsCreatedPayload{
+		// 2 expenses
+		makeEnvelope(t, uuid.NewString(), metering.SubjectExpensesCreated, metering.ExpensesCreatedPayload{
 			OrgID:     orgID.String(),
-			ReceiptID: uuid.NewString(),
+			ExpenseID: uuid.NewString(),
 			Delta:     1,
 		}),
-		makeEnvelope(t, uuid.NewString(), metering.SubjectReceiptsCreated, metering.ReceiptsCreatedPayload{
+		makeEnvelope(t, uuid.NewString(), metering.SubjectExpensesCreated, metering.ExpensesCreatedPayload{
 			OrgID:     orgID.String(),
-			ReceiptID: uuid.NewString(),
+			ExpenseID: uuid.NewString(),
 			Delta:     1,
 		}),
 		// Active items: +1, +1, -1 = 1
@@ -165,8 +165,8 @@ func TestProjectionSurvivesReplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection: %v", err)
 	}
-	if proj.Receipts != 2 {
-		t.Errorf("Receipts = %d, want 2", proj.Receipts)
+	if proj.Expenses != 2 {
+		t.Errorf("Expenses = %d, want 2", proj.Expenses)
 	}
 	if proj.ActiveItems != 1 {
 		t.Errorf("ActiveItems = %d, want 1", proj.ActiveItems)
@@ -192,8 +192,8 @@ func TestProjectionSurvivesReplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection after replay: %v", err)
 	}
-	if replayedProj.Receipts != 2 {
-		t.Errorf("After replay Receipts = %d, want 2", replayedProj.Receipts)
+	if replayedProj.Expenses != 2 {
+		t.Errorf("After replay Expenses = %d, want 2", replayedProj.Expenses)
 	}
 	if replayedProj.ActiveItems != 1 {
 		t.Errorf("After replay ActiveItems = %d, want 1", replayedProj.ActiveItems)
@@ -219,12 +219,12 @@ func TestRecordUsageTxAndOutbox(t *testing.T) {
 		t.Fatalf("BeginTx: %v", err)
 	}
 
-	payload := metering.ReceiptsCreatedPayload{
+	payload := metering.ExpensesCreatedPayload{
 		OrgID:     orgID.String(),
-		ReceiptID: uuid.NewString(),
+		ExpenseID: uuid.NewString(),
 		Delta:     1,
 	}
-	if err := metering.RecordUsageTx(ctx, tx, orgID, metering.MeterReceipts, 1, eventID, metering.SubjectReceiptsCreated, payload); err != nil {
+	if err := metering.RecordUsageTx(ctx, tx, orgID, metering.MeterExpenses, 1, eventID, metering.SubjectExpensesCreated, payload); err != nil {
 		t.Fatalf("RecordUsageTx: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -236,15 +236,15 @@ func TestRecordUsageTxAndOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection: %v", err)
 	}
-	if proj.Receipts != 1 {
-		t.Fatalf("Receipts = %d, want 1", proj.Receipts)
+	if proj.Expenses != 1 {
+		t.Fatalf("Expenses = %d, want 1", proj.Expenses)
 	}
 
 	// Outbox must contain the event.
 	var count int
 	if err := db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM public.outbox_events WHERE subject = $1`,
-		metering.SubjectReceiptsCreated,
+		metering.SubjectExpensesCreated,
 	).Scan(&count); err != nil {
 		t.Fatalf("count outbox: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestRecordUsageTxAndOutbox(t *testing.T) {
 
 	// Replaying this event via ApplyEvent must be a no-op because RecordUsageTx
 	// already inserted it into metering.processed_events.
-	env := makeEnvelope(t, eventID, metering.SubjectReceiptsCreated, payload)
+	env := makeEnvelope(t, eventID, metering.SubjectExpensesCreated, payload)
 	if err := store.ApplyEvent(ctx, env); err != nil {
 		t.Fatalf("ApplyEvent on already recorded event: %v", err)
 	}
@@ -263,8 +263,8 @@ func TestRecordUsageTxAndOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProjection after replay: %v", err)
 	}
-	if proj2.Receipts != 1 {
-		t.Fatalf("Receipts = %d, want 1 (double-counted!)", proj2.Receipts)
+	if proj2.Expenses != 1 {
+		t.Fatalf("Expenses = %d, want 1 (double-counted!)", proj2.Expenses)
 	}
 }
 

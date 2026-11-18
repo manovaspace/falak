@@ -21,13 +21,13 @@ import (
 const (
 	MeterSeats        = "seats"
 	MeterActiveItems  = "active_items"
-	MeterReceipts     = "receipts"
+	MeterExpenses     = "expenses"
 	MeterStorageBytes = "storage_bytes"
 )
 
 // Messagebus event subjects following {domain}.{entity}.{action}.
 const (
-	SubjectReceiptsCreated = "meter.receipts.created"
+	SubjectExpensesCreated = "meter.expenses.created"
 	SubjectItemsActive     = "meter.items.active"
 	SubjectSeatsChanged    = "meter.seats.changed"
 	SubjectStorageBytes    = "meter.storage.bytes"
@@ -48,10 +48,10 @@ var (
 	ErrInvalidOrg = errors.New("metering: invalid organization id")
 )
 
-// ReceiptsCreatedPayload is emitted when a receipt is created.
-type ReceiptsCreatedPayload struct {
+// ExpensesCreatedPayload is emitted when an expense is created.
+type ExpensesCreatedPayload struct {
 	OrgID     string `json:"org_id"`
-	ReceiptID string `json:"receipt_id,omitempty"`
+	ExpenseID string `json:"expense_id,omitempty"`
 	Delta     int64  `json:"delta"`
 }
 
@@ -82,7 +82,7 @@ type UsageProjection struct {
 	OrgID        uuid.UUID `json:"org_id"`
 	Seats        int64     `json:"seats"`
 	ActiveItems  int64     `json:"active_items"`
-	Receipts     int64     `json:"receipts"`
+	Expenses     int64     `json:"expenses"`
 	StorageBytes int64     `json:"storage_bytes"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -97,7 +97,7 @@ type Store interface {
 // ValidMeter reports whether the meter name is allowed by the database constraint.
 func ValidMeter(meter string) bool {
 	switch meter {
-	case MeterSeats, MeterActiveItems, MeterReceipts, MeterStorageBytes:
+	case MeterSeats, MeterActiveItems, MeterExpenses, MeterStorageBytes:
 		return true
 	default:
 		return false
@@ -131,8 +131,8 @@ func RecordUsageTx(
 
 	if payload == nil {
 		switch meter {
-		case MeterReceipts:
-			payload = ReceiptsCreatedPayload{OrgID: orgID.String(), Delta: delta}
+		case MeterExpenses:
+			payload = ExpensesCreatedPayload{OrgID: orgID.String(), Delta: delta}
 		case MeterActiveItems:
 			payload = ItemsActivePayload{OrgID: orgID.String(), Delta: delta}
 		case MeterSeats:

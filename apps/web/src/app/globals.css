@@ -2647,7 +2647,7 @@ body.dialog-open {
 
   /* Every remaining animation and transition in this file now resolves to its
      end state: the dialog and backdrop fades, card hover lifts, chip press
-     scale, the receipts' `animate-[fade-in…]` utilities, and the transition
+     scale, the expenses' `animate-[fade-in…]` utilities, and the transition
      shorthand on cards, rows and fields. */
   .dialog-backdrop,
   .dialog,

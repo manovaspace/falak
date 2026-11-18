@@ -15,7 +15,7 @@ type Module string
 const (
 	// ModuleInventory is stock, catalog and movements.
 	ModuleInventory Module = "inventory"
-	// ModuleFinance is receipts today and the finance area later.
+	// ModuleFinance is expenses today and the finance area later.
 	ModuleFinance Module = "finance"
 	// ModulePeople is payroll and KPI records. It is a subscription of its own
 	// and is not part of DEFAULT_MODULES.

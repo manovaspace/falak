@@ -139,11 +139,11 @@ export function PlansCatalog() {
 
                     <div className="flex flex-col rounded bg-muted/30 p-2">
                       <span className="text-[10px] text-muted-foreground">
-                        {t("receipts_per_month")}
+                        {t("expenses_per_month")}
                       </span>
                       <span className="font-bold text-foreground mt-0.5">
-                        {p.limits?.receipts_per_month != null ? (
-                          <DataValue value={p.limits.receipts_per_month} />
+                        {p.limits?.expenses_per_month != null ? (
+                          <DataValue value={p.limits.expenses_per_month} />
                         ) : (
                           t("unlimited")
                         )}

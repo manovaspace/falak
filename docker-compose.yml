@@ -64,16 +64,16 @@ services:
       BUS_NATS_URL: ${BUS_NATS_URL:-}
       DEFAULT_MODULES: ${DEFAULT_MODULES:-inventory,finance}
       DEFAULT_PLAN: ${DEFAULT_PLAN:-pilot}
-  # Optional receipts-only process. It is not started by default: enable it with
-  # `docker compose --profile split up`. In the split profile receipts resolves
+  # Optional expenses-only process. It is not started by default: enable it with
+  # `docker compose --profile split up`. In the split profile expenses resolves
   # roles and display names from the identity service over its internal API.
-  receipts:
+  expenses:
     profiles: ["split"]
     build:
       context: ./apps/api
       dockerfile: Dockerfile
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/falak-receipts"]
+    entrypoint: ["/usr/local/bin/falak-expenses"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:

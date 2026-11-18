@@ -21,7 +21,7 @@ export type RowKeyEvent = {
  *
  * Enter and Space activate a row, but the event is ignored when it comes from a
  * nested interactive element (for example the quick-payment button inside a
- * receipt row). The caller is responsible for calling `preventDefault()`, so
+ * expense row). The caller is responsible for calling `preventDefault()`, so
  * that Space does not scroll the page.
  */
 export function rowKeyActivates(event: RowKeyEvent): boolean {

@@ -3,15 +3,15 @@
 import { Button, FieldMessage, Label } from "@manovaspace/ui";
 import { useState } from "react";
 import { apiErrorKind } from "../lib/errors";
+import { formatExpenseDate } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
-import { formatReceiptDate } from "../lib/receipt-payments";
-import type { ReceiptPayment } from "../lib/store";
+import type { ExpensePayment } from "../lib/store";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";
 import ResponsiveSheet from "./Sheet";
 
 export type VoidPaymentSheetProps = {
-  payment: ReceiptPayment;
+  payment: ExpensePayment;
   onClose: () => void;
   /** Voids the payment with the given reason; a rejection shows inline. */
   onSubmit: (reason: string) => Promise<void>;
@@ -64,7 +64,7 @@ export function VoidPaymentSheet({
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
           <span className="text-[11px] text-muted-foreground tabular-nums">
-            {formatReceiptDate(payment.paidAt, locale)}
+            {formatExpenseDate(payment.paidAt, locale)}
           </span>
           <span className="text-sm font-bold tabular-nums text-foreground">
             <PriceValue amount={payment.amount} locale={locale} />{" "}

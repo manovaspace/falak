@@ -32,7 +32,7 @@ describe("back navigation", () => {
   it("returns a section page to the module overview", () => {
     assert.equal(parentHref("/inventory/items"), "/inventory");
     assert.equal(parentHref("/inventory/catalog/locations"), "/inventory");
-    assert.equal(parentHref("/finance/receipts"), "/finance");
+    assert.equal(parentHref("/finance/expenses"), "/finance");
   });
 
   it("returns a nested page to its section", () => {

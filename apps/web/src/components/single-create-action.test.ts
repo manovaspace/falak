@@ -58,7 +58,7 @@ describe("Single create action and ListToolbar order", () => {
 
   it("each list page exposes exactly one add control in primaryAction", () => {
     const inventory = read("./InventoryPage.tsx");
-    const receipts = read("./ReceiptsPage.tsx");
+    const expenses = read("./ExpensesPage.tsx");
     const members = read("./members/MembersPage.tsx");
     const roles = read("./settings/RolesPage.tsx");
 
@@ -72,14 +72,14 @@ describe("Single create action and ListToolbar order", () => {
       "Inventory primaryAction button label must be sr-only below sm",
     );
 
-    // Receipts: responsive primaryAction with 44px round target
+    // Expenses: responsive primaryAction with 44px round target
     assert.ok(
-      receipts.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Receipts primaryAction button must be size-11 rounded-full on mobile",
+      expenses.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
+      "Expenses primaryAction button must be size-11 rounded-full on mobile",
     );
     assert.ok(
-      receipts.includes("sr-only sm:not-sr-only"),
-      "Receipts primaryAction button label must be sr-only below sm",
+      expenses.includes("sr-only sm:not-sr-only"),
+      "Expenses primaryAction button label must be sr-only below sm",
     );
 
     // Members: responsive primaryAction with plus icon

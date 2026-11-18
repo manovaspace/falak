@@ -298,27 +298,27 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               )}
             </div>
 
-            {/* Receipts Per Month */}
+            {/* Expenses Per Month */}
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("receipts_per_month")}
+                {t("expenses_per_month")}
               </span>
               <div className="flex items-baseline justify-between">
                 <span className="text-xl font-bold text-foreground">
-                  <DataValue value={tenant.usage?.receipts_per_month ?? 0} />
+                  <DataValue value={tenant.usage?.expenses_per_month ?? 0} />
                 </span>
                 <span className="text-xs text-muted-foreground">
                   /{" "}
-                  {tenant.effective_limits?.receipts_per_month != null ? (
+                  {tenant.effective_limits?.expenses_per_month != null ? (
                     <DataValue
-                      value={tenant.effective_limits.receipts_per_month}
+                      value={tenant.effective_limits.expenses_per_month}
                     />
                   ) : (
                     t("unlimited")
                   )}
                 </span>
               </div>
-              {tenant.overrides?.receipts_per_month != null && (
+              {tenant.overrides?.expenses_per_month != null && (
                 <Badge
                   variant="secondary"
                   className="w-fit text-[10px] py-0 px-1"

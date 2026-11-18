@@ -21,9 +21,9 @@ const (
 	// ModeAll runs every module in one process through the in-process
 	// strategies. This is the demo and current deployment shape.
 	ModeAll Mode = "all"
-	// ModeReceipts runs only receipts with its own HTTP server and database
+	// ModeExpenses runs only expenses with its own HTTP server and database
 	// connection.
-	ModeReceipts Mode = "receipts"
+	ModeExpenses Mode = "expenses"
 	// ModeIdentity runs only identity, its public routes and the internal
 	// service-to-service API with its own HTTP server and database connection.
 	ModeIdentity Mode = "identity"
@@ -34,7 +34,7 @@ const (
 
 // Valid reports whether the mode is one this binary can run.
 func (m Mode) Valid() bool {
-	return m == ModeAll || m == ModeReceipts || m == ModeIdentity || m == ModeInventory
+	return m == ModeAll || m == ModeExpenses || m == ModeIdentity || m == ModeInventory
 }
 
 // RouterConfig is the transport configuration shared by every mode. Context
@@ -65,7 +65,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
 		// Slow clients must not hold connections forever; the write limit leaves
-		// room for streaming a 10 MiB receipt file.
+		// room for streaming a 10 MiB expense file.
 		ReadTimeout:  60 * time.Second,
 		WriteTimeout: 120 * time.Second,
 		IdleTimeout:  120 * time.Second,
@@ -101,8 +101,8 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	httpapi.RegisterHealth(app, dependencies)
 	versioning.RegisterRoutes(app, dependencies.Version)
 	switch mode {
-	case ModeReceipts:
-		httpapi.RegisterReceipts(app, dependencies)
+	case ModeExpenses:
+		httpapi.RegisterExpenses(app, dependencies)
 	case ModeIdentity:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterIdentityInternal(app, dependencies)
@@ -112,7 +112,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	default:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterInventory(app, dependencies)
-		httpapi.RegisterReceipts(app, dependencies)
+		httpapi.RegisterExpenses(app, dependencies)
 		httpapi.RegisterItemLogos(app, dependencies)
 		httpapi.RegisterBranding(app, dependencies)
 		httpapi.RegisterTenantEntry(app, dependencies)

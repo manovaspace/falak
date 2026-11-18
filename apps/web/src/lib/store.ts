@@ -1,8 +1,8 @@
 import { balanceKey, parseBalanceKey } from "@falak/core";
 import { useCallback, useMemo } from "react";
 import { useCurrentUser, useModules, usePermissions } from "./auth";
+import { useExpenseActions } from "./data/expenses";
 import { useInventoryActions, useInventoryData } from "./data/inventory";
-import { useReceiptActions } from "./data/receipts";
 
 export type Role = "developer" | "admin" | "supervisor" | "staff";
 export type ActionType =
@@ -12,7 +12,7 @@ export type ActionType =
   | "consume"
   | "adjust";
 
-export type OperationAction = ActionType | "receipt";
+export type OperationAction = ActionType | "expense";
 
 export type User = {
   id: string;
@@ -78,16 +78,16 @@ export type Transaction = {
 };
 
 export {
-  RECEIPT_CATEGORIES,
-  type ReceiptCategory,
-} from "./receipt-categories";
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+} from "./expense-categories";
 
-export type ReceiptStatus = "unpaid" | "partial" | "paid";
+export type ExpenseStatus = "unpaid" | "partial" | "paid";
 
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 
-/** One entry of a receipt's payment ledger. */
-export type ReceiptPayment = {
+/** One entry of a expense's payment ledger. */
+export type ExpensePayment = {
   id: string;
   /** Paid Toman amount as a number. */
   amount: number;
@@ -103,22 +103,22 @@ export type ReceiptPayment = {
   voidReason?: string;
 };
 
-export type Receipt = {
+export type Expense = {
   id: string;
   title?: string;
   categoryId: string;
   amount: number;
-  /** Calendar due date (YYYY-MM-DD); absent when the receipt has none. */
+  /** Calendar due date (YYYY-MM-DD); absent when the expense has none. */
   dueOn?: string;
   /** Toman amount paid, derived from the unvoided payment ledger. */
   paid: number;
   /** Toman amount still owed; never negative. */
   remaining: number;
-  status: ReceiptStatus;
+  status: ExpenseStatus;
   /** True when a due date has passed and money is still owed. */
   isOverdue: boolean;
   /** Payment ledger, oldest first; empty when nothing has been paid. */
-  payments: ReceiptPayment[];
+  payments: ExpensePayment[];
   quantity?: number;
   quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
   notes?: string;
@@ -126,28 +126,28 @@ export type Receipt = {
   uploaderSubject: string;
   /** Current name of the uploader; empty when unset. */
   uploaderName: string;
-  /** Absent when the receipt was recorded without a photo. */
+  /** Absent when the expense was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
   fileSize?: number;
   createdAt: string;
 };
 
-/** What the receipt wizard collects; the API assigns id, uploader and timestamps. */
-export type ReceiptDraft = {
+/** What the expense wizard collects; the API assigns id, uploader and timestamps. */
+export type ExpenseDraft = {
   title?: string;
   categoryId: string;
   amount: number;
   /** Calendar due date (YYYY-MM-DD); omitted means no due date. */
   dueOn?: string;
-  /** First payment, as a Toman amount; omitted means the receipt is unpaid. */
+  /** First payment, as a Toman amount; omitted means the expense is unpaid. */
   paidAmount?: number;
   /** Method for `paidAmount`; the API assumes cash when omitted. */
   paymentMethod?: PaymentMethod;
   /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
   paidAt?: string;
   quantity?: number;
-  quantityUnit?: Receipt["quantityUnit"];
+  quantityUnit?: Expense["quantityUnit"];
   notes?: string;
   purchaseAt: string;
   file?: File;
@@ -187,7 +187,7 @@ export function useStore(enabled = true) {
     permissions,
   );
   const actions = useInventoryActions(inventory.apiItems);
-  const receiptActions = useReceiptActions();
+  const expenseActions = useExpenseActions();
   const { data } = inventory;
 
   const store = useMemo<Store>(() => {
@@ -218,9 +218,9 @@ export function useStore(enabled = true) {
     setActualBalance,
     saveCatalogEntry: actions.saveEntry,
     setCatalogEntryActive: actions.setActive,
-    createReceipt: receiptActions.createReceipt,
-    recordPayment: receiptActions.recordPayment,
-    voidPayment: receiptActions.voidPayment,
+    createExpense: expenseActions.createExpense,
+    recordPayment: expenseActions.recordPayment,
+    voidPayment: expenseActions.voidPayment,
   };
 }
 
