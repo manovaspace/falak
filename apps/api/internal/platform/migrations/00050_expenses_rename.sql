@@ -219,16 +219,29 @@ GRANT EXECUTE ON FUNCTION entitlements.list_org_limit_overrides() TO PUBLIC;
 -- and keeps its history.
 -- squawk-ignore ban-drop-constraint -- intentional: the CHECK on meter names is dropped and re-added in the same migration
 ALTER TABLE metering.org_usage_projections DROP CONSTRAINT IF EXISTS org_usage_meter_valid;
+-- The tenant policy on these tables reads app.org_id, which this migration does
+-- not set, so a forced row-level security policy would fail the cast on every row.
+-- The table owner is exempt from row security only while it is not forced, so it
+-- is lifted for the rewrite and restored straight after.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE metering.org_usage_projections NO FORCE ROW LEVEL SECURITY;
 UPDATE metering.org_usage_projections SET meter = 'expenses' WHERE meter = 'receipts';
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE metering.org_usage_projections FORCE ROW LEVEL SECURITY;
 -- squawk-ignore constraint-missing-not-valid -- intentional: the projection table has one row per organization and meter, so the validating scan is short
 ALTER TABLE metering.org_usage_projections ADD CONSTRAINT org_usage_meter_valid
   CHECK (meter IN ('seats', 'active_items', 'expenses', 'storage_bytes'));
 
 -- h. Permission keys stored as role data. The keys are rewritten in place; the
--- prefix is replaced and the rest of the key is kept.
+-- prefix is replaced and the rest of the key is kept. identity.role_permissions is
+-- forced under row security for the same reason as the usage meter above.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.role_permissions NO FORCE ROW LEVEL SECURITY;
 UPDATE identity.role_permissions
 SET permission = 'expenses.' || substring(permission FROM length('receipts.') + 1)
 WHERE permission LIKE 'receipts.%';
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.role_permissions FORCE ROW LEVEL SECURITY;
 
 -- i. Runtime role grants. Grants follow the objects, so the renamed schema keeps
 -- the 00030 and 00037 privileges; these statements state the same grants for the
@@ -329,14 +342,23 @@ $$;
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- Permission keys and usage meter, back to the receipt names.
+-- Permission keys and usage meter, back to the receipt names. Row security is lifted
+-- for the owner's rewrites, as in the Up section.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.role_permissions NO FORCE ROW LEVEL SECURITY;
 UPDATE identity.role_permissions
 SET permission = 'receipts.' || substring(permission FROM length('expenses.') + 1)
 WHERE permission LIKE 'expenses.%';
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE identity.role_permissions FORCE ROW LEVEL SECURITY;
 
 -- squawk-ignore ban-drop-constraint -- intentional: the CHECK on meter names is dropped and re-added in the same migration
 ALTER TABLE metering.org_usage_projections DROP CONSTRAINT IF EXISTS org_usage_meter_valid;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE metering.org_usage_projections NO FORCE ROW LEVEL SECURITY;
 UPDATE metering.org_usage_projections SET meter = 'receipts' WHERE meter = 'expenses';
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE metering.org_usage_projections FORCE ROW LEVEL SECURITY;
 -- squawk-ignore constraint-missing-not-valid -- intentional: the projection table has one row per organization and meter, so the validating scan is short
 ALTER TABLE metering.org_usage_projections ADD CONSTRAINT org_usage_meter_valid
   CHECK (meter IN ('seats', 'active_items', 'receipts', 'storage_bytes'));
