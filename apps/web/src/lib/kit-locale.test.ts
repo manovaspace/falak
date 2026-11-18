@@ -36,10 +36,9 @@ describe("KitLocaleBridge", () => {
       "components/wizards/ExpenseWizard.tsx",
     ]) {
       const source = read(file);
-      assert.ok(
-        source.includes(
-          'import { DatePicker } from "@manovaspace/ui/experimental";',
-        ),
+      assert.match(
+        source,
+        /import \{[^}]*\bDatePicker\b[^}]*\} from "@manovaspace\/ui\/experimental";/,
         `${file} must import DatePicker from the kit`,
       );
     }
