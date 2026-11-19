@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { requestJson } from "../api";
+import { opsApi } from "../api";
 import { toLatinNumerals } from "../numerals";
 
 /** Receiver as the API returns it. */
@@ -56,11 +56,10 @@ export function useReceivers(q = "", enabled = true) {
   return useQuery({
     queryKey: receiverKeys.list(search),
     queryFn: async () => {
-      const params = new URLSearchParams({ include_inactive: "false" });
-      if (search) params.set("q", search);
-      const rows = await requestJson<ApiReceiver[]>(
-        `/api/v1/receivers?${params.toString()}`,
-      );
+      const rows = await opsApi.listReceivers({
+        include_inactive: false,
+        ...(search ? { q: search } : {}),
+      });
       return rows.map(receiverToUi);
     },
     placeholderData: keepPreviousData,
@@ -77,13 +76,10 @@ export function useCreateReceiver() {
       const phone = input.phone
         ? toLatinNumerals(input.phone).trim()
         : undefined;
-      const created = await requestJson<ApiReceiver>("/api/v1/receivers", {
-        method: "POST",
-        body: JSON.stringify({
-          name: input.name.trim(),
-          ...(description ? { description } : {}),
-          ...(phone ? { phone } : {}),
-        }),
+      const created = await opsApi.createReceiver({
+        name: input.name.trim(),
+        ...(description ? { description } : {}),
+        ...(phone ? { phone } : {}),
       });
       return receiverToUi(created);
     },

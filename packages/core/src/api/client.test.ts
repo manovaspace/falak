@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { apiErrorCode, OpsApiError, parseApiErrorBody } from "./client";
+import {
+  apiErrorCode,
+  OpsApiClient,
+  OpsApiError,
+  parseApiErrorBody,
+} from "./client";
+
+type RecordedCall = { path: string; init?: RequestInit };
+
+/** Fake injected request adapter: records each path and answers with a JSON body. */
+function recordingClient(body: unknown = []) {
+  const calls: RecordedCall[] = [];
+  const client = new OpsApiClient(async (path, init) => {
+    calls.push({ path, init });
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  return { client, calls };
+}
 
 describe("parseApiErrorBody", () => {
   it("reads the envelope error field as the code", () => {
@@ -57,6 +77,55 @@ describe("parseApiErrorBody", () => {
     assert.deepEqual(parseApiErrorBody(undefined), {});
     assert.deepEqual(parseApiErrorBody("<html>502</html>"), {});
     assert.deepEqual(parseApiErrorBody(null), {});
+  });
+});
+
+describe("bank accounts and receivers paths", () => {
+  it("lists bank accounts without the /api/v1 prefix and keeps the query string", async () => {
+    const { client, calls } = recordingClient();
+    await client.listBankAccounts({ include_inactive: false });
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(calls.length, 1);
+    assert.ok(call.path.startsWith("/bank-accounts"));
+    assert.ok(!call.path.startsWith("/api/v1"));
+    assert.equal(call.path, "/bank-accounts?include_inactive=false");
+  });
+
+  it("lists receivers with search and inactive flag in the query string", async () => {
+    const { client, calls } = recordingClient();
+    await client.listReceivers({ include_inactive: false, q: "x" });
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(calls.length, 1);
+    assert.ok(call.path.startsWith("/receivers"));
+    assert.ok(!call.path.startsWith("/api/v1"));
+    const url = new URL(call.path, "http://local.invalid");
+    assert.equal(url.pathname, "/receivers");
+    assert.equal(url.searchParams.get("include_inactive"), "false");
+    assert.equal(url.searchParams.get("q"), "x");
+  });
+
+  it("creates a bank account with POST to /bank-accounts and the JSON body", async () => {
+    const { client, calls } = recordingClient({ id: "ba-1" });
+    await client.createBankAccount({
+      holder_name: "Ali",
+      bank_name: "Mellat",
+      account_ref: "6037",
+    });
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(calls.length, 1);
+    assert.equal(call.path, "/bank-accounts");
+    assert.equal(call.init?.method, "POST");
+    const sent = JSON.parse(
+      new TextDecoder().decode(call.init?.body as ArrayBuffer),
+    );
+    assert.deepEqual(sent, {
+      holder_name: "Ali",
+      bank_name: "Mellat",
+      account_ref: "6037",
+    });
   });
 });
 
