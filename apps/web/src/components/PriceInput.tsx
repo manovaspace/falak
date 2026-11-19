@@ -83,7 +83,7 @@ export const PriceInput = forwardRef<HTMLInputElement, PriceInputProps>(
           dir="ltr"
           spellCheck={false}
           className={cn(
-            "font-data tabular-nums text-start",
+            "font-data tabular-nums text-start min-h-11",
             unitLabel && "pe-16",
             className,
           )}

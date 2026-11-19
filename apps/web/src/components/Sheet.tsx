@@ -13,7 +13,7 @@ import {
   Sheet as SheetRoot,
   SheetTitle,
 } from "@manovaspace/ui";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "../lib/i18n";
 import { IconButton } from "./ui";
 
@@ -38,6 +38,15 @@ type ResponsiveSheetProps = {
    * Radix can play the exit animation before removing the content.
    */
   open?: boolean;
+  /** `full` only: shows a back control at the start of the header. */
+  onBack?: () => void;
+  /** `full` only: rendered in the header row before the close button. */
+  actions?: ReactNode;
+  /**
+   * `full` only: when this value changes while open (not on mount), the heading
+   * takes focus and the body scrolls to top.
+   */
+  focusKey?: string | number;
 };
 
 // The kit exports the Radix Sheet root only; this composes the app panel and its variants.
@@ -51,12 +60,27 @@ export default function ResponsiveSheet({
   footer,
   variant = "modal",
   open = true,
+  onBack,
+  actions,
+  focusKey,
 }: ResponsiveSheetProps) {
   const { t, locale } = useI18n();
   // Callers open and close this component through `open`, with no Radix trigger
   // for Radix to restore focus to, so remember the element that had focus.
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const focusKeyRef = useRef(focusKey);
+
+  // A changed focusKey while open moves focus to the heading and resets the body
+  // scroll. The first render and changes made while closed are recorded but skipped.
+  useEffect(() => {
+    if (Object.is(focusKeyRef.current, focusKey)) return;
+    focusKeyRef.current = focusKey;
+    if (!open) return;
+    bodyRef.current?.scrollTo({ top: 0 });
+    headingRef.current?.focus();
+  }, [focusKey, open]);
 
   const onOpenAutoFocus = (event: Event) => {
     const content = event.currentTarget as HTMLElement | null;
@@ -130,17 +154,31 @@ export default function ResponsiveSheet({
           }
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
+            {full && onBack && (
+              <IconButton
+                icon="back"
+                label={t("back")}
+                onClick={onBack}
+                className="size-11 shrink-0"
+              />
+            )}
             <SheetHeader className="flex-1 gap-1 p-0">
               <SheetTitle ref={headingRef} tabIndex={-1}>
                 {title}
               </SheetTitle>
               {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
             </SheetHeader>
+            {full && actions && (
+              <div className="flex items-center gap-1">{actions}</div>
+            )}
             {closeButton}
           </div>
           {full ? (
             <>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+              <div
+                ref={bodyRef}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
+              >
                 {children}
               </div>
               {footer && (

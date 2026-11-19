@@ -10,7 +10,7 @@ import { type Receiver, useReceivers } from "../../lib/data/receivers";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
-import type { EntityPickerOption } from "../wizards/EntityPickerPage";
+import type { EntityPickerOption } from "../wizards/EntityPicker";
 
 /** Pause before a typed picker search is sent to the server. */
 const PICKER_SEARCH_DELAY_MS = 250;
@@ -23,6 +23,8 @@ export type EditPickerState = {
   setQuery: (query: string) => void;
   isLoading: boolean;
   isError: boolean;
+  /** Refetches the list behind this picker (the error state's Retry). */
+  retry: () => void;
 };
 
 export type ExpenseEditOptions = {
@@ -153,6 +155,7 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
       setQuery: setCategoryQuery,
       isLoading: categories.isPending,
       isError: categories.isError,
+      retry: () => void categories.refetch(),
     },
     payer: {
       options: payerSearch ? payerSearchRows : payerRows,
@@ -161,6 +164,7 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
       setQuery: setPayerQuery,
       isLoading: payerList.isPending,
       isError: payerList.isError,
+      retry: () => void payerList.refetch(),
     },
     receiver: {
       options: receiverSearch ? receiverSearchRows : receiverRows,
@@ -169,6 +173,7 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
       setQuery: setReceiverQuery,
       isLoading: receiverList.isPending,
       isError: receiverList.isError,
+      retry: () => void receiverList.refetch(),
     },
   };
 }

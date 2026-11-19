@@ -11,14 +11,22 @@ describe("ExpenseDetailDialog redesign", () => {
   const dialog = read("./ExpenseDetailDialog.tsx");
   const view = read("./ExpenseDetailView.tsx");
 
-  it("uses responsive container: mobile full-viewport sheet and desktop centered modal", () => {
+  it("renders one full-variant ResponsiveSheet instead of the old dialog shell", () => {
     assert.ok(
-      dialog.includes("max-md:fixed max-md:inset-0"),
-      "must be full viewport on mobile",
+      dialog.includes("<ResponsiveSheet"),
+      "must render the shared ResponsiveSheet",
     );
     assert.ok(
-      dialog.includes("md:max-w-lg"),
-      "must be max-w-lg centered dialog on desktop",
+      dialog.includes('variant="full"'),
+      "must use the full sheet variant on every width",
+    );
+    assert.ok(
+      !dialog.includes("<DialogContent"),
+      "must not render the old DialogContent shell",
+    );
+    assert.ok(
+      !dialog.includes("max-md:"),
+      "must not carry the custom max-md: responsive classes",
     );
   });
 
@@ -63,25 +71,25 @@ describe("ExpenseDetailDialog redesign", () => {
     );
   });
 
-  it("preserves focus management and accessible dialog title", () => {
+  it("hands focus to the sheet heading on every view change", () => {
     assert.ok(
-      dialog.includes("<DialogTitle") && !/<DialogTitle[^>]*\sid=/.test(dialog),
-      "DialogTitle keeps the generated id so the dialog's aria-labelledby names it",
+      dialog.includes("focusKey={viewKey}"),
+      "must pass the view name as focusKey so the sheet moves focus to its heading",
     );
     assert.ok(
-      dialog.includes("titleRef.current?.focus()"),
-      "must focus title on open and on every view change",
+      dialog.includes("title={title}"),
+      "must pass the per-view title to the sheet heading",
     );
     assert.ok(
-      dialog.includes("onClosed()"),
-      "must trigger onClosed for row focus restoration",
+      !dialog.includes("onClosed"),
+      "must not use the onClosed prop; the sheet restores focus to the opening row",
     );
   });
 
   it("keeps the header X as the only close control", () => {
     assert.ok(
-      dialog.includes("showCloseButton={false}"),
-      "must hide the kit's built-in close button",
+      !dialog.includes('icon="close"'),
+      "dialog must not add its own close control; the sheet renders the header X",
     );
     assert.ok(
       !view.includes('icon="close"'),

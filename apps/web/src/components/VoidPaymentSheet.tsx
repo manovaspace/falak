@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, FieldMessage, Label } from "@manovaspace/ui";
+import { Textarea } from "@manovaspace/ui/experimental";
 import { useCallback, useReducer, useRef, useState } from "react";
 import { apiErrorKind } from "../lib/errors";
 import { formatExpenseDate } from "../lib/expense-payments";
@@ -76,10 +77,34 @@ export function VoidPaymentSheet({
 
   return (
     <ResponsiveSheet
-      variant="modal"
+      variant="full"
       title={t("voidPaymentTitle")}
       subtitle={t("voidPaymentSubtitle")}
       onClose={requestClose}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!canClose(phase)}
+            onClick={requestClose}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="button"
+            disabled={!canSubmit}
+            aria-busy={phase.kind === "submitting" || undefined}
+            onClick={handleSubmit}
+            className="bg-destructive text-white hover:bg-destructive-hover"
+          >
+            {phase.kind === "submitting" && (
+              <LoadingSpinner size="sm" tone="inverse" />
+            )}
+            <span>{t("voidPayment")}</span>
+          </Button>
+        </>
+      }
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
@@ -99,7 +124,7 @@ export function VoidPaymentSheet({
             {t("voidReason")}
             <span className="ms-1 text-destructive">*</span>
           </Label>
-          <textarea
+          <Textarea
             id="void-payment-reason"
             rows={3}
             value={reason}
@@ -111,7 +136,7 @@ export function VoidPaymentSheet({
             aria-invalid={!valid && reason !== "" ? true : undefined}
             aria-required="true"
             aria-describedby="void-payment-reason-hint"
-            className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-none"
+            className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary resize-none"
           />
           <p
             id="void-payment-reason-hint"
@@ -122,29 +147,6 @@ export function VoidPaymentSheet({
         </div>
 
         {error && <FieldMessage variant="error">{error}</FieldMessage>}
-      </div>
-
-      <div className="mt-4 flex items-center justify-end gap-2 border-t border-border pt-3">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={!canClose(phase)}
-          onClick={requestClose}
-        >
-          {t("cancel")}
-        </Button>
-        <Button
-          type="button"
-          disabled={!canSubmit}
-          aria-busy={phase.kind === "submitting" || undefined}
-          onClick={handleSubmit}
-          className="bg-destructive text-white hover:bg-destructive-hover"
-        >
-          {phase.kind === "submitting" && (
-            <LoadingSpinner size="sm" tone="inverse" />
-          )}
-          <span>{t("voidPayment")}</span>
-        </Button>
       </div>
     </ResponsiveSheet>
   );

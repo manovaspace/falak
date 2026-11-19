@@ -28,3 +28,33 @@ describe("PaymentSheet refusal copy", () => {
     );
   });
 });
+
+describe("PaymentSheet controls", () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "./PaymentSheet.tsx"),
+    "utf-8",
+  );
+
+  it("uses the kit WheelDatePicker instead of a native date input", () => {
+    assert.equal(
+      source.includes('type="date"'),
+      false,
+      "must not render a native date input",
+    );
+    assert.ok(
+      source.includes("WheelDatePicker"),
+      "must render the kit WheelDatePicker",
+    );
+    assert.ok(
+      source.includes('"@manovaspace/ui/experimental"'),
+      "must import WheelDatePicker from the experimental entry",
+    );
+  });
+
+  it("gives the method and amount pills a 44px hit area", () => {
+    assert.ok(
+      source.includes('"min-h-11 inline-flex items-center'),
+      "pillClass base must start with min-h-11 inline-flex items-center",
+    );
+  });
+});

@@ -15,8 +15,8 @@ import { truncateExpenseTitle } from "./title-display";
 /**
  * One expense card. The whole card is the press target. Lines, top to bottom:
  * the title with the category after it on the same line (a titled expense),
- * the purchase date, then the status with any remaining amount at the start
- * and the total at the end.
+ * the status badge with the purchase date after it, then the money line: any
+ * remaining amount at the start and the total at the end.
  */
 export function ExpenseRow({
   expense,
@@ -68,20 +68,20 @@ export function ExpenseRow({
             </>
           ) : null}
         </p>
-        <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+          <Badge
+            variant="secondary"
+            className={cn(
+              "text-xs font-semibold",
+              EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
+            )}
+          >
+            {t(status.labelKey)}
+          </Badge>
           <span>{formatExpenseDate(expense.purchaseAt, locale)}</span>
-        </p>
+        </div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Badge
-              variant="secondary"
-              className={cn(
-                "text-xs font-semibold",
-                EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
-              )}
-            >
-              {t(status.labelKey)}
-            </Badge>
             {expense.paid > 0 && expense.remaining > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {t("expenseRemaining")}{" "}

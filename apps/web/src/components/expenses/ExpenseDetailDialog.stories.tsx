@@ -21,7 +21,6 @@ const meta = {
     canRestore: true,
     detailStatus: "ready",
     onClose: fn(),
-    onClosed: fn(),
     onRetryDetail: fn(),
     onRecordPayment: fn(),
     onVoid: fn(),

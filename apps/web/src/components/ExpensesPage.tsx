@@ -1,13 +1,12 @@
 "use client";
 
 import { Button, EntityBrowser, FloatingActionButton } from "@manovaspace/ui";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import { useExpenseCategories } from "../lib/data/expense-categories";
 import { type PaymentInput, useExpenseDetail } from "../lib/data/expenses";
 import { displayName } from "../lib/display-name";
 import { expenseListLabels } from "../lib/expense-list-copy";
-import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
 import { asExpenseId, type ExpenseId } from "../lib/list";
 import type { Expense, ExpensePayment } from "../lib/store";
@@ -49,7 +48,6 @@ export default function ExpensesPage({
   );
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<ExpensePayment | null>(null);
-  const lastOpenedRowId = useRef<ExpenseId | null>(null);
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
   const selectedRow = useMemo(
@@ -80,7 +78,6 @@ export default function ExpensesPage({
 
   const openExpense = useCallback((expense: Expense) => {
     const id = asExpenseId(expense.id);
-    lastOpenedRowId.current = id;
     setSelectedExpenseId(id);
     setPaymentOpen(false);
     setVoidTarget(null);
@@ -167,7 +164,6 @@ export default function ExpensesPage({
         canRestore={canRestore}
         detailStatus={detail.status}
         onClose={closeExpense}
-        onClosed={() => focusRow(lastOpenedRowId.current)}
         onRetryDetail={() => {
           void detail.refetch();
         }}

@@ -58,7 +58,7 @@ export function ExpensePaymentsTimeline({
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 min-h-11 touch-target px-3 text-[11px]"
+              className="min-h-11 touch-target px-3 text-xs"
               onClick={onRetry}
             >
               {t("retry")}
@@ -145,13 +145,15 @@ export function ExpensePaymentsTimeline({
                   </div>
 
                   {canVoid && !voided && (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => onVoid(payment)}
-                      className="mt-1 text-[11px] font-semibold text-destructive hover:underline cursor-pointer"
+                      className="min-h-11 px-2 text-xs font-semibold text-destructive hover:text-destructive"
                     >
                       {t("voidPayment")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </Row>

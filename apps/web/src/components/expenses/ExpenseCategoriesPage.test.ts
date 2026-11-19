@@ -8,13 +8,19 @@ function read(relPath: string) {
 }
 
 describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
-  it("ExpenseCategoriesPage renders category table with RowList and Table primitives", () => {
+  it("ExpenseCategoriesPage renders the catalog with EntityBrowser, ListToolbar and a RowList", () => {
     const source = read("./ExpenseCategoriesPage.tsx");
+    assert.ok(source.includes("EntityBrowser"), "must use EntityBrowser");
+    assert.ok(source.includes("ListToolbar"), "must use the search toolbar");
     assert.ok(source.includes("RowList"), "must import and use RowList");
-    assert.ok(source.includes("TableHeader"), "must use TableHeader");
-    assert.ok(source.includes("TableHead"), "must use TableHead");
-    assert.ok(source.includes("TableRow"), "must use TableRow");
-    assert.ok(source.includes("TableCell"), "must use TableCell");
+    assert.ok(
+      source.includes("normalizeSearchText"),
+      "search must use the app's search normaliser",
+    );
+    assert.ok(
+      source.includes("searchCategories") && source.includes("noResults"),
+      "search placeholder and no-results state must use existing i18n keys",
+    );
     assert.ok(source.includes("Badge"), "must use Badge");
     assert.ok(
       source.includes("setExpenseCategoryActive"),
@@ -33,14 +39,66 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
       "must have aria-label for toggle button",
     );
     assert.ok(
-      source.includes('className="text-end"'),
-      "actions table cell must use text-end for logical alignment",
-    );
-    assert.ok(
       source.includes("actionError"),
       "toggleActive must set actionError on failure",
     );
     assert.ok(source.includes("ExpenseCategoryDialog"), "must render dialog");
+  });
+
+  it("ExpenseCategoriesPage follows the list-page pattern: status filter sheet, count placeholder and skeleton loading", () => {
+    const source = read("./ExpenseCategoriesPage.tsx");
+    assert.ok(
+      source.includes("FilterGroup"),
+      "status filter must use FilterGroup in the filter sheet",
+    );
+    assert.ok(
+      source.includes("searchCategoriesCount"),
+      "placeholder must carry the filtered count via searchCategoriesCount",
+    );
+    assert.ok(
+      source.includes("onClearChips"),
+      "active status filter must be removable through onClearChips",
+    );
+    assert.equal(
+      source.includes("isLoading ? null"),
+      false,
+      "loading must render a skeleton, not nothing",
+    );
+  });
+
+  it("i18n has searchCategoriesCount in both locales and no expenseCategoriesEmpty", () => {
+    const source = read("../../lib/i18n.tsx");
+    assert.equal(
+      source.includes("expenseCategoriesEmpty"),
+      false,
+      "unused key expenseCategoriesEmpty must be deleted",
+    );
+    assert.equal(
+      source.split("searchCategoriesCount").length - 1,
+      2,
+      "searchCategoriesCount must exist in both fa and en maps",
+    );
+  });
+
+  it("ExpenseCategoriesPage has no table markup and follows the mobile-first catalog pattern", () => {
+    const source = read("./ExpenseCategoriesPage.tsx");
+    assert.equal(source.includes("<Table"), false, "must not render a table");
+    assert.equal(source.includes("TableHeader"), false, "no TableHeader");
+    assert.equal(source.includes("TableRow"), false, "no TableRow");
+    assert.equal(source.includes("TableCell"), false, "no TableCell");
+    assert.ok(
+      source.includes("FloatingActionButton"),
+      "mobile add action must be the FloatingActionButton",
+    );
+    assert.equal(
+      source.includes('size="sm"'),
+      false,
+      'icon buttons must not use size="sm" (below 44px)',
+    );
+    assert.ok(
+      source.includes('size="icon"') && source.includes('className="size-11"'),
+      "icon buttons must be 44px (size-11)",
+    );
   });
 
   it("ExpenseCategoryDialog wraps form in ResponsiveSheet with text fields, actions, and conflict handling", () => {
