@@ -1,17 +1,14 @@
 "use client";
 
 import { Input } from "@manovaspace/ui";
-import {
-  DatePicker,
-  Textarea,
-  WheelDatePicker,
-} from "@manovaspace/ui/experimental";
+import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import type {
   ExpenseEditErrors,
   ExpenseEditForm,
 } from "../../lib/expense-edit";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
+import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { PriceInput } from "../PriceInput";
 import {
   EntityPickerSheet,
@@ -176,13 +173,10 @@ export function ExpenseEditFields({
           </div>
           <div className="space-y-1.5">
             <span className={LABEL_CLASS}>{t("expenseDueDate")}</span>
-            <DatePicker
+            <OptionalWheelDatePicker
               placeholder={t("expenseDueDate")}
               value={form.dueOn}
-              onValueChange={(day) => onFieldChange("dueOn", day)}
-              clearable
-              onClear={() => onFieldChange("dueOn", "")}
-              className="w-full"
+              onChange={(day) => onFieldChange("dueOn", day)}
             />
           </div>
         </div>
