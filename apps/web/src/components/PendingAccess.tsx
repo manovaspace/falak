@@ -1,14 +1,10 @@
 "use client";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@manovaspace/ui";
+import { Button } from "@manovaspace/ui";
+import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
+import { GateScreen } from "./GateScreen";
+import Icon from "./Icon";
 
 export interface PendingAccessProps {
   onLogout: () => void;
@@ -17,30 +13,24 @@ export interface PendingAccessProps {
 /** Shown to an Orbit account that signed in but has no Falak role yet. */
 export function PendingAccess({ onLogout }: PendingAccessProps) {
   const { t } = useI18n();
+  useDocumentPageTitle(t("pendingAccessTitle"));
   return (
-    <main className="login-page">
-      <div className="login-panel">
-        <Card className="w-full border-border bg-card shadow-sm">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-xl font-bold tracking-tight">
-              {t("pendingAccessTitle")}
-            </CardTitle>
-            <CardDescription className="text-sm text-muted-foreground">
-              {t("pendingAccessBody")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full font-bold"
-              onClick={onLogout}
-            >
-              {t("logout")}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <GateScreen
+        icon={<Icon name="user" className="size-7" />}
+        title={t("pendingAccessTitle")}
+        description={t("pendingAccessBody")}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11 w-full font-bold"
+            onClick={onLogout}
+          >
+            {t("logout")}
+          </Button>
+        }
+      />
     </main>
   );
 }

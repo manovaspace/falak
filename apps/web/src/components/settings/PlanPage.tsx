@@ -31,44 +31,48 @@ const BAR_TONE: Record<MeterLevel, string> = {
   full: "[&_[data-slot=progress-indicator]]:bg-destructive",
 };
 
+/** The plan page: the current plan as a section heading, then one card with a row per meter. */
 export function PlanPage() {
   const { locale, t } = useI18n();
   const name = planName(useSessionPlan(), locale);
   const status = usePlanStatus();
+  const cardClass = "overflow-hidden rounded-xl border border-border bg-card";
 
   return (
-    <section className="mx-auto max-w-2xl space-y-3">
-      <p className="text-base font-medium text-foreground">
-        {name ? t("planCurrent").replace("{plan}", name) : t("planNone")}
-      </p>
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
+      <section className="mx-auto grid max-w-2xl gap-3">
+        <h2 className="m-0 text-sm font-semibold text-foreground">
+          {name ? t("planCurrent").replace("{plan}", name) : t("planNone")}
+        </h2>
 
-      {status.isError ? (
-        <InlineLoadError
-          message={t("planLoadFailed")}
-          onRetry={() => void status.refetch()}
-        />
-      ) : status.isPending ? (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((key) => (
-            <li key={key}>
-              <Skeleton className="h-24 w-full rounded-xl" />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {status.data.meters.map((meter) => (
-            <li key={meter.meter}>
-              <MeterCard meter={meter} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        {status.isError ? (
+          <InlineLoadError
+            message={t("planLoadFailed")}
+            onRetry={() => void status.refetch()}
+          />
+        ) : status.isPending ? (
+          <ul className={`${cardClass} divide-y divide-border`}>
+            {[0, 1, 2, 3].map((key) => (
+              <li key={key} className="px-4 py-3">
+                <Skeleton className="h-12 w-full" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className={`${cardClass} divide-y divide-border`}>
+            {status.data.meters.map((meter) => (
+              <li key={meter.meter}>
+                <MeterRow meter={meter} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 
-function MeterCard({ meter }: { meter: PlanMeter }) {
+function MeterRow({ meter }: { meter: PlanMeter }) {
   const { locale, t } = useI18n();
   const level = meterLevel(meter.used, meter.limit);
   const label = t(METER_LABEL_KEY[meter.meter]);
@@ -80,38 +84,44 @@ function MeterCard({ meter }: { meter: PlanMeter }) {
     return `${amount} ${t(unit === "GB" ? "planUnitGb" : "planUnitMb")}`;
   };
 
-  const usage =
-    meter.limit === null
-      ? formatAmount(meter.used)
-      : t("planUsage")
-          .replace("{used}", formatAmount(meter.used))
-          .replace("{limit}", formatAmount(meter.limit));
-
   return (
-    <div className="space-y-1.5 rounded-xl border border-border bg-card p-4">
-      <p className="text-sm font-medium text-foreground">{label}</p>
-      <DataValue
-        locale={locale === "fa" ? "fa-IR" : "en-US"}
-        dir={dir}
-        className="block text-base font-semibold text-foreground"
-      >
-        {usage}
-      </DataValue>
+    <div className="grid gap-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="m-0 min-w-0 text-sm font-medium text-foreground">
+          {label}
+        </p>
+        <div className="shrink-0 text-end">
+          <DataValue
+            locale={locale === "fa" ? "fa-IR" : "en-US"}
+            dir={dir}
+            className="block text-sm font-semibold text-foreground"
+          >
+            {formatAmount(meter.used)}
+          </DataValue>
+          <p className="m-0 text-xs text-muted-foreground">
+            {meter.limit === null
+              ? t("planUnlimited")
+              : t("planLimitOf").replace("{limit}", formatAmount(meter.limit))}
+          </p>
+        </div>
+      </div>
 
-      {level === "unlimited" ? (
-        <p className="text-xs text-muted-foreground">{t("planUnlimited")}</p>
-      ) : (
+      {level !== "unlimited" && (
         <>
           <Progress
             aria-label={label}
             value={meterRatio(meter.used, meter.limit) * 100}
-            className={`mt-2 ${BAR_TONE[level]}`}
+            className={BAR_TONE[level]}
           />
           {level === "near" ? (
-            <p className="text-xs text-status-warning">{t("planNearLimit")}</p>
+            <p className="m-0 text-xs text-status-warning">
+              {t("planNearLimit")}
+            </p>
           ) : null}
           {level === "full" ? (
-            <p className="text-xs text-destructive">{t("planLimitReached")}</p>
+            <p className="m-0 text-xs text-destructive">
+              {t("planLimitReached")}
+            </p>
           ) : null}
         </>
       )}

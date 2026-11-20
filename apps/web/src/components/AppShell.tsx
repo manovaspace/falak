@@ -94,7 +94,6 @@ export default function AppShell({
   const brandingImages = useBrandingImages(branding, org?.id ?? null);
   const tenantName = tenantDisplayName(branding, t("appName"));
   const planLabel = planName(plan, locale);
-  useTenantDocumentIdentity(tenantName, t("appTagline"), brandingImages.icon);
   const online = useOnline();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -117,6 +116,12 @@ export default function AppShell({
   );
   // The Workspace root keeps the tenant block in the phone bar; every other page shows its title.
   const onWorkspaceRoot = path === "/";
+  // The document title names the page, then the tenant; the root shows the tenant alone.
+  useTenantDocumentIdentity(
+    tenantName,
+    onWorkspaceRoot ? null : pageTitle,
+    brandingImages.icon,
+  );
   const navigation = navigationFor(permissions, modules);
   const sectionTabs =
     location.module && moduleOn
@@ -186,6 +191,7 @@ export default function AppShell({
             variant="default"
             title={pageTitle}
             label={tenantName}
+            openMenuLabel={t("openMenu")}
             headerActions={
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button

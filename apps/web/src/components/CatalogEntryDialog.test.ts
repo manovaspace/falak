@@ -7,15 +7,19 @@ describe("CatalogEntryDialog accessibility and modal wrapping", () => {
   const filePath = path.resolve(__dirname, "CatalogEntryDialog.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 
-  it("wraps the dialog using ResponsiveSheet for Radix focus management", () => {
+  it("wraps the dialog in a full ResponsiveSheet with a pinned form footer", () => {
     assert.ok(
       fileContent.includes('import ResponsiveSheet from "./Sheet";'),
       "CatalogEntryDialog must import ResponsiveSheet",
     );
     assert.match(
       fileContent,
-      /<ResponsiveSheet\s+variant="modal"/,
-      'CatalogEntryDialog must render <ResponsiveSheet variant="modal">',
+      /<ResponsiveSheet\s+variant="full"/,
+      'CatalogEntryDialog must render <ResponsiveSheet variant="full">',
+    );
+    assert.ok(
+      fileContent.includes('form="catalog-entry-form"'),
+      "CatalogEntryDialog submit must be in the footer and target the form by id",
     );
   });
 

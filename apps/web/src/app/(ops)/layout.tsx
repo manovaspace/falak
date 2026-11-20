@@ -287,7 +287,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           activeAction,
         }}
       >
-        <AppVersionToast locale={locale} />
+        <AppVersionToast
+          locale={locale}
+          // Above the phone tab bar, and 44 px targets for its two buttons.
+          className="max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))]! max-lg:end-4 max-lg:start-4 max-lg:max-w-none [&_button]:min-h-11 [&_button]:px-4"
+        />
         <AppShell
           user={user}
           store={store}

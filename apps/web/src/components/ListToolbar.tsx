@@ -186,6 +186,7 @@ export default function ListToolbar<T extends string>({
               onValueChange={search.onChange}
               onClear={() => search.onChange("")}
               clearLabel={t("clearFilter")}
+              className="sm:max-w-none"
             />
           </fieldset>
           {search.note ? (
@@ -300,13 +301,12 @@ export default function ListToolbar<T extends string>({
             <>
               <Button
                 variant="secondary"
-                className="flex-1"
                 disabled={filter.activeCount === 0}
                 onClick={filter.onReset}
               >
                 {t("clearAllFilters")}
               </Button>
-              <Button className="flex-[2]" onClick={() => setSheet(null)}>
+              <Button onClick={() => setSheet(null)}>
                 {filter.resultCount === undefined
                   ? t("showResults")
                   : `${t("showResults")} (${localizeDigits(String(filter.resultCount))})`}

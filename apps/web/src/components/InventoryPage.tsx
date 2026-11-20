@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EntityBrowser, FloatingActionButton } from "@manovaspace/ui";
+import { FloatingActionButton } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   useInventoryItemsPage,
@@ -14,10 +14,7 @@ import {
 } from "../lib/data/inventory-lookups";
 import { focusRow } from "../lib/focus-row";
 import { useI18n } from "../lib/i18n";
-import {
-  inventoryListLabels,
-  inventoryTotalLabel,
-} from "../lib/inventory-labels";
+import { inventoryListLabels } from "../lib/inventory-labels";
 import {
   DEFAULT_INVENTORY_STATUS,
   type InventoryListState,
@@ -41,6 +38,7 @@ import { ItemList } from "./inventory/ItemList";
 import { LocationDetailPage } from "./inventory/LocationDetailPage";
 import { LocationList } from "./inventory/LocationList";
 import { ListPageSkeleton } from "./loading/Skeletons";
+import { ListPage, PageAddButton } from "./page/ListPage";
 import { EmptyPanel } from "./ui";
 
 export default function InventoryPage({
@@ -57,7 +55,7 @@ export default function InventoryPage({
   /** Items and locations are separate routes, so the route owns the tab. */
   tab: InventoryTab;
 }) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const [view, setView] = useState<InventoryView>({ kind: "list" });
   const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
   const lastOpenedRowId = useRef<string | null>(null);
@@ -201,41 +199,16 @@ export default function InventoryPage({
     });
   };
 
-  // A failed tab is not an empty list: the count line shows a dash instead of
-  // its zero until the active list succeeds. Zero rows from a ready list stays 0.
-  const totalLabel = inventoryTotalLabel(
-    tab,
-    activeStatus,
-    itemsPage.total,
-    locationsPage.total,
-    locale,
-    t,
-  );
-
   return (
-    <div className="page !pt-2 sm:!pt-4 !pb-28 lg:!pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
+    <>
+      <ListPage
         aria-label={t("inventory")}
-        stickyToolbar
-        resultMeta={
-          <span className="text-xs text-muted-foreground font-medium tabular-nums">
-            {tab === "items" && stockVisible
-              ? `${totalLabel} · ${t("allStock")}`
-              : totalLabel}
-          </span>
-        }
         primaryAction={
           tab === "items" && store.canManageCatalog ? (
-            <Button
-              type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+            <PageAddButton
+              label={t("addItem")}
               onClick={() => setAddingItem(true)}
-              aria-label={t("addItem")}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">{t("addItem")}</span>
-            </Button>
+            />
           ) : null
         }
         toolbar={
@@ -248,6 +221,7 @@ export default function InventoryPage({
             onListChange={onListChange}
             filterCounts={filterCounts}
             locations={locationOptions.items}
+            total={activeStatus === "ready" ? activeTotal : undefined}
           />
         }
       >
@@ -283,7 +257,7 @@ export default function InventoryPage({
             onRetry={locationsPage.retry}
           />
         )}
-      </EntityBrowser>
+      </ListPage>
 
       {tab === "items" && store.canManageCatalog && (
         <FloatingActionButton
@@ -301,6 +275,6 @@ export default function InventoryPage({
           onClose={() => setAddingItem(false)}
         />
       )}
-    </div>
+    </>
   );
 }

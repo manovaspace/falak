@@ -25,7 +25,7 @@ describe("Falak App Integration: AppVersionToast & onLogout", () => {
 
   it("mounts <AppVersionToast locale={locale} /> inside OpsLayout", () => {
     assert.ok(
-      /<AppVersionToast\s+locale=\{locale\}\s*\/>/.test(fileContent),
+      /<AppVersionToast\s+locale=\{locale\}[\s\S]*?\/>/.test(fileContent),
       "layout.tsx must mount <AppVersionToast locale={locale} />",
     );
   });

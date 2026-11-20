@@ -1,4 +1,6 @@
+import { AlertTriangleIcon } from "@manovaspace/ui";
 import type { Metadata } from "next";
+import { GateScreen } from "../../components/GateScreen";
 
 export const metadata: Metadata = {
   title: "سرویس در دسترس نیست · Service unavailable",
@@ -11,18 +13,19 @@ export const metadata: Metadata = {
  */
 export default function TenantUnavailablePage() {
   return (
-    <main className="login-page">
-      <div className="login-panel">
-        <h1 className="text-xl font-bold tracking-tight">
-          فعلاً نمی‌توانیم این سازمان را باز کنیم
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          چند لحظه بعد دوباره تلاش کنید.
-        </p>
-        <p lang="en" dir="ltr" className="text-sm text-muted-foreground">
-          We cannot open this organization right now. Try again in a moment.
-        </p>
-      </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <GateScreen
+        icon={<AlertTriangleIcon className="size-7" aria-hidden="true" />}
+        title="فعلاً نمی‌توانیم این سازمان را باز کنیم"
+        description={
+          <>
+            <span className="block">چند لحظه بعد دوباره تلاش کنید.</span>
+            <span lang="en" dir="ltr" className="mt-2 block">
+              We cannot open this organization right now. Try again in a moment.
+            </span>
+          </>
+        }
+      />
     </main>
   );
 }

@@ -88,7 +88,7 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
       <div className="login-decoration login-decoration--one" />
       <div className="login-decoration login-decoration--two" />
       <div className="login-panel">
-        <div className="brand brand--login">
+        <div className="brand brand--login justify-center">
           {tenant && (
             <TenantLogo
               logoUrl={tenant.logoUrl}
@@ -164,7 +164,10 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
 
             {showDevQuickLogin && (
               <div className="dev-login-actions border-t border-dashed border-border pt-4">
-                <div className="dev-login-divider text-xs font-semibold text-muted-foreground">
+                <div className="dev-login-divider flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-foreground">
+                    {t("devOnly")}
+                  </span>
                   <span>{t("fastLoginAs")}</span>
                 </div>
                 <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
@@ -173,7 +176,7 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
                       key={account.role}
                       type="button"
                       variant="secondary"
-                      className="w-full font-bold text-xs"
+                      className="min-h-11 w-full font-bold text-xs"
                       disabled={submitting}
                       onClick={() => quickLogin(account)}
                     >
@@ -188,7 +191,7 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
 
         <button
           type="button"
-          className="language-switch mt-4"
+          className="language-switch mt-4 min-h-11 justify-center"
           onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
         >
           <Icon name="language" />

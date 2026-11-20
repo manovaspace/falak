@@ -53,22 +53,21 @@ describe("ActivityPage responsive ledger", () => {
     );
   });
 
-  it("reports a failed ledger as a dash, never a zero count", () => {
+  it("reports a failed ledger with the plain placeholder, never a zero count", () => {
     assert.match(
       pageContent,
-      /status === "error"\s*\?\s*"—"/,
-      "A failed ledger must replace its count with a dash",
+      /status === "ready"\s*\?\s*t\("searchOperationsCount"\)/,
+      "The count is only shown in the search placeholder once the ledger is ready",
     );
     assert.ok(
-      !pageContent.includes("description={totalLabel}") &&
-        pageContent.includes("{totalLabel}"),
-      "Only the result meta shows the failed-aware total, so the untitled header never repeats it",
+      !pageContent.includes("resultMeta"),
+      "No count line above the toolbar",
     );
     assert.equal(
-      (pageContent.match(/formatNumber\(operationTotal, locale\)/g) ?? [])
+      (pageContent.match(/localizeDigits\(String\(operationTotal\)\)/g) ?? [])
         .length,
       1,
-      "The count must be built once, behind the error guard",
+      "The count must be built once, behind the ready guard",
     );
   });
 });

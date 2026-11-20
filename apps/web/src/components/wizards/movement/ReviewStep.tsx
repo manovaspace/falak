@@ -36,7 +36,7 @@ export function ReviewStep({
   const sourceName = names.location(source);
 
   return (
-    <StepSection title={t("review")} subtitle={t("reviewHint")}>
+    <StepSection title={t("review")}>
       {sourceName && (
         <ReviewContext
           icon="location"

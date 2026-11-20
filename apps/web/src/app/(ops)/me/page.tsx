@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@manovaspace/ui";
 import { SystemVersion } from "@manovaspace/versioning";
 import { useRouter } from "next/navigation";
 import webPackage from "../../../../package.json";
@@ -22,43 +23,59 @@ export default function MeRoute() {
   if (!activeUser) return null;
 
   return (
-    <div className="grid gap-8">
-      <ProfilePage
-        user={activeUser}
-        displayName={auth.session?.displayName ?? ""}
-        onSaveName={updateDisplayName}
-        onBack={() => router.back()}
-        onLogout={() => {
-          void signOut();
-          router.push("/login");
-        }}
-      />
-      <LanguageSettings />
-      {org && (
-        <section
-          aria-labelledby="me-organization-heading"
-          className="space-y-2"
-        >
-          <h2 id="me-organization-heading" className="text-base font-semibold">
-            {t("orgTitle")}
-          </h2>
-          <WorkspaceSwitcher
-            org={org}
-            orgs={orgs}
-            activeOrgId={org.id}
-            onSwitch={onSwitchOrg}
-          />
-        </section>
-      )}
-      <div className="lg:hidden">
-        <SystemVersion
-          placement="inline"
-          fetchOnOpen
-          locale={locale === "fa" ? "fa-IR" : "en-US"}
-          persianDigits={locale === "fa"}
-          packageVersion={webPackage.version}
-          labels={systemVersionLabels(t)}
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
+      <div className="mx-auto grid max-w-2xl gap-6">
+        <ProfilePage
+          user={activeUser}
+          displayName={auth.session?.displayName ?? ""}
+          onSaveName={updateDisplayName}
+          onBack={() => router.back()}
         />
+        <section aria-label={t("language")}>
+          {/* LanguageSettings renders its own "language" heading. */}
+          <LanguageSettings />
+        </section>
+        {org && (
+          <section
+            aria-labelledby="me-organization-heading"
+            className="grid gap-2"
+          >
+            <h2
+              id="me-organization-heading"
+              className="m-0 text-sm font-semibold text-foreground"
+            >
+              {t("orgTitle")}
+            </h2>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <WorkspaceSwitcher
+                org={org}
+                orgs={orgs}
+                activeOrgId={org.id}
+                onSwitch={onSwitchOrg}
+              />
+            </div>
+          </section>
+        )}
+        <Button
+          variant="outline"
+          className="min-h-11 w-full text-destructive"
+          onClick={() => {
+            void signOut();
+            router.push("/login");
+          }}
+        >
+          {t("logout")}
+        </Button>
+        <div className="text-xs text-muted-foreground lg:hidden">
+          <SystemVersion
+            placement="inline"
+            fetchOnOpen
+            locale={locale === "fa" ? "fa-IR" : "en-US"}
+            persianDigits={locale === "fa"}
+            packageVersion={webPackage.version}
+            labels={systemVersionLabels(t)}
+          />
+        </div>
       </div>
     </div>
   );

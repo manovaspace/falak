@@ -128,9 +128,10 @@ export function ExpenseDetailView({
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-            {t("expenseNoPhoto")}
-          </div>
+          <p className="m-0 flex items-center gap-2 rounded-xl bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+            <Icon name="camera" className="size-4 shrink-0" />
+            <span>{t("expenseNoPhoto")}</span>
+          </p>
         )}
 
         {/* Financial summary: total, paid and remaining side by side, compact progress bar */}
@@ -235,7 +236,7 @@ export function ExpenseDetailView({
         {/* Title & Notes */}
         {expense.title && (
           <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+            <span className="text-sm font-semibold text-foreground block mb-1">
               {t("expenseTitle")}
             </span>
             <p className="text-xs sm:text-sm text-foreground bg-muted/30 p-2.5 rounded-lg m-0">
@@ -246,7 +247,7 @@ export function ExpenseDetailView({
 
         {expense.notes && (
           <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+            <span className="text-sm font-semibold text-foreground block mb-1">
               {t("expenseNotes")}
             </span>
             <p className="text-xs text-foreground bg-muted/30 p-2.5 rounded-lg m-0 whitespace-pre-wrap">

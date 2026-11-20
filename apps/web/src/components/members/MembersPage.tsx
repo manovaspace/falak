@@ -4,7 +4,6 @@ import type { Member, RoleAssignment } from "@falak/core/api/generated";
 import {
   Button,
   EmptyState,
-  EntityBrowser,
   FieldMessage,
   FloatingActionButton,
   Pagination,
@@ -16,7 +15,6 @@ import {
 import { useEffect, useReducer, useState } from "react";
 import { OpsApiError } from "../../lib/api";
 import { useAuthState, usePermissions } from "../../lib/auth";
-import { countLabel } from "../../lib/count-label";
 import {
   ACCOUNT_ROLE_OPTIONS,
   type AccountRole,
@@ -30,7 +28,6 @@ import {
   useSetMemberTier,
   useSuspendMember,
 } from "../../lib/data/members";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
   DEFAULT_MEMBER_FILTER,
@@ -53,8 +50,13 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar from "../ListToolbar";
+import ListToolbar, {
+  FilterGroup,
+  type ListToolbarChip,
+  type SortOption,
+} from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
+import { ListPage, PageAddButton } from "../page/ListPage";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
 import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
@@ -221,22 +223,39 @@ export function MembersPage() {
     await perform(() => remove.mutateAsync(member.subject), "remove");
   };
 
-  // "all" is the pill row's allLabel (shown when no value is set), so it is not an option.
-  const tierFilterOptions: { value: MemberTier; label: string }[] = (
-    ["owner", "admin", "member"] as const
-  ).map((tier) => ({
-    value: tier,
-    label: t(memberTierLabelKey(tier)),
-  }));
-  const statusFilterOptions: {
-    value: Exclude<MemberFilter["status"], "all">;
-    label: string;
-  }[] = [
+  const tierFilterOptions: SortOption<string>[] = [
+    { value: "all", label: t("all") },
+    ...(["owner", "admin", "member"] as const).map((tier) => ({
+      value: tier,
+      label: t(memberTierLabelKey(tier)),
+    })),
+  ];
+  const statusFilterOptions: SortOption<string>[] = [
+    { value: "all", label: t("all") },
     { value: "active", label: t("active") },
     { value: "suspended", label: t("memberStatusSuspended") },
   ];
+  const clearFilters = () => changeFilter(DEFAULT_MEMBER_FILTER);
 
-  const countText = `${formatNumber(total, locale)} ${countLabel("member", total, t)}`;
+  // One chip per active filter; each removes only its own filter.
+  const chips: ListToolbarChip[] = [];
+  if (filter.tier !== "all") {
+    chips.push({
+      id: "tier",
+      label: t(memberTierLabelKey(filter.tier)),
+      onRemove: () => changeFilter({ ...filter, tier: "all" }),
+    });
+  }
+  if (filter.status !== "all") {
+    chips.push({
+      id: "status",
+      label:
+        statusFilterOptions.find((option) => option.value === filter.status)
+          ?.label ?? filter.status,
+      onRemove: () => changeFilter({ ...filter, status: "all" }),
+    });
+  }
+
   const listState = {
     isLoading: active.isPending,
     isError: false,
@@ -270,27 +289,22 @@ export function MembersPage() {
 
   const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
 
+  const searchPlaceholder = active.isSuccess
+    ? t("searchMembersCount").replace("{n}", localizeDigits(String(total)))
+    : t("membersSearchPlaceholder");
+
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
+    <>
+      <ListPage
         aria-label={t("sectionMembers")}
-        stickyToolbar
         description={t("membersDescription")}
         primaryAction={
           canInvite ? (
-            <Button
-              type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+            <PageAddButton
+              label={t("inviteMember")}
               onClick={() => dispatch({ type: "openInvite" })}
-              aria-label={t("inviteMember")}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">
-                {t("inviteMember")}
-              </span>
-            </Button>
-          ) : undefined
+            />
+          ) : null
         }
         toolbar={
           <ListToolbar
@@ -298,56 +312,57 @@ export function MembersPage() {
             search={{
               value: search,
               onChange: changeSearch,
-              placeholder: t("membersSearchPlaceholder"),
+              placeholder: searchPlaceholder,
             }}
-            pills={{
-              "aria-label": t("filters"),
-              groups: [
-                {
-                  kind: "toggle",
-                  id: "tier",
-                  label: t("memberFilterTier"),
-                  options: tierFilterOptions,
-                  allLabel: t("all"),
-                  value: filter.tier === "all" ? null : filter.tier,
-                  onChange: (value) => {
-                    const tier =
-                      tierFilterOptions.find((o) => o.value === value)?.value ??
-                      "all";
-                    changeFilter({ ...filter, tier });
-                  },
-                },
-                {
-                  kind: "toggle",
-                  id: "status",
-                  label: t("status"),
-                  options: statusFilterOptions,
-                  allLabel: t("all"),
-                  value: filter.status === "all" ? null : filter.status,
-                  onChange: (value) => {
-                    const status =
-                      statusFilterOptions.find((o) => o.value === value)
-                        ?.value ?? "all";
-                    changeFilter({ ...filter, status });
-                  },
-                },
-              ],
-              onClearAll: () => changeFilter(DEFAULT_MEMBER_FILTER),
+            filter={{
+              activeCount: memberFilterCount(filter),
+              onReset: clearFilters,
+              resultCount: active.isSuccess ? total : undefined,
+              children: (
+                <>
+                  <FilterGroup<string>
+                    label={t("memberFilterTier")}
+                    options={tierFilterOptions}
+                    value={filter.tier}
+                    onChange={(value) =>
+                      changeFilter({
+                        ...filter,
+                        tier: value as MemberFilter["tier"],
+                      })
+                    }
+                  />
+                  <FilterGroup<string>
+                    label={t("status")}
+                    options={statusFilterOptions}
+                    value={filter.status}
+                    onChange={(value) =>
+                      changeFilter({
+                        ...filter,
+                        status: value as MemberFilter["status"],
+                      })
+                    }
+                  />
+                </>
+              ),
             }}
+            chips={chips}
+            onClearChips={clearFilters}
           />
         }
-        resultMeta={<span>{countText}</span>}
         footer={
-          total > MEMBER_PAGE_SIZE ? (
-            <Pagination
-              page={shownPage}
-              pageSize={MEMBER_PAGE_SIZE}
-              total={total}
-              onChange={setPage}
-              locale={locale}
-              aria-label={t("sectionMembers")}
-            />
-          ) : null
+          <div className="grid gap-6">
+            {total > MEMBER_PAGE_SIZE ? (
+              <Pagination
+                page={shownPage}
+                pageSize={MEMBER_PAGE_SIZE}
+                total={total}
+                onChange={setPage}
+                locale={locale}
+                aria-label={t("sectionMembers")}
+              />
+            ) : null}
+            {canInvite && <PendingInvites canManage={canInvite} />}
+          </div>
         }
       >
         {notice &&
@@ -414,7 +429,7 @@ export function MembersPage() {
             ))}
           </AdaptiveEntityTable>
         )}
-      </EntityBrowser>
+      </ListPage>
 
       {canInvite && (
         <FloatingActionButton
@@ -424,8 +439,6 @@ export function MembersPage() {
           onClick={() => dispatch({ type: "openInvite" })}
         />
       )}
-
-      {canInvite && <PendingInvites canManage={canInvite} />}
 
       {inviteOpen && (
         <InviteMemberDialog
@@ -460,7 +473,7 @@ export function MembersPage() {
           onClose={() => dispatch({ type: "close" })}
         />
       )}
-    </div>
+    </>
   );
 }
 

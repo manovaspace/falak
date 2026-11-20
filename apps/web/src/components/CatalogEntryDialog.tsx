@@ -221,17 +221,36 @@ export default function CatalogEntryDialog({
     : t(catalogTitleKeys[kind]);
 
   return (
-    <ResponsiveSheet variant="modal" title={title} onClose={onClose}>
+    <ResponsiveSheet
+      variant="full"
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="catalog-entry-form"
+            disabled={!canSave || saving}
+          >
+            {saving ? <Spinner size="sm" decorative /> : null}
+            {t("save")}
+          </Button>
+        </>
+      }
+    >
       <form
+        id="catalog-entry-form"
         onSubmit={submit}
-        className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto px-1 pt-2"
+        className="flex flex-col gap-4"
       >
         <div className="catalog-form">
           <TextField
             label={t("nameFa")}
             value={nameFa}
             onChange={(event) => setNameFa(event.target.value)}
-            autoFocus
             required
           />
 
@@ -512,15 +531,6 @@ export default function CatalogEntryDialog({
               </label>
             </>
           )}
-        </div>
-        <div className="dialog__actions">
-          <Button type="submit" disabled={!canSave || saving}>
-            {saving ? <Spinner size="sm" decorative /> : null}
-            {t("save")}
-          </Button>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t("cancel")}
-          </Button>
         </div>
       </form>
     </ResponsiveSheet>

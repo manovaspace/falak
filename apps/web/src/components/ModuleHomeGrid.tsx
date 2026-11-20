@@ -2,6 +2,7 @@
 
 import { cn } from "@manovaspace/ui";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { visibleSections } from "../lib/access";
 import { usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
@@ -14,6 +15,26 @@ export type ModuleHomeGridProps = {
   permissions?: ReadonlySet<string>;
   className?: string;
 };
+
+/**
+ * The one module home frame: list-page padding and content width, an optional
+ * leading section (the inventory quick actions), then the section grid. Every
+ * module home and the workspace root render through it.
+ */
+export function ModuleHome({
+  leading,
+  children,
+}: {
+  leading?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="page !pt-1 !pb-28 lg:!pb-6 mx-auto max-w-5xl space-y-6">
+      {leading}
+      {children}
+    </div>
+  );
+}
 
 export default function ModuleHomeGrid({
   manifest,

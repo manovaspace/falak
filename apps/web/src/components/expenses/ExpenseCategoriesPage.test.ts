@@ -8,9 +8,14 @@ function read(relPath: string) {
 }
 
 describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
-  it("ExpenseCategoriesPage renders the catalog with EntityBrowser, ListToolbar and a RowList", () => {
+  it("ExpenseCategoriesPage renders the catalog with ListPage, ListToolbar and a RowList", () => {
     const source = read("./ExpenseCategoriesPage.tsx");
-    assert.ok(source.includes("EntityBrowser"), "must use EntityBrowser");
+    assert.ok(source.includes("ListPage"), "must use the ListPage shell");
+    assert.equal(
+      source.includes("EntityBrowser"),
+      false,
+      "must not render its own EntityBrowser",
+    );
     assert.ok(source.includes("ListToolbar"), "must use the search toolbar");
     assert.ok(source.includes("RowList"), "must import and use RowList");
     assert.ok(

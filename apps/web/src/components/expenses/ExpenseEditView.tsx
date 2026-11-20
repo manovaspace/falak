@@ -120,7 +120,7 @@ export function ExpenseEditView({
       <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="min-h-11 text-xs px-4"
           onClick={onCancel}
         >

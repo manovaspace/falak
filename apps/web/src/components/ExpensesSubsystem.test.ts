@@ -125,8 +125,14 @@ describe("Expenses Subsystem", () => {
       "utf-8",
     );
     assert.ok(
-      page.includes("stickyToolbar"),
-      "ExpensesPage must pass stickyToolbar to EntityBrowser",
+      page.includes("ListPage"),
+      "ExpensesPage must render through ListPage, which pins the toolbar",
+    );
+    assert.ok(
+      fs
+        .readFileSync(path.resolve(__dirname, "./page/ListPage.tsx"), "utf-8")
+        .includes("stickyToolbar"),
+      "ListPage must pass stickyToolbar to EntityBrowser",
     );
   });
 });

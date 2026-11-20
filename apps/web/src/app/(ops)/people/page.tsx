@@ -1,6 +1,6 @@
 "use client";
 
-import ModuleHomeGrid from "../../../components/ModuleHomeGrid";
+import ModuleHomeGrid, { ModuleHome } from "../../../components/ModuleHomeGrid";
 import { useCanManagePeople } from "../../../components/people/people-provider";
 import { useI18n } from "../../../lib/i18n";
 import people from "../../../modules/people/manifest";
@@ -18,8 +18,8 @@ export default function PeopleOverviewRoute() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <ModuleHome>
       <ModuleHomeGrid manifest={people} />
-    </div>
+    </ModuleHome>
   );
 }

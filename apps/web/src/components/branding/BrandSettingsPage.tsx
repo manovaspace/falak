@@ -12,6 +12,7 @@ import {
 import {
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
   useEffect,
   useId,
   useReducer,
@@ -119,9 +120,9 @@ function AssetField({
   };
 
   return (
-    <div className="grid gap-2 rounded-xl border border-border bg-card p-3">
-      <div className="flex min-h-11 items-center gap-3">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
+    <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted">
           {previewUrl ? (
             <img
               src={previewUrl}
@@ -147,7 +148,7 @@ function AssetField({
         className="hidden"
         onChange={(event) => void choose(event)}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="secondary"
@@ -162,7 +163,7 @@ function AssetField({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 text-destructive hover:bg-destructive/10"
+            className="min-h-11"
             disabled={busy}
             onClick={() => void reset()}
           >
@@ -178,9 +179,14 @@ function AssetField({
   );
 }
 
+/**
+ * One colour: a label (with an optional action on its row), then one row with
+ * the hex input and a 44 px swatch, then a hint line.
+ */
 function ColorField({
   id,
   label,
+  action,
   hint,
   value,
   onChange,
@@ -188,44 +194,39 @@ function ColorField({
 }: {
   id: string;
   label: string;
-  hint?: string;
+  action?: ReactNode;
+  hint?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   error?: string;
 }) {
-  const { t } = useI18n();
   const pickerId = `${id}-picker`;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={pickerId}>{label}</Label>
-      <div className="flex items-end gap-2">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {action}
+      </div>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          dir="ltr"
+          spellCheck={false}
+          autoComplete="off"
+          value={value}
+          placeholder={DEFAULT_BRAND_PRIMARY.toUpperCase()}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          className="min-w-0 flex-1 font-mono"
+        />
         <Input
           id={pickerId}
           type="color"
           aria-label={label}
           value={colorInputValue(value)}
           onChange={(event) => onChange(event.target.value)}
-          className="size-12 shrink-0 p-1"
+          className="size-11 shrink-0 cursor-pointer p-1"
         />
-        <div className="min-w-0 flex-1">
-          <Label
-            htmlFor={id}
-            className="mb-1 block text-xs text-muted-foreground"
-          >
-            {t("brandHex")}
-          </Label>
-          <Input
-            id={id}
-            dir="ltr"
-            spellCheck={false}
-            autoComplete="off"
-            value={value}
-            placeholder={DEFAULT_BRAND_PRIMARY.toUpperCase()}
-            onChange={(event) => onChange(event.target.value)}
-            aria-invalid={error ? true : undefined}
-            className="font-mono"
-          />
-        </div>
       </div>
       {hint && <p className="m-0 text-xs text-muted-foreground">{hint}</p>}
       {error && <FieldMessage>{error}</FieldMessage>}
@@ -342,131 +343,133 @@ function BrandSettings() {
   }
 
   return (
-    <div className="page grid gap-6">
-      <header className="grid gap-1">
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
+      <div className="mx-auto grid max-w-2xl gap-6">
         <p className="m-0 text-sm text-muted-foreground">
           {t("brandSettingsHint")}
         </p>
-      </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <form className="grid content-start gap-4" onSubmit={submit}>
-          <div className="grid gap-1.5">
-            <Label htmlFor={nameId}>{t("brandDisplayName")}</Label>
-            <Input
-              id={nameId}
-              value={name}
-              maxLength={60}
-              placeholder={t("brandDisplayNamePlaceholder")}
-              onChange={(event) => {
-                setName(event.target.value);
+        <div className="grid gap-6 md:grid-cols-2">
+          <form className="grid content-start gap-5" onSubmit={submit}>
+            <div className="grid gap-1.5">
+              <Label htmlFor={nameId}>{t("brandDisplayName")}</Label>
+              <Input
+                id={nameId}
+                value={name}
+                maxLength={60}
+                placeholder={t("brandDisplayNamePlaceholder")}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  touch();
+                }}
+              />
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("brandDisplayNameHint")}
+              </p>
+            </div>
+
+            <ColorField
+              id={primaryId}
+              label={t("brandPrimary")}
+              value={primary}
+              onChange={(value) => {
+                setPrimary(value);
                 touch();
               }}
-            />
-            <p className="m-0 text-xs text-muted-foreground">
-              {t("brandDisplayNameHint")}
-            </p>
-          </div>
-
-          <ColorField
-            id={primaryId}
-            label={t("brandPrimary")}
-            value={primary}
-            onChange={(value) => {
-              setPrimary(value);
-              touch();
-            }}
-            error={primaryError}
-          />
-          <p className="m-0 text-xs text-muted-foreground">
-            {t("brandContrast")}:{" "}
-            <span className="font-semibold text-foreground">
-              {normalizedPrimary ? (
+              error={primaryError}
+              hint={
                 <>
-                  <DataValue
-                    value={Number(
-                      brandTextContrast(normalizedPrimary).toFixed(2),
-                    )}
-                    locale={locale === "fa" ? "fa-IR" : "en-US"}
-                    format={{
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    }}
-                  />
-                  :1
+                  {t("brandContrast")}:{" "}
+                  {normalizedPrimary ? (
+                    <>
+                      <DataValue
+                        value={Number(
+                          brandTextContrast(normalizedPrimary).toFixed(2),
+                        )}
+                        locale={locale === "fa" ? "fa-IR" : "en-US"}
+                        format={{
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        }}
+                      />
+                      :1
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </>
-              ) : (
-                "—"
-              )}
-            </span>
-          </p>
+              }
+            />
 
-          <ColorField
-            id={accentId}
-            label={t("brandAccent")}
-            hint={t("brandAccentHint")}
-            value={accent}
-            onChange={(value) => {
-              setAccent(value);
-              touch();
-            }}
-            error={accentError}
-          />
-          {accent && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11 w-fit text-muted-foreground"
-              onClick={() => {
-                setAccent("");
+            <ColorField
+              id={accentId}
+              label={t("brandAccent")}
+              action={
+                accent ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 px-2 text-muted-foreground"
+                    onClick={() => {
+                      setAccent("");
+                      touch();
+                    }}
+                  >
+                    {t("remove")}
+                  </Button>
+                ) : null
+              }
+              hint={t("brandAccentHint")}
+              value={accent}
+              onChange={(value) => {
+                setAccent(value);
                 touch();
               }}
-            >
-              {t("remove")}
+              error={accentError}
+            />
+
+            <div className="grid gap-2">
+              <AssetField
+                kind="logo"
+                label={t("brandLogo")}
+                hint={t("brandLogoHint")}
+                savedUrl={images.logo}
+                displayName={branding.data?.display_name ?? null}
+                upload={uploadLogo.mutateAsync}
+                remove={removeLogo.mutateAsync}
+              />
+              <AssetField
+                kind="icon"
+                label={t("brandIcon")}
+                hint={t("brandIconHint")}
+                savedUrl={images.icon}
+                displayName={branding.data?.display_name ?? null}
+                upload={uploadIcon.mutateAsync}
+                remove={removeIcon.mutateAsync}
+              />
+            </div>
+
+            <div aria-live="polite" className="min-h-5">
+              {save.isError && (
+                <p role="alert" className="m-0 text-sm text-destructive">
+                  {t(brandingErrorKey(save.error))}
+                </p>
+              )}
+              {saved && (
+                <p className="m-0 text-sm font-medium text-status-success">
+                  {t("brandSaved")}
+                </p>
+              )}
+            </div>
+
+            <Button type="submit" className="min-h-11" disabled={!canSave}>
+              {save.isPending && <Spinner className="size-4" />}
+              {t("brandSave")}
             </Button>
-          )}
+          </form>
 
-          <div className="grid gap-2">
-            <AssetField
-              kind="logo"
-              label={t("brandLogo")}
-              hint={t("brandLogoHint")}
-              savedUrl={images.logo}
-              displayName={branding.data?.display_name ?? null}
-              upload={uploadLogo.mutateAsync}
-              remove={removeLogo.mutateAsync}
-            />
-            <AssetField
-              kind="icon"
-              label={t("brandIcon")}
-              hint={t("brandIconHint")}
-              savedUrl={images.icon}
-              displayName={branding.data?.display_name ?? null}
-              upload={uploadIcon.mutateAsync}
-              remove={removeIcon.mutateAsync}
-            />
-          </div>
-
-          <div aria-live="polite" className="min-h-5">
-            {save.isError && (
-              <p role="alert" className="m-0 text-sm text-destructive">
-                {t(brandingErrorKey(save.error))}
-              </p>
-            )}
-            {saved && (
-              <p className="m-0 text-sm font-medium text-status-success">
-                {t("brandSaved")}
-              </p>
-            )}
-          </div>
-
-          <Button type="submit" className="min-h-11" disabled={!canSave}>
-            {save.isPending && <Spinner className="size-4" />}
-            {t("brandSave")}
-          </Button>
-        </form>
-
-        {theme && <BrandPreview theme={theme} />}
+          {theme && <BrandPreview theme={theme} />}
+        </div>
       </div>
     </div>
   );

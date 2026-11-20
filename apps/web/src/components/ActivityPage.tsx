@@ -2,7 +2,6 @@
 
 import {
   Button,
-  EntityBrowser,
   type EntityFilterChip,
   type EntityListQueryState,
   Row,
@@ -60,6 +59,7 @@ import { InlineLoadError } from "./InlineLoadError";
 import ListToolbar from "./ListToolbar";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { MobileRowsSkeleton } from "./loading/Skeletons";
+import { ListPage } from "./page/ListPage";
 import { ToneBadge } from "./ui";
 
 export const actionToneMap: Record<
@@ -524,10 +524,14 @@ export default function ActivityPage({
 
   // A failed request is not an empty ledger: until it succeeds, the header
   // shows a dash instead of counting zero operations.
-  const totalLabel =
-    status === "error"
-      ? "—"
-      : `${formatNumber(operationTotal, locale)} ${countLabel("operation", operationTotal, t)}`;
+  // The count lives in the search placeholder; a failed or loading list shows the plain label.
+  const searchPlaceholder =
+    status === "ready"
+      ? t("searchOperationsCount").replace(
+          "{n}",
+          localizeDigits(String(operationTotal)),
+        )
+      : t("search");
 
   const labels: ListLabels = {
     previous: t("paginationPrevious"),
@@ -572,24 +576,16 @@ export default function ActivityPage({
   );
 
   return (
-    // Pulls the toolbar up into the shell's top padding; the header already shows the title.
-    <div className="page -mt-2 !pt-0 !pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:sr-only"
-        aria-label={t("history")}
-        resultMeta={
-          <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium tabular-nums">
-            {totalLabel}
-            {refreshing && <LoadingSpinner size="sm" />}
-          </span>
-        }
-        toolbar={
+    <ListPage
+      aria-label={t("history")}
+      toolbar={
+        <>
           <ListToolbar
             id="activity"
             search={{
               value: search,
               onChange: setSearch,
-              placeholder: t("search"),
+              placeholder: searchPlaceholder,
             }}
             sort={{
               options: [
@@ -629,110 +625,115 @@ export default function ActivityPage({
             }
             onClearChips={filterChips.length > 1 ? handleResetAll : undefined}
           />
+          {refreshing && (
+            <div className="flex justify-end">
+              <LoadingSpinner size="sm" />
+            </div>
+          )}
+        </>
+      }
+    >
+      {loading && transactions.length === 0 ? (
+        <AdaptiveEntityTable
+          colSpan={6}
+          state={{ ...tableState, isLoading: true }}
+          header={tableHeader}
+          mobile={<MobileRowsSkeleton />}
+        >
+          {null}
+        </AdaptiveEntityTable>
+      ) : null}
+
+      <ListResults<Transaction, ActivitySort>
+        mode="load-more"
+        storageKey="activity.ledger"
+        pageSize={listQuery.size}
+        query={listQuery}
+        total={total}
+        status={status}
+        items={transactions}
+        loadedCount={loadedRows}
+        onPageChange={() => undefined}
+        onSizeChange={() => undefined}
+        onLoadMore={loadMore}
+        hasMore={hasMore}
+        emptyState={emptyState}
+        labels={labels}
+        errorState={
+          <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
         }
-      >
-        {loading && transactions.length === 0 ? (
+        renderItems={(items) => (
           <AdaptiveEntityTable
             colSpan={6}
-            state={{ ...tableState, isLoading: true }}
+            state={tableState}
             header={tableHeader}
-            mobile={<MobileRowsSkeleton />}
+            mobile={
+              <div className="activity-list">
+                <RowList variant="flush">
+                  {items.map((tx) => (
+                    <ActivityCard
+                      key={tx.id}
+                      transaction={tx}
+                      names={names}
+                      store={store}
+                      operatorName={operatorLabel(tx.userId)}
+                      onOpen={() => onOpenTransaction(tx.id)}
+                    />
+                  ))}
+                </RowList>
+              </div>
+            }
           >
-            {null}
+            {items.map((tx) => {
+              const operator = operatorLabel(tx.userId);
+              return (
+                <TableRow
+                  key={tx.id}
+                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                  onClick={() => onOpenTransaction(tx.id)}
+                >
+                  <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                    <button
+                      type="button"
+                      aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
+                        operator ? `, ${operator}` : ""
+                      }`}
+                      className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                    >
+                      {formatDateTime(tx.createdAt, locale)}
+                    </button>
+                  </TableCell>
+                  <TableCell className="py-3 px-4">
+                    <ToneBadge tone={actionToneMap[tx.type]}>
+                      {t(tx.type)}
+                    </ToneBadge>
+                  </TableCell>
+                  <TableCell className="py-3 px-4 text-xs font-medium">
+                    <ActivityItemSummary transaction={tx} names={names} />
+                  </TableCell>
+                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                    <TransactionMovementSummary
+                      transaction={tx}
+                      store={store}
+                      names={names}
+                    />
+                  </TableCell>
+                  <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                    {operator ?? "—"}
+                  </TableCell>
+                  <TableCell className="py-3 px-4 text-end whitespace-nowrap">
+                    {tx.flagged && (
+                      <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </AdaptiveEntityTable>
-        ) : null}
-
-        <ListResults<Transaction, ActivitySort>
-          mode="load-more"
-          storageKey="activity.ledger"
-          pageSize={listQuery.size}
-          query={listQuery}
-          total={total}
-          status={status}
-          items={transactions}
-          loadedCount={loadedRows}
-          onPageChange={() => undefined}
-          onSizeChange={() => undefined}
-          onLoadMore={loadMore}
-          hasMore={hasMore}
-          emptyState={emptyState}
-          labels={labels}
-          errorState={
-            <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
-          }
-          renderItems={(items) => (
-            <AdaptiveEntityTable
-              colSpan={6}
-              state={tableState}
-              header={tableHeader}
-              mobile={
-                <div className="activity-list">
-                  <RowList variant="flush">
-                    {items.map((tx) => (
-                      <ActivityCard
-                        key={tx.id}
-                        transaction={tx}
-                        names={names}
-                        store={store}
-                        operatorName={operatorLabel(tx.userId)}
-                        onOpen={() => onOpenTransaction(tx.id)}
-                      />
-                    ))}
-                  </RowList>
-                </div>
-              }
-            >
-              {items.map((tx) => {
-                const operator = operatorLabel(tx.userId);
-                return (
-                  <TableRow
-                    key={tx.id}
-                    className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
-                    onClick={() => onOpenTransaction(tx.id)}
-                  >
-                    <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                      {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                      <button
-                        type="button"
-                        aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
-                          operator ? `, ${operator}` : ""
-                        }`}
-                        className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                      >
-                        {formatDateTime(tx.createdAt, locale)}
-                      </button>
-                    </TableCell>
-                    <TableCell className="py-3 px-4">
-                      <ToneBadge tone={actionToneMap[tx.type]}>
-                        {t(tx.type)}
-                      </ToneBadge>
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-xs font-medium">
-                      <ActivityItemSummary transaction={tx} names={names} />
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                      <TransactionMovementSummary
-                        transaction={tx}
-                        store={store}
-                        names={names}
-                      />
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {operator ?? "—"}
-                    </TableCell>
-                    <TableCell className="py-3 px-4 text-end whitespace-nowrap">
-                      {tx.flagged && (
-                        <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </AdaptiveEntityTable>
-          )}
-        />
-      </EntityBrowser>
-    </div>
+        )}
+      />
+    </ListPage>
   );
 }
 

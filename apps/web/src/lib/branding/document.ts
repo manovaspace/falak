@@ -16,9 +16,13 @@ export function tenantInitials(name: string): string {
   return words.map((word) => Array.from(word)[0] ?? "").join("");
 }
 
-/** The document title prefix is the tenant's display name. */
-export function documentTitle(name: string, tagline: string): string {
-  return `${name} · ${tagline} | Falak`;
+/**
+ * The document title names the page first, then the tenant: `<page> · <tenant> | Falak`.
+ * With no page (the workspace root) it is `<tenant> | Falak`.
+ */
+export function documentTitle(name: string, pageTitle?: string | null): string {
+  const page = pageTitle?.trim();
+  return page ? `${page} · ${name} | Falak` : `${name} | Falak`;
 }
 
 function findOrCreateLink(doc: Document, rel: string): HTMLLinkElement | null {
@@ -65,8 +69,8 @@ export function applyDocumentIcon(
 
 export function applyDocumentTitle(
   name: string,
-  tagline: string,
+  pageTitle: string | null,
   doc: Document | null = typeof document === "undefined" ? null : document,
 ): void {
-  if (doc) doc.title = documentTitle(name, tagline);
+  if (doc) doc.title = documentTitle(name, pageTitle);
 }

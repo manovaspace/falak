@@ -25,7 +25,11 @@ type ResponsiveSheetProps = {
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
-  /** Pinned below the scrolling body; only the `full` variant renders it. */
+  /**
+   * Pinned below the scrolling body; only the `full` variant renders it. Pass
+   * the secondary action first and the primary action last: the footer sizes
+   * them 1:2 (a lone button fills the row), so callers add no width classes.
+   */
   footer?: ReactNode;
   /**
    * `modal` and `drawer` are the original centred and side panels. `bottom`
@@ -109,7 +113,12 @@ export default function ResponsiveSheet({
   };
   // The library close button has an English-only label, so the app renders its own.
   const closeButton = (
-    <IconButton icon="close" label={t("close")} onClick={onClose} />
+    <IconButton
+      icon="close"
+      label={t("close")}
+      onClick={onClose}
+      className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
+    />
   );
 
   if (variant === "drawer") {
@@ -159,7 +168,7 @@ export default function ResponsiveSheet({
                 icon="back"
                 label={t("back")}
                 onClick={onBack}
-                className="size-11 shrink-0"
+                className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
               />
             )}
             <SheetHeader className="flex-1 gap-1 p-0">
@@ -182,7 +191,7 @@ export default function ResponsiveSheet({
                 {children}
               </div>
               {footer && (
-                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-[2]">
                   {footer}
                 </SheetFooter>
               )}

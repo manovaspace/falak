@@ -5,6 +5,7 @@ import { navigationFor } from "../lib/access";
 import { useModules, usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { ModuleGrid } from "./ModuleGrid";
+import { ModuleHome } from "./ModuleHomeGrid";
 import { buildLauncherTiles } from "./ModuleLauncher";
 
 export function AllModulesPage() {
@@ -28,8 +29,8 @@ export function AllModulesPage() {
   );
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6">
-      {/* The shell header names the organization and the page; only the count stays here. */}
+    // The shell header names the organization and the page; only the count stays here.
+    <ModuleHome>
       <p className="text-sm text-muted-foreground">
         {t("modulesOn").replace(
           "{n}",
@@ -37,7 +38,7 @@ export function AllModulesPage() {
         )}
       </p>
       <ModuleGrid tiles={tiles} />
-    </section>
+    </ModuleHome>
   );
 }
 

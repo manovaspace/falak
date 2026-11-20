@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EntityBrowser, FloatingActionButton } from "@manovaspace/ui";
+import { FloatingActionButton } from "@manovaspace/ui";
 import { useCallback, useMemo, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import { useExpenseCategories } from "../lib/data/expense-categories";
@@ -17,6 +17,7 @@ import { ExpensesToolbar } from "./expenses/ExpensesToolbar";
 import { useExpensesQuery } from "./expenses/use-expenses-query";
 import Icon from "./Icon";
 import { PaymentSheet } from "./PaymentSheet";
+import { ListPage, PageAddButton } from "./page/ListPage";
 import { VoidPaymentSheet } from "./VoidPaymentSheet";
 
 export type ExpensesPageProps = {
@@ -96,51 +97,39 @@ export default function ExpensesPage({
   );
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-6">
-      {/* Entity Browser Standard (Title, Toolbar, Data Table, Detail Drawer) */}
-      <div className="page !pt-1 !pb-4">
-        <EntityBrowser
-          className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:last-child]:rounded-none [&>div:last-child]:border-0 [&>div:last-child]:shadow-none"
-          aria-label={t("expensesTitle")}
-          stickyToolbar
-          primaryAction={
-            <Button
-              type="button"
-              className="hidden lg:inline-flex min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
-              onClick={onOpenExpenseWizard}
-              aria-label={t("addExpense")}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">{t("addExpense")}</span>
-            </Button>
-          }
-          toolbar={
-            <div className="border-b border-border pb-2">
-              <ExpensesToolbar
-                query={query}
-                searchInput={expensesQuery.searchInput}
-                setSearchInput={expensesQuery.setSearchInput}
-                statusFilter={expensesQuery.statusFilter}
-                categoryFilter={expensesQuery.categoryFilter}
-                setSort={expensesQuery.setSort}
-                setStatus={expensesQuery.setStatus}
-                setCategory={expensesQuery.setCategory}
-                list={{ total: list.total, status: list.status }}
-              />
-            </div>
-          }
-        >
-          <ExpenseDirectory
-            query={query}
-            expenses={expenses}
-            list={list}
-            labels={labels}
-            emptyState={emptyState}
-            selectedExpenseId={selectedExpenseId}
-            onOpen={openExpense}
+    <>
+      <ListPage
+        aria-label={t("expensesTitle")}
+        primaryAction={
+          <PageAddButton
+            label={t("addExpense")}
+            onClick={onOpenExpenseWizard}
           />
-        </EntityBrowser>
-      </div>
+        }
+        toolbar={
+          <ExpensesToolbar
+            query={query}
+            searchInput={expensesQuery.searchInput}
+            setSearchInput={expensesQuery.setSearchInput}
+            statusFilter={expensesQuery.statusFilter}
+            categoryFilter={expensesQuery.categoryFilter}
+            setSort={expensesQuery.setSort}
+            setStatus={expensesQuery.setStatus}
+            setCategory={expensesQuery.setCategory}
+            list={{ total: list.total, status: list.status }}
+          />
+        }
+      >
+        <ExpenseDirectory
+          query={query}
+          expenses={expenses}
+          list={list}
+          labels={labels}
+          emptyState={emptyState}
+          selectedExpenseId={selectedExpenseId}
+          onOpen={openExpense}
+        />
+      </ListPage>
 
       <FloatingActionButton
         className="lg:hidden"
@@ -193,6 +182,6 @@ export default function ExpensesPage({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

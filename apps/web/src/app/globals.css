@@ -34,8 +34,11 @@
   --surface-soft: var(--muted);
   --line: var(--border);
   --brand: var(--primary);
-  --brand-dark: var(--accent-foreground);
-  --brand-soft: var(--accent);
+  /* Soft and dark brand shades come from the primary, never from the tenant
+     accent: a tenant may pick a strong accent colour, and the accent token is
+     a surface the kit uses for hover and selected states. */
+  --brand-dark: color-mix(in oklab, var(--primary) 72%, black);
+  --brand-soft: color-mix(in oklab, var(--primary) 12%, var(--background));
   --danger: var(--destructive);
 
   /* Ancillary palette and layout tokens */
@@ -61,6 +64,25 @@
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
   --content: 72rem;
+}
+
+/* Form-control borders reach 3:1 against the page (WCAG 1.4.11); hairline
+   card and divider borders keep the lighter --border. The doubled selectors
+   outrank the token stylesheet whichever order it loads in. */
+:root:root {
+  --input: hsl(0 0% 56%);
+}
+
+.dark.dark {
+  --input: hsl(0 0% 42%);
+  --brand-dark: color-mix(in oklab, var(--primary) 55%, white);
+}
+
+/* Text-only list rows (members, roles, audit, invites) have no avatar to give
+   them height; the kit row sets a 3.5rem minimum and no block padding, so the
+   text would touch the dividers. Rows with a leading element size themselves. */
+.ui-row:not([data-has-leading]) {
+  padding-block: 0.75rem;
 }
 
 /* The token stylesheet derives every dark role; these are product-only. */
@@ -290,10 +312,10 @@ html[dir="rtl"] .management-row--action > svg {
   width: 100%;
   align-items: center;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: 0.75rem;
   text-align: start;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -776,6 +798,11 @@ html[dir="rtl"] .management-row--action > svg {
     min-height: 2.75rem;
   }
 
+  /* Every text field, select and combobox reaches 44px below lg, wizard or not. */
+  :is([data-slot="input"], [data-slot="select-trigger"], [role="combobox"]) {
+    min-height: 2.75rem;
+  }
+
   /* Wizard form fields. @manovaspace/ui ships 36-40px inputs, select triggers
      and comboboxes, so every field inside a ProgressiveDialog takes the 44px
      touch target below lg. Compound fields keep their unit badge centred: it
@@ -801,6 +828,15 @@ html[dir="rtl"] .management-row--action > svg {
 .settings-group__title {
   margin: 0;
   font-size: 1.05rem;
+}
+
+/* ProgressiveDialog's header close is a plain kit icon button; flatten it to
+   match the ResponsiveSheet header controls (no card shadow, no border). */
+[data-slot="dialog-header"]:has(~ * [data-slot="progressive-dialog-content"])
+  [data-slot="button"] {
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
 }
 
 .sheet-list {
@@ -1826,9 +1862,14 @@ html[dir="rtl"] .period-picker__button svg {
   width: 3rem;
   height: 3rem;
   place-items: center;
-  border-radius: 0.9rem;
+  border-radius: 0.75rem;
   color: var(--brand);
   background: var(--brand-soft);
+}
+
+.location-card > span svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .location-card > svg {
@@ -2213,7 +2254,7 @@ body.dialog-open {
 }
 
 .dev-login-buttons [data-slot="button"] {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.4rem 0.75rem;
   font-size: 0.82rem;
   font-weight: 700;
@@ -2346,7 +2387,7 @@ body.dialog-open {
   border-radius: 50%;
   background: var(--brand-soft);
   filter: blur(1px);
-  opacity: 0.6;
+  opacity: 0.4;
 }
 
 .login-decoration--one {

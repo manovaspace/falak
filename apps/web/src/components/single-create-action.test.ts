@@ -7,6 +7,12 @@ function read(relPath: string) {
   return fs.readFileSync(path.resolve(__dirname, relPath), "utf-8");
 }
 
+// List pages that render through ListPage keep their shared shell (sticky
+// toolbar, header add button) in page/ListPage.tsx, not in the page itself.
+function listShell(source: string) {
+  return source.includes("<ListPage") ? read("./page/ListPage.tsx") : "";
+}
+
 describe("Single create action and ListToolbar order", () => {
   it("InventoryToolbar contains no Button import and no addItem", () => {
     const source = read("./inventory/InventoryToolbar.tsx");
@@ -80,7 +86,8 @@ describe("Single create action and ListToolbar order", () => {
         `${page} must hide the FloatingActionButton from lg up`,
       );
       assert.ok(
-        source.includes("hidden lg:inline-flex"),
+        source.includes("hidden lg:inline-flex") ||
+          listShell(source).includes("hidden lg:inline-flex"),
         `${page} must keep the header add button for lg and up only`,
       );
     }
@@ -93,8 +100,10 @@ describe("Single create action and ListToolbar order", () => {
       "./members/MembersPage.tsx",
       "./settings/RolesPage.tsx",
     ]) {
+      const source = read(page);
       assert.ok(
-        read(page).includes("stickyToolbar"),
+        source.includes("stickyToolbar") ||
+          listShell(source).includes("stickyToolbar"),
         `${page} must pass stickyToolbar to EntityBrowser`,
       );
     }
@@ -107,54 +116,37 @@ describe("Single create action and ListToolbar order", () => {
     const roles = read("./settings/RolesPage.tsx");
     const staff = read("../app/(ops)/people/staff/page.tsx");
 
-    // Inventory: responsive primaryAction with sr-only label below sm and 44px round
+    // Inventory: the header add button is the shared PageAddButton (lg and up);
+    // below lg the page shows the FloatingActionButton instead.
     assert.ok(
-      inventory.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Inventory primaryAction button must be size-11 rounded-full on mobile and sm:size-auto sm:rounded-lg",
+      inventory.includes("<PageAddButton"),
+      "Inventory primaryAction must be the shared PageAddButton",
     );
     assert.ok(
-      inventory.includes("sr-only sm:not-sr-only"),
-      "Inventory primaryAction button label must be sr-only below sm",
-    );
-
-    // Expenses: responsive primaryAction with 44px round target
-    assert.ok(
-      expenses.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Expenses primaryAction button must be size-11 rounded-full on mobile",
-    );
-    assert.ok(
-      expenses.includes("sr-only sm:not-sr-only"),
-      "Expenses primaryAction button label must be sr-only below sm",
+      read("./page/ListPage.tsx").includes("hidden lg:inline-flex min-h-11"),
+      "PageAddButton must be hidden below lg and 44px tall",
     );
 
-    // Members: responsive primaryAction with plus icon
+    // Expenses: the header add button is the shared PageAddButton (lg and up)
     assert.ok(
-      members.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Members primaryAction button must be size-11 rounded-full on mobile",
-    );
-    assert.ok(
-      members.includes('<Icon name="plus"'),
-      "Members primaryAction button must have a plus icon",
+      expenses.includes("<PageAddButton"),
+      "Expenses primaryAction must be the shared PageAddButton",
     );
 
-    // Roles: responsive primaryAction
+    // Members and Roles: the shared PageAddButton inside ListPage
     assert.ok(
-      roles.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Roles primaryAction button must be size-11 rounded-full on mobile",
+      members.includes("<PageAddButton") && members.includes("<ListPage"),
+      "Members primaryAction must be the shared PageAddButton inside ListPage",
     );
     assert.ok(
-      roles.includes("sr-only sm:not-sr-only"),
-      "Roles primaryAction button label must be sr-only below sm",
+      roles.includes("<PageAddButton") && roles.includes("<ListPage"),
+      "Roles primaryAction must be the shared PageAddButton inside ListPage",
     );
 
-    // People staff: responsive primaryAction that opens the add-employee sheet
+    // People staff: the shared PageAddButton opens the add-employee sheet
     assert.ok(
-      staff.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Staff primaryAction button must be size-11 rounded-full on mobile",
-    );
-    assert.ok(
-      staff.includes("sr-only sm:not-sr-only"),
-      "Staff primaryAction button label must be sr-only below sm",
+      staff.includes("<PageAddButton"),
+      "Staff primaryAction must be the shared PageAddButton",
     );
   });
 });

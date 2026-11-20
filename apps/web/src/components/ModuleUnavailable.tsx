@@ -1,7 +1,9 @@
 "use client";
 
-import { Button, EmptyState } from "@manovaspace/ui";
+import { Button } from "@manovaspace/ui";
 import { type MessageKey, useI18n } from "../lib/i18n";
+import { GateScreen } from "./GateScreen";
+import Icon from "./Icon";
 
 export function moduleLabelKey(
   module: string | null | undefined,
@@ -30,20 +32,21 @@ export default function ModuleUnavailable({
   const labelKey = moduleLabelKey(module);
 
   return (
-    <section className="mx-auto flex min-h-[52vh] w-full max-w-md flex-col justify-center">
-      <EmptyState
+    <section className="flex min-h-[52vh] w-full flex-col justify-center">
+      <GateScreen
+        icon={<Icon name="box" className="size-7" />}
         title={t("orgUnavailableTitle")}
         description={
           labelKey
             ? `${t("orgUnavailableHint")} (${t(labelKey)})`
             : t("orgUnavailableHint")
         }
-        action={
+        actions={
           onSwitchOrg ? (
             <Button
               type="button"
               variant="secondary"
-              className="min-h-11"
+              className="min-h-11 w-full"
               onClick={onSwitchOrg}
             >
               {t("orgSwitch")}

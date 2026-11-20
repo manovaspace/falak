@@ -2,7 +2,6 @@
 
 import { Button } from "@manovaspace/ui";
 import { useState } from "react";
-import { countLabel } from "../lib/count-label";
 import { countsByColumn, useMovementSummary } from "../lib/data/reports";
 import { useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
@@ -71,13 +70,6 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
 
   return (
     <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-        <span>
-          {localizeDigits(String(grandTotal))}{" "}
-          {countLabel("operation", grandTotal, t)}
-        </span>
-      </div>
-
       {summary.isError ? (
         <div
           role="alert"
@@ -114,7 +106,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
           aria-label={t("previousPeriod")}
           title={t("previousPeriod")}
         >
-          <Icon name="back" />
+          <Icon name="chevron" className="-scale-x-100 rtl:scale-x-100" />
         </button>
 
         <strong className="text-sm font-semibold text-foreground">
@@ -123,7 +115,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
 
         <button
           type="button"
-          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none disabled:hover:bg-transparent"
           disabled={!canGoNext}
           onClick={() =>
             selectPeriod(nextPeriod(selected, period.mode, locale))
@@ -131,7 +123,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
           aria-label={t("nextPeriod")}
           title={t("nextPeriod")}
         >
-          <Icon name="chevron" />
+          <Icon name="chevron" className="rtl:-scale-x-100" />
         </button>
       </div>
 
@@ -142,13 +134,13 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
           return (
             <div
               key={action}
-              className="bg-card p-3 rounded-xl border border-border flex flex-col gap-1 shadow-xs"
+              className="min-w-0 bg-card p-3 rounded-xl border border-border flex flex-col gap-1 shadow-xs"
             >
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground font-medium">
                 <span
-                  className={`size-2 rounded-full chart-dot chart-tone--${meta.tone}`}
+                  className={`size-2 shrink-0 rounded-full chart-dot chart-tone--${meta.tone}`}
                 />
-                <span>{t(action)}</span>
+                <span className="truncate">{t(action)}</span>
               </div>
               <span className="text-lg font-bold text-foreground tabular-nums">
                 {localizeDigits(String(count))}
@@ -158,10 +150,25 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
         })}
       </div>
 
-      <ActivityChart
-        buckets={chartBuckets}
-        labelStep={period.mode === "month" ? 5 : 1}
-      />
+      {grandTotal === 0 ? (
+        // A compact empty state: the chart's own empty panel is a tall block.
+        <section
+          className="report-card"
+          aria-labelledby="activity-chart-heading"
+        >
+          <div className="report-card__header">
+            <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
+          </div>
+          <p className="py-2 text-center text-sm text-muted-foreground">
+            {t("noPeriodActivity")}
+          </p>
+        </section>
+      ) : (
+        <ActivityChart
+          buckets={chartBuckets}
+          labelStep={period.mode === "month" ? 5 : 1}
+        />
+      )}
     </div>
   );
 }
