@@ -216,7 +216,7 @@ export function EntityPickerTrigger({
         <span className="text-[11px] text-muted-foreground hidden sm:inline">
           {t("change")}
         </span>
-        <Icon name="chevron" className="size-4" />
+        <Icon name="chevron" className="size-4 rtl:-scale-x-100" />
       </div>
     </button>
   );

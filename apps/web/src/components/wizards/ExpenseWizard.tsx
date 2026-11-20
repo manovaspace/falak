@@ -12,11 +12,7 @@ import {
   Input,
   ProgressiveDialog,
 } from "@manovaspace/ui";
-import {
-  DatePicker,
-  Textarea,
-  WheelDatePicker,
-} from "@manovaspace/ui/experimental";
+import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BankAccount,
@@ -40,6 +36,7 @@ import type { ExpenseDraft } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
+import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { PriceInput } from "../PriceInput";
 import {
   type EntityPickerOption,
@@ -961,13 +958,10 @@ export function ExpenseWizard({
                   <span className="text-xs font-semibold text-foreground">
                     {t("expenseDueDate")}
                   </span>
-                  <DatePicker
+                  <OptionalWheelDatePicker
                     placeholder={t("expenseDueDate")}
                     value={dueOn}
-                    onValueChange={setDueOn}
-                    clearable
-                    onClear={() => setDueOn("")}
-                    className="w-full"
+                    onChange={setDueOn}
                   />
                 </div>
               )}

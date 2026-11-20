@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, SearchInput } from "@manovaspace/ui";
-import { DatePicker } from "@manovaspace/ui/experimental";
+import { WheelDatePicker } from "@manovaspace/ui/experimental";
 import Link from "next/link";
 import { useState } from "react";
 import { countLabel } from "../lib/count-label";
@@ -254,9 +254,9 @@ export default function ActivityFilters({
               <span className="text-xs font-semibold text-muted-foreground">
                 {t("fromDate")}
               </span>
-              <DatePicker
+              <WheelDatePicker
                 placeholder={t("fromDate")}
-                value={range.from}
+                value={range.from || undefined}
                 onValueChange={(from) =>
                   onDateRangeChange({
                     from,
@@ -270,10 +270,10 @@ export default function ActivityFilters({
               <span className="text-xs font-semibold text-muted-foreground">
                 {t("toDate")}
               </span>
-              <DatePicker
+              <WheelDatePicker
                 placeholder={t("toDate")}
-                value={range.to}
-                minDate={range.from}
+                value={range.to || undefined}
+                min={range.from || undefined}
                 onValueChange={(to) =>
                   onDateRangeChange({ from: range.from, to })
                 }

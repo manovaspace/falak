@@ -29,7 +29,7 @@ describe("KitLocaleBridge", () => {
     }
   });
 
-  it("DatePicker callers import the kit DatePicker", () => {
+  it("date callers use the kit WheelDatePicker, not the experimental DatePicker", () => {
     for (const file of [
       "components/ActivityFilters.tsx",
       "components/expenses/ExpenseEditFields.tsx",
@@ -38,8 +38,13 @@ describe("KitLocaleBridge", () => {
       const source = read(file);
       assert.match(
         source,
-        /import \{[^}]*\bDatePicker\b[^}]*\} from "@manovaspace\/ui\/experimental";/,
-        `${file} must import DatePicker from the kit`,
+        /import \{[^}]*\bWheelDatePicker\b[^}]*\} from "@manovaspace\/ui\/experimental";/,
+        `${file} must import WheelDatePicker from the kit`,
+      );
+      assert.doesNotMatch(
+        source,
+        /\bDatePicker\b/,
+        `${file} must not use DatePicker`,
       );
     }
   });
