@@ -39,10 +39,15 @@ export type SystemInfoClipboardPayload = {
   };
 };
 
+export type WebVersionMetadata =
+  | { status: "available"; identity: WebVersionIdentity }
+  | { status: "unavailable" };
+
 export interface UseAppVersionUpdateOptions {
-  apiEndpoint?: string;
+  endpoint?: string;
   pollIntervalMs?: number;
   staleTimeMs?: number;
+  snoozeMs?: number;
   packageVersion?: string;
   storageKey?: string;
   enabled?: boolean;

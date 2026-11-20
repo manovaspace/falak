@@ -24,6 +24,20 @@ describe("AppShell Component Contract", () => {
     assert.equal(typeof testProps.onLogout, "function");
   });
 
+  it("renders the in-flow notice slot before the subscription notice", () => {
+    assert.ok(
+      /notice\?:\s*ReactNode/.test(fileContent),
+      "AppShellProps must declare an optional notice slot",
+    );
+    const noticeAt = fileContent.indexOf("{notice}");
+    const subscriptionAt = fileContent.indexOf("<SubscriptionNotice");
+    assert.ok(noticeAt > 0, "AppShell must render the notice prop");
+    assert.ok(
+      noticeAt < subscriptionAt,
+      "The notice must render inside main, before <SubscriptionNotice",
+    );
+  });
+
   it("integrates ModuleLauncher and AppDrawer for module-centric navigation", () => {
     assert.ok(
       fileContent.includes("ModuleLauncher"),

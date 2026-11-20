@@ -272,6 +272,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         onSwitchOrg={runSwitch}
         onOpenInventory={handleOpenInventory}
         onLogout={handleLogout}
+        notice={<AppVersionToast locale={locale} />}
       >
         <NotAllowed />
       </AppShell>
@@ -287,7 +288,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           activeAction,
         }}
       >
-        <AppVersionToast locale={locale} />
         <AppShell
           user={user}
           store={store}
@@ -297,6 +297,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
           onSwitchOrg={runSwitch}
           onOpenInventory={handleOpenInventory}
           onLogout={handleLogout}
+          notice={<AppVersionToast locale={locale} />}
         >
           {children}
         </AppShell>

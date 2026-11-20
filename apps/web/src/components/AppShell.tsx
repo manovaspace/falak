@@ -69,6 +69,8 @@ export type AppShellProps = {
   ) => boolean | undefined | Promise<boolean | undefined>;
   onOpenInventory?: (filter: InventoryFilter) => void;
   onLogout?: () => void;
+  /** In-flow notice rendered at the top of the content, above the subscription notice. */
+  notice?: ReactNode;
   children: ReactNode;
 };
 
@@ -82,6 +84,7 @@ export default function AppShell({
   onSwitchOrg,
   onOpenInventory,
   onLogout,
+  notice,
   children,
 }: AppShellProps) {
   const router = useRouter();
@@ -289,6 +292,7 @@ export default function AppShell({
               : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]",
           )}
         >
+          {notice}
           <SubscriptionNotice />
           {children}
         </main>
