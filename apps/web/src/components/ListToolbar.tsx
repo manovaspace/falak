@@ -74,6 +74,56 @@ type ListToolbarProps<T extends string> = {
 const toolButton =
   "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
 
+const CHIP_EXIT_MS = 150;
+
+type ChipEntry = { chip: ListToolbarChip; leaving: boolean };
+
+/**
+ * Keeps a removed chip mounted for CHIP_EXIT_MS so its exit animation can play.
+ * Entries are keyed by chip id; order follows the previous row, new chips are
+ * inserted after the chip that precedes them.
+ */
+function useChipEntries(chips: ListToolbarChip[] | undefined): ChipEntry[] {
+  const [entries, setEntries] = useState<ChipEntry[]>(() =>
+    (chips ?? []).map((chip) => ({ chip, leaving: false })),
+  );
+  // The chips array is rebuilt on every render, so sync on the ids only.
+  const chipKey = (chips ?? []).map((chip) => chip.id).join("|");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on chipKey by design.
+  useEffect(() => {
+    const current = chips ?? [];
+    const byId = new Map(current.map((chip) => [chip.id, chip]));
+    setEntries((prev) => {
+      const next: ChipEntry[] = prev.map((entry) => {
+        const latest = byId.get(entry.chip.id);
+        return latest
+          ? { chip: latest, leaving: false }
+          : { chip: entry.chip, leaving: true };
+      });
+      current.forEach((chip, index) => {
+        if (next.some((entry) => entry.chip.id === chip.id)) return;
+        const before = current[index - 1];
+        const at = before
+          ? next.findIndex((entry) => entry.chip.id === before.id) + 1
+          : 0;
+        next.splice(at, 0, { chip, leaving: false });
+      });
+      return next;
+    });
+  }, [chipKey]);
+
+  useEffect(() => {
+    if (!entries.some((entry) => entry.leaving)) return;
+    const timer = window.setTimeout(() => {
+      setEntries((prev) => prev.filter((entry) => !entry.leaving));
+    }, CHIP_EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [entries]);
+
+  return entries;
+}
+
 /**
  * Standard list toolbar: filter (start) · search (fill) · sort (end), with
  * an optional pill row of inline filters under it. Filter opens a full-screen
@@ -90,6 +140,7 @@ export default function ListToolbar<T extends string>({
   className = "",
 }: ListToolbarProps<T>) {
   const { t, localizeDigits } = useI18n();
+  const entries = useChipEntries(chips);
   const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
   const sortOpen = sheet === "sort";
   const sortOptionRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -218,36 +269,42 @@ export default function ListToolbar<T extends string>({
       )}
 
       {chips && (
-        // One scrolling line: the padding and negative margin give the chips'
-        // 44 px hit areas room inside the scroll box without moving the chips.
-        // Always rendered once `chips` is set, so an empty list reserves the same
-        // box (min-h = 46 px, the chip row's border box) and the list never moves.
-        // The bottom margin is the padding's 10 px, so the row takes only the chip's
-        // own height in the layout and the list starts close under the chips.
-        <div className="-mt-2 -mb-2.5 flex min-h-[2.875rem] flex-nowrap items-center gap-1.5 overflow-x-auto py-2.5">
-          {chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              aria-label={`${t("clearFilter")}: ${chip.label}`}
-              // The whole chip removes its filter; the pseudo-element lifts the
-              // hit area to 44 px without making the chip taller.
-              className="relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
-              onClick={chip.onRemove}
-            >
-              <span>{chip.label}</span>
-              <Icon name="close" className="size-3 text-muted-foreground" />
-            </button>
-          ))}
-          {onClearChips && chips.length > 1 && (
-            <button
-              type="button"
-              className="shrink-0 cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
-              onClick={onClearChips}
-            >
-              {t("clearAllFilters")}
-            </button>
-          )}
+        // Collapses to 0 height when no chip is shown, so an empty filter row takes no space.
+        <div
+          data-slot="chip-row"
+          className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+            entries.length > 0 ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+          }`}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="-mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {onClearChips && chips.length > 1 && (
+                <button
+                  type="button"
+                  className="chip-enter relative inline-flex min-h-11 shrink-0 cursor-pointer items-center text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                  onClick={onClearChips}
+                >
+                  {t("clearAllShort")}
+                </button>
+              )}
+              {entries.map(({ chip, leaving }) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  disabled={leaving}
+                  aria-label={`${t("clearFilter")}: ${chip.label}`}
+                  // The pseudo-element lifts the hit area to about 44 px without making the chip taller.
+                  className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${
+                    leaving ? "chip-leave" : "chip-enter"
+                  }`}
+                  onClick={chip.onRemove}
+                >
+                  <span>{chip.label}</span>
+                  <Icon name="close" className="size-3 text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

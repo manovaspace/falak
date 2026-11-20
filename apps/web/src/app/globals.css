@@ -2714,3 +2714,42 @@ body.dialog-open {
     transform: none;
   }
 }
+
+/* Filter chips in ListToolbar: enter and leave. */
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes chip-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.chip-enter {
+  animation: chip-in 180ms ease-out both;
+}
+
+.chip-leave {
+  animation: chip-out 150ms ease-in both;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-enter,
+  .chip-leave {
+    animation: none;
+  }
+}
