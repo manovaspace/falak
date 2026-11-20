@@ -1,6 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AppVersionToast,
+  DEFAULT_TOAST_LABELS_EN,
+  DEFAULT_TOAST_LABELS_FA,
   formatToastVersionLabel,
 } from "../src/components/app-version-toast";
 import * as RootExports from "../src/index";
@@ -41,5 +45,48 @@ describe("AppVersionToast exports", () => {
   it("exports AppVersionToast component from root entry", () => {
     expect(typeof RootExports.AppVersionToast).toBe("function");
     expect(typeof RootExports.formatToastVersionLabel).toBe("function");
+  });
+});
+
+describe("AppVersionToast notice contract", () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/app-version-toast.tsx"),
+    "utf-8",
+  );
+
+  it("renders in flow, never fixed or animated", () => {
+    expect(/\bfixed\b/.test(source)).toBe(false);
+    expect(source.includes("animate-in")).toBe(false);
+    expect(source.includes("slide-in")).toBe(false);
+  });
+
+  it("uses no mono font and keeps the version LTR inside bdi", () => {
+    expect(source.includes("font-mono")).toBe(false);
+    expect(source.includes('<bdi dir="ltr"')).toBe(true);
+  });
+
+  it("keeps touch targets at least 44px and uses the kit Alert", () => {
+    expect(source.includes("min-h-11")).toBe(true);
+    expect(source.includes("Alert")).toBe(true);
+    expect(source.includes('role="status"')).toBe(true);
+  });
+
+  it("ships the Persian and English copy", () => {
+    expect(DEFAULT_TOAST_LABELS_FA).toEqual({
+      updateAvailable: "نسخه‌ی جدید آماده است",
+      description:
+        "برای دیدن تازه‌ترین تغییرات، صفحه را دوباره بارگذاری کنید. کارهای ثبت‌نشده از بین می‌رود.",
+      reloadNow: "بارگذاری مجدد",
+      dismiss: "بعداً",
+      versionLabel: "نسخه",
+    });
+    expect(DEFAULT_TOAST_LABELS_EN).toEqual({
+      updateAvailable: "A new version is ready",
+      description:
+        "Reload to get the latest changes. Anything not saved will be lost.",
+      reloadNow: "Reload now",
+      dismiss: "Later",
+      versionLabel: "Version",
+    });
   });
 });
