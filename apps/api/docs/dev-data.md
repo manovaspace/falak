@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Falak role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00014 and `cmd/seed` on 2026-10-29.
+Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20.
 
 ## What migrations create
 
@@ -42,9 +42,11 @@ of rows that have none.
 | `reasons` | 7 | Four waste reasons (the same codes the API accepts) and three usage reasons |
 | `inventory_movement_batches` | 35 | About two weeks of history, 16–28 October |
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
-| `expenses` | 4 | Amount-only demo expenses with no file (see below) |
-| `expense_payments` | 4 | One full cash payment, two partial payments, and one overdue part-payment |
-| `identity.access_subjects` | 1 | `seed-demo`, display name `دمو`, the uploader and payer on the demo expenses |
+| `expenses` | 4 pinned + ~375 corpus | The four payment-state cases below, plus the report corpus (see below) |
+| `expense_payments` | 4 pinned + ~400 corpus | Every method (`cash`, `card`, `transfer`, `cheque`, `other`), references, notes, and two voided rows |
+| `expenses.bank_accounts` | 3 | The restaurant's Saman and Mellat accounts and the manager's personal account |
+| `expenses.receivers` | 8 | Protein supplier, produce market, packaging vendor, the three utilities, the landlord and the equipment vendor |
+| `identity.access_subjects` | 2 | `seed-demo` (دمو), uploader and payer on the pinned cases, and `seed-finance` (حسابداری), which records the corpus's bills, rent and supplier transfers |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
 Some items are out at the restaurant but stocked at the warehouse, some are
@@ -58,20 +60,54 @@ Raw Ingredients and Sauces categories to Protein and Sauces & Condiments.
 
 Four file-less expenses cover the states the expenses screens render. The
 `seed-demo` subject records all of them. Dates are relative to the Tehran
-calendar day when the rows are first inserted; a later re-run adds nothing, so
-it does not move them.
+calendar day when the rows are first inserted; due dates count from the
+purchase day. A later re-run adds nothing, so it does not move them.
 
 | Case | Title | Category | Total (Toman) | Payments | Due |
 | --- | --- | --- | --- | --- | --- |
 | Fully paid | خرید مواد اولیه از بازار | `ingredients` | 4,500,000 | 4,500,000 cash | none |
-| Unpaid, future | خرید هفتگی مواد اولیه | `ingredients` | 10,000,000 | none | today + 7 |
-| Partial | خرید میوه و سبزیجات | `produce` | 10,000,000 | 2,000,000 transfer, 1,000,000 cash | today + 14 |
-| Overdue | خرید تجهیزات آشپزخانه | `equipment` | 6,000,000 | 2,400,000 cash | today − 5 |
+| Unpaid, future | خرید هفتگی مواد اولیه | `ingredients` | 10,000,000 | none | purchase + 7 |
+| Partial | خرید میوه و سبزیجات | `produce` | 10,000,000 | 2,000,000 transfer, 1,000,000 cash | purchase + 14 |
+| Overdue | خرید تجهیزات آشپزخانه | `equipment` | 6,000,000 | 2,400,000 cash | purchase − 5 |
 
 Because the dates are fixed at insertion, the unpaid case stops being
-"future" seven days after the seed runs, and the partial case follows two
-weeks later. Reset and re-seed a development database when a fresh set of
+"future" seven days after its purchase, and the partial case follows two
+weeks after that. Reset and re-seed a development database when a fresh set of
 relative dates is needed.
+
+### The report corpus
+
+`SeedDemoExpenses` also inserts a deterministic year of demo expenses for the
+finance reports: about 375 expenses and 400 payments over the last twelve
+months, in `internal/modules/expenses/demo_seed_corpus.go`.
+
+| Schedule | Rows | Notes |
+| --- | --- | --- |
+| Weekly purchases | ~215 | Chicken from the protein supplier, potatoes, burger buns and cheddar, and a produce run; a second produce run on some weeks |
+| Biweekly purchases | ~52 | Frying oil and packaging boxes with greaseproof paper, on alternating weeks |
+| Monthly bills | ~80 | Rent on the 3rd, electricity, gas, water, internet, cleaning supplies and small repairs; a month whose bill day has not passed yet contributes nothing |
+| Occasional | ~10 | Fryer services every third month, hood and cooler repairs, uniforms twice a year, and a new industrial fryer bought on installments |
+| Pinned specials | 10 | Cheque and card payments, a payment recorded twice and voided, a voided partial payment, an expense due today, a four-instalment campaign order and one `other`-method payment |
+
+The corpus is built for the finance charts: every category and every payment
+method is in use, monthly totals trend upward with a light inflation
+discount on older rows, electricity and gas bills peak in summer and winter,
+and the status mix covers fully paid, partially paid, unpaid with a future
+due date and overdue rows of both kinds. Receivers and bank accounts are
+seeded first and referenced through `receiver_id` and `payer_account_id`, so
+payee breakdowns have data too.
+
+Every random value comes from a per-key splitmix64 generator seeded by the
+row's own key, so the corpus is reproducible: building it twice on the same
+day produces identical rows, and no row's values depend on the rows around
+it. Row IDs are stable (`demoSeedID`), so like the pinned cases a re-run adds
+nothing. The same relativity caveat applies: the year of history is anchored
+to the day the seed first inserted it, and a later re-run does not move it.
+
+`TestSeedDemoExpensesCorpusCoversReportCases` pins the coverage — a year of
+months, all categories and methods, quantities, receivers and payer
+accounts, both voided rows, and every payment state including due-today and
+overdue.
 
 The command never resets data. Every row has a stable ID, so running it again
 adds nothing. It does not import anything from a browser.
@@ -106,10 +142,12 @@ psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM expenses.expense_payme
 psql "$DATABASE_URL" -c "SELECT role_key, count(*) FROM identity.role_assignments GROUP BY role_key ORDER BY role_key;"
 ```
 
-A freshly seeded database that has run migrations 00001–00014 should show
+A freshly seeded database that has run all migrations should show
 `items = 197`, `locations = 16`, `item_location_settings = 412`,
-`stock_movements = 2036`, `expenses = 4` and `expense_payments = 4`. Role counts
-depend on who has been bootstrapped.
+`stock_movements = 2036`, and about 380 expenses with about 408 payments
+(four pinned cases plus the report corpus; the corpus count moves by a few
+rows with the current day of the month). Role counts depend on who has been
+bootstrapped.
 
 ## Getting a signed-in account with a Falak role
 
