@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.27.1](https://github.com/manovaspace/falak/compare/v0.27.0...v0.27.1) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** patch vulnerable Go and npm dependencies ([#319](https://github.com/manovaspace/falak/issues/319)) ([15d01ba](https://github.com/manovaspace/falak/commit/15d01ba5743fb58fd8fb00176c0dae635ca003f1))
+* **web:** compare the web build, not the API build, for the update notice ([#320](https://github.com/manovaspace/falak/issues/320)) ([9ceb7f5](https://github.com/manovaspace/falak/commit/9ceb7f564058c1f3884897fdd951c7d2769e7cb4))
+* **web:** load payer and receiver lists through the generated client ([#315](https://github.com/manovaspace/falak/issues/315)) ([2682487](https://github.com/manovaspace/falak/commit/2682487a356302edb0239e2192a9ac744e6ea477))
+* **web:** make expense sheets, flows and lists consistent ([#317](https://github.com/manovaspace/falak/issues/317)) ([325b7bd](https://github.com/manovaspace/falak/commit/325b7bd240e213ed4953fcd5128994ad10f20097))
+
 ## [0.27.0](https://github.com/manovaspace/falak/compare/v0.26.0...v0.27.0) (2026-11-18)
 
 
