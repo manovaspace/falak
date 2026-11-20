@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.2](https://github.com/manovaspace/falak/compare/v0.27.1...v0.27.2) (2026-11-20)
+
+
+### Bug Fixes
+
+* **web:** unify list pages, sheets, wizards, module homes and gate screens ([#321](https://github.com/manovaspace/falak/issues/321)) ([8b10d00](https://github.com/manovaspace/falak/commit/8b10d00d227ae3b82b11ae2d593b1f48b9c885ec))
+
 ## [0.27.1](https://github.com/manovaspace/falak/compare/v0.27.0...v0.27.1) (2026-11-20)
 
 
