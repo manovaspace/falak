@@ -1,6 +1,9 @@
 import type { Movement } from "../domain/types";
 import type {
   DashboardSummary as ApiDashboardSummary,
+  BankAccount,
+  BankAccountCreate,
+  BankAccountPatch,
   Branding,
   Category,
   CategoryInput,
@@ -27,6 +30,7 @@ import type {
   Item,
   ItemInput,
   ItemLocationSettings,
+  ListBankAccountsData,
   ListCategoriesData,
   ListExpensesData,
   ListIamAuditData,
@@ -37,6 +41,7 @@ import type {
   ListMembersData,
   ListMovementOperatorsData,
   ListMovementsData,
+  ListReceiversData,
   ListRoleAssignmentsData,
   Location,
   LocationInput,
@@ -53,6 +58,9 @@ import type {
   MovementSummary,
   PeopleDocument,
   PlanStatus,
+  Receiver,
+  ReceiverCreate,
+  ReceiverPatch,
   RecordExpensePaymentInput,
   RestoreExpenseRevisionInput,
   RevokeMemberInviteResponses,
@@ -65,6 +73,7 @@ import type {
   VoidExpensePaymentInput,
 } from "./generated";
 import {
+  createBankAccount,
   createCategory,
   createExpense,
   createExpenseCategory,
@@ -74,6 +83,7 @@ import {
   createLocation,
   createMemberInvite,
   createMovementBatch,
+  createReceiver,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteIamAssignment,
@@ -88,6 +98,7 @@ import {
   getMovementSummary,
   getPeopleDocument,
   getPlan,
+  listBankAccounts,
   listCategories,
   listExpenseCategories,
   listExpenseRevisions,
@@ -104,6 +115,7 @@ import {
   listMembers,
   listMovementOperators,
   listMovements,
+  listReceivers,
   listRoleAssignments,
   putPeopleDocument,
   recordExpensePayment,
@@ -118,6 +130,7 @@ import {
   setMemberTier,
   suspendMember,
   updateAccountDisplayName,
+  updateBankAccount,
   updateBranding,
   updateCategory,
   updateExpense,
@@ -125,6 +138,7 @@ import {
   updateIamRole,
   updateItem,
   updateLocation,
+  updateReceiver,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidExpensePayment,
@@ -697,6 +711,42 @@ export class OpsApiClient {
   ): Promise<ExpenseCategory> {
     return this.read(
       updateExpenseCategory({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Bank accounts; inactive ones are included only with `include_inactive`, `q` filters by name, bank or card reference. */
+  listBankAccounts(
+    query?: NonNullable<ListBankAccountsData["query"]>,
+  ): Promise<BankAccount[]> {
+    return this.read(listBankAccounts({ client: this.sdkClient, query }));
+  }
+
+  createBankAccount(body: BankAccountCreate): Promise<BankAccount> {
+    return this.read(createBankAccount({ client: this.sdkClient, body }));
+  }
+
+  /** Changes only the fields present in `body`; an empty optional string clears the stored value. */
+  updateBankAccount(id: string, body: BankAccountPatch): Promise<BankAccount> {
+    return this.read(
+      updateBankAccount({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Receivers, ordered by name; inactive ones are included only with `include_inactive`, `q` filters by name. */
+  listReceivers(
+    query?: NonNullable<ListReceiversData["query"]>,
+  ): Promise<Receiver[]> {
+    return this.read(listReceivers({ client: this.sdkClient, query }));
+  }
+
+  createReceiver(body: ReceiverCreate): Promise<Receiver> {
+    return this.read(createReceiver({ client: this.sdkClient, body }));
+  }
+
+  /** Changes only the fields present in `body`; an empty optional string clears the stored value. */
+  updateReceiver(id: string, body: ReceiverPatch): Promise<Receiver> {
+    return this.read(
+      updateReceiver({ client: this.sdkClient, path: { id }, body }),
     );
   }
 

@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { requestJson } from "../api";
+import { opsApi } from "../api";
 
 /** Bank account as the API returns it; `holder_subject` is set only for linked members. */
 export type ApiBankAccount = {
@@ -57,11 +57,10 @@ export function useBankAccounts(q = "", enabled = true) {
   return useQuery({
     queryKey: bankAccountKeys.list(search),
     queryFn: async () => {
-      const params = new URLSearchParams({ include_inactive: "false" });
-      if (search) params.set("q", search);
-      const rows = await requestJson<ApiBankAccount[]>(
-        `/api/v1/bank-accounts?${params.toString()}`,
-      );
+      const rows = await opsApi.listBankAccounts({
+        include_inactive: false,
+        ...(search ? { q: search } : {}),
+      });
       return rows.map(bankAccountToUi);
     },
     placeholderData: keepPreviousData,
@@ -75,17 +74,11 @@ export function useCreateBankAccount() {
   return useMutation({
     mutationFn: async (input: BankAccountInput) => {
       const accountRef = input.accountRef?.trim();
-      const created = await requestJson<ApiBankAccount>(
-        "/api/v1/bank-accounts",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            holder_name: input.holderName.trim(),
-            bank_name: input.bankName.trim(),
-            ...(accountRef ? { account_ref: accountRef } : {}),
-          }),
-        },
-      );
+      const created = await opsApi.createBankAccount({
+        holder_name: input.holderName.trim(),
+        bank_name: input.bankName.trim(),
+        ...(accountRef ? { account_ref: accountRef } : {}),
+      });
       return bankAccountToUi(created);
     },
     onSuccess: (created) => {
