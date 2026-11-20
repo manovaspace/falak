@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ExpensePage } from "@falak/core/api/generated";
+import type { ExpenseCategory, ExpensePage } from "@falak/core/api/generated";
 import {
   EXPENSE_SORT_KEYS,
   EXPENSE_STATUS_KEYS,
@@ -23,6 +23,17 @@ const emptyQuery: ExpenseListQuery = {
   filters: {},
   sort: "newest",
 };
+
+const categories: ExpenseCategory[] = [
+  {
+    id: "c1111111-1111-1111-1111-111111111111",
+    slug: "ingredients",
+    name_fa: "مواد اولیه",
+    name_en: "Ingredients",
+    sort_order: 1,
+    is_active: true,
+  },
+];
 
 function apiExpense(
   overrides: Partial<ExpensePage["items"][number]> = {},
@@ -97,11 +108,23 @@ describe("expenseListParams", () => {
     );
   });
 
-  it("passes the category filter as category_id", () => {
+  it("resolves the category slug to category_id", () => {
     assert.equal(
-      expenseListParams({ ...emptyQuery, filters: { category: "cat-1" } })
+      expenseListParams(
+        { ...emptyQuery, filters: { category: "ingredients" } },
+        categories,
+      ).category_id,
+      "c1111111-1111-1111-1111-111111111111",
+    );
+  });
+
+  it("omits category_id while the slug is unknown or categories are not loaded", () => {
+    const query = { ...emptyQuery, filters: { category: "ingredients" } };
+    assert.equal(expenseListParams(query).category_id, undefined);
+    assert.equal(
+      expenseListParams({ ...query, filters: { category: "nope" } }, categories)
         .category_id,
-      "cat-1",
+      undefined,
     );
   });
 
@@ -156,8 +179,28 @@ describe("expense list URL state", () => {
       filters: { status: "paid" },
       sort: "newest",
     }).toString();
-    assert.equal(search, "status=paid&sort=newest");
+    assert.equal(search, "status=paid");
     assert.doesNotMatch(search, /page|size/);
+  });
+
+  it("writes the category slug and omits the default sort", () => {
+    assert.equal(
+      expenseListSearch({
+        ...emptyQuery,
+        filters: { category: "ingredients" },
+      }).toString(),
+      "category=ingredients",
+    );
+    assert.equal(
+      expenseListSearch({ ...emptyQuery, sort: "amount_desc" }).toString(),
+      "sort=amount_desc",
+    );
+  });
+
+  it("reads the category slug back and defaults a missing sort", () => {
+    const query = expenseListQueryFromSearch("?category=ingredients");
+    assert.deepEqual(query.filters, { category: "ingredients" });
+    assert.equal(query.sort, "newest");
   });
 
   it("falls back to page 1, size 20 and newest for stale values", () => {
@@ -174,16 +217,16 @@ describe("expense list URL state", () => {
   });
 
   it("writes a canonical search string", () => {
-    assert.equal(expenseListSearch(emptyQuery).toString(), "sort=newest");
+    assert.equal(expenseListSearch(emptyQuery).toString(), "");
     assert.equal(
       expenseListSearch({
         page: 1,
         size: 20,
         q: " نان ",
-        filters: { status: "unpaid", category: "cat-1" },
+        filters: { status: "unpaid", category: "ingredients" },
         sort: "oldest",
       }).toString(),
-      "q=%D9%86%D8%A7%D9%86&status=unpaid&category=cat-1&sort=oldest",
+      "q=%D9%86%D8%A7%D9%86&status=unpaid&category=ingredients&sort=oldest",
     );
   });
 });

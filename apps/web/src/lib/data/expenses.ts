@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  ExpenseCategory,
   ExpensePage,
   ExpenseRevision,
   ExpenseRevisionPage,
@@ -32,6 +33,7 @@ import type {
   ExpensePayment,
   PaymentMethod,
 } from "../store";
+import { useExpenseCategories } from "./expense-categories";
 import { expenseDraftToBody, expenseToUi, paymentToUi } from "./mappers";
 
 /** Wait for a pause in typing before asking the server for a new page. */
@@ -110,6 +112,9 @@ export function toExpenseStatusFilter(value: unknown): ExpenseStatusFilter {
     : "all";
 }
 
+/** Sort used when the URL has none or an unknown one; omitted from the URL. */
+const DEFAULT_EXPENSE_SORT: ExpenseSortKey = toExpenseSortKey(null);
+
 /** Status chip value from the shared query filters. */
 export function expenseStatusOf(
   query: Pick<ExpenseListQuery, "filters">,
@@ -117,7 +122,7 @@ export function expenseStatusOf(
   return toExpenseStatusFilter(filterValue(query, STATUS_FILTER));
 }
 
-/** Optional category filter from the shared query filters. */
+/** Optional category filter (the category slug) from the shared query filters. */
 export function expenseCategoryOf(
   query: Pick<ExpenseListQuery, "filters">,
 ): string | undefined {
@@ -125,28 +130,45 @@ export function expenseCategoryOf(
 }
 
 /**
+ * Category id for a category slug. Undefined while the categories are not
+ * loaded or when no category has that slug.
+ */
+export function expenseCategoryIdOf(
+  slug: string | undefined,
+  categories: readonly ExpenseCategory[] | undefined,
+): string | undefined {
+  if (!slug || !categories) return undefined;
+  return categories.find((cat) => cat.slug === slug)?.id;
+}
+
+/**
  * Translate the list query into the server's filter and sort parameters. Blank
- * search text and "all" filters are omitted; trimming happens once here.
+ * search text and "all" filters are omitted; trimming happens once here. The
+ * category slug is resolved to `category_id` through `categories`.
  */
 export function expenseFilterParams(
   query: Pick<ExpenseListQuery, "q" | "filters" | "sort">,
+  categories?: readonly ExpenseCategory[],
 ): ExpenseFilterParams {
   const params: ExpenseFilterParams = { sort: query.sort };
   const q = query.q.trim();
   if (q) params.q = q;
   const status = expenseStatusOf(query);
   if (status !== "all") params.status = status;
-  const categoryId = expenseCategoryOf(query);
+  const categoryId = expenseCategoryIdOf(expenseCategoryOf(query), categories);
   if (categoryId) params.category_id = categoryId;
   return params;
 }
 
 /** Full server parameters for one page of the list query. */
-export function expenseListParams(query: ExpenseListQuery): ExpenseListRequest {
+export function expenseListParams(
+  query: ExpenseListQuery,
+  categories?: readonly ExpenseCategory[],
+): ExpenseListRequest {
   return {
     page: query.page,
     page_size: query.size,
-    ...expenseFilterParams(query),
+    ...expenseFilterParams(query, categories),
   };
 }
 
@@ -172,7 +194,7 @@ export function expenseListQueryFromSearch(search: string): ExpenseListQuery {
 
 /**
  * Canonical expense URL: search, filter and sort only. Defaults are omitted, so
- * a fresh list has no query string.
+ * a fresh list has no query string. The category is written as its slug.
  */
 export function expenseListSearch(query: ExpenseListQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -180,9 +202,9 @@ export function expenseListSearch(query: ExpenseListQuery): URLSearchParams {
   if (q) params.set("q", q);
   const status = expenseStatusOf(query);
   if (status !== "all") params.set(STATUS_FILTER, status);
-  const categoryId = expenseCategoryOf(query);
-  if (categoryId) params.set(CATEGORY_FILTER, categoryId);
-  params.set("sort", query.sort);
+  const category = expenseCategoryOf(query);
+  if (category) params.set(CATEGORY_FILTER, category);
+  if (query.sort !== DEFAULT_EXPENSE_SORT) params.set("sort", query.sort);
   return params;
 }
 
@@ -268,9 +290,17 @@ export function useExpensesInfiniteList(
   loadMore: () => void;
   refetch: () => void;
 } {
-  const filters = expenseFilterParams(query);
+  const categories = useExpenseCategories();
+  const categorySlug = expenseCategoryOf(query);
+  const categoryId = expenseCategoryIdOf(categorySlug, categories.data);
+  // A category slug is requested only once it resolves to an id, so the server
+  // never answers an unfiltered list under a category filter.
+  const categoryReady = !categorySlug || Boolean(categoryId);
+  const filters = expenseFilterParams(query, categories.data);
   const result = useInfiniteQuery({
-    queryKey: expenseKeys.listInfinite(filters),
+    queryKey: categoryReady
+      ? expenseKeys.listInfinite(filters)
+      : ([...expenseKeys.list, "awaiting-category", categorySlug] as const),
     queryFn: ({ pageParam }) =>
       opsApi.listExpenses({
         ...filters,
@@ -280,25 +310,26 @@ export function useExpensesInfiniteList(
     initialPageParam: 1,
     getNextPageParam: nextExpensePage,
     placeholderData: keepPreviousData,
-    enabled,
+    enabled: enabled && categoryReady,
   });
   const pages = result.data?.pages;
   const items = useMemo(() => expenseRowsFromPages(pages), [pages]);
   const total = pages?.at(-1)?.total ?? 0;
   // Placeholder pages belong to the previous filter: never page past them.
   const settled = !result.isPlaceholderData;
-  const status: ListStatus = result.isError
-    ? "error"
-    : result.isFetching || !result.data
-      ? "loading"
-      : "ready";
+  const status: ListStatus =
+    result.isError || (categorySlug && categories.isError)
+      ? "error"
+      : result.isFetching || !result.data || !categoryReady
+        ? "loading"
+        : "ready";
   return {
     items,
     total,
     status,
     isFetching: result.isFetching,
     isFetchingNextPage: result.isFetchingNextPage,
-    hasMore: settled && result.hasNextPage,
+    hasMore: settled && categoryReady && result.hasNextPage,
     loadMore: () => {
       if (settled && result.hasNextPage && !result.isFetchingNextPage) {
         void result.fetchNextPage();

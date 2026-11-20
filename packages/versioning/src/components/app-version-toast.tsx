@@ -1,6 +1,14 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle, Button } from "@manovaspace/ui";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from "@manovaspace/ui";
 import { useAppVersionUpdate } from "../use-app-version-update";
 import { toPersianDigits } from "../version-info";
 
@@ -69,9 +77,7 @@ export function AppVersionToast({
     packageVersion,
   });
 
-  if (!isUpdateAvailable || isDismissed) {
-    return null;
-  }
+  const isOpen = isUpdateAvailable && !isDismissed;
 
   const isEnglish = locale === "en" || locale?.startsWith("en-");
   const defaultLabels = isEnglish
@@ -87,16 +93,23 @@ export function AppVersionToast({
     ? formatToastVersionLabel(newVersion, locale)
     : "";
 
-  const rootClassName = className
-    ? `mb-3 border-border bg-muted/40 text-foreground ${className}`
-    : "mb-3 border-border bg-muted/40 text-foreground";
+  const contentClassName = className
+    ? `text-foreground ${className}`
+    : "text-foreground";
 
   return (
-    <Alert role="status" className={rootClassName}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <AlertTitle>{resolvedLabels.updateAvailable}</AlertTitle>
-          <AlertDescription>{resolvedLabels.description}</AlertDescription>
+    <AlertDialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) dismissUpdate();
+      }}
+    >
+      <AlertDialogContent className={contentClassName}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{resolvedLabels.updateAvailable}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {resolvedLabels.description}
+          </AlertDialogDescription>
           {showVersion ? (
             <span className="text-xs text-muted-foreground">
               {resolvedLabels.versionLabel}{" "}
@@ -105,13 +118,12 @@ export function AppVersionToast({
               </bdi>
             </span>
           ) : null}
-        </div>
-        <div className="flex gap-2">
+        </AlertDialogHeader>
+        <AlertDialogFooter>
           <Button
             type="button"
             variant="default"
-            size="sm"
-            className="min-h-11 flex-1 sm:flex-none"
+            className="min-h-11 w-full sm:w-auto"
             onClick={reloadApp}
           >
             {resolvedLabels.reloadNow}
@@ -119,14 +131,13 @@ export function AppVersionToast({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="min-h-11 flex-1 sm:flex-none"
+            className="min-h-11 w-full sm:w-auto"
             onClick={dismissUpdate}
           >
             {resolvedLabels.dismiss}
           </Button>
-        </div>
-      </div>
-    </Alert>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

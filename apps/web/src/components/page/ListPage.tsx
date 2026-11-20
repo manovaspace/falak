@@ -27,18 +27,39 @@ export type ListPageProps = Pick<
   className?: string;
 };
 
+/**
+ * Flat list convention: the kit wraps the body in a bordered, shadowed card. List
+ * rows are full width with no card frame, so the body frame is removed here.
+ */
+const FLAT_BODY_CLASS =
+  "[&>[data-slot=entity-browser-body]]:rounded-none [&>[data-slot=entity-browser-body]]:border-0 [&>[data-slot=entity-browser-body]]:shadow-none";
+
+/**
+ * Below lg the page add action is a FloatingActionButton, so a header row that
+ * holds only `primaryAction` is empty there but would still take the gap above
+ * the toolbar. Hide it below lg. Not applied with a `description`, which keeps
+ * the header row visible.
+ */
+const EMPTY_HEADER_BELOW_LG_CLASS = "max-lg:[&>div:first-child]:hidden";
+
 export function ListPage({
   children,
   className = "",
   ...browser
 }: ListPageProps) {
+  const headerOnlyHoldsAction =
+    Boolean(browser.primaryAction) && !browser.description;
+  const browserClassName = [
+    "space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
+    FLAT_BODY_CLASS,
+    headerOnlyHoldsAction ? EMPTY_HEADER_BELOW_LG_CLASS : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div className={`page !pt-1 !pb-28 lg:!pb-4 ${className}`.trim()}>
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between"
-        stickyToolbar
-        {...browser}
-      >
+      <EntityBrowser className={browserClassName} stickyToolbar {...browser}>
         {children}
       </EntityBrowser>
     </div>

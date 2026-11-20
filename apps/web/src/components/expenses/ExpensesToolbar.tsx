@@ -50,9 +50,9 @@ export function ExpensesToolbar({
   const categoryOptions: SortOption<string>[] = [
     { value: "all", label: t("allCategories") },
     ...categories
-      .filter((cat) => cat.is_active || cat.id === categoryFilter)
+      .filter((cat) => cat.is_active || cat.slug === categoryFilter)
       .map((cat) => ({
-        value: cat.id,
+        value: cat.slug,
         label: locale === "fa" ? cat.name_fa : cat.name_en,
       })),
   ];
@@ -78,7 +78,7 @@ export function ExpensesToolbar({
     });
   }
   if (categoryFilter) {
-    const category = categories.find((cat) => cat.id === categoryFilter);
+    const category = categories.find((cat) => cat.slug === categoryFilter);
     const categoryLabel = category
       ? locale === "fa"
         ? category.name_fa

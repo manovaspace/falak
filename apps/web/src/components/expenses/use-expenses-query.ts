@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissions } from "../../lib/auth";
+import { useExpenseCategories } from "../../lib/data/expense-categories";
 import {
   EXPENSE_SEARCH_DEBOUNCE_MS,
   type ExpenseListQuery,
@@ -84,6 +85,16 @@ export function useExpensesQuery() {
     setSearchInput("");
     setQuery((current) => ({ ...current, q: "", filters: {} }));
   }, []);
+
+  // A category slug that matches no loaded category is dropped, so the URL
+  // and the chip never keep a filter the list cannot apply.
+  const { data: categories } = useExpenseCategories();
+  useEffect(() => {
+    const slug = expenseCategoryOf(query);
+    if (!slug || !categories) return;
+    if (categories.some((cat) => cat.slug === slug)) return;
+    setCategory("all");
+  }, [query, categories, setCategory]);
 
   return {
     query,

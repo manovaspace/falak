@@ -65,10 +65,10 @@ describe("AppVersionToast notice contract", () => {
     expect(source.includes('<bdi dir="ltr"')).toBe(true);
   });
 
-  it("keeps touch targets at least 44px and uses the kit Alert", () => {
+  it("keeps touch targets at least 44px and uses the kit AlertDialog", () => {
     expect(source.includes("min-h-11")).toBe(true);
-    expect(source.includes("Alert")).toBe(true);
-    expect(source.includes('role="status"')).toBe(true);
+    expect(source.includes("AlertDialog")).toBe(true);
+    expect(source.includes('role="status"')).toBe(false);
   });
 
   it("ships the Persian and English copy", () => {
