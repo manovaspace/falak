@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/manovaspace/falak/compare/v0.28.0...v0.29.0) (2026-11-20)
+
+
+### Features
+
+* **web:** filter chip row collapses, animates and clears all first ([#331](https://github.com/manovaspace/falak/issues/331)) ([a379caf](https://github.com/manovaspace/falak/commit/a379cafbf910f0bce1d6437249cf81cf6e34dbd1))
+
 ## [0.28.0](https://github.com/manovaspace/falak/compare/v0.27.3...v0.28.0) (2026-11-20)
 
 
