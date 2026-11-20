@@ -50,7 +50,7 @@ export function ListPage({
   const headerOnlyHoldsAction =
     Boolean(browser.primaryAction) && !browser.description;
   const browserClassName = [
-    "space-y-3 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
+    "space-y-3 !py-0 max-w-6xl [&_[data-sticky=true]]:!py-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
     FLAT_BODY_CLASS,
     headerOnlyHoldsAction ? EMPTY_HEADER_BELOW_LG_CLASS : "",
   ]
@@ -58,7 +58,7 @@ export function ListPage({
     .join(" ");
 
   return (
-    <div className={`page !pt-1 !pb-28 lg:!pb-4 ${className}`.trim()}>
+    <div className={`page !pt-0 !pb-28 lg:!pb-4 ${className}`.trim()}>
       <EntityBrowser className={browserClassName} stickyToolbar {...browser}>
         {children}
       </EntityBrowser>
