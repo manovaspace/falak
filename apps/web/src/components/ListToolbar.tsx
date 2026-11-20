@@ -217,10 +217,12 @@ export default function ListToolbar<T extends string>({
         />
       )}
 
-      {chips && chips.length > 0 && (
+      {chips && (
         // One scrolling line: the padding and negative margin give the chips'
         // 44 px hit areas room inside the scroll box without moving the chips.
-        <div className="-my-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto py-2.5">
+        // Always rendered once `chips` is set, so an empty list reserves the same
+        // box (min-h = 46 px, the chip row's border box) and the list never moves.
+        <div className="-my-1.5 flex min-h-[2.875rem] flex-nowrap items-center gap-1.5 overflow-x-auto py-2.5">
           {chips.map((chip) => (
             <button
               key={chip.id}
