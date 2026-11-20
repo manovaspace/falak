@@ -3,6 +3,7 @@ import type {
   ApiVersionMetadata,
   SystemInfoClipboardPayload,
   WebVersionIdentity,
+  WebVersionMetadata,
 } from "./types";
 
 export function toPersianDigits(value: string | number): string {
@@ -71,6 +72,52 @@ export async function fetchApiVersion(
           builtAt: String(data.builtAt ?? ""),
           environment,
           contractVersion: String(data.contractVersion ?? "1.0.0"),
+        },
+      };
+    }
+    return { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * Fetches the web server's own identity (the bundle the server is serving).
+ * Never throws: any error or unexpected shape yields `unavailable`.
+ */
+export async function fetchWebVersion(
+  url = "/api/web-version",
+  signal?: AbortSignal,
+): Promise<WebVersionMetadata> {
+  try {
+    const res = await fetch(url, {
+      signal,
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return { status: "unavailable" };
+    const data = (await res.json()) as Partial<WebVersionIdentity>;
+    if (
+      data?.service === "web" &&
+      typeof data.buildId === "string" &&
+      data.buildId !== "" &&
+      typeof data.version === "string" &&
+      data.version !== ""
+    ) {
+      const environment =
+        data.environment === "production" ||
+        data.environment === "staging" ||
+        data.environment === "development"
+          ? data.environment
+          : "development";
+      return {
+        status: "available",
+        identity: {
+          service: "web",
+          version: data.version,
+          buildId: data.buildId,
+          builtAt: String(data.builtAt ?? ""),
+          environment,
         },
       };
     }
