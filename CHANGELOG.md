@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.3](https://github.com/manovaspace/falak/compare/v0.27.2...v0.27.3) (2026-11-20)
+
+
+### Bug Fixes
+
+* **web:** flat expense list, category slugs in URL, update notice dialog ([#326](https://github.com/manovaspace/falak/issues/326)) ([e1144ab](https://github.com/manovaspace/falak/commit/e1144ab7e65afa18e8b97fb4a7d1fc1b129c627c))
+
 ## [0.27.2](https://github.com/manovaspace/falak/compare/v0.27.1...v0.27.2) (2026-11-20)
 
 
