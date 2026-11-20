@@ -2,7 +2,6 @@
 
 import type { IamAuditEntry } from "@falak/core/api/generated";
 import {
-  EntityBrowser,
   Row,
   RowList,
   TableCell,
@@ -19,7 +18,6 @@ import {
   auditEntries,
   useIamAudit,
 } from "../../lib/data/iam";
-import { formatNumber } from "../../lib/format";
 import { formatDateTime } from "../../lib/format-date";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
@@ -29,6 +27,7 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
+import { ListPage } from "../page/ListPage";
 import { EmptyPanel, ToneBadge } from "../ui";
 
 type AuditSort = "newest";
@@ -112,11 +111,6 @@ export function AuditPage() {
     : audit.isError && entries.length === 0
       ? "error"
       : "ready";
-  const countText = `${formatNumber(total, locale)} ${countLabel(
-    "row",
-    total,
-    t,
-  )}`;
 
   const labels: ListLabels = {
     previous: t("paginationPrevious"),
@@ -156,133 +150,138 @@ export function AuditPage() {
   );
 
   return (
-    <div className="page !pt-1 !pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
-        aria-label={t("iamAuditTitle")}
-        description={`${t("iamAuditHint")} · ${countText}`}
-        toolbar={
-          <ListToolbar
-            id="iam-audit"
-            search={{
-              value: query,
-              onChange: setQuery,
-              placeholder: t("iamAuditSubjectPlaceholder"),
-            }}
-            pills={{
-              "aria-label": t("filters"),
-              groups: [
-                {
-                  kind: "menu",
-                  id: "action",
-                  label: t("iamAuditAction"),
-                  options: actionOptions,
-                  value: action || null,
-                  onChange: (value) => setAction(value ?? ""),
-                  allLabel: t("iamAuditAllActions"),
-                  searchPlaceholder: t("search"),
-                },
-              ],
-              onClearAll: () => setAction(""),
-            }}
+    <ListPage
+      aria-label={t("iamAuditTitle")}
+      description={t("iamAuditHint")}
+      toolbar={
+        <ListToolbar
+          id="iam-audit"
+          search={{
+            value: query,
+            onChange: setQuery,
+            placeholder: audit.isSuccess
+              ? t("iamAuditSearchCount").replace(
+                  "{n}",
+                  localizeDigits(String(total)),
+                )
+              : t("iamAuditSubjectPlaceholder"),
+          }}
+          pills={{
+            "aria-label": t("filters"),
+            groups: [
+              {
+                kind: "menu",
+                id: "action",
+                label: t("iamAuditAction"),
+                options: actionOptions,
+                value: action || null,
+                onChange: (value) => setAction(value ?? ""),
+                allLabel: t("iamAuditAllActions"),
+                searchPlaceholder: t("search"),
+              },
+            ],
+            onClearAll: () => setAction(""),
+          }}
+        />
+      }
+    >
+      <ListResults<IamAuditEntry, AuditSort>
+        mode="load-more"
+        storageKey="settings.audit"
+        pageSize={20}
+        query={listQuery}
+        total={total}
+        status={status}
+        items={entries}
+        loadedCount={entries.length}
+        onPageChange={() => undefined}
+        onSizeChange={() => undefined}
+        onLoadMore={() => void audit.fetchNextPage()}
+        hasMore={Boolean(audit.hasNextPage)}
+        labels={labels}
+        emptyState={{
+          none: <EmptyPanel title={t("iamAuditEmpty")} />,
+          noMatch: <EmptyPanel title={t("iamAuditNoMatch")} />,
+          pageEmpty: <EmptyPanel title={t("iamAuditEmpty")} />,
+        }}
+        errorState={
+          <InlineLoadError
+            message={t("iamAuditLoadFailed")}
+            onRetry={() => void audit.refetch()}
           />
         }
-      >
-        <ListResults<IamAuditEntry, AuditSort>
-          mode="load-more"
-          storageKey="settings.audit"
-          pageSize={20}
-          query={listQuery}
-          total={total}
-          status={status}
-          items={entries}
-          loadedCount={entries.length}
-          onPageChange={() => undefined}
-          onSizeChange={() => undefined}
-          onLoadMore={() => void audit.fetchNextPage()}
-          hasMore={Boolean(audit.hasNextPage)}
-          labels={labels}
-          emptyState={{
-            none: <EmptyPanel title={t("iamAuditEmpty")} />,
-            noMatch: <EmptyPanel title={t("iamAuditNoMatch")} />,
-            pageEmpty: <EmptyPanel title={t("iamAuditEmpty")} />,
-          }}
-          errorState={
-            <InlineLoadError
-              message={t("iamAuditLoadFailed")}
-              onRetry={() => void audit.refetch()}
-            />
-          }
-          renderItems={(rows) => (
-            <AdaptiveEntityTable
-              colSpan={4}
-              state={{
-                isLoading: audit.isPending,
-                isError: audit.isError,
-                isEmpty: rows.length === 0,
-                loadErrorMessage: t("iamAuditLoadFailed"),
-                emptyMessage: t("iamAuditEmpty"),
-                loadingRows: 6,
-              }}
-              header={tableHeader}
-              mobile={
-                <RowList variant="flush">
-                  {rows.map((entry) => (
-                    <Row key={entry.id}>
-                      <div className="min-w-0 space-y-1">
-                        <AuditSummary entry={entry} />
-                        <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
-                          <span
-                            dir="ltr"
-                            className="min-w-0 truncate text-foreground"
-                          >
-                            {localizeDigits(
-                              shortSubjectId(entry.actor_subject),
-                            )}
-                          </span>
-                          <span aria-hidden="true" className="shrink-0">
-                            ·
-                          </span>
-                          <span className="shrink-0 tabular-nums">
-                            {formatMoment(entry.created_at, locale)}
-                          </span>
-                        </div>
+        renderItems={(rows) => (
+          <AdaptiveEntityTable
+            colSpan={4}
+            state={{
+              isLoading: audit.isPending,
+              isError: audit.isError,
+              isEmpty: rows.length === 0,
+              loadErrorMessage: t("iamAuditLoadFailed"),
+              emptyMessage: t("iamAuditEmpty"),
+              loadingRows: 6,
+            }}
+            header={tableHeader}
+            mobile={
+              <RowList variant="flush">
+                {rows.map((entry) => (
+                  <Row key={entry.id}>
+                    <div className="min-w-0 space-y-1">
+                      <AuditSummary entry={entry} />
+                      <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
+                        <span
+                          dir="ltr"
+                          className="min-w-0 truncate text-foreground"
+                        >
+                          {localizeDigits(shortSubjectId(entry.actor_subject))}
+                        </span>
+                        <span aria-hidden="true" className="shrink-0">
+                          ·
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {localizeDigits(
+                            formatMoment(entry.created_at, locale),
+                          )}
+                        </span>
                       </div>
-                    </Row>
-                  ))}
-                </RowList>
-              }
-            >
-              {rows.map((entry) => (
-                <TableRow
-                  key={entry.id}
-                  className="border-b border-border last:border-b-0"
-                >
-                  <TableCell className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-muted-foreground">
-                    {formatMoment(entry.created_at, locale)}
-                  </TableCell>
-                  <TableCell className="px-4 py-3">
-                    <AuditSummary entry={entry} />
-                  </TableCell>
-                  <TableCell
+                    </div>
+                  </Row>
+                ))}
+              </RowList>
+            }
+          >
+            {rows.map((entry) => (
+              <TableRow
+                key={entry.id}
+                className="border-b border-border last:border-b-0"
+              >
+                <TableCell className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-muted-foreground">
+                  {localizeDigits(formatMoment(entry.created_at, locale))}
+                </TableCell>
+                <TableCell className="px-4 py-3">
+                  <AuditSummary entry={entry} />
+                </TableCell>
+                <TableCell className="max-w-56 px-4 py-3 text-xs text-foreground">
+                  <span
                     dir="ltr"
-                    className="max-w-56 truncate px-4 py-3 text-xs text-foreground"
+                    title={entry.actor_subject}
+                    className="block truncate"
                   >
                     {entry.actor_subject}
-                  </TableCell>
-                  <TableCell
-                    dir="ltr"
-                    className="max-w-56 truncate px-4 py-3 text-xs text-muted-foreground"
-                  >
-                    {entry.target_type}: {entry.target_id}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </AdaptiveEntityTable>
-          )}
-        />
-      </EntityBrowser>
-    </div>
+                  </span>
+                </TableCell>
+                <TableCell className="max-w-56 px-4 py-3 text-xs text-muted-foreground">
+                  <span dir="ltr" className="block truncate">
+                    {entry.target_type}:{" "}
+                    <span title={entry.target_id}>{entry.target_id}</span>
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </AdaptiveEntityTable>
+        )}
+      />
+    </ListPage>
   );
 }
 

@@ -71,11 +71,14 @@ describe("tenant identity", () => {
     assert.equal(tenantInitials("  "), "");
   });
 
-  it("prefixes the document title with the tenant name", () => {
-    assert.equal(
-      documentTitle("Fryto", "Inventory, made simple"),
-      "Fryto · Inventory, made simple | Falak",
-    );
+  it("names the page first, then the tenant", () => {
+    assert.equal(documentTitle("Fryto", "Items"), "Items · Fryto | Falak");
+    assert.equal(documentTitle("فلک", "ورود"), "ورود · فلک | Falak");
+  });
+
+  it("uses only the tenant name on the workspace root", () => {
+    assert.equal(documentTitle("Fryto", null), "Fryto | Falak");
+    assert.equal(documentTitle("Fryto", "  "), "Fryto | Falak");
   });
 
   it("sets and resets the favicon and apple-touch icon", () => {

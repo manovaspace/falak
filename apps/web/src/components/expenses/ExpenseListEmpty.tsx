@@ -13,7 +13,7 @@ export function useExpenseEmptyStates(
 
   return {
     none: (
-      <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-card px-4 py-8 text-center">
+      <div className="flex flex-col items-center gap-1 px-4 py-8 text-center">
         <p className="m-0 text-sm font-semibold text-foreground">
           {t("expensesNoneYet")}
         </p>
@@ -23,7 +23,7 @@ export function useExpenseEmptyStates(
       </div>
     ),
     noMatch: (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-8 text-center">
+      <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
         <p className="m-0 text-sm font-semibold text-foreground">
           {t("noExpensesFound")}
         </p>
@@ -38,7 +38,7 @@ export function useExpenseEmptyStates(
       </div>
     ),
     pageEmpty: (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-8 text-center">
+      <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
         <p className="m-0 text-sm font-semibold text-foreground">
           {t("expensesPageEmpty")}
         </p>

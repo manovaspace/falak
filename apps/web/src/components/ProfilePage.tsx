@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EditFieldSheet } from "@manovaspace/ui";
+import { EditFieldSheet } from "@manovaspace/ui";
 import { useState } from "react";
 import { formatPhone } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -15,7 +15,6 @@ export type ProfilePageProps = {
   displayName: string;
   onSaveName: (name: string) => Promise<void>;
   onBack?: () => void;
-  onLogout: () => void;
 };
 
 export default function ProfilePage({
@@ -23,7 +22,6 @@ export default function ProfilePage({
   displayName,
   onSaveName,
   onBack: _onBack,
-  onLogout,
 }: ProfilePageProps) {
   const { locale, t } = useI18n();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -33,8 +31,14 @@ export default function ProfilePage({
   const nameSet = currentName !== "";
 
   return (
-    <div className="page">
-      <section className="profile-card">
+    <section aria-labelledby="me-profile-heading" className="grid gap-2">
+      <h2
+        id="me-profile-heading"
+        className="m-0 text-sm font-semibold text-foreground"
+      >
+        {t("profile")}
+      </h2>
+      <div className="profile-card">
         <span className="avatar profile-card__avatar">
           {nameSet ? (
             currentName.charAt(0)
@@ -102,7 +106,7 @@ export default function ProfilePage({
             </p>
           )}
         </div>
-      </section>
+      </div>
 
       <EditFieldSheet
         open={sheetOpen}
@@ -125,15 +129,7 @@ export default function ProfilePage({
         autoComplete="name"
         dir={locale === "fa" ? "rtl" : "ltr"}
       />
-
-      <Button
-        variant="secondary"
-        className="button--wide min-h-11"
-        onClick={onLogout}
-      >
-        {t("logout")}
-      </Button>
-    </div>
+    </section>
   );
 }
 

@@ -52,7 +52,7 @@ function LoginRouteContent() {
   );
   useTenantDocumentIdentity(
     tenant?.name ?? t("appName"),
-    t("appTagline"),
+    t("signIn"),
     tenant?.branding.icon_url ?? null,
   );
 

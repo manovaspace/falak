@@ -184,7 +184,6 @@ export function PaymentSheet({
           <Button
             type="button"
             variant="secondary"
-            className="flex-1"
             disabled={!canClose(phase)}
             onClick={requestClose}
           >
@@ -192,7 +191,6 @@ export function PaymentSheet({
           </Button>
           <Button
             type="button"
-            className="flex-[2]"
             disabled={!canSubmit}
             aria-busy={phase.kind === "submitting" || undefined}
             onClick={handleSubmit}

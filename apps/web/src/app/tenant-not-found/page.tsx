@@ -1,4 +1,6 @@
+import { BuildingOffice2Icon } from "@manovaspace/ui";
 import type { Metadata } from "next";
+import { GateScreen } from "../../components/GateScreen";
 
 export const metadata: Metadata = {
   title: "سازمان پیدا نشد · Organization not found",
@@ -11,19 +13,22 @@ export const metadata: Metadata = {
  */
 export default function TenantNotFoundPage() {
   return (
-    <main className="login-page">
-      <div className="login-panel">
-        <h1 className="text-xl font-bold tracking-tight">
-          این نشانی به هیچ سازمانی تعلق ندارد
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          نشانی را بررسی کنید یا از مدیر سازمان خود نشانی درست را بگیرید.
-        </p>
-        <p lang="en" dir="ltr" className="text-sm text-muted-foreground">
-          This address does not belong to any organization. Check the address,
-          or ask your organization's admin for the right one.
-        </p>
-      </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <GateScreen
+        icon={<BuildingOffice2Icon className="size-7" aria-hidden="true" />}
+        title="این نشانی به هیچ سازمانی تعلق ندارد"
+        description={
+          <>
+            <span className="block">
+              نشانی را بررسی کنید یا از مدیر سازمان خود نشانی درست را بگیرید.
+            </span>
+            <span lang="en" dir="ltr" className="mt-2 block">
+              This address does not belong to any organization. Check the
+              address, or ask your organization's admin for the right one.
+            </span>
+          </>
+        }
+      />
     </main>
   );
 }

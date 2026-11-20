@@ -8,8 +8,27 @@ import {
   type MemberTier,
   memberTierLabelKey,
 } from "../../lib/members";
+import Icon, { type IconName } from "../Icon";
 import ResponsiveSheet from "../Sheet";
 import { memberLabel } from "./MemberListItems";
+
+const rowLeading = "grid size-10 shrink-0 place-items-center rounded-xl";
+const neutralIcon = `${rowLeading} bg-muted text-muted-foreground`;
+const destructiveIcon = `${rowLeading} bg-destructive/10 text-destructive`;
+
+function ActionIcon({
+  name,
+  className,
+}: {
+  name: IconName;
+  className: string;
+}) {
+  return (
+    <span className={className} aria-hidden="true">
+      <Icon name={name} className="size-5" />
+    </span>
+  );
+}
 
 export type MemberAction =
   | { kind: "tier"; tier: MemberTier }
@@ -41,12 +60,12 @@ export function MemberActionsSheet({
       subtitle={member.subject}
       onClose={onClose}
     >
-      <div className="sheet-list space-y-3">
+      <div className="grid gap-5">
         {actions.tierOptions.length > 0 && (
           <section aria-labelledby="member-tier-options" className="grid gap-2">
             <h3
               id="member-tier-options"
-              className="m-0 text-xs font-semibold text-muted-foreground"
+              className="m-0 text-sm font-semibold text-foreground"
             >
               {t("memberActionChangeTier")}
             </h3>
@@ -54,10 +73,14 @@ export function MemberActionsSheet({
               {actions.tierOptions.map((tier) => (
                 <Row
                   key={tier}
-                  className="touch-target font-semibold cursor-pointer"
+                  className="touch-target"
+                  chevron
+                  leading={<ActionIcon name="tag" className={neutralIcon} />}
                   onPress={() => onAction({ kind: "tier", tier })}
                 >
-                  <span className="text-sm">{t(memberTierLabelKey(tier))}</span>
+                  <span className="text-sm font-semibold">
+                    {t(memberTierLabelKey(tier))}
+                  </span>
                 </Row>
               ))}
             </RowList>
@@ -66,25 +89,39 @@ export function MemberActionsSheet({
         <RowList variant="inset">
           {actions.suspend && (
             <Row
-              className="touch-target font-semibold cursor-pointer"
+              className="touch-target"
+              chevron
+              leading={<ActionIcon name="lock" className={neutralIcon} />}
               onPress={() => onAction({ kind: "suspend" })}
             >
-              <span className="text-sm">{t("memberActionSuspend")}</span>
+              <span className="text-sm font-semibold">
+                {t("memberActionSuspend")}
+              </span>
             </Row>
           )}
           {actions.remove && (
             <Row
-              className="touch-target font-semibold text-destructive cursor-pointer"
+              className="touch-target"
+              chevron
+              leading={
+                <ActionIcon name="warning" className={destructiveIcon} />
+              }
               onPress={() => onAction({ kind: "remove" })}
             >
-              <span className="text-sm">{t("memberActionRemove")}</span>
+              <span className="text-sm font-semibold text-destructive">
+                {t("memberActionRemove")}
+              </span>
             </Row>
           )}
           <Row
-            className="touch-target font-semibold cursor-pointer"
+            className="touch-target"
+            chevron
+            leading={<ActionIcon name="settings" className={neutralIcon} />}
             onPress={() => onAction({ kind: "roles" })}
           >
-            <span className="text-sm">{t("memberActionRoles")}</span>
+            <span className="text-sm font-semibold">
+              {t("memberActionRoles")}
+            </span>
           </Row>
         </RowList>
       </div>

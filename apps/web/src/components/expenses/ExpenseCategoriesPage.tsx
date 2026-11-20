@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  EntityBrowser,
   FloatingActionButton,
   Row,
   RowList,
@@ -27,6 +26,7 @@ import ListToolbar, {
   type SortOption,
 } from "../ListToolbar";
 import { useLoadingLabel } from "../loading/LoadingSpinner";
+import { ListPage, PageAddButton } from "../page/ListPage";
 import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 
 type CategoryStatusFilter = "all" | "active" | "inactive";
@@ -101,150 +101,137 @@ export default function ExpenseCategoriesPage() {
   }
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-6">
+    <>
       {actionError && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {t(actionError)}
         </p>
       )}
 
-      <div className="page !pt-1 !pb-4">
-        <EntityBrowser
-          className="space-y-2 !py-0 sm:!py-1 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:last-child]:rounded-none [&>div:last-child]:border-0 [&>div:last-child]:shadow-none"
-          aria-label={t("expenseCategories")}
-          stickyToolbar
-          primaryAction={
-            <Button
-              type="button"
-              className="hidden lg:inline-flex min-h-11 size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
-              onClick={openCreate}
-              aria-label={t("addExpenseCategory")}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">
-                {t("addExpenseCategory")}
-              </span>
-            </Button>
-          }
-          toolbar={
-            <ListToolbar
-              id="expense-categories"
-              search={{
-                value: query,
-                onChange: setQuery,
-                placeholder,
-              }}
-              filter={{
-                activeCount,
-                onReset: resetFilters,
-                resultCount: isLoading ? undefined : visible.length,
-                children: (
-                  <FilterGroup<CategoryStatusFilter>
-                    label={t("status")}
-                    options={statusOptions}
-                    value={status}
-                    onChange={setStatus}
-                  />
-                ),
-              }}
-              chips={chips}
-              onClearChips={resetFilters}
-            />
-          }
-        >
-          {isLoading ? (
-            <CategoryRowsSkeleton />
-          ) : categories.length === 0 ? (
-            <EmptyState title={t("noEntriesYet")} />
-          ) : visible.length === 0 ? (
-            <EmptyState
-              title={t("noResults")}
-              action={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    setQuery("");
-                    setStatus("all");
-                  }}
-                >
-                  {t("clearAllFilters")}
-                </Button>
-              }
-            />
-          ) : (
-            <RowList variant="inset">
-              {visible.map((cat) => {
-                const isActive = cat.is_active;
-                const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
-                const secondaryName =
-                  locale === "fa" ? cat.name_en : cat.name_fa;
-                return (
-                  <Row
-                    key={cat.id}
-                    trailing={
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-11"
-                          aria-label={
-                            isActive
-                              ? t("deactivateCategory")
-                              : t("activateCategory")
-                          }
-                          onClick={() => toggleActive(cat)}
-                        >
-                          <Icon
-                            name={isActive ? "eye-off" : "eye"}
-                            className="size-4"
-                          />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-11"
-                          aria-label={t("editExpenseCategory")}
-                          onClick={() => {
-                            setEditing(cat);
-                            setDialogOpen(true);
-                          }}
-                        >
-                          <Icon name="edit" className="size-4" />
-                        </Button>
-                      </div>
-                    }
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">
-                          {primaryName}
-                        </span>
-                        <Badge
-                          variant={isActive ? "default" : "secondary"}
-                          className={
-                            isActive
-                              ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
-                              : "text-[11px]"
-                          }
-                        >
-                          {isActive ? t("active") : t("inactive")}
-                        </Badge>
-                      </div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">
-                        {secondaryName}
-                      </div>
+      <ListPage
+        aria-label={t("expenseCategories")}
+        primaryAction={
+          <PageAddButton label={t("addExpenseCategory")} onClick={openCreate} />
+        }
+        toolbar={
+          <ListToolbar
+            id="expense-categories"
+            search={{
+              value: query,
+              onChange: setQuery,
+              placeholder,
+            }}
+            filter={{
+              activeCount,
+              onReset: resetFilters,
+              resultCount: isLoading ? undefined : visible.length,
+              children: (
+                <FilterGroup<CategoryStatusFilter>
+                  label={t("status")}
+                  options={statusOptions}
+                  value={status}
+                  onChange={setStatus}
+                />
+              ),
+            }}
+            chips={chips}
+            onClearChips={resetFilters}
+          />
+        }
+      >
+        {isLoading ? (
+          <CategoryRowsSkeleton />
+        ) : categories.length === 0 ? (
+          <EmptyState title={t("noEntriesYet")} />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            title={t("noResults")}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("all");
+                }}
+              >
+                {t("clearAllFilters")}
+              </Button>
+            }
+          />
+        ) : (
+          <RowList variant="flush">
+            {visible.map((cat) => {
+              const isActive = cat.is_active;
+              const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
+              const secondaryName = locale === "fa" ? cat.name_en : cat.name_fa;
+              const toggleLabel = isActive
+                ? t("deactivateCategory")
+                : t("activateCategory");
+              const editLabel = t("editExpenseCategory");
+              return (
+                <Row
+                  key={cat.id}
+                  trailing={
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-11"
+                        aria-label={toggleLabel}
+                        title={toggleLabel}
+                        onClick={() => toggleActive(cat)}
+                      >
+                        <Icon
+                          name={isActive ? "eye-off" : "eye"}
+                          className="size-4"
+                        />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-11"
+                        aria-label={editLabel}
+                        title={editLabel}
+                        onClick={() => {
+                          setEditing(cat);
+                          setDialogOpen(true);
+                        }}
+                      >
+                        <Icon name="edit" className="size-4" />
+                      </Button>
                     </div>
-                  </Row>
-                );
-              })}
-            </RowList>
-          )}
-        </EntityBrowser>
-      </div>
+                  }
+                >
+                  <div className="min-w-0 flex-1 text-start">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {primaryName}
+                      </span>
+                      <Badge
+                        variant={isActive ? "default" : "secondary"}
+                        className={
+                          isActive
+                            ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
+                            : "text-[11px]"
+                        }
+                      >
+                        {isActive ? t("active") : t("inactive")}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {secondaryName}
+                    </div>
+                  </div>
+                </Row>
+              );
+            })}
+          </RowList>
+        )}
+      </ListPage>
 
       <FloatingActionButton
         className="lg:hidden"
@@ -261,15 +248,15 @@ export default function ExpenseCategoriesPage() {
           setEditing(undefined);
         }}
       />
-    </div>
+    </>
   );
 }
 
-/** Placeholder rows shaped like the catalog Row, inside the same inset list. */
+/** Placeholder rows shaped like the catalog Row, inside the same flush list. */
 function CategoryRowsSkeleton({ rows = 4 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <RowList variant="inset">
+    <RowList variant="flush">
       <span className="sr-only" role="status">
         {label}
       </span>

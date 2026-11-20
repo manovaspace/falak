@@ -7,11 +7,6 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   DataValue,
   DecimalInput,
   Input,
@@ -122,38 +117,52 @@ export default function EmployeePage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Button asChild size="sm" variant="ghost">
-            <Link href="/people/staff">{t("commonBackHome")}</Link>
-          </Button>
-          <p className="text-sm text-muted-foreground">
-            {locale === "fa"
-              ? employee.positionFa || employee.position
-              : employee.position}
-          </p>
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
+      <div className="mx-auto max-w-5xl space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="page-back size-11 shrink-0"
+            >
+              <Link
+                href="/people/staff"
+                aria-label={t("back")}
+                title={t("back")}
+              >
+                <Icon name="back" className="size-5" />
+              </Link>
+            </Button>
+            <p className="min-w-0 truncate text-sm text-muted-foreground">
+              {locale === "fa"
+                ? employee.positionFa || employee.position
+                : employee.position}
+            </p>
+          </div>
+          <div className="w-full space-y-1.5 sm:max-w-48">
+            <Label htmlFor="employee-period">{t("peoplePayPeriod")}</Label>
+            <Input
+              id="employee-period"
+              type="month"
+              lang={localeTag(locale)}
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            />
+          </div>
         </div>
-        <div className="w-full max-w-48 space-y-1.5">
-          <Label htmlFor="employee-period">{t("peoplePayPeriod")}</Label>
-          <Input
-            id="employee-period"
-            type="month"
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-          />
-        </div>
-      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("peopleProfile")}</CardTitle>
-          <CardDescription>
-            {t("peopleAllowances")} · {t("peopleInsurance")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="space-y-5 rounded-xl border border-border bg-card p-4">
+          <header className="space-y-0.5">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("peopleProfile")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {t("peopleAllowances")} · {t("peopleInsurance")}
+            </p>
+          </header>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="employee-name">{t("peopleName")}</Label>
               <Input
@@ -230,9 +239,11 @@ export default function EmployeePage() {
               "base-wage",
             )}
           </div>
-          <section className="space-y-3">
-            <h2 className="font-semibold">{t("peopleAllowances")}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-3 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">
+              {t("peopleAllowances")}
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {(
                 [
                   ["food", "peopleAllowanceFood"],
@@ -257,10 +268,12 @@ export default function EmployeePage() {
                 ),
               )}
             </div>
-          </section>
-          <section className="space-y-3">
-            <h2 className="font-semibold">{t("peopleDeductions")}</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+          </div>
+          <div className="space-y-3 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">
+              {t("peopleDeductions")}
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2">
               {moneyInput(
                 t("peopleInsurance"),
                 draft.deductions.insurance,
@@ -282,7 +295,7 @@ export default function EmployeePage() {
                 "other-deductions",
               )}
             </div>
-          </section>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <Button
               type="button"
@@ -325,15 +338,17 @@ export default function EmployeePage() {
               </Button>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("peopleKpi")}</CardTitle>
-          <CardDescription>{t("peoplePayPeriod")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <section className="space-y-4 rounded-xl border border-border bg-card p-4">
+          <header className="space-y-0.5">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("peopleKpi")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {t("peoplePayPeriod")}
+            </p>
+          </header>
           {state.categories.map((category) => {
             const result = pay.categories.find(
               (row) => row.categoryId === category.id,
@@ -345,9 +360,9 @@ export default function EmployeePage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-semibold">
+                    <h3 className="text-sm font-semibold">
                       {locale === "fa" ? category.labelFa : category.labelEn}
-                    </h2>
+                    </h3>
                     <p className="text-xs text-muted-foreground">
                       {t("peopleMaxBonus")}{" "}
                       <DataValue
@@ -383,6 +398,7 @@ export default function EmployeePage() {
                               key={option}
                               type="button"
                               size="sm"
+                              className="min-h-11"
                               variant={score === option ? "default" : "outline"}
                               aria-pressed={score === option}
                               onClick={() =>
@@ -410,14 +426,12 @@ export default function EmployeePage() {
               </section>
             );
           })}
-        </CardContent>
-      </Card>
+        </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("peoplePeriodPay")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <h2 className="text-sm font-semibold text-foreground">
+            {t("peoplePeriodPay")}
+          </h2>
           {pay.warnings.includes("negative_net_pay") ? (
             <Alert
               role="status"
@@ -454,8 +468,8 @@ export default function EmployeePage() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </section>
+      </div>
     </div>
   );
 }

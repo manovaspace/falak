@@ -22,6 +22,7 @@ import {
   memberTierLabelKey,
 } from "../../lib/members";
 import { toE164IranMobile } from "../../lib/phone";
+import { StepSection } from "../wizards/StepContent";
 
 type IssuedInvite = { contact: string; link: string | null };
 
@@ -147,7 +148,9 @@ export function InviteLinkDialog({
       primaryAction={{ label: t("inviteDone"), onClick: onClose }}
       labels={wizardLabels(t)}
     >
-      <InviteLinkContent contact={contact} link={link} />
+      <StepSection title={t("inviteLinkReadyTitle")}>
+        <InviteLinkContent contact={contact} link={link} />
+      </StepSection>
     </ProgressiveDialog>
   );
 }
@@ -241,70 +244,74 @@ export function InviteMemberDialog({
       labels={wizardLabels(t)}
     >
       {issued ? (
-        <InviteLinkContent contact={issued.contact} link={issued.link} />
+        <StepSection title={t("inviteLinkReadyTitle")}>
+          <InviteLinkContent contact={issued.contact} link={issued.link} />
+        </StepSection>
       ) : (
-        <div className="grid gap-5">
-          <SegmentedControl
-            aria-label={t("inviteContactPhone")}
-            options={[
-              { value: "phone", label: t("inviteContactPhone") },
-              { value: "email", label: t("inviteContactEmail") },
-            ]}
-            value={channel}
-            onChange={(value) =>
-              setChannel(value === "email" ? "email" : "phone")
-            }
-          />
-          {channel === "phone" ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="invite-phone">{t("inviteContactPhone")}</Label>
-              <MsisdnInput
-                id="invite-phone"
-                value={phone}
-                onValueChange={setPhone}
-                locale={locale}
-              />
-            </div>
-          ) : (
-            <div className="grid gap-1.5">
-              <Label htmlFor="invite-email">{t("inviteContactEmail")}</Label>
-              <Input
-                id="invite-email"
-                type="email"
-                dir="ltr"
-                inputMode="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-          )}
-          <div className="grid gap-2">
-            <p className="m-0 text-xs font-semibold text-muted-foreground">
-              {t("inviteTierLabel")}
-            </p>
-            {tiers.length > 1 ? (
-              <SegmentedControl
-                aria-label={t("inviteTierLabel")}
-                options={tierOptions}
-                value={tier}
-                onChange={(value) => {
-                  const next = tiers.find((candidate) => candidate === value);
-                  if (next) setTier(next);
-                }}
-              />
+        <StepSection title={t("inviteContactTitle")}>
+          <div className="grid gap-5">
+            <SegmentedControl
+              aria-label={t("inviteContactPhone")}
+              options={[
+                { value: "phone", label: t("inviteContactPhone") },
+                { value: "email", label: t("inviteContactEmail") },
+              ]}
+              value={channel}
+              onChange={(value) =>
+                setChannel(value === "email" ? "email" : "phone")
+              }
+            />
+            {channel === "phone" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="invite-phone">{t("inviteContactPhone")}</Label>
+                <MsisdnInput
+                  id="invite-phone"
+                  value={phone}
+                  onValueChange={setPhone}
+                  locale={locale}
+                />
+              </div>
             ) : (
-              <p className="m-0 text-sm text-foreground">
-                {t(memberTierLabelKey(tier))}
-              </p>
+              <div className="grid gap-1.5">
+                <Label htmlFor="invite-email">{t("inviteContactEmail")}</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  dir="ltr"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
             )}
-            {!tiers.includes("owner") && (
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("inviteOnlyMemberTier")}
+            <div className="grid gap-2">
+              <p className="m-0 text-xs font-semibold text-muted-foreground">
+                {t("inviteTierLabel")}
               </p>
-            )}
+              {tiers.length > 1 ? (
+                <SegmentedControl
+                  aria-label={t("inviteTierLabel")}
+                  options={tierOptions}
+                  value={tier}
+                  onChange={(value) => {
+                    const next = tiers.find((candidate) => candidate === value);
+                    if (next) setTier(next);
+                  }}
+                />
+              ) : (
+                <p className="m-0 text-sm text-foreground">
+                  {t(memberTierLabelKey(tier))}
+                </p>
+              )}
+              {!tiers.includes("owner") && (
+                <p className="m-0 text-xs text-muted-foreground">
+                  {t("inviteOnlyMemberTier")}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        </StepSection>
       )}
     </ProgressiveDialog>
   );

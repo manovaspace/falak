@@ -29,12 +29,9 @@ export default function CatalogLayout({ children }: { children: ReactNode }) {
     ) ?? "items";
 
   return (
-    <div className="space-y-6">
-      <nav
-        aria-label={t("catalog")}
-        className="rounded-xl border border-border/70 bg-card/60 p-1.5 shadow-2xs backdrop-blur-xs"
-      >
-        <div className="flex flex-wrap items-center gap-1">
+    <div className="space-y-3">
+      <nav aria-label={t("catalog")} className="w-full">
+        <div className="flex flex-wrap items-center gap-1.5">
           {CATALOG_KINDS.map((kind) => {
             const isActive = active === kind;
             const icon = KIND_ICONS[kind];
@@ -45,10 +42,10 @@ export default function CatalogLayout({ children }: { children: ReactNode }) {
                 href={`/inventory/catalog/${kind}`}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-all sm:text-sm cursor-pointer",
+                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm focus-visible:outline-2 focus-visible:outline-primary",
                   isActive
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    ? "bg-primary/10 text-primary font-semibold shadow-2xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Icon name={icon} className="size-4 shrink-0" />

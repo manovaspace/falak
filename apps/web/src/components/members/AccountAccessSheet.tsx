@@ -232,9 +232,29 @@ export function AccountAccessSheet({
       title={named}
       subtitle={account.subject}
       onClose={onClose}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            className="touch-target"
+            onClick={onClose}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="iam-name-form"
+            className="touch-target"
+            disabled={locked || rename.isPending}
+          >
+            {t("iamUserNameSave")}
+          </Button>
+        </>
+      }
     >
       <div className="grid gap-6">
-        <form onSubmit={saveName} className="grid gap-3">
+        <form id="iam-name-form" onSubmit={saveName} className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="iam-account-name">{t("iamUserName")}</Label>
             <Input
@@ -251,23 +271,6 @@ export function AccountAccessSheet({
             />
             {nameError && <FieldMessage>{nameError}</FieldMessage>}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              className="touch-target"
-              disabled={locked || rename.isPending}
-            >
-              {t("iamUserNameSave")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="touch-target"
-              onClick={onClose}
-            >
-              {t("cancel")}
-            </Button>
-          </div>
           {locked && (
             <p className="m-0 text-xs text-muted-foreground">
               {t("accountRoleForbidden")}
@@ -277,7 +280,7 @@ export function AccountAccessSheet({
 
         <section aria-labelledby="iam-grants" className="grid gap-3">
           <div className="grid gap-1">
-            <h3 id="iam-grants" className="m-0 text-sm font-bold">
+            <h3 id="iam-grants" className="m-0 text-sm font-semibold">
               {t("iamAssignments")}
             </h3>
             <p className="m-0 text-xs text-muted-foreground">
@@ -336,7 +339,7 @@ export function AccountAccessSheet({
               onSubmit={grant}
               className="grid gap-3 rounded-xl border border-border p-3"
             >
-              <h4 className="m-0 text-xs font-bold text-foreground">
+              <h4 className="m-0 text-sm font-semibold text-foreground">
                 {t("iamAssignmentAdd")}
               </h4>
               <div className="grid gap-1.5">

@@ -110,7 +110,7 @@ export function ExpenseDetailDialog({
               type="button"
               icon="edit"
               label={t("expenseEdit")}
-              className="size-11 shrink-0"
+              className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
               onClick={() => setView({ kind: "edit" })}
             />
           )}
@@ -119,7 +119,7 @@ export function ExpenseDetailDialog({
               type="button"
               icon="history"
               label={t("expenseHistory")}
-              className="size-11 shrink-0"
+              className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
               onClick={() => setView({ kind: "history" })}
             />
           )}

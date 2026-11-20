@@ -8,7 +8,7 @@ import type { ActionType, User } from "../lib/store";
 import inventory from "../modules/inventory/manifest";
 import type { ModuleSection } from "../modules/types";
 import Icon from "./Icon";
-import ModuleHomeGrid from "./ModuleHomeGrid";
+import ModuleHomeGrid, { ModuleHome } from "./ModuleHomeGrid";
 
 export type HomePageProps = {
   user: User;
@@ -38,48 +38,51 @@ export default function HomePage({
   const moduleSections = sections ?? visibleSections(inventory, permissions);
 
   return (
-    <div className="page home-page space-y-6">
-      <section className="space-y-3" aria-label={t("operations")}>
-        <div className="grid grid-cols-4 gap-2 sm:gap-3">
-          {quickOperations.map((action) => {
-            const meta = actionMeta[action];
-            return (
-              <button
-                type="button"
-                key={action}
-                onClick={() => onAction(action)}
-                title={t(operationTitles[action])}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-card p-2 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-11 touch-target"
-              >
-                <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon name={meta.icon} className="size-5" />
-                </span>
-                <span className="text-xs font-medium text-foreground truncate max-w-full">
-                  {t(operationTitles[action])}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {user.role !== "staff" && (
-          <button
-            type="button"
-            className="adjust-strip min-h-11 touch-target"
-            onClick={() => onAction("adjust")}
-          >
-            <span className="adjust-strip__icon">
-              <Icon name="adjust" />
-            </span>
-            <span className="adjust-strip__copy">
-              <strong>{t("adjust")}</strong>
-              <small>{t("adjustHint")}</small>
-            </span>
-            <Icon name="chevron" className="adjust-strip__arrow" />
-          </button>
-        )}
-      </section>
+    <ModuleHome
+      leading={
+        <section className="max-w-3xl space-y-3" aria-label={t("operations")}>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {quickOperations.map((action) => {
+              const meta = actionMeta[action];
+              return (
+                <button
+                  type="button"
+                  key={action}
+                  onClick={() => onAction(action)}
+                  title={t(operationTitles[action])}
+                  className="flex min-h-11 touch-target flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon name={meta.icon} className="size-5" />
+                  </span>
+                  <span className="text-xs font-medium text-foreground truncate max-w-full">
+                    {t(operationTitles[action])}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {user.role !== "staff" && (
+            <button
+              type="button"
+              className="adjust-strip min-h-11 touch-target"
+              onClick={() => onAction("adjust")}
+            >
+              <span className="adjust-strip__icon">
+                <Icon name="adjust" />
+              </span>
+              <span className="adjust-strip__copy">
+                <strong>{t("adjust")}</strong>
+                <small>{t("adjustHint")}</small>
+              </span>
+              <Icon name="chevron" className="adjust-strip__arrow" />
+            </button>
+          )}
+        </section>
+      }
+    >
       <ModuleHomeGrid manifest={inventory} sections={moduleSections} />
-    </div>
+    </ModuleHome>
   );
 }
 

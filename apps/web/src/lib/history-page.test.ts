@@ -166,7 +166,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       );
     });
 
-    it("visually collapses duplicate body heading and renders transaction count in resultMeta", async () => {
+    it("keeps the transaction count in the search placeholder, not a count line", async () => {
       const fs = await import("node:fs");
       const path = await import("node:path");
       const activityPagePath = path.resolve(
@@ -176,14 +176,14 @@ describe("History page operations, sorting, and pagination integration", () => {
       const content = fs.readFileSync(activityPagePath, "utf-8");
 
       assert.equal(
-        content.includes("[&>div:first-child]:sr-only"),
-        true,
-        "ActivityPage must visually collapse duplicate body heading with sr-only",
+        content.includes("resultMeta="),
+        false,
+        "ActivityPage must not render a count line above the toolbar",
       );
       assert.equal(
-        content.includes("resultMeta="),
+        content.includes('t("searchOperationsCount")'),
         true,
-        "ActivityPage must render transaction count in resultMeta slot",
+        "ActivityPage must render the transaction count in the search placeholder",
       );
     });
   });

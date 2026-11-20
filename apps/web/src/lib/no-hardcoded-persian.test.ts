@@ -19,6 +19,8 @@ const ALLOW: Record<string, string> = {
   "lib/data/mappers.ts":
     "bilingual { fa, en } waste-reason name data, selected by locale at render",
   "lib/item-logos.ts": "seed item names (nameFa) for logo matching",
+  "lib/permission-labels.ts":
+    "bilingual permission label and description data, keyed by permission id (locale data)",
   "app/layout.tsx":
     "root layout: metadata and pre-paint bootstrap, no i18n provider on the server",
   "app/global-error.tsx":

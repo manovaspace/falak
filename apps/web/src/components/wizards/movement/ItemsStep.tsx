@@ -80,7 +80,7 @@ export function ItemsStep({
       subtitle={
         needsSource && sourceLocation.data
           ? localized(sourceLocation.data, locale)
-          : t(`${type}Hint` as "receiveHint")
+          : undefined
       }
     >
       {/* One stable row: the count and clear action never push the list down. */}

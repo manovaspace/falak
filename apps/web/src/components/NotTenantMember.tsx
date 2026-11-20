@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@manovaspace/ui";
+import { BuildingOffice2Icon, Button } from "@manovaspace/ui";
+import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
+import { GateScreen } from "./GateScreen";
 
 export interface NotTenantMemberProps {
   /** Display name of the organization the address belongs to. */
@@ -29,40 +24,41 @@ export function NotTenantMember({
   onLogout,
 }: NotTenantMemberProps) {
   const { t } = useI18n();
+  useDocumentPageTitle(t("tenantNotMemberTitle"));
+  const logout = (
+    <Button
+      type="button"
+      variant={ownOrgHref ? "ghost" : "default"}
+      className="min-h-11 w-full font-bold"
+      onClick={onLogout}
+    >
+      {t("logout")}
+    </Button>
+  );
   return (
-    <main className="login-page">
-      <div className="login-panel">
-        <Card className="w-full border-border bg-card shadow-sm">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-xl font-bold tracking-tight">
-              {t("tenantNotMemberTitle")}
-            </CardTitle>
-            <CardDescription className="text-sm text-muted-foreground">
-              {t("tenantNotMemberBody")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {t("tenantNotMemberOrg")}
-              <span className="ms-2 font-bold text-foreground">
-                {tenantName}
-              </span>
-            </p>
-            {ownOrgHref ? (
-              <Button asChild variant="secondary" className="w-full font-bold">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <GateScreen
+        icon={<BuildingOffice2Icon className="size-7" aria-hidden="true" />}
+        title={t("tenantNotMemberTitle")}
+        description={t("tenantNotMemberBody")}
+        actions={
+          ownOrgHref ? (
+            <>
+              <Button asChild className="min-h-11 w-full font-bold">
                 <a href={ownOrgHref}>{t("tenantOpenOwnOrg")}</a>
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              className="w-full font-bold"
-              onClick={onLogout}
-            >
-              {t("logout")}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+              {logout}
+            </>
+          ) : (
+            logout
+          )
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {t("tenantNotMemberOrg")}
+          <span className="ms-2 font-bold text-foreground">{tenantName}</span>
+        </p>
+      </GateScreen>
     </main>
   );
 }

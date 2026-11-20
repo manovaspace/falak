@@ -447,7 +447,7 @@ export function ExpenseWizard({
   };
 
   const dialogSteps = [
-    { id: "image", label: t("expenseImage") },
+    { id: "image", label: t("stepReceipt") },
     { id: "details", label: t("expenseDetails") },
   ];
   const dialogLabels = {
@@ -513,9 +513,7 @@ export function ExpenseWizard({
         {step === 0 && (
           <StepSection
             title={t("expenseImage")}
-            subtitle={
-              imageData ? t("uploadExpenseHint") : t("expensePhotoOptional")
-            }
+            subtitle={imageData ? undefined : t("expensePhotoOptional")}
           >
             {errorMessage && (
               <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
@@ -707,10 +705,7 @@ export function ExpenseWizard({
 
         {/* PAGE 2: FIELDS. Pickers open as sheets over this form. */}
         {step === 1 && (
-          <StepSection
-            title={t("expenseDetails")}
-            subtitle={t("expensesSubtitle")}
-          >
+          <StepSection title={t("expenseDetails")}>
             {/* Top attached expense mini banner - Minimal modern */}
             {imageData && (
               <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">

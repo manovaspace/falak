@@ -15,17 +15,29 @@ import {
   shortSubjectId,
   systemRoleLabelKey,
 } from "../../lib/members";
+import Icon from "../Icon";
 import { ToneBadge } from "../ui";
 
 /** The member's name, or the unnamed label with the short subject id. */
 export function MemberName({ member }: { member: Member }) {
   const { locale, localizeDigits } = useI18n();
   const named = displayName(member.display_name);
+  const shortId = (
+    <span
+      dir="ltr"
+      className="block min-w-0 truncate text-start text-xs text-muted-foreground"
+    >
+      {localizeDigits(shortSubjectId(member.subject))}
+    </span>
+  );
   if (hasDisplayName(named)) {
     return (
-      <strong className="block min-w-0 truncate text-sm">
-        {named[locale]}
-      </strong>
+      <span className="grid min-w-0 gap-0.5">
+        <strong className="block min-w-0 truncate text-sm">
+          {named[locale]}
+        </strong>
+        {shortId}
+      </span>
     );
   }
   return (
@@ -33,9 +45,7 @@ export function MemberName({ member }: { member: Member }) {
       <span className="truncate text-sm text-muted-foreground">
         {UNNAMED_USER[locale]}
       </span>
-      <span dir="ltr" className="truncate text-[11px] text-muted-foreground">
-        {localizeDigits(shortSubjectId(member.subject))}
-      </span>
+      {shortId}
     </span>
   );
 }
@@ -99,8 +109,8 @@ export function MemberRoles({ member }: { member: Member }) {
   );
 }
 
-/** One member as a card, below the `lg` breakpoint. */
-export function MemberCard({
+/** The row's more-actions button: an icon with a 44 px target, named after the member. */
+function MemberActionsButton({
   member,
   onActions,
 }: {
@@ -109,24 +119,37 @@ export function MemberCard({
 }) {
   const { locale, localizeDigits, t } = useI18n();
   return (
-    <Row
-      trailing={
-        <Button
-          type="button"
-          variant="secondary"
-          className="touch-target px-3 text-xs"
-          aria-label={t("memberActionsFor").replace(
-            "{name}",
-            memberLabel(member, locale, localizeDigits),
-          )}
-          onClick={() => onActions(member)}
-        >
-          {t("memberActions")}
-        </Button>
-      }
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="touch-target"
+      aria-label={t("memberActionsFor").replace(
+        "{name}",
+        memberLabel(member, locale, localizeDigits),
+      )}
+      title={t("memberActions")}
+      onClick={() => onActions(member)}
     >
-      <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-2">
+      <Icon name="more" className="size-5" />
+    </Button>
+  );
+}
+
+/** One member as a card, below the `lg` breakpoint. */
+export function MemberCard({
+  member,
+  onActions,
+}: {
+  member: Member;
+  onActions: (member: Member) => void;
+}) {
+  return (
+    <Row
+      trailing={<MemberActionsButton member={member} onActions={onActions} />}
+    >
+      <div className="min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
           <MemberName member={member} />
           <MemberTierBadge tier={member.tier} />
         </div>
@@ -147,7 +170,6 @@ export function MemberTableRow({
   member: Member;
   onActions: (member: Member) => void;
 }) {
-  const { locale, localizeDigits, t } = useI18n();
   return (
     <TableRow className="border-b border-border last:border-b-0">
       <TableCell className="px-4 py-3">
@@ -163,18 +185,7 @@ export function MemberTableRow({
         <MemberStatusBadge status={member.status} />
       </TableCell>
       <TableCell className="px-4 py-3 text-end">
-        <Button
-          type="button"
-          variant="secondary"
-          className="touch-target px-3 text-xs"
-          aria-label={t("memberActionsFor").replace(
-            "{name}",
-            memberLabel(member, locale, localizeDigits),
-          )}
-          onClick={() => onActions(member)}
-        >
-          {t("memberActions")}
-        </Button>
+        <MemberActionsButton member={member} onActions={onActions} />
       </TableCell>
     </TableRow>
   );

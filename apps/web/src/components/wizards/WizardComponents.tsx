@@ -123,6 +123,7 @@ export function LocationSelector({
                   ? "location-card is-selected"
                   : "location-card"
               }
+              aria-pressed={value === location.id}
               onClick={() => onChange(location.id)}
             >
               <span>

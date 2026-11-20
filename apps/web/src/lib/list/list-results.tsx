@@ -69,6 +69,8 @@ interface ListResultsBaseProps<T, TSort extends string> {
   errorState?: ReactNode;
   /** Mobile-friendly pager: count and page sizes on one row, nav centred on its own row. Pages mode only. */
   compactPager?: boolean;
+  /** Pages mode: omit the footer (count, page sizes, prev/next) when the list is short. */
+  hidePager?: boolean;
 }
 
 /**
@@ -153,6 +155,7 @@ export function ListResults<T, TSort extends string>({
   error,
   errorState,
   compactPager = false,
+  hidePager = false,
 }: ListResultsProps<T, TSort>) {
   const i18n = useOptionalI18n();
   const isPersian = i18n?.locale === "fa";
@@ -232,7 +235,7 @@ export function ListResults<T, TSort extends string>({
           : ""}
       </p>
 
-      {total > 0 ? (
+      {total > 0 && !(mode === "pages" && hidePager) ? (
         <footer
           className={`flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between${compactPager ? " px-3 pb-3" : ""}`}
         >

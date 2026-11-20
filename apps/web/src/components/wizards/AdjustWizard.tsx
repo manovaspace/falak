@@ -80,8 +80,8 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     hasActual && expectedKnown ? numericActual - expected : null;
 
   const dialogSteps = [
-    { id: STEP_IDS[0], label: t("chooseLocation") },
-    { id: STEP_IDS[1], label: t("chooseItem") },
+    { id: STEP_IDS[0], label: t("location") },
+    { id: STEP_IDS[1], label: t("item") },
     { id: STEP_IDS[2], label: t("actualCount") },
   ];
   const labels = {

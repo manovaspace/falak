@@ -28,6 +28,7 @@ export function InventoryToolbar({
   onListChange,
   filterCounts,
   locations,
+  total,
 }: {
   tab: InventoryTab;
   stockVisible: boolean;
@@ -37,8 +38,18 @@ export function InventoryToolbar({
   onListChange: (next: InventoryListState) => void;
   filterCounts: ItemStatusCounts;
   locations?: readonly NamedEntity[];
+  /** Filtered total of the active tab; undefined while loading or failed. */
+  total?: number;
 }) {
   const { t, locale, localizeDigits } = useI18n();
+  // The count lives in the search placeholder; loading and failed fall back to the plain label.
+  const countOf = (countKey: "searchItemsCount" | "searchLocationsCount") =>
+    total === undefined
+      ? undefined
+      : t(countKey).replace("{n}", localizeDigits(String(total)));
+  const itemPlaceholder = countOf("searchItemsCount") ?? t("searchItems");
+  const locationPlaceholder =
+    countOf("searchLocationsCount") ?? t("searchLocations");
 
   const handleFilterChange = (status: InventoryStatus) => {
     onListChange(withInventoryStatus(list, status));
@@ -120,7 +131,7 @@ export function InventoryToolbar({
           search={{
             value: searchInput,
             onChange: onSearchChange,
-            placeholder: t("searchItems"),
+            placeholder: itemPlaceholder,
           }}
           sort={{
             options: itemSortOptions,
@@ -149,7 +160,7 @@ export function InventoryToolbar({
           search={{
             value: searchInput,
             onChange: onSearchChange,
-            placeholder: t("searchLocations"),
+            placeholder: locationPlaceholder,
           }}
           sort={{
             options: locationSortOptions,

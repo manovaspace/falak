@@ -2,7 +2,6 @@
 
 import {
   Badge,
-  Button,
   type EntityListQueryState,
   EntityPagination,
   FloatingActionButton,
@@ -16,7 +15,6 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { countLabel } from "../lib/count-label";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
@@ -45,13 +43,15 @@ import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
 import ListToolbar from "./ListToolbar";
+import { ListPage, PageAddButton } from "./page/ListPage";
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
-const COUNT_KINDS = {
-  items: "item",
-  locations: "location",
-  categories: "category",
-  reasons: "reason",
+/** Search placeholder copy per tab: the filtered total goes in the placeholder. */
+const SEARCH_COUNT_KEYS = {
+  items: "searchItemsCount",
+  locations: "searchLocationsCount",
+  categories: "searchCategoriesCount",
+  reasons: "searchReasonsCount",
 } as const;
 type StatusFilter = "all" | "active" | "inactive";
 const STATUSES: StatusFilter[] = ["active", "inactive", "all"];
@@ -312,6 +312,15 @@ export default function CatalogPage({
     [categories.data],
   );
 
+  // The count lives in the search placeholder; a failed or loading list shows the plain label.
+  const searchPlaceholder =
+    rowsStatus === "ready"
+      ? t(SEARCH_COUNT_KEYS[catalog]).replace(
+          "{n}",
+          localizeDigits(String(total)),
+        )
+      : t("search");
+
   const hasActiveFilters =
     statusFilter !== "active" || searchInput.trim() !== "";
 
@@ -470,128 +479,97 @@ export default function CatalogPage({
   }
 
   return (
-    <div className="page !pt-4 !pb-28 lg:!pt-8 lg:!pb-10">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <header className="flex items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm font-medium tabular-nums text-muted-foreground">
-            {rowsStatus === "error" ? "—" : localizeDigits(String(total))}{" "}
-            {countLabel(COUNT_KINDS[catalog], total, t)}
-          </p>
-          {store.canManageCatalog && catalog !== "reasons" && (
-            <Button
-              type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold shrink-0 gap-1.5 cursor-pointer"
+    <>
+      <ListPage
+        aria-label={t(catalog)}
+        primaryAction={
+          store.canManageCatalog && catalog !== "reasons" ? (
+            <PageAddButton
+              label={t(catalogTitleKeys[catalog])}
               onClick={() => setAddingEntry(true)}
-              aria-label={t(catalogTitleKeys[catalog])}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">
-                {t(catalogTitleKeys[catalog])}
-              </span>
-            </Button>
-          )}
-        </header>
-
-        <ListToolbar
-          id="catalog"
-          search={{
-            value: searchInput,
-            onChange: setSearchInput,
-            placeholder: t("search"),
-          }}
-          sort={{
-            options: [
-              { value: "nameAsc", label: t("sortNameAsc") },
-              { value: "nameDesc", label: t("sortNameDesc") },
-            ],
-            value: sort,
-            onChange: setSort,
-          }}
-          pills={{
-            "aria-label": t("filters"),
-            groups: [
-              {
-                // Default is "active", not "no filter": every option stays, value is never null,
-                // and tapping the selected pill (onChange(null)) resets to the default.
-                kind: "toggle",
-                id: "status",
-                label: t("status"),
-                options: STATUSES.map((value) => ({
-                  value,
-                  label: t(STATUS_LABEL_KEY[value]),
-                })),
-                value: statusFilter,
-                onChange: (value) => {
-                  const status = STATUSES.find((s) => s === value) ?? "active";
-                  navigate({ status }, "replace");
+            />
+          ) : null
+        }
+        toolbar={
+          <ListToolbar
+            id="catalog"
+            search={{
+              value: searchInput,
+              onChange: setSearchInput,
+              placeholder: searchPlaceholder,
+            }}
+            sort={{
+              options: [
+                { value: "nameAsc", label: t("sortNameAsc") },
+                { value: "nameDesc", label: t("sortNameDesc") },
+              ],
+              value: sort,
+              onChange: setSort,
+            }}
+            pills={{
+              "aria-label": t("filters"),
+              groups: [
+                {
+                  // Default is "active", not "no filter": every option stays, value is never null,
+                  // and tapping the selected pill (onChange(null)) resets to the default.
+                  kind: "toggle",
+                  id: "status",
+                  label: t("status"),
+                  options: STATUSES.map((value) => ({
+                    value,
+                    label: t(STATUS_LABEL_KEY[value]),
+                  })),
+                  value: statusFilter,
+                  onChange: (value) => {
+                    const status =
+                      STATUSES.find((s) => s === value) ?? "active";
+                    navigate({ status }, "replace");
+                  },
                 },
-              },
-            ],
-            // The default status always holds a value, so clear-all shows only off the default.
-            onClearAll: statusFilter !== "active" ? handleClearAll : undefined,
-          }}
-        />
-
+              ],
+              // The default status always holds a value, so clear-all shows only off the default.
+              onClearAll:
+                statusFilter !== "active" ? handleClearAll : undefined,
+            }}
+          />
+        }
+        footer={
+          totalPages > 1 ? (
+            <div className="touch-target-group">
+              <EntityPagination
+                page={page}
+                totalPages={totalPages}
+                prevLabel={t("paginationPrevious")}
+                nextLabel={t("paginationNext")}
+                pageOf={({ page: p, total: tot }) =>
+                  t("expensesPageOf")
+                    .replace("{page}", String(p))
+                    .replace("{of}", String(tot))
+                }
+                onPageChange={setPage}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+              />
+            </div>
+          ) : undefined
+        }
+      >
         {rowsStatus === "error" ? (
           <InlineLoadError message={t("catalogLoadFailed")} onRetry={retry} />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-card max-md:border-0 max-md:rounded-none">
-            <AdaptiveEntityTable
-              colSpan={catalog === "items" ? 5 : 4}
-              state={queryState}
-              header={tableHeader}
-              mobile={mobileList}
-            >
-              {catalog === "items"
-                ? (rows as Item[]).map((item) => {
-                    const category = categoryById.get(item.categoryId);
-                    return (
-                      <TableRow
-                        key={item.id}
-                        className={rowClass}
-                        onClick={() => openEntity(item.id)}
-                      >
-                        <TableCell className={cellClass}>
-                          {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                          <button
-                            type="button"
-                            className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                          >
-                            <div className="flex items-center gap-3">
-                              <ItemAvatar item={item} />
-                              <span className="font-semibold text-foreground">
-                                {localizedName(item, locale)}
-                              </span>
-                            </div>
-                          </button>
-                        </TableCell>
-                        <TableCell
-                          className={`${cellClass} text-muted-foreground`}
-                        >
-                          {category ? localizedName(category, locale) : "—"}
-                        </TableCell>
-                        <TableCell
-                          className={`${cellClass} text-muted-foreground`}
-                        >
-                          {t(item.unit)} · {t(item.condition)}
-                        </TableCell>
-                        <TableCell className={`${cellClass} text-center`}>
-                          <StatusBadge active={item.active !== false} />
-                        </TableCell>
-                        <TableCell className={cellClass}>
-                          <Icon
-                            name="chevron"
-                            className="size-4 text-muted-foreground rtl:-scale-x-100"
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                : (rows as NamedEntity[]).map((entry) => (
+          <AdaptiveEntityTable
+            colSpan={catalog === "items" ? 5 : 4}
+            state={queryState}
+            header={tableHeader}
+            mobile={mobileList}
+          >
+            {catalog === "items"
+              ? (rows as Item[]).map((item) => {
+                  const category = categoryById.get(item.categoryId);
+                  return (
                     <TableRow
-                      key={entry.id}
+                      key={item.id}
                       className={rowClass}
-                      onClick={() => openEntity(entry.id)}
+                      onClick={() => openEntity(item.id)}
                     >
                       <TableCell className={cellClass}>
                         {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
@@ -600,9 +578,9 @@ export default function CatalogPage({
                           className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="list-dot" />
+                            <ItemAvatar item={item} />
                             <span className="font-semibold text-foreground">
-                              {localizedName(entry, locale)}
+                              {localizedName(item, locale)}
                             </span>
                           </div>
                         </button>
@@ -610,10 +588,15 @@ export default function CatalogPage({
                       <TableCell
                         className={`${cellClass} text-muted-foreground`}
                       >
-                        {entry.type ? t(entry.type) : "—"}
+                        {category ? localizedName(category, locale) : "—"}
+                      </TableCell>
+                      <TableCell
+                        className={`${cellClass} text-muted-foreground`}
+                      >
+                        {t(item.unit)} · {t(item.condition)}
                       </TableCell>
                       <TableCell className={`${cellClass} text-center`}>
-                        <StatusBadge active={entry.active !== false} />
+                        <StatusBadge active={item.active !== false} />
                       </TableCell>
                       <TableCell className={cellClass}>
                         <Icon
@@ -622,29 +605,45 @@ export default function CatalogPage({
                         />
                       </TableCell>
                     </TableRow>
-                  ))}
-            </AdaptiveEntityTable>
-          </div>
+                  );
+                })
+              : (rows as NamedEntity[]).map((entry) => (
+                  <TableRow
+                    key={entry.id}
+                    className={rowClass}
+                    onClick={() => openEntity(entry.id)}
+                  >
+                    <TableCell className={cellClass}>
+                      {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                      <button
+                        type="button"
+                        className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="list-dot" />
+                          <span className="font-semibold text-foreground">
+                            {localizedName(entry, locale)}
+                          </span>
+                        </div>
+                      </button>
+                    </TableCell>
+                    <TableCell className={`${cellClass} text-muted-foreground`}>
+                      {entry.type ? t(entry.type) : "—"}
+                    </TableCell>
+                    <TableCell className={`${cellClass} text-center`}>
+                      <StatusBadge active={entry.active !== false} />
+                    </TableCell>
+                    <TableCell className={cellClass}>
+                      <Icon
+                        name="chevron"
+                        className="size-4 text-muted-foreground rtl:-scale-x-100"
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+          </AdaptiveEntityTable>
         )}
-
-        {totalPages > 1 ? (
-          <div className="touch-target-group">
-            <EntityPagination
-              page={page}
-              totalPages={totalPages}
-              prevLabel={t("paginationPrevious")}
-              nextLabel={t("paginationNext")}
-              pageOf={({ page: p, total: tot }) =>
-                t("expensesPageOf")
-                  .replace("{page}", String(p))
-                  .replace("{of}", String(tot))
-              }
-              onPageChange={setPage}
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-            />
-          </div>
-        ) : null}
-      </div>
+      </ListPage>
 
       {store.canManageCatalog && catalog !== "reasons" && (
         <FloatingActionButton
@@ -665,6 +664,6 @@ export default function CatalogPage({
         />
       )}
       {editDialog}
-    </div>
+    </>
   );
 }

@@ -72,8 +72,14 @@ describe("InventoryPage server list", () => {
       "The count line and result meta must use the API total",
     );
     assert.ok(
-      content.includes("inventoryTotalLabel("),
-      "The page builds its count line from the API totals",
+      content.includes(
+        'total={activeStatus === "ready" ? activeTotal : undefined}',
+      ),
+      "The search placeholder count follows the API total, behind the ready guard",
+    );
+    assert.ok(
+      !content.includes("resultMeta"),
+      "No count line above the toolbar: the count lives in the search placeholder",
     );
     assert.ok(
       !content.includes("formatNumber(items.length, locale)"),
@@ -138,7 +144,7 @@ describe("InventoryPage server list", () => {
       "The locations endpoint accepts q and sort, so the field must stay enabled",
     );
     assert.ok(
-      content.includes('placeholder: t("searchLocations")') &&
+      content.includes('countOf("searchLocationsCount")') &&
         content.includes('value: "items_desc"') &&
         content.includes('value: "items_asc"'),
       "Locations must offer the API sort keys",
@@ -223,18 +229,14 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("enforces single control row with search, sort, filter, and single responsive header add button", () => {
+  it("enforces single control row with search, sort, filter, and single header add button", () => {
     assert.ok(
       content.includes("<ListToolbar"),
       "Toolbar renders search, sort, and filter through ListToolbar",
     );
     assert.ok(
-      content.includes("size-11 rounded-full sm:size-auto sm:rounded-lg"),
-      "Header primaryAction renders a single responsive add button",
-    );
-    assert.ok(
-      content.includes("sr-only sm:not-sr-only"),
-      "Add button label is sr-only below sm",
+      content.includes("<ListPage") && content.includes("<PageAddButton"),
+      "Header primaryAction renders the shared ListPage add button",
     );
   });
 
@@ -267,10 +269,11 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("applies tightened page top padding for dense lists", () => {
+  it("renders through the shared ListPage shell, which owns the page padding", () => {
     assert.ok(
-      content.includes('className="page !pt-2 sm:!pt-4 !pb-28 lg:!pb-4"'),
-      "Page container top padding is 8px (pt-2) on mobile and 16px (sm:pt-4) on desktop",
+      content.includes("<ListPage") &&
+        !content.includes('className="page !pt-2'),
+      "InventoryPage must not carry its own page padding classes",
     );
   });
 

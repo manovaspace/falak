@@ -4,7 +4,6 @@ import type { IamRole } from "@falak/core/api/generated";
 import {
   Button,
   Checkbox,
-  EntityBrowser,
   FieldMessage,
   FloatingActionButton,
   Input,
@@ -18,7 +17,6 @@ import {
 } from "@manovaspace/ui";
 import { type FormEvent, useMemo, useState } from "react";
 import { usePermissions } from "../../lib/auth";
-import { countLabel } from "../../lib/count-label";
 import {
   groupPermissions,
   iamErrorKey,
@@ -32,6 +30,10 @@ import {
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { systemRoleLabelKey } from "../../lib/members";
+import {
+  permissionDescription,
+  permissionLabel,
+} from "../../lib/permission-labels";
 import { normalizeSearchText } from "../../lib/search-text";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
@@ -39,6 +41,7 @@ import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
+import { ListPage, PageAddButton } from "../page/ListPage";
 import ResponsiveSheet from "../Sheet";
 import { EmptyPanel, IconButton, ToneBadge } from "../ui";
 
@@ -63,7 +66,7 @@ function RoleEditor({
   target: EditorTarget;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const catalog = useIamPermissions();
   const createRole = useCreateIamRole();
   const updateRole = useUpdateIamRole();
@@ -260,14 +263,27 @@ function RoleEditor({
                           }
                         />
                         <label htmlFor={id} className="grid flex-1 gap-0.5">
+                          {locale === "fa" && (
+                            <span className="text-sm font-medium text-foreground">
+                              {permissionLabel(permission.key, locale)}
+                            </span>
+                          )}
                           <span
                             dir="ltr"
-                            className="text-sm font-medium text-foreground"
+                            className={
+                              locale === "fa"
+                                ? "text-start text-[11px] text-muted-foreground"
+                                : "text-sm font-medium text-foreground"
+                            }
                           >
                             {permission.key}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {permission.description}
+                            {permissionDescription(
+                              permission.key,
+                              locale,
+                              permission.description,
+                            )}
                           </span>
                         </label>
                       </div>
@@ -295,7 +311,7 @@ function RoleEditor({
 
 /** Settings → Roles: the system and custom roles, with a custom-role editor. */
 export function RolesPage() {
-  const { locale, t } = useI18n();
+  const { locale, localizeDigits, t } = useI18n();
   const permissions = usePermissions();
   const canRead = permissions.has("iam.roles.read");
   const canManage = permissions.has("iam.roles.manage");
@@ -316,12 +332,6 @@ export function RolesPage() {
   }, [roles.data, normalizedQuery]);
 
   if (!canRead) return <NotAllowed />;
-
-  const countText = `${formatNumber(items.length, locale)} ${countLabel(
-    "row",
-    items.length,
-    t,
-  )}`;
 
   const remove = async (role: IamRole) => {
     setActionError(null);
@@ -354,23 +364,16 @@ export function RolesPage() {
   };
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
-      <EntityBrowser
-        className="space-y-3 !py-0 sm:!py-1 max-w-6xl"
+    <>
+      <ListPage
         aria-label={t("iamRolesTitle")}
-        stickyToolbar
-        description={`${t("iamRolesHint")} · ${countText}`}
+        description={t("iamRolesHint")}
         primaryAction={
           canManage ? (
-            <Button
-              type="button"
-              className="hidden lg:inline-flex size-11 rounded-full sm:size-auto sm:rounded-lg p-0 sm:px-3 sm:py-2 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+            <PageAddButton
+              label={t("iamRoleNew")}
               onClick={() => setEditing({ mode: "create" })}
-              aria-label={t("iamRoleNew")}
-            >
-              <Icon name="plus" className="size-5 shrink-0" />
-              <span className="sr-only sm:not-sr-only">{t("iamRoleNew")}</span>
-            </Button>
+            />
           ) : null
         }
         toolbar={
@@ -379,7 +382,12 @@ export function RolesPage() {
             search={{
               value: query,
               onChange: setQuery,
-              placeholder: t("iamRoleSearchPlaceholder"),
+              placeholder: roles.isSuccess
+                ? t("iamRolesSearchCount").replace(
+                    "{n}",
+                    localizeDigits(String(roles.data?.length ?? 0)),
+                  )
+                : t("iamRoleSearchPlaceholder"),
             }}
           />
         }
@@ -439,19 +447,17 @@ export function RolesPage() {
                     ) : undefined
                   }
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <RoleName role={role} className="block truncate" />
+                  <div className="min-w-0 space-y-1.5">
+                    <RoleName role={role} className="block truncate" />
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <ToneBadge tone={role.system ? "neutral" : "success"}>
                         {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
                       </ToneBadge>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span dir="ltr" className="truncate text-[11px]">
+                      <span dir="ltr" className="min-w-0 truncate">
                         {role.key}
                       </span>
-                      <span>·</span>
-                      <span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0 tabular-nums">
                         {t("iamRolePermissions")}:{" "}
                         {formatNumber(role.permissions.length, locale)}
                       </span>
@@ -506,7 +512,7 @@ export function RolesPage() {
             </TableRow>
           ))}
         </AdaptiveEntityTable>
-      </EntityBrowser>
+      </ListPage>
 
       {canManage && (
         <FloatingActionButton
@@ -520,7 +526,7 @@ export function RolesPage() {
       {editing && (
         <RoleEditor target={editing} onClose={() => setEditing(null)} />
       )}
-    </div>
+    </>
   );
 }
 

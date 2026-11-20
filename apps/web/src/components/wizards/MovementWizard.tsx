@@ -29,7 +29,7 @@ import {
   stableSignature,
 } from "../../lib/movements/request-key";
 import { movementRules } from "../../lib/movements/rules";
-import { actionMeta } from "../../lib/operations";
+import { actionMeta, operationTitles } from "../../lib/operations";
 import type { ActionType, Store, Transaction, User } from "../../lib/store";
 import { useDialog } from "../Dialog";
 import { DetailsStep } from "./movement/DetailsStep";
@@ -68,7 +68,7 @@ export function MovementWizard({
   const stepTitles: Record<MovementStep, string> = {
     source: t("source"),
     items: t("items"),
-    details: t(movementRules[type].needsReason ? "setUsage" : "setDetails"),
+    details: t("stepDetails"),
     review: t("review"),
   };
   const [flow, setFlow] = useState<FlowState>(() => initialFlow(type));
@@ -168,7 +168,7 @@ export function MovementWizard({
       <ProgressiveDialog
         open
         onClose={onClose}
-        title={t(type)}
+        title={t(operationTitles[type])}
         steps={dialogSteps}
         stepIndex={steps.length - 1}
         primaryAction={{ label: t("returnHome"), onClick: onClose }}
@@ -187,7 +187,7 @@ export function MovementWizard({
     <ProgressiveDialog
       open
       onClose={attemptClose}
-      title={t(type)}
+      title={t(operationTitles[type])}
       steps={dialogSteps}
       stepIndex={index}
       progress="segments"
@@ -215,7 +215,6 @@ export function MovementWizard({
     >
       {current === "source" && (
         <SourceStep
-          type={type}
           value={flow.source}
           onChoose={(locationId) =>
             dispatch({ type: "chooseSource", locationId })

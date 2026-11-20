@@ -144,13 +144,14 @@ function ItemPickerContent() {
               const category = categoryById.get(item.categoryId);
               const checked = selected.includes(item.id);
               const checkboxId = `activity-item-${item.id}`;
+              // The whole row is the label, so its hit area is 44 px tall; the
+              // checkbox keeps its visual size.
               return (
-                <Row
-                  key={item.id}
-                  selected={checked}
-                  className="cursor-pointer"
-                  onClick={() => setDraft(toggleSelection(selected, item.id))}
-                  leading={
+                <Row key={item.id} asChild>
+                  <label
+                    htmlFor={checkboxId}
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2"
+                  >
                     <Checkbox
                       id={checkboxId}
                       aria-label={item.name[locale]}
@@ -159,20 +160,16 @@ function ItemPickerContent() {
                         setDraft(toggleSelection(selected, item.id))
                       }
                     />
-                  }
-                >
-                  <label
-                    htmlFor={checkboxId}
-                    className="min-w-0 flex-1 cursor-pointer"
-                  >
-                    <span className="block text-sm text-foreground">
-                      {item.name[locale]}
-                    </span>
-                    {category ? (
-                      <span className="block text-xs text-muted-foreground">
-                        {category.name[locale]}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm text-foreground">
+                        {item.name[locale]}
                       </span>
-                    ) : null}
+                      {category ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {category.name[locale]}
+                        </span>
+                      ) : null}
+                    </span>
                   </label>
                 </Row>
               );

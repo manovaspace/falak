@@ -39,8 +39,8 @@ describe("touch targets below the lg breakpoint", () => {
   it("raises the member row actions and the role editor sheet controls", () => {
     const rows = read("components/members/MemberListItems.tsx");
     assert.ok(
-      (rows.match(/touch-target/g) ?? []).length >= 2,
-      "The card and row actions need the shared touch class",
+      (rows.match(/touch-target/g) ?? []).length >= 1,
+      "The shared row action button (card and table row) needs the touch class",
     );
     const editor = read("components/members/AccountAccessSheet.tsx");
     assert.ok(
@@ -69,21 +69,16 @@ describe("touch targets below the lg breakpoint", () => {
 
   it("raises the People link, filter trigger, toggle, add action and fields", () => {
     const source = read("app/(ops)/people/staff/page.tsx");
-    // EntityFilterBar renders the «فیلترها» sheet trigger itself, so the
-    // shared button-group rule on its container is the only hook available.
+    // The filter trigger and add action come from ListToolbar and PageAddButton,
+    // which carry the 44px rules themselves.
     assert.ok(
-      source.includes('className="touch-target-field touch-target-group"'),
-      "The People filter trigger needs the shared 44px button rule",
-    );
-    assert.ok(
-      (source.match(/className="touch-target"/g) ?? []).length >= 3,
-      "Config, show-inactive and add-employee actions need the touch class",
+      source.includes("ListToolbar") && source.includes("PageAddButton"),
+      "The People filter trigger and add action use the shared list controls",
     );
     assert.ok(
       source.includes("touch-target-text font-medium"),
       "The employee name link needs the text target rule",
     );
-    assert.ok(source.includes("touch-target-field grid"));
   });
 
   it("raises the Inventory tabs", () => {
@@ -207,7 +202,8 @@ describe("touch targets below the lg breakpoint", () => {
   it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {
     const expenses = read("components/ExpensesPage.tsx");
     assert.ok(
-      expenses.includes("min-h-11"),
+      expenses.includes("PageAddButton") &&
+        read("components/page/ListPage.tsx").includes("min-h-11"),
       "ExpensesPage add expense button must meet 44px touch target",
     );
     const timeline = read("components/ExpensePaymentsTimeline.tsx");

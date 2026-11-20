@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  DataValue,
-  DecimalInput,
-  Input,
-  Label,
-} from "@manovaspace/ui";
-import Link from "next/link";
+import { DataValue, DecimalInput, Input, Label } from "@manovaspace/ui";
 import {
   localeTag,
   useCanManagePeople,
@@ -37,106 +25,104 @@ export default function PeopleConfigPage() {
   if (!ready || !state) return <p>{t("commonLoading")}</p>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <Button asChild size="sm" variant="ghost">
-            <Link href="/people">{t("commonBackHome")}</Link>
-          </Button>
-        </div>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("peopleKpiRubric")}</CardTitle>
-          <CardDescription>{t("kpiScoringHint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {state.categories.map((category) => (
-            <section
-              key={category.id}
-              className="space-y-3 rounded-lg border border-border p-4"
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor={`${category.id}-en`}>
-                    {t("peopleLabelEn")}
-                  </Label>
-                  <Input
-                    id={`${category.id}-en`}
-                    value={category.labelEn}
-                    onChange={(event) =>
-                      setState((previous) => ({
-                        ...previous,
-                        categories: previous.categories.map((item) =>
-                          item.id === category.id
-                            ? { ...item, labelEn: event.target.value }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`${category.id}-fa`}>
-                    {t("peopleLabelFa")}
-                  </Label>
-                  <Input
-                    id={`${category.id}-fa`}
-                    dir="rtl"
-                    value={category.labelFa}
-                    onChange={(event) =>
-                      setState((previous) => ({
-                        ...previous,
-                        categories: previous.categories.map((item) =>
-                          item.id === category.id
-                            ? { ...item, labelFa: event.target.value }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`${category.id}-cap`}>
-                    {t("peopleMaxBonus")}
-                  </Label>
-                  <DecimalInput
-                    id={`${category.id}-cap`}
-                    integer
-                    min="0"
-                    locale={localeTag(locale)}
-                    value={String(category.maxBonusToman)}
-                    onValueChange={(next) => {
-                      const value = Number(next);
-                      setState((previous) => ({
-                        ...previous,
-                        categories: previous.categories.map((item) =>
-                          item.id === category.id
-                            ? {
-                                ...item,
-                                maxBonusToman: Number.isFinite(value)
-                                  ? Math.max(0, Math.trunc(value))
-                                  : 0,
-                              }
-                            : item,
-                        ),
-                      }));
-                    }}
-                  />
-                </div>
+    <div className="page !pt-1 !pb-28 lg:!pb-4">
+      <div className="mx-auto max-w-2xl space-y-5">
+        <p className="text-sm text-muted-foreground">{t("kpiScoringHint")}</p>
+
+        {state.categories.map((category) => (
+          <section
+            key={category.id}
+            className="space-y-4 rounded-xl border border-border bg-card p-4"
+          >
+            <h2 className="text-sm font-semibold text-foreground">
+              {locale === "fa" ? category.labelFa : category.labelEn}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${category.id}-en`}>
+                  {t("peopleLabelEn")}
+                </Label>
+                <Input
+                  id={`${category.id}-en`}
+                  value={category.labelEn}
+                  onChange={(event) =>
+                    setState((previous) => ({
+                      ...previous,
+                      categories: previous.categories.map((item) =>
+                        item.id === category.id
+                          ? { ...item, labelEn: event.target.value }
+                          : item,
+                      ),
+                    }))
+                  }
+                />
               </div>
-              <div className="space-y-2 border-t border-border pt-3">
-                <p className="text-sm font-medium">
-                  {t("peopleKpi")} ·{" "}
-                  <DataValue
-                    value={category.metrics.length}
-                    locale={localeTag(locale)}
-                  />
-                </p>
-                {category.metrics.map((metric) => (
-                  <div key={metric.id} className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${category.id}-fa`}>
+                  {t("peopleLabelFa")}
+                </Label>
+                <Input
+                  id={`${category.id}-fa`}
+                  dir="rtl"
+                  value={category.labelFa}
+                  onChange={(event) =>
+                    setState((previous) => ({
+                      ...previous,
+                      categories: previous.categories.map((item) =>
+                        item.id === category.id
+                          ? { ...item, labelFa: event.target.value }
+                          : item,
+                      ),
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor={`${category.id}-cap`}>
+                  {t("peopleMaxBonus")}
+                </Label>
+                <DecimalInput
+                  id={`${category.id}-cap`}
+                  integer
+                  min="0"
+                  locale={localeTag(locale)}
+                  value={String(category.maxBonusToman)}
+                  onValueChange={(next) => {
+                    const value = Number(next);
+                    setState((previous) => ({
+                      ...previous,
+                      categories: previous.categories.map((item) =>
+                        item.id === category.id
+                          ? {
+                              ...item,
+                              maxBonusToman: Number.isFinite(value)
+                                ? Math.max(0, Math.trunc(value))
+                                : 0,
+                            }
+                          : item,
+                      ),
+                    }));
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="text-sm font-semibold text-foreground">
+                {t("peopleKpi")} ·{" "}
+                <DataValue
+                  value={category.metrics.length}
+                  locale={localeTag(locale)}
+                />
+              </p>
+              {category.metrics.map((metric) => (
+                <div key={metric.id} className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`${metric.id}-en`}>
+                      {t("peopleLabelEn")}
+                    </Label>
                     <Input
-                      aria-label={`${t("peopleLabelEn")}: ${metric.labelEn}`}
+                      id={`${metric.id}-en`}
                       value={metric.labelEn}
                       onChange={(event) =>
                         setState((previous) => ({
@@ -159,8 +145,13 @@ export default function PeopleConfigPage() {
                         }))
                       }
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`${metric.id}-fa`}>
+                      {t("peopleLabelFa")}
+                    </Label>
                     <Input
-                      aria-label={`${t("peopleLabelFa")}: ${metric.labelFa}`}
+                      id={`${metric.id}-fa`}
                       dir="rtl"
                       value={metric.labelFa}
                       onChange={(event) =>
@@ -185,15 +176,14 @@ export default function PeopleConfigPage() {
                       }
                     />
                   </div>
-                ))}
-              </div>
-            </section>
-          ))}
-          <p className="text-xs text-muted-foreground">
-            {t("kpiSavedLocally")}
-          </p>
-        </CardContent>
-      </Card>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+
+        <p className="text-xs text-muted-foreground">{t("kpiSavedLocally")}</p>
+      </div>
     </div>
   );
 }

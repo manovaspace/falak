@@ -2,9 +2,11 @@
 
 import { BuildingOffice2Icon, Button, LockIcon } from "@manovaspace/ui";
 import type { AccessBlock } from "../lib/access-block";
+import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
 import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
+import { GateScreen } from "./GateScreen";
 import { moduleLabelKey } from "./ModuleUnavailable";
 import { OrgSwitchList } from "./org-switch-list";
 
@@ -40,70 +42,74 @@ export default function AccessBlocked({
   const moduleKey =
     block.kind === "module" ? moduleLabelKey(block.module) : null;
   const orgBlocked = block.kind === "org";
+  const title = orgBlocked
+    ? t("orgNotProvisionedTitle")
+    : t("orgUnavailableTitle");
+  useDocumentPageTitle(title);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-10 text-center text-foreground">
-      <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        {orgBlocked ? (
-          <BuildingOffice2Icon className="size-7" aria-hidden="true" />
-        ) : (
-          <LockIcon className="size-7" aria-hidden="true" />
-        )}
-      </span>
-
-      <div className="w-full max-w-md space-y-2">
-        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          {orgBlocked ? t("orgNotProvisionedTitle") : t("orgUnavailableTitle")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {orgBlocked ? t("orgNotProvisionedHint") : t("orgUnavailableHint")}
-        </p>
+    <main className="flex min-h-dvh flex-col items-center justify-center overflow-y-auto bg-background px-4 py-10 text-foreground">
+      <GateScreen
+        icon={
+          orgBlocked ? (
+            <BuildingOffice2Icon className="size-7" aria-hidden="true" />
+          ) : (
+            <LockIcon className="size-7" aria-hidden="true" />
+          )
+        }
+        title={title}
+        description={
+          orgBlocked ? t("orgNotProvisionedHint") : t("orgUnavailableHint")
+        }
+        actions={
+          <>
+            {orgs.length === 0 && onRetry && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11 w-full"
+                onClick={onRetry}
+              >
+                {t("retry")}
+              </Button>
+            )}
+            {onLogout && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={onLogout}
+              >
+                {t("logout")}
+              </Button>
+            )}
+          </>
+        }
+      >
         {moduleKey && (
           <p className="text-sm font-medium text-foreground">{t(moduleKey)}</p>
         )}
-      </div>
 
-      {failed && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {t("orgSwitchFailed")}
-        </p>
-      )}
-
-      {orgs.length > 0 ? (
-        <div className="w-full max-w-md text-start">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("orgSwitchTitle")}
+        {failed && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {t("orgSwitchFailed")}
           </p>
-          <OrgSwitchList
-            orgs={orgs}
-            activeOrgId={activeOrgId}
-            pendingOrgId={pending}
-            onSelect={(orgId) => void onSwitch(orgId)}
-          />
-        </div>
-      ) : (
-        onRetry && (
-          <Button
-            type="button"
-            variant="secondary"
-            className="min-h-11"
-            onClick={onRetry}
-          >
-            {t("retry")}
-          </Button>
-        )
-      )}
+        )}
 
-      {onLogout && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={onLogout}
-        >
-          {t("logout")}
-        </Button>
-      )}
+        {orgs.length > 0 && (
+          <div className="w-full text-start">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("orgSwitchTitle")}
+            </p>
+            <OrgSwitchList
+              orgs={orgs}
+              activeOrgId={activeOrgId}
+              pendingOrgId={pending}
+              onSelect={(orgId) => void onSwitch(orgId)}
+            />
+          </div>
+        )}
+      </GateScreen>
     </main>
   );
 }

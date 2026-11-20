@@ -1,8 +1,17 @@
 "use client";
 
 import { calculatePay } from "@falak/people";
-import { Button, DataValue, Input, Label, Row, RowList } from "@manovaspace/ui";
+import {
+  Button,
+  DataValue,
+  EmptyState,
+  Input,
+  Label,
+  Row,
+  RowList,
+} from "@manovaspace/ui";
 import Link from "next/link";
+import { ListPage } from "../../../../components/page/ListPage";
 import {
   localeTag,
   useCanManagePeople,
@@ -39,23 +48,31 @@ export default function PeoplePayrollPage() {
     }));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="w-full max-w-48 space-y-1.5">
-        <Label htmlFor="payroll-period">{t("peoplePayPeriod")}</Label>
-        <Input
-          id="payroll-period"
-          type="month"
-          value={period}
-          onChange={(event) => setPeriod(event.target.value)}
-        />
-      </div>
-      {rows.length === 0 ? (
-        <div className="space-y-3 p-4">
-          <p className="text-sm text-muted-foreground">{t("peopleEmpty")}</p>
-          <Button asChild variant="outline" className="touch-target">
-            <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
-          </Button>
+    <ListPage
+      aria-label={t("sectionPayroll")}
+      toolbar={
+        <div className="w-full space-y-1.5 sm:max-w-64">
+          <Label htmlFor="payroll-period">{t("peoplePayPeriod")}</Label>
+          <Input
+            id="payroll-period"
+            type="month"
+            lang={localeTag(locale)}
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+          />
         </div>
+      }
+    >
+      {rows.length === 0 ? (
+        <EmptyState
+          title={t("peopleEmpty")}
+          description={t("peopleEmptyHint")}
+          action={
+            <Button asChild className="min-h-11">
+              <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
+            </Button>
+          }
+        />
       ) : (
         <RowList variant="flush">
           {rows.map(({ employee, pay }) => (
@@ -83,6 +100,6 @@ export default function PeoplePayrollPage() {
           ))}
         </RowList>
       )}
-    </div>
+    </ListPage>
   );
 }

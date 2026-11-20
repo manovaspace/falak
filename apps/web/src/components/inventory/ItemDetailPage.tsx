@@ -16,6 +16,7 @@ import { localized } from "../../lib/inventory-view";
 import {
   type ListEmptyState,
   ListResults,
+  PAGE_SIZES,
   type PageSize,
 } from "../../lib/list";
 import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
@@ -92,7 +93,7 @@ export function ItemDetailPage({
     <div
       ref={panelRef}
       tabIndex={-1}
-      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 focus:outline-none"
+      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 !pb-28 lg:!pb-6 focus:outline-none"
     >
       <PageTitle
         title={localized(item, locale)}
@@ -174,6 +175,9 @@ export function ItemDetailPage({
             hasMore={false}
             emptyState={balanceEmptyState}
             labels={balanceLabels}
+            // The smallest page size already holds every row of most items;
+            // the pager only appears once there is a second page to reach.
+            hidePager={balances.total <= PAGE_SIZES[0]}
             errorState={
               <InlineLoadError
                 message={t("loadFailed")}

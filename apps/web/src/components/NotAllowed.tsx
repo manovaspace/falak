@@ -3,6 +3,7 @@
 import { Button, LockIcon } from "@manovaspace/ui";
 import Link from "next/link";
 import { useI18n } from "../lib/i18n";
+import { GateScreen } from "./GateScreen";
 
 /** Shared denial screen when the access manifest blocks a route. */
 export function NotAllowed() {
@@ -12,23 +13,19 @@ export function NotAllowed() {
     <section
       role="alert"
       aria-labelledby="not-allowed-title"
-      className="mx-auto flex min-h-[52vh] w-full max-w-md flex-col items-center justify-center gap-4 text-center"
+      className="flex min-h-[52vh] w-full flex-col justify-center"
     >
-      <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <LockIcon className="size-7" aria-hidden="true" />
-      </span>
-      <div className="space-y-2">
-        <h1
-          id="not-allowed-title"
-          className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
-        >
-          {t("noAccess")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("noAccessHint")}</p>
-      </div>
-      <Button asChild variant="secondary" className="min-h-11">
-        <Link href="/">{t("returnHome")}</Link>
-      </Button>
+      <GateScreen
+        icon={<LockIcon className="size-7" aria-hidden="true" />}
+        titleId="not-allowed-title"
+        title={t("noAccess")}
+        description={t("noAccessHint")}
+        actions={
+          <Button asChild variant="secondary" className="min-h-11 w-full">
+            <Link href="/">{t("returnHome")}</Link>
+          </Button>
+        }
+      />
     </section>
   );
 }
