@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.0](https://github.com/manovaspace/falak/compare/v0.27.3...v0.28.0) (2026-11-20)
+
+
+### Features
+
+* **api:** report corpus for the finance demo seed ([#328](https://github.com/manovaspace/falak/issues/328)) ([27f742d](https://github.com/manovaspace/falak/commit/27f742d74ab227c9ced9fc1bd8b76cf55686c2e2))
+* **web:** wheel date picker for due and filter dates, RTL chevron and chip row ([#329](https://github.com/manovaspace/falak/issues/329)) ([b67ee5d](https://github.com/manovaspace/falak/commit/b67ee5d49d0be5dda54556cb5a4f799c334f34d3))
+
 ## [0.27.3](https://github.com/manovaspace/falak/compare/v0.27.2...v0.27.3) (2026-11-20)
 
 
