@@ -47,4 +47,50 @@ describe("ExpenseWizard composition", () => {
       );
     }
   });
+
+  it("opens category, payer and receiver as bottom sheets over the form", () => {
+    assert.equal(
+      wizard.split("<EntityPickerSheet").length - 1,
+      3,
+      "each picker must be an EntityPickerSheet",
+    );
+    assert.equal(
+      wizard.includes("EntityPickerPage"),
+      false,
+      "pickers must not replace the form with a page",
+    );
+    assert.equal(
+      wizard.includes("backFromPage") || wizard.includes("isPageOpen"),
+      false,
+      "the sheets own their back and close, so no page-state back logic remains",
+    );
+  });
+
+  it("disables the paid input while paid in full is checked", () => {
+    assert.ok(
+      wizard.includes("disabled={paidAll}"),
+      "the paid amount must be disabled while the paid-in-full box is checked",
+    );
+  });
+
+  it("uses kit controls for the title and notes, not raw textarea or text input", () => {
+    assert.equal(
+      wizard.includes("<textarea"),
+      false,
+      "notes must use the kit Textarea, not a raw <textarea>",
+    );
+    assert.equal(
+      wizard.includes('type="text"'),
+      false,
+      'the title must use the kit Input, not a raw type="text" input',
+    );
+  });
+
+  it("keeps the back action secondary; submit is the only primary", () => {
+    assert.equal(
+      wizard.includes('label: t("back")'),
+      false,
+      "back must not be the primary action",
+    );
+  });
 });

@@ -72,4 +72,48 @@ describe("Sheet modal semantics and focus lifecycle", () => {
       "Drawer variant must slide in from left in Persian RTL and right in LTR",
     );
   });
+
+  it("declares the onBack, actions and focusKey props", () => {
+    assert.ok(
+      content.includes("onBack?: () => void") &&
+        content.includes("actions?: ReactNode") &&
+        content.includes("focusKey?: string | number"),
+      "ResponsiveSheetProps must declare onBack, actions and focusKey as optional",
+    );
+  });
+
+  it('renders a back IconButton labelled with t("back") in the full header', () => {
+    assert.ok(
+      content.includes('icon="back"') &&
+        content.includes('label={t("back")}') &&
+        content.includes("onClick={onBack}"),
+      "Full sheet must render a back IconButton wired to onBack",
+    );
+  });
+
+  it("moves focus and resets scroll when focusKey changes while open", () => {
+    assert.ok(
+      content.includes("useEffect(") &&
+        content.includes("focusKeyRef") &&
+        content.includes("}, [focusKey, open]);"),
+      "Sheet must run a focusKey effect that skips the first run",
+    );
+    assert.ok(
+      content.includes("bodyRef.current?.scrollTo({ top: 0 })"),
+      "Sheet must scroll the body to top when focusKey changes",
+    );
+  });
+
+  it("renders actions in the header row before the close button", () => {
+    const actionsIndex = content.indexOf("{actions}");
+    const closeIndex = content.indexOf("{closeButton}", actionsIndex);
+    assert.ok(
+      actionsIndex > 0 &&
+        content.includes(
+          '<div className="flex items-center gap-1">{actions}</div>',
+        ) &&
+        closeIndex > actionsIndex,
+      "Header must render actions in a gap-1 flex row before the close button",
+    );
+  });
 });

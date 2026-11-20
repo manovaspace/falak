@@ -72,4 +72,52 @@ describe("pickers and sheets row migration", () => {
     );
     assert.ok(orgs.includes("<Row"), "OrgSwitchList must render orgs as Row");
   });
+
+  it("EntityPicker is a bottom sheet of RowList and Row, shared by the wizard and the edit form", () => {
+    const picker = read("wizards/EntityPicker.tsx");
+    assert.ok(
+      picker.includes('variant="bottom"'),
+      "EntityPickerSheet must rise at content height like the date picker, not full screen",
+    );
+    assert.ok(
+      picker.includes("<RowList") && picker.includes("<Row"),
+      "EntityPickerSheet must render options as RowList and Row",
+    );
+    assert.ok(
+      !picker.includes('className="sheet-option"'),
+      "EntityPickerSheet must not use legacy sheet-option buttons",
+    );
+    const edit = read("expenses/ExpenseEditFields.tsx");
+    assert.ok(
+      edit.includes("EntityPickerSheet") && !edit.includes("EntityPickerPage"),
+      "the edit form must use the same picker sheet",
+    );
+  });
+
+  it("EntityPicker error state offers a Retry action wired to onRetry", () => {
+    const picker = read("wizards/EntityPicker.tsx");
+    assert.ok(
+      picker.includes("onRetry"),
+      "EntityPickerSheet must accept an onRetry prop",
+    );
+    assert.ok(
+      picker.includes('t("retry")'),
+      'EntityPickerSheet must label the Retry action with t("retry")',
+    );
+  });
+
+  it("the wizard and the edit form pass onRetry to all three picker sheets", () => {
+    const wizard = read("wizards/ExpenseWizard.tsx");
+    const editFields = read("expenses/ExpenseEditFields.tsx");
+    assert.equal(
+      wizard.split("onRetry=").length - 1,
+      3,
+      "ExpenseWizard must pass onRetry= to exactly three EntityPickerSheet usages",
+    );
+    assert.equal(
+      editFields.split("onRetry=").length - 1,
+      3,
+      "ExpenseEditFields must pass onRetry= to exactly three EntityPickerSheet usages",
+    );
+  });
 });

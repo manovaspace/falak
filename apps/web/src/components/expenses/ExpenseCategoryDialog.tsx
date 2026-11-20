@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExpenseCategory } from "@falak/core/api/generated";
-import { Button, Spinner } from "@manovaspace/ui";
+import { Button } from "@manovaspace/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../lib/data/expense-categories";
 import type { MessageKey } from "../../lib/i18n";
 import { useI18n } from "../../lib/i18n";
+import { LoadingSpinner } from "../loading/LoadingSpinner";
 import ResponsiveSheet from "../Sheet";
 import { TextField } from "../ui";
 
@@ -68,16 +69,37 @@ export function ExpenseCategoryDialog({
 
   return (
     <ResponsiveSheet
+      variant="full"
       open={open}
       onClose={onClose}
       title={isEditing ? t("editExpenseCategory") : t("addExpenseCategory")}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={saving}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="expense-category-form"
+            disabled={saving || !nameFA.trim() || !nameEN.trim()}
+          >
+            {saving ? <LoadingSpinner size="sm" tone="inverse" /> : t("save")}
+          </Button>
+        </>
+      }
     >
       <form
+        id="expense-category-form"
         onSubmit={(e) => {
           e.preventDefault();
           handleSave();
         }}
-        className="flex flex-col gap-4 p-4"
+        className="flex flex-col gap-4"
       >
         <TextField
           label={t("expenseCategoryNameFA")}
@@ -97,22 +119,6 @@ export function ExpenseCategoryDialog({
             {t(error)}
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            type="submit"
-            disabled={saving || !nameFA.trim() || !nameEN.trim()}
-          >
-            {saving ? <Spinner className="size-4" /> : t("save")}
-          </Button>
-        </div>
       </form>
     </ResponsiveSheet>
   );

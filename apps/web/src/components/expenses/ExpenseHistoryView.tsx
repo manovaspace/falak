@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Skeleton } from "@manovaspace/ui";
+import { Button, Row, RowList, Skeleton } from "@manovaspace/ui";
 import { useExpenseRevisions } from "../../lib/data/expenses";
 import { useI18n } from "../../lib/i18n";
 import { asExpenseId } from "../../lib/list/types";
@@ -181,7 +181,7 @@ export function ExpenseHistoryView({
       )}
 
       {entries.length > 0 && (
-        <ol className="m-0 list-none space-y-2 p-0">
+        <RowList variant="inset">
           {entries.map((entry) => {
             const current = entry.revision === expense.version;
             const body = (
@@ -218,24 +218,17 @@ export function ExpenseHistoryView({
               </>
             );
             return (
-              <li key={entry.revision}>
-                {current ? (
-                  <div className="space-y-1.5 rounded-xl border border-border bg-card p-3">
-                    {body}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onOpenRevision(entry.revision)}
-                    className="w-full min-h-11 space-y-1.5 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:bg-muted/40 cursor-pointer"
-                  >
-                    {body}
-                  </button>
-                )}
-              </li>
+              <Row
+                key={entry.revision}
+                onPress={
+                  current ? undefined : () => onOpenRevision(entry.revision)
+                }
+              >
+                <div className="space-y-1.5">{body}</div>
+              </Row>
             );
           })}
-        </ol>
+        </RowList>
       )}
 
       {history.hasNextPage && (

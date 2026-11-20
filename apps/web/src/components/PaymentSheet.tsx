@@ -1,7 +1,8 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
-import { Button, cn, FieldMessage, Label } from "@manovaspace/ui";
+import { Button, cn, FieldMessage, Input, Label } from "@manovaspace/ui";
+import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/expenses";
 import { getTodayDateString } from "../lib/date-filter";
@@ -49,13 +50,13 @@ export type PaymentSheetProps = {
 
 const pillClass = (selected: boolean) =>
   cn(
-    "px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer",
+    "min-h-11 inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer",
     selected
       ? "bg-primary text-primary-foreground font-semibold shadow-xs"
       : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground",
   );
 
-/** Bottom sheet that records one payment against a expense. */
+/** Bottom sheet that records one payment against an expense. */
 export function PaymentSheet({
   expense,
   open,
@@ -276,12 +277,11 @@ export function PaymentSheet({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="payment-date">{t("paymentDate")}</Label>
-          <input
-            id="payment-date"
-            type="date"
+          <WheelDatePicker
+            placeholder={t("paymentDate")}
             value={paidAt}
-            onChange={(event) => setPaidAt(event.target.value)}
-            className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary"
+            onValueChange={setPaidAt}
+            className="w-full"
           />
         </div>
 
@@ -306,25 +306,25 @@ export function PaymentSheet({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="payment-reference">{t("paymentReference")}</Label>
-          <input
+          <Input
             id="payment-reference"
             type="text"
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             placeholder={t("paymentReferencePlaceholder")}
-            className="h-10 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
+            className="min-h-11 text-xs sm:text-sm"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="payment-note">{t("paymentNote")}</Label>
-          <textarea
+          <Textarea
             id="payment-note"
             rows={2}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder={t("paymentNotePlaceholder")}
-            className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-none"
+            className="min-h-11 w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-none"
           />
         </div>
       </div>
