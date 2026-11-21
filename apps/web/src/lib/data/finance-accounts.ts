@@ -101,11 +101,18 @@ export function useFinanceAccounts(
   });
 }
 
+/** Query options of one finance account with its expense summary; shared by the hook and prefetch. */
+export function financeAccountDetailQueryOptions(id: string) {
+  return {
+    queryKey: financeAccountKeys.detail(id),
+    queryFn: async () => financeAccountDetailToUi(await opsApi.getAccount(id)),
+  };
+}
+
 /** One finance account with its expense summary; inactive accounts are included. */
 export function useFinanceAccountDetail(id: string, enabled = true) {
   return useQuery({
-    queryKey: financeAccountKeys.detail(id),
-    queryFn: async () => financeAccountDetailToUi(await opsApi.getAccount(id)),
+    ...financeAccountDetailQueryOptions(id),
     enabled: enabled && id !== "",
   });
 }

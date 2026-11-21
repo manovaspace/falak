@@ -21,9 +21,14 @@ import {
 import {
   accountRefEnding,
   type FinanceAccount,
+  useCreateFinanceAccount,
   useFinanceAccounts,
 } from "../../lib/data/finance-accounts";
-import { type Provider, useProviders } from "../../lib/data/providers";
+import {
+  type Provider,
+  useCreateProvider,
+  useProviders,
+} from "../../lib/data/providers";
 import {
   clearExpenseDraft,
   type ExpenseWizardDraft,
@@ -45,8 +50,9 @@ import {
   EntityPickerTrigger,
 } from "./EntityPicker";
 import {
-  FinanceAccountCreateForm,
-  ProviderCreateForm,
+  FinanceAccountForm,
+  PartyFormFooter,
+  ProviderForm,
 } from "./ExpensePartyForms";
 import { StepSection, SuccessContent } from "./StepContent";
 import { useSubmitState } from "./WizardComponents";
@@ -196,9 +202,11 @@ export function ExpenseWizard({
   const [isAccountPageOpen, setIsAccountPageOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
   const [isAddingAccount, setIsAddingAccount] = useState(false);
+  const [accountCanSave, setAccountCanSave] = useState(false);
   const [isProviderPageOpen, setIsProviderPageOpen] = useState(false);
   const [providerQuery, setProviderQuery] = useState("");
   const [isAddingProvider, setIsAddingProvider] = useState(false);
+  const [providerCanSave, setProviderCanSave] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // While "paid in full" is checked the paid amount is the total, so it
@@ -309,6 +317,8 @@ export function ExpenseWizard({
     enabled: providerSearch !== "",
   });
   const providerList = providerSearch ? providerSearched : providerAll;
+  const createAccount = useCreateFinanceAccount();
+  const createProvider = useCreateProvider();
 
   const selectedCategory =
     categories.find((cat) => cat.id === categoryId) || categories[0];
@@ -1041,13 +1051,27 @@ export function ExpenseWizard({
         onAdd={() => setIsAddingAccount(true)}
         isAdding={isAddingAccount}
         addForm={
-          <FinanceAccountCreateForm
-            onCancel={() => setIsAddingAccount(false)}
-            onCreated={(account) => {
-              setAccountId(account.id);
-              closePickers();
-            }}
-          />
+          <>
+            <FinanceAccountForm
+              formId="wizard-account-form"
+              idPrefix="wizard-account"
+              pending={createAccount.isPending}
+              onCanSaveChange={setAccountCanSave}
+              onSubmit={async (input) => {
+                const created = await createAccount.mutateAsync(input);
+                setAccountId(created.id);
+                closePickers();
+              }}
+            />
+            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+              <PartyFormFooter
+                formId="wizard-account-form"
+                submitLabel={t("save")}
+                disabled={!accountCanSave || createAccount.isPending}
+                onCancel={() => setIsAddingAccount(false)}
+              />
+            </div>
+          </>
         }
       />
       <EntityPickerSheet
@@ -1071,13 +1095,27 @@ export function ExpenseWizard({
         onAdd={() => setIsAddingProvider(true)}
         isAdding={isAddingProvider}
         addForm={
-          <ProviderCreateForm
-            onCancel={() => setIsAddingProvider(false)}
-            onCreated={(provider) => {
-              setProviderId(provider.id);
-              closePickers();
-            }}
-          />
+          <>
+            <ProviderForm
+              formId="wizard-provider-form"
+              idPrefix="wizard-provider"
+              pending={createProvider.isPending}
+              onCanSaveChange={setProviderCanSave}
+              onSubmit={async (input) => {
+                const created = await createProvider.mutateAsync(input);
+                setProviderId(created.id);
+                closePickers();
+              }}
+            />
+            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+              <PartyFormFooter
+                formId="wizard-provider-form"
+                submitLabel={t("save")}
+                disabled={!providerCanSave || createProvider.isPending}
+                onCancel={() => setIsAddingProvider(false)}
+              />
+            </div>
+          </>
         }
       />
 

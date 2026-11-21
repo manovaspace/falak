@@ -88,11 +88,18 @@ export function useProviders(
   });
 }
 
+/** Query options of one provider with its expense summary; shared by the hook and prefetch. */
+export function providerDetailQueryOptions(id: string) {
+  return {
+    queryKey: providerKeys.detail(id),
+    queryFn: async () => providerDetailToUi(await opsApi.getProvider(id)),
+  };
+}
+
 /** One provider with its expense summary; inactive providers are included. */
 export function useProviderDetail(id: string, enabled = true) {
   return useQuery({
-    queryKey: providerKeys.detail(id),
-    queryFn: async () => providerDetailToUi(await opsApi.getProvider(id)),
+    ...providerDetailQueryOptions(id),
     enabled: enabled && id !== "",
   });
 }
