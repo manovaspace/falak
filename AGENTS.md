@@ -154,9 +154,9 @@ falak/
 
 ## Session pre-flight
 
-1. `rtk o port list` — confirm port 10102
+1. `o port list` — confirm port 10102
 2. `bun run selfcheck` — verify core domain and mocked API asserts pass before making edits
-3. `rtk git log --oneline -6 origin/main` — inspect recent commits
+3. `git log --oneline -6 origin/main` — inspect recent commits
 
 ## Definition of done
 
