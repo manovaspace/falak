@@ -8,6 +8,7 @@ import {
   ConfirmDialog,
   Skeleton,
 } from "@manovaspace/ui";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useState } from "react";
 import {
   useExpenseRevision,
@@ -17,6 +18,8 @@ import { apiErrorMessageKey } from "../../lib/errors";
 import { useI18n } from "../../lib/i18n";
 import { asExpenseId } from "../../lib/list/types";
 import type { Expense } from "../../lib/store";
+import { useLoadingLabel } from "../loading/LoadingSpinner";
+import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { PriceValue } from "../PriceValue";
 import { ChangeValueText } from "./ExpenseHistoryView";
 import {
@@ -51,6 +54,8 @@ export function ExpenseRevisionView({
   const { locale, t, localizeDigits } = useI18n();
   const ctx = useExpenseHistoryContext(expense);
   const detail = useExpenseRevision(asExpenseId(expense.id), revision);
+  // Held skeleton: the revision content and errors wait until it goes.
+  const showSkeleton = useMinimumVisible(detail.isPending, MIN_SKELETON_MS);
   const restore = useRestoreExpenseRevision();
   const [confirming, setConfirming] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -88,14 +93,9 @@ export function ExpenseRevisionView({
   return (
     <>
       <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
-        {detail.isPending && (
-          <div className="space-y-2" aria-busy="true">
-            <Skeleton className="h-5 w-2/3 rounded-md" />
-            <Skeleton className="h-40 w-full rounded-xl" />
-          </div>
-        )}
+        {showSkeleton && <ExpenseRevisionSkeleton />}
 
-        {detail.isError && (
+        {!showSkeleton && detail.isError && (
           <div
             role="alert"
             className="flex flex-col items-start gap-2 rounded-xl border border-destructive/30 p-3 text-xs text-destructive"
@@ -117,7 +117,7 @@ export function ExpenseRevisionView({
           </div>
         )}
 
-        {data && (
+        {!showSkeleton && data && (
           <>
             <p className="m-0 text-xs text-muted-foreground tabular-nums">
               {revisionStateLine(data.revision, data.created_at, ctx)}
@@ -179,7 +179,7 @@ export function ExpenseRevisionView({
         )}
       </div>
 
-      {restorable && data && (
+      {!showSkeleton && restorable && data && (
         <>
           <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
             <Button
@@ -204,5 +204,34 @@ export function ExpenseRevisionView({
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Placeholder shaped like the revision view: the state line, then the field
+ * cards in the same two-column grid as the snapshot.
+ */
+function ExpenseRevisionSkeleton({ cells = 4 }: { cells?: number }) {
+  const label = useLoadingLabel();
+  return (
+    <div className="space-y-3" aria-busy="true">
+      <span className="sr-only" role="status">
+        {label}
+      </span>
+      <div aria-hidden="true" className="space-y-3">
+        <Skeleton className="falak-skeleton h-3 w-1/2 rounded" />
+        <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {Array.from({ length: cells }, (_, cell) => (
+            <div
+              key={cell}
+              className="space-y-1.5 rounded-lg bg-muted/40 p-2.5"
+            >
+              <Skeleton className="falak-skeleton h-2.5 w-16 rounded" />
+              <Skeleton className="falak-skeleton h-3.5 w-3/4 rounded" />
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { RowList } from "@manovaspace/ui";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import type { ExpenseListQuery } from "../../lib/data/expenses";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -12,8 +13,9 @@ import {
 import { queryViewState } from "../../lib/query-state";
 import type { Expense } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
-import { MobileRowsSkeleton, TableRowsSkeleton } from "../loading/Skeletons";
+import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { ExpenseRow } from "./ExpenseRow";
+import { ExpenseRowsSkeleton } from "./ExpenseRowsSkeleton";
 
 /** Scroll-to-load expense list: rows accumulate as the next pages arrive. */
 export function ExpenseDirectory({
@@ -24,6 +26,7 @@ export function ExpenseDirectory({
   emptyState,
   selectedExpenseId,
   onOpen,
+  onPrefetch,
 }: {
   query: ExpenseListQuery;
   expenses: Expense[];
@@ -31,6 +34,8 @@ export function ExpenseDirectory({
     total: number;
     status: ListStatus;
     hasMore: boolean;
+    /** A next page is loading; the list shows its spinner, rows stay. */
+    isFetchingNextPage?: boolean;
     loadMore: () => void;
     refetch: () => void;
   };
@@ -38,6 +43,8 @@ export function ExpenseDirectory({
   emptyState: ListEmptyState;
   selectedExpenseId: string | null;
   onOpen: (expense: Expense) => void;
+  /** Called when a row is about to be opened, to warm its detail. */
+  onPrefetch?: (expense: Expense) => void;
 }) {
   const { t } = useI18n();
   const listStatus = list.status;
@@ -47,66 +54,46 @@ export function ExpenseDirectory({
     isEmpty: list.total === 0 && expenses.length === 0,
   });
   const initialLoading = listView === "loading" && expenses.length === 0;
+  // The skeleton is the only content while it is held: rows and the empty
+  // state wait until it goes, so they never render beside it.
+  const showSkeleton = useMinimumVisible(initialLoading, MIN_SKELETON_MS);
+
+  if (showSkeleton) return <ExpenseRowsSkeleton />;
 
   return (
-    <>
-      {initialLoading ? (
-        <div>
-          <div className="hidden md:block">
-            <table role="presentation" className="w-full">
-              <tbody>
-                <TableRowsSkeleton
-                  widths={[
-                    "w-10",
-                    "w-3/5",
-                    "w-20",
-                    "w-24",
-                    "w-20",
-                    "w-28",
-                    "w-6",
-                  ]}
-                />
-              </tbody>
-            </table>
-          </div>
-          <div className="md:hidden">
-            <MobileRowsSkeleton />
-          </div>
-        </div>
-      ) : null}
-
-      <ListResults
-        mode="load-more"
-        storageKey="expenses"
-        query={query}
-        total={list.total}
-        status={listStatus}
-        items={expenses}
-        onPageChange={() => undefined}
-        onSizeChange={() => undefined}
-        onLoadMore={list.loadMore}
-        hasMore={list.hasMore}
-        renderItems={(items) => (
-          <RowList variant="flush">
-            {items.map((expense) => (
-              <ExpenseRow
-                key={expense.id}
-                expense={expense}
-                selected={selectedExpenseId === expense.id}
-                onOpen={onOpen}
-              />
-            ))}
-          </RowList>
-        )}
-        emptyState={emptyState}
-        errorState={
-          <InlineLoadError
-            message={t("expensesLoadFailed")}
-            onRetry={list.refetch}
-          />
-        }
-        labels={labels}
-      />
-    </>
+    <ListResults
+      mode="load-more"
+      storageKey="expenses"
+      query={query}
+      total={list.total}
+      status={listStatus}
+      items={expenses}
+      onPageChange={() => undefined}
+      onSizeChange={() => undefined}
+      onLoadMore={list.loadMore}
+      hasMore={list.hasMore}
+      loadingMore={list.isFetchingNextPage}
+      renderItems={(items) => (
+        <RowList variant="flush">
+          {items.map((expense) => (
+            <ExpenseRow
+              key={expense.id}
+              expense={expense}
+              selected={selectedExpenseId === expense.id}
+              onOpen={onOpen}
+              onPrefetch={onPrefetch}
+            />
+          ))}
+        </RowList>
+      )}
+      emptyState={emptyState}
+      errorState={
+        <InlineLoadError
+          message={t("expensesLoadFailed")}
+          onRetry={list.refetch}
+        />
+      }
+      labels={labels}
+    />
   );
 }

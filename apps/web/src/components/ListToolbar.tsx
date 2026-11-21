@@ -71,8 +71,9 @@ type ListToolbarProps<T extends string> = {
   /** Optional handler to clear all chips when more than one chip is present. */
   onClearChips?: () => void;
   /**
-   * `framed`: sort (outlined) · search (bordered) · filter (filled primary), in
-   * that order. Default keeps filter · search · sort, with an unframed search.
+   * `framed`: sort (outlined) · search (bordered) · filter (outlined, same as
+   * sort), in that order. Default keeps filter · search · sort, with an
+   * unframed search.
    */
   variant?: "default" | "framed";
   className?: string;
@@ -83,9 +84,6 @@ const toolButton =
 
 const framedToolButton =
   "relative inline-grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-primary";
-
-const framedFilterButton =
-  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-primary";
 
 const framedSearchClass =
   "sm:max-w-none h-11 rounded-xl border border-border bg-card transition-colors focus-within:border-primary [&>div]:h-full [&_input]:h-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:shadow-none [&_input]:focus-visible:ring-0";
@@ -231,15 +229,10 @@ export default function ListToolbar<T extends string>({
     }
   };
 
-  // A framed filter is filled primary, so its count badge flips to the card surface.
-  const filterBadgeClass = framed
-    ? "bg-card text-foreground"
-    : "bg-primary text-primary-foreground";
-
   const filterButton = filter ? (
     <button
       type="button"
-      className={framed ? framedFilterButton : toolButton}
+      className={framed ? framedToolButton : toolButton}
       aria-label={t("filters")}
       aria-haspopup="dialog"
       title={t("filters")}
@@ -248,7 +241,7 @@ export default function ListToolbar<T extends string>({
       <Icon name="filter" className="size-5" />
       {filter.activeCount > 0 && (
         <span
-          className={`absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold leading-5 tabular-nums ${filterBadgeClass}`}
+          className={`absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground tabular-nums`}
         >
           {localizeDigits(String(filter.activeCount))}
         </span>

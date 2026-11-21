@@ -57,6 +57,11 @@ interface ListResultsBaseProps<T, TSort extends string> {
   onLoadMore(): void;
   hasMore: boolean;
   /**
+   * A next page is loading (load-more mode). Shows the trigger's spinner while
+   * `status` stays "ready", so rows never leave the list during a scroll load.
+   */
+  loadingMore?: boolean;
+  /**
    * Rows loaded so far for load-more mode, when the rendered items are groups
    * rather than rows (one card per operation). Defaults to `items.length`.
    */
@@ -147,6 +152,7 @@ export function ListResults<T, TSort extends string>({
   onSizeChange,
   onLoadMore,
   hasMore,
+  loadingMore = false,
   loadedCount,
   renderItem,
   renderItems,
@@ -326,7 +332,7 @@ export function ListResults<T, TSort extends string>({
               {/* Rows stay mounted while the next page loads; the trigger only adds a spinner. */}
               <InfiniteScrollTrigger
                 hasMore={hasMore}
-                loading={loading}
+                loading={loading || loadingMore}
                 failed={failed && items.length > 0}
                 onLoadMore={onLoadMore}
                 loadMoreLabel={labels.loadMore}

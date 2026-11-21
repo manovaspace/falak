@@ -1,11 +1,16 @@
 "use client";
 
 import { FloatingActionButton } from "@manovaspace/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import { useExpenseCategories } from "../lib/data/expense-categories";
-import { type PaymentInput, useExpenseDetail } from "../lib/data/expenses";
+import {
+  expenseDetailQueryOptions,
+  type PaymentInput,
+  useExpenseDetail,
+} from "../lib/data/expenses";
 import { displayName } from "../lib/display-name";
 import { expenseListLabels } from "../lib/expense-list-copy";
 import { useI18n } from "../lib/i18n";
@@ -41,6 +46,7 @@ export default function ExpensesPage({
 }: ExpensesPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const permissions = usePermissions();
+  const queryClient = useQueryClient();
   const { data: categories = [] } = useExpenseCategories();
   const expensesQuery = useExpensesQuery();
   const { query, list } = expensesQuery;
@@ -64,7 +70,9 @@ export default function ExpensesPage({
   const detail = useExpenseDetail(selectedExpenseId ?? undefined);
   const selectedExpense = detail.expense ?? selectedRow;
   const canRecord = permissions.has("expenses.payments.record");
-  const canEdit = permissions.has("expenses.write");
+  // Editing reads the fresh detail first, so it needs read as well as write.
+  const canEdit =
+    permissions.has("expenses.write") && permissions.has("expenses.read");
   const canReadHistory = permissions.has("expenses.history.read");
   const canRestore = permissions.has("expenses.history.restore");
   const cat = selectedExpense
@@ -89,6 +97,19 @@ export default function ExpensesPage({
     setPaymentOpen(false);
     setVoidTarget(null);
   }, []);
+
+  // Warms the detail the row is about to open, so the edit pen and the ledger
+  // are ready from the first frame. Same options as useExpenseDetail.
+  const canReadDetail = permissions.has("expenses.read");
+  const prefetchExpense = useCallback(
+    (expense: Expense) => {
+      if (!canReadDetail) return;
+      void queryClient.prefetchQuery(
+        expenseDetailQueryOptions(asExpenseId(expense.id)),
+      );
+    },
+    [canReadDetail, queryClient],
+  );
 
   const closeExpense = useCallback(() => {
     setSelectedExpenseId(null);
@@ -135,6 +156,7 @@ export default function ExpensesPage({
           emptyState={emptyState}
           selectedExpenseId={selectedExpenseId}
           onOpen={openExpense}
+          onPrefetch={prefetchExpense}
         />
       </ListPage>
 

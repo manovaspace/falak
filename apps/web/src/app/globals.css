@@ -2591,7 +2591,11 @@ body.dialog-open {
 /*
  * Loading skeletons: a soft light sweep over the muted surface. Unlayered so it
  * overrides the pulse and background utilities from @manovaspace/ui's Skeleton.
+ * Every kit Skeleton (data-slot="skeleton") gets the neutral sweep, not only
+ * the ones marked falak-skeleton: the kit default is bg-accent, which is the
+ * tenant brand colour, so a skeleton must never pick it up.
  */
+[data-slot="skeleton"],
 .falak-skeleton {
   background: linear-gradient(
     90deg,
@@ -2680,6 +2684,7 @@ body.dialog-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-slot="skeleton"],
   .falak-skeleton {
     animation: none;
     background: var(--muted);

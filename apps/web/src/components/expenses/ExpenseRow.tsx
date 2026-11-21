@@ -22,10 +22,13 @@ export function ExpenseRow({
   expense,
   selected,
   onOpen,
+  onPrefetch,
 }: {
   expense: Expense;
   selected: boolean;
   onOpen: (expense: Expense) => void;
+  /** Warms the detail before the row opens: on mouse hover and on press. */
+  onPrefetch?: (expense: Expense) => void;
 }) {
   const { locale, t } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
@@ -50,6 +53,10 @@ export function ExpenseRow({
       selected={selected}
       className="[--ui-row-gutter:0.5rem]"
       onPress={() => onOpen(expense)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") onPrefetch?.(expense);
+      }}
+      onPointerDown={() => onPrefetch?.(expense)}
     >
       <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
         <p className="m-0 line-clamp-2 break-words text-sm font-semibold text-foreground">

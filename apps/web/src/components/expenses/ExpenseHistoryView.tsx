@@ -1,10 +1,13 @@
 "use client";
 
 import { Button, Row, RowList, Skeleton } from "@manovaspace/ui";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useExpenseRevisions } from "../../lib/data/expenses";
 import { useI18n } from "../../lib/i18n";
 import { asExpenseId } from "../../lib/list/types";
 import type { Expense } from "../../lib/store";
+import { useLoadingLabel } from "../loading/LoadingSpinner";
+import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { PriceValue } from "../PriceValue";
 import {
   type ChangeLine,
@@ -146,17 +149,14 @@ export function ExpenseHistoryView({
   const ctx = useExpenseHistoryContext(expense);
 
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
+  // Held skeleton: the list, error and empty state wait until it goes.
+  const showSkeleton = useMinimumVisible(history.isPending, MIN_SKELETON_MS);
 
   return (
     <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
-      {history.isPending && (
-        <div className="space-y-2" aria-busy="true">
-          <Skeleton className="h-20 w-full rounded-xl" />
-          <Skeleton className="h-20 w-full rounded-xl" />
-        </div>
-      )}
+      {showSkeleton && <ExpenseHistorySkeleton />}
 
-      {history.isError && (
+      {!showSkeleton && history.isError && (
         <div
           role="alert"
           className="flex flex-col items-start gap-2 rounded-xl border border-destructive/30 p-3 text-xs text-destructive"
@@ -174,13 +174,13 @@ export function ExpenseHistoryView({
         </div>
       )}
 
-      {history.isSuccess && entries.length === 0 && (
+      {!showSkeleton && history.isSuccess && entries.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
           {t("expenseHistoryEmpty")}
         </p>
       )}
 
-      {entries.length > 0 && (
+      {!showSkeleton && entries.length > 0 && (
         <RowList variant="inset">
           {entries.map((entry) => {
             const current = entry.revision === expense.version;
@@ -242,6 +242,35 @@ export function ExpenseHistoryView({
           {t("expenseHistoryLoadMore")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Placeholder for the history list: three inset rows shaped like a history
+ * entry (action and version, actor and date, one change line).
+ */
+function ExpenseHistorySkeleton({ rows = 3 }: { rows?: number }) {
+  const label = useLoadingLabel();
+  return (
+    <div aria-busy="true">
+      <span className="sr-only" role="status">
+        {label}
+      </span>
+      <RowList variant="inset" aria-hidden="true">
+        {Array.from({ length: rows }, (_, row) => (
+          <Row key={row} aria-hidden="true">
+            <div className="w-full space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Skeleton className="falak-skeleton h-4 w-2/5 rounded" />
+                <Skeleton className="falak-skeleton h-3 w-12 rounded" />
+              </div>
+              <Skeleton className="falak-skeleton h-3 w-1/2 rounded" />
+              <Skeleton className="falak-skeleton h-3 w-3/5 rounded" />
+            </div>
+          </Row>
+        ))}
+      </RowList>
     </div>
   );
 }

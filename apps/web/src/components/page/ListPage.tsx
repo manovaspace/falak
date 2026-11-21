@@ -48,6 +48,26 @@ const FLAT_BODY_CLASS =
  */
 const EMPTY_HEADER_BELOW_LG_CLASS = "max-lg:[&>div:first-child]:hidden";
 
+/**
+ * Sticky toolbar spacing, constant at rest and pinned: 16 px above the toolbar
+ * content and 12 px below it. The toolbar keeps its own bottom border and
+ * opaque background.
+ */
+const STICKY_BAR_CLASS =
+  "[&_[data-sticky=true]]:!pt-4 [&_[data-sticky=true]]:!pb-3";
+
+/**
+ * The main content padding (p-4, p-6 from sm) sits above the toolbar at rest
+ * but not once it is pinned, so the gap would change on scroll. Pull the
+ * toolbar up by the same amount so the resting and pinned gap match. Where the
+ * header row is visible (from lg, or always when it holds a count or a
+ * description), that row's own bottom margin is cancelled here instead, so the
+ * gap between the header row and the toolbar stays as it was.
+ */
+const STICKY_BAR_OFFSET_CLASS =
+  "[&>[data-sticky=true]]:-mt-4 sm:[&>[data-sticky=true]]:-mt-6 lg:[&>[data-sticky=true]]:-mt-4";
+const STICKY_BAR_OFFSET_HEADER_VISIBLE_CLASS = "[&>[data-sticky=true]]:-mt-4";
+
 export function ListPage({
   children,
   className = "",
@@ -59,9 +79,12 @@ export function ListPage({
   const headerOnlyHoldsAction =
     Boolean(primaryAction) && !browser.description && !hasCount;
   const browserClassName = [
-    "space-y-3 !py-0 max-w-6xl [&_[data-sticky=true]]:!py-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
+    "space-y-3 !py-0 max-w-6xl [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
+    STICKY_BAR_CLASS,
+    headerOnlyHoldsAction
+      ? `${STICKY_BAR_OFFSET_CLASS} ${EMPTY_HEADER_BELOW_LG_CLASS}`
+      : STICKY_BAR_OFFSET_HEADER_VISIBLE_CLASS,
     FLAT_BODY_CLASS,
-    headerOnlyHoldsAction ? EMPTY_HEADER_BELOW_LG_CLASS : "",
   ]
     .filter(Boolean)
     .join(" ");

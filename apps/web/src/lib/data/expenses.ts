@@ -273,6 +273,29 @@ export function expenseRowsFromPages(
 }
 
 /**
+ * Status of the expense list as the toolbar and the list read it. "loading"
+ * only while nothing can be shown for the current query: no data yet, the
+ * rows are the previous filter's placeholder, or the category is not resolved.
+ * A next-page load or a background refetch keeps "ready", so the search
+ * placeholder keeps its count; the list shows its own "loading more" state.
+ */
+export function expenseListStatus({
+  isError,
+  hasData,
+  isPlaceholderData,
+  categoryReady,
+}: {
+  isError: boolean;
+  hasData: boolean;
+  isPlaceholderData: boolean;
+  categoryReady: boolean;
+}): ListStatus {
+  if (isError) return "error";
+  if (!hasData || isPlaceholderData || !categoryReady) return "loading";
+  return "ready";
+}
+
+/**
  * Expenses loaded page by page for scroll-to-load. The query key holds search,
  * filters and sort, never the page. Previous rows stay mounted while a new
  * filter loads, so the list never flashes empty between requests.
@@ -317,12 +340,12 @@ export function useExpensesInfiniteList(
   const total = pages?.at(-1)?.total ?? 0;
   // Placeholder pages belong to the previous filter: never page past them.
   const settled = !result.isPlaceholderData;
-  const status: ListStatus =
-    result.isError || (categorySlug && categories.isError)
-      ? "error"
-      : result.isFetching || !result.data || !categoryReady
-        ? "loading"
-        : "ready";
+  const status = expenseListStatus({
+    isError: result.isError || Boolean(categorySlug && categories.isError),
+    hasData: Boolean(result.data),
+    isPlaceholderData: result.isPlaceholderData,
+    categoryReady,
+  });
   return {
     items,
     total,
@@ -343,15 +366,23 @@ export function useExpensesInfiniteList(
  * One expense with its payment ledger. List rows omit the ledger, so the
  * timeline reads from here; roles without `expenses.read` never fire it.
  */
+/**
+ * Query options of one expense detail. The detail view and the row prefetch
+ * both use these, so the cache key and the fetcher cannot drift apart.
+ */
+export function expenseDetailQueryOptions(id: ExpenseId) {
+  return {
+    queryKey: expenseKeys.detail(id),
+    queryFn: async () => expenseToUi(await opsApi.getExpense(id)),
+  };
+}
+
 export function useExpenseDetail(id: ExpenseId | undefined, enabled = true) {
   const permissions = usePermissions();
   const allowed = Boolean(id) && enabled && permissions.has("expenses.read");
   const query = useQuery({
-    queryKey: expenseKeys.detail(id ?? asExpenseId("")),
-    queryFn: async () => {
-      if (!id) throw new Error("useExpenseDetail requires a expense id");
-      return expenseToUi(await opsApi.getExpense(id));
-    },
+    // The fetcher only runs when `allowed`, which requires an id.
+    ...expenseDetailQueryOptions(id ?? asExpenseId("")),
     enabled: allowed,
   });
   const status: ExpensesStatus = !allowed
