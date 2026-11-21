@@ -1,7 +1,13 @@
 "use client";
 
 import { Badge, Button, cn } from "@manovaspace/ui";
+import Link from "next/link";
 import { useState } from "react";
+import {
+  accountRefEnding,
+  financeAccountLabel,
+  useFinanceAccounts,
+} from "../../lib/data/finance-accounts";
 import {
   formatExpenseDate,
   formatExpenseDueDate,
@@ -47,6 +53,22 @@ export function ExpenseDetailView({
 }: ExpenseDetailViewProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [imageOpen, setImageOpen] = useState(false);
+  const { data: accounts } = useFinanceAccounts({ includeInactive: true });
+  // The expense names its account by holder and bank; the card ending comes
+  // from the account row, and the saved name stays when that row is not loaded.
+  const account = expense.accountId
+    ? accounts?.find((row) => row.id === expense.accountId)
+    : undefined;
+  const accountText = account
+    ? [
+        financeAccountLabel(account),
+        account.accountRef
+          ? `${t("accountEndingIn")} ${localizeDigits(accountRefEnding(account.accountRef))}`
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : expense.accountName;
   const status = expenseDetailStatus(expense);
 
   return (
@@ -231,6 +253,44 @@ export function ExpenseDetailView({
                 : formatFileSize(expense.fileSize, locale, localizeDigits, t)}
             </span>
           </div>
+          {expense.accountId && accountText && (
+            <Link
+              href={`/finance/accounts?open=${encodeURIComponent(expense.accountId)}`}
+              className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
+            >
+              <span className="min-w-0">
+                <span className="text-muted-foreground block text-[11px]">
+                  {t("expenseAccount")}
+                </span>
+                <span className="font-semibold text-foreground mt-0.5 block truncate">
+                  {accountText}
+                </span>
+              </span>
+              <Icon
+                name="chevron"
+                className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
+              />
+            </Link>
+          )}
+          {expense.providerId && expense.providerName && (
+            <Link
+              href={`/finance/providers?open=${encodeURIComponent(expense.providerId)}`}
+              className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
+            >
+              <span className="min-w-0">
+                <span className="text-muted-foreground block text-[11px]">
+                  {t("provider")}
+                </span>
+                <span className="font-semibold text-foreground mt-0.5 block truncate">
+                  {expense.providerName}
+                </span>
+              </span>
+              <Icon
+                name="chevron"
+                className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
+              />
+            </Link>
+          )}
         </div>
 
         {/* Title & Notes */}

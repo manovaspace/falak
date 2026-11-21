@@ -20,8 +20,8 @@ const original = {
   categoryId: "cat-1",
   purchaseAt: "2026-11-10T08:00:00.000Z",
   dueOn: "2026-11-20",
-  payerAccountId: "acc-1",
-  receiverId: "rcv-1",
+  accountId: "acc-1",
+  providerId: "rcv-1",
   notes: "note",
 } as unknown as Expense;
 
@@ -35,8 +35,8 @@ describe("expenseEditFormFrom", () => {
       categoryId: "cat-1",
       purchaseDate: "2026-11-10",
       dueOn: "2026-11-20",
-      payerAccountId: "acc-1",
-      receiverId: "rcv-1",
+      accountId: "acc-1",
+      providerId: "rcv-1",
       notes: "note",
     });
   });
@@ -79,16 +79,16 @@ describe("expenseEditBody", () => {
       ...base(),
       title: "",
       dueOn: "",
-      payerAccountId: "",
-      receiverId: "",
+      accountId: "",
+      providerId: "",
       notes: "   ",
     };
     assert.deepEqual(expenseEditBody(original, form), {
       expected_version: 4,
       title: null,
       due_on: null,
-      payer_account_id: null,
-      receiver_id: null,
+      account_id: null,
+      provider_id: null,
       notes: null,
     });
   });
@@ -144,10 +144,10 @@ describe("expenseEditErrors", () => {
     assert.equal(errors.purchaseDate, "expenseEditDateRequired");
   });
 
-  it("requires a payer once anything is paid", () => {
+  it("requires an account once anything is paid", () => {
     const paid = { ...original, paid: 500 } as unknown as Expense;
-    const errors = expenseEditErrors(paid, { ...base(), payerAccountId: "" });
-    assert.equal(errors.payerAccountId, "expensePayerRequired");
+    const errors = expenseEditErrors(paid, { ...base(), accountId: "" });
+    assert.equal(errors.accountId, "expenseAccountRequired");
   });
 
   it("rejects notes over the limit", () => {

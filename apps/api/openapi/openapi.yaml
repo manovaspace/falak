@@ -2888,6 +2888,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         description: { type: [string, "null"], maxLength: 500 }
         phone: { type: [string, "null"], maxLength: 32 }
+        is_active: { type: boolean }
     ProviderDetail:
       allOf:
         - $ref: "#/components/schemas/Provider"

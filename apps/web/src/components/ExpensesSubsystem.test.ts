@@ -126,7 +126,7 @@ describe("Expenses Subsystem", () => {
       "utf-8",
     );
     assert.ok(
-      !page.includes("count={"),
+      !/\bcount=\{/.test(page),
       "the count must not sit in the page header; it lives in the search placeholder",
     );
   });

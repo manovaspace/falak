@@ -130,7 +130,8 @@ export type ApiErrorMessageKey =
   | "subscriptionExpiredError"
   | "planLimitReached"
   | "expenseVersionConflict"
-  | "expenseRevisionNotFound";
+  | "expenseRevisionNotFound"
+  | "expenseAccountRequired";
 
 const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
   conflict: "actionConflict",
@@ -148,6 +149,7 @@ const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
   ["plan_limit_reached", "planLimitReached"],
   ["expense_version_conflict", "expenseVersionConflict"],
   ["expense_revision_not_found", "expenseRevisionNotFound"],
+  ["payment_account_required", "expenseAccountRequired"],
 ]);
 
 /**

@@ -3482,6 +3482,9 @@
               "null"
             ]
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,

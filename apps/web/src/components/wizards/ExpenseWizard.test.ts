@@ -48,7 +48,7 @@ describe("ExpenseWizard composition", () => {
     }
   });
 
-  it("opens category, payer and receiver as bottom sheets over the form", () => {
+  it("opens category, account and provider as bottom sheets over the form", () => {
     assert.equal(
       wizard.split("<EntityPickerSheet").length - 1,
       3,

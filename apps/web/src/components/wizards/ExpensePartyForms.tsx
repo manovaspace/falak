@@ -3,10 +3,10 @@
 import { Button } from "@manovaspace/ui";
 import { type FormEvent, useState } from "react";
 import {
-  type BankAccount,
-  useCreateBankAccount,
-} from "../../lib/data/bank-accounts";
-import { type Receiver, useCreateReceiver } from "../../lib/data/receivers";
+  type FinanceAccount,
+  useCreateFinanceAccount,
+} from "../../lib/data/finance-accounts";
+import { type Provider, useCreateProvider } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 
 const INPUT_CLASS =
@@ -81,16 +81,16 @@ function FormActions({
   );
 }
 
-/** Inline form that adds a bank account and hands it back selected. */
-export function BankAccountCreateForm({
+/** Inline form that adds a finance account and hands it back selected. */
+export function FinanceAccountCreateForm({
   onCancel,
   onCreated,
 }: {
   onCancel: () => void;
-  onCreated: (account: BankAccount) => void;
+  onCreated: (account: FinanceAccount) => void;
 }) {
   const { t } = useI18n();
-  const create = useCreateBankAccount();
+  const create = useCreateFinanceAccount();
   const [holderName, setHolderName] = useState("");
   const [bankName, setBankName] = useState("");
   const [accountRef, setAccountRef] = useState("");
@@ -108,21 +108,21 @@ export function BankAccountCreateForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <PartyTextField
-        id="wizard-bank-holder"
+        id="wizard-account-holder"
         label={t("holderName")}
         value={holderName}
         onChange={setHolderName}
         required
       />
       <PartyTextField
-        id="wizard-bank-name"
+        id="wizard-account-name"
         label={t("bankName")}
         value={bankName}
         onChange={setBankName}
         required
       />
       <PartyTextField
-        id="wizard-bank-ref"
+        id="wizard-account-ref"
         label={t("accountRefOptional")}
         value={accountRef}
         onChange={setAccountRef}
@@ -143,16 +143,16 @@ export function BankAccountCreateForm({
   );
 }
 
-/** Inline form that adds a receiver and hands it back selected. */
-export function ReceiverCreateForm({
+/** Inline form that adds a provider and hands it back selected. */
+export function ProviderCreateForm({
   onCancel,
   onCreated,
 }: {
   onCancel: () => void;
-  onCreated: (receiver: Receiver) => void;
+  onCreated: (provider: Provider) => void;
 }) {
   const { t } = useI18n();
-  const create = useCreateReceiver();
+  const create = useCreateProvider();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
@@ -170,21 +170,21 @@ export function ReceiverCreateForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <PartyTextField
-        id="wizard-receiver-name"
-        label={t("receiverName")}
+        id="wizard-provider-name"
+        label={t("providerName")}
         value={name}
         onChange={setName}
         required
       />
       <PartyTextField
-        id="wizard-receiver-description"
-        label={t("receiverDescription")}
+        id="wizard-provider-description"
+        label={t("providerDescription")}
         value={description}
         onChange={setDescription}
       />
       <PartyTextField
-        id="wizard-receiver-phone"
-        label={t("receiverPhone")}
+        id="wizard-provider-phone"
+        label={t("providerPhone")}
         value={phone}
         onChange={setPhone}
         ltr

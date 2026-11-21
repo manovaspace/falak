@@ -15,14 +15,15 @@ import {
 import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type BankAccount,
-  useBankAccounts,
-} from "../../lib/data/bank-accounts";
-import {
   type ExpenseCategory,
   useExpenseCategories,
 } from "../../lib/data/expense-categories";
-import { type Receiver, useReceivers } from "../../lib/data/receivers";
+import {
+  accountRefEnding,
+  type FinanceAccount,
+  useFinanceAccounts,
+} from "../../lib/data/finance-accounts";
+import { type Provider, useProviders } from "../../lib/data/providers";
 import {
   clearExpenseDraft,
   type ExpenseWizardDraft,
@@ -43,7 +44,10 @@ import {
   EntityPickerSheet,
   EntityPickerTrigger,
 } from "./EntityPicker";
-import { BankAccountCreateForm, ReceiverCreateForm } from "./ExpensePartyForms";
+import {
+  FinanceAccountCreateForm,
+  ProviderCreateForm,
+} from "./ExpensePartyForms";
 import { StepSection, SuccessContent } from "./StepContent";
 import { useSubmitState } from "./WizardComponents";
 
@@ -168,11 +172,11 @@ export function ExpenseWizard({
   const [purchaseDate, setPurchaseDate] = useState<string>(
     initialDraft?.purchaseDate || getTodayString(),
   );
-  const [payerAccountId, setPayerAccountId] = useState<string>(
-    initialDraft?.payerAccountId ?? "",
+  const [accountId, setAccountId] = useState<string>(
+    initialDraft?.accountId ?? "",
   );
-  const [receiverId, setReceiverId] = useState<string>(
-    initialDraft?.receiverId ?? "",
+  const [providerId, setProviderId] = useState<string>(
+    initialDraft?.providerId ?? "",
   );
   const [paidAmount, setPaidAmount] = useState<string>(
     initialDraft?.paidAmount ?? "",
@@ -189,12 +193,12 @@ export function ExpenseWizard({
   const [showFullPreview, setShowFullPreview] = useState(false);
   const [isCategoryPageOpen, setIsCategoryPageOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
-  const [isPayerPageOpen, setIsPayerPageOpen] = useState(false);
-  const [payerQuery, setPayerQuery] = useState("");
-  const [isAddingPayer, setIsAddingPayer] = useState(false);
-  const [isReceiverPageOpen, setIsReceiverPageOpen] = useState(false);
-  const [receiverQuery, setReceiverQuery] = useState("");
-  const [isAddingReceiver, setIsAddingReceiver] = useState(false);
+  const [isAccountPageOpen, setIsAccountPageOpen] = useState(false);
+  const [accountQuery, setAccountQuery] = useState("");
+  const [isAddingAccount, setIsAddingAccount] = useState(false);
+  const [isProviderPageOpen, setIsProviderPageOpen] = useState(false);
+  const [providerQuery, setProviderQuery] = useState("");
+  const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // While "paid in full" is checked the paid amount is the total, so it
@@ -215,8 +219,8 @@ export function ExpenseWizard({
     purchaseDate,
     paidAmount,
     paidAll,
-    payerAccountId,
-    receiverId,
+    accountId,
+    providerId,
     dueOn,
     notes,
     ...(imageData
@@ -265,8 +269,8 @@ export function ExpenseWizard({
     purchaseDate,
     paidAmount,
     paidAll,
-    payerAccountId,
-    receiverId,
+    accountId,
+    providerId,
     dueOn,
     notes,
     imageData,
@@ -283,30 +287,36 @@ export function ExpenseWizard({
     };
   }, [orgId, userId]);
 
-  // Payer and receiver lists: the full list drives the field labels and the
+  // Account and provider lists: the full list drives the field labels and the
   // unfiltered page; a typed search asks the server for matching rows only.
-  const payerAll = useBankAccounts("");
-  const payerSearch = useDebouncedValue(
-    payerQuery,
+  const accountAll = useFinanceAccounts();
+  const accountSearch = useDebouncedValue(
+    accountQuery,
     PICKER_SEARCH_DELAY_MS,
   ).trim();
-  const payerSearched = useBankAccounts(payerSearch, payerSearch !== "");
-  const payerList = payerSearch ? payerSearched : payerAll;
-  const receiverAll = useReceivers("");
-  const receiverSearch = useDebouncedValue(
-    receiverQuery,
+  const accountSearched = useFinanceAccounts({
+    q: accountSearch,
+    enabled: accountSearch !== "",
+  });
+  const accountList = accountSearch ? accountSearched : accountAll;
+  const providerAll = useProviders();
+  const providerSearch = useDebouncedValue(
+    providerQuery,
     PICKER_SEARCH_DELAY_MS,
   ).trim();
-  const receiverSearched = useReceivers(receiverSearch, receiverSearch !== "");
-  const receiverList = receiverSearch ? receiverSearched : receiverAll;
+  const providerSearched = useProviders({
+    q: providerSearch,
+    enabled: providerSearch !== "",
+  });
+  const providerList = providerSearch ? providerSearched : providerAll;
 
   const selectedCategory =
     categories.find((cat) => cat.id === categoryId) || categories[0];
-  const selectedPayer: BankAccount | undefined = payerAll.data?.find(
-    (account) => account.id === payerAccountId,
+  const selectedAccount: FinanceAccount | undefined = accountAll.data?.find(
+    (account) => account.id === accountId,
   );
-  const selectedReceiver: Receiver | undefined = receiverAll.data?.find(
-    (receiver) => receiver.id === receiverId,
+  const selectedProvider: Provider | undefined = providerAll.data?.find(
+    (provider) => provider.id === providerId,
   );
 
   const normalizedCategoryQuery = categoryQuery.trim().toLowerCase();
@@ -320,14 +330,14 @@ export function ExpenseWizard({
     );
   });
 
-  const payerOptions: EntityPickerOption[] = (payerList.data ?? []).map(
+  const accountOptions: EntityPickerOption[] = (accountList.data ?? []).map(
     (account) => ({
       id: account.id,
       label: account.holderName,
       description: [
         account.bankName,
         account.accountRef
-          ? `${t("accountEndingIn")} ${localizeDigits(account.accountRef.slice(-4))}`
+          ? `${t("accountEndingIn")} ${localizeDigits(accountRefEnding(account.accountRef))}`
           : "",
       ]
         .filter(Boolean)
@@ -335,13 +345,13 @@ export function ExpenseWizard({
       icon: "user",
     }),
   );
-  const receiverOptions: EntityPickerOption[] = (receiverList.data ?? []).map(
-    (receiver) => ({
-      id: receiver.id,
-      label: receiver.name,
+  const providerOptions: EntityPickerOption[] = (providerList.data ?? []).map(
+    (provider) => ({
+      id: provider.id,
+      label: provider.name,
       description: [
-        receiver.description,
-        receiver.phone ? localizeDigits(receiver.phone) : "",
+        provider.description,
+        provider.phone ? localizeDigits(provider.phone) : "",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -352,10 +362,10 @@ export function ExpenseWizard({
   // Each picker is a bottom sheet over the form; closing one resets its add form.
   function closePickers() {
     setIsCategoryPageOpen(false);
-    setIsPayerPageOpen(false);
-    setIsAddingPayer(false);
-    setIsReceiverPageOpen(false);
-    setIsAddingReceiver(false);
+    setIsAccountPageOpen(false);
+    setIsAddingAccount(false);
+    setIsProviderPageOpen(false);
+    setIsAddingProvider(false);
   }
 
   const handleFileProcess = (file: File) => {
@@ -414,7 +424,7 @@ export function ExpenseWizard({
     parsedAmount > 0 &&
       categoryId &&
       !paidExceedsTotal &&
-      (parsedPaid === 0 || payerAccountId),
+      (parsedPaid === 0 || accountId),
   );
 
   const handleSubmit = async (e?: FormEvent) => {
@@ -429,8 +439,8 @@ export function ExpenseWizard({
         amount: parsedAmount,
         // Only money actually paid becomes a ledger entry; zero stays unpaid.
         ...(parsedPaid > 0 ? { paidAmount: parsedPaid } : {}),
-        ...(payerAccountId ? { payerAccountId } : {}),
-        ...(receiverId ? { receiverId } : {}),
+        ...(accountId ? { accountId } : {}),
+        ...(providerId ? { providerId } : {}),
         ...(showDueDate && dueOn ? { dueOn } : {}),
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
@@ -837,7 +847,7 @@ export function ExpenseWizard({
                 />
               </div>
 
-              {/* Total and payer */}
+              {/* Total and account */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
                   <label
@@ -861,46 +871,46 @@ export function ExpenseWizard({
 
                 <div className="flex flex-col gap-1.5">
                   <label
-                    htmlFor="wizard-expense-payer"
+                    htmlFor="wizard-expense-account"
                     className="text-xs font-semibold text-foreground"
                   >
-                    {t("payer")}
+                    {t("expenseAccount")}
                   </label>
                   <EntityPickerTrigger
-                    id="wizard-expense-payer"
+                    id="wizard-expense-account"
                     icon="user"
-                    label={selectedPayer?.holderName}
-                    placeholder={t("selectPayer")}
+                    label={selectedAccount?.holderName}
+                    placeholder={t("selectAccount")}
                     onClick={() => {
-                      setPayerQuery("");
-                      setIsPayerPageOpen(true);
+                      setAccountQuery("");
+                      setIsAccountPageOpen(true);
                     }}
                   />
-                  {parsedPaid > 0 && !payerAccountId && (
+                  {parsedPaid > 0 && !accountId && (
                     <p className="text-xs text-destructive">
-                      {t("expensePayerRequired")}
+                      {t("expenseAccountRequired")}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Receiver and paid amount */}
+              {/* Provider and paid amount */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
                   <label
-                    htmlFor="wizard-expense-receiver"
+                    htmlFor="wizard-expense-provider"
                     className="text-xs font-semibold text-foreground"
                   >
-                    {t("receiver")}
+                    {t("provider")}
                   </label>
                   <EntityPickerTrigger
-                    id="wizard-expense-receiver"
+                    id="wizard-expense-provider"
                     icon="users"
-                    label={selectedReceiver?.name}
-                    placeholder={t("selectReceiver")}
+                    label={selectedProvider?.name}
+                    placeholder={t("selectProvider")}
                     onClick={() => {
-                      setReceiverQuery("");
-                      setIsReceiverPageOpen(true);
+                      setProviderQuery("");
+                      setIsProviderPageOpen(true);
                     }}
                   />
                 </div>
@@ -1011,60 +1021,60 @@ export function ExpenseWizard({
         onRetry={() => void categoriesQuery.refetch()}
       />
       <EntityPickerSheet
-        open={isPayerPageOpen}
+        open={isAccountPageOpen}
         onClose={closePickers}
-        title={t("payer")}
-        searchPlaceholder={t("searchBankAccounts")}
-        query={payerQuery}
-        onQueryChange={setPayerQuery}
-        options={payerOptions}
-        isLoading={payerList.isPending}
-        isError={payerList.isError}
-        onRetry={() => void payerList.refetch()}
-        selectedId={payerAccountId || null}
+        title={t("expenseAccount")}
+        searchPlaceholder={t("searchFinanceAccounts")}
+        query={accountQuery}
+        onQueryChange={setAccountQuery}
+        options={accountOptions}
+        isLoading={accountList.isPending}
+        isError={accountList.isError}
+        onRetry={() => void accountList.refetch()}
+        selectedId={accountId || null}
         onSelect={(id) => {
-          setPayerAccountId(id ?? "");
+          setAccountId(id ?? "");
           closePickers();
         }}
-        noneOption={parsedPaid > 0 ? undefined : { label: t("noPayer") }}
-        addLabel={t("addBankAccount")}
-        onAdd={() => setIsAddingPayer(true)}
-        isAdding={isAddingPayer}
+        noneOption={parsedPaid > 0 ? undefined : { label: t("noAccount") }}
+        addLabel={t("addFinanceAccount")}
+        onAdd={() => setIsAddingAccount(true)}
+        isAdding={isAddingAccount}
         addForm={
-          <BankAccountCreateForm
-            onCancel={() => setIsAddingPayer(false)}
+          <FinanceAccountCreateForm
+            onCancel={() => setIsAddingAccount(false)}
             onCreated={(account) => {
-              setPayerAccountId(account.id);
+              setAccountId(account.id);
               closePickers();
             }}
           />
         }
       />
       <EntityPickerSheet
-        open={isReceiverPageOpen}
+        open={isProviderPageOpen}
         onClose={closePickers}
-        title={t("receiver")}
-        searchPlaceholder={t("searchReceivers")}
-        query={receiverQuery}
-        onQueryChange={setReceiverQuery}
-        options={receiverOptions}
-        isLoading={receiverList.isPending}
-        isError={receiverList.isError}
-        onRetry={() => void receiverList.refetch()}
-        selectedId={receiverId || null}
+        title={t("provider")}
+        searchPlaceholder={t("searchProviders")}
+        query={providerQuery}
+        onQueryChange={setProviderQuery}
+        options={providerOptions}
+        isLoading={providerList.isPending}
+        isError={providerList.isError}
+        onRetry={() => void providerList.refetch()}
+        selectedId={providerId || null}
         onSelect={(id) => {
-          setReceiverId(id ?? "");
+          setProviderId(id ?? "");
           closePickers();
         }}
-        noneOption={{ label: t("noReceiver") }}
-        addLabel={t("addReceiver")}
-        onAdd={() => setIsAddingReceiver(true)}
-        isAdding={isAddingReceiver}
+        noneOption={{ label: t("noProvider") }}
+        addLabel={t("addProvider")}
+        onAdd={() => setIsAddingProvider(true)}
+        isAdding={isAddingProvider}
         addForm={
-          <ReceiverCreateForm
-            onCancel={() => setIsAddingReceiver(false)}
-            onCreated={(receiver) => {
-              setReceiverId(receiver.id);
+          <ProviderCreateForm
+            onCancel={() => setIsAddingProvider(false)}
+            onCreated={(provider) => {
+              setProviderId(provider.id);
               closePickers();
             }}
           />

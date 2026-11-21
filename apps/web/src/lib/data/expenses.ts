@@ -91,6 +91,8 @@ export type ExpenseFilterParams = Omit<
 
 const STATUS_FILTER = "status";
 const CATEGORY_FILTER = "category";
+const ACCOUNT_FILTER = "account";
+const PROVIDER_FILTER = "provider";
 
 function filterValue(
   query: Pick<ExpenseListQuery, "filters">,
@@ -129,6 +131,20 @@ export function expenseCategoryOf(
   return filterValue(query, CATEGORY_FILTER);
 }
 
+/** Optional finance account filter (the account id) from the shared query filters. */
+export function expenseAccountOf(
+  query: Pick<ExpenseListQuery, "filters">,
+): string | undefined {
+  return filterValue(query, ACCOUNT_FILTER);
+}
+
+/** Optional provider filter (the provider id) from the shared query filters. */
+export function expenseProviderOf(
+  query: Pick<ExpenseListQuery, "filters">,
+): string | undefined {
+  return filterValue(query, PROVIDER_FILTER);
+}
+
 /**
  * Category id for a category slug. Undefined while the categories are not
  * loaded or when no category has that slug.
@@ -157,6 +173,10 @@ export function expenseFilterParams(
   if (status !== "all") params.status = status;
   const categoryId = expenseCategoryIdOf(expenseCategoryOf(query), categories);
   if (categoryId) params.category_id = categoryId;
+  const accountId = expenseAccountOf(query);
+  if (accountId) params.account_id = accountId;
+  const providerId = expenseProviderOf(query);
+  if (providerId) params.provider_id = providerId;
   return params;
 }
 
@@ -183,6 +203,10 @@ export function expenseListQueryFromSearch(search: string): ExpenseListQuery {
   if (status !== "all") filters[STATUS_FILTER] = status;
   const category = params.get(CATEGORY_FILTER)?.trim();
   if (category) filters[CATEGORY_FILTER] = category;
+  const account = params.get(ACCOUNT_FILTER)?.trim();
+  if (account) filters[ACCOUNT_FILTER] = account;
+  const provider = params.get(PROVIDER_FILTER)?.trim();
+  if (provider) filters[PROVIDER_FILTER] = provider;
   return {
     page: 1,
     size: EXPENSE_LIST_PAGE_SIZE,
@@ -194,7 +218,8 @@ export function expenseListQueryFromSearch(search: string): ExpenseListQuery {
 
 /**
  * Canonical expense URL: search, filter and sort only. Defaults are omitted, so
- * a fresh list has no query string. The category is written as its slug.
+ * a fresh list has no query string. The category is written as its slug; the
+ * account and provider are written as their ids.
  */
 export function expenseListSearch(query: ExpenseListQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -204,6 +229,10 @@ export function expenseListSearch(query: ExpenseListQuery): URLSearchParams {
   if (status !== "all") params.set(STATUS_FILTER, status);
   const category = expenseCategoryOf(query);
   if (category) params.set(CATEGORY_FILTER, category);
+  const account = expenseAccountOf(query);
+  if (account) params.set(ACCOUNT_FILTER, account);
+  const provider = expenseProviderOf(query);
+  if (provider) params.set(PROVIDER_FILTER, provider);
   if (query.sort !== DEFAULT_EXPENSE_SORT) params.set("sort", query.sort);
   return params;
 }

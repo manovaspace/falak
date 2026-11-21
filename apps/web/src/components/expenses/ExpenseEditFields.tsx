@@ -17,7 +17,7 @@ import {
 import type { ExpenseEditOptions } from "./use-expense-edit-options";
 
 /** The picker sheet open over the form, if any. */
-export type EditPicker = "category" | "payer" | "receiver";
+export type EditPicker = "category" | "account" | "provider";
 
 export type ExpenseEditFieldsProps = {
   expense: Expense;
@@ -119,7 +119,7 @@ export function ExpenseEditFields({
           </div>
         </div>
 
-        {/* Category and payer */}
+        {/* Category and account */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <span className={LABEL_CLASS}>{t("expenseCategory")}</span>
@@ -138,37 +138,37 @@ export function ExpenseEditFields({
             )}
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>{t("payer")}</span>
+            <span className={LABEL_CLASS}>{t("expenseAccount")}</span>
             <EntityPickerTrigger
-              id="expense-edit-payer"
+              id="expense-edit-account"
               icon="user"
-              label={options.payer.labelOf(form.payerAccountId)}
-              placeholder={t("selectPayer")}
-              onClick={() => onPickerChange("payer")}
+              label={options.account.labelOf(form.accountId)}
+              placeholder={t("selectAccount")}
+              onClick={() => onPickerChange("account")}
             />
             {expense.paid > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("expenseEditPayerLockedHint")}
+                {t("expenseEditAccountLockedHint")}
               </p>
             )}
-            {errors.payerAccountId && (
+            {errors.accountId && (
               <p role="alert" className={ERROR_CLASS}>
-                {t(errors.payerAccountId)}
+                {t(errors.accountId)}
               </p>
             )}
           </div>
         </div>
 
-        {/* Receiver and due date */}
+        {/* Provider and due date */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>{t("receiver")}</span>
+            <span className={LABEL_CLASS}>{t("provider")}</span>
             <EntityPickerTrigger
-              id="expense-edit-receiver"
+              id="expense-edit-provider"
               icon="users"
-              label={options.receiver.labelOf(form.receiverId)}
-              placeholder={t("selectReceiver")}
-              onClick={() => onPickerChange("receiver")}
+              label={options.provider.labelOf(form.providerId)}
+              placeholder={t("selectProvider")}
+              onClick={() => onPickerChange("provider")}
             />
           </div>
           <div className="space-y-1.5">
@@ -221,40 +221,40 @@ export function ExpenseEditFields({
         }}
       />
       <EntityPickerSheet
-        open={picker === "payer"}
+        open={picker === "account"}
         onClose={() => onPickerChange(null)}
-        title={t("payer")}
-        searchPlaceholder={t("searchBankAccounts")}
-        query={options.payer.query}
-        onQueryChange={options.payer.setQuery}
-        options={options.payer.options}
-        isLoading={options.payer.isLoading}
-        isError={options.payer.isError}
-        onRetry={options.payer.retry}
-        selectedId={form.payerAccountId || null}
+        title={t("expenseAccount")}
+        searchPlaceholder={t("searchFinanceAccounts")}
+        query={options.account.query}
+        onQueryChange={options.account.setQuery}
+        options={options.account.options}
+        isLoading={options.account.isLoading}
+        isError={options.account.isError}
+        onRetry={options.account.retry}
+        selectedId={form.accountId || null}
         onSelect={(id) => {
-          onFieldChange("payerAccountId", id ?? "");
+          onFieldChange("accountId", id ?? "");
           onPickerChange(null);
         }}
-        noneOption={expense.paid > 0 ? undefined : { label: t("noPayer") }}
+        noneOption={expense.paid > 0 ? undefined : { label: t("noAccount") }}
       />
       <EntityPickerSheet
-        open={picker === "receiver"}
+        open={picker === "provider"}
         onClose={() => onPickerChange(null)}
-        title={t("receiver")}
-        searchPlaceholder={t("searchReceivers")}
-        query={options.receiver.query}
-        onQueryChange={options.receiver.setQuery}
-        options={options.receiver.options}
-        isLoading={options.receiver.isLoading}
-        isError={options.receiver.isError}
-        onRetry={options.receiver.retry}
-        selectedId={form.receiverId || null}
+        title={t("provider")}
+        searchPlaceholder={t("searchProviders")}
+        query={options.provider.query}
+        onQueryChange={options.provider.setQuery}
+        options={options.provider.options}
+        isLoading={options.provider.isLoading}
+        isError={options.provider.isError}
+        onRetry={options.provider.retry}
+        selectedId={form.providerId || null}
         onSelect={(id) => {
-          onFieldChange("receiverId", id ?? "");
+          onFieldChange("providerId", id ?? "");
           onPickerChange(null);
         }}
-        noneOption={{ label: t("noReceiver") }}
+        noneOption={{ label: t("noProvider") }}
       />
     </>
   );

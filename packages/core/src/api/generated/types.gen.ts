@@ -316,6 +316,7 @@ export type ProviderPatch = {
     name?: string;
     description?: string | null;
     phone?: string | null;
+    is_active?: boolean;
 };
 
 export type ProviderDetail = Provider & {
