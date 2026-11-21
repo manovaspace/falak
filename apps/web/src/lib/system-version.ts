@@ -17,7 +17,6 @@ export function systemVersionLabels(
     versionField: t("systemVersionVersionField"),
     buildIdField: t("systemVersionBuildIdField"),
     builtAtField: t("systemVersionBuiltAtField"),
-    contractVersionField: t("systemVersionContractField"),
     apiUnavailable: t("systemVersionApiUnavailable"),
     copySystemInfo: t("systemVersionCopy"),
     copied: t("systemVersionCopied"),

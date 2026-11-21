@@ -26,6 +26,12 @@ describe("formatBuildTime", () => {
     expect(formatted).toContain("2026");
     expect(formatted.endsWith(" UTC")).toBe(true);
   });
+
+  it("formats a Persian locale in Jalali calendar and Tehran time", () => {
+    expect(formatBuildTime("2026-09-03T04:45:00Z", "fa-IR")).toBe(
+      "۱۲ شهریور، ۰۸:۱۵",
+    );
+  });
 });
 
 describe("version-info utilities", () => {

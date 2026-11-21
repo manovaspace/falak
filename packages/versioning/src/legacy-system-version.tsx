@@ -14,7 +14,6 @@ const legacyLabels = {
   versionField: "Version:",
   buildIdField: "Build SHA:",
   builtAtField: "Built At:",
-  contractVersionField: "Contract:",
   apiUnavailable: "سرویس در دسترس نیست یا در حال بوت می‌باشد",
   copySystemInfo: "کپی مشخصات سیستم",
   copied: "✓ کپی شد!",
