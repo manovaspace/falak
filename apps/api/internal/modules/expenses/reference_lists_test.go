@@ -20,50 +20,50 @@ type fakeReferenceStore struct {
 	Store
 
 	gotFilter     ReferenceListFilter
-	bankAccounts  []BankAccount
-	insertedBank  BankAccountInput
-	bankPatch     BankAccountPatch
+	accounts      []Account
+	insertedBank  AccountInput
+	bankPatch     AccountPatch
 	bankErr       error
-	receivers     []Receiver
-	insertedRecv  ReceiverInput
-	receiverPatch ReceiverPatch
-	receiverErr   error
+	providers     []Provider
+	insertedRecv  ProviderInput
+	providerPatch ProviderPatch
+	providerErr   error
 }
 
-func (s *fakeReferenceStore) BankAccounts(_ context.Context, filter ReferenceListFilter) ([]BankAccount, error) {
+func (s *fakeReferenceStore) Accounts(_ context.Context, filter ReferenceListFilter) ([]Account, error) {
 	s.gotFilter = filter
-	return s.bankAccounts, nil
+	return s.accounts, nil
 }
 
-func (s *fakeReferenceStore) InsertBankAccount(_ context.Context, input BankAccountInput) (BankAccount, error) {
+func (s *fakeReferenceStore) InsertAccount(_ context.Context, input AccountInput) (Account, error) {
 	s.insertedBank = input
-	return BankAccount{ID: uuid.NewString(), HolderName: input.HolderName, BankName: input.BankName, IsActive: true}, nil
+	return Account{ID: uuid.NewString(), HolderName: input.HolderName, BankName: input.BankName, IsActive: true}, nil
 }
 
-func (s *fakeReferenceStore) UpdateBankAccount(_ context.Context, _ uuid.UUID, patch BankAccountPatch) (BankAccount, error) {
+func (s *fakeReferenceStore) UpdateAccount(_ context.Context, _ uuid.UUID, patch AccountPatch) (Account, error) {
 	s.bankPatch = patch
 	if s.bankErr != nil {
-		return BankAccount{}, s.bankErr
+		return Account{}, s.bankErr
 	}
-	return BankAccount{ID: uuid.NewString(), HolderName: "updated", BankName: "bank", IsActive: true}, nil
+	return Account{ID: uuid.NewString(), HolderName: "updated", BankName: "bank", IsActive: true}, nil
 }
 
-func (s *fakeReferenceStore) Receivers(_ context.Context, filter ReferenceListFilter) ([]Receiver, error) {
+func (s *fakeReferenceStore) Providers(_ context.Context, filter ReferenceListFilter) ([]Provider, error) {
 	s.gotFilter = filter
-	return s.receivers, nil
+	return s.providers, nil
 }
 
-func (s *fakeReferenceStore) InsertReceiver(_ context.Context, input ReceiverInput) (Receiver, error) {
+func (s *fakeReferenceStore) InsertProvider(_ context.Context, input ProviderInput) (Provider, error) {
 	s.insertedRecv = input
-	return Receiver{ID: uuid.NewString(), Name: input.Name, IsActive: true}, nil
+	return Provider{ID: uuid.NewString(), Name: input.Name, IsActive: true}, nil
 }
 
-func (s *fakeReferenceStore) UpdateReceiver(_ context.Context, _ uuid.UUID, patch ReceiverPatch) (Receiver, error) {
-	s.receiverPatch = patch
-	if s.receiverErr != nil {
-		return Receiver{}, s.receiverErr
+func (s *fakeReferenceStore) UpdateProvider(_ context.Context, _ uuid.UUID, patch ProviderPatch) (Provider, error) {
+	s.providerPatch = patch
+	if s.providerErr != nil {
+		return Provider{}, s.providerErr
 	}
-	return Receiver{ID: uuid.NewString(), Name: "updated", IsActive: true}, nil
+	return Provider{ID: uuid.NewString(), Name: "updated", IsActive: true}, nil
 }
 
 // referenceApp mounts the reference-list routes the way RegisterRoutes does,
@@ -71,12 +71,12 @@ func (s *fakeReferenceStore) UpdateReceiver(_ context.Context, _ uuid.UUID, patc
 func referenceApp(store *fakeReferenceStore) *fiber.App {
 	handler := Handler{Store: store}
 	app := newTestApp()
-	app.Get("/bank-accounts", handler.listBankAccounts)
-	app.Post("/bank-accounts", handler.createBankAccount)
-	app.Patch("/bank-accounts/:id", handler.updateBankAccount)
-	app.Get("/receivers", handler.listReceivers)
-	app.Post("/receivers", handler.createReceiver)
-	app.Patch("/receivers/:id", handler.updateReceiver)
+	app.Get("/accounts", handler.listAccounts)
+	app.Post("/accounts", handler.createAccount)
+	app.Patch("/accounts/:id", handler.updateAccount)
+	app.Get("/providers", handler.listProviders)
+	app.Post("/providers", handler.createProvider)
+	app.Patch("/providers/:id", handler.updateProvider)
 	return app
 }
 
@@ -96,11 +96,11 @@ func sendJSON(t *testing.T, app *fiber.App, method, path, body string) (int, str
 	return response.StatusCode, string(contents)
 }
 
-func TestBankAccountsListReturnsArrayAndPassesFilter(t *testing.T) {
-	store := &fakeReferenceStore{bankAccounts: []BankAccount{{ID: uuid.NewString(), HolderName: "Ali", BankName: "Mellat", IsActive: true}}}
+func TestAccountsListReturnsArrayAndPassesFilter(t *testing.T) {
+	store := &fakeReferenceStore{accounts: []Account{{ID: uuid.NewString(), HolderName: "Ali", BankName: "Mellat", IsActive: true}}}
 	app := referenceApp(store)
 
-	status, body := sendJSON(t, app, http.MethodGet, "/bank-accounts?q=%20mel%20&include_inactive=true", "")
+	status, body := sendJSON(t, app, http.MethodGet, "/accounts?q=%20mel%20&include_inactive=true", "")
 	if status != http.StatusOK {
 		t.Fatalf("status = %d body=%s, want 200", status, body)
 	}
@@ -124,9 +124,9 @@ func TestBankAccountsListReturnsArrayAndPassesFilter(t *testing.T) {
 func TestReferenceListRejectsBadQuery(t *testing.T) {
 	app := referenceApp(&fakeReferenceStore{})
 	for _, path := range []string{
-		"/bank-accounts?include_inactive=maybe",
-		"/bank-accounts?q=" + strings.Repeat("ا", 201),
-		"/receivers?include_inactive=2",
+		"/accounts?include_inactive=maybe",
+		"/accounts?q=" + strings.Repeat("ا", 201),
+		"/providers?include_inactive=2",
 	} {
 		status, _ := sendJSON(t, app, http.MethodGet, path, "")
 		if status != http.StatusBadRequest {
@@ -135,7 +135,7 @@ func TestReferenceListRejectsBadQuery(t *testing.T) {
 	}
 }
 
-func TestBankAccountCreateValidationRunsBeforeTheStore(t *testing.T) {
+func TestAccountCreateValidationRunsBeforeTheStore(t *testing.T) {
 	long := strings.Repeat("ا", 121)
 	for _, test := range []struct {
 		name string
@@ -150,7 +150,7 @@ func TestBankAccountCreateValidationRunsBeforeTheStore(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store := &fakeReferenceStore{}
-			status, body := sendJSON(t, referenceApp(store), http.MethodPost, "/bank-accounts", test.body)
+			status, body := sendJSON(t, referenceApp(store), http.MethodPost, "/accounts", test.body)
 			if status != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400", status)
 			}
@@ -161,9 +161,9 @@ func TestBankAccountCreateValidationRunsBeforeTheStore(t *testing.T) {
 	}
 }
 
-func TestBankAccountCreateTrimsAndReturns201(t *testing.T) {
+func TestAccountCreateTrimsAndReturns201(t *testing.T) {
 	store := &fakeReferenceStore{}
-	status, _ := sendJSON(t, referenceApp(store), http.MethodPost, "/bank-accounts",
+	status, _ := sendJSON(t, referenceApp(store), http.MethodPost, "/accounts",
 		`{"holder_name":"  Ali Rezaei ","bank_name":" Mellat ","holder_subject":"  ","account_ref":" IR12 "}`)
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want 201", status)
@@ -179,27 +179,27 @@ func TestBankAccountCreateTrimsAndReturns201(t *testing.T) {
 	}
 }
 
-func TestBankAccountPatchValidation(t *testing.T) {
+func TestAccountPatchValidation(t *testing.T) {
 	id := uuid.NewString()
 	app := referenceApp(&fakeReferenceStore{})
 
-	status, body := sendJSON(t, app, http.MethodPatch, "/bank-accounts/"+id, `{}`)
-	if status != http.StatusBadRequest || !strings.Contains(body, "no bank account fields to update") {
+	status, body := sendJSON(t, app, http.MethodPatch, "/accounts/"+id, `{}`)
+	if status != http.StatusBadRequest || !strings.Contains(body, "no account fields to update") {
 		t.Fatalf("empty patch: status = %d body = %s, want 400", status, body)
 	}
-	status, _ = sendJSON(t, app, http.MethodPatch, "/bank-accounts/not-a-uuid", `{"is_active":false}`)
+	status, _ = sendJSON(t, app, http.MethodPatch, "/accounts/not-a-uuid", `{"is_active":false}`)
 	if status != http.StatusBadRequest {
 		t.Fatalf("bad id status = %d, want 400", status)
 	}
-	status, body = sendJSON(t, app, http.MethodPatch, "/bank-accounts/"+id, `{"holder_name":"   "}`)
+	status, body = sendJSON(t, app, http.MethodPatch, "/accounts/"+id, `{"holder_name":"   "}`)
 	if status != http.StatusBadRequest || !strings.Contains(body, "holder_name is required") {
 		t.Fatalf("blank holder patch: status = %d body = %s, want 400", status, body)
 	}
 }
 
-func TestBankAccountPatchPassesOnlyTheSentFields(t *testing.T) {
+func TestAccountPatchPassesOnlyTheSentFields(t *testing.T) {
 	store := &fakeReferenceStore{}
-	status, _ := sendJSON(t, referenceApp(store), http.MethodPatch, "/bank-accounts/"+uuid.NewString(), `{"is_active":false,"account_ref":""}`)
+	status, _ := sendJSON(t, referenceApp(store), http.MethodPatch, "/accounts/"+uuid.NewString(), `{"is_active":false,"account_ref":""}`)
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
@@ -214,15 +214,15 @@ func TestBankAccountPatchPassesOnlyTheSentFields(t *testing.T) {
 	}
 }
 
-func TestBankAccountPatchNotFoundIs404(t *testing.T) {
-	store := &fakeReferenceStore{bankErr: ErrBankAccountNotFound}
-	status, body := sendJSON(t, referenceApp(store), http.MethodPatch, "/bank-accounts/"+uuid.NewString(), `{"is_active":true}`)
-	if status != http.StatusNotFound || !strings.Contains(body, "bank account not found") {
+func TestAccountPatchNotFoundIs404(t *testing.T) {
+	store := &fakeReferenceStore{bankErr: ErrAccountNotFound}
+	status, body := sendJSON(t, referenceApp(store), http.MethodPatch, "/accounts/"+uuid.NewString(), `{"is_active":true}`)
+	if status != http.StatusNotFound || !strings.Contains(body, "account not found") {
 		t.Fatalf("status = %d body = %s, want 404", status, body)
 	}
 }
 
-func TestReceiverCreateValidation(t *testing.T) {
+func TestProviderCreateValidation(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		body string
@@ -236,7 +236,7 @@ func TestReceiverCreateValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store := &fakeReferenceStore{}
-			status, body := sendJSON(t, referenceApp(store), http.MethodPost, "/receivers", test.body)
+			status, body := sendJSON(t, referenceApp(store), http.MethodPost, "/providers", test.body)
 			if status != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400", status)
 			}
@@ -247,9 +247,9 @@ func TestReceiverCreateValidation(t *testing.T) {
 	}
 }
 
-func TestReceiverCreateAcceptsPhoneFormatsAndDefaultsActive(t *testing.T) {
+func TestProviderCreateAcceptsPhoneFormatsAndDefaultsActive(t *testing.T) {
 	store := &fakeReferenceStore{}
-	status, _ := sendJSON(t, referenceApp(store), http.MethodPost, "/receivers", `{"name":" Sara ","phone":" +98 912-345 6789 "}`)
+	status, _ := sendJSON(t, referenceApp(store), http.MethodPost, "/providers", `{"name":" Sara ","phone":" +98 912-345 6789 "}`)
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want 201", status)
 	}
@@ -264,27 +264,27 @@ func TestReceiverCreateAcceptsPhoneFormatsAndDefaultsActive(t *testing.T) {
 	}
 }
 
-func TestReceiverPatchValidationAndNotFound(t *testing.T) {
+func TestProviderPatchValidationAndNotFound(t *testing.T) {
 	app := referenceApp(&fakeReferenceStore{})
-	status, body := sendJSON(t, app, http.MethodPatch, "/receivers/"+uuid.NewString(), `{"phone":"x"}`)
+	status, body := sendJSON(t, app, http.MethodPatch, "/providers/"+uuid.NewString(), `{"phone":"x"}`)
 	if status != http.StatusBadRequest || !strings.Contains(body, "phone may contain only digits") {
 		t.Fatalf("bad phone patch: status = %d body = %s", status, body)
 	}
-	status, _ = sendJSON(t, app, http.MethodPatch, "/receivers/"+uuid.NewString(), `{}`)
+	status, _ = sendJSON(t, app, http.MethodPatch, "/providers/"+uuid.NewString(), `{}`)
 	if status != http.StatusBadRequest {
 		t.Fatalf("empty patch status = %d, want 400", status)
 	}
 
-	missing := &fakeReferenceStore{receiverErr: ErrReceiverNotFound}
-	status, body = sendJSON(t, referenceApp(missing), http.MethodPatch, "/receivers/"+uuid.NewString(), `{"name":"Sara"}`)
-	if status != http.StatusNotFound || !strings.Contains(body, "receiver not found") {
-		t.Fatalf("missing receiver: status = %d body = %s, want 404", status, body)
+	missing := &fakeReferenceStore{providerErr: ErrProviderNotFound}
+	status, body = sendJSON(t, referenceApp(missing), http.MethodPatch, "/providers/"+uuid.NewString(), `{"name":"Sara"}`)
+	if status != http.StatusNotFound || !strings.Contains(body, "provider not found") {
+		t.Fatalf("missing provider: status = %d body = %s, want 404", status, body)
 	}
 }
 
-func TestReceiverListReturnsArray(t *testing.T) {
-	store := &fakeReferenceStore{receivers: []Receiver{{ID: uuid.NewString(), Name: "Sara", IsActive: true}}}
-	status, body := sendJSON(t, referenceApp(store), http.MethodGet, "/receivers?q=sar", "")
+func TestProviderListReturnsArray(t *testing.T) {
+	store := &fakeReferenceStore{providers: []Provider{{ID: uuid.NewString(), Name: "Sara", IsActive: true}}}
+	status, body := sendJSON(t, referenceApp(store), http.MethodGet, "/providers?q=sar", "")
 	if status != http.StatusOK || !strings.HasPrefix(body, "[") {
 		t.Fatalf("status = %d body = %s, want a 200 array", status, body)
 	}

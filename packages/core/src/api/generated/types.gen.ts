@@ -108,7 +108,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_rename_forbidden' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'bank_account_fields_required' | 'bank_account_invalid_account_ref' | 'bank_account_invalid_holder_subject' | 'bank_account_not_found' | 'bank_account_unavailable' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_payer_account_id' | 'expense_invalid_receiver_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_payer_account_required' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'rate_limited' | 'reason_required' | 'receiver_fields_required' | 'receiver_invalid_description' | 'receiver_invalid_phone' | 'receiver_not_found' | 'receiver_unavailable' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
     message: string;
     requestId: string;
     timestamp: string;
@@ -247,10 +247,10 @@ export type ExpenseCategoryPatch = {
     is_active?: boolean;
 };
 
-export type BankAccount = {
+export type Account = {
     id: string;
     /**
-     * The person who owns the account
+     * The person who owns the bank account
      */
     holder_name: string;
     /**
@@ -267,7 +267,7 @@ export type BankAccount = {
     updated_at: string;
 };
 
-export type BankAccountCreate = {
+export type AccountCreate = {
     holder_name: string;
     holder_subject?: string | null;
     bank_name: string;
@@ -277,7 +277,7 @@ export type BankAccountCreate = {
 /**
  * Only the fields present change. An empty optional string clears the stored value.
  */
-export type BankAccountPatch = {
+export type AccountPatch = {
     holder_name?: string;
     holder_subject?: string | null;
     bank_name?: string;
@@ -285,7 +285,11 @@ export type BankAccountPatch = {
     is_active?: boolean;
 };
 
-export type Receiver = {
+export type AccountDetail = Account & {
+    summary: ExpenseSummary;
+};
+
+export type Provider = {
     id: string;
     name: string;
     description: string | null;
@@ -295,7 +299,7 @@ export type Receiver = {
     updated_at: string;
 };
 
-export type ReceiverCreate = {
+export type ProviderCreate = {
     name: string;
     description?: string | null;
     /**
@@ -308,10 +312,50 @@ export type ReceiverCreate = {
 /**
  * Only the fields present change. An empty optional string clears the stored value.
  */
-export type ReceiverPatch = {
+export type ProviderPatch = {
     name?: string;
     description?: string | null;
     phone?: string | null;
+    is_active?: boolean;
+};
+
+export type ProviderDetail = Provider & {
+    summary: ExpenseSummary;
+};
+
+/**
+ * Expenses of the organization that name one account or provider, in every status. Each expense's remaining amount is its total minus its non-voided payments, never below zero.
+ */
+export type ExpenseSummary = {
+    expense_count: number;
+    /**
+     * Sum of the entered amounts as a Toman decimal
+     */
+    total_entered_amount: string;
+    /**
+     * Sum of the totals in Rial minor units
+     */
+    total_minor_units: string;
+    /**
+     * Paid amount as a Toman decimal
+     */
+    paid_entered_amount: string;
+    /**
+     * Paid amount in Rial minor units
+     */
+    paid_minor_units: string;
+    /**
+     * Remaining amount as a Toman decimal
+     */
+    remaining_entered_amount: string;
+    /**
+     * Remaining amount in Rial minor units
+     */
+    remaining_minor_units: string;
+    /**
+     * Expenses whose remaining amount is above zero
+     */
+    unpaid_count: number;
 };
 
 export type Expense = {
@@ -334,21 +378,21 @@ export type Expense = {
      */
     due_on: string | null;
     /**
-     * Bank account that paid the expense; null when none is named
+     * Account the expense was paid from; null when none is named
      */
-    payer_account_id: string | null;
+    account_id: string | null;
     /**
-     * Holder name and bank name of the payer account, joined by an em dash; null when none is named
+     * Holder name and bank name of the account, joined by an em dash; null when none is named
      */
-    payer_account_name: string | null;
+    account_name: string | null;
     /**
-     * Receiver the expense was paid to; null when none is named
+     * Provider the expense was paid to; null when none is named
      */
-    receiver_id: string | null;
+    provider_id: string | null;
     /**
-     * Name of the receiver; null when none is named
+     * Name of the provider; null when none is named
      */
-    receiver_name: string | null;
+    provider_name: string | null;
     /**
      * Paid Toman decimal derived from the unvoided ledger
      */
@@ -502,13 +546,13 @@ export type ExpenseUpdateInput = {
      */
     due_on?: string | null;
     /**
-     * Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded
+     * Absent keeps the current account; null or an empty string clears it, which is refused while payments are recorded
      */
-    payer_account_id?: string | null;
+    account_id?: string | null;
     /**
-     * Absent keeps the current receiver; null or an empty string clears it
+     * Absent keeps the current provider; null or an empty string clears it
      */
-    receiver_id?: string | null;
+    provider_id?: string | null;
     /**
      * Absent keeps the current extras; unknown keys are rejected
      */
@@ -576,7 +620,7 @@ export type ExpenseRevisionSummary = {
 
 export type ExpenseRevision = ExpenseRevisionSummary & {
     /**
-     * The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines
+     * The full editable state at this revision: title, category, amount, quantity, notes, dates, account, provider, extras and lines
      */
     snapshot?: {
         [key: string]: unknown;
@@ -1349,6 +1393,16 @@ export type IsActive = boolean;
  * Filter by category UUID.
  */
 export type CategoryId = string;
+
+/**
+ * Filter by account UUID; only expenses paid from that account.
+ */
+export type AccountId = string;
+
+/**
+ * Filter by provider UUID; only expenses paid to that provider.
+ */
+export type ProviderId = string;
 
 /**
  * Filter by item UUID.
@@ -3116,7 +3170,281 @@ export type UpdateExpenseCategoryResponses = {
 
 export type UpdateExpenseCategoryResponse = UpdateExpenseCategoryResponses[keyof UpdateExpenseCategoryResponses];
 
-export type ListBankAccountsData = {
+export type ListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/accounts';
+};
+
+export type ListAccountsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
+
+export type ListAccountsResponses = {
+    /**
+     * Accounts remain an unpaged array, ordered by holder name.
+     */
+    200: Array<Account>;
+};
+
+export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
+
+export type CreateAccountData = {
+    body: AccountCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type CreateAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateAccountError = CreateAccountErrors[keyof CreateAccountErrors];
+
+export type CreateAccountResponses = {
+    /**
+     * Created account
+     */
+    201: Account;
+};
+
+export type CreateAccountResponse = CreateAccountResponses[keyof CreateAccountResponses];
+
+export type GetAccountData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{id}';
+};
+
+export type GetAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetAccountError = GetAccountErrors[keyof GetAccountErrors];
+
+export type GetAccountResponses = {
+    /**
+     * Account with its expense summary
+     */
+    200: AccountDetail;
+};
+
+export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
+
+export type UpdateAccountData = {
+    body: AccountPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{id}';
+};
+
+export type UpdateAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateAccountError = UpdateAccountErrors[keyof UpdateAccountErrors];
+
+export type UpdateAccountResponses = {
+    /**
+     * Updated account
+     */
+    200: Account;
+};
+
+export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
+
+export type ListProvidersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/providers';
+};
+
+export type ListProvidersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListProvidersError = ListProvidersErrors[keyof ListProvidersErrors];
+
+export type ListProvidersResponses = {
+    /**
+     * Providers remain an unpaged array, ordered by name.
+     */
+    200: Array<Provider>;
+};
+
+export type ListProvidersResponse = ListProvidersResponses[keyof ListProvidersResponses];
+
+export type CreateProviderData = {
+    body: ProviderCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/providers';
+};
+
+export type CreateProviderErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateProviderError = CreateProviderErrors[keyof CreateProviderErrors];
+
+export type CreateProviderResponses = {
+    /**
+     * Created provider
+     */
+    201: Provider;
+};
+
+export type CreateProviderResponse = CreateProviderResponses[keyof CreateProviderResponses];
+
+export type GetProviderData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/providers/{id}';
+};
+
+export type GetProviderErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetProviderError = GetProviderErrors[keyof GetProviderErrors];
+
+export type GetProviderResponses = {
+    /**
+     * Provider with its expense summary
+     */
+    200: ProviderDetail;
+};
+
+export type GetProviderResponse = GetProviderResponses[keyof GetProviderResponses];
+
+export type UpdateProviderData = {
+    body: ProviderPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/providers/{id}';
+};
+
+export type UpdateProviderErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateProviderError = UpdateProviderErrors[keyof UpdateProviderErrors];
+
+export type UpdateProviderResponses = {
+    /**
+     * Updated provider
+     */
+    200: Provider;
+};
+
+export type UpdateProviderResponse = UpdateProviderResponses[keyof UpdateProviderResponses];
+
+export type ListBankAccountsDeprecatedData = {
     body?: never;
     path?: never;
     query?: {
@@ -3132,7 +3460,7 @@ export type ListBankAccountsData = {
     url: '/api/v1/bank-accounts';
 };
 
-export type ListBankAccountsErrors = {
+export type ListBankAccountsDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3143,25 +3471,25 @@ export type ListBankAccountsErrors = {
     default: ErrorEnvelope;
 };
 
-export type ListBankAccountsError = ListBankAccountsErrors[keyof ListBankAccountsErrors];
+export type ListBankAccountsDeprecatedError = ListBankAccountsDeprecatedErrors[keyof ListBankAccountsDeprecatedErrors];
 
-export type ListBankAccountsResponses = {
+export type ListBankAccountsDeprecatedResponses = {
     /**
-     * Bank accounts remain an unpaged array, ordered by holder name.
+     * Accounts remain an unpaged array, ordered by holder name.
      */
-    200: Array<BankAccount>;
+    200: Array<Account>;
 };
 
-export type ListBankAccountsResponse = ListBankAccountsResponses[keyof ListBankAccountsResponses];
+export type ListBankAccountsDeprecatedResponse = ListBankAccountsDeprecatedResponses[keyof ListBankAccountsDeprecatedResponses];
 
-export type CreateBankAccountData = {
-    body: BankAccountCreate;
+export type CreateBankAccountDeprecatedData = {
+    body: AccountCreate;
     path?: never;
     query?: never;
     url: '/api/v1/bank-accounts';
 };
 
-export type CreateBankAccountErrors = {
+export type CreateBankAccountDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3172,19 +3500,19 @@ export type CreateBankAccountErrors = {
     default: ErrorEnvelope;
 };
 
-export type CreateBankAccountError = CreateBankAccountErrors[keyof CreateBankAccountErrors];
+export type CreateBankAccountDeprecatedError = CreateBankAccountDeprecatedErrors[keyof CreateBankAccountDeprecatedErrors];
 
-export type CreateBankAccountResponses = {
+export type CreateBankAccountDeprecatedResponses = {
     /**
-     * Created bank account
+     * Created account
      */
-    201: BankAccount;
+    201: Account;
 };
 
-export type CreateBankAccountResponse = CreateBankAccountResponses[keyof CreateBankAccountResponses];
+export type CreateBankAccountDeprecatedResponse = CreateBankAccountDeprecatedResponses[keyof CreateBankAccountDeprecatedResponses];
 
-export type UpdateBankAccountData = {
-    body: BankAccountPatch;
+export type UpdateBankAccountDeprecatedData = {
+    body: AccountPatch;
     path: {
         id: string;
     };
@@ -3192,7 +3520,7 @@ export type UpdateBankAccountData = {
     url: '/api/v1/bank-accounts/{id}';
 };
 
-export type UpdateBankAccountErrors = {
+export type UpdateBankAccountDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3207,18 +3535,18 @@ export type UpdateBankAccountErrors = {
     default: ErrorEnvelope;
 };
 
-export type UpdateBankAccountError = UpdateBankAccountErrors[keyof UpdateBankAccountErrors];
+export type UpdateBankAccountDeprecatedError = UpdateBankAccountDeprecatedErrors[keyof UpdateBankAccountDeprecatedErrors];
 
-export type UpdateBankAccountResponses = {
+export type UpdateBankAccountDeprecatedResponses = {
     /**
-     * Updated bank account
+     * Updated account
      */
-    200: BankAccount;
+    200: Account;
 };
 
-export type UpdateBankAccountResponse = UpdateBankAccountResponses[keyof UpdateBankAccountResponses];
+export type UpdateBankAccountDeprecatedResponse = UpdateBankAccountDeprecatedResponses[keyof UpdateBankAccountDeprecatedResponses];
 
-export type ListReceiversData = {
+export type ListReceiversDeprecatedData = {
     body?: never;
     path?: never;
     query?: {
@@ -3234,7 +3562,7 @@ export type ListReceiversData = {
     url: '/api/v1/receivers';
 };
 
-export type ListReceiversErrors = {
+export type ListReceiversDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3245,25 +3573,25 @@ export type ListReceiversErrors = {
     default: ErrorEnvelope;
 };
 
-export type ListReceiversError = ListReceiversErrors[keyof ListReceiversErrors];
+export type ListReceiversDeprecatedError = ListReceiversDeprecatedErrors[keyof ListReceiversDeprecatedErrors];
 
-export type ListReceiversResponses = {
+export type ListReceiversDeprecatedResponses = {
     /**
-     * Receivers remain an unpaged array, ordered by name.
+     * Providers remain an unpaged array, ordered by name.
      */
-    200: Array<Receiver>;
+    200: Array<Provider>;
 };
 
-export type ListReceiversResponse = ListReceiversResponses[keyof ListReceiversResponses];
+export type ListReceiversDeprecatedResponse = ListReceiversDeprecatedResponses[keyof ListReceiversDeprecatedResponses];
 
-export type CreateReceiverData = {
-    body: ReceiverCreate;
+export type CreateReceiverDeprecatedData = {
+    body: ProviderCreate;
     path?: never;
     query?: never;
     url: '/api/v1/receivers';
 };
 
-export type CreateReceiverErrors = {
+export type CreateReceiverDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3274,19 +3602,19 @@ export type CreateReceiverErrors = {
     default: ErrorEnvelope;
 };
 
-export type CreateReceiverError = CreateReceiverErrors[keyof CreateReceiverErrors];
+export type CreateReceiverDeprecatedError = CreateReceiverDeprecatedErrors[keyof CreateReceiverDeprecatedErrors];
 
-export type CreateReceiverResponses = {
+export type CreateReceiverDeprecatedResponses = {
     /**
-     * Created receiver
+     * Created provider
      */
-    201: Receiver;
+    201: Provider;
 };
 
-export type CreateReceiverResponse = CreateReceiverResponses[keyof CreateReceiverResponses];
+export type CreateReceiverDeprecatedResponse = CreateReceiverDeprecatedResponses[keyof CreateReceiverDeprecatedResponses];
 
-export type UpdateReceiverData = {
-    body: ReceiverPatch;
+export type UpdateReceiverDeprecatedData = {
+    body: ProviderPatch;
     path: {
         id: string;
     };
@@ -3294,7 +3622,7 @@ export type UpdateReceiverData = {
     url: '/api/v1/receivers/{id}';
 };
 
-export type UpdateReceiverErrors = {
+export type UpdateReceiverDeprecatedErrors = {
     /**
      * Standard API error envelope.
      */
@@ -3309,16 +3637,16 @@ export type UpdateReceiverErrors = {
     default: ErrorEnvelope;
 };
 
-export type UpdateReceiverError = UpdateReceiverErrors[keyof UpdateReceiverErrors];
+export type UpdateReceiverDeprecatedError = UpdateReceiverDeprecatedErrors[keyof UpdateReceiverDeprecatedErrors];
 
-export type UpdateReceiverResponses = {
+export type UpdateReceiverDeprecatedResponses = {
     /**
-     * Updated receiver
+     * Updated provider
      */
-    200: Receiver;
+    200: Provider;
 };
 
-export type UpdateReceiverResponse = UpdateReceiverResponses[keyof UpdateReceiverResponses];
+export type UpdateReceiverDeprecatedResponse = UpdateReceiverDeprecatedResponses[keyof UpdateReceiverDeprecatedResponses];
 
 export type GetExpenseFieldConfigData = {
     body?: never;
@@ -3403,6 +3731,14 @@ export type ListExpensesData = {
          */
         category_id?: string;
         /**
+         * Filter by account UUID; only expenses paid from that account.
+         */
+        account_id?: string;
+        /**
+         * Filter by provider UUID; only expenses paid to that provider.
+         */
+        provider_id?: string;
+        /**
          * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
          */
         from?: string;
@@ -3467,13 +3803,13 @@ export type CreateExpenseData = {
          */
         lines?: string;
         /**
-         * Active bank account that paid; required when paid_amount is positive
+         * Active account the expense was paid from; required when paid_amount is positive
          */
-        payer_account_id?: string;
+        account_id?: string;
         /**
-         * Optional active receiver
+         * Optional active provider
          */
-        receiver_id?: string;
+        provider_id?: string;
         /**
          * Optional first payment as a positive Toman decimal
          */
@@ -3546,6 +3882,14 @@ export type ExportExpensesCsvData = {
          * Filter by category UUID.
          */
         category_id?: string;
+        /**
+         * Filter by account UUID; only expenses paid from that account.
+         */
+        account_id?: string;
+        /**
+         * Filter by provider UUID; only expenses paid to that provider.
+         */
+        provider_id?: string;
         /**
          * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
          */

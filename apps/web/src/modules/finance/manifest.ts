@@ -25,6 +25,20 @@ const finance: ModuleManifest = {
       pinned: 2,
     },
     {
+      key: "accounts",
+      path: "/finance/accounts",
+      labelKey: "financeAccounts",
+      permission: "expenses.read",
+      icon: "wallet",
+    },
+    {
+      key: "providers",
+      path: "/finance/providers",
+      labelKey: "providers",
+      permission: "expenses.read",
+      icon: "truck",
+    },
+    {
       key: "categories",
       path: "/finance/categories",
       labelKey: "expenseCategories",

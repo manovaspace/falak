@@ -54,8 +54,8 @@ type expenseHashFields struct {
 	Notes            string
 	PurchaseAt       string
 	DueOn            string
-	PayerAccountID   string
-	ReceiverID       string
+	AccountID        string
+	ProviderID       string
 	FileDigest       string
 	OriginalFilename string
 	MediaType        string
@@ -80,7 +80,7 @@ func expenseRequestHash(f expenseHashFields) string {
 	return hashFields(
 		f.Title, f.CategoryID, f.EnteredAmount, f.AmountMinorUnits,
 		f.Quantity, f.QuantityUnit, f.Notes, f.PurchaseAt, f.DueOn,
-		f.PayerAccountID, f.ReceiverID, f.FileDigest, f.OriginalFilename, f.MediaType,
+		f.AccountID, f.ProviderID, f.FileDigest, f.OriginalFilename, f.MediaType,
 		payment, f.PaymentEnteredAmount, f.PaymentAmountMinorUnits, f.PaymentMethod, f.PaymentPaidAt,
 		f.Extras, f.Lines,
 	)

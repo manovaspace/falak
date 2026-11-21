@@ -59,12 +59,12 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 
 // Display names are resolved through the identity port, never by joining
 // identity tables. The empty string keeps the column positions stable.
-// expenseReferenceJoins resolves the payer account and receiver names. Both
+// expenseReferenceJoins resolves the account account and provider names. Both
 // joins match on (org_id, id), so a row from another organization never names
-// a expense. A expense with no payer or receiver gets NULL names.
-const expenseReferenceJoins = ` LEFT JOIN expenses.bank_accounts pa ON pa.org_id=r.org_id AND pa.id=r.payer_account_id LEFT JOIN expenses.receivers rc ON rc.org_id=r.org_id AND rc.id=r.receiver_id`
+// a expense. A expense with no account or provider gets NULL names.
+const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.payer_account_id::text,pa.holder_name||' — '||pa.bank_name,r.receiver_id::text,rc.name,r.version FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
 const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text FROM expenses.expense_payments p`
 
@@ -353,11 +353,11 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err != nil {
 		return err
 	}
-	payerAccountID, err := nullableUUID(input.PayerAccountID)
+	accountID, err := nullableUUID(input.AccountID)
 	if err != nil {
 		return err
 	}
-	receiverID, err := nullableUUID(input.ReceiverID)
+	providerID, err := nullableUUID(input.ProviderID)
 	if err != nil {
 		return err
 	}
@@ -378,7 +378,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
-		Extras: extras, PayerAccountID: payerAccountID, ReceiverID: receiverID,
+		Extras: extras, AccountID: accountID, ProviderID: providerID,
 	}); err != nil {
 		return err
 	}
@@ -511,13 +511,13 @@ func writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 		args = append(args, dueOn)
 		optionalSetClause = fmt.Sprintf(",due_on=$%d", len(args))
 	}
-	if update.SetPayerAccount {
-		args = append(args, optionalUUIDArg(update.PayerAccountID))
-		optionalSetClause += fmt.Sprintf(",payer_account_id=$%d", len(args))
+	if update.SetAccount {
+		args = append(args, optionalUUIDArg(update.AccountID))
+		optionalSetClause += fmt.Sprintf(",account_id=$%d", len(args))
 	}
-	if update.SetReceiverID {
-		args = append(args, optionalUUIDArg(update.ReceiverID))
-		optionalSetClause += fmt.Sprintf(",receiver_id=$%d", len(args))
+	if update.SetProviderID {
+		args = append(args, optionalUUIDArg(update.ProviderID))
+		optionalSetClause += fmt.Sprintf(",provider_id=$%d", len(args))
 	}
 	args = append(args, orgID)
 	updateSQL := `UPDATE expenses.expenses SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
@@ -898,15 +898,15 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var item Expense
 	var objectKey *string
 	var extras json.RawMessage
-	var payerID, payerName, receiverID, receiverName sql.NullString
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &payerID, &payerName, &receiverID, &receiverName, &item.Version)
+	var accountID, accountName, providerID, providerName sql.NullString
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version)
 	if err != nil {
 		return item, objectKey, err
 	}
-	item.PayerAccountID = optionalStringPointer(payerID)
-	item.PayerAccountName = optionalStringPointer(payerName)
-	item.ReceiverID = optionalStringPointer(receiverID)
-	item.ReceiverName = optionalStringPointer(receiverName)
+	item.AccountID = optionalStringPointer(accountID)
+	item.AccountName = optionalStringPointer(accountName)
+	item.ProviderID = optionalStringPointer(providerID)
+	item.ProviderName = optionalStringPointer(providerName)
 	item.Extras, err = decodeExpenseExtras(extras)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
@@ -1271,85 +1271,104 @@ func optionalStringPointer(value sql.NullString) *string {
 	return &text
 }
 
-func bankAccountFromColumns(id uuid.UUID, holder string, subject sql.NullString, bank string, ref sql.NullString, active bool, created, updated time.Time) BankAccount {
-	return BankAccount{
+func accountFromColumns(id uuid.UUID, holder string, subject sql.NullString, bank string, ref sql.NullString, active bool, created, updated time.Time) Account {
+	return Account{
 		ID: id.String(), HolderName: holder, HolderSubject: optionalStringPointer(subject),
 		BankName: bank, AccountRef: optionalStringPointer(ref), IsActive: active,
 		CreatedAt: created, UpdatedAt: updated,
 	}
 }
 
-func receiverFromColumns(id uuid.UUID, name string, description, phone sql.NullString, active bool, created, updated time.Time) Receiver {
-	return Receiver{
+func providerFromColumns(id uuid.UUID, name string, description, phone sql.NullString, active bool, created, updated time.Time) Provider {
+	return Provider{
 		ID: id.String(), Name: name, Description: optionalStringPointer(description),
 		Phone: optionalStringPointer(phone), IsActive: active, CreatedAt: created, UpdatedAt: updated,
 	}
 }
 
-func (s *PostgresStore) BankAccounts(ctx context.Context, filter ReferenceListFilter) ([]BankAccount, error) {
-	rows, err := s.queries.ListBankAccounts(ctx, sqlcgen.ListBankAccountsParams{
+func (s *PostgresStore) Accounts(ctx context.Context, filter ReferenceListFilter) ([]Account, error) {
+	rows, err := s.queries.ListAccounts(ctx, sqlcgen.ListAccountsParams{
 		OrgID: tenancy.MustOrg(ctx), IncludeInactive: filter.IncludeInactive, Search: likeEscaped(filter.Search),
 	})
 	if err != nil {
 		return nil, err
 	}
-	list := make([]BankAccount, 0, len(rows))
+	list := make([]Account, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt))
+		list = append(list, accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt))
 	}
 	return list, nil
 }
 
-func (s *PostgresStore) BankAccount(ctx context.Context, id uuid.UUID) (BankAccount, error) {
-	row, err := s.queries.GetBankAccount(ctx, sqlcgen.GetBankAccountParams{OrgID: tenancy.MustOrg(ctx), ID: id})
+func (s *PostgresStore) Account(ctx context.Context, id uuid.UUID) (Account, error) {
+	row, err := s.queries.GetAccount(ctx, sqlcgen.GetAccountParams{OrgID: tenancy.MustOrg(ctx), ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
-		return BankAccount{}, ErrBankAccountNotFound
+		return Account{}, ErrAccountNotFound
 	}
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
-	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
-func (s *PostgresStore) InsertBankAccount(ctx context.Context, input BankAccountInput) (BankAccount, error) {
+// AccountSummary returns one account with the expense summary of every expense
+// that names it. A missing account (or one in another organization) is
+// ErrAccountNotFound.
+func (s *PostgresStore) AccountSummary(ctx context.Context, id uuid.UUID) (AccountDetail, error) {
+	account, err := s.Account(ctx, id)
+	if err != nil {
+		return AccountDetail{}, err
+	}
+	row, err := s.queries.AccountExpenseSummary(ctx, sqlcgen.AccountExpenseSummaryParams{OrgID: tenancy.MustOrg(ctx), AccountID: uuid.NullUUID{UUID: id, Valid: true}})
+	if err != nil {
+		return AccountDetail{}, err
+	}
+	summary, err := newExpenseSummary(int(row.ExpenseCount), int(row.UnpaidCount), row.TotalEnteredAmount, row.TotalMinorUnits, row.PaidMinorUnits, row.RemainingMinorUnits)
+	if err != nil {
+		return AccountDetail{}, err
+	}
+	return AccountDetail{Account: account, Summary: summary}, nil
+}
+
+func (s *PostgresStore) InsertAccount(ctx context.Context, input AccountInput) (Account, error) {
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	row, err := s.queries.WithTx(tx).InsertBankAccount(ctx, sqlcgen.InsertBankAccountParams{
+	row, err := s.queries.WithTx(tx).InsertAccount(ctx, sqlcgen.InsertAccountParams{
 		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), HolderName: input.HolderName,
 		HolderSubject: nullableText(input.HolderSubject), BankName: input.BankName,
 		AccountRef: nullableText(input.AccountRef), IsActive: true,
 	})
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
-	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
-// UpdateBankAccount reads the row under a lock, applies the set fields, and
+// UpdateAccount reads the row under a lock, applies the set fields, and
 // writes the whole row back, so two partial updates cannot drop each other's
 // fields.
-func (s *PostgresStore) UpdateBankAccount(ctx context.Context, id uuid.UUID, patch BankAccountPatch) (BankAccount, error) {
+func (s *PostgresStore) UpdateAccount(ctx context.Context, id uuid.UUID, patch AccountPatch) (Account, error) {
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	queries := s.queries.WithTx(tx)
-	current, err := queries.GetBankAccountForUpdate(ctx, sqlcgen.GetBankAccountForUpdateParams{OrgID: orgID, ID: id})
+	current, err := queries.GetAccountForUpdate(ctx, sqlcgen.GetAccountForUpdateParams{OrgID: orgID, ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
-		return BankAccount{}, ErrBankAccountNotFound
+		return Account{}, ErrAccountNotFound
 	}
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
-	params := sqlcgen.UpdateBankAccountParams{
+	params := sqlcgen.UpdateAccountParams{
 		OrgID: orgID, ID: id, HolderName: current.HolderName, HolderSubject: current.HolderSubject,
 		BankName: current.BankName, AccountRef: current.AccountRef, IsActive: current.IsActive,
 	}
@@ -1368,82 +1387,101 @@ func (s *PostgresStore) UpdateBankAccount(ctx context.Context, id uuid.UUID, pat
 	if patch.IsActive != nil {
 		params.IsActive = *patch.IsActive
 	}
-	row, err := queries.UpdateBankAccount(ctx, params)
+	row, err := queries.UpdateAccount(ctx, params)
 	if err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return BankAccount{}, err
+		return Account{}, err
 	}
-	return bankAccountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
-func (s *PostgresStore) Receivers(ctx context.Context, filter ReferenceListFilter) ([]Receiver, error) {
-	rows, err := s.queries.ListReceivers(ctx, sqlcgen.ListReceiversParams{
+func (s *PostgresStore) Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error) {
+	rows, err := s.queries.ListProviders(ctx, sqlcgen.ListProvidersParams{
 		OrgID: tenancy.MustOrg(ctx), IncludeInactive: filter.IncludeInactive, Search: likeEscaped(filter.Search),
 	})
 	if err != nil {
 		return nil, err
 	}
-	list := make([]Receiver, 0, len(rows))
+	list := make([]Provider, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt))
+		list = append(list, providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt))
 	}
 	return list, nil
 }
 
-func (s *PostgresStore) Receiver(ctx context.Context, id uuid.UUID) (Receiver, error) {
-	row, err := s.queries.GetReceiver(ctx, sqlcgen.GetReceiverParams{OrgID: tenancy.MustOrg(ctx), ID: id})
+func (s *PostgresStore) Provider(ctx context.Context, id uuid.UUID) (Provider, error) {
+	row, err := s.queries.GetProvider(ctx, sqlcgen.GetProviderParams{OrgID: tenancy.MustOrg(ctx), ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
-		return Receiver{}, ErrReceiverNotFound
+		return Provider{}, ErrProviderNotFound
 	}
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
-	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
-func (s *PostgresStore) InsertReceiver(ctx context.Context, input ReceiverInput) (Receiver, error) {
+// ProviderSummary returns one provider with the expense summary of every
+// expense that names it. A missing provider (or one in another organization) is
+// ErrProviderNotFound.
+func (s *PostgresStore) ProviderSummary(ctx context.Context, id uuid.UUID) (ProviderDetail, error) {
+	provider, err := s.Provider(ctx, id)
+	if err != nil {
+		return ProviderDetail{}, err
+	}
+	row, err := s.queries.ProviderExpenseSummary(ctx, sqlcgen.ProviderExpenseSummaryParams{OrgID: tenancy.MustOrg(ctx), ProviderID: uuid.NullUUID{UUID: id, Valid: true}})
+	if err != nil {
+		return ProviderDetail{}, err
+	}
+	summary, err := newExpenseSummary(int(row.ExpenseCount), int(row.UnpaidCount), row.TotalEnteredAmount, row.TotalMinorUnits, row.PaidMinorUnits, row.RemainingMinorUnits)
+	if err != nil {
+		return ProviderDetail{}, err
+	}
+	return ProviderDetail{Provider: provider, Summary: summary}, nil
+}
+
+func (s *PostgresStore) InsertProvider(ctx context.Context, input ProviderInput) (Provider, error) {
 	isActive := true
 	if input.IsActive != nil {
 		isActive = *input.IsActive
 	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	row, err := s.queries.WithTx(tx).InsertReceiver(ctx, sqlcgen.InsertReceiverParams{
+	row, err := s.queries.WithTx(tx).InsertProvider(ctx, sqlcgen.InsertProviderParams{
 		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), Name: input.Name,
 		Description: nullableText(input.Description), Phone: nullableText(input.Phone), IsActive: isActive,
 	})
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
-	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
-// UpdateReceiver follows UpdateBankAccount: lock, merge the set fields, write
+// UpdateProvider follows UpdateAccount: lock, merge the set fields, write
 // the whole row.
-func (s *PostgresStore) UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error) {
+func (s *PostgresStore) UpdateProvider(ctx context.Context, id uuid.UUID, patch ProviderPatch) (Provider, error) {
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	queries := s.queries.WithTx(tx)
-	current, err := queries.GetReceiverForUpdate(ctx, sqlcgen.GetReceiverForUpdateParams{OrgID: orgID, ID: id})
+	current, err := queries.GetProviderForUpdate(ctx, sqlcgen.GetProviderForUpdateParams{OrgID: orgID, ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
-		return Receiver{}, ErrReceiverNotFound
+		return Provider{}, ErrProviderNotFound
 	}
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
-	params := sqlcgen.UpdateReceiverParams{
+	params := sqlcgen.UpdateProviderParams{
 		OrgID: orgID, ID: id, Name: current.Name, Description: current.Description,
 		Phone: current.Phone, IsActive: current.IsActive,
 	}
@@ -1459,12 +1497,12 @@ func (s *PostgresStore) UpdateReceiver(ctx context.Context, id uuid.UUID, patch 
 	if patch.IsActive != nil {
 		params.IsActive = *patch.IsActive
 	}
-	row, err := queries.UpdateReceiver(ctx, params)
+	row, err := queries.UpdateProvider(ctx, params)
 	if err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return Receiver{}, err
+		return Provider{}, err
 	}
-	return receiverFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }

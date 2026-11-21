@@ -4,6 +4,7 @@ import type {
   ExpensePayment as ApiExpensePayment,
   Item as ApiItem,
   Location as ApiLocation,
+  ExpenseSummary as ApiPartySummary,
   Category,
   CategoryInput,
   CreateExpenseData,
@@ -306,7 +307,9 @@ export function itemInputFromUi(
   };
 }
 
-function optionalNumber(value: string | null | undefined): number | undefined {
+export function optionalNumber(
+  value: string | null | undefined,
+): number | undefined {
   if (value === null || value === undefined || value === "") return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
@@ -328,21 +331,27 @@ export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
   };
 }
 
-/** Payer and receiver fields the API adds to expense responses and the upload form. */
-type ApiExpenseParties = {
-  payer_account_id?: string | null;
-  payer_account_name?: string | null;
-  receiver_id?: string | null;
-  receiver_name?: string | null;
+/** Totals of the expenses that name one finance account or provider, in Toman. */
+export type PartySummary = {
+  expenseCount: number;
+  total: number;
+  paid: number;
+  remaining: number;
+  unpaidCount: number;
 };
 
-/** Upload body with the payer and receiver fields the generated type does not list yet. */
-type ExpenseUploadBody = CreateExpenseData["body"] & {
-  payer_account_id?: string;
-  receiver_id?: string;
-};
+/** Maps the API summary with the same Toman converter the expense amounts use. */
+export function partySummaryToUi(summary: ApiPartySummary): PartySummary {
+  return {
+    expenseCount: summary.expense_count,
+    total: optionalNumber(summary.total_entered_amount) ?? 0,
+    paid: optionalNumber(summary.paid_entered_amount) ?? 0,
+    remaining: optionalNumber(summary.remaining_entered_amount) ?? 0,
+    unpaidCount: summary.unpaid_count,
+  };
+}
 
-export function expenseToUi(expense: ApiExpense & ApiExpenseParties): Expense {
+export function expenseToUi(expense: ApiExpense): Expense {
   return {
     id: expense.id,
     version: expense.version,
@@ -365,10 +374,10 @@ export function expenseToUi(expense: ApiExpense & ApiExpenseParties): Expense {
     purchaseAt: expense.purchase_at,
     uploaderSubject: expense.uploader_subject,
     uploaderName: expense.uploader_name,
-    payerAccountId: expense.payer_account_id ?? undefined,
-    payerAccountName: expense.payer_account_name ?? undefined,
-    receiverId: expense.receiver_id ?? undefined,
-    receiverName: expense.receiver_name ?? undefined,
+    accountId: expense.account_id ?? undefined,
+    accountName: expense.account_name ?? undefined,
+    providerId: expense.provider_id ?? undefined,
+    providerName: expense.provider_name ?? undefined,
     originalFilename: expense.original_filename ?? undefined,
     mediaType: expense.media_type ?? undefined,
     fileSize: expense.file_size ?? undefined,
@@ -377,7 +386,9 @@ export function expenseToUi(expense: ApiExpense & ApiExpenseParties): Expense {
 }
 
 /** Multipart body for the expense upload; amounts travel as exact decimal strings. */
-export function expenseDraftToBody(draft: ExpenseDraft): ExpenseUploadBody {
+export function expenseDraftToBody(
+  draft: ExpenseDraft,
+): CreateExpenseData["body"] {
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),
@@ -386,8 +397,8 @@ export function expenseDraftToBody(draft: ExpenseDraft): ExpenseUploadBody {
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.notes ? { notes: draft.notes } : {}),
     ...(draft.dueOn ? { due_on: draft.dueOn } : {}),
-    ...(draft.payerAccountId ? { payer_account_id: draft.payerAccountId } : {}),
-    ...(draft.receiverId ? { receiver_id: draft.receiverId } : {}),
+    ...(draft.accountId ? { account_id: draft.accountId } : {}),
+    ...(draft.providerId ? { provider_id: draft.providerId } : {}),
     // A zero first payment means "unpaid", not a zero-amount ledger row.
     ...(draft.paidAmount !== undefined && draft.paidAmount > 0
       ? {

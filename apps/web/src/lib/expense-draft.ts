@@ -30,8 +30,8 @@ export type ExpenseWizardDraft = {
   paidAmount: string;
   /** "Paid in full" box: the paid amount follows the total. */
   paidAll: boolean;
-  payerAccountId: string;
-  receiverId: string;
+  accountId: string;
+  providerId: string;
   dueOn: string;
   notes: string;
   /** Data URL of the attached photo; present only when it fits the budget. */
@@ -78,8 +78,10 @@ function parseDraft(value: unknown): ExpenseWizardDraft | null {
     purchaseDate: text(value.purchaseDate, ""),
     paidAmount: text(value.paidAmount, ""),
     paidAll: value.paidAll === true,
-    payerAccountId: text(value.payerAccountId, ""),
-    receiverId: text(value.receiverId, ""),
+    // Drafts saved before the account/provider rename kept these as
+    // payerAccountId and receiverId; read them so an in-progress draft survives.
+    accountId: text(value.accountId ?? value.payerAccountId, ""),
+    providerId: text(value.providerId ?? value.receiverId, ""),
     dueOn: text(value.dueOn, ""),
     notes: text(value.notes, ""),
     ...(imageData
@@ -146,8 +148,8 @@ export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
     !draft.title.trim() &&
     !draft.notes.trim() &&
     !draft.paidAmount.trim() &&
-    !draft.payerAccountId &&
-    !draft.receiverId &&
+    !draft.accountId &&
+    !draft.providerId &&
     !draft.dueOn &&
     !draft.imageData
   );

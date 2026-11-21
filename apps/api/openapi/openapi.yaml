@@ -792,92 +792,212 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ExpenseCategory" }
         "404": { $ref: "#/components/responses/ApiError", description: Category not found }
-  /api/v1/bank-accounts:
+  /api/v1/accounts:
     get:
-      operationId: listBankAccounts
-      summary: List bank accounts (requires expenses.read)
+      operationId: listAccounts
+      summary: List accounts (requires expenses.read)
       parameters:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/IncludeInactive"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Bank accounts remain an unpaged array, ordered by holder name.
+          description: Accounts remain an unpaged array, ordered by holder name.
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/BankAccount" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/Account" } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
     post:
-      operationId: createBankAccount
-      summary: Create a bank account (requires expenses.write)
+      operationId: createAccount
+      summary: Create an account (requires expenses.write)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BankAccountCreate" }
+            schema: { $ref: "#/components/schemas/AccountCreate" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "201": { description: Created bank account, content: { application/json: { schema: { $ref: "#/components/schemas/BankAccount" } } } }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid bank account }
+        "201": { description: Created account, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid account }
+  /api/v1/accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAccount
+      summary: Read one account with the summary of the expenses that name it (requires expenses.read)
+      description: >-
+        Inactive accounts are returned too. The summary covers every expense of the organization
+        that names this account, in every status.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Account with its expense summary, content: { application/json: { schema: { $ref: "#/components/schemas/AccountDetail" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid account ID }
+        "404": { $ref: "#/components/responses/ApiError", description: Account not found }
+    patch:
+      operationId: updateAccount
+      summary: Update an account; only the fields sent change (requires expenses.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated account, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid account or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Account not found }
+  /api/v1/providers:
+    get:
+      operationId: listProviders
+      summary: List providers (requires expenses.read)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Providers remain an unpaged array, ordered by name.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Provider" } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
+    post:
+      operationId: createProvider
+      summary: Create a provider (requires expenses.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created provider, content: { application/json: { schema: { $ref: "#/components/schemas/Provider" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid provider }
+  /api/v1/providers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getProvider
+      summary: Read one provider with the summary of the expenses that name it (requires expenses.read)
+      description: >-
+        Inactive providers are returned too. The summary covers every expense of the organization
+        that names this provider, in every status.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Provider with its expense summary, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderDetail" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid provider ID }
+        "404": { $ref: "#/components/responses/ApiError", description: Provider not found }
+    patch:
+      operationId: updateProvider
+      summary: Update a provider; only the fields sent change (requires expenses.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated provider, content: { application/json: { schema: { $ref: "#/components/schemas/Provider" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid provider or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Provider not found }
+  /api/v1/bank-accounts:
+    get:
+      operationId: listBankAccountsDeprecated
+      deprecated: true
+      summary: List accounts under the deprecated bank-accounts path (requires expenses.read)
+      description: "Deprecated alias of /accounts; removed after the next web release."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Accounts remain an unpaged array, ordered by holder name.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Account" } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
+    post:
+      operationId: createBankAccountDeprecated
+      deprecated: true
+      summary: Create an account under the deprecated bank-accounts path (requires expenses.write)
+      description: "Deprecated alias of /accounts; removed after the next web release."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created account, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid account }
   /api/v1/bank-accounts/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     patch:
-      operationId: updateBankAccount
-      summary: Update a bank account; only the fields sent change (requires expenses.write)
+      operationId: updateBankAccountDeprecated
+      deprecated: true
+      summary: Update an account under the deprecated bank-accounts path (requires expenses.write)
+      description: "Deprecated alias of /accounts/{id}; removed after the next web release."
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BankAccountPatch" }
+            schema: { $ref: "#/components/schemas/AccountPatch" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "200": { description: Updated bank account, content: { application/json: { schema: { $ref: "#/components/schemas/BankAccount" } } } }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid bank account or no fields to update }
-        "404": { $ref: "#/components/responses/ApiError", description: Bank account not found }
+        "200": { description: Updated account, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid account or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Account not found }
   /api/v1/receivers:
     get:
-      operationId: listReceivers
-      summary: List receivers (requires expenses.read)
+      operationId: listReceiversDeprecated
+      deprecated: true
+      summary: List providers under the deprecated receivers path (requires expenses.read)
+      description: "Deprecated alias of /providers; removed after the next web release."
       parameters:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/IncludeInactive"
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Receivers remain an unpaged array, ordered by name.
+          description: Providers remain an unpaged array, ordered by name.
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/Receiver" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/Provider" } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
     post:
-      operationId: createReceiver
-      summary: Create a receiver (requires expenses.write)
+      operationId: createReceiverDeprecated
+      deprecated: true
+      summary: Create a provider under the deprecated receivers path (requires expenses.write)
+      description: "Deprecated alias of /providers; removed after the next web release."
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReceiverCreate" }
+            schema: { $ref: "#/components/schemas/ProviderCreate" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "201": { description: Created receiver, content: { application/json: { schema: { $ref: "#/components/schemas/Receiver" } } } }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid receiver }
+        "201": { description: Created provider, content: { application/json: { schema: { $ref: "#/components/schemas/Provider" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid provider }
   /api/v1/receivers/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     patch:
-      operationId: updateReceiver
-      summary: Update a receiver; only the fields sent change (requires expenses.write)
+      operationId: updateReceiverDeprecated
+      deprecated: true
+      summary: Update a provider under the deprecated receivers path (requires expenses.write)
+      description: "Deprecated alias of /providers/{id}; removed after the next web release."
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReceiverPatch" }
+            schema: { $ref: "#/components/schemas/ProviderPatch" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "200": { description: Updated receiver, content: { application/json: { schema: { $ref: "#/components/schemas/Receiver" } } } }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid receiver or no fields to update }
-        "404": { $ref: "#/components/responses/ApiError", description: Receiver not found }
+        "200": { description: Updated provider, content: { application/json: { schema: { $ref: "#/components/schemas/Provider" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid provider or no fields to update }
+        "404": { $ref: "#/components/responses/ApiError", description: Provider not found }
   /api/v1/expenses/field-config:
     get:
       operationId: getExpenseFieldConfig
@@ -932,6 +1052,8 @@ paths:
             enum: [newest, oldest, amount_desc, amount_asc, remaining_desc, due_asc]
             default: newest
         - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/AccountId"
+        - $ref: "#/components/parameters/ProviderId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
@@ -963,9 +1085,9 @@ paths:
                 due_on: { type: string, description: "Calendar due date as YYYY-MM-DD; empty or omitted means no due date" }
                 extras: { type: string, description: "JSON object of optional fields configured for the organization; unknown keys are rejected" }
                 lines: { type: string, description: "JSON array of expense lines; requires expense_lines_enabled for the organization" }
-                payer_account_id: { type: string, format: uuid, description: "Active bank account that paid; required when paid_amount is positive" }
-                receiver_id: { type: string, format: uuid, description: Optional active receiver }
-                paid_amount: { type: string, description: Optional first payment as a positive Toman decimal, stored as exact Rial value; zero or omitted records no payment; requires payer_account_id }
+                account_id: { type: string, format: uuid, description: "Active account the expense was paid from; required when paid_amount is positive" }
+                provider_id: { type: string, format: uuid, description: Optional active provider }
+                paid_amount: { type: string, description: Optional first payment as a positive Toman decimal, stored as exact Rial value; zero or omitted records no payment; requires account_id }
                 payment_method: { type: string, enum: [cash, card, transfer, cheque, other], description: Method for paid_amount; defaults to cash and is ignored without paid_amount }
                 paid_at: { type: string, format: date-time, description: Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount }
                 file: { type: string, format: binary, description: "Optional photo. PDF, JPEG, or PNG; default limit 10 MiB" }
@@ -992,6 +1114,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/AccountId"
+        - $ref: "#/components/parameters/ProviderId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
@@ -1124,8 +1248,8 @@ paths:
       operationId: restoreExpenseRevision
       summary: Restore a expense to an earlier revision (requires expenses.history.restore)
       description: >-
-        The restored values pass the same checks as an edit: the category, payer and receiver must be
-        active, and a expense with recorded payments keeps a payer. A restore that changes nothing appends
+        The restored values pass the same checks as an edit: the category, account and provider must be
+        active, and a expense with recorded payments keeps an account. A restore that changes nothing appends
         no revision. A restore that changes the expense appends a restored revision that names the revision it copied.
       requestBody:
         required: false
@@ -2307,6 +2431,16 @@ components:
       in: query
       description: Filter by category UUID.
       schema: { type: string, format: uuid }
+    AccountId:
+      name: account_id
+      in: query
+      description: Filter by account UUID; only expenses paid from that account.
+      schema: { type: string, format: uuid }
+    ProviderId:
+      name: provider_id
+      in: query
+      description: Filter by provider UUID; only expenses paid to that provider.
+      schema: { type: string, format: uuid }
     ItemId:
       name: item_id
       in: query
@@ -2547,64 +2681,50 @@ components:
           description: >-
             Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
           enum: [
-            access_not_assigned, account_rename_forbidden, admin_assignment_forbidden,
-            admin_role_forbidden, asset_required, asset_too_large,
-            assignment_not_found, authentication_required, bank_account_fields_required,
-            bank_account_invalid_account_ref, bank_account_invalid_holder_subject, bank_account_not_found,
-            bank_account_unavailable, branding_asset_not_found, category_inactive,
-            category_not_found, color_low_contrast, conflict,
-            date_range_required, display_name_required, duplicate_code,
-            expense_category_exists, expense_category_id_required, expense_category_not_found,
-            expense_category_unavailable, expense_field_config_invalid, expense_file_not_found,
-            expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines,
-            expense_invalid_notes, expense_invalid_payer_account_id, expense_invalid_receiver_id,
-            expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
-            expense_lines_disabled, expense_not_found, expense_revision_not_found,
-            expense_total_below_paid, expense_version_conflict, file_required,
-            file_too_large, forbidden, gone,
-            icon_not_square, insufficient_stock, internal_authentication_required,
-            internal_error, invalid_access_state, invalid_action,
-            invalid_amount, invalid_asset_kind, invalid_assignment,
-            invalid_body, invalid_branding, invalid_color,
-            invalid_contact, invalid_cursor, invalid_date,
-            invalid_date_range, invalid_display_name, invalid_file,
-            invalid_filter, invalid_has_movements, invalid_id,
-            invalid_image, invalid_invite, invalid_is_active,
-            invalid_limits, invalid_module, invalid_module_request,
-            invalid_name, invalid_optional_field, invalid_org,
-            invalid_org_id, invalid_pagination, invalid_people_record,
-            invalid_quantity, invalid_query, invalid_reason,
-            invalid_reason_type, invalid_recent_limit, invalid_request,
-            invalid_role, invalid_scope, invalid_sort,
-            invalid_status, invalid_subject, invalid_summary_interval,
-            invalid_svg, invalid_tier, invalid_timezone,
-            invalid_token, invite_expired, item_logo_not_found,
-            item_not_found, last_admin, last_owner,
-            location_not_found, method_not_allowed, module_in_plan,
-            module_not_enabled, module_not_found, module_not_in_plan,
-            name_required, no_subscription, not_found,
-            not_owner, note_too_long, optional_field_required,
-            org_id_required, org_not_provisioned, org_required,
-            pattern_required, payload_too_large, payment_actor_required,
-            payment_already_voided, payment_exceeds_expense_total, payment_exceeds_remaining,
-            payment_idempotency_key_conflict, payment_invalid_idempotency_key, payment_invalid_method,
-            payment_invalid_note, payment_invalid_reference, payment_not_found,
-            payment_payer_account_required, permission_required, plan_limit_reached,
-            plan_not_found, primary_required, rate_limited,
-            reason_required, receiver_fields_required, receiver_invalid_description,
-            receiver_invalid_phone, receiver_not_found, receiver_unavailable,
-            reference_conflict, request_already_resolved, request_exists,
-            request_failed, request_id_reused, request_not_found,
-            role_escalation, role_exists, role_in_use,
-            role_not_found, scope_id_required, scope_type_required,
-            service_unavailable, session_expired, storage_mismatch,
-            subject_required, subjects_required, subscription_expired,
-            subscription_suspended, summary_range_too_large, system_role,
-            tenant_not_found, too_many_scopes, too_many_subjects,
-            unknown_optional_field, unknown_permission, unreadable_asset,
-            unsupported_asset_type, unsupported_file_type, unsupported_media_type,
+            access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
+            account_not_found, account_rename_forbidden, account_unavailable, admin_assignment_forbidden,
+            admin_role_forbidden, asset_required, asset_too_large, assignment_not_found,
+            authentication_required, branding_asset_not_found, category_inactive, category_not_found,
+            color_low_contrast, conflict, date_range_required, display_name_required,
+            duplicate_code, expense_category_exists, expense_category_id_required, expense_category_not_found,
+            expense_category_unavailable, expense_field_config_invalid, expense_file_not_found, expense_invalid_account_id,
+            expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines, expense_invalid_notes,
+            expense_invalid_provider_id, expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
+            expense_lines_disabled, expense_not_found, expense_revision_not_found, expense_total_below_paid,
+            expense_version_conflict, file_required, file_too_large, forbidden,
+            gone, icon_not_square, insufficient_stock, internal_authentication_required,
+            internal_error, invalid_access_state, invalid_action, invalid_amount,
+            invalid_asset_kind, invalid_assignment, invalid_body, invalid_branding,
+            invalid_color, invalid_contact, invalid_cursor, invalid_date,
+            invalid_date_range, invalid_display_name, invalid_file, invalid_filter,
+            invalid_has_movements, invalid_id, invalid_image, invalid_invite,
+            invalid_is_active, invalid_limits, invalid_module, invalid_module_request,
+            invalid_name, invalid_optional_field, invalid_org, invalid_org_id,
+            invalid_pagination, invalid_people_record, invalid_quantity, invalid_query,
+            invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request,
+            invalid_role, invalid_scope, invalid_sort, invalid_status,
+            invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier,
+            invalid_timezone, invalid_token, invite_expired, item_logo_not_found,
+            item_not_found, last_admin, last_owner, location_not_found,
+            method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
+            module_not_in_plan, name_required, no_subscription, not_found,
+            not_owner, note_too_long, optional_field_required, org_id_required,
+            org_not_provisioned, org_required, pattern_required, payload_too_large,
+            payment_account_required, payment_actor_required, payment_already_voided, payment_exceeds_expense_total,
+            payment_exceeds_remaining, payment_idempotency_key_conflict, payment_invalid_idempotency_key, payment_invalid_method,
+            payment_invalid_note, payment_invalid_reference, payment_not_found, permission_required,
+            plan_limit_reached, plan_not_found, primary_required, provider_fields_required,
+            provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable,
+            rate_limited, reason_required, reference_conflict, request_already_resolved,
+            request_exists, request_failed, request_id_reused, request_not_found,
+            role_escalation, role_exists, role_in_use, role_not_found,
+            scope_id_required, scope_type_required, service_unavailable, session_expired,
+            storage_mismatch, subject_required, subjects_required, subscription_expired,
+            subscription_suspended, summary_range_too_large, system_role, tenant_not_found,
+            too_many_scopes, too_many_subjects, unknown_optional_field, unknown_permission,
+            unreadable_asset, unsupported_asset_type, unsupported_file_type, unsupported_media_type,
             upstream_unavailable, version_conflict
-          ]
+            ]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -2704,19 +2824,19 @@ components:
         name_fa: { type: string, maxLength: 100 }
         name_en: { type: string, maxLength: 100 }
         is_active: { type: boolean }
-    BankAccount:
+    Account:
       type: object
       required: [id, holder_name, holder_subject, bank_name, account_ref, is_active, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        holder_name: { type: string, maxLength: 120, description: The person who owns the account }
+        holder_name: { type: string, maxLength: 120, description: The person who owns the bank account }
         holder_subject: { type: [string, "null"], maxLength: 128, description: Identity subject when the holder has a system account; null otherwise }
         bank_name: { type: string, maxLength: 80 }
         account_ref: { type: [string, "null"], maxLength: 64, description: Card, IBAN or account number as free text }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-    BankAccountCreate:
+    AccountCreate:
       type: object
       required: [holder_name, bank_name]
       properties:
@@ -2724,7 +2844,7 @@ components:
         holder_subject: { type: [string, "null"], maxLength: 128 }
         bank_name: { type: string, minLength: 1, maxLength: 80 }
         account_ref: { type: [string, "null"], maxLength: 64 }
-    BankAccountPatch:
+    AccountPatch:
       type: object
       minProperties: 1
       description: Only the fields present change. An empty optional string clears the stored value.
@@ -2734,7 +2854,14 @@ components:
         bank_name: { type: string, minLength: 1, maxLength: 80 }
         account_ref: { type: [string, "null"], maxLength: 64 }
         is_active: { type: boolean }
-    Receiver:
+    AccountDetail:
+      allOf:
+        - $ref: "#/components/schemas/Account"
+        - type: object
+          required: [summary]
+          properties:
+            summary: { $ref: "#/components/schemas/ExpenseSummary" }
+    Provider:
       type: object
       required: [id, name, description, phone, is_active, created_at, updated_at]
       properties:
@@ -2745,7 +2872,7 @@ components:
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-    ReceiverCreate:
+    ProviderCreate:
       type: object
       required: [name]
       properties:
@@ -2753,7 +2880,7 @@ components:
         description: { type: [string, "null"], maxLength: 500 }
         phone: { type: [string, "null"], maxLength: 32, description: Digits, plus signs, spaces and dashes }
         is_active: { type: boolean, default: true }
-    ReceiverPatch:
+    ProviderPatch:
       type: object
       minProperties: 1
       description: Only the fields present change. An empty optional string clears the stored value.
@@ -2761,9 +2888,32 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         description: { type: [string, "null"], maxLength: 500 }
         phone: { type: [string, "null"], maxLength: 32 }
+        is_active: { type: boolean }
+    ProviderDetail:
+      allOf:
+        - $ref: "#/components/schemas/Provider"
+        - type: object
+          required: [summary]
+          properties:
+            summary: { $ref: "#/components/schemas/ExpenseSummary" }
+    ExpenseSummary:
+      type: object
+      description: >-
+        Expenses of the organization that name one account or provider, in every status. Each
+        expense's remaining amount is its total minus its non-voided payments, never below zero.
+      required: [expense_count, total_entered_amount, total_minor_units, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, unpaid_count]
+      properties:
+        expense_count: { type: integer, minimum: 0 }
+        total_entered_amount: { type: string, description: Sum of the entered amounts as a Toman decimal }
+        total_minor_units: { type: string, description: Sum of the totals in Rial minor units }
+        paid_entered_amount: { type: string, description: Paid amount as a Toman decimal }
+        paid_minor_units: { type: string, description: Paid amount in Rial minor units }
+        remaining_entered_amount: { type: string, description: Remaining amount as a Toman decimal }
+        remaining_minor_units: { type: string, description: Remaining amount in Rial minor units }
+        unpaid_count: { type: integer, minimum: 0, description: Expenses whose remaining amount is above zero }
     Expense:
       type: object
-      required: [id, version, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, payer_account_id, payer_account_name, receiver_id, receiver_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
+      required: [id, version, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1, description: "Revision number of the latest revision; send it back as expected_version to refuse a stale edit" }
@@ -2777,10 +2927,10 @@ components:
         entered_amount: { type: string }
         amount_minor_units: { type: string }
         due_on: { type: [string, "null"], description: "Calendar due date as YYYY-MM-DD, or null when the expense has none" }
-        payer_account_id: { type: [string, "null"], format: uuid, description: "Bank account that paid the expense; null when none is named" }
-        payer_account_name: { type: [string, "null"], description: "Holder name and bank name of the payer account, joined by an em dash; null when none is named" }
-        receiver_id: { type: [string, "null"], format: uuid, description: "Receiver the expense was paid to; null when none is named" }
-        receiver_name: { type: [string, "null"], description: "Name of the receiver; null when none is named" }
+        account_id: { type: [string, "null"], format: uuid, description: "Account the expense was paid from; null when none is named" }
+        account_name: { type: [string, "null"], description: "Holder name and bank name of the account, joined by an em dash; null when none is named" }
+        provider_id: { type: [string, "null"], format: uuid, description: "Provider the expense was paid to; null when none is named" }
+        provider_name: { type: [string, "null"], description: "Name of the provider; null when none is named" }
         paid_entered_amount: { type: string, description: Paid Toman decimal derived from the unvoided ledger }
         paid_minor_units: { type: string, description: Paid Rial value derived from the unvoided ledger }
         remaining_entered_amount: { type: string, description: Remaining Toman decimal; never negative }
@@ -2866,8 +3016,8 @@ components:
         notes: { type: [string, "null"], maxLength: 10000 }
         purchase_at: { type: string, format: date-time }
         due_on: { type: [string, "null"], description: "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD" }
-        payer_account_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded" }
-        receiver_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current receiver; null or an empty string clears it" }
+        account_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current account; null or an empty string clears it, which is refused while payments are recorded" }
+        provider_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current provider; null or an empty string clears it" }
         extras: { type: object, additionalProperties: true, description: "Absent keeps the current extras; unknown keys are rejected" }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLineInput" }, description: "Absent keeps the current lines; requires expense_lines_enabled" }
         expected_version: { type: integer, minimum: 1, description: "Version the edit was made from. When sent, an edit against a different version is refused with expense_version_conflict (409)" }
@@ -2905,7 +3055,7 @@ components:
         - $ref: "#/components/schemas/ExpenseRevisionSummary"
         - type: object
           properties:
-            snapshot: { type: object, additionalProperties: true, description: "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines" }
+            snapshot: { type: object, additionalProperties: true, description: "The full editable state at this revision: title, category, amount, quantity, notes, dates, account, provider, extras and lines" }
     ExpenseRevisionPage:
       type: object
       required: [items, page, page_size, total]

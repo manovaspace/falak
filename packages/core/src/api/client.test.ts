@@ -80,35 +80,46 @@ describe("parseApiErrorBody", () => {
   });
 });
 
-describe("bank accounts and receivers paths", () => {
-  it("lists bank accounts without the /api/v1 prefix and keeps the query string", async () => {
+describe("accounts and providers paths", () => {
+  it("lists accounts without the /api/v1 prefix and keeps the query string", async () => {
     const { client, calls } = recordingClient();
-    await client.listBankAccounts({ include_inactive: false });
+    await client.listAccounts({ include_inactive: false });
     const [call] = calls;
     assert.ok(call);
     assert.equal(calls.length, 1);
-    assert.ok(call.path.startsWith("/bank-accounts"));
+    assert.ok(call.path.startsWith("/accounts"));
     assert.ok(!call.path.startsWith("/api/v1"));
-    assert.equal(call.path, "/bank-accounts?include_inactive=false");
+    assert.equal(call.path, "/accounts?include_inactive=false");
   });
 
-  it("lists receivers with search and inactive flag in the query string", async () => {
+  it("reads one account and one provider with their summary paths", async () => {
+    const { client, calls } = recordingClient({ id: "x", summary: {} });
+    await client.getAccount("acc-1");
+    await client.getProvider("prov-1");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0]?.path, "/accounts/acc-1");
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/providers/prov-1");
+    assert.equal(calls[1]?.init?.method, "GET");
+  });
+
+  it("lists providers with search and inactive flag in the query string", async () => {
     const { client, calls } = recordingClient();
-    await client.listReceivers({ include_inactive: false, q: "x" });
+    await client.listProviders({ include_inactive: false, q: "x" });
     const [call] = calls;
     assert.ok(call);
     assert.equal(calls.length, 1);
-    assert.ok(call.path.startsWith("/receivers"));
+    assert.ok(call.path.startsWith("/providers"));
     assert.ok(!call.path.startsWith("/api/v1"));
     const url = new URL(call.path, "http://local.invalid");
-    assert.equal(url.pathname, "/receivers");
+    assert.equal(url.pathname, "/providers");
     assert.equal(url.searchParams.get("include_inactive"), "false");
     assert.equal(url.searchParams.get("q"), "x");
   });
 
-  it("creates a bank account with POST to /bank-accounts and the JSON body", async () => {
+  it("creates a account with POST to /accounts and the JSON body", async () => {
     const { client, calls } = recordingClient({ id: "ba-1" });
-    await client.createBankAccount({
+    await client.createAccount({
       holder_name: "Ali",
       bank_name: "Mellat",
       account_ref: "6037",
@@ -116,7 +127,7 @@ describe("bank accounts and receivers paths", () => {
     const [call] = calls;
     assert.ok(call);
     assert.equal(calls.length, 1);
-    assert.equal(call.path, "/bank-accounts");
+    assert.equal(call.path, "/accounts");
     assert.equal(call.init?.method, "POST");
     const sent = JSON.parse(
       new TextDecoder().decode(call.init?.body as ArrayBuffer),

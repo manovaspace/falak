@@ -52,12 +52,12 @@ type Expense struct {
 	EnteredAmount    string  `json:"entered_amount"`
 	AmountMinorUnits string  `json:"amount_minor_units"`
 	DueOn            *string `json:"due_on"`
-	// PayerAccountID and ReceiverID are null when the expense names none. The
+	// AccountID and ProviderID are null when the expense names none. The
 	// names are resolved in the same query as the row.
-	PayerAccountID   *string `json:"payer_account_id"`
-	PayerAccountName *string `json:"payer_account_name"`
-	ReceiverID       *string `json:"receiver_id"`
-	ReceiverName     *string `json:"receiver_name"`
+	AccountID    *string `json:"account_id"`
+	AccountName  *string `json:"account_name"`
+	ProviderID   *string `json:"provider_id"`
+	ProviderName *string `json:"provider_name"`
 
 	// Derived from the payment ledger on every read; never stored on expenses.
 	PaidEnteredAmount      string    `json:"paid_entered_amount"`
@@ -118,13 +118,24 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/expenses/:id/file", h.Auth.Middleware(identity.PermissionExpensesRead), h.download)
 	api.Get("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.get)
 	api.Put("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.update)
-	// Bank accounts and receivers are reference lists for expenses (00043).
-	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listBankAccounts)
-	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createBankAccount)
-	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateBankAccount)
-	api.Get("/receivers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listReceivers)
-	api.Post("/receivers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createReceiver)
-	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateReceiver)
+	// Accounts and providers are reference lists for expenses (00043, renamed in 00051).
+	api.Get("/accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listAccounts)
+	api.Post("/accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createAccount)
+	api.Get("/accounts/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.getAccount)
+	api.Patch("/accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateAccount)
+	api.Get("/providers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listProviders)
+	api.Post("/providers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createProvider)
+	api.Get("/providers/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.getProvider)
+	api.Patch("/providers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateProvider)
+
+	// Deprecated: remove after the web release that uses /accounts and /providers.
+	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listAccounts)
+	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createAccount)
+	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateAccount)
+	// Deprecated: remove after the web release that uses /accounts and /providers.
+	api.Get("/receivers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listProviders)
+	api.Post("/receivers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createProvider)
+	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateProvider)
 }
 
 func (h Handler) categories(c fiber.Ctx) error {
@@ -327,7 +338,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	// No paid_amount means no payment, whatever payment_method or paid_at say.
 	// A paid_amount of zero is the same as no payment; any other value is a
-	// recorded payment and needs a payer below.
+	// recorded payment and needs a account below.
 	var initialPayment *CreatePaymentInput
 	if paidAmount := strings.TrimSpace(c.FormValue("paid_amount")); paidAmount != "" && !isZeroAmount(paidAmount) {
 		paidMinor, err := toMinorUnits(paidAmount)
@@ -353,11 +364,11 @@ func (h Handler) create(c fiber.Ctx) error {
 		}
 		initialPayment = &CreatePaymentInput{EnteredAmount: paidAmount, AmountMinorUnits: paidMinor, Method: method, PaidAt: paidAt, RequestedPaidAt: requestedPaidAt}
 	}
-	payerAccountID, err := h.activePayerAccount(c, c.FormValue("payer_account_id"))
+	accountID, err := h.activeAccount(c, c.FormValue("account_id"))
 	if err != nil {
 		return err
 	}
-	receiverID, err := h.activeReceiver(c, c.FormValue("receiver_id"))
+	providerID, err := h.activeProvider(c, c.FormValue("provider_id"))
 	if err != nil {
 		return err
 	}
@@ -379,7 +390,7 @@ func (h Handler) create(c fiber.Ctx) error {
 		PurchaseAt: purchaseAt, UploaderSubject: identity.Subject(c),
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
 		DueOn: dueOn, InitialPayment: initialPayment, RequestedPurchaseAt: requestedPurchaseAt,
-		PayerAccountID: uuidText(payerAccountID), ReceiverID: uuidText(receiverID),
+		AccountID: uuidText(accountID), ProviderID: uuidText(providerID),
 		Extras: extras, Lines: lines,
 		IdempotencyKey: c.FormValue("idempotency_key"),
 	})
@@ -403,8 +414,8 @@ func (h Handler) create(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentExceedsExpenseTotal, err.Error())
 		case errExpensePaymentMethod:
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
-		case errExpensePayerRequired:
-			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
+		case errExpenseAccountRequired:
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, err.Error())
 		case errPaymentIdempotencyKey:
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
 		case ErrIdempotencyKeyConflict:
@@ -560,6 +571,20 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		}
 		add(`r.category_id=$%d`, categoryID)
 	}
+	if value := strings.TrimSpace(c.Query("account_id")); value != "" {
+		accountID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "account_id must be a UUID")
+		}
+		add(`r.account_id=$%d`, accountID)
+	}
+	if value := strings.TrimSpace(c.Query("provider_id")); value != "" {
+		providerID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "provider_id must be a UUID")
+		}
+		add(`r.provider_id=$%d`, providerID)
+	}
 	if value := strings.TrimSpace(c.Query("from")); value != "" {
 		from, err := parseFilterTime(value, false)
 		if err != nil {
@@ -661,8 +686,8 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVersionConflict, err.Error())
 	case errors.Is(err, ErrRevisionNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseRevisionNotFound, err.Error())
-	case errors.Is(err, errExpensePayerRequired):
-		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, err.Error())
+	case errors.Is(err, errExpenseAccountRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, err.Error())
 	case errors.Is(err, ErrPaymentNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.PaymentNotFound, err.Error())
 	case errors.Is(err, ErrPaymentAlreadyVoided):
@@ -753,10 +778,10 @@ func (h Handler) update(c fiber.Ctx) error {
 		DueOn  json.RawMessage `json:"due_on"`
 		Extras json.RawMessage `json:"extras"`
 		Lines  json.RawMessage `json:"lines"`
-		// payer_account_id and receiver_id are three-state like due_on: absent
+		// account_id and provider_id are three-state like due_on: absent
 		// keeps the stored reference, null or "" clears it, a UUID sets it.
-		PayerAccountID json.RawMessage `json:"payer_account_id"`
-		ReceiverID     json.RawMessage `json:"receiver_id"`
+		AccountID  json.RawMessage `json:"account_id"`
+		ProviderID json.RawMessage `json:"provider_id"`
 		// expected_version is optional. When sent, the edit applies only if the
 		// expense is still at that version.
 		ExpectedVersion *int `json:"expected_version"`
@@ -863,29 +888,29 @@ func (h Handler) update(c fiber.Ctx) error {
 			return expenseFieldError(err)
 		}
 	}
-	setPayer := len(request.PayerAccountID) > 0
-	var payerAccountID *uuid.UUID
-	if setPayer {
-		raw, err := optionalJSONString(request.PayerAccountID)
+	setAccount := len(request.AccountID) > 0
+	var accountID *uuid.UUID
+	if setAccount {
+		raw, err := optionalJSONString(request.AccountID)
 		if err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidPayerAccountID, "payer_account_id must be a UUID or null")
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "account_id must be a UUID or null")
 		}
-		if payerAccountID, err = h.activePayerAccount(c, raw); err != nil {
+		if accountID, err = h.activeAccount(c, raw); err != nil {
 			return err
 		}
-		// Clearing the payer is refused while the expense has recorded payments.
-		if payerAccountID == nil && isPositiveMinor(current.PaidMinorUnits) {
-			return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errExpensePayerRequired.Error())
+		// Clearing the account is refused while the expense has recorded payments.
+		if accountID == nil && isPositiveMinor(current.PaidMinorUnits) {
+			return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, errExpenseAccountRequired.Error())
 		}
 	}
-	setReceiver := len(request.ReceiverID) > 0
-	var receiverID *uuid.UUID
-	if setReceiver {
-		raw, err := optionalJSONString(request.ReceiverID)
+	setProvider := len(request.ProviderID) > 0
+	var providerID *uuid.UUID
+	if setProvider {
+		raw, err := optionalJSONString(request.ProviderID)
 		if err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReceiverID, "receiver_id must be a UUID or null")
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidProviderID, "provider_id must be a UUID or null")
 		}
-		if receiverID, err = h.activeReceiver(c, raw); err != nil {
+		if providerID, err = h.activeProvider(c, raw); err != nil {
 			return err
 		}
 	}
@@ -895,8 +920,8 @@ func (h Handler) update(c fiber.Ctx) error {
 		EnteredAmount: amount, AmountMinorUnits: minor,
 		Quantity: quantity, QuantityUnit: unit, Notes: notes, PurchaseAt: purchaseAt,
 		SetDueOn: setDueOn, DueOn: dueOn,
-		SetPayerAccount: setPayer, PayerAccountID: payerAccountID,
-		SetReceiverID: setReceiver, ReceiverID: receiverID,
+		SetAccount: setAccount, AccountID: accountID,
+		SetProviderID: setProvider, ProviderID: providerID,
 		SetExtras: setExtras, Extras: extras,
 		SetLines: setLines, Lines: lines,
 	})
@@ -1081,38 +1106,38 @@ func uuidText(id *uuid.UUID) *string {
 	return &value
 }
 
-// activePayerAccount parses an optional payer_account_id and checks that the
-// bank account exists, is active, and belongs to the caller's organization. A
-// blank value means no payer and returns nil without a store call.
-func (h Handler) activePayerAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+// activeAccount parses an optional account_id and checks that the
+// account exists, is active, and belongs to the caller's organization. A
+// blank value means no account and returns nil without a store call.
+func (h Handler) activeAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidPayerAccountID, "invalid payer_account_id")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "invalid account_id")
 	}
-	account, err := h.Store.BankAccount(c.Context(), id)
+	account, err := h.Store.Account(c.Context(), id)
 	if err != nil || !account.IsActive {
-		return nil, apierr.New(fiber.StatusBadRequest, apierr.BankAccountUnavailable, "payer account is unavailable")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "account account is unavailable")
 	}
 	return &id, nil
 }
 
-// activeReceiver is activePayerAccount for receiver_id.
-func (h Handler) activeReceiver(c fiber.Ctx, raw string) (*uuid.UUID, error) {
+// activeProvider is activeAccount for provider_id.
+func (h Handler) activeProvider(c fiber.Ctx, raw string) (*uuid.UUID, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReceiverID, "invalid receiver_id")
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidProviderID, "invalid provider_id")
 	}
-	receiver, err := h.Store.Receiver(c.Context(), id)
-	if err != nil || !receiver.IsActive {
-		return nil, apierr.New(fiber.StatusBadRequest, apierr.ReceiverUnavailable, "receiver is unavailable")
+	provider, err := h.Store.Provider(c.Context(), id)
+	if err != nil || !provider.IsActive {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ProviderUnavailable, "provider is unavailable")
 	}
 	return &id, nil
 }
@@ -1307,8 +1332,8 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 }
 
 // checkRestoredEdit applies to a restored snapshot the checks an ordinary edit
-// gets: the category, payer and receiver must still be active, a expense with
-// recorded payments keeps a payer, and extras and lines pass the field rules.
+// gets: the category, account and provider must still be active, a expense with
+// recorded payments keeps a account, and extras and lines pass the field rules.
 func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expense) error {
 	categoryID, err := uuid.Parse(edit.CategoryID)
 	if err != nil {
@@ -1321,19 +1346,19 @@ func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expe
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
 		}
 	}
-	currentPayer := canonicalOptionalUUID(current.PayerAccountID)
-	currentReceiver := canonicalOptionalUUID(current.ReceiverID)
-	if edit.PayerAccountID != nil {
-		if currentPayer == nil || *currentPayer != edit.PayerAccountID.String() {
-			if _, err := h.activePayerAccount(c, edit.PayerAccountID.String()); err != nil {
+	currentAccount := canonicalOptionalUUID(current.AccountID)
+	currentProvider := canonicalOptionalUUID(current.ProviderID)
+	if edit.AccountID != nil {
+		if currentAccount == nil || *currentAccount != edit.AccountID.String() {
+			if _, err := h.activeAccount(c, edit.AccountID.String()); err != nil {
 				return err
 			}
 		}
 	} else if isPositiveMinor(current.PaidMinorUnits) {
-		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPayerAccountRequired, errExpensePayerRequired.Error())
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, errExpenseAccountRequired.Error())
 	}
-	if edit.ReceiverID != nil && (currentReceiver == nil || *currentReceiver != edit.ReceiverID.String()) {
-		if _, err := h.activeReceiver(c, edit.ReceiverID.String()); err != nil {
+	if edit.ProviderID != nil && (currentProvider == nil || *currentProvider != edit.ProviderID.String()) {
+		if _, err := h.activeProvider(c, edit.ProviderID.String()); err != nil {
 			return err
 		}
 	}

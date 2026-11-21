@@ -1,12 +1,9 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
-import { type FormEvent, useState } from "react";
-import {
-  type BankAccount,
-  useCreateBankAccount,
-} from "../../lib/data/bank-accounts";
-import { type Receiver, useCreateReceiver } from "../../lib/data/receivers";
+import { type FormEvent, useEffect, useState } from "react";
+import type { FinanceAccountInput } from "../../lib/data/finance-accounts";
+import type { ProviderInput } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 
 const INPUT_CLASS =
@@ -26,7 +23,6 @@ function PartyTextField({
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
-  autoFocus?: boolean;
   ltr?: boolean;
   inputMode?: "text" | "numeric" | "tel";
 }) {
@@ -50,156 +46,181 @@ function PartyTextField({
   );
 }
 
-function FormActions({
-  canSave,
-  pending,
+/**
+ * Footer buttons for a party form: secondary cancel first, primary save last.
+ * The save button submits the form by id, so the buttons can sit outside it
+ * (in a sheet footer) or below it (in the wizard). The caller decides when
+ * save is disabled: not savable (see `onCanSaveChange`) or a save in flight.
+ */
+export function PartyFormFooter({
+  formId,
+  submitLabel,
+  disabled,
   onCancel,
 }: {
-  canSave: boolean;
-  pending: boolean;
+  formId: string;
+  submitLabel: string;
+  disabled: boolean;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex items-center gap-2">
+    <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
+        className="min-h-11 text-xs px-4"
         onClick={onCancel}
-        className="min-h-11 flex-1"
       >
         {t("cancel")}
       </Button>
       <Button
         type="submit"
-        disabled={!canSave || pending}
-        className="min-h-11 flex-1"
+        form={formId}
+        className="min-h-11 text-xs px-4"
+        disabled={disabled}
       >
-        {t("save")}
+        {submitLabel}
       </Button>
-    </div>
+    </>
   );
 }
 
-/** Inline form that adds a bank account and hands it back selected. */
-export function BankAccountCreateForm({
-  onCancel,
-  onCreated,
-}: {
-  onCancel: () => void;
-  onCreated: (account: BankAccount) => void;
-}) {
+export type PartyFormProps<T> = {
+  /** Id of the <form>; the footer's save button targets it. */
+  formId: string;
+  /** Prefix for the field ids, so two forms on one screen do not clash. */
+  idPrefix: string;
+  /** Starting values; read once when the form mounts. */
+  initial?: T;
+  /** The save is in flight; the caller owns the mutation. */
+  pending: boolean;
+  /** Rejecting shows the save-failed message and keeps the typed values. */
+  onSubmit: (input: T) => Promise<void>;
+  /**
+   * Reports whether the required fields are filled after trimming; the
+   * caller passes it to PartyFormFooter's `disabled`.
+   */
+  onCanSaveChange?: (canSave: boolean) => void;
+};
+
+/** Finance account fields: holder and bank are required; the number is optional. */
+export function FinanceAccountForm({
+  formId,
+  idPrefix,
+  initial,
+  pending,
+  onSubmit,
+  onCanSaveChange,
+}: PartyFormProps<FinanceAccountInput>) {
   const { t } = useI18n();
-  const create = useCreateBankAccount();
-  const [holderName, setHolderName] = useState("");
-  const [bankName, setBankName] = useState("");
-  const [accountRef, setAccountRef] = useState("");
+  const [holderName, setHolderName] = useState(initial?.holderName ?? "");
+  const [bankName, setBankName] = useState(initial?.bankName ?? "");
+  const [accountRef, setAccountRef] = useState(initial?.accountRef ?? "");
+  const [failed, setFailed] = useState(false);
   const canSave = Boolean(holderName.trim() && bankName.trim());
+  useEffect(() => onCanSaveChange?.(canSave), [canSave, onCanSaveChange]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSave || create.isPending) return;
-    const created = await create
-      .mutateAsync({ holderName, bankName, accountRef })
-      .catch(() => null);
-    if (created) onCreated(created);
+    if (!canSave || pending) return;
+    setFailed(false);
+    try {
+      await onSubmit({ holderName, bankName, accountRef });
+    } catch {
+      setFailed(true);
+    }
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
       <PartyTextField
-        id="wizard-bank-holder"
+        id={`${idPrefix}-holder`}
         label={t("holderName")}
         value={holderName}
         onChange={setHolderName}
         required
       />
       <PartyTextField
-        id="wizard-bank-name"
+        id={`${idPrefix}-bank`}
         label={t("bankName")}
         value={bankName}
         onChange={setBankName}
         required
       />
       <PartyTextField
-        id="wizard-bank-ref"
+        id={`${idPrefix}-ref`}
         label={t("accountRefOptional")}
         value={accountRef}
         onChange={setAccountRef}
         ltr
         inputMode="numeric"
       />
-      {create.isError && (
+      {failed && (
         <p role="alert" className="text-xs text-destructive">
           {t("partySaveFailed")}
         </p>
       )}
-      <FormActions
-        canSave={canSave}
-        pending={create.isPending}
-        onCancel={onCancel}
-      />
     </form>
   );
 }
 
-/** Inline form that adds a receiver and hands it back selected. */
-export function ReceiverCreateForm({
-  onCancel,
-  onCreated,
-}: {
-  onCancel: () => void;
-  onCreated: (receiver: Receiver) => void;
-}) {
+/** Provider fields: the name is required; description and phone are optional. */
+export function ProviderForm({
+  formId,
+  idPrefix,
+  initial,
+  pending,
+  onSubmit,
+  onCanSaveChange,
+}: PartyFormProps<ProviderInput>) {
   const { t } = useI18n();
-  const create = useCreateReceiver();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [failed, setFailed] = useState(false);
   const canSave = Boolean(name.trim());
+  useEffect(() => onCanSaveChange?.(canSave), [canSave, onCanSaveChange]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSave || create.isPending) return;
-    const created = await create
-      .mutateAsync({ name, description, phone })
-      .catch(() => null);
-    if (created) onCreated(created);
+    if (!canSave || pending) return;
+    setFailed(false);
+    try {
+      await onSubmit({ name, description, phone });
+    } catch {
+      setFailed(true);
+    }
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
       <PartyTextField
-        id="wizard-receiver-name"
-        label={t("receiverName")}
+        id={`${idPrefix}-name`}
+        label={t("providerName")}
         value={name}
         onChange={setName}
         required
       />
       <PartyTextField
-        id="wizard-receiver-description"
-        label={t("receiverDescription")}
+        id={`${idPrefix}-description`}
+        label={t("providerDescription")}
         value={description}
         onChange={setDescription}
       />
       <PartyTextField
-        id="wizard-receiver-phone"
-        label={t("receiverPhone")}
+        id={`${idPrefix}-phone`}
+        label={t("providerPhone")}
         value={phone}
         onChange={setPhone}
         ltr
         inputMode="tel"
       />
-      {create.isError && (
+      {failed && (
         <p role="alert" className="text-xs text-destructive">
           {t("partySaveFailed")}
         </p>
       )}
-      <FormActions
-        canSave={canSave}
-        pending={create.isPending}
-        onCancel={onCancel}
-      />
     </form>
   );
 }

@@ -40,18 +40,18 @@ type RevisionActor struct {
 // Every key is always present, so a stored snapshot has the same shape as a
 // fresh one and a diff never reports a missing key as a change.
 type expenseSnapshot struct {
-	Title          *string        `json:"title"`
-	CategoryID     string         `json:"category_id"`
-	Amount         string         `json:"amount"`
-	Quantity       *string        `json:"quantity"`
-	QuantityUnit   *string        `json:"quantity_unit"`
-	Notes          *string        `json:"notes"`
-	PurchaseAt     string         `json:"purchase_at"`
-	DueOn          *string        `json:"due_on"`
-	PayerAccountID *string        `json:"payer_account_id"`
-	ReceiverID     *string        `json:"receiver_id"`
-	Extras         map[string]any `json:"extras"`
-	Lines          []snapshotLine `json:"lines"`
+	Title        *string        `json:"title"`
+	CategoryID   string         `json:"category_id"`
+	Amount       string         `json:"amount"`
+	Quantity     *string        `json:"quantity"`
+	QuantityUnit *string        `json:"quantity_unit"`
+	Notes        *string        `json:"notes"`
+	PurchaseAt   string         `json:"purchase_at"`
+	DueOn        *string        `json:"due_on"`
+	AccountID    *string        `json:"account_id"`
+	ProviderID   *string        `json:"provider_id"`
+	Extras       map[string]any `json:"extras"`
+	Lines        []snapshotLine `json:"lines"`
 }
 
 // snapshotLine is one expense line without its row identifiers, which differ
@@ -84,18 +84,18 @@ func snapshotOf(r Expense) expenseSnapshot {
 		quantity = &trimmed
 	}
 	return expenseSnapshot{
-		Title:          r.Title,
-		CategoryID:     canonicalUUID(r.CategoryID),
-		Amount:         trimToman(r.EnteredAmount),
-		Quantity:       quantity,
-		QuantityUnit:   r.QuantityUnit,
-		Notes:          r.Notes,
-		PurchaseAt:     r.PurchaseAt.UTC().Format(time.RFC3339Nano),
-		DueOn:          r.DueOn,
-		PayerAccountID: canonicalOptionalUUID(r.PayerAccountID),
-		ReceiverID:     canonicalOptionalUUID(r.ReceiverID),
-		Extras:         extras,
-		Lines:          lines,
+		Title:        r.Title,
+		CategoryID:   canonicalUUID(r.CategoryID),
+		Amount:       trimToman(r.EnteredAmount),
+		Quantity:     quantity,
+		QuantityUnit: r.QuantityUnit,
+		Notes:        r.Notes,
+		PurchaseAt:   r.PurchaseAt.UTC().Format(time.RFC3339Nano),
+		DueOn:        r.DueOn,
+		AccountID:    canonicalOptionalUUID(r.AccountID),
+		ProviderID:   canonicalOptionalUUID(r.ProviderID),
+		Extras:       extras,
+		Lines:        lines,
 	}
 }
 
@@ -201,8 +201,8 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		Notes:            snapshot.Notes,
 		PurchaseAt:       purchaseAt.UTC(),
 		SetDueOn:         true,
-		SetPayerAccount:  true,
-		SetReceiverID:    true,
+		SetAccount:       true,
+		SetProviderID:    true,
 		SetExtras:        true,
 		Extras:           snapshot.Extras,
 		SetLines:         true,
@@ -214,19 +214,19 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		}
 		update.DueOn = &dueOn
 	}
-	if snapshot.PayerAccountID != nil {
-		payer, err := uuid.Parse(*snapshot.PayerAccountID)
+	if snapshot.AccountID != nil {
+		account, err := uuid.Parse(*snapshot.AccountID)
 		if err != nil {
 			return ExpenseUpdate{}, err
 		}
-		update.PayerAccountID = &payer
+		update.AccountID = &account
 	}
-	if snapshot.ReceiverID != nil {
-		receiver, err := uuid.Parse(*snapshot.ReceiverID)
+	if snapshot.ProviderID != nil {
+		provider, err := uuid.Parse(*snapshot.ProviderID)
 		if err != nil {
 			return ExpenseUpdate{}, err
 		}
-		update.ReceiverID = &receiver
+		update.ProviderID = &provider
 	}
 	update.Lines = make([]ExpenseLine, 0, len(snapshot.Lines))
 	for _, line := range snapshot.Lines {

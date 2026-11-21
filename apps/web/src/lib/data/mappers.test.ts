@@ -13,6 +13,7 @@ import {
   locationToUi,
   movementsToTransactions,
   operatorsToUi,
+  partySummaryToUi,
   paymentToUi,
   requirementFromCondition,
   wasteReasons,
@@ -321,7 +322,7 @@ describe("expenses", () => {
     assert.equal(expense.categoryNameEN, "Rent");
   });
 
-  it("maps the payer and receiver, leaving them absent when unset", () => {
+  it("maps the account and provider, leaving them absent when unset", () => {
     const base = {
       id: "r1",
       category_id: "c1",
@@ -333,28 +334,28 @@ describe("expenses", () => {
     };
     const withParties = expenseToUi({
       ...base,
-      payer_account_id: "bank-1",
-      payer_account_name: "Ali Rezaei",
-      receiver_id: "rcv-1",
-      receiver_name: "Warehouse",
+      account_id: "acc-1",
+      account_name: "Ali Rezaei",
+      provider_id: "prov-1",
+      provider_name: "Warehouse",
     } as never);
-    assert.equal(withParties.payerAccountId, "bank-1");
-    assert.equal(withParties.payerAccountName, "Ali Rezaei");
-    assert.equal(withParties.receiverId, "rcv-1");
-    assert.equal(withParties.receiverName, "Warehouse");
+    assert.equal(withParties.accountId, "acc-1");
+    assert.equal(withParties.accountName, "Ali Rezaei");
+    assert.equal(withParties.providerId, "prov-1");
+    assert.equal(withParties.providerName, "Warehouse");
 
     const bare = expenseToUi({
       ...base,
-      payer_account_id: null,
-      payer_account_name: null,
-      receiver_id: null,
-      receiver_name: null,
+      account_id: null,
+      account_name: null,
+      provider_id: null,
+      provider_name: null,
     } as never);
-    assert.equal(bare.payerAccountId, undefined);
-    assert.equal(bare.receiverId, undefined);
+    assert.equal(bare.accountId, undefined);
+    assert.equal(bare.providerId, undefined);
   });
 
-  it("sends payer and receiver only when chosen, and paid only when above zero", () => {
+  it("sends account and provider only when chosen, and paid only when above zero", () => {
     const base = {
       categoryId: "c1",
       amount: 1000,
@@ -362,18 +363,18 @@ describe("expenses", () => {
     };
     const unpaid = expenseDraftToBody({ ...base, paidAmount: 0 });
     assert.equal("paid_amount" in unpaid, false);
-    assert.equal("payer_account_id" in unpaid, false);
-    assert.equal("receiver_id" in unpaid, false);
+    assert.equal("account_id" in unpaid, false);
+    assert.equal("provider_id" in unpaid, false);
 
     const paid = expenseDraftToBody({
       ...base,
       paidAmount: 400,
-      payerAccountId: "bank-1",
-      receiverId: "rcv-1",
+      accountId: "acc-1",
+      providerId: "prov-1",
     });
     assert.equal(paid.paid_amount, "400");
-    assert.equal(paid.payer_account_id, "bank-1");
-    assert.equal(paid.receiver_id, "rcv-1");
+    assert.equal(paid.account_id, "acc-1");
+    assert.equal(paid.provider_id, "prov-1");
   });
 
   it("defaults payment totals on a expense without the new columns", () => {
@@ -659,5 +660,29 @@ describe("expenses", () => {
     assert.equal(cash.paid_amount, "850000");
     assert.equal(cash.payment_method, "cash");
     assert.equal("paid_at" in cash, false);
+  });
+});
+
+describe("partySummaryToUi", () => {
+  it("maps the Toman decimals and counts of an account or provider summary", () => {
+    assert.deepEqual(
+      partySummaryToUi({
+        expense_count: 3,
+        total_entered_amount: "1500000",
+        total_minor_units: "15000000",
+        paid_entered_amount: "400000",
+        paid_minor_units: "4000000",
+        remaining_entered_amount: "1100000",
+        remaining_minor_units: "11000000",
+        unpaid_count: 2,
+      }),
+      {
+        expenseCount: 3,
+        total: 1500000,
+        paid: 400000,
+        remaining: 1100000,
+        unpaidCount: 2,
+      },
+    );
   });
 });

@@ -31,8 +31,8 @@ const persianDigits = (value: string) =>
 
 const names = expenseNameLookup({
   categories: [{ id: "cat-1", label: "Fruit" }],
-  payers: [{ id: "acc-1", label: "Ali" }],
-  receivers: [{ id: "rcv-1", label: "Shop" }],
+  accounts: [{ id: "acc-1", label: "Ali" }],
+  providers: [{ id: "rcv-1", label: "Shop" }],
 });
 
 const ctx: HistoryCopyContext = {
@@ -123,16 +123,16 @@ describe("fieldValue", () => {
     });
   });
 
-  it("resolves a known category, payer or receiver id to its name", () => {
+  it("resolves a known category, account or provider id to its name", () => {
     assert.deepEqual(fieldValue("category_id", "cat-1", ctx), {
       kind: "text",
       text: "Fruit",
     });
-    assert.deepEqual(fieldValue("payer_account_id", "acc-1", ctx), {
+    assert.deepEqual(fieldValue("account_id", "acc-1", ctx), {
       kind: "text",
       text: "Ali",
     });
-    assert.deepEqual(fieldValue("receiver_id", "rcv-1", ctx), {
+    assert.deepEqual(fieldValue("provider_id", "rcv-1", ctx), {
       kind: "text",
       text: "Shop",
     });
@@ -142,7 +142,7 @@ describe("fieldValue", () => {
     assert.deepEqual(fieldValue("category_id", "cat-9", ctx), {
       kind: "empty",
     });
-    assert.deepEqual(fieldValue("payer_account_id", null, ctx), {
+    assert.deepEqual(fieldValue("account_id", null, ctx), {
       kind: "empty",
     });
   });
@@ -235,7 +235,7 @@ describe("revisionStateLine", () => {
 describe("expenseNameLookup", () => {
   it("returns undefined for an id outside the lists", () => {
     assert.equal(names.categoryName("missing"), undefined);
-    assert.equal(names.payerName("acc-1"), "Ali");
+    assert.equal(names.accountName("acc-1"), "Ali");
   });
 });
 
@@ -250,8 +250,8 @@ describe("snapshotRows", () => {
         "category_id",
         "purchase_at",
         "due_on",
-        "payer_account_id",
-        "receiver_id",
+        "account_id",
+        "provider_id",
         "notes",
       ],
     );

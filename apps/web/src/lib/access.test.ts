@@ -264,7 +264,10 @@ describe("access manifest navigation", () => {
           "inventory",
           ["overview", "items", "locations", "history", "catalog", "reports"],
         ],
-        ["finance", ["overview", "expenses", "categories"]],
+        [
+          "finance",
+          ["overview", "expenses", "accounts", "providers", "categories"],
+        ],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],
       organization: ["members", "roles", "audit", "brand", "plan"],

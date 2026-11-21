@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { useBankAccounts } from "../../lib/data/bank-accounts";
 import { useExpenseCategories } from "../../lib/data/expense-categories";
-import { useReceivers } from "../../lib/data/receivers";
+import {
+  financeAccountLabel,
+  useFinanceAccounts,
+} from "../../lib/data/finance-accounts";
+import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
 import {
@@ -13,14 +16,14 @@ import {
 
 /**
  * Copy context for the history and revision views: the translator, digits and
- * the id-to-name lists for this expense's category, payer and receiver. The
- * expense's own payer and receiver stay named even when no longer active.
+ * the id-to-name lists for this expense's category, account and provider. The
+ * expense's own account and provider stay named even when no longer active.
  */
 export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
   const { locale, t, localizeDigits } = useI18n();
   const categories = useExpenseCategories();
-  const payers = useBankAccounts("");
-  const receivers = useReceivers("");
+  const accounts = useFinanceAccounts({ includeInactive: true });
+  const providers = useProviders({ includeInactive: true });
 
   return useMemo<HistoryCopyContext>(
     () => ({
@@ -32,19 +35,22 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
           id: cat.id,
           label: locale === "fa" ? cat.name_fa : cat.name_en,
         })),
-        payers: [
-          ...(payers.data ?? []).map((a) => ({
-            id: a.id,
-            label: a.holderName,
+        accounts: [
+          ...(accounts.data ?? []).map((row) => ({
+            id: row.id,
+            label: financeAccountLabel(row),
           })),
-          ...(expense.payerAccountId && expense.payerAccountName
-            ? [{ id: expense.payerAccountId, label: expense.payerAccountName }]
+          ...(expense.accountId && expense.accountName
+            ? [{ id: expense.accountId, label: expense.accountName }]
             : []),
         ],
-        receivers: [
-          ...(receivers.data ?? []).map((r) => ({ id: r.id, label: r.name })),
-          ...(expense.receiverId && expense.receiverName
-            ? [{ id: expense.receiverId, label: expense.receiverName }]
+        providers: [
+          ...(providers.data ?? []).map((row) => ({
+            id: row.id,
+            label: row.name,
+          })),
+          ...(expense.providerId && expense.providerName
+            ? [{ id: expense.providerId, label: expense.providerName }]
             : []),
         ],
       }),
@@ -54,8 +60,8 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
       t,
       localizeDigits,
       categories.data,
-      payers.data,
-      receivers.data,
+      accounts.data,
+      providers.data,
       expense,
     ],
   );

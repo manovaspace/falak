@@ -24,7 +24,7 @@ var (
 	errExpensePaymentInvalid      = errors.New("paid_amount must be a positive whole Toman value")
 	errExpensePaymentExceedsTotal = errors.New("paid_amount must not exceed the expense amount")
 	errExpensePaymentMethod       = errors.New("payment_method must be cash, card, transfer, cheque, or other")
-	errExpensePayerRequired       = errors.New("payer account is required when a payment is recorded")
+	errExpenseAccountRequired     = errors.New("account account is required when a payment is recorded")
 )
 
 // CreatePaymentInput is the optional payment recorded with the expense. The
@@ -63,12 +63,12 @@ type CreateExpenseInput struct {
 	Contents            []byte
 	DueOn               *string
 	InitialPayment      *CreatePaymentInput
-	// PayerAccountID and ReceiverID are canonical UUID text or nil; the HTTP
+	// AccountID and ProviderID are canonical UUID text or nil; the HTTP
 	// layer has already checked that each row is active and in the organization.
-	PayerAccountID *string
-	ReceiverID     *string
-	Extras         map[string]any
-	Lines          []ExpenseLine
+	AccountID  *string
+	ProviderID *string
+	Extras     map[string]any
+	Lines      []ExpenseLine
 	// IdempotencyKey is optional. Trimmed, at most 64 characters. A key makes a
 	// replayed create return the expense it made when the body is the same, and
 	// refuses a different body with ErrIdempotencyKeyConflict. Empty means none.
@@ -130,9 +130,9 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 	}
 	var initialPayment *ExpensePaymentInsert
 	if input.InitialPayment != nil {
-		// A recorded payment must name the bank account that paid it.
-		if input.PayerAccountID == nil {
-			return Expense{}, errExpensePayerRequired
+		// A recorded payment must name the account that paid it.
+		if input.AccountID == nil {
+			return Expense{}, errExpenseAccountRequired
 		}
 		payment := *input.InitialPayment
 		payment.EnteredAmount = strings.TrimSpace(payment.EnteredAmount)
@@ -211,7 +211,7 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
-		PayerAccountID: input.PayerAccountID, ReceiverID: input.ReceiverID,
+		AccountID: input.AccountID, ProviderID: input.ProviderID,
 		Extras: input.Extras, Lines: input.Lines,
 		CreationKey: creationKey, CreationHash: creationHash,
 	}); err != nil {
@@ -272,7 +272,7 @@ func createRequestHash(input CreateExpenseInput, hasFile bool, title, notes *str
 		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
 		Quantity: textOrEmpty(input.Quantity), QuantityUnit: textOrEmpty(input.QuantityUnit),
 		Notes: textOrEmpty(notes), PurchaseAt: optionalHashTime(input.RequestedPurchaseAt), DueOn: textOrEmpty(input.DueOn),
-		PayerAccountID: textOrEmpty(input.PayerAccountID), ReceiverID: textOrEmpty(input.ReceiverID),
+		AccountID: textOrEmpty(input.AccountID), ProviderID: textOrEmpty(input.ProviderID),
 		Extras: extras, Lines: lines,
 	}
 	if hasFile {

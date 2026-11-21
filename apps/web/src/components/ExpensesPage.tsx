@@ -141,9 +141,13 @@ export default function ExpensesPage({
             setSearchInput={expensesQuery.setSearchInput}
             statusFilter={expensesQuery.statusFilter}
             categoryFilter={expensesQuery.categoryFilter}
+            accountFilter={expensesQuery.accountFilter}
+            providerFilter={expensesQuery.providerFilter}
             setSort={expensesQuery.setSort}
             setStatus={expensesQuery.setStatus}
             setCategory={expensesQuery.setCategory}
+            setAccount={expensesQuery.setAccount}
+            setProvider={expensesQuery.setProvider}
             list={{ total: list.total, status: list.status }}
           />
         }

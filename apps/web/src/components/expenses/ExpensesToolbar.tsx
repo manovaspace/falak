@@ -6,6 +6,11 @@ import type {
   ExpenseSortKey,
   ExpenseStatusFilter,
 } from "../../lib/data/expenses";
+import {
+  financeAccountLabel,
+  useFinanceAccounts,
+} from "../../lib/data/finance-accounts";
+import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { ListStatus } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
@@ -20,9 +25,13 @@ export function ExpensesToolbar({
   setSearchInput,
   statusFilter,
   categoryFilter,
+  accountFilter,
+  providerFilter,
   setSort,
   setStatus,
   setCategory,
+  setAccount,
+  setProvider,
   list,
 }: {
   query: ExpenseListQuery;
@@ -30,13 +39,19 @@ export function ExpensesToolbar({
   setSearchInput: (value: string) => void;
   statusFilter: ExpenseStatusFilter;
   categoryFilter: string | undefined;
+  accountFilter: string | undefined;
+  providerFilter: string | undefined;
   setSort: (sort: ExpenseSortKey) => void;
   setStatus: (status: ExpenseStatusFilter) => void;
   setCategory: (category: string) => void;
+  setAccount: (account: string) => void;
+  setProvider: (provider: string) => void;
   list: { total: number; status: ListStatus };
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
+  const { data: accounts = [] } = useFinanceAccounts({ includeInactive: true });
+  const { data: providers = [] } = useProviders({ includeInactive: true });
 
   const statusOptions: SortOption<ExpenseStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
@@ -57,12 +72,32 @@ export function ExpensesToolbar({
       })),
   ];
 
+  // Inactive accounts and providers stay out of the pickers, except the one
+  // already chosen. The label is "holder · bank" for an account.
+  const accountOptions: SortOption<string>[] = [
+    { value: "all", label: t("allAccounts") },
+    ...accounts
+      .filter((row) => row.isActive || row.id === accountFilter)
+      .map((row) => ({ value: row.id, label: financeAccountLabel(row) })),
+  ];
+  const providerOptions: SortOption<string>[] = [
+    { value: "all", label: t("allProviders") },
+    ...providers
+      .filter((row) => row.isActive || row.id === providerFilter)
+      .map((row) => ({ value: row.id, label: row.name })),
+  ];
+
   const activeCount =
-    (statusFilter === "all" ? 0 : 1) + (categoryFilter ? 1 : 0);
+    (statusFilter === "all" ? 0 : 1) +
+    (categoryFilter ? 1 : 0) +
+    (accountFilter ? 1 : 0) +
+    (providerFilter ? 1 : 0);
 
   const resetFilters = () => {
     setStatus("all");
     setCategory("all");
+    setAccount("all");
+    setProvider("all");
   };
 
   // One chip per active filter, each removes only its own filter.
@@ -88,6 +123,23 @@ export function ExpensesToolbar({
       id: "category",
       label: categoryLabel,
       onRemove: () => setCategory("all"),
+    });
+  }
+
+  if (accountFilter) {
+    const account = accounts.find((row) => row.id === accountFilter);
+    chips.push({
+      id: "account",
+      label: account ? financeAccountLabel(account) : t("expenseAccount"),
+      onRemove: () => setAccount("all"),
+    });
+  }
+  if (providerFilter) {
+    const provider = providers.find((row) => row.id === providerFilter);
+    chips.push({
+      id: "provider",
+      label: provider ? provider.name : t("provider"),
+      onRemove: () => setProvider("all"),
     });
   }
 
@@ -138,6 +190,22 @@ export function ExpensesToolbar({
             value: categoryFilter ?? "all",
             allValue: "all",
             onChange: setCategory,
+          }),
+          singleField<string>({
+            id: "account",
+            label: t("expenseAccount"),
+            options: accountOptions,
+            value: accountFilter ?? "all",
+            allValue: "all",
+            onChange: setAccount,
+          }),
+          singleField<string>({
+            id: "provider",
+            label: t("provider"),
+            options: providerOptions,
+            value: providerFilter ?? "all",
+            allValue: "all",
+            onChange: setProvider,
           }),
         ],
       }}

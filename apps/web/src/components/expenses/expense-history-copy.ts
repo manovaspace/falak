@@ -16,8 +16,8 @@ export type Translate = (key: MessageKey) => string;
 /** Name lookups for the ids a change or snapshot carries. Unknown ids return undefined. */
 export type ExpenseNameLookup = {
   categoryName: (id: string) => string | undefined;
-  payerName: (id: string) => string | undefined;
-  receiverName: (id: string) => string | undefined;
+  accountName: (id: string) => string | undefined;
+  providerName: (id: string) => string | undefined;
 };
 
 export type HistoryCopyContext = {
@@ -59,8 +59,8 @@ const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   amount: "amount",
   purchase_at: "expenseDate",
   due_on: "expenseDueDate",
-  payer_account_id: "payer",
-  receiver_id: "receiver",
+  account_id: "expenseAccount",
+  provider_id: "provider",
   notes: "expenseNotes",
   quantity: "quantity",
   quantity_unit: "quantity",
@@ -158,10 +158,10 @@ export function fieldValue(
         : EMPTY_VALUE;
     case "category_id":
       return idValue(raw, ctx.names.categoryName);
-    case "payer_account_id":
-      return idValue(raw, ctx.names.payerName);
-    case "receiver_id":
-      return idValue(raw, ctx.names.receiverName);
+    case "account_id":
+      return idValue(raw, ctx.names.accountName);
+    case "provider_id":
+      return idValue(raw, ctx.names.providerName);
     default:
       return textValue(raw);
   }
@@ -251,8 +251,8 @@ export function revisionStateLine(
 /** Id-to-name lists the views have loaded. Labels are already in the active locale. */
 export type ExpenseNameLists = {
   categories: ReadonlyArray<{ id: string; label: string }>;
-  payers: ReadonlyArray<{ id: string; label: string }>;
-  receivers: ReadonlyArray<{ id: string; label: string }>;
+  accounts: ReadonlyArray<{ id: string; label: string }>;
+  providers: ReadonlyArray<{ id: string; label: string }>;
 };
 
 /**
@@ -265,8 +265,8 @@ export function expenseNameLookup(lists: ExpenseNameLists): ExpenseNameLookup {
       rows.find((row) => row.id === id)?.label;
   return {
     categoryName: find(lists.categories),
-    payerName: find(lists.payers),
-    receiverName: find(lists.receivers),
+    accountName: find(lists.accounts),
+    providerName: find(lists.providers),
   };
 }
 
@@ -278,8 +278,8 @@ export type SnapshotRow = {
     | "category_id"
     | "purchase_at"
     | "due_on"
-    | "payer_account_id"
-    | "receiver_id"
+    | "account_id"
+    | "provider_id"
     | "notes";
   label: string;
   value: ChangeValue;
@@ -291,8 +291,8 @@ const SNAPSHOT_ROWS: SnapshotRow["field"][] = [
   "category_id",
   "purchase_at",
   "due_on",
-  "payer_account_id",
-  "receiver_id",
+  "account_id",
+  "provider_id",
   "notes",
 ];
 

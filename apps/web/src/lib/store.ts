@@ -143,12 +143,12 @@ export type Expense = {
   uploaderSubject: string;
   /** Current name of the uploader; empty when unset. */
   uploaderName: string;
-  /** Bank account that paid the expense; absent when none was recorded. */
-  payerAccountId?: string;
-  payerAccountName?: string;
-  /** Receiver the expense was paid to; absent when none was recorded. */
-  receiverId?: string;
-  receiverName?: string;
+  /** Finance account the expense was paid from; absent when none was recorded. */
+  accountId?: string;
+  accountName?: string;
+  /** Provider the expense was paid to; absent when none was recorded. */
+  providerId?: string;
+  providerName?: string;
   /** Absent when the expense was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
@@ -169,10 +169,10 @@ export type ExpenseDraft = {
   paymentMethod?: PaymentMethod;
   /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
   paidAt?: string;
-  /** Bank account that paid the expense; required by the API when `paidAmount` is set. */
-  payerAccountId?: string;
-  /** Receiver the expense was paid to; optional. */
-  receiverId?: string;
+  /** Finance account the expense was paid from; required by the API when `paidAmount` is set. */
+  accountId?: string;
+  /** Provider the expense was paid to; optional. */
+  providerId?: string;
   quantity?: number;
   quantityUnit?: Expense["quantityUnit"];
   notes?: string;

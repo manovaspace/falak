@@ -9,12 +9,16 @@ import {
   type ExpenseListQuery,
   type ExpenseSortKey,
   type ExpenseStatusFilter,
+  expenseAccountOf,
   expenseCategoryOf,
   expenseListQueryFromSearch,
   expenseListSearch,
+  expenseProviderOf,
   expenseStatusOf,
   useExpensesInfiniteList,
 } from "../../lib/data/expenses";
+import { useFinanceAccounts } from "../../lib/data/finance-accounts";
+import { useProviders } from "../../lib/data/providers";
 import { replaceListSearch } from "../../lib/list";
 
 /**
@@ -81,6 +85,20 @@ export function useExpensesQuery() {
     [patchFilters],
   );
 
+  const setAccount = useCallback(
+    (next: string) => {
+      patchFilters({ account: next === "all" ? undefined : next });
+    },
+    [patchFilters],
+  );
+
+  const setProvider = useCallback(
+    (next: string) => {
+      patchFilters({ provider: next === "all" ? undefined : next });
+    },
+    [patchFilters],
+  );
+
   const clearFilters = useCallback(() => {
     setSearchInput("");
     setQuery((current) => ({ ...current, q: "", filters: {} }));
@@ -96,6 +114,24 @@ export function useExpensesQuery() {
     setCategory("all");
   }, [query, categories, setCategory]);
 
+  // Account and provider ids are checked against the lists with inactive rows,
+  // so a filter on a deactivated party still resolves and is kept.
+  const { data: accounts } = useFinanceAccounts({ includeInactive: true });
+  useEffect(() => {
+    const id = expenseAccountOf(query);
+    if (!id || !accounts) return;
+    if (accounts.some((row) => row.id === id)) return;
+    setAccount("all");
+  }, [query, accounts, setAccount]);
+
+  const { data: providers } = useProviders({ includeInactive: true });
+  useEffect(() => {
+    const id = expenseProviderOf(query);
+    if (!id || !providers) return;
+    if (providers.some((row) => row.id === id)) return;
+    setProvider("all");
+  }, [query, providers, setProvider]);
+
   return {
     query,
     searchInput,
@@ -103,9 +139,13 @@ export function useExpensesQuery() {
     list,
     statusFilter: expenseStatusOf(query),
     categoryFilter: expenseCategoryOf(query),
+    accountFilter: expenseAccountOf(query),
+    providerFilter: expenseProviderOf(query),
     setSort,
     setStatus,
     setCategory,
+    setAccount,
+    setProvider,
     clearFilters,
   };
 }

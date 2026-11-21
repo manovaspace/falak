@@ -12,6 +12,15 @@
           "type": "string"
         }
       },
+      "AccountId": {
+        "description": "Filter by account UUID; only expenses paid from that account.",
+        "in": "query",
+        "name": "account_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
       "CategoryId": {
         "description": "Filter by category UUID.",
         "in": "query",
@@ -177,6 +186,15 @@
           "type": "integer"
         }
       },
+      "ProviderId": {
+        "description": "Filter by provider UUID; only expenses paid to that provider.",
+        "in": "query",
+        "name": "provider_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
       "ReasonCode": {
         "description": "Filter by waste or usage reason code.",
         "in": "query",
@@ -339,18 +357,7 @@
         ],
         "type": "object"
       },
-      "ActiveInput": {
-        "properties": {
-          "active": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "active"
-        ],
-        "type": "object"
-      },
-      "BankAccount": {
+      "Account": {
         "properties": {
           "account_ref": {
             "IBAN or account number as free text": null,
@@ -370,7 +377,7 @@
             "type": "string"
           },
           "holder_name": {
-            "description": "The person who owns the account",
+            "description": "The person who owns the bank account",
             "maxLength": 120,
             "type": "string"
           },
@@ -406,7 +413,7 @@
         ],
         "type": "object"
       },
-      "BankAccountCreate": {
+      "AccountCreate": {
         "properties": {
           "account_ref": {
             "maxLength": 64,
@@ -439,7 +446,25 @@
         ],
         "type": "object"
       },
-      "BankAccountPatch": {
+      "AccountDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Account"
+          },
+          {
+            "properties": {
+              "summary": {
+                "$ref": "#/components/schemas/ExpenseSummary"
+              }
+            },
+            "required": [
+              "summary"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AccountPatch": {
         "description": "Only the fields present change. An empty optional string clears the stored value.",
         "minProperties": 1,
         "properties": {
@@ -471,6 +496,17 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "ActiveInput": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
         "type": "object"
       },
       "Branding": {
@@ -685,18 +721,18 @@
             "description": "Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.",
             "enum": [
               "access_not_assigned",
+              "account_fields_required",
+              "account_invalid_account_ref",
+              "account_invalid_holder_subject",
+              "account_not_found",
               "account_rename_forbidden",
+              "account_unavailable",
               "admin_assignment_forbidden",
               "admin_role_forbidden",
               "asset_required",
               "asset_too_large",
               "assignment_not_found",
               "authentication_required",
-              "bank_account_fields_required",
-              "bank_account_invalid_account_ref",
-              "bank_account_invalid_holder_subject",
-              "bank_account_not_found",
-              "bank_account_unavailable",
               "branding_asset_not_found",
               "category_inactive",
               "category_not_found",
@@ -711,12 +747,12 @@
               "expense_category_unavailable",
               "expense_field_config_invalid",
               "expense_file_not_found",
+              "expense_invalid_account_id",
               "expense_invalid_category_id",
               "expense_invalid_extras",
               "expense_invalid_lines",
               "expense_invalid_notes",
-              "expense_invalid_payer_account_id",
-              "expense_invalid_receiver_id",
+              "expense_invalid_provider_id",
               "expense_invalid_title",
               "expense_line_invalid",
               "expense_line_item_unavailable",
@@ -800,6 +836,7 @@
               "org_required",
               "pattern_required",
               "payload_too_large",
+              "payment_account_required",
               "payment_actor_required",
               "payment_already_voided",
               "payment_exceeds_expense_total",
@@ -810,18 +847,17 @@
               "payment_invalid_note",
               "payment_invalid_reference",
               "payment_not_found",
-              "payment_payer_account_required",
               "permission_required",
               "plan_limit_reached",
               "plan_not_found",
               "primary_required",
+              "provider_fields_required",
+              "provider_invalid_description",
+              "provider_invalid_phone",
+              "provider_not_found",
+              "provider_unavailable",
               "rate_limited",
               "reason_required",
-              "receiver_fields_required",
-              "receiver_invalid_description",
-              "receiver_invalid_phone",
-              "receiver_not_found",
-              "receiver_unavailable",
               "reference_conflict",
               "request_already_resolved",
               "request_exists",
@@ -888,6 +924,21 @@
       },
       "Expense": {
         "properties": {
+          "account_id": {
+            "description": "Account the expense was paid from; null when none is named",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_name": {
+            "description": "Holder name and bank name of the account, joined by an em dash; null when none is named",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "amount_minor_units": {
             "type": "string"
           },
@@ -978,27 +1029,27 @@
             "description": "Paid Rial value derived from the unvoided ledger",
             "type": "string"
           },
-          "payer_account_id": {
-            "description": "Bank account that paid the expense; null when none is named",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "payer_account_name": {
-            "description": "Holder name and bank name of the payer account, joined by an em dash; null when none is named",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "payments": {
             "description": "Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty",
             "items": {
               "$ref": "#/components/schemas/ExpensePayment"
             },
             "type": "array"
+          },
+          "provider_id": {
+            "description": "Provider the expense was paid to; null when none is named",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_name": {
+            "description": "Name of the provider; null when none is named",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "purchase_at": {
             "format": "date-time",
@@ -1020,21 +1071,6 @@
               "pack",
               null
             ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "receiver_id": {
-            "description": "Receiver the expense was paid to; null when none is named",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "receiver_name": {
-            "description": "Name of the receiver; null when none is named",
             "type": [
               "string",
               "null"
@@ -1087,10 +1123,10 @@
           "entered_amount",
           "amount_minor_units",
           "due_on",
-          "payer_account_id",
-          "payer_account_name",
-          "receiver_id",
-          "receiver_name",
+          "account_id",
+          "account_name",
+          "provider_id",
+          "provider_name",
           "paid_entered_amount",
           "paid_minor_units",
           "remaining_entered_amount",
@@ -1431,7 +1467,7 @@
             "properties": {
               "snapshot": {
                 "additionalProperties": true,
-                "description": "The full editable state at this revision: title, category, amount, quantity, notes, dates, payer, receiver, extras and lines",
+                "description": "The full editable state at this revision: title, category, amount, quantity, notes, dates, account, provider, extras and lines",
                 "type": "object"
               }
             },
@@ -1566,8 +1602,65 @@
         ],
         "type": "object"
       },
+      "ExpenseSummary": {
+        "description": "Expenses of the organization that name one account or provider, in every status. Each expense's remaining amount is its total minus its non-voided payments, never below zero.",
+        "properties": {
+          "expense_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paid_entered_amount": {
+            "description": "Paid amount as a Toman decimal",
+            "type": "string"
+          },
+          "paid_minor_units": {
+            "description": "Paid amount in Rial minor units",
+            "type": "string"
+          },
+          "remaining_entered_amount": {
+            "description": "Remaining amount as a Toman decimal",
+            "type": "string"
+          },
+          "remaining_minor_units": {
+            "description": "Remaining amount in Rial minor units",
+            "type": "string"
+          },
+          "total_entered_amount": {
+            "description": "Sum of the entered amounts as a Toman decimal",
+            "type": "string"
+          },
+          "total_minor_units": {
+            "description": "Sum of the totals in Rial minor units",
+            "type": "string"
+          },
+          "unpaid_count": {
+            "description": "Expenses whose remaining amount is above zero",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expense_count",
+          "total_entered_amount",
+          "total_minor_units",
+          "paid_entered_amount",
+          "paid_minor_units",
+          "remaining_entered_amount",
+          "remaining_minor_units",
+          "unpaid_count"
+        ],
+        "type": "object"
+      },
       "ExpenseUpdateInput": {
         "properties": {
+          "account_id": {
+            "description": "Absent keeps the current account; null or an empty string clears it, which is refused while payments are recorded",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "amount": {
             "description": "Positive Toman decimal. Must not fall below the amount already paid.",
             "type": "string"
@@ -1607,8 +1700,8 @@
               "null"
             ]
           },
-          "payer_account_id": {
-            "description": "Absent keeps the current payer; null or an empty string clears it, which is refused while payments are recorded",
+          "provider_id": {
+            "description": "Absent keeps the current provider; null or an empty string clears it",
             "format": "uuid",
             "type": [
               "string",
@@ -1635,14 +1728,6 @@
               "pack",
               null
             ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "receiver_id": {
-            "description": "Absent keeps the current receiver; null or an empty string clears it",
-            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -3287,6 +3372,134 @@
         ],
         "type": "object"
       },
+      "Provider": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "phone",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ProviderCreate": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "description": "Digits",
+            "maxLength": 32,
+            "plus signs": null,
+            "spaces and dashes": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProviderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Provider"
+          },
+          {
+            "properties": {
+              "summary": {
+                "$ref": "#/components/schemas/ExpenseSummary"
+              }
+            },
+            "required": [
+              "summary"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProviderPatch": {
+        "description": "Only the fields present change. An empty optional string clears the stored value.",
+        "minProperties": 1,
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PublicTenant": {
         "properties": {
           "branding": {
@@ -3400,113 +3613,6 @@
             "type": "object"
           }
         ]
-      },
-      "Receiver": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 500,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "is_active": {
-            "type": "boolean"
-          },
-          "name": {
-            "maxLength": 120,
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 32,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "description",
-          "phone",
-          "is_active",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "ReceiverCreate": {
-        "properties": {
-          "description": {
-            "maxLength": 500,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "is_active": {
-            "default": true,
-            "type": "boolean"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          },
-          "phone": {
-            "description": "Digits",
-            "maxLength": 32,
-            "plus signs": null,
-            "spaces and dashes": null,
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "ReceiverPatch": {
-        "description": "Only the fields present change. An empty optional string clears the stored value.",
-        "minProperties": 1,
-        "properties": {
-          "description": {
-            "maxLength": 500,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 32,
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
       },
       "RecordExpensePaymentInput": {
         "properties": {
@@ -4644,6 +4750,153 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/accounts": {
+      "get": {
+        "operationId": "listAccounts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Accounts remain an unpaged array, ordered by holder name."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List accounts (requires expenses.read)"
+      },
+      "post": {
+        "operationId": "createAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Created account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid account"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an account (requires expenses.write)"
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "get": {
+        "description": "Inactive accounts are returned too. The summary covers every expense of the organization that names this account, in every status.",
+        "operationId": "getAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDetail"
+                }
+              }
+            },
+            "description": "Account with its expense summary"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid account ID"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one account with the summary of the expenses that name it (requires expenses.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Updated account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid account or no fields to update"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update an account; only the fields sent change (requires expenses.write)"
+      }
+    },
     "/api/v1/admin/users/roles": {
       "get": {
         "operationId": "listRoleAssignments",
@@ -5236,7 +5489,9 @@
     },
     "/api/v1/bank-accounts": {
       "get": {
-        "operationId": "listBankAccounts",
+        "deprecated": true,
+        "description": "Deprecated alias of /accounts; removed after the next web release.",
+        "operationId": "listBankAccountsDeprecated",
         "parameters": [
           {
             "$ref": "#/components/parameters/Search"
@@ -5251,13 +5506,13 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BankAccount"
+                    "$ref": "#/components/schemas/Account"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "Bank accounts remain an unpaged array, ordered by holder name."
+            "description": "Accounts remain an unpaged array, ordered by holder name."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -5267,15 +5522,17 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List bank accounts (requires expenses.read)"
+        "summary": "List accounts under the deprecated bank-accounts path (requires expenses.read)"
       },
       "post": {
-        "operationId": "createBankAccount",
+        "deprecated": true,
+        "description": "Deprecated alias of /accounts; removed after the next web release.",
+        "operationId": "createBankAccountDeprecated",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BankAccountCreate"
+                "$ref": "#/components/schemas/AccountCreate"
               }
             }
           },
@@ -5286,21 +5543,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccount"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             },
-            "description": "Created bank account"
+            "description": "Created account"
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid bank account"
+            "description": "Invalid account"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Create a bank account (requires expenses.write)"
+        "summary": "Create an account under the deprecated bank-accounts path (requires expenses.write)"
       }
     },
     "/api/v1/bank-accounts/{id}": {
@@ -5316,12 +5573,14 @@
         }
       ],
       "patch": {
-        "operationId": "updateBankAccount",
+        "deprecated": true,
+        "description": "Deprecated alias of /accounts/{id}; removed after the next web release.",
+        "operationId": "updateBankAccountDeprecated",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BankAccountPatch"
+                "$ref": "#/components/schemas/AccountPatch"
               }
             }
           },
@@ -5332,25 +5591,25 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccount"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             },
-            "description": "Updated bank account"
+            "description": "Updated account"
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid bank account or no fields to update"
+            "description": "Invalid account or no fields to update"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Bank account not found"
+            "description": "Account not found"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Update a bank account; only the fields sent change (requires expenses.write)"
+        "summary": "Update an account under the deprecated bank-accounts path (requires expenses.write)"
       }
     },
     "/api/v1/branding": {
@@ -6052,6 +6311,12 @@
             "$ref": "#/components/parameters/CategoryId"
           },
           {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/ProviderId"
+          },
+          {
             "$ref": "#/components/parameters/From"
           },
           {
@@ -6086,6 +6351,11 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
+                  "account_id": {
+                    "description": "Active account the expense was paid from; required when paid_amount is positive",
+                    "format": "uuid",
+                    "type": "string"
+                  },
                   "amount": {
                     "description": "Positive Toman decimal; stored as exact Rial value",
                     "type": "string"
@@ -6122,17 +6392,12 @@
                   },
                   "paid_amount": {
                     "description": "Optional first payment as a positive Toman decimal",
-                    "stored as exact Rial value; zero or omitted records no payment; requires payer_account_id": null,
+                    "stored as exact Rial value; zero or omitted records no payment; requires account_id": null,
                     "type": "string"
                   },
                   "paid_at": {
                     "description": "Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount",
                     "format": "date-time",
-                    "type": "string"
-                  },
-                  "payer_account_id": {
-                    "description": "Active bank account that paid; required when paid_amount is positive",
-                    "format": "uuid",
                     "type": "string"
                   },
                   "payment_method": {
@@ -6144,6 +6409,11 @@
                       "cheque",
                       "other"
                     ],
+                    "type": "string"
+                  },
+                  "provider_id": {
+                    "description": "Optional active provider",
+                    "format": "uuid",
                     "type": "string"
                   },
                   "purchase_at": {
@@ -6164,11 +6434,6 @@
                       "count",
                       "pack"
                     ],
-                    "type": "string"
-                  },
-                  "receiver_id": {
-                    "description": "Optional active receiver",
-                    "format": "uuid",
                     "type": "string"
                   },
                   "title": {
@@ -6230,6 +6495,12 @@
           },
           {
             "$ref": "#/components/parameters/CategoryId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/ProviderId"
           },
           {
             "$ref": "#/components/parameters/From"
@@ -6651,7 +6922,7 @@
         }
       ],
       "post": {
-        "description": "The restored values pass the same checks as an edit: the category, payer and receiver must be active, and a expense with recorded payments keeps a payer. A restore that changes nothing appends no revision. A restore that changes the expense appends a restored revision that names the revision it copied.",
+        "description": "The restored values pass the same checks as an edit: the category, account and provider must be active, and a expense with recorded payments keeps an account. A restore that changes nothing appends no revision. A restore that changes the expense appends a restored revision that names the revision it copied.",
         "operationId": "restoreExpenseRevision",
         "requestBody": {
           "content": {
@@ -8690,6 +8961,153 @@
         "summary": "Read the organization's plan and the usage of every meter"
       }
     },
+    "/api/v1/providers": {
+      "get": {
+        "operationId": "listProviders",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Provider"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Providers remain an unpaged array, ordered by name."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List providers (requires expenses.read)"
+      },
+      "post": {
+        "operationId": "createProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provider"
+                }
+              }
+            },
+            "description": "Created provider"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid provider"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a provider (requires expenses.write)"
+      }
+    },
+    "/api/v1/providers/{id}": {
+      "get": {
+        "description": "Inactive providers are returned too. The summary covers every expense of the organization that names this provider, in every status.",
+        "operationId": "getProvider",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderDetail"
+                }
+              }
+            },
+            "description": "Provider with its expense summary"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid provider ID"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Provider not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one provider with the summary of the expenses that name it (requires expenses.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provider"
+                }
+              }
+            },
+            "description": "Updated provider"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid provider or no fields to update"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Provider not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a provider; only the fields sent change (requires expenses.write)"
+      }
+    },
     "/api/v1/public/invites/accept": {
       "post": {
         "description": "Public proxy of the gateway's invitation sign-up. It creates the account for a phone invitation, sets its password and display name, and joins the organization with the invited tier. The account's mobile number is the invited number. The answer does not sign the person in and carries no phone number: the person signs in with the invited number and the password. An account that already uses the number gets 409 account_exists; that person signs in and calls POST /api/v1/invites/accept instead. The token travels in the JSON body only.\n",
@@ -9137,7 +9555,9 @@
     },
     "/api/v1/receivers": {
       "get": {
-        "operationId": "listReceivers",
+        "deprecated": true,
+        "description": "Deprecated alias of /providers; removed after the next web release.",
+        "operationId": "listReceiversDeprecated",
         "parameters": [
           {
             "$ref": "#/components/parameters/Search"
@@ -9152,13 +9572,13 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Receiver"
+                    "$ref": "#/components/schemas/Provider"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "Receivers remain an unpaged array, ordered by name."
+            "description": "Providers remain an unpaged array, ordered by name."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -9168,15 +9588,17 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List receivers (requires expenses.read)"
+        "summary": "List providers under the deprecated receivers path (requires expenses.read)"
       },
       "post": {
-        "operationId": "createReceiver",
+        "deprecated": true,
+        "description": "Deprecated alias of /providers; removed after the next web release.",
+        "operationId": "createReceiverDeprecated",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceiverCreate"
+                "$ref": "#/components/schemas/ProviderCreate"
               }
             }
           },
@@ -9187,21 +9609,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Receiver"
+                  "$ref": "#/components/schemas/Provider"
                 }
               }
             },
-            "description": "Created receiver"
+            "description": "Created provider"
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid receiver"
+            "description": "Invalid provider"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Create a receiver (requires expenses.write)"
+        "summary": "Create a provider under the deprecated receivers path (requires expenses.write)"
       }
     },
     "/api/v1/receivers/{id}": {
@@ -9217,12 +9639,14 @@
         }
       ],
       "patch": {
-        "operationId": "updateReceiver",
+        "deprecated": true,
+        "description": "Deprecated alias of /providers/{id}; removed after the next web release.",
+        "operationId": "updateReceiverDeprecated",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceiverPatch"
+                "$ref": "#/components/schemas/ProviderPatch"
               }
             }
           },
@@ -9233,25 +9657,25 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Receiver"
+                  "$ref": "#/components/schemas/Provider"
                 }
               }
             },
-            "description": "Updated receiver"
+            "description": "Updated provider"
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid receiver or no fields to update"
+            "description": "Invalid provider or no fields to update"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Receiver not found"
+            "description": "Provider not found"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Update a receiver; only the fields sent change (requires expenses.write)"
+        "summary": "Update a provider under the deprecated receivers path (requires expenses.write)"
       }
     },
     "/api/v1/session/org": {

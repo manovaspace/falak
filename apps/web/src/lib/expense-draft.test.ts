@@ -40,8 +40,8 @@ const draft = (
   purchaseDate: "2026-11-01",
   paidAmount: "100000",
   paidAll: false,
-  payerAccountId: "bank-1",
-  receiverId: "receiver-1",
+  accountId: "account-1",
+  providerId: "provider-1",
   dueOn: "2026-11-08",
   notes: "سبزی و میوه",
   ...overrides,
@@ -97,8 +97,38 @@ describe("expense draft storage", () => {
     assert.equal(readExpenseDraft(storage, ORG, "good")?.amount, "10");
     assert.equal(readExpenseDraft(storage, ORG, "good")?.paidAll, false);
     assert.equal(readExpenseDraft(storage, ORG, "good")?.paidAmount, "");
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.payerAccountId, "");
+    assert.equal(readExpenseDraft(storage, ORG, "good")?.accountId, "");
     assert.equal(readExpenseDraft(storage, ORG, "good")?.step, 0);
+  });
+
+  it("reads drafts saved under the old payer and receiver names", () => {
+    // Drafts written before the rename kept payerAccountId/receiverId; the
+    // reader maps them to accountId/providerId so in-progress drafts survive.
+    const storage = memoryStorage();
+    storage.setItem(
+      KEY,
+      JSON.stringify({
+        legacy: {
+          amount: "10",
+          payerAccountId: "account-7",
+          receiverId: "provider-7",
+        },
+      }),
+    );
+    const restored = readExpenseDraft(storage, ORG, "legacy");
+    assert.equal(restored?.accountId, "account-7");
+    assert.equal(restored?.providerId, "provider-7");
+  });
+
+  it("prefers the new field names when both are present", () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      KEY,
+      JSON.stringify({
+        mixed: { accountId: "new", payerAccountId: "old" },
+      }),
+    );
+    assert.equal(readExpenseDraft(storage, ORG, "mixed")?.accountId, "new");
   });
 
   it("clears only one account and removes the key when it was the last", () => {
@@ -149,12 +179,12 @@ describe("expense draft storage", () => {
       storage,
       ORG,
       "u1",
-      draft({ paidAmount: "", paidAll: true, payerAccountId: "bank-9" }),
+      draft({ paidAmount: "", paidAll: true, accountId: "account-9" }),
     );
     const restored = readExpenseDraft(storage, ORG, "u1");
     assert.equal(restored?.paidAll, true);
-    assert.equal(restored?.payerAccountId, "bank-9");
-    assert.equal(restored?.receiverId, "receiver-1");
+    assert.equal(restored?.accountId, "account-9");
+    assert.equal(restored?.providerId, "provider-1");
   });
 
   it("drops the retired pay-now/pay-later choice from stored drafts", () => {
@@ -192,8 +222,8 @@ describe("expense draft storage", () => {
           notes: "",
           dueOn: "",
           paidAmount: "",
-          payerAccountId: "",
-          receiverId: "",
+          accountId: "",
+          providerId: "",
         }),
       ),
       true,
@@ -207,8 +237,8 @@ describe("expense draft storage", () => {
           notes: "",
           dueOn: "",
           paidAmount: "5",
-          payerAccountId: "",
-          receiverId: "",
+          accountId: "",
+          providerId: "",
         }),
       ),
       false,

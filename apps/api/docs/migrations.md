@@ -821,6 +821,42 @@ assignment. Down rebuilds the system-role rows from the scoped table with a
 new `assigned_by` and the earliest scoped `created_at`, so the dump is the only
 exact copy of the legacy table as it stood before 00038.
 
+## 00051 accounts and providers
+
+`00051_accounts_providers.sql` renames the expense payer and receiver in the
+finance module. A payer (a bank account) becomes an account, and a receiver
+becomes a provider.
+
+| Before | After |
+| --- | --- |
+| `expenses.bank_accounts` | `expenses.accounts` |
+| `expenses.receivers` | `expenses.providers` |
+| `expenses.expenses.payer_account_id` | `expenses.expenses.account_id` |
+| `expenses.expenses.receiver_id` | `expenses.expenses.provider_id` |
+| `bank_accounts_pkey`, `bank_accounts_org_id_id_key`, `bank_accounts_org_active_holder_idx` | `accounts_pkey`, `accounts_org_id_id_key`, `accounts_org_active_holder_idx` |
+| `receivers_pkey`, `receivers_org_id_id_key`, `receivers_org_active_name_idx` | `providers_pkey`, `providers_org_id_id_key`, `providers_org_active_name_idx` |
+| `expenses_org_payer_account_fkey`, `expenses_org_receiver_fkey` | `expenses_org_account_fkey`, `expenses_org_provider_fkey` |
+| `expenses_payer_account_id_idx`, `expenses_receiver_id_idx` | `expenses_account_id_idx`, `expenses_provider_id_idx` |
+
+Constraint names are renamed before index names, and the rename covers the
+generated `NOT NULL` and `CHECK` names on the renamed tables. Rows, grants and
+the `tenant_isolation` policy follow the table rename, so nothing is copied.
+
+`expenses.expense_revisions` is rewritten, not appended. Each snapshot key
+`payer_account_id` and `receiver_id` becomes `account_id` and `provider_id`, and
+each change entry whose `field` is one of those names is renamed the same way.
+The table is append-only for the runtime role. The migration runs as the owner
+and lifts `FORCE ROW LEVEL SECURITY` for that one statement, as 00044 does, then
+applies it again before the migration ends. The Down rewrites the keys back and
+restores the 00043 and 00044 names.
+
+Stored audit rows (`identity.iam_audit`, `metering.processed_events`,
+`outbox_events`) keep their historic names.
+
+Up and Down both run in one goose transaction each. A round trip with a revision
+that names both references is checked by
+`TestAccountProviderRenameRoundTripKeepsRevisionKeys`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

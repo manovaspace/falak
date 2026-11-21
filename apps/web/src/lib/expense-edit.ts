@@ -23,8 +23,8 @@ export type ExpenseEditForm = {
   purchaseDate: string;
   /** Due day, YYYY-MM-DD; empty when the expense has none. */
   dueOn: string;
-  payerAccountId: string;
-  receiverId: string;
+  accountId: string;
+  providerId: string;
   notes: string;
 };
 
@@ -69,8 +69,8 @@ export function expenseEditFormFrom(expense: Expense): ExpenseEditForm {
     categoryId: expense.categoryId,
     purchaseDate: expensePurchaseDay(expense.purchaseAt),
     dueOn: expense.dueOn ?? "",
-    payerAccountId: expense.payerAccountId ?? "",
-    receiverId: expense.receiverId ?? "",
+    accountId: expense.accountId ?? "",
+    providerId: expense.providerId ?? "",
     notes: expense.notes ?? "",
   };
 }
@@ -98,11 +98,11 @@ export function expenseEditBody(
   if (form.dueOn !== (original.dueOn ?? "")) {
     body.due_on = form.dueOn || null;
   }
-  if (form.payerAccountId !== (original.payerAccountId ?? "")) {
-    body.payer_account_id = form.payerAccountId || null;
+  if (form.accountId !== (original.accountId ?? "")) {
+    body.account_id = form.accountId || null;
   }
-  if (form.receiverId !== (original.receiverId ?? "")) {
-    body.receiver_id = form.receiverId || null;
+  if (form.providerId !== (original.providerId ?? "")) {
+    body.provider_id = form.providerId || null;
   }
   const notes = form.notes.trim();
   if (notes !== (original.notes ?? "").trim()) body.notes = notes || null;
@@ -144,8 +144,8 @@ export function expenseEditErrors(
   if (!CALENDAR_DAY.test(form.purchaseDate)) {
     errors.purchaseDate = "expenseEditDateRequired";
   }
-  if (original.paid > 0 && !form.payerAccountId) {
-    errors.payerAccountId = "expensePayerRequired";
+  if (original.paid > 0 && !form.accountId) {
+    errors.accountId = "expenseAccountRequired";
   }
   if (form.notes.trim().length > EXPENSE_NOTES_MAX) {
     errors.notes = "expenseEditNotesTooLong";

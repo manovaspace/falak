@@ -25,7 +25,7 @@ func TestDiffReturnsChangedFieldsSortedByName(t *testing.T) {
 }
 
 func TestDiffTreatsNilAndMissingAsEqual(t *testing.T) {
-	before := map[string]any{"payer_account_id": nil}
+	before := map[string]any{"account_id": nil}
 	after := map[string]any{}
 	if got := Diff(before, after); got != nil {
 		t.Fatalf("Diff() = %+v, want no changes", got)

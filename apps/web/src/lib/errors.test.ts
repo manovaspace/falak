@@ -238,6 +238,16 @@ describe("describeSubmitError", () => {
 });
 
 describe("apiErrorMessageKey", () => {
+  it("maps a payment without an account to the account copy", () => {
+    const error = new OpsApiError(
+      "payment needs an account",
+      409,
+      undefined,
+      "payment_account_required",
+    );
+    assert.equal(apiErrorMessageKey(error), "expenseAccountRequired");
+  });
+
   it("maps a conflict to the localized conflict copy", () => {
     assert.equal(
       apiErrorMessageKey(new OpsApiError("request_id was already used", 409)),

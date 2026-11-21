@@ -5,11 +5,13 @@ import {
   EXPENSE_SORT_KEYS,
   EXPENSE_STATUS_KEYS,
   type ExpenseListQuery,
+  expenseAccountOf,
   expenseFilterParams,
   expenseListParams,
   expenseListQueryFromSearch,
   expenseListSearch,
   expenseListStatus,
+  expenseProviderOf,
   expenseRowsFromPages,
   expensesPageToResult,
   nextExpensePage,
@@ -51,10 +53,10 @@ function apiExpense(
     entered_amount: "450000",
     amount_minor_units: "4500000",
     due_on: null,
-    payer_account_id: null,
-    payer_account_name: null,
-    receiver_id: null,
-    receiver_name: null,
+    account_id: null,
+    account_name: null,
+    provider_id: null,
+    provider_name: null,
     paid_entered_amount: "0",
     paid_minor_units: "0",
     remaining_entered_amount: "450000",
@@ -170,6 +172,47 @@ describe("expense list URL state", () => {
       filters: { status: "paid", category: "cat-1" },
       sort: "oldest",
     });
+  });
+
+  it("reads the account and provider ids and round-trips them", () => {
+    const query = expenseListQueryFromSearch(
+      "?account=acc-1&provider=prov-1&status=paid",
+    );
+    assert.deepEqual(query.filters, {
+      status: "paid",
+      account: "acc-1",
+      provider: "prov-1",
+    });
+    assert.equal(expenseAccountOf(query), "acc-1");
+    assert.equal(expenseProviderOf(query), "prov-1");
+    assert.equal(
+      expenseListSearch(query).toString(),
+      "status=paid&account=acc-1&provider=prov-1",
+    );
+  });
+
+  it("drops blank account and provider values from the query", () => {
+    const query = expenseListQueryFromSearch("?account=%20&provider=");
+    assert.deepEqual(query.filters, {});
+    assert.equal(expenseAccountOf(query), undefined);
+    assert.equal(expenseProviderOf(query), undefined);
+  });
+
+  it("sends account_id and provider_id, omitting blank ones", () => {
+    const params = expenseFilterParams({
+      q: "",
+      filters: { account: "acc-1", provider: "prov-1" },
+      sort: "newest",
+    });
+    assert.equal(params.account_id, "acc-1");
+    assert.equal(params.provider_id, "prov-1");
+    const blank = expenseFilterParams({
+      q: "",
+      filters: { account: " ", provider: "" },
+      sort: "newest",
+    });
+    assert.equal(blank.account_id, undefined);
+    assert.equal(blank.provider_id, undefined);
   });
 
   it("drops page and size from the canonical URL", () => {

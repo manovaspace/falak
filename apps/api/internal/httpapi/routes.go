@@ -329,6 +329,9 @@ var inventoryRoutePrefixes = []string{
 var expensesRoutePrefixes = []string{
 	"/api/v1/expense-categories",
 	"/api/v1/expenses",
+	"/api/v1/accounts",
+	"/api/v1/providers",
+	// Deprecated: remove after the web release that uses /accounts and /providers.
 	"/api/v1/bank-accounts",
 	"/api/v1/receivers",
 }
