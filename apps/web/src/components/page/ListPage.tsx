@@ -15,7 +15,8 @@ import Icon from "../Icon";
  * FloatingActionButton, which each page renders itself next to this shell.
  *
  * - Put the search and filters in `toolbar` (use `ListToolbar`).
- * - Put the count in the search placeholder, not in a line of its own.
+ * - Put the result count in `count` (header row, opposite the title), not in a
+ *   line of its own. Pages that have not adopted it still use the placeholder.
  * - `description` is one short hint line for admin pages; omit it elsewhere.
  */
 export type ListPageProps = Pick<
@@ -23,6 +24,11 @@ export type ListPageProps = Pick<
   "aria-label" | "description" | "primaryAction" | "toolbar" | "footer"
 > & {
   children: ReactNode;
+  /**
+   * Result count shown in the header row, opposite the page title, before the
+   * primary action. It stays visible below `lg`, where the action is hidden.
+   */
+  count?: string;
   /** Extra classes for the outer page element, e.g. a smaller bottom padding. */
   className?: string;
 };
@@ -45,10 +51,13 @@ const EMPTY_HEADER_BELOW_LG_CLASS = "max-lg:[&>div:first-child]:hidden";
 export function ListPage({
   children,
   className = "",
+  count,
+  primaryAction,
   ...browser
 }: ListPageProps) {
+  const hasCount = Boolean(count);
   const headerOnlyHoldsAction =
-    Boolean(browser.primaryAction) && !browser.description;
+    Boolean(primaryAction) && !browser.description && !hasCount;
   const browserClassName = [
     "space-y-3 !py-0 max-w-6xl [&_[data-sticky=true]]:!py-0 [&>div:first-child]:flex-row [&>div:first-child]:items-center [&>div:first-child]:justify-between",
     FLAT_BODY_CLASS,
@@ -56,10 +65,27 @@ export function ListPage({
   ]
     .filter(Boolean)
     .join(" ");
+  // The count and the action share the end side of the header row.
+  // Pages without a count pass their action through unchanged.
+  const headerEnd = hasCount ? (
+    <div className="flex items-center gap-2">
+      <span className="inline-flex min-h-8 items-center rounded-full bg-surface-sunken px-3 text-xs font-semibold text-muted-foreground tabular-nums">
+        {count}
+      </span>
+      {primaryAction}
+    </div>
+  ) : (
+    primaryAction
+  );
 
   return (
     <div className={`page !pt-0 !pb-28 lg:!pb-4 ${className}`.trim()}>
-      <EntityBrowser className={browserClassName} stickyToolbar {...browser}>
+      <EntityBrowser
+        className={browserClassName}
+        stickyToolbar
+        primaryAction={headerEnd}
+        {...browser}
+      >
         {children}
       </EntityBrowser>
     </div>

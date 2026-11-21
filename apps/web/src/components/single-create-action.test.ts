@@ -30,23 +30,39 @@ describe("Single create action and ListToolbar order", () => {
     );
   });
 
-  it("ListToolbar DOM order is filter · search · sort", () => {
+  it("ListToolbar DOM order is filter · search · sort by default, sort · search · filter when framed", () => {
     const source = read("./ListToolbar.tsx");
-    const filterIdx = source.indexOf("{filter && (");
     const searchIdx = source.indexOf("<EntitySearchField");
-    const sortIdx = source.indexOf("{sort && (");
-
-    assert.ok(filterIdx >= 0, "filter must be rendered");
     assert.ok(searchIdx >= 0, "search must be rendered");
-    assert.ok(sortIdx >= 0, "sort must be rendered");
 
+    const defaultFilterIdx = source.indexOf(
+      "{!framed && filter && filterButton}",
+    );
+    const defaultSortIdx = source.indexOf("{!framed && sort && sortButton}");
+    assert.ok(defaultFilterIdx >= 0, "default filter must be rendered");
+    assert.ok(defaultSortIdx >= 0, "default sort must be rendered");
     assert.ok(
-      filterIdx < searchIdx,
-      `Filter (at ${filterIdx}) must come before Search (at ${searchIdx}) in DOM order`,
+      defaultFilterIdx < searchIdx,
+      `Filter (at ${defaultFilterIdx}) must come before Search (at ${searchIdx}) in DOM order`,
     );
     assert.ok(
-      searchIdx < sortIdx,
-      `Search (at ${searchIdx}) must come before Sort (at ${sortIdx}) in DOM order`,
+      searchIdx < defaultSortIdx,
+      `Search (at ${searchIdx}) must come before Sort (at ${defaultSortIdx}) in DOM order`,
+    );
+
+    const framedSortIdx = source.indexOf("{framed && sort && sortButton}");
+    const framedFilterIdx = source.indexOf(
+      "{framed && filter && filterButton}",
+    );
+    assert.ok(framedSortIdx >= 0, "framed sort must be rendered");
+    assert.ok(framedFilterIdx >= 0, "framed filter must be rendered");
+    assert.ok(
+      framedSortIdx < searchIdx,
+      `Framed sort (at ${framedSortIdx}) must come before Search (at ${searchIdx}) in DOM order`,
+    );
+    assert.ok(
+      searchIdx < framedFilterIdx,
+      `Search (at ${searchIdx}) must come before framed filter (at ${framedFilterIdx}) in DOM order`,
     );
   });
 

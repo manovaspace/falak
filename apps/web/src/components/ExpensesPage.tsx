@@ -100,6 +100,14 @@ export default function ExpensesPage({
     <>
       <ListPage
         aria-label={t("expensesTitle")}
+        count={
+          list.status === "ready"
+            ? t("expensesCount").replace(
+                "{n}",
+                localizeDigits(String(list.total)),
+              )
+            : undefined
+        }
         primaryAction={
           <PageAddButton
             label={t("addExpense")}

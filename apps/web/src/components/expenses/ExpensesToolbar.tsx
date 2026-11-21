@@ -35,7 +35,7 @@ export function ExpensesToolbar({
   setCategory: (category: string) => void;
   list: { total: number; status: ListStatus };
 }) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
 
   const statusOptions: SortOption<ExpenseStatusFilter>[] = [
@@ -91,21 +91,14 @@ export function ExpensesToolbar({
     });
   }
 
-  const placeholder =
-    list.status === "ready"
-      ? t("searchExpensesCount").replace(
-          "{n}",
-          localizeDigits(String(list.total)),
-        )
-      : t("searchExpenses");
-
   return (
     <ListToolbar
       id="expenses"
+      variant="framed"
       search={{
         value: searchInput,
         onChange: setSearchInput,
-        placeholder,
+        placeholder: t("searchExpenses"),
       }}
       sort={{
         options: [
