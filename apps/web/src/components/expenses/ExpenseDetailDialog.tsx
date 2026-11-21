@@ -1,15 +1,19 @@
 "use client";
 
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../lib/store";
+import { InlineLoadError } from "../InlineLoadError";
+import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { useSavedNotice } from "../people/saved-notice";
 import ResponsiveSheet from "../Sheet";
 import { IconButton } from "../ui";
 import { ExpenseDetailView } from "./ExpenseDetailView";
-import { ExpenseEditView } from "./ExpenseEditView";
+import { ExpenseEditSkeleton, ExpenseEditView } from "./ExpenseEditView";
 import { ExpenseHistoryView } from "./ExpenseHistoryView";
 import { ExpenseRevisionView } from "./ExpenseRevisionView";
+import { expenseEditBodyState, showsEditAction } from "./expense-edit-gate";
 
 /** Where the dialog is: the expense itself, or one of its sub-views. */
 export type ExpenseDialogView =
@@ -105,7 +109,7 @@ export function ExpenseDetailDialog({
       onBack={view.kind === "detail" ? undefined : () => setView(backTo)}
       actions={
         <>
-          {view.kind === "detail" && canEdit && detailStatus === "ready" && (
+          {showsEditAction(view, canEdit) && (
             <IconButton
               type="button"
               icon="edit"
@@ -160,6 +164,15 @@ export function ExpenseDialogBody({
   onVoid,
 }: ExpenseDialogBodyProps) {
   const saved = useSavedNotice();
+  const { t } = useI18n();
+  const editState = expenseEditBodyState(detailStatus);
+  // The edit form needs the fresh detail (its version). Its skeleton is held
+  // with the minimum time; the form mounts only after that, from the fresh detail.
+  // No version key: a 409 refetch must reach the mounted form so it can say so.
+  const showEditSkeleton = useMinimumVisible(
+    view.kind === "edit" && editState === "skeleton",
+    MIN_SKELETON_MS,
+  );
 
   return (
     <>
@@ -176,7 +189,18 @@ export function ExpenseDialogBody({
           onVoid={onVoid}
         />
       )}
-      {view.kind === "edit" && (
+      {view.kind === "edit" && editState === "error" && (
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+          <InlineLoadError
+            message={t("expensesLoadFailed")}
+            onRetry={onRetryDetail}
+          />
+        </div>
+      )}
+      {view.kind === "edit" && editState !== "error" && showEditSkeleton && (
+        <ExpenseEditSkeleton />
+      )}
+      {view.kind === "edit" && editState === "form" && !showEditSkeleton && (
         <ExpenseEditView
           expense={expense}
           onCancel={() => onViewChange({ kind: "detail" })}

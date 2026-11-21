@@ -77,47 +77,56 @@ export function ActivityRowSkeleton() {
 }
 
 /**
- * List page placeholder: header, the ListToolbar row (sort · search · filter)
- * and mobile-sized rows. Used by route and boot states.
+ * List page placeholder, shaped like ListPage: no title block, no header row
+ * below lg (the add action is a FloatingActionButton there), from lg the add
+ * button at the end of a header row, then the sticky toolbar row (sort · search
+ * · filter) with the same padding and border, then generic rows. Used by route
+ * and boot states.
  */
 export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <div className="page space-y-4 p-4">
+    <div className="page !pt-0 !pb-28 lg:!pb-4">
       <span className="sr-only" role="status">
         {label}
       </span>
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <div className="space-y-2">
-          <Skeleton className="falak-skeleton h-6 w-32 rounded" />
-          <Skeleton className="falak-skeleton h-3.5 w-48 rounded" />
-        </div>
-        <Skeleton className="falak-skeleton h-9 w-24 rounded-lg" />
-      </div>
-      <div className="flex items-center gap-2" aria-hidden="true">
-        <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
-        <Skeleton className="falak-skeleton h-11 min-w-0 flex-1 rounded-xl" />
-        <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
-      </div>
-      <RowList
-        variant="flush"
-        className="[--page-gutter:0px] pt-2"
+      <div
+        className="mx-auto max-w-6xl space-y-4 px-4 sm:px-6 lg:px-8"
         aria-hidden="true"
       >
-        {Array.from({ length: rows }, (_, row) => (
-          <Row
-            key={row}
-            leading={
-              <Skeleton className="falak-skeleton size-12 shrink-0 rounded-lg" />
-            }
-          >
-            <div className="flex-1 space-y-2">
-              <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
-              <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
-            </div>
-          </Row>
-        ))}
-      </RowList>
+        <div className="hidden justify-end lg:flex">
+          <Skeleton className="falak-skeleton h-11 w-28 rounded-md" />
+        </div>
+        {/* Same offset as the ListPage sticky bar: cancels the main padding above it. */}
+        <div className="-mt-4 space-y-2 border-b border-border pb-3 pt-4 sm:-mt-6 lg:-mt-4">
+          <div className="flex items-center gap-2">
+            <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
+            <Skeleton className="falak-skeleton h-11 min-w-0 flex-1 rounded-xl" />
+            <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
+          </div>
+        </div>
+        <RowList
+          variant="flush"
+          className="[--page-gutter:0px]"
+          aria-hidden="true"
+        >
+          {Array.from({ length: rows }, (_, row) => (
+            <Row
+              key={row}
+              className="[--ui-row-gutter:0.5rem]"
+              aria-hidden="true"
+            >
+              <div className="flex w-full min-w-0 flex-col gap-1 py-3">
+                <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
+                  <Skeleton className="falak-skeleton h-4 w-20 rounded" />
+                </div>
+              </div>
+            </Row>
+          ))}
+        </RowList>
+      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   expenseListParams,
   expenseListQueryFromSearch,
   expenseListSearch,
+  expenseListStatus,
   expenseRowsFromPages,
   expensesPageToResult,
   nextExpensePage,
@@ -310,5 +311,41 @@ describe("expense list values", () => {
     assert.equal(result.total, 57);
     assert.equal(result.items.length, 1);
     assert.equal(result.items[0]?.id, "expense-1");
+  });
+});
+
+describe("expenseListStatus", () => {
+  const settled = {
+    isError: false,
+    hasData: true,
+    isPlaceholderData: false,
+    categoryReady: true,
+  };
+
+  it("is ready while a next page or a background refetch runs", () => {
+    // Data present, not a placeholder: fetching state is not an input.
+    assert.equal(expenseListStatus(settled), "ready");
+  });
+
+  it("is loading with no data for the current query", () => {
+    assert.equal(expenseListStatus({ ...settled, hasData: false }), "loading");
+  });
+
+  it("is loading while the rows are the previous filter's placeholder", () => {
+    assert.equal(
+      expenseListStatus({ ...settled, isPlaceholderData: true }),
+      "loading",
+    );
+  });
+
+  it("is loading until the category slug resolves", () => {
+    assert.equal(
+      expenseListStatus({ ...settled, categoryReady: false }),
+      "loading",
+    );
+  });
+
+  it("is error whenever the query failed, even with data", () => {
+    assert.equal(expenseListStatus({ ...settled, isError: true }), "error");
   });
 });

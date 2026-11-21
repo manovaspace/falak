@@ -27,14 +27,16 @@ describe("list rows name themselves from their visible text", () => {
 });
 
 describe("expense list markup", () => {
-  it("keeps the loading rows inside a table body", () => {
+  it("loads the list as ExpenseRow placeholders, not a table", () => {
     const directory = read("./expenses/ExpenseDirectory.tsx");
-    const table = directory.indexOf("<table");
-    const body = directory.indexOf("<tbody>");
-    const rows = directory.indexOf("<TableRowsSkeleton");
     assert.ok(
-      table >= 0 && body > table && rows > body,
-      "rows must sit in <table><tbody>",
+      !directory.includes("<table") &&
+        !directory.includes("<TableRowsSkeleton"),
+      "the expense list is a flush RowList at every width, so no table skeleton",
+    );
+    assert.ok(
+      directory.includes("<ExpenseRowsSkeleton"),
+      "the loading state must be the ExpenseRow placeholder",
     );
   });
 });

@@ -10,6 +10,7 @@ import {
   RowList,
   Skeleton,
 } from "@manovaspace/ui";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useState } from "react";
 import { useExpenseCategoriesAdmin } from "../../lib/data/expense-categories";
@@ -22,6 +23,7 @@ import ListToolbar, {
   type SortOption,
 } from "../ListToolbar";
 import { useLoadingLabel } from "../loading/LoadingSpinner";
+import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { ListPage, PageAddButton } from "../page/ListPage";
 import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 
@@ -30,6 +32,8 @@ type CategoryStatusFilter = "all" | "active" | "inactive";
 export default function ExpenseCategoriesPage() {
   const { t, localizeDigits } = useI18n();
   const { data: categories = [], isLoading } = useExpenseCategoriesAdmin();
+  // Held skeleton for the initial load only; a refetch never holds content.
+  const showSkeleton = useMinimumVisible(isLoading, MIN_SKELETON_MS);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CategoryStatusFilter>("all");
@@ -112,7 +116,7 @@ export default function ExpenseCategoriesPage() {
           />
         }
       >
-        {isLoading ? (
+        {showSkeleton ? (
           <CategoryRowsSkeleton />
         ) : categories.length === 0 ? (
           <EmptyState title={t("noEntriesYet")} />

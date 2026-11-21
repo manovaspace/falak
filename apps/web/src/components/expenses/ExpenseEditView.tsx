@@ -1,7 +1,7 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
-import { Alert, AlertDescription, Button } from "@manovaspace/ui";
+import { Alert, AlertDescription, Button, Skeleton } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useUpdateExpense } from "../../lib/data/expenses";
 import { apiErrorMessageKey } from "../../lib/errors";
@@ -14,6 +14,7 @@ import {
 } from "../../lib/expense-edit";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
+import { useLoadingLabel } from "../loading/LoadingSpinner";
 import { type EditPicker, ExpenseEditFields } from "./ExpenseEditFields";
 import { useExpenseEditOptions } from "./use-expense-edit-options";
 
@@ -134,6 +135,60 @@ export function ExpenseEditView({
         >
           {update.isPending ? t("expenseEditSaving") : t("save")}
         </Button>
+      </div>
+    </>
+  );
+}
+
+/** One label over one 44 px field, as ExpenseEditFields lays them out. */
+function FieldSkeleton({ className = "" }: { className?: string }) {
+  return (
+    <div className={`space-y-1.5 ${className}`.trim()}>
+      <Skeleton className="falak-skeleton h-3.5 w-20 rounded" />
+      <Skeleton className="falak-skeleton h-11 w-full rounded-md" />
+    </div>
+  );
+}
+
+/**
+ * Placeholder for the edit form while the detail loads. Mirrors the field
+ * rows, gaps and footer buttons of ExpenseEditView and ExpenseEditFields.
+ */
+export function ExpenseEditSkeleton() {
+  const label = useLoadingLabel();
+  return (
+    <>
+      <div
+        className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
+        aria-busy="true"
+      >
+        <span className="sr-only" role="status">
+          {label}
+        </span>
+        <div aria-hidden="true" className="space-y-4">
+          <FieldSkeleton />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldSkeleton />
+            <FieldSkeleton />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldSkeleton />
+            <FieldSkeleton />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldSkeleton />
+            <FieldSkeleton />
+          </div>
+          <FieldSkeleton />
+        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2"
+      >
+        <Skeleton className="falak-skeleton h-11 w-20 rounded-md" />
+        <Skeleton className="falak-skeleton h-11 w-24 rounded-md" />
       </div>
     </>
   );
