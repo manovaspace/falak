@@ -29,7 +29,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 // moduleIdentity is the union of the identity client methods the inventory and

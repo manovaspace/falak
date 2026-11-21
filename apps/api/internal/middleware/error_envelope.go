@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )

@@ -14,7 +14,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/orbit-auth/tenancy"
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 // Day-one billable meters from ADR-055.

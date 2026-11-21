@@ -23,8 +23,8 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
-	messagebus "github.com/manovaspace/orbit-message-bus"
-	orbit "github.com/manovaspace/orbit-observability"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 // PostgresStore is the Store implementation. Every SQL statement, transaction,

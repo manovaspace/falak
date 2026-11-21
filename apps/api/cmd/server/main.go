@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"github.com/manovaspace/falak/apps/api/internal/app"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 // cmd/server is the historical entrypoint. It runs the same all-in-one wiring

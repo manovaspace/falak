@@ -335,7 +335,7 @@ entitlements seed. An existing row is left alone on a re-run.
 
 Until the row exists, every protected route for that organization answers
 `403 {"error":"org_not_provisioned"}`. `cmd/all` and `cmd/identity` consume
-`auth.org.created` through `orbit-message-bus` and write the row with the
+`auth.org.created` through `orbit-kit/messagebus` and write the row with the
 system roles, the `DEFAULT_PLAN` subscription and the `DEFAULT_MODULES` entitlements in one transaction. See
 [`docs/modules/provisioning.md`](modules/provisioning.md).
 
