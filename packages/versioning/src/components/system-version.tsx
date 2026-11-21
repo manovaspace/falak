@@ -35,7 +35,6 @@ export interface SystemVersionLabels {
   versionField: string;
   buildIdField: string;
   builtAtField: string;
-  contractVersionField: string;
   apiUnavailable: string;
   copySystemInfo: string;
   copied: string;
@@ -66,7 +65,6 @@ const defaultLabels: SystemVersionLabels = {
   versionField: "Version:",
   buildIdField: "Build ID:",
   builtAtField: "Built at:",
-  contractVersionField: "Contract:",
   apiUnavailable: "The API is unavailable or starting up.",
   copySystemInfo: "Copy system information",
   copied: "Copied",
@@ -110,12 +108,42 @@ function IdentityField({
   value,
   locale,
   title,
+  variant = "numeric",
 }: {
   label: ReactNode;
   value: string;
   locale: string;
   title?: string;
+  variant?: "numeric" | "mono" | "text";
 }) {
+  if (variant === "mono") {
+    return (
+      <div className="flex items-center justify-between gap-4 py-2.5">
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd
+          title={title}
+          dir="ltr"
+          className="text-end font-mono text-xs font-medium text-foreground"
+        >
+          {value}
+        </dd>
+      </div>
+    );
+  }
+  if (variant === "text") {
+    return (
+      <div className="flex items-center justify-between gap-4 py-2.5">
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd
+          title={title}
+          dir="auto"
+          className="text-end text-sm font-medium text-foreground"
+        >
+          {value}
+        </dd>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <dt className="text-muted-foreground">{label}</dt>
@@ -238,9 +266,9 @@ export function SystemVersion({
 
       <DialogContent
         dir={dir}
-        className="sm:max-w-md w-[calc(100vw-2rem)] max-h-[min(90vh,48rem)] space-y-4 overflow-y-auto [&_[data-slot=dialog-close]]:hidden"
+        className="sm:max-w-md w-[calc(100vw-2rem)] max-h-[min(90vh,48rem)] gap-0 overflow-y-auto [&_[data-slot=dialog-close]]:hidden"
       >
-        <DialogHeader className="flex items-start justify-between gap-3 border-b border-border pb-4">
+        <DialogHeader className="flex items-center justify-between gap-3 border-b border-border px-4 pt-4 pb-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <DialogTitle className="text-lg font-semibold leading-tight">
               {labels.dialogTitle}
@@ -267,7 +295,7 @@ export function SystemVersion({
           {labels.openDetails}
         </DialogDescription>
 
-        <div className="space-y-4 text-sm">
+        <div className="flex flex-col gap-3 p-4 text-sm">
           <section
             className="rounded-xl border border-border bg-muted/30 p-4"
             dir="ltr"
@@ -290,12 +318,14 @@ export function SystemVersion({
                 value={webIdentity.buildId}
                 locale={locale}
                 title={webIdentity.buildId}
+                variant="mono"
               />
               <IdentityField
                 label={labels.builtAtField}
                 value={webBuiltAt || "—"}
                 locale={locale}
                 title={webIdentity.builtAt}
+                variant="text"
               />
             </dl>
           </section>
@@ -323,17 +353,14 @@ export function SystemVersion({
                   value={apiMeta.identity.buildId}
                   locale={locale}
                   title={apiMeta.identity.buildId}
+                  variant="mono"
                 />
                 <IdentityField
                   label={labels.builtAtField}
                   value={apiBuiltAt || "—"}
                   locale={locale}
                   title={apiMeta.identity.builtAt}
-                />
-                <IdentityField
-                  label={labels.contractVersionField}
-                  value={apiMeta.identity.contractVersion}
-                  locale={locale}
+                  variant="text"
                 />
               </dl>
             ) : (
@@ -344,7 +371,7 @@ export function SystemVersion({
           </section>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        <div className="grid grid-cols-2 gap-2 px-4 pb-4 pt-0 sm:flex sm:justify-end">
           <Button
             type="button"
             variant="outline"

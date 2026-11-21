@@ -40,6 +40,19 @@ export function formatBuildTime(iso: string, locale = "en-US"): string {
   if (!trimmed) return "";
   const date = new Date(trimmed);
   if (Number.isNaN(date.getTime()) || date.getTime() === 0) return "";
+  if (locale.startsWith("fa")) {
+    const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Tehran",
+    }).formatToParts(date);
+    const part = (type: string) =>
+      parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("day")} ${part("month")}، ${part("hour")}:${part("minute")}`;
+  }
   return `${new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
