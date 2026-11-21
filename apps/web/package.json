@@ -12,7 +12,7 @@
     "tokens": "node scripts/generate-tokens.mjs",
     "predev": "node scripts/generate-tokens.mjs",
     "prebuild": "node scripts/generate-tokens.mjs",
-    "storybook": "storybook dev -p 10103 --no-open",
+    "storybook": "storybook dev -p 10112 --no-open",
     "build-storybook": "storybook build -o storybook-static"
   },
   "dependencies": {
