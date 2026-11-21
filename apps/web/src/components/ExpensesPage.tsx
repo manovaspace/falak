@@ -1,6 +1,7 @@
 "use client";
 
 import { FloatingActionButton } from "@manovaspace/ui";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { usePermissions } from "../lib/auth";
 import { useExpenseCategories } from "../lib/data/expense-categories";
@@ -44,8 +45,13 @@ export default function ExpensesPage({
   const expensesQuery = useExpensesQuery();
   const { query, list } = expensesQuery;
   const expenses = list.items;
+  const searchParams = useSearchParams();
+  // Deep link from another page (e.g. a category's expenses): `?expense=<id>` opens it.
   const [selectedExpenseId, setSelectedExpenseId] = useState<ExpenseId | null>(
-    null,
+    () => {
+      const raw = searchParams.get("expense");
+      return raw ? asExpenseId(raw) : null;
+    },
   );
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<ExpensePayment | null>(null);

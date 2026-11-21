@@ -28,26 +28,41 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
     );
     assert.ok(source.includes("Badge"), "must use Badge");
     assert.ok(
-      source.includes("setExpenseCategoryActive"),
-      "must toggle through the authenticated data layer",
-    );
-    assert.ok(
       source.includes("useExpenseCategoriesAdmin"),
       "must use useExpenseCategoriesAdmin",
     );
-    assert.ok(
-      source.includes("editExpenseCategory"),
-      "must have aria-label for edit button",
-    );
-    assert.ok(
-      source.includes("deactivateCategory"),
-      "must have aria-label for toggle button",
-    );
-    assert.ok(
-      source.includes("actionError"),
-      "toggleActive must set actionError on failure",
-    );
     assert.ok(source.includes("ExpenseCategoryDialog"), "must render dialog");
+  });
+
+  it("ExpenseCategoriesPage rows are links to the category detail page, with no eye or edit buttons", () => {
+    const source = read("./ExpenseCategoriesPage.tsx");
+    assert.ok(source.includes("chevron"), "row must show a chevron");
+    assert.ok(source.includes("asChild"), "row must render its Link as child");
+    assert.ok(
+      source.includes("/finance/categories/"),
+      "row must link to the category detail route",
+    );
+    assert.ok(source.includes("Link"), "row must use next/link");
+    assert.equal(
+      source.includes("eye-off"),
+      false,
+      "list must not carry the eye toggle button",
+    );
+    assert.equal(
+      source.includes('name="edit"'),
+      false,
+      "list must not carry the edit icon button",
+    );
+    assert.equal(
+      source.includes("setExpenseCategoryActive"),
+      false,
+      "toggling moved to the detail page",
+    );
+    assert.equal(
+      source.includes("actionError"),
+      false,
+      "list has no action error state",
+    );
   });
 
   it("ExpenseCategoriesPage follows the list-page pattern: status filter sheet, count placeholder and skeleton loading", () => {
@@ -100,10 +115,6 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
       false,
       'icon buttons must not use size="sm" (below 44px)',
     );
-    assert.ok(
-      source.includes('size="icon"') && source.includes('className="size-11"'),
-      "icon buttons must be 44px (size-11)",
-    );
   });
 
   it("ExpenseCategoryDialog wraps form in ResponsiveSheet with text fields, actions, and conflict handling", () => {
@@ -130,6 +141,55 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
       source.includes("categoryConflictError"),
       "must handle 409 conflict and display categoryConflictError",
     );
+  });
+
+  it("ExpenseCategoryDetailPage edits, toggles and lists expenses through the authenticated data layer", () => {
+    const source = read("./ExpenseCategoryDetailPage.tsx");
+    assert.ok(
+      source.includes("saveExpenseCategory"),
+      "must save through the authenticated data layer",
+    );
+    assert.ok(
+      source.includes("setExpenseCategoryActive"),
+      "must toggle active through the authenticated data layer",
+    );
+    assert.ok(
+      source.includes("deactivateConfirmTitle"),
+      "deactivating must ask for confirmation",
+    );
+    assert.ok(
+      source.includes('role="alert"'),
+      "write failures must show an alert",
+    );
+    assert.ok(
+      source.includes("category_id"),
+      "expenses section must filter the list by category_id",
+    );
+    assert.ok(
+      source.includes("ExpenseRow"),
+      "expenses section must render the shared ExpenseRow",
+    );
+    assert.ok(
+      source.includes("useShellTitle"),
+      "detail page must set the shell title",
+    );
+    assert.ok(
+      source.includes('"expenses.read"'),
+      "expenses section must be gated on expenses.read",
+    );
+    assert.equal(source.includes(" style="), false, "no inline styles");
+  });
+
+  it("the category detail route page exists and renders ExpenseCategoryDetailPage in Suspense", () => {
+    const routePath = path.resolve(
+      __dirname,
+      "../../app/(ops)/finance/categories/[id]/page.tsx",
+    );
+    assert.ok(fs.existsSync(routePath), "detail route page must exist");
+    const source = fs.readFileSync(routePath, "utf-8");
+    assert.ok(source.includes("ExpenseCategoryDetailPage"));
+    assert.ok(source.includes("Suspense"));
+    assert.ok(source.includes("useParams"));
   });
 
   it("Finance manifest contains categories admin section", () => {

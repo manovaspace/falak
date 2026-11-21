@@ -10,14 +10,10 @@ import {
   RowList,
   Skeleton,
 } from "@manovaspace/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
-import {
-  EXPENSE_CATEGORIES_QUERY_KEY,
-  setExpenseCategoryActive,
-  useExpenseCategoriesAdmin,
-} from "../../lib/data/expense-categories";
-import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useExpenseCategoriesAdmin } from "../../lib/data/expense-categories";
+import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
 import { normalizeSearchText } from "../../lib/search-text";
 import Icon from "../Icon";
@@ -32,12 +28,9 @@ import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 type CategoryStatusFilter = "all" | "active" | "inactive";
 
 export default function ExpenseCategoriesPage() {
-  const { t, locale, localizeDigits } = useI18n();
-  const qc = useQueryClient();
+  const { t, localizeDigits } = useI18n();
   const { data: categories = [], isLoading } = useExpenseCategoriesAdmin();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<ExpenseCategory | undefined>();
-  const [actionError, setActionError] = useState<MessageKey | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CategoryStatusFilter>("all");
 
@@ -81,33 +74,11 @@ export default function ExpenseCategoriesPage() {
       );
 
   function openCreate() {
-    setEditing(undefined);
     setDialogOpen(true);
-  }
-
-  async function toggleActive(cat: ExpenseCategory) {
-    setActionError(null);
-    try {
-      await setExpenseCategoryActive(cat.id, !cat.is_active);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: EXPENSE_CATEGORIES_QUERY_KEY }),
-        qc.invalidateQueries({
-          queryKey: [...EXPENSE_CATEGORIES_QUERY_KEY, "all"],
-        }),
-      ]);
-    } catch {
-      setActionError("errorGeneric");
-    }
   }
 
   return (
     <>
-      {actionError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {t(actionError)}
-        </p>
-      )}
-
       <ListPage
         aria-label={t("expenseCategories")}
         primaryAction={
@@ -164,73 +135,9 @@ export default function ExpenseCategoriesPage() {
           />
         ) : (
           <RowList variant="flush">
-            {visible.map((cat) => {
-              const isActive = cat.is_active;
-              const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
-              const secondaryName = locale === "fa" ? cat.name_en : cat.name_fa;
-              const toggleLabel = isActive
-                ? t("deactivateCategory")
-                : t("activateCategory");
-              const editLabel = t("editExpenseCategory");
-              return (
-                <Row
-                  key={cat.id}
-                  trailing={
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-11"
-                        aria-label={toggleLabel}
-                        title={toggleLabel}
-                        onClick={() => toggleActive(cat)}
-                      >
-                        <Icon
-                          name={isActive ? "eye-off" : "eye"}
-                          className="size-4"
-                        />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-11"
-                        aria-label={editLabel}
-                        title={editLabel}
-                        onClick={() => {
-                          setEditing(cat);
-                          setDialogOpen(true);
-                        }}
-                      >
-                        <Icon name="edit" className="size-4" />
-                      </Button>
-                    </div>
-                  }
-                >
-                  <div className="min-w-0 flex-1 text-start">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">
-                        {primaryName}
-                      </span>
-                      <Badge
-                        variant={isActive ? "default" : "secondary"}
-                        className={
-                          isActive
-                            ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
-                            : "text-[11px]"
-                        }
-                      >
-                        {isActive ? t("active") : t("inactive")}
-                      </Badge>
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {secondaryName}
-                    </div>
-                  </div>
-                </Row>
-              );
-            })}
+            {visible.map((cat) => (
+              <CategoryRow key={cat.id} cat={cat} />
+            ))}
           </RowList>
         )}
       </ListPage>
@@ -243,14 +150,49 @@ export default function ExpenseCategoriesPage() {
       />
 
       <ExpenseCategoryDialog
-        category={editing}
+        category={undefined}
         open={dialogOpen}
-        onClose={() => {
-          setDialogOpen(false);
-          setEditing(undefined);
-        }}
+        onClose={() => setDialogOpen(false)}
       />
     </>
+  );
+}
+
+/** One category as a link row; the whole row opens its detail page. */
+function CategoryRow({ cat }: { cat: ExpenseCategory }) {
+  const { locale, t } = useI18n();
+  const isActive = cat.is_active;
+  const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
+  const secondaryName = locale === "fa" ? cat.name_en : cat.name_fa;
+  return (
+    <Row
+      asChild
+      chevron
+      className="cursor-pointer"
+      trailing={
+        <Badge
+          variant={isActive ? "default" : "secondary"}
+          className={
+            isActive
+              ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
+              : "text-[11px]"
+          }
+        >
+          {isActive ? t("active") : t("inactive")}
+        </Badge>
+      }
+    >
+      <Link href={`/finance/categories/${cat.id}`}>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            {primaryName}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {secondaryName}
+          </span>
+        </span>
+      </Link>
+    </Row>
   );
 }
 
@@ -267,10 +209,7 @@ function CategoryRowsSkeleton({ rows = 4 }: { rows?: number }) {
           key={row}
           aria-hidden="true"
           trailing={
-            <div className="flex items-center gap-1">
-              <Skeleton className="falak-skeleton size-11 rounded-lg" />
-              <Skeleton className="falak-skeleton size-11 rounded-lg" />
-            </div>
+            <Skeleton className="falak-skeleton h-5 w-12 rounded-full" />
           }
         >
           <div className="flex-1 space-y-2">

@@ -56,6 +56,11 @@ const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
     reason:
       "not an EntityBrowser body: the list sits in an overflow-hidden bordered card",
   },
+  "components/expenses/ExpenseCategoryDetailPage.tsx": {
+    count: 1,
+    reason:
+      "not an EntityBrowser body: the category's expenses sit in a detail-page section",
+  },
   "components/loading/Skeletons.tsx": {
     count: 1,
     reason:
