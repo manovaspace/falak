@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/manovaspace/falak/compare/v0.30.0...v0.31.0) (2026-11-21)
+
+
+### Features
+
+* **web:** expenses count in header and framed search toolbar ([#336](https://github.com/manovaspace/falak/issues/336)) ([a7d3e21](https://github.com/manovaspace/falak/commit/a7d3e2195b4995fb7238fab8d06a4a0dc03f4722))
+
 ## [0.30.0](https://github.com/manovaspace/falak/compare/v0.29.0...v0.30.0) (2026-11-21)
 
 
