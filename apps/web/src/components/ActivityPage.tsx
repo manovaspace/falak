@@ -39,7 +39,7 @@ import {
 } from "../lib/date-presets";
 import { formatNumber } from "../lib/format";
 import { formatDateTime } from "../lib/format-date";
-import { type Locale, useI18n } from "../lib/i18n";
+import { useI18n } from "../lib/i18n";
 import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
 import { localizedName } from "../lib/localized-name";
 import { actionMeta } from "../lib/operations";
@@ -52,7 +52,7 @@ import {
   type Transaction,
   type User,
 } from "../lib/store";
-import ActivityFilters from "./ActivityFilters";
+import { dateRangeLabel, useActivityFilterFields } from "./ActivityFilters";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
@@ -269,13 +269,6 @@ export function ActivityCard({
   );
 }
 
-function formatDay(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(
-    locale === "fa" ? "fa-IR-u-ca-persian" : "en-US",
-    { dateStyle: "medium", timeZone: "UTC" },
-  ).format(new Date(`${date}T00:00:00Z`));
-}
-
 export type ActivityPageProps = {
   store: Store;
   filter: ActivityFilter;
@@ -301,6 +294,7 @@ export default function ActivityPage({
 }: ActivityPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [sort, setSort] = useState<ActivitySort>("newest");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const today = getBusinessToday();
@@ -370,6 +364,20 @@ export default function ActivityPage({
     const { userId: _ignored, ...allowed } = patch;
     onFilterChange({ ...filter, ...(isStaff ? allowed : patch) });
   };
+
+  const filterFields = useActivityFilterFields({
+    store,
+    filter: effectiveFilter,
+    onFilterChange: handleFilterPatch,
+    dateRange,
+    onDateRangeChange,
+    today,
+    showOperators: !isStaff,
+    selectedOperatorName: operatorLabel(effectiveUserId),
+    allowAllOperators: !isSupervisor,
+    itemsPickerHref,
+    enabled: filtersOpen,
+  });
 
   const handleResetAll = () => {
     onFilterChange({ ...defaultActivityFilter, userId: defaultUserId });
@@ -464,13 +472,7 @@ export default function ActivityPage({
   filterChips.push({
     key: "date",
     label: `${t("date")}: ${
-      dateIsDefault
-        ? t("datePresetToday")
-        : range.all
-          ? t("datePresetAll")
-          : range.to && range.to !== range.from
-            ? `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`
-            : formatDay(range.from, locale)
+      dateIsDefault ? t("datePresetToday") : dateRangeLabel(range, locale, t)
     }`,
     onRemove: dateIsDefault
       ? showAllTime
@@ -599,20 +601,8 @@ export default function ActivityPage({
               activeCount: activeFilterCount,
               onReset: handleResetAll,
               resultCount: status === "ready" ? operationTotal : undefined,
-              children: (
-                <ActivityFilters
-                  store={store}
-                  filter={effectiveFilter}
-                  onFilterChange={handleFilterPatch}
-                  dateRange={dateRange}
-                  onDateRangeChange={onDateRangeChange}
-                  today={today}
-                  showOperators={!isStaff}
-                  selectedOperatorName={operatorLabel(effectiveUserId)}
-                  allowAllOperators={!isSupervisor}
-                  itemsPickerHref={itemsPickerHref}
-                />
-              ),
+              fields: filterFields,
+              onOpenChange: setFiltersOpen,
             }}
             chips={
               filterChips.length > 0

@@ -53,8 +53,8 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
   it("ExpenseCategoriesPage follows the list-page pattern: status filter sheet, count placeholder and skeleton loading", () => {
     const source = read("./ExpenseCategoriesPage.tsx");
     assert.ok(
-      source.includes("FilterGroup"),
-      "status filter must use FilterGroup in the filter sheet",
+      source.includes("singleField") && source.includes("fields: ["),
+      "status filter must be a singleField row passed through the fields prop of the filter sheet",
     );
     assert.ok(
       source.includes("searchCategoriesCount"),

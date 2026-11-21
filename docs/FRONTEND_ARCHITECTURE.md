@@ -173,7 +173,7 @@ The dense list system establishes consistent spacing tokens, minimal separator u
 - **Section and control gaps:** 8px (`gap-2` / `space-y-2`) between controls, filters, and list containers. All section spacings adhere strictly to multiples of 4px/8px.
 - **Single control row:** Controls collapse into a single horizontal row (`flex items-center gap-2`):
   - Search input with `flex-1` expands to fill available space.
-  - Sort button and filter sheet button follow search.
+  - Sort button and filter sheet button follow search. The filter sheet is the kit `FilterSheet` of rows (navigation rows that open sub-pages, toggle rows).
   - Add button placement: On desktop, rendered as a standard labeled button (`Button size="sm"`) at the end of the control row; on phone, rendered as a 40px icon button in the header region to preserve control row width.
 - **Removable filter chips:** Active filters (e.g. status filter, location filter) render as removable chips under the search row only when active (`list.status !== "all" || list.location`), with 1-click dismiss (`Icon name="close"`). Active chips do not occupy space when filters are at default values.
 

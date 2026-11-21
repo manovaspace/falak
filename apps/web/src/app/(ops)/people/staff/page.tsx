@@ -19,7 +19,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import Icon from "../../../../components/Icon";
-import ListToolbar, { FilterGroup } from "../../../../components/ListToolbar";
+import ListToolbar from "../../../../components/ListToolbar";
 import { ListPage, PageAddButton } from "../../../../components/page/ListPage";
 import {
   localeTag,
@@ -30,6 +30,7 @@ import { useSavedNotice } from "../../../../components/people/saved-notice";
 import ResponsiveSheet from "../../../../components/Sheet";
 import { ToneBadge } from "../../../../components/ui";
 import { useI18n } from "../../../../lib/i18n";
+import { singleField } from "../../../../lib/list/filter-fields";
 
 type StatusFilter = "active" | "all";
 
@@ -154,31 +155,39 @@ export default function PeoplePage() {
             filter={{
               activeCount,
               onReset: resetFilters,
-              children: (
-                <>
-                  <FilterGroup<StatusFilter>
-                    label={t("status")}
-                    options={[
-                      { value: "active", label: t("active") },
-                      { value: "all", label: t("allStatuses") },
-                    ]}
-                    value={status}
-                    onChange={setStatus}
-                  />
-                  <div className="w-full max-w-64 space-y-1.5">
-                    <Label htmlFor="people-period">
-                      {t("peoplePayPeriod")}
-                    </Label>
-                    <Input
-                      id="people-period"
-                      type="month"
-                      lang={localeTag(locale)}
-                      value={period}
-                      onChange={(event) => setPeriod(event.target.value)}
-                    />
-                  </div>
-                </>
-              ),
+              fields: [
+                singleField<StatusFilter>({
+                  id: "status",
+                  label: t("status"),
+                  options: [
+                    { value: "active", label: t("active") },
+                    { value: "all", label: t("allStatuses") },
+                  ],
+                  value: status,
+                  onChange: setStatus,
+                }),
+                {
+                  kind: "page",
+                  id: "period",
+                  label: t("peoplePayPeriod"),
+                  summary: localizeDigits(period),
+                  active: false,
+                  children: (
+                    <div className="w-full max-w-64 space-y-1.5">
+                      <Label htmlFor="people-period">
+                        {t("peoplePayPeriod")}
+                      </Label>
+                      <Input
+                        id="people-period"
+                        type="month"
+                        lang={localeTag(locale)}
+                        value={period}
+                        onChange={(event) => setPeriod(event.target.value)}
+                      />
+                    </div>
+                  ),
+                },
+              ],
             }}
             chips={chips}
             onClearChips={resetFilters}

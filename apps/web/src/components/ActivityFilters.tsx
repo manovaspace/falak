@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, SearchInput } from "@manovaspace/ui";
+import { Button, type FilterSheetField, Row, RowList } from "@manovaspace/ui";
 import { WheelDatePicker } from "@manovaspace/ui/experimental";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { countLabel } from "../lib/count-label";
 import { withSelectedOption } from "../lib/data/activity-lookups";
@@ -21,8 +21,9 @@ import {
   effectiveDateRange,
   presetRange,
 } from "../lib/date-presets";
-import { useI18n } from "../lib/i18n";
+import { type Locale, type MessageKey, useI18n } from "../lib/i18n";
 import { defaultInventoryListState } from "../lib/inventory-list";
+import { type FieldOption, singleField } from "../lib/list/filter-fields";
 import { localizedName } from "../lib/localized-name";
 import {
   type ActionType,
@@ -31,9 +32,7 @@ import {
   type Store,
 } from "../lib/store";
 import { useDebouncedValue } from "../lib/use-debounced-value";
-import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
-import { FilterGroup, FilterMultiGroup, type SortOption } from "./ListToolbar";
 
 const ACTION_TYPES: readonly ActionType[] = [
   "receive",
@@ -45,6 +44,30 @@ const ACTION_TYPES: readonly ActionType[] = [
 
 /** Options per page in the location and operator filters. */
 const OPTION_PAGE_SIZE = 20;
+
+/** A day as the history shows it: medium date, Jalali on `fa`. */
+function formatDay(date: string, locale: Locale) {
+  return new Intl.DateTimeFormat(
+    locale === "fa" ? "fa-IR-u-ca-persian" : "en-US",
+    { dateStyle: "medium", timeZone: "UTC" },
+  ).format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * Text of an effective date range, shared by the date chip and the date row
+ * of the filter sheet. Callers pass the range from `effectiveDateRange`.
+ */
+export function dateRangeLabel(
+  range: DateRange,
+  locale: Locale,
+  t: (key: MessageKey) => string,
+): string {
+  if (range.all) return t("datePresetAll");
+  if (range.to && range.to !== range.from) {
+    return `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`;
+  }
+  return formatDay(range.from, locale);
+}
 
 export type ActivityFiltersProps = {
   store: Store;
@@ -62,8 +85,16 @@ export type ActivityFiltersProps = {
   itemsPickerHref: string;
 };
 
-/** Body of the history filter sheet, ordered by how often each is used. */
-export default function ActivityFilters({
+export type ActivityFilterFieldsProps = ActivityFiltersProps & {
+  /** True only while the filter sheet is open; gates the paged option lists. */
+  enabled: boolean;
+};
+
+/**
+ * Rows of the history filter sheet, ordered by how often each is used. The
+ * paged location and operator lists load only while `enabled` is true.
+ */
+export function useActivityFilterFields({
   store,
   filter,
   onFilterChange,
@@ -74,13 +105,16 @@ export default function ActivityFilters({
   selectedOperatorName,
   allowAllOperators,
   itemsPickerHref,
-}: ActivityFiltersProps) {
+  enabled,
+}: ActivityFilterFieldsProps): FilterSheetField[] {
+  const router = useRouter();
   const { locale, t, localizeDigits } = useI18n();
   const current = activePreset(dateRange, today);
   // Picking "custom" keeps the range as it is, so the preset alone cannot say
   // whether the pickers should be open.
-  const [customOpen, setCustomOpen] = useState(current === "custom");
-  const shownPreset: DatePreset = customOpen ? "custom" : current;
+  const [customOpen, setCustomOpen] = useState(false);
+  const shownPreset: DatePreset =
+    customOpen || current === "custom" ? "custom" : current;
   const range = effectiveDateRange(dateRange, today);
 
   const presetLabels: Record<DatePreset, string> = {
@@ -91,7 +125,7 @@ export default function ActivityFilters({
     all: t("datePresetAll"),
     custom: t("datePresetCustom"),
   };
-  const presetOptions: SortOption<DatePreset>[] = [
+  const presetOptions: FieldOption<DatePreset>[] = [
     ...DATE_PRESETS,
     "custom" as const,
   ].map((value) => ({ value, label: presetLabels[value] }));
@@ -106,21 +140,21 @@ export default function ActivityFilters({
     onDateRangeChange(presetRange(preset, today));
   };
 
-  const typeOptions: SortOption<ActionType>[] = ACTION_TYPES.map((type) => ({
+  const typeOptions = ACTION_TYPES.map((type) => ({
     value: type,
     label: t(type),
   }));
 
   // Categories are a small reference list, so the whole list is read.
   const categories = useCategories();
-  const categoryOptions: SortOption<string>[] = [
+  const categoryOptions: FieldOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allCategories") },
     ...(categories.data ?? []).map((category) => ({
       value: category.id,
       label: localizedName(category, locale),
     })),
   ];
-  const reasonOptions: SortOption<string>[] = [
+  const reasonOptions: FieldOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allReasons") },
     ...store.reasons.map((reason) => ({
       value: reason.id,
@@ -151,14 +185,14 @@ export default function ActivityFilters({
       q: debouncedLocationSearch,
       page: locationPage,
     },
-    true,
+    enabled,
   );
   const selectedLocationId =
     filter.locationId && filter.locationId !== ALL_FILTER_VALUE
       ? filter.locationId
       : "";
   const selectedLocation = useLocation(selectedLocationId);
-  const locationOptions: SortOption<string>[] = [
+  const locationOptions: FieldOption<string>[] = [
     { value: ALL_FILTER_VALUE, label: t("allLocations") },
     ...withSelectedOption(
       locations.items.map((location) => ({
@@ -182,9 +216,9 @@ export default function ActivityFilters({
       page: operatorPage,
       pageSize: OPTION_PAGE_SIZE,
     },
-    showOperators,
+    enabled && showOperators,
   );
-  const operatorOptions: SortOption<string>[] = [
+  const operatorOptions: FieldOption<string>[] = [
     ...(allowAllOperators
       ? [{ value: ALL_FILTER_VALUE, label: t("allUsers") }]
       : []),
@@ -239,15 +273,28 @@ export default function ActivityFilters({
     );
   };
 
-  return (
-    <>
+  const dateField: FilterSheetField = {
+    kind: "page",
+    id: "date",
+    label: t("date"),
+    active: !range.all,
+    summary:
+      shownPreset === "custom"
+        ? dateRangeLabel(range, locale, t)
+        : presetLabels[shownPreset],
+    children: (
       <div className="space-y-3">
-        <FilterGroup
-          label={t("date")}
-          options={presetOptions}
-          value={shownPreset}
-          onChange={choosePreset}
-        />
+        <RowList>
+          {presetOptions.map((option) => (
+            <Row
+              key={option.value}
+              selected={option.value === shownPreset}
+              onPress={() => choosePreset(option.value)}
+            >
+              {option.label}
+            </Row>
+          ))}
+        </RowList>
         {shownPreset === "custom" && (
           <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0 space-y-1">
@@ -283,99 +330,105 @@ export default function ActivityFilters({
           </div>
         )}
       </div>
+    ),
+  };
 
-      <FilterMultiGroup
-        label={t("filterByType")}
-        options={typeOptions}
-        values={filter.types}
-        onChange={(types) => onFilterChange({ types })}
-      />
+  const typeField: FilterSheetField = {
+    kind: "multi",
+    id: "type",
+    label: t("filterByType"),
+    options: typeOptions,
+    values: filter.types,
+    // The sheet only hands back values from `typeOptions`.
+    onValuesChange: (types) => onFilterChange({ types: types as ActionType[] }),
+  };
 
-      {showReasons && store.reasons.length > 0 && (
-        <FilterGroup
-          label={t("filterByReason")}
-          options={reasonOptions}
-          value={filter.reasonId ?? ALL_FILTER_VALUE}
-          onChange={(reasonId) => onFilterChange({ reasonId })}
-        />
-      )}
+  const fields: FilterSheetField[] = [dateField, typeField];
 
-      <FilterGroup
-        label={t("categories")}
-        options={categoryOptions}
-        value={filter.categoryId ?? ALL_FILTER_VALUE}
-        onChange={(categoryId) => onFilterChange({ categoryId })}
-      />
+  if (showReasons && store.reasons.length > 0) {
+    fields.push(
+      singleField({
+        id: "reason",
+        label: t("filterByReason"),
+        options: reasonOptions,
+        value: filter.reasonId ?? ALL_FILTER_VALUE,
+        allValue: ALL_FILTER_VALUE,
+        onChange: (reasonId) => onFilterChange({ reasonId }),
+      }),
+    );
+  }
 
-      <div className="space-y-2">
-        <span className="block text-xs font-semibold text-muted-foreground">
-          {t("items")}
-        </span>
-        <Link
-          href={itemsPickerHref}
-          className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <span className="truncate">{itemsLabel}</span>
-          <Icon
-            name="chevron"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-        </Link>
-      </div>
-
-      <div className="space-y-2">
-        <SearchInput
-          value={locationSearch}
-          onChange={(event) => {
-            setLocationSearch(event.target.value);
-            setLocationPage(1);
-          }}
-          placeholder={t("search")}
-          aria-label={t("filterByLocation")}
-        />
-        {locations.status === "error" ? (
+  fields.push(
+    singleField({
+      id: "category",
+      label: t("categories"),
+      options: categoryOptions,
+      value: filter.categoryId ?? ALL_FILTER_VALUE,
+      allValue: ALL_FILTER_VALUE,
+      onChange: (categoryId) => onFilterChange({ categoryId }),
+    }),
+    {
+      kind: "link",
+      id: "items",
+      label: t("items"),
+      summary: itemsLabel,
+      active: selectedItems > 0,
+      onPress: () => router.push(itemsPickerHref),
+    },
+    singleField({
+      id: "location",
+      label: t("filterByLocation"),
+      options: locationOptions,
+      value: filter.locationId ?? ALL_FILTER_VALUE,
+      allValue: ALL_FILTER_VALUE,
+      onChange: (locationId) => onFilterChange({ locationId }),
+      search: {
+        placeholder: t("search"),
+        value: locationSearch,
+        onValueChange: (value) => {
+          setLocationSearch(value);
+          setLocationPage(1);
+        },
+      },
+      after: renderPager(locationPage, locations.total, setLocationPage),
+      status:
+        locations.status === "error" ? (
           <InlineLoadError
             message={t("listLoadFailed")}
             onRetry={locations.retry}
           />
-        ) : (
-          <FilterGroup
-            label={t("filterByLocation")}
-            options={locationOptions}
-            value={filter.locationId ?? ALL_FILTER_VALUE}
-            onChange={(locationId) => onFilterChange({ locationId })}
-          />
-        )}
-        {renderPager(locationPage, locations.total, setLocationPage)}
-      </div>
+        ) : undefined,
+    }),
+  );
 
-      {showOperators && (
-        <div className="space-y-2">
-          <SearchInput
-            value={operatorSearch}
-            onChange={(event) => {
-              setOperatorSearch(event.target.value);
-              setOperatorPage(1);
-            }}
-            placeholder={t("search")}
-            aria-label={t("operator")}
-          />
-          {operators.status === "error" ? (
+  if (showOperators) {
+    fields.push(
+      singleField({
+        id: "operator",
+        label: t("operator"),
+        options: operatorOptions,
+        value: filter.userId,
+        allValue: allowAllOperators ? ALL_FILTER_VALUE : undefined,
+        onChange: (userId) => onFilterChange({ userId }),
+        search: {
+          placeholder: t("search"),
+          value: operatorSearch,
+          onValueChange: (value) => {
+            setOperatorSearch(value);
+            setOperatorPage(1);
+          },
+        },
+        after: renderPager(operatorPage, operators.total, setOperatorPage),
+        status:
+          operators.status === "error" ? (
             <InlineLoadError
               message={t("listLoadFailed")}
               onRetry={operators.retry}
             />
-          ) : (
-            <FilterGroup
-              label={t("operator")}
-              options={operatorOptions}
-              value={filter.userId}
-              onChange={(userId) => onFilterChange({ userId })}
-            />
-          )}
-          {renderPager(operatorPage, operators.total, setOperatorPage)}
-        </div>
-      )}
-    </>
-  );
+          ) : undefined,
+      }),
+    );
+  }
+
+  return fields;
 }

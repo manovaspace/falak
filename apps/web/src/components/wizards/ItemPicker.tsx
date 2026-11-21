@@ -10,9 +10,10 @@ import {
   PICKER_PAGE_SIZE,
   type StockFilter,
 } from "../../lib/item-picker";
+import { singleField } from "../../lib/list/filter-fields";
 import type { Item } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, { FilterGroup, type SortOption } from "../ListToolbar";
+import ListToolbar, { type SortOption } from "../ListToolbar";
 import { EmptyPanel } from "../ui";
 import { PickerPagination } from "./WizardComponents";
 
@@ -101,24 +102,28 @@ export function ItemPicker({
           activeCount,
           resultCount: page.total,
           onReset: () => update({ categoryId: "", stock: "all" }),
-          children: (
-            <>
-              <FilterGroup
-                label={t("category")}
-                options={categories}
-                value={state.categoryId}
-                onChange={(categoryId) => update({ categoryId })}
-              />
-              {showStock && (
-                <FilterGroup
-                  label={t("stockBalance")}
-                  options={stockOptions}
-                  value={state.stock}
-                  onChange={(stock) => update({ stock })}
-                />
-              )}
-            </>
-          ),
+          fields: [
+            singleField<string>({
+              id: "category",
+              label: t("category"),
+              options: categories,
+              value: state.categoryId,
+              allValue: "",
+              onChange: (categoryId) => update({ categoryId }),
+            }),
+            ...(showStock
+              ? [
+                  singleField<StockFilter>({
+                    id: "stock",
+                    label: t("stockBalance"),
+                    options: stockOptions,
+                    value: state.stock,
+                    allValue: "all",
+                    onChange: (stock) => update({ stock }),
+                  }),
+                ]
+              : []),
+          ],
         }}
       />
       {page.status === "error" ? (
