@@ -1,7 +1,8 @@
 # Expenses module
 
-`internal/modules/expenses` owns predefined expense categories, purchase
-metadata, object references, and CSV reporting. Its tables live in the
+`internal/modules/expenses` owns predefined expense categories, accounts and
+providers (the reference lists an expense names), purchase metadata, object
+references, and CSV reporting. Its tables live in the
 `expenses` schema (`00016`), and every query qualifies `expenses.<table>` rather
 than relying on `search_path`. It depends on the platform database pool,
 object-store port, and identity middleware through route composition. It never
@@ -97,7 +98,7 @@ documented in the Manova Handbook under "Version history" for Falak, at
 Each revision stores a `snapshot`, the expense's editable fields after the
 action. Every key is always present: `title`, `category_id`, `amount`,
 `quantity`, `quantity_unit`, `notes`, `purchase_at`, `due_on`,
-`payer_account_id`, `receiver_id`, `extras`, and `lines`. The expense file,
+`account_id`, `provider_id`, `extras`, and `lines`. The expense file,
 the uploader, and payments are not part of the snapshot, so a restore never
 touches payments. `changes` lists the snapshot fields that differ, as
 `{field, before, after}`, sorted by field (from `revisions.Diff`).
@@ -163,13 +164,74 @@ database operations and do not replace or remove files.
 
 Expense listing uses the [shared pagination contract](../../internal/platform/pagination/pagination.go)
 described in [OpenAPI](../../openapi/openapi.yaml). Filters are `q`
-(title, notes, filename), `category_id`, `from`, and `to`. RFC3339 `from` bounds
+(title, notes, filename), `category_id`, `account_id`, `provider_id`, `from`, and `to`.
+`account_id` and `provider_id` are UUIDs that name the expense's account or
+provider; a value that is not a UUID is `400 invalid_filter`. They combine with
+the other filters (AND) in the list, the count, and the CSV export. RFC3339 `from` bounds
 are inclusive and RFC3339 `to` bounds are exclusive. A date-only `from` starts
 at midnight in `Asia/Tehran`; a date-only `to` includes that date by ending at
 the next Tehran midnight, exclusively. List rows sort by purchase time,
 creation time, then ID, all descending. Count and list queries use the same
 filters. CSV export accepts the same filters, ignores `page` and `page_size`,
 and streams every matching row in deterministic purchase-time and ID order.
+
+## Accounts and providers
+
+An expense names at most one **account** (حساب: the bank account that paid it,
+the same fields as before the rename: holder name, holder subject, bank name,
+and account reference) and at most one **provider** (تامین‌کننده: name,
+description, phone). Both are organization reference lists in `expenses.accounts`
+and `expenses.providers` (migration `00051_accounts_providers.sql`, which renamed
+`bank_accounts` and `receivers` and the expense columns `payer_account_id` and
+`receiver_id`). Every foreign key, index, and policy follows the rename; the
+constraint and index names were renamed to match.
+
+| Route | Permission | Behaviour |
+| --- | --- | --- |
+| `GET /api/v1/accounts` | `expenses.read` | Unpaged array ordered by holder name; `q` and `include_inactive`. |
+| `POST /api/v1/accounts` | `expenses.write` | Creates an active account. |
+| `GET /api/v1/accounts/:id` | `expenses.read` | One account with its `summary`. Inactive accounts are returned. `400 invalid_id` for a non-UUID, `404 account_not_found` when missing or in another organization. |
+| `PATCH /api/v1/accounts/:id` | `expenses.write` | Changes only the fields sent. |
+| `GET /api/v1/providers`, `POST /api/v1/providers`, `PATCH /api/v1/providers/:id` | as above | Same contract for providers. |
+| `GET /api/v1/providers/:id` | `expenses.read` | One provider with its `summary`; `404 provider_not_found` when missing. |
+
+`summary` covers every expense of the organization that names the account or
+provider, in every status:
+
+| Field | Meaning |
+| --- | --- |
+| `expense_count` | Number of expenses. |
+| `total_entered_amount`, `total_minor_units` | Sum of the expense totals, in the same text form as an expense's `entered_amount` and `amount_minor_units`. |
+| `paid_entered_amount`, `paid_minor_units` | Sum of the non-voided payments of those expenses. |
+| `remaining_entered_amount`, `remaining_minor_units` | Sum of each expense's remaining amount, where an expense's remaining is its total minus its paid amount, never below zero. |
+| `unpaid_count` | Expenses whose remaining amount is above zero. |
+
+The summary is one aggregate query per endpoint (`AccountExpenseSummary`,
+`ProviderExpenseSummary` in `queries/expenses.sql`). Its per-expense clamp
+(`GREATEST(total - paid, 0)`) is the same rule as `deriveExpenseForDay`, written
+in SQL because the sum must be taken across expenses in one query.
+
+Deprecated aliases: `GET|POST /api/v1/bank-accounts`, `PATCH /api/v1/bank-accounts/:id`,
+`GET|POST /api/v1/receivers`, and `PATCH /api/v1/receivers/:id` are still
+registered to the same handlers for one release. They appear in the OpenAPI
+document with `deprecated: true` and `Deprecated` operation IDs. Remove them after the web release that uses `/accounts` and `/providers`.
+
+Route prefixes: the expenses handler registers `/api/v1/accounts` and
+`/api/v1/providers` (new) beside `/api/v1/expenses` and
+`/api/v1/expense-categories`, and still serves the deprecated
+`/api/v1/bank-accounts` and `/api/v1/receivers` prefixes (see
+`expensesRoutePrefixes` in `internal/httpapi/routes.go`). Any reverse proxy or
+split-process routing outside this repository must send the two new prefixes to
+the same process as `/api/v1/expenses`.
+
+Error codes: `account_not_found`, `account_fields_required`,
+`account_invalid_holder_subject`, `account_invalid_account_ref`,
+`account_unavailable`, `provider_not_found`, `provider_fields_required`,
+`provider_invalid_description`, `provider_invalid_phone`,
+`provider_unavailable`, `expense_invalid_account_id`,
+`expense_invalid_provider_id`, and `payment_account_required` replace the
+`bank_account_*`, `receiver_*`, `expense_invalid_payer_account_id`,
+`expense_invalid_receiver_id`, and `payment_payer_account_required` codes.
 
 ## Export
 

@@ -1,9 +1,10 @@
 import type { Movement } from "../domain/types";
 import type {
+  Account,
+  AccountCreate,
+  AccountDetail,
+  AccountPatch,
   DashboardSummary as ApiDashboardSummary,
-  BankAccount,
-  BankAccountCreate,
-  BankAccountPatch,
   Branding,
   Category,
   CategoryInput,
@@ -30,7 +31,7 @@ import type {
   Item,
   ItemInput,
   ItemLocationSettings,
-  ListBankAccountsData,
+  ListAccountsData,
   ListCategoriesData,
   ListExpensesData,
   ListIamAuditData,
@@ -41,7 +42,7 @@ import type {
   ListMembersData,
   ListMovementOperatorsData,
   ListMovementsData,
-  ListReceiversData,
+  ListProvidersData,
   ListRoleAssignmentsData,
   Location,
   LocationInput,
@@ -58,9 +59,10 @@ import type {
   MovementSummary,
   PeopleDocument,
   PlanStatus,
-  Receiver,
-  ReceiverCreate,
-  ReceiverPatch,
+  Provider,
+  ProviderCreate,
+  ProviderDetail,
+  ProviderPatch,
   RecordExpensePaymentInput,
   RestoreExpenseRevisionInput,
   RevokeMemberInviteResponses,
@@ -73,7 +75,7 @@ import type {
   VoidExpensePaymentInput,
 } from "./generated";
 import {
-  createBankAccount,
+  createAccount,
   createCategory,
   createExpense,
   createExpenseCategory,
@@ -83,11 +85,12 @@ import {
   createLocation,
   createMemberInvite,
   createMovementBatch,
-  createReceiver,
+  createProvider,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteIamAssignment,
   deleteIamRole,
+  getAccount,
   getBranding,
   getCategory,
   getDashboardSummary,
@@ -98,7 +101,8 @@ import {
   getMovementSummary,
   getPeopleDocument,
   getPlan,
-  listBankAccounts,
+  getProvider,
+  listAccounts,
   listCategories,
   listExpenseCategories,
   listExpenseRevisions,
@@ -115,7 +119,7 @@ import {
   listMembers,
   listMovementOperators,
   listMovements,
-  listReceivers,
+  listProviders,
   listRoleAssignments,
   putPeopleDocument,
   recordExpensePayment,
@@ -129,8 +133,8 @@ import {
   setLocationActive,
   setMemberTier,
   suspendMember,
+  updateAccount,
   updateAccountDisplayName,
-  updateBankAccount,
   updateBranding,
   updateCategory,
   updateExpense,
@@ -138,7 +142,7 @@ import {
   updateIamRole,
   updateItem,
   updateLocation,
-  updateReceiver,
+  updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidExpensePayment,
@@ -715,38 +719,48 @@ export class OpsApiClient {
   }
 
   /** Bank accounts; inactive ones are included only with `include_inactive`, `q` filters by name, bank or card reference. */
-  listBankAccounts(
-    query?: NonNullable<ListBankAccountsData["query"]>,
-  ): Promise<BankAccount[]> {
-    return this.read(listBankAccounts({ client: this.sdkClient, query }));
+  listAccounts(
+    query?: NonNullable<ListAccountsData["query"]>,
+  ): Promise<Account[]> {
+    return this.read(listAccounts({ client: this.sdkClient, query }));
   }
 
-  createBankAccount(body: BankAccountCreate): Promise<BankAccount> {
-    return this.read(createBankAccount({ client: this.sdkClient, body }));
+  createAccount(body: AccountCreate): Promise<Account> {
+    return this.read(createAccount({ client: this.sdkClient, body }));
+  }
+
+  /** One account with the summary of the expenses that name it; inactive accounts are included. */
+  getAccount(id: string): Promise<AccountDetail> {
+    return this.read(getAccount({ client: this.sdkClient, path: { id } }));
   }
 
   /** Changes only the fields present in `body`; an empty optional string clears the stored value. */
-  updateBankAccount(id: string, body: BankAccountPatch): Promise<BankAccount> {
+  updateAccount(id: string, body: AccountPatch): Promise<Account> {
     return this.read(
-      updateBankAccount({ client: this.sdkClient, path: { id }, body }),
+      updateAccount({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
-  /** Receivers, ordered by name; inactive ones are included only with `include_inactive`, `q` filters by name. */
-  listReceivers(
-    query?: NonNullable<ListReceiversData["query"]>,
-  ): Promise<Receiver[]> {
-    return this.read(listReceivers({ client: this.sdkClient, query }));
+  /** Providers, ordered by name; inactive ones are included only with `include_inactive`, `q` filters by name. */
+  listProviders(
+    query?: NonNullable<ListProvidersData["query"]>,
+  ): Promise<Provider[]> {
+    return this.read(listProviders({ client: this.sdkClient, query }));
   }
 
-  createReceiver(body: ReceiverCreate): Promise<Receiver> {
-    return this.read(createReceiver({ client: this.sdkClient, body }));
+  createProvider(body: ProviderCreate): Promise<Provider> {
+    return this.read(createProvider({ client: this.sdkClient, body }));
+  }
+
+  /** One provider with the summary of the expenses that name it; inactive providers are included. */
+  getProvider(id: string): Promise<ProviderDetail> {
+    return this.read(getProvider({ client: this.sdkClient, path: { id } }));
   }
 
   /** Changes only the fields present in `body`; an empty optional string clears the stored value. */
-  updateReceiver(id: string, body: ReceiverPatch): Promise<Receiver> {
+  updateProvider(id: string, body: ProviderPatch): Promise<Provider> {
     return this.read(
-      updateReceiver({ client: this.sdkClient, path: { id }, body }),
+      updateProvider({ client: this.sdkClient, path: { id }, body }),
     );
   }
 

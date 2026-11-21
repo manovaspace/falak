@@ -15,20 +15,20 @@ SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 SELECT name_fa,name_en FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 
 -- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,payer_account_id,receiver_id)
+INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id)
 VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19);
 
 -- name: InsertInitialPayment :exec
 INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL);
 
--- Bank accounts and receivers are organization reference lists. Search uses the
+-- Accounts and providers are organization reference lists. Search uses the
 -- same search_norm normalisation as the expense list; the store escapes LIKE
 -- metacharacters before it binds the term.
 
--- name: ListBankAccounts :many
+-- name: ListAccounts :many
 SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts
+FROM expenses.accounts
 WHERE org_id=$1
   AND (sqlc.arg(include_inactive)::boolean OR is_active)
   AND (sqlc.arg(search)::text = '' OR search_norm(holder_name) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
@@ -36,49 +36,49 @@ WHERE org_id=$1
        OR search_norm(account_ref) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
 ORDER BY holder_name,id;
 
--- name: GetBankAccount :one
+-- name: GetAccount :one
 SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts WHERE org_id=$1 AND id=$2;
+FROM expenses.accounts WHERE org_id=$1 AND id=$2;
 
--- name: GetBankAccountForUpdate :one
+-- name: GetAccountForUpdate :one
 SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts WHERE org_id=$1 AND id=$2 FOR UPDATE;
+FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE;
 
--- name: InsertBankAccount :one
-INSERT INTO expenses.bank_accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
+-- name: InsertAccount :one
+INSERT INTO expenses.accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
 VALUES($1,$2,$3,$4,$5,$6,$7)
 RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at;
 
--- name: UpdateBankAccount :one
-UPDATE expenses.bank_accounts
+-- name: UpdateAccount :one
+UPDATE expenses.accounts
 SET holder_name=$3,holder_subject=$4,bank_name=$5,account_ref=$6,is_active=$7,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at;
 
--- name: ListReceivers :many
+-- name: ListProviders :many
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers
+FROM expenses.providers
 WHERE org_id=$1
   AND (sqlc.arg(include_inactive)::boolean OR is_active)
   AND (sqlc.arg(search)::text = '' OR search_norm(name) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
        OR search_norm(phone) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
 ORDER BY name,id;
 
--- name: GetReceiver :one
+-- name: GetProvider :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers WHERE org_id=$1 AND id=$2;
+FROM expenses.providers WHERE org_id=$1 AND id=$2;
 
--- name: GetReceiverForUpdate :one
+-- name: GetProviderForUpdate :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers WHERE org_id=$1 AND id=$2 FOR UPDATE;
+FROM expenses.providers WHERE org_id=$1 AND id=$2 FOR UPDATE;
 
--- name: InsertReceiver :one
-INSERT INTO expenses.receivers(id,org_id,name,description,phone,is_active)
+-- name: InsertProvider :one
+INSERT INTO expenses.providers(id,org_id,name,description,phone,is_active)
 VALUES($1,$2,$3,$4,$5,$6)
 RETURNING id,name,description,phone,is_active,created_at,updated_at;
 
--- name: UpdateReceiver :one
-UPDATE expenses.receivers
+-- name: UpdateProvider :one
+UPDATE expenses.providers
 SET name=$3,description=$4,phone=$5,is_active=$6,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,name,description,phone,is_active,created_at,updated_at;
@@ -100,3 +100,30 @@ RETURNING id, slug, name_fa, name_en, sort_order, is_active;
 -- name: SetExpenseCategoryActive :exec
 UPDATE expenses.expense_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
 
+
+-- Summaries of one account or provider over every expense of the organization
+-- that names it, in every status. paid is the sum of the non-voided payments of
+-- each expense, as the expense read model derives it; remaining is the total
+-- minus paid, never below zero per expense. The store formats the amounts.
+
+-- name: AccountExpenseSummary :one
+SELECT count(*)::bigint AS expense_count,
+  COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
+  COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
+  COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+WHERE r.org_id=$1 AND r.account_id=$2;
+
+-- name: ProviderExpenseSummary :one
+SELECT count(*)::bigint AS expense_count,
+  COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
+  COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
+  COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+WHERE r.org_id=$1 AND r.provider_id=$2;

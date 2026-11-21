@@ -28,36 +28,36 @@ const (
 	demoInflationMonthly = 1.022
 )
 
-// demoBankAccount is one seeded payer account. holder_subject stays unset:
+// demoAccount is one seeded account account. holder_subject stays unset:
 // the accounts belong to the restaurant, not to a system account.
-type demoBankAccount struct {
+type demoAccount struct {
 	key    string
 	holder string
 	bank   string
 	ref    string
 }
 
-// demoReceiver is one seeded payee (supplier, utility company or landlord).
-type demoReceiver struct {
+// demoProvider is one seeded payee (supplier, utility company or landlord).
+type demoProvider struct {
 	key         string
 	name        string
 	description string
 	phone       string
 }
 
-// demoCorpusBankAccounts returns the restaurant's accounts that transfer
+// demoCorpusAccounts returns the restaurant's accounts that transfer
 // payments are recorded against.
-func demoCorpusBankAccounts() []demoBankAccount {
-	return []demoBankAccount{
+func demoCorpusAccounts() []demoAccount {
+	return []demoAccount{
 		{key: "saman-main", holder: "رستوران فریتو", bank: "سامان", ref: "6105-9987-6543-21"},
 		{key: "mellat-main", holder: "رستوران فریتو", bank: "ملت", ref: "6104-4455-6677-88"},
 		{key: "ceo-personal", holder: "مدیر مجموعه", bank: "ملی", ref: "6037-9911-2233-44"},
 	}
 }
 
-// demoCorpusReceivers returns the payees the corpus expenses name.
-func demoCorpusReceivers() []demoReceiver {
-	return []demoReceiver{
+// demoCorpusProviders returns the payees the corpus expenses name.
+func demoCorpusProviders() []demoProvider {
+	return []demoProvider{
 		{key: "protein-pasargad", name: "پروتئین پگاه", description: "تأمین‌کننده مرغ و پروتئین", phone: "021-88776655"},
 		{key: "bazaar-rooz", name: "میوه‌فروشی بازار روز", description: "میوه و سبزی تازه روزانه", phone: "021-88554433"},
 		{key: "novin-pack", name: "بسته‌بندی نوین", description: "جعبه و ملزومات بسته‌بندی", phone: "026-33445566"},
@@ -100,7 +100,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			purchaseDay: daysBack,
 			hour:        8 + rng.intn(3),
 			quantity:    demoQuantity(rng.rangeInt(180, 420), "kg"),
-			receiver:    "protein-pasargad",
+			provider:    "protein-pasargad",
 		}
 		demoMaybeNotes(rng, &c)
 		demoPlanSupplier(&c, total, rng)
@@ -119,7 +119,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			purchaseDay: daysBack,
 			hour:        9 + rng.intn(3),
 			quantity:    demoQuantity(rng.rangeInt(150, 400), "kg"),
-			receiver:    "bazaar-rooz",
+			provider:    "bazaar-rooz",
 		}
 		demoMaybeNotes(rng, &c)
 		demoPlanSpot(&c, total, rng)
@@ -155,7 +155,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			total:       demoToman(total),
 			purchaseDay: daysBack,
 			hour:        9 + rng.intn(4),
-			receiver:    "bazaar-rooz",
+			provider:    "bazaar-rooz",
 		}
 		demoMaybeNotes(rng, &c)
 		demoPlanSupplier(&c, total, rng)
@@ -171,7 +171,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			total:       demoToman(total),
 			purchaseDay: daysBack,
 			hour:        10 + rng.intn(4),
-			receiver:    "bazaar-rooz",
+			provider:    "bazaar-rooz",
 		}
 		demoPlanSpot(&c, total, rng)
 		*corpus = append(*corpus, c)
@@ -207,7 +207,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			purchaseDay: daysBack,
 			hour:        10 + rng.intn(5),
 			quantity:    demoQuantity(rng.rangeInt(10, 25), "pack"),
-			receiver:    "novin-pack",
+			provider:    "novin-pack",
 		}
 		demoMaybeNotes(rng, &c)
 		demoPlanSupplier(&c, total, rng)
@@ -225,7 +225,7 @@ func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
 			total:       demoToman(total),
 			purchaseDay: daysBack,
 			hour:        14 + rng.intn(3),
-			receiver:    "arta-kitchen",
+			provider:    "arta-kitchen",
 		}
 		demoPlanEquipment(&c, total, rng)
 		*corpus = append(*corpus, c)
@@ -324,7 +324,7 @@ func demoAppendMonths(corpus *[]demoExpenseCase) {
 					total:       demoToman(total),
 					purchaseDay: daysBack,
 					hour:        13 + rng.intn(4),
-					receiver:    "arta-kitchen",
+					provider:    "arta-kitchen",
 				}
 				demoPlanEquipment(&c, total, rng)
 				*corpus = append(*corpus, c)
@@ -343,16 +343,16 @@ func demoAppendRent(corpus *[]demoExpenseCase, m int) {
 		return
 	}
 	c := demoExpenseCase{
-		key:          key,
-		title:        "اجاره ملک شعبه مرکزی",
-		category:     "other",
-		total:        demoToman(40000000),
-		purchaseDay:  daysBack,
-		hour:         10,
-		dueOffset:    demoDayOffset(2),
-		receiver:     "landlord",
-		payerAccount: "saman-main",
-		uploader:     demoFinanceSubject,
+		key:         key,
+		title:       "اجاره ملک شعبه مرکزی",
+		category:    "other",
+		total:       demoToman(40000000),
+		purchaseDay: daysBack,
+		hour:        10,
+		dueOffset:   demoDayOffset(2),
+		provider:    "landlord",
+		account:     "saman-main",
+		uploader:    demoFinanceSubject,
 	}
 	p := demoPayAt(daysBack, "rent", c.total, "transfer", 1+rng.intn(3), "TRF-RENT-"+strconv.Itoa(m+1), "")
 	p.subject = demoFinanceSubject
@@ -365,7 +365,7 @@ func demoAppendRent(corpus *[]demoExpenseCase, m int) {
 // peaks. Bills are recorded by the finance subject and are mostly paid on
 // time by transfer; about one in ten is paid late in two parts and a few
 // stay open past their due date.
-func demoAppendBill(corpus *[]demoExpenseCase, m, day int, keyPrefix, title, receiver string, band func(time.Month) (int64, int64)) {
+func demoAppendBill(corpus *[]demoExpenseCase, m, day int, keyPrefix, title, provider string, band func(time.Month) (int64, int64)) {
 	key := keyPrefix + strconv.Itoa(m)
 	rng := demoCorpusRNG(key)
 	daysBack, month, ok := demoMonthDayMonth(m, day)
@@ -381,7 +381,7 @@ func demoAppendBill(corpus *[]demoExpenseCase, m, day int, keyPrefix, title, rec
 		total:       demoToman(total),
 		purchaseDay: daysBack,
 		hour:        9 + rng.intn(3),
-		receiver:    receiver,
+		provider:    provider,
 	}
 	demoPlanBill(&c, total, rng, "TRF-"+strconv.Itoa(rng.intn(90)+10))
 	*corpus = append(*corpus, c)
@@ -402,7 +402,7 @@ func demoAppendPinned(corpus *[]demoExpenseCase) {
 			purchaseDay: 35,
 			hour:        16,
 			dueOffset:   demoDayOffset(30),
-			receiver:    "arta-kitchen",
+			provider:    "arta-kitchen",
 			payments: []demoExpensePayment{
 				{key: "cheque", amount: demoToman(6250000), method: "cheque", dayOffset: 34, reference: "CHQ-784512", note: "چک سررسید ۳۰ روزه"},
 			},
@@ -465,15 +465,15 @@ func demoAppendPinned(corpus *[]demoExpenseCase) {
 			},
 		},
 		{
-			key:          "corpus|pinned|campaign-pack",
-			title:        "سفارش بسته‌بندی مخصوص کمپین",
-			category:     "packaging",
-			total:        demoToman(24000000),
-			purchaseDay:  80,
-			hour:         12,
-			dueOffset:    demoDayOffset(35),
-			receiver:     "novin-pack",
-			payerAccount: "mellat-main",
+			key:         "corpus|pinned|campaign-pack",
+			title:       "سفارش بسته‌بندی مخصوص کمپین",
+			category:    "packaging",
+			total:       demoToman(24000000),
+			purchaseDay: 80,
+			hour:        12,
+			dueOffset:   demoDayOffset(35),
+			provider:    "novin-pack",
+			account:     "mellat-main",
 			payments: []demoExpensePayment{
 				{key: "installment-1", amount: demoToman(6000000), method: "transfer", dayOffset: 73, reference: "TRF-CAMP-101"},
 				{key: "installment-2", amount: demoToman(6000000), method: "transfer", dayOffset: 66, reference: "TRF-CAMP-102"},
@@ -482,16 +482,16 @@ func demoAppendPinned(corpus *[]demoExpenseCase) {
 			},
 		},
 		{
-			key:          "corpus|pinned|capex-fryer",
-			title:        "خرید سرخ‌کن صنعتی جدید شعبه ۲",
-			category:     "equipment",
-			total:        demoToman(85000000),
-			purchaseDay:  150,
-			hour:         13,
-			dueOffset:    demoDayOffset(90),
-			receiver:     "arta-kitchen",
-			payerAccount: "saman-main",
-			notes:        "خرید به صورت اقساطی با دو پرداخت اول انجام شد",
+			key:         "corpus|pinned|capex-fryer",
+			title:       "خرید سرخ‌کن صنعتی جدید شعبه ۲",
+			category:    "equipment",
+			total:       demoToman(85000000),
+			purchaseDay: 150,
+			hour:        13,
+			dueOffset:   demoDayOffset(90),
+			provider:    "arta-kitchen",
+			account:     "saman-main",
+			notes:       "خرید به صورت اقساطی با دو پرداخت اول انجام شد",
 			payments: []demoExpensePayment{
 				{key: "installment-1", amount: demoToman(30000000), method: "transfer", dayOffset: 143, reference: "TRF-CAPEX-01"},
 				{key: "installment-2", amount: demoToman(30000000), method: "transfer", dayOffset: 110, reference: "TRF-CAPEX-02"},
@@ -566,13 +566,13 @@ func demoPlanSupplier(c *demoExpenseCase, total int64, rng *demoRNG) {
 		if rng.chance(40) {
 			method = "transfer"
 			reference = demoTransferRef(rng)
-			c.payerAccount = demoPickAccount(rng)
+			c.account = demoPickAccount(rng)
 		}
 		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "full", demoToman(total), method, 0, reference, ""))
 	case roll < 60:
 		first, rest := demoSplit(total, 40+rng.intn(21))
 		c.dueOffset = demoDayOffset(10 + rng.intn(11))
-		c.payerAccount = demoPickAccount(rng)
+		c.account = demoPickAccount(rng)
 		c.payments = append(c.payments,
 			demoPayAt(c.purchaseDay, "part-1", demoToman(first), "cash", 1, "", ""),
 			demoPayAt(c.purchaseDay, "part-2", demoToman(rest), "transfer", 5+rng.intn(8), demoTransferRef(rng), ""))
@@ -585,7 +585,7 @@ func demoPlanSupplier(c *demoExpenseCase, total int64, rng *demoRNG) {
 			if second < 10000 {
 				second = 10000
 			}
-			c.payerAccount = demoPickAccount(rng)
+			c.account = demoPickAccount(rng)
 			c.payments = append(c.payments, demoPayAt(c.purchaseDay, "part-2", demoToman(second), "transfer", 5+rng.intn(8), demoTransferRef(rng), ""))
 		}
 	default:
@@ -601,13 +601,13 @@ func demoPlanBill(c *demoExpenseCase, total int64, rng *demoRNG, refPrefix strin
 	roll := rng.intn(100)
 	switch {
 	case roll < 85:
-		c.payerAccount = demoPickAccount(rng)
+		c.account = demoPickAccount(rng)
 		p := demoPayAt(c.purchaseDay, "bill", demoToman(total), "transfer", 3+rng.intn(5), refPrefix, "")
 		p.subject = demoFinanceSubject
 		c.payments = append(c.payments, p)
 	case roll < 95:
 		first, rest := demoSplit(total, 50)
-		c.payerAccount = demoPickAccount(rng)
+		c.account = demoPickAccount(rng)
 		p1 := demoPayAt(c.purchaseDay, "bill-1", demoToman(first), "transfer", 3, refPrefix+"-A", "")
 		p1.subject = demoFinanceSubject
 		p2 := demoPayAt(c.purchaseDay, "bill-2", demoToman(rest), "transfer", 20+rng.intn(10), refPrefix+"-B", "")
@@ -622,14 +622,14 @@ func demoPlanEquipment(c *demoExpenseCase, total int64, rng *demoRNG) {
 	roll := rng.intn(100)
 	switch {
 	case roll < 40:
-		c.payerAccount = demoPickAccount(rng)
+		c.account = demoPickAccount(rng)
 		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "full", demoToman(total), "transfer", 1+rng.intn(3), demoTransferRef(rng), ""))
 	case roll < 70:
 		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "cheque", demoToman(total), "cheque", 1, demoChequeRef(rng), "چک سررسید ۳۰ روزه"))
 	default:
 		first, rest := demoSplit(total, 40+rng.intn(21))
 		c.dueOffset = demoDayOffset(20)
-		c.payerAccount = demoPickAccount(rng)
+		c.account = demoPickAccount(rng)
 		c.payments = append(c.payments,
 			demoPayAt(c.purchaseDay, "part-1", demoToman(first), "transfer", 2, demoTransferRef(rng), ""),
 			demoPayAt(c.purchaseDay, "part-2", demoToman(rest), "cheque", 25+rng.intn(15), demoChequeRef(rng), ""))

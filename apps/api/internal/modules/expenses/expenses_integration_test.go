@@ -315,17 +315,17 @@ func TestExpenseDerivedAmountsAndCSV(t *testing.T) {
 	if _, err := server.db.Exec(`UPDATE expenses SET due_on='2020-01-01' WHERE id=$1`, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(`INSERT INTO access_subjects(subject_id,org_id,display_name) VALUES('payer',$1,'Pardis Payer')`, testutil.OrgID); err != nil {
+	if _, err := server.db.Exec(`INSERT INTO access_subjects(subject_id,org_id,display_name) VALUES('account',$1,'Pardis Account')`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
-	const insert = `INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','payer',$7,$8,$9,$10)`
+	const insert = `INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','account',$7,$8,$9,$10)`
 	paidAt := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
 	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	// A voided payment must never count towards the paid aggregate.
 	voidedAt := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "payer", "duplicate entry"); err != nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "account", "duplicate entry"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -423,11 +423,11 @@ func TestExpenseDerivedAmountsAndCSV(t *testing.T) {
 		t.Fatalf("payments are not oldest-first: %v then %v", detail.Payments[0].PaidAt, detail.Payments[1].PaidAt)
 	}
 	active := detail.Payments[0]
-	if active.EnteredAmount != "500000.00000000" || active.RecordedByName != "Pardis Payer" || active.Method != "cash" || active.VoidedAt != nil {
+	if active.EnteredAmount != "500000.00000000" || active.RecordedByName != "Pardis Account" || active.Method != "cash" || active.VoidedAt != nil {
 		t.Fatalf("oldest payment = %+v", active)
 	}
 	voided := detail.Payments[2]
-	if voided.VoidedAt == nil || voided.VoidReason == nil || *voided.VoidReason != "duplicate entry" || voided.RecordedByName != "Pardis Payer" {
+	if voided.VoidedAt == nil || voided.VoidReason == nil || *voided.VoidReason != "duplicate entry" || voided.RecordedByName != "Pardis Account" {
 		t.Fatalf("voided payment = %+v", voided)
 	}
 }

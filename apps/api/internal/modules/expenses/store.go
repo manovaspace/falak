@@ -68,12 +68,12 @@ type ExpenseInsert struct {
 	ObjectKey        *string
 	DueOn            *time.Time
 	InitialPayment   *ExpensePaymentInsert
-	// PayerAccountID and ReceiverID are canonical UUID text or nil. The HTTP
+	// AccountID and ProviderID are canonical UUID text or nil. The HTTP
 	// layer has already checked that each row is active and in the organization.
-	PayerAccountID *string
-	ReceiverID     *string
-	Extras         map[string]any
-	Lines          []ExpenseLine
+	AccountID  *string
+	ProviderID *string
+	Extras     map[string]any
+	Lines      []ExpenseLine
 	// CreationKey and CreationHash are set together when the create carried an
 	// idempotency key; both are nil otherwise. The store writes them in the
 	// expense's transaction.
@@ -108,16 +108,16 @@ type ExpenseUpdate struct {
 	PurchaseAt       time.Time
 	SetDueOn         bool
 	DueOn            *time.Time
-	// SetPayerAccount and SetReceiverID distinguish "leave alone" from "clear"
+	// SetAccount and SetProviderID distinguish "leave alone" from "clear"
 	// (the field set with a nil value).
-	SetPayerAccount bool
-	PayerAccountID  *uuid.UUID
-	SetReceiverID   bool
-	ReceiverID      *uuid.UUID
-	Extras          map[string]any
-	SetExtras       bool
-	Lines           []ExpenseLine
-	SetLines        bool
+	SetAccount    bool
+	AccountID     *uuid.UUID
+	SetProviderID bool
+	ProviderID    *uuid.UUID
+	Extras        map[string]any
+	SetExtras     bool
+	Lines         []ExpenseLine
+	SetLines      bool
 }
 
 // RestoreInput asks the store to make a expense match an earlier revision. The
@@ -187,28 +187,30 @@ type Store interface {
 	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
 	SaveFieldConfig(ctx context.Context, config OrgFieldConfig) (OrgFieldConfig, error)
 
-	// Bank accounts and receivers are organization reference lists. Every
+	// Accounts and providers are organization reference lists. Every
 	// method is scoped to the organization in the context.
-	BankAccounts(ctx context.Context, filter ReferenceListFilter) ([]BankAccount, error)
-	BankAccount(ctx context.Context, id uuid.UUID) (BankAccount, error)
-	InsertBankAccount(ctx context.Context, input BankAccountInput) (BankAccount, error)
-	UpdateBankAccount(ctx context.Context, id uuid.UUID, patch BankAccountPatch) (BankAccount, error)
+	Accounts(ctx context.Context, filter ReferenceListFilter) ([]Account, error)
+	Account(ctx context.Context, id uuid.UUID) (Account, error)
+	AccountSummary(ctx context.Context, id uuid.UUID) (AccountDetail, error)
+	InsertAccount(ctx context.Context, input AccountInput) (Account, error)
+	UpdateAccount(ctx context.Context, id uuid.UUID, patch AccountPatch) (Account, error)
 
-	Receivers(ctx context.Context, filter ReferenceListFilter) ([]Receiver, error)
-	Receiver(ctx context.Context, id uuid.UUID) (Receiver, error)
-	InsertReceiver(ctx context.Context, input ReceiverInput) (Receiver, error)
-	UpdateReceiver(ctx context.Context, id uuid.UUID, patch ReceiverPatch) (Receiver, error)
+	Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error)
+	Provider(ctx context.Context, id uuid.UUID) (Provider, error)
+	ProviderSummary(ctx context.Context, id uuid.UUID) (ProviderDetail, error)
+	InsertProvider(ctx context.Context, input ProviderInput) (Provider, error)
+	UpdateProvider(ctx context.Context, id uuid.UUID, patch ProviderPatch) (Provider, error)
 }
 
 // ErrExpenseCategoryNotFound reports a category that does not exist in the org.
 // ErrExpenseCategoryConflict reports a duplicate slug within the org.
-// ErrBankAccountNotFound and ErrReceiverNotFound report a reference row that
+// ErrAccountNotFound and ErrProviderNotFound report a reference row that
 // does not exist in the caller's organization. The HTTP layer maps both to 404.
 var (
 	ErrExpenseCategoryNotFound = errors.New("expense category not found")
 	ErrExpenseCategoryConflict = errors.New("expense category with this name already exists")
-	ErrBankAccountNotFound     = errors.New("bank account not found")
-	ErrReceiverNotFound        = errors.New("receiver not found")
+	ErrAccountNotFound         = errors.New("account not found")
+	ErrProviderNotFound        = errors.New("provider not found")
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
 	ErrExpenseVersionConflict = errors.New("expense was changed since it was loaded")
@@ -219,10 +221,10 @@ var (
 	errExpenseCreationKeyTaken = errors.New("expense creation key is already used")
 )
 
-// BankAccount is one organization bank account as the API returns it. A bank
-// account belongs to exactly one holder: HolderSubject is set only when that
-// holder has a system account.
-type BankAccount struct {
+// Account is one organization account, a person's bank account, as the API
+// returns it. An account belongs to exactly one holder: HolderSubject is set
+// only when that holder has a system account.
+type Account struct {
 	ID            string    `json:"id"`
 	HolderName    string    `json:"holder_name"`
 	HolderSubject *string   `json:"holder_subject"`
@@ -233,8 +235,8 @@ type BankAccount struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
-// Receiver is one organization receiver as the API returns it.
-type Receiver struct {
+// Provider is one organization provider as the API returns it.
+type Provider struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Description *string   `json:"description"`
@@ -244,25 +246,52 @@ type Receiver struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// ReferenceListFilter is the query shared by the bank account and receiver
+// ExpenseSummary is the expense total of one account or provider: every
+// expense of the organization that names it, in every status. Amounts use the
+// formats of the expense read model. Remaining is the total minus the paid
+// amount, never below zero for each expense.
+type ExpenseSummary struct {
+	ExpenseCount           int    `json:"expense_count"`
+	TotalEnteredAmount     string `json:"total_entered_amount"`
+	TotalMinorUnits        string `json:"total_minor_units"`
+	PaidEnteredAmount      string `json:"paid_entered_amount"`
+	PaidMinorUnits         string `json:"paid_minor_units"`
+	RemainingEnteredAmount string `json:"remaining_entered_amount"`
+	RemainingMinorUnits    string `json:"remaining_minor_units"`
+	UnpaidCount            int    `json:"unpaid_count"`
+}
+
+// AccountDetail is one account with its expense summary.
+type AccountDetail struct {
+	Account
+	Summary ExpenseSummary `json:"summary"`
+}
+
+// ProviderDetail is one provider with its expense summary.
+type ProviderDetail struct {
+	Provider
+	Summary ExpenseSummary `json:"summary"`
+}
+
+// ReferenceListFilter is the query shared by the account and provider
 // lists. Search is the raw term; the store escapes and normalises it.
 type ReferenceListFilter struct {
 	IncludeInactive bool
 	Search          string
 }
 
-// BankAccountInput creates a bank account. A nil or empty optional field is
+// AccountInput creates an account. A nil or empty optional field is
 // stored as NULL.
-type BankAccountInput struct {
+type AccountInput struct {
 	HolderName    string
 	HolderSubject *string
 	BankName      string
 	AccountRef    *string
 }
 
-// BankAccountPatch changes the fields that are set. A nil field keeps its
+// AccountPatch changes the fields that are set. A nil field keeps its
 // stored value; an empty optional string clears it.
-type BankAccountPatch struct {
+type AccountPatch struct {
 	HolderName    *string
 	HolderSubject *string
 	BankName      *string
@@ -270,18 +299,18 @@ type BankAccountPatch struct {
 	IsActive      *bool
 }
 
-// ReceiverInput creates a receiver. A nil or empty optional field is stored as
+// ProviderInput creates a provider. A nil or empty optional field is stored as
 // NULL; IsActive defaults to true when the caller leaves it nil.
-type ReceiverInput struct {
+type ProviderInput struct {
 	Name        string
 	Description *string
 	Phone       *string
 	IsActive    *bool
 }
 
-// ReceiverPatch changes the fields that are set, with the same rules as
-// BankAccountPatch.
-type ReceiverPatch struct {
+// ProviderPatch changes the fields that are set, with the same rules as
+// AccountPatch.
+type ProviderPatch struct {
 	Name        *string
 	Description *string
 	Phone       *string

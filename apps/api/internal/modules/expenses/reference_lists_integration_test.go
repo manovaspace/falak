@@ -14,8 +14,8 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-// TestReferenceListsAreScopedToOrganization proves that bank accounts and
-// receivers are invisible and immutable across organizations at the store
+// TestReferenceListsAreScopedToOrganization proves that accounts and
+// providers are invisible and immutable across organizations at the store
 // boundary, and that partial updates keep the fields they do not name.
 func TestReferenceListsAreScopedToOrganization(t *testing.T) {
 	db := testutil.OpenPostgres(t)
@@ -27,54 +27,54 @@ func TestReferenceListsAreScopedToOrganization(t *testing.T) {
 	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
 	ctxB := tenancy.WithOrg(context.Background(), uuid.New())
 	ref := "6037-1234"
-	accountA, err := store.InsertBankAccount(ctxA, BankAccountInput{HolderName: "Ali Rezaei", BankName: "Mellat", AccountRef: &ref})
+	accountA, err := store.InsertAccount(ctxA, AccountInput{HolderName: "Ali Rezaei", BankName: "Mellat", AccountRef: &ref})
 	if err != nil {
-		t.Fatalf("insert organization A bank account: %v", err)
+		t.Fatalf("insert organization A account: %v", err)
 	}
-	accountB, err := store.InsertBankAccount(ctxB, BankAccountInput{HolderName: "Sara Ahmadi", BankName: "Saman"})
+	accountB, err := store.InsertAccount(ctxB, AccountInput{HolderName: "Sara Ahmadi", BankName: "Saman"})
 	if err != nil {
-		t.Fatalf("insert organization B bank account: %v", err)
+		t.Fatalf("insert organization B account: %v", err)
 	}
-	receiverA, err := store.InsertReceiver(ctxA, ReceiverInput{Name: "Warehouse A"})
+	providerA, err := store.InsertProvider(ctxA, ProviderInput{Name: "Warehouse A"})
 	if err != nil {
-		t.Fatalf("insert organization A receiver: %v", err)
+		t.Fatalf("insert organization A provider: %v", err)
 	}
-	receiverB, err := store.InsertReceiver(ctxB, ReceiverInput{Name: "Warehouse B"})
+	providerB, err := store.InsertProvider(ctxB, ProviderInput{Name: "Warehouse B"})
 	if err != nil {
-		t.Fatalf("insert organization B receiver: %v", err)
+		t.Fatalf("insert organization B provider: %v", err)
 	}
 
-	accounts, err := store.BankAccounts(ctxA, ReferenceListFilter{})
+	accounts, err := store.Accounts(ctxA, ReferenceListFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(accounts) != 1 || accounts[0].ID != accountA.ID {
-		t.Fatalf("organization A bank accounts = %+v, want only its own row", accounts)
+		t.Fatalf("organization A accounts = %+v, want only its own row", accounts)
 	}
-	receivers, err := store.Receivers(ctxA, ReferenceListFilter{})
+	providers, err := store.Providers(ctxA, ReferenceListFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(receivers) != 1 || receivers[0].ID != receiverA.ID {
-		t.Fatalf("organization A receivers = %+v, want only its own row", receivers)
+	if len(providers) != 1 || providers[0].ID != providerA.ID {
+		t.Fatalf("organization A providers = %+v, want only its own row", providers)
 	}
 
-	if _, err := store.BankAccount(ctxA, uuid.MustParse(accountB.ID)); !errors.Is(err, ErrBankAccountNotFound) {
-		t.Fatalf("read organization B bank account as A: err = %v, want ErrBankAccountNotFound", err)
+	if _, err := store.Account(ctxA, uuid.MustParse(accountB.ID)); !errors.Is(err, ErrAccountNotFound) {
+		t.Fatalf("read organization B account as A: err = %v, want ErrAccountNotFound", err)
 	}
-	if _, err := store.UpdateBankAccount(ctxA, uuid.MustParse(accountB.ID), BankAccountPatch{IsActive: boolPointer(false)}); !errors.Is(err, ErrBankAccountNotFound) {
-		t.Fatalf("update organization B bank account as A: err = %v, want ErrBankAccountNotFound", err)
+	if _, err := store.UpdateAccount(ctxA, uuid.MustParse(accountB.ID), AccountPatch{IsActive: boolPointer(false)}); !errors.Is(err, ErrAccountNotFound) {
+		t.Fatalf("update organization B account as A: err = %v, want ErrAccountNotFound", err)
 	}
-	if _, err := store.UpdateReceiver(ctxA, uuid.MustParse(receiverB.ID), ReceiverPatch{Name: stringPointer("hijacked")}); !errors.Is(err, ErrReceiverNotFound) {
-		t.Fatalf("update organization B receiver as A: err = %v, want ErrReceiverNotFound", err)
+	if _, err := store.UpdateProvider(ctxA, uuid.MustParse(providerB.ID), ProviderPatch{Name: stringPointer("hijacked")}); !errors.Is(err, ErrProviderNotFound) {
+		t.Fatalf("update organization B provider as A: err = %v, want ErrProviderNotFound", err)
 	}
-	stillB, err := store.BankAccount(ctxB, uuid.MustParse(accountB.ID))
+	stillB, err := store.Account(ctxB, uuid.MustParse(accountB.ID))
 	if err != nil || !stillB.IsActive || stillB.HolderName != "Sara Ahmadi" {
-		t.Fatalf("organization B bank account after cross-tenant update = %+v, err = %v", stillB, err)
+		t.Fatalf("organization B account after cross-tenant update = %+v, err = %v", stillB, err)
 	}
 
 	// Deactivating hides the row from the default list and shows it with include_inactive.
-	deactivated, err := store.UpdateBankAccount(ctxA, uuid.MustParse(accountA.ID), BankAccountPatch{IsActive: boolPointer(false)})
+	deactivated, err := store.UpdateAccount(ctxA, uuid.MustParse(accountA.ID), AccountPatch{IsActive: boolPointer(false)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,17 +84,17 @@ func TestReferenceListsAreScopedToOrganization(t *testing.T) {
 	if deactivated.AccountRef == nil || *deactivated.AccountRef != ref {
 		t.Fatalf("partial update dropped account_ref: %+v", deactivated)
 	}
-	active, err := store.BankAccounts(ctxA, ReferenceListFilter{})
+	active, err := store.Accounts(ctxA, ReferenceListFilter{})
 	if err != nil || len(active) != 0 {
 		t.Fatalf("default list after deactivation = %+v, err = %v, want none", active, err)
 	}
-	all, err := store.BankAccounts(ctxA, ReferenceListFilter{IncludeInactive: true})
+	all, err := store.Accounts(ctxA, ReferenceListFilter{IncludeInactive: true})
 	if err != nil || len(all) != 1 {
 		t.Fatalf("include_inactive list = %+v, err = %v, want one row", all, err)
 	}
 
 	// Clearing an optional field stores NULL.
-	cleared, err := store.UpdateBankAccount(ctxA, uuid.MustParse(accountA.ID), BankAccountPatch{AccountRef: stringPointer("")})
+	cleared, err := store.UpdateAccount(ctxA, uuid.MustParse(accountA.ID), AccountPatch{AccountRef: stringPointer("")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,13 +103,13 @@ func TestReferenceListsAreScopedToOrganization(t *testing.T) {
 	}
 
 	// Search matches the holder, bank and reference through the shared normalisation.
-	found, err := store.BankAccounts(ctxA, ReferenceListFilter{IncludeInactive: true, Search: "rezaei"})
+	found, err := store.Accounts(ctxA, ReferenceListFilter{IncludeInactive: true, Search: "rezaei"})
 	if err != nil || len(found) != 1 {
 		t.Fatalf("search by holder = %+v, err = %v, want one row", found, err)
 	}
-	receiverFound, err := store.Receivers(ctxA, ReferenceListFilter{Search: "warehouse"})
-	if err != nil || len(receiverFound) != 1 {
-		t.Fatalf("receiver search = %+v, err = %v, want one row", receiverFound, err)
+	providerFound, err := store.Providers(ctxA, ReferenceListFilter{Search: "warehouse"})
+	if err != nil || len(providerFound) != 1 {
+		t.Fatalf("provider search = %+v, err = %v, want one row", providerFound, err)
 	}
 }
 
@@ -128,24 +128,24 @@ func TestReferenceListConstraintsRejectBadRows(t *testing.T) {
 	}{
 		{
 			name:  "blank holder_name",
-			query: `INSERT INTO expenses.bank_accounts(id,org_id,holder_name,bank_name) VALUES($1,$2,'   ','Mellat')`,
+			query: `INSERT INTO expenses.accounts(id,org_id,holder_name,bank_name) VALUES($1,$2,'   ','Mellat')`,
 		},
 		{
 			name:  "blank bank_name",
-			query: `INSERT INTO expenses.bank_accounts(id,org_id,holder_name,bank_name) VALUES($1,$2,'Ali','')`,
+			query: `INSERT INTO expenses.accounts(id,org_id,holder_name,bank_name) VALUES($1,$2,'Ali','')`,
 		},
 		{
-			name:  "blank receiver name",
-			query: `INSERT INTO expenses.receivers(id,org_id,name) VALUES($1,$2,'  ')`,
+			name:  "blank provider name",
+			query: `INSERT INTO expenses.providers(id,org_id,name) VALUES($1,$2,'  ')`,
 		},
 		{
 			name:  "description over 500 characters",
-			query: `INSERT INTO expenses.receivers(id,org_id,name,description) VALUES($1,$2,'Sara',$3)`,
+			query: `INSERT INTO expenses.providers(id,org_id,name,description) VALUES($1,$2,'Sara',$3)`,
 			args:  []any{strings.Repeat("d", 501)},
 		},
 		{
 			name:  "phone with letters",
-			query: `INSERT INTO expenses.receivers(id,org_id,name,phone) VALUES($1,$2,'Sara','call me')`,
+			query: `INSERT INTO expenses.providers(id,org_id,name,phone) VALUES($1,$2,'Sara','call me')`,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -174,8 +174,8 @@ func TestReferenceListConstraintsRejectBadRows(t *testing.T) {
 	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT USAGE ON SCHEMA expenses TO "%s"`, role)); err != nil {
 		t.Fatalf("grant schema usage: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON expenses.receivers TO "%s"`, role)); err != nil {
-		t.Fatalf("grant receivers access: %v", err)
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON expenses.providers TO "%s"`, role)); err != nil {
+		t.Fatalf("grant providers access: %v", err)
 	}
 
 	// The org is set with SET LOCAL by database.BeginTx; SET LOCAL ROLE keeps the
@@ -190,10 +190,10 @@ func TestReferenceListConstraintsRejectBadRows(t *testing.T) {
 	}
 	// Positive control: the role can write its own organization's row, so a
 	// refusal below is the tenant policy and not a missing grant.
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.receivers(id,org_id,name) VALUES($1,$2,'Own')`, uuid.New(), testutil.OrgID); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.providers(id,org_id,name) VALUES($1,$2,'Own')`, uuid.New(), testutil.OrgID); err != nil {
 		t.Fatalf("runtime role insert into own organization: %v", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.receivers(id,org_id,name) VALUES($1,$2,'Other')`, uuid.New(), uuid.New()); err == nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.providers(id,org_id,name) VALUES($1,$2,'Other')`, uuid.New(), uuid.New()); err == nil {
 		t.Fatal("cross-organization insert succeeded as the runtime role, want the tenant policy to refuse it")
 	}
 }

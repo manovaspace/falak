@@ -15,7 +15,7 @@ import (
 // the rows it wrote earlier instead of adding copies.
 var demoSeedNamespace = uuid.MustParse("6a34b7d1-9e2c-4f58-8d17-2f0c5b9e4a63")
 
-// demoSeedSubject is the uploader and payer recorded on every pinned demo
+// demoSeedSubject is the uploader and account recorded on every pinned demo
 // expense. demoFinanceSubject records the report corpus's bookkeeping rows
 // (bills, rent and supplier transfers). Neither has an Orbit account, so
 // neither can sign in; they only name demo rows.
@@ -46,7 +46,7 @@ type demoExpensePayment struct {
 // demoExpenseCase is one demo expense. total is Toman as entered, purchaseDay
 // counts days before the Tehran today, and dueOffset counts days from it.
 // The remaining fields are report-corpus extras the pinned cases leave zero:
-// receiver and payerAccount name corpus reference rows, an empty uploader
+// provider and account name corpus reference rows, an empty uploader
 // means demoSeedSubject, and hour 0 keeps the pinned 10:00 purchase time.
 type demoExpenseCase struct {
 	key          string
@@ -59,8 +59,8 @@ type demoExpenseCase struct {
 	quantity     *string
 	quantityUnit string
 	notes        string
-	receiver     string
-	payerAccount string
+	provider     string
+	account      string
 	uploader     string
 	hour         int
 }
@@ -143,13 +143,13 @@ func seedDemoExpenses(ctx context.Context, db *sql.DB, subjects SubjectWriter) e
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, account := range demoCorpusBankAccounts() {
-		if err := seedDemoBankAccount(ctx, tx, orgID, account); err != nil {
+	for _, account := range demoCorpusAccounts() {
+		if err := seedDemoAccount(ctx, tx, orgID, account); err != nil {
 			return err
 		}
 	}
-	for _, receiver := range demoCorpusReceivers() {
-		if err := seedDemoReceiver(ctx, tx, orgID, receiver); err != nil {
+	for _, provider := range demoCorpusProviders() {
+		if err := seedDemoProvider(ctx, tx, orgID, provider); err != nil {
 			return err
 		}
 	}
@@ -166,22 +166,22 @@ func seedDemoExpenses(ctx context.Context, db *sql.DB, subjects SubjectWriter) e
 	return tx.Commit()
 }
 
-func seedDemoBankAccount(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, account demoBankAccount) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.bank_accounts(id,org_id,holder_name,bank_name,account_ref)
+func seedDemoAccount(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, account demoAccount) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.accounts(id,org_id,holder_name,bank_name,account_ref)
 		VALUES($1,$2,$3,$4,$5)
 		ON CONFLICT (id) DO NOTHING`,
 		demoSeedID("account", account.key), orgID, account.holder, account.bank, account.ref); err != nil {
-		return fmt.Errorf("bank account %s: %w", account.key, err)
+		return fmt.Errorf("account %s: %w", account.key, err)
 	}
 	return nil
 }
 
-func seedDemoReceiver(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, receiver demoReceiver) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.receivers(id,org_id,name,description,phone)
+func seedDemoProvider(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, provider demoProvider) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.providers(id,org_id,name,description,phone)
 		VALUES($1,$2,$3,$4,$5)
 		ON CONFLICT (id) DO NOTHING`,
-		demoSeedID("receiver", receiver.key), orgID, receiver.name, receiver.description, receiver.phone); err != nil {
-		return fmt.Errorf("receiver %s: %w", receiver.key, err)
+		demoSeedID("provider", provider.key), orgID, provider.name, provider.description, provider.phone); err != nil {
+		return fmt.Errorf("provider %s: %w", provider.key, err)
 	}
 	return nil
 }
@@ -202,20 +202,20 @@ func seedDemoExpense(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, item demo
 	if purchaseHour == 0 {
 		purchaseHour = 10
 	}
-	var receiverID, payerAccountID uuid.NullUUID
-	if item.receiver != "" {
-		receiverID = uuid.NullUUID{UUID: demoSeedID("receiver", item.receiver), Valid: true}
+	var providerID, accountID uuid.NullUUID
+	if item.provider != "" {
+		providerID = uuid.NullUUID{UUID: demoSeedID("provider", item.provider), Valid: true}
 	}
-	if item.payerAccount != "" {
-		payerAccountID = uuid.NullUUID{UUID: demoSeedID("account", item.payerAccount), Valid: true}
+	if item.account != "" {
+		accountID = uuid.NullUUID{UUID: demoSeedID("account", item.account), Valid: true}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,payer_account_id,receiver_id)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,account_id,provider_id)
 		VALUES($1,$2,$3,(SELECT id FROM expenses.expense_categories WHERE slug=$4 AND org_id=$2),'IRR','toman',$5,$6,$7,$8,$9,
 			(((now() AT TIME ZONE 'Asia/Tehran')::date - $10::int) + make_interval(hours => $11::int)) AT TIME ZONE 'Asia/Tehran',
 			$12,((now() AT TIME ZONE 'Asia/Tehran')::date - $10::int + $13::int),$14,$15)
 		ON CONFLICT (id) DO NOTHING`,
 		expenseID, orgID, item.title, item.category, item.total, totalMinor, item.quantity, demoNullString(item.quantityUnit), demoNullString(item.notes),
-		item.purchaseDay, purchaseHour, uploader, item.dueOffset, payerAccountID, receiverID); err != nil {
+		item.purchaseDay, purchaseHour, uploader, item.dueOffset, accountID, providerID); err != nil {
 		return fmt.Errorf("expense %s: %w", item.key, err)
 	}
 	for _, payment := range item.payments {

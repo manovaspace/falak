@@ -14,6 +14,51 @@ import (
 	"github.com/google/uuid"
 )
 
+const accountExpenseSummary = `-- name: AccountExpenseSummary :one
+
+SELECT count(*)::bigint AS expense_count,
+  COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
+  COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
+  COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+WHERE r.org_id=$1 AND r.account_id=$2
+`
+
+type AccountExpenseSummaryParams struct {
+	OrgID     uuid.UUID
+	AccountID uuid.NullUUID
+}
+
+type AccountExpenseSummaryRow struct {
+	ExpenseCount        int64
+	TotalEnteredAmount  string
+	TotalMinorUnits     string
+	PaidMinorUnits      string
+	RemainingMinorUnits string
+	UnpaidCount         int64
+}
+
+// Summaries of one account or provider over every expense of the organization
+// that names it, in every status. paid is the sum of the non-voided payments of
+// each expense, as the expense read model derives it; remaining is the total
+// minus paid, never below zero per expense. The store formats the amounts.
+func (q *Queries) AccountExpenseSummary(ctx context.Context, arg AccountExpenseSummaryParams) (AccountExpenseSummaryRow, error) {
+	row := q.db.QueryRowContext(ctx, accountExpenseSummary, arg.OrgID, arg.AccountID)
+	var i AccountExpenseSummaryRow
+	err := row.Scan(
+		&i.ExpenseCount,
+		&i.TotalEnteredAmount,
+		&i.TotalMinorUnits,
+		&i.PaidMinorUnits,
+		&i.RemainingMinorUnits,
+		&i.UnpaidCount,
+	)
+	return i, err
+}
+
 const expenseCategoryActive = `-- name: ExpenseCategoryActive :one
 SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
 `
@@ -51,17 +96,17 @@ func (q *Queries) ExpenseCategoryNames(ctx context.Context, arg ExpenseCategoryN
 	return i, err
 }
 
-const getBankAccount = `-- name: GetBankAccount :one
+const getAccount = `-- name: GetAccount :one
 SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts WHERE org_id=$1 AND id=$2
+FROM expenses.accounts WHERE org_id=$1 AND id=$2
 `
 
-type GetBankAccountParams struct {
+type GetAccountParams struct {
 	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 
-type GetBankAccountRow struct {
+type GetAccountRow struct {
 	ID            uuid.UUID
 	HolderName    string
 	HolderSubject sql.NullString
@@ -72,9 +117,9 @@ type GetBankAccountRow struct {
 	UpdatedAt     time.Time
 }
 
-func (q *Queries) GetBankAccount(ctx context.Context, arg GetBankAccountParams) (GetBankAccountRow, error) {
-	row := q.db.QueryRowContext(ctx, getBankAccount, arg.OrgID, arg.ID)
-	var i GetBankAccountRow
+func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (GetAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, getAccount, arg.OrgID, arg.ID)
+	var i GetAccountRow
 	err := row.Scan(
 		&i.ID,
 		&i.HolderName,
@@ -88,17 +133,17 @@ func (q *Queries) GetBankAccount(ctx context.Context, arg GetBankAccountParams) 
 	return i, err
 }
 
-const getBankAccountForUpdate = `-- name: GetBankAccountForUpdate :one
+const getAccountForUpdate = `-- name: GetAccountForUpdate :one
 SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
+FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
 `
 
-type GetBankAccountForUpdateParams struct {
+type GetAccountForUpdateParams struct {
 	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 
-type GetBankAccountForUpdateRow struct {
+type GetAccountForUpdateRow struct {
 	ID            uuid.UUID
 	HolderName    string
 	HolderSubject sql.NullString
@@ -109,9 +154,9 @@ type GetBankAccountForUpdateRow struct {
 	UpdatedAt     time.Time
 }
 
-func (q *Queries) GetBankAccountForUpdate(ctx context.Context, arg GetBankAccountForUpdateParams) (GetBankAccountForUpdateRow, error) {
-	row := q.db.QueryRowContext(ctx, getBankAccountForUpdate, arg.OrgID, arg.ID)
-	var i GetBankAccountForUpdateRow
+func (q *Queries) GetAccountForUpdate(ctx context.Context, arg GetAccountForUpdateParams) (GetAccountForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getAccountForUpdate, arg.OrgID, arg.ID)
+	var i GetAccountForUpdateRow
 	err := row.Scan(
 		&i.ID,
 		&i.HolderName,
@@ -125,17 +170,17 @@ func (q *Queries) GetBankAccountForUpdate(ctx context.Context, arg GetBankAccoun
 	return i, err
 }
 
-const getReceiver = `-- name: GetReceiver :one
+const getProvider = `-- name: GetProvider :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers WHERE org_id=$1 AND id=$2
+FROM expenses.providers WHERE org_id=$1 AND id=$2
 `
 
-type GetReceiverParams struct {
+type GetProviderParams struct {
 	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 
-type GetReceiverRow struct {
+type GetProviderRow struct {
 	ID          uuid.UUID
 	Name        string
 	Description sql.NullString
@@ -145,9 +190,9 @@ type GetReceiverRow struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) GetReceiver(ctx context.Context, arg GetReceiverParams) (GetReceiverRow, error) {
-	row := q.db.QueryRowContext(ctx, getReceiver, arg.OrgID, arg.ID)
-	var i GetReceiverRow
+func (q *Queries) GetProvider(ctx context.Context, arg GetProviderParams) (GetProviderRow, error) {
+	row := q.db.QueryRowContext(ctx, getProvider, arg.OrgID, arg.ID)
+	var i GetProviderRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -160,17 +205,17 @@ func (q *Queries) GetReceiver(ctx context.Context, arg GetReceiverParams) (GetRe
 	return i, err
 }
 
-const getReceiverForUpdate = `-- name: GetReceiverForUpdate :one
+const getProviderForUpdate = `-- name: GetProviderForUpdate :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers WHERE org_id=$1 AND id=$2 FOR UPDATE
+FROM expenses.providers WHERE org_id=$1 AND id=$2 FOR UPDATE
 `
 
-type GetReceiverForUpdateParams struct {
+type GetProviderForUpdateParams struct {
 	OrgID uuid.UUID
 	ID    uuid.UUID
 }
 
-type GetReceiverForUpdateRow struct {
+type GetProviderForUpdateRow struct {
 	ID          uuid.UUID
 	Name        string
 	Description sql.NullString
@@ -180,9 +225,9 @@ type GetReceiverForUpdateRow struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) GetReceiverForUpdate(ctx context.Context, arg GetReceiverForUpdateParams) (GetReceiverForUpdateRow, error) {
-	row := q.db.QueryRowContext(ctx, getReceiverForUpdate, arg.OrgID, arg.ID)
-	var i GetReceiverForUpdateRow
+func (q *Queries) GetProviderForUpdate(ctx context.Context, arg GetProviderForUpdateParams) (GetProviderForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getProviderForUpdate, arg.OrgID, arg.ID)
+	var i GetProviderForUpdateRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -195,13 +240,13 @@ func (q *Queries) GetReceiverForUpdate(ctx context.Context, arg GetReceiverForUp
 	return i, err
 }
 
-const insertBankAccount = `-- name: InsertBankAccount :one
-INSERT INTO expenses.bank_accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
+const insertAccount = `-- name: InsertAccount :one
+INSERT INTO expenses.accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
 VALUES($1,$2,$3,$4,$5,$6,$7)
 RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
 `
 
-type InsertBankAccountParams struct {
+type InsertAccountParams struct {
 	ID            uuid.UUID
 	OrgID         uuid.UUID
 	HolderName    string
@@ -211,7 +256,7 @@ type InsertBankAccountParams struct {
 	IsActive      bool
 }
 
-type InsertBankAccountRow struct {
+type InsertAccountRow struct {
 	ID            uuid.UUID
 	HolderName    string
 	HolderSubject sql.NullString
@@ -222,8 +267,8 @@ type InsertBankAccountRow struct {
 	UpdatedAt     time.Time
 }
 
-func (q *Queries) InsertBankAccount(ctx context.Context, arg InsertBankAccountParams) (InsertBankAccountRow, error) {
-	row := q.db.QueryRowContext(ctx, insertBankAccount,
+func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (InsertAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, insertAccount,
 		arg.ID,
 		arg.OrgID,
 		arg.HolderName,
@@ -232,7 +277,7 @@ func (q *Queries) InsertBankAccount(ctx context.Context, arg InsertBankAccountPa
 		arg.AccountRef,
 		arg.IsActive,
 	)
-	var i InsertBankAccountRow
+	var i InsertAccountRow
 	err := row.Scan(
 		&i.ID,
 		&i.HolderName,
@@ -247,7 +292,7 @@ func (q *Queries) InsertBankAccount(ctx context.Context, arg InsertBankAccountPa
 }
 
 const insertExpense = `-- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,payer_account_id,receiver_id)
+INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id)
 VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
 `
 
@@ -269,8 +314,8 @@ type InsertExpenseParams struct {
 	ObjectKey        sql.NullString
 	DueOn            sql.NullTime
 	Extras           json.RawMessage
-	PayerAccountID   uuid.NullUUID
-	ReceiverID       uuid.NullUUID
+	AccountID        uuid.NullUUID
+	ProviderID       uuid.NullUUID
 }
 
 func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) error {
@@ -292,8 +337,8 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) er
 		arg.ObjectKey,
 		arg.DueOn,
 		arg.Extras,
-		arg.PayerAccountID,
-		arg.ReceiverID,
+		arg.AccountID,
+		arg.ProviderID,
 	)
 	return err
 }
@@ -373,13 +418,13 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 	return err
 }
 
-const insertReceiver = `-- name: InsertReceiver :one
-INSERT INTO expenses.receivers(id,org_id,name,description,phone,is_active)
+const insertProvider = `-- name: InsertProvider :one
+INSERT INTO expenses.providers(id,org_id,name,description,phone,is_active)
 VALUES($1,$2,$3,$4,$5,$6)
 RETURNING id,name,description,phone,is_active,created_at,updated_at
 `
 
-type InsertReceiverParams struct {
+type InsertProviderParams struct {
 	ID          uuid.UUID
 	OrgID       uuid.UUID
 	Name        string
@@ -388,7 +433,7 @@ type InsertReceiverParams struct {
 	IsActive    bool
 }
 
-type InsertReceiverRow struct {
+type InsertProviderRow struct {
 	ID          uuid.UUID
 	Name        string
 	Description sql.NullString
@@ -398,8 +443,8 @@ type InsertReceiverRow struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) (InsertReceiverRow, error) {
-	row := q.db.QueryRowContext(ctx, insertReceiver,
+func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) (InsertProviderRow, error) {
+	row := q.db.QueryRowContext(ctx, insertProvider,
 		arg.ID,
 		arg.OrgID,
 		arg.Name,
@@ -407,7 +452,7 @@ func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) 
 		arg.Phone,
 		arg.IsActive,
 	)
-	var i InsertReceiverRow
+	var i InsertProviderRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -418,6 +463,70 @@ func (q *Queries) InsertReceiver(ctx context.Context, arg InsertReceiverParams) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAccounts = `-- name: ListAccounts :many
+
+SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1
+  AND ($2::boolean OR is_active)
+  AND ($3::text = '' OR search_norm(holder_name) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(bank_name) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(account_ref) LIKE '%' || search_norm($3::text) || '%')
+ORDER BY holder_name,id
+`
+
+type ListAccountsParams struct {
+	OrgID           uuid.UUID
+	IncludeInactive bool
+	Search          string
+}
+
+type ListAccountsRow struct {
+	ID            uuid.UUID
+	HolderName    string
+	HolderSubject sql.NullString
+	BankName      string
+	AccountRef    sql.NullString
+	IsActive      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// Accounts and providers are organization reference lists. Search uses the
+// same search_norm normalisation as the expense list; the store escapes LIKE
+// metacharacters before it binds the term.
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccounts, arg.OrgID, arg.IncludeInactive, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountsRow
+	for rows.Next() {
+		var i ListAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HolderName,
+			&i.HolderSubject,
+			&i.BankName,
+			&i.AccountRef,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAllExpenseCategories = `-- name: ListAllExpenseCategories :many
@@ -450,70 +559,6 @@ func (q *Queries) ListAllExpenseCategories(ctx context.Context, orgID uuid.UUID)
 			&i.NameEn,
 			&i.SortOrder,
 			&i.IsActive,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBankAccounts = `-- name: ListBankAccounts :many
-
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.bank_accounts
-WHERE org_id=$1
-  AND ($2::boolean OR is_active)
-  AND ($3::text = '' OR search_norm(holder_name) LIKE '%' || search_norm($3::text) || '%'
-       OR search_norm(bank_name) LIKE '%' || search_norm($3::text) || '%'
-       OR search_norm(account_ref) LIKE '%' || search_norm($3::text) || '%')
-ORDER BY holder_name,id
-`
-
-type ListBankAccountsParams struct {
-	OrgID           uuid.UUID
-	IncludeInactive bool
-	Search          string
-}
-
-type ListBankAccountsRow struct {
-	ID            uuid.UUID
-	HolderName    string
-	HolderSubject sql.NullString
-	BankName      string
-	AccountRef    sql.NullString
-	IsActive      bool
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-}
-
-// Bank accounts and receivers are organization reference lists. Search uses the
-// same search_norm normalisation as the expense list; the store escapes LIKE
-// metacharacters before it binds the term.
-func (q *Queries) ListBankAccounts(ctx context.Context, arg ListBankAccountsParams) ([]ListBankAccountsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBankAccounts, arg.OrgID, arg.IncludeInactive, arg.Search)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBankAccountsRow
-	for rows.Next() {
-		var i ListBankAccountsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.HolderName,
-			&i.HolderSubject,
-			&i.BankName,
-			&i.AccountRef,
-			&i.IsActive,
-			&i.CreatedAt,
-			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -572,9 +617,9 @@ func (q *Queries) ListExpenseCategories(ctx context.Context, orgID uuid.UUID) ([
 	return items, nil
 }
 
-const listReceivers = `-- name: ListReceivers :many
+const listProviders = `-- name: ListProviders :many
 SELECT id,name,description,phone,is_active,created_at,updated_at
-FROM expenses.receivers
+FROM expenses.providers
 WHERE org_id=$1
   AND ($2::boolean OR is_active)
   AND ($3::text = '' OR search_norm(name) LIKE '%' || search_norm($3::text) || '%'
@@ -582,13 +627,13 @@ WHERE org_id=$1
 ORDER BY name,id
 `
 
-type ListReceiversParams struct {
+type ListProvidersParams struct {
 	OrgID           uuid.UUID
 	IncludeInactive bool
 	Search          string
 }
 
-type ListReceiversRow struct {
+type ListProvidersRow struct {
 	ID          uuid.UUID
 	Name        string
 	Description sql.NullString
@@ -598,15 +643,15 @@ type ListReceiversRow struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) ListReceivers(ctx context.Context, arg ListReceiversParams) ([]ListReceiversRow, error) {
-	rows, err := q.db.QueryContext(ctx, listReceivers, arg.OrgID, arg.IncludeInactive, arg.Search)
+func (q *Queries) ListProviders(ctx context.Context, arg ListProvidersParams) ([]ListProvidersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProviders, arg.OrgID, arg.IncludeInactive, arg.Search)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListReceiversRow
+	var items []ListProvidersRow
 	for rows.Next() {
-		var i ListReceiversRow
+		var i ListProvidersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -640,6 +685,46 @@ func (q *Queries) MaxExpenseCategorySortOrder(ctx context.Context, orgID uuid.UU
 	return column_1, err
 }
 
+const providerExpenseSummary = `-- name: ProviderExpenseSummary :one
+SELECT count(*)::bigint AS expense_count,
+  COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
+  COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
+  COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+WHERE r.org_id=$1 AND r.provider_id=$2
+`
+
+type ProviderExpenseSummaryParams struct {
+	OrgID      uuid.UUID
+	ProviderID uuid.NullUUID
+}
+
+type ProviderExpenseSummaryRow struct {
+	ExpenseCount        int64
+	TotalEnteredAmount  string
+	TotalMinorUnits     string
+	PaidMinorUnits      string
+	RemainingMinorUnits string
+	UnpaidCount         int64
+}
+
+func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpenseSummaryParams) (ProviderExpenseSummaryRow, error) {
+	row := q.db.QueryRowContext(ctx, providerExpenseSummary, arg.OrgID, arg.ProviderID)
+	var i ProviderExpenseSummaryRow
+	err := row.Scan(
+		&i.ExpenseCount,
+		&i.TotalEnteredAmount,
+		&i.TotalMinorUnits,
+		&i.PaidMinorUnits,
+		&i.RemainingMinorUnits,
+		&i.UnpaidCount,
+	)
+	return i, err
+}
+
 const setExpenseCategoryActive = `-- name: SetExpenseCategoryActive :exec
 UPDATE expenses.expense_categories SET is_active=$2 WHERE id=$1 AND org_id=$3
 `
@@ -655,14 +740,14 @@ func (q *Queries) SetExpenseCategoryActive(ctx context.Context, arg SetExpenseCa
 	return err
 }
 
-const updateBankAccount = `-- name: UpdateBankAccount :one
-UPDATE expenses.bank_accounts
+const updateAccount = `-- name: UpdateAccount :one
+UPDATE expenses.accounts
 SET holder_name=$3,holder_subject=$4,bank_name=$5,account_ref=$6,is_active=$7,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
 `
 
-type UpdateBankAccountParams struct {
+type UpdateAccountParams struct {
 	OrgID         uuid.UUID
 	ID            uuid.UUID
 	HolderName    string
@@ -672,7 +757,7 @@ type UpdateBankAccountParams struct {
 	IsActive      bool
 }
 
-type UpdateBankAccountRow struct {
+type UpdateAccountRow struct {
 	ID            uuid.UUID
 	HolderName    string
 	HolderSubject sql.NullString
@@ -683,8 +768,8 @@ type UpdateBankAccountRow struct {
 	UpdatedAt     time.Time
 }
 
-func (q *Queries) UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) (UpdateBankAccountRow, error) {
-	row := q.db.QueryRowContext(ctx, updateBankAccount,
+func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (UpdateAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, updateAccount,
 		arg.OrgID,
 		arg.ID,
 		arg.HolderName,
@@ -693,7 +778,7 @@ func (q *Queries) UpdateBankAccount(ctx context.Context, arg UpdateBankAccountPa
 		arg.AccountRef,
 		arg.IsActive,
 	)
-	var i UpdateBankAccountRow
+	var i UpdateAccountRow
 	err := row.Scan(
 		&i.ID,
 		&i.HolderName,
@@ -749,14 +834,14 @@ func (q *Queries) UpdateExpenseCategoryNames(ctx context.Context, arg UpdateExpe
 	return i, err
 }
 
-const updateReceiver = `-- name: UpdateReceiver :one
-UPDATE expenses.receivers
+const updateProvider = `-- name: UpdateProvider :one
+UPDATE expenses.providers
 SET name=$3,description=$4,phone=$5,is_active=$6,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,name,description,phone,is_active,created_at,updated_at
 `
 
-type UpdateReceiverParams struct {
+type UpdateProviderParams struct {
 	OrgID       uuid.UUID
 	ID          uuid.UUID
 	Name        string
@@ -765,7 +850,7 @@ type UpdateReceiverParams struct {
 	IsActive    bool
 }
 
-type UpdateReceiverRow struct {
+type UpdateProviderRow struct {
 	ID          uuid.UUID
 	Name        string
 	Description sql.NullString
@@ -775,8 +860,8 @@ type UpdateReceiverRow struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) UpdateReceiver(ctx context.Context, arg UpdateReceiverParams) (UpdateReceiverRow, error) {
-	row := q.db.QueryRowContext(ctx, updateReceiver,
+func (q *Queries) UpdateProvider(ctx context.Context, arg UpdateProviderParams) (UpdateProviderRow, error) {
+	row := q.db.QueryRowContext(ctx, updateProvider,
 		arg.OrgID,
 		arg.ID,
 		arg.Name,
@@ -784,7 +869,7 @@ func (q *Queries) UpdateReceiver(ctx context.Context, arg UpdateReceiverParams) 
 		arg.Phone,
 		arg.IsActive,
 	)
-	var i UpdateReceiverRow
+	var i UpdateProviderRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,

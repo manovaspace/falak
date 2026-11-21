@@ -12,26 +12,26 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
-// Field limits for bank accounts. They match the varchar lengths in 00043.
+// Field limits for accounts. They match the varchar lengths in 00043.
 const (
 	maxBankHolderName    = 120
 	maxBankName          = 80
 	maxBankHolderSubject = 128
-	maxBankAccountRef    = 64
+	maxAccountRef        = 64
 	maxReferenceSearch   = 200
 )
 
-// bankAccountCreate is the POST body. Missing required fields arrive as "".
-type bankAccountCreate struct {
+// accountCreate is the POST body. Missing required fields arrive as "".
+type accountCreate struct {
 	HolderName    string  `json:"holder_name"`
 	HolderSubject *string `json:"holder_subject"`
 	BankName      string  `json:"bank_name"`
 	AccountRef    *string `json:"account_ref"`
 }
 
-// bankAccountPatchRequest is the PATCH body. A nil field is left unchanged; an
+// accountPatchRequest is the PATCH body. A nil field is left unchanged; an
 // empty optional string clears the stored value.
-type bankAccountPatchRequest struct {
+type accountPatchRequest struct {
 	HolderName    *string `json:"holder_name"`
 	HolderSubject *string `json:"holder_subject"`
 	BankName      *string `json:"bank_name"`
@@ -39,22 +39,40 @@ type bankAccountPatchRequest struct {
 	IsActive      *bool   `json:"is_active"`
 }
 
-func (h Handler) listBankAccounts(c fiber.Ctx) error {
+func (h Handler) listAccounts(c fiber.Ctx) error {
 	filter, err := referenceListFilter(c)
 	if err != nil {
 		return err
 	}
-	list, err := h.Store.BankAccounts(c.Context(), filter)
+	list, err := h.Store.Accounts(c.Context(), filter)
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list bank accounts")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list accounts")
 	}
 	return c.JSON(list)
 }
 
-func (h Handler) createBankAccount(c fiber.Ctx) error {
-	var request bankAccountCreate
+// getAccount returns one account with its expense summary. Inactive accounts
+// are returned too.
+func (h Handler) getAccount(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid account ID")
+	}
+	account, err := h.Store.AccountSummary(c.Context(), id)
+	switch {
+	case err == nil:
+		return c.JSON(account)
+	case errors.Is(err, ErrAccountNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.AccountNotFound, "account not found")
+	default:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load account")
+	}
+}
+
+func (h Handler) createAccount(c fiber.Ctx) error {
+	var request accountCreate
 	if err := c.Bind().Body(&request); err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid bank account body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid account body")
 	}
 	holderName, err := requiredText(request.HolderName, "holder_name", maxBankHolderName, apierr.NameRequired, apierr.InvalidName)
 	if err != nil {
@@ -64,73 +82,73 @@ func (h Handler) createBankAccount(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	holderSubject, err := optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.BankAccountInvalidHolderSubject)
+	holderSubject, err := optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.AccountInvalidHolderSubject)
 	if err != nil {
 		return err
 	}
-	accountRef, err := optionalText(request.AccountRef, "account_ref", maxBankAccountRef, apierr.BankAccountInvalidAccountRef)
+	accountRef, err := optionalText(request.AccountRef, "account_ref", maxAccountRef, apierr.AccountInvalidAccountRef)
 	if err != nil {
 		return err
 	}
-	account, err := h.Store.InsertBankAccount(c.Context(), BankAccountInput{
+	account, err := h.Store.InsertAccount(c.Context(), AccountInput{
 		HolderName: holderName, HolderSubject: holderSubject, BankName: bankName, AccountRef: accountRef,
 	})
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create bank account")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create account")
 	}
 	return c.Status(fiber.StatusCreated).JSON(account)
 }
 
-func (h Handler) updateBankAccount(c fiber.Ctx) error {
+func (h Handler) updateAccount(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid bank account ID")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid account ID")
 	}
-	var request bankAccountPatchRequest
+	var request accountPatchRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid bank account body")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid account body")
 	}
-	patch, err := bankAccountPatch(request)
+	patch, err := accountPatch(request)
 	if err != nil {
 		return err
 	}
-	account, err := h.Store.UpdateBankAccount(c.Context(), id, patch)
+	account, err := h.Store.UpdateAccount(c.Context(), id, patch)
 	switch {
 	case err == nil:
 		return c.JSON(account)
-	case errors.Is(err, ErrBankAccountNotFound):
-		return apierr.New(fiber.StatusNotFound, apierr.BankAccountNotFound, "bank account not found")
+	case errors.Is(err, ErrAccountNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.AccountNotFound, "account not found")
 	default:
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update bank account")
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update account")
 	}
 }
 
-func bankAccountPatch(request bankAccountPatchRequest) (BankAccountPatch, error) {
-	var patch BankAccountPatch
+func accountPatch(request accountPatchRequest) (AccountPatch, error) {
+	var patch AccountPatch
 	var err error
 	if request.HolderName != nil {
 		if patch.HolderName, err = requiredPointer(request.HolderName, "holder_name", maxBankHolderName, apierr.NameRequired, apierr.InvalidName); err != nil {
-			return BankAccountPatch{}, err
+			return AccountPatch{}, err
 		}
 	}
 	if request.BankName != nil {
 		if patch.BankName, err = requiredPointer(request.BankName, "bank_name", maxBankName, apierr.NameRequired, apierr.InvalidName); err != nil {
-			return BankAccountPatch{}, err
+			return AccountPatch{}, err
 		}
 	}
 	if request.HolderSubject != nil {
-		if patch.HolderSubject, err = optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.BankAccountInvalidHolderSubject); err != nil {
-			return BankAccountPatch{}, err
+		if patch.HolderSubject, err = optionalText(request.HolderSubject, "holder_subject", maxBankHolderSubject, apierr.AccountInvalidHolderSubject); err != nil {
+			return AccountPatch{}, err
 		}
 	}
 	if request.AccountRef != nil {
-		if patch.AccountRef, err = optionalText(request.AccountRef, "account_ref", maxBankAccountRef, apierr.BankAccountInvalidAccountRef); err != nil {
-			return BankAccountPatch{}, err
+		if patch.AccountRef, err = optionalText(request.AccountRef, "account_ref", maxAccountRef, apierr.AccountInvalidAccountRef); err != nil {
+			return AccountPatch{}, err
 		}
 	}
 	patch.IsActive = request.IsActive
 	if patch.HolderName == nil && patch.BankName == nil && patch.HolderSubject == nil && patch.AccountRef == nil && patch.IsActive == nil {
-		return BankAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.BankAccountFieldsRequired, "no bank account fields to update")
+		return AccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.AccountFieldsRequired, "no account fields to update")
 	}
 	return patch, nil
 }

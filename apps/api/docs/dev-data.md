@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Falak role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20.
+Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20. Migration 00051 renames the tables below (`expenses.accounts`, `expenses.providers`) and the expense columns; this page is updated for the new names but has not been re-run with `cmd/seed` since.
 
 ## What migrations create
 
@@ -44,8 +44,8 @@ of rows that have none.
 | `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
 | `expenses` | 4 pinned + ~375 corpus | The four payment-state cases below, plus the report corpus (see below) |
 | `expense_payments` | 4 pinned + ~400 corpus | Every method (`cash`, `card`, `transfer`, `cheque`, `other`), references, notes, and two voided rows |
-| `expenses.bank_accounts` | 3 | The restaurant's Saman and Mellat accounts and the manager's personal account |
-| `expenses.receivers` | 8 | Protein supplier, produce market, packaging vendor, the three utilities, the landlord and the equipment vendor |
+| `expenses.accounts` | 3 | The restaurant's Saman and Mellat accounts and the manager's personal account |
+| `expenses.providers` | 8 | Protein supplier, produce market, packaging vendor, the three utilities, the landlord and the equipment vendor |
 | `identity.access_subjects` | 2 | `seed-demo` (دمو), uploader and payer on the pinned cases, and `seed-finance` (حسابداری), which records the corpus's bills, rent and supplier transfers |
 
 The stock is a history, not a snapshot. Balances are the sum of its movements.
@@ -93,9 +93,9 @@ The corpus is built for the finance charts: every category and every payment
 method is in use, monthly totals trend upward with a light inflation
 discount on older rows, electricity and gas bills peak in summer and winter,
 and the status mix covers fully paid, partially paid, unpaid with a future
-due date and overdue rows of both kinds. Receivers and bank accounts are
-seeded first and referenced through `receiver_id` and `payer_account_id`, so
-payee breakdowns have data too.
+due date and overdue rows of both kinds. Providers and accounts are
+seeded first and referenced through `provider_id` and `account_id`, so
+provider breakdowns have data too.
 
 Every random value comes from a per-key splitmix64 generator seeded by the
 row's own key, so the corpus is reproducible: building it twice on the same
@@ -105,7 +105,7 @@ nothing. The same relativity caveat applies: the year of history is anchored
 to the day the seed first inserted it, and a later re-run does not move it.
 
 `TestSeedDemoExpensesCorpusCoversReportCases` pins the coverage — a year of
-months, all categories and methods, quantities, receivers and payer
+months, all categories and methods, quantities, providers and
 accounts, both voided rows, and every payment state including due-today and
 overdue.
 

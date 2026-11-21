@@ -118,11 +118,11 @@ func TestSeedDemoExpensesCorpusCoversReportCases(t *testing.T) {
 	demoSeedCount(t, db, "expense_payments", wantPayments)
 	demoSeedCountAtLeast(t, db, `SELECT count(DISTINCT to_char(purchase_at AT TIME ZONE 'Asia/Tehran', 'YYYY-MM')) FROM expenses`, 12, "purchase months")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE quantity IS NOT NULL`, 150, "expenses with a quantity")
-	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE receiver_id IS NOT NULL`, 150, "expenses with a receiver")
-	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE payer_account_id IS NOT NULL`, 80, "expenses with a payer account")
+	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE provider_id IS NOT NULL`, 150, "expenses with a provider")
+	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE account_id IS NOT NULL`, 80, "expenses with a account account")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expense_payments WHERE voided_at IS NOT NULL`, 2, "voided payments")
-	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM receivers`, 8, "receivers")
-	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM bank_accounts`, 3, "bank accounts")
+	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM providers`, 8, "providers")
+	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM accounts`, 3, "accounts")
 
 	// Every category and every payment method is in use.
 	demoSeedCountExact(t, db, `SELECT count(DISTINCT c.slug) FROM expenses e JOIN expense_categories c ON c.id = e.category_id`, 6, "categories in use")

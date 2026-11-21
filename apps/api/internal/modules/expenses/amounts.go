@@ -105,3 +105,29 @@ func todayTehran(now time.Time) string {
 	}
 	return now.In(location).Format("2006-01-02")
 }
+
+// newExpenseSummary builds the summary of an account or provider from the
+// aggregate query. The totals keep the text the expense read model returns
+// (entered amounts and minor units as stored); the paid and remaining entered
+// amounts are formatted from minor units with fromMinorUnits, as
+// deriveExpenseForDay does for one expense.
+func newExpenseSummary(count, unpaid int, totalEntered, totalMinor, paidMinor, remainingMinor string) (ExpenseSummary, error) {
+	paidEntered, err := fromMinorUnits(paidMinor)
+	if err != nil {
+		return ExpenseSummary{}, err
+	}
+	remainingEntered, err := fromMinorUnits(remainingMinor)
+	if err != nil {
+		return ExpenseSummary{}, err
+	}
+	return ExpenseSummary{
+		ExpenseCount:           count,
+		TotalEnteredAmount:     totalEntered,
+		TotalMinorUnits:        totalMinor,
+		PaidEnteredAmount:      paidEntered,
+		PaidMinorUnits:         paidMinor,
+		RemainingEnteredAmount: remainingEntered,
+		RemainingMinorUnits:    remainingMinor,
+		UnpaidCount:            unpaid,
+	}, nil
+}
