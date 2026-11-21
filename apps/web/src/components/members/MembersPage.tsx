@@ -29,6 +29,7 @@ import {
   useSuspendMember,
 } from "../../lib/data/members";
 import { useI18n } from "../../lib/i18n";
+import { singleField } from "../../lib/list/filter-fields";
 import {
   DEFAULT_MEMBER_FILTER,
   filterMembers,
@@ -51,7 +52,6 @@ import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar, {
-  FilterGroup,
   type ListToolbarChip,
   type SortOption,
 } from "../ListToolbar";
@@ -318,32 +318,32 @@ export function MembersPage() {
               activeCount: memberFilterCount(filter),
               onReset: clearFilters,
               resultCount: active.isSuccess ? total : undefined,
-              children: (
-                <>
-                  <FilterGroup<string>
-                    label={t("memberFilterTier")}
-                    options={tierFilterOptions}
-                    value={filter.tier}
-                    onChange={(value) =>
-                      changeFilter({
-                        ...filter,
-                        tier: value as MemberFilter["tier"],
-                      })
-                    }
-                  />
-                  <FilterGroup<string>
-                    label={t("status")}
-                    options={statusFilterOptions}
-                    value={filter.status}
-                    onChange={(value) =>
-                      changeFilter({
-                        ...filter,
-                        status: value as MemberFilter["status"],
-                      })
-                    }
-                  />
-                </>
-              ),
+              fields: [
+                singleField<string>({
+                  id: "tier",
+                  label: t("memberFilterTier"),
+                  options: tierFilterOptions,
+                  value: filter.tier,
+                  allValue: "all",
+                  onChange: (value) =>
+                    changeFilter({
+                      ...filter,
+                      tier: value as MemberFilter["tier"],
+                    }),
+                }),
+                singleField<string>({
+                  id: "status",
+                  label: t("status"),
+                  options: statusFilterOptions,
+                  value: filter.status,
+                  allValue: "all",
+                  onChange: (value) =>
+                    changeFilter({
+                      ...filter,
+                      status: value as MemberFilter["status"],
+                    }),
+                }),
+              ],
             }}
             chips={chips}
             onClearChips={clearFilters}

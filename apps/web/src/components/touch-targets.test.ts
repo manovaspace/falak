@@ -218,8 +218,8 @@ describe("touch targets below the lg breakpoint", () => {
     );
     const toolbar = read("components/ListToolbar.tsx");
     assert.ok(
-      toolbar.includes("min-h-11 touch-target"),
-      "Filter chips must meet 44px touch target",
+      toolbar.includes("before:-inset-y-2.5"),
+      "Removable filter chips must keep a 44px hit area",
     );
   });
 });

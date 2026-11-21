@@ -8,8 +8,8 @@ import type {
 } from "../../lib/data/expenses";
 import { useI18n } from "../../lib/i18n";
 import type { ListStatus } from "../../lib/list";
+import { singleField } from "../../lib/list/filter-fields";
 import ListToolbar, {
-  FilterGroup,
   type ListToolbarChip,
   type SortOption,
 } from "../ListToolbar";
@@ -123,22 +123,24 @@ export function ExpensesToolbar({
         activeCount,
         onReset: resetFilters,
         resultCount: list.status === "ready" ? list.total : undefined,
-        children: (
-          <>
-            <FilterGroup<ExpenseStatusFilter>
-              label={t("status")}
-              options={statusOptions}
-              value={statusFilter}
-              onChange={setStatus}
-            />
-            <FilterGroup<string>
-              label={t("expenseCategory")}
-              options={categoryOptions}
-              value={categoryFilter ?? "all"}
-              onChange={setCategory}
-            />
-          </>
-        ),
+        fields: [
+          singleField<ExpenseStatusFilter>({
+            id: "status",
+            label: t("status"),
+            options: statusOptions,
+            value: statusFilter,
+            allValue: "all",
+            onChange: setStatus,
+          }),
+          singleField<string>({
+            id: "category",
+            label: t("expenseCategory"),
+            options: categoryOptions,
+            value: categoryFilter ?? "all",
+            allValue: "all",
+            onChange: setCategory,
+          }),
+        ],
       }}
       chips={chips}
       onClearChips={resetFilters}

@@ -18,10 +18,10 @@ import {
   useExpenseCategoriesAdmin,
 } from "../../lib/data/expense-categories";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { singleField } from "../../lib/list/filter-fields";
 import { normalizeSearchText } from "../../lib/search-text";
 import Icon from "../Icon";
 import ListToolbar, {
-  FilterGroup,
   type ListToolbarChip,
   type SortOption,
 } from "../ListToolbar";
@@ -125,14 +125,16 @@ export default function ExpenseCategoriesPage() {
               activeCount,
               onReset: resetFilters,
               resultCount: isLoading ? undefined : visible.length,
-              children: (
-                <FilterGroup<CategoryStatusFilter>
-                  label={t("status")}
-                  options={statusOptions}
-                  value={status}
-                  onChange={setStatus}
-                />
-              ),
+              fields: [
+                singleField<CategoryStatusFilter>({
+                  id: "status",
+                  label: t("status"),
+                  options: statusOptions,
+                  value: status,
+                  allValue: "all",
+                  onChange: setStatus,
+                }),
+              ],
             }}
             chips={chips}
             onClearChips={resetFilters}

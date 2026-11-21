@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  Button,
   EntitySearchField,
   FilterPillBar,
   type FilterPillGroup,
+  FilterSheet,
+  type FilterSheetField,
 } from "@manovaspace/ui";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -45,13 +45,15 @@ type ListToolbarProps<T extends string> = {
     value: T;
     onChange: (value: T) => void;
   };
-  /** Omit to hide the filter button. `children` renders inside the filter sheet. */
+  /** Omit to hide the filter button. `fields` are the rows of the filter sheet. */
   filter?: {
     activeCount: number;
     onReset: () => void;
-    /** Matches for the current filters; shown on the confirm button. */
+    /** Matches for the current filters; shown on the apply button. */
     resultCount?: number;
-    children: ReactNode;
+    fields: FilterSheetField[];
+    /** Called with true when the sheet opens and false when it closes. */
+    onOpenChange?: (open: boolean) => void;
   };
   /**
    * Inline filters: one horizontally scrollable pill row under the search.
@@ -164,6 +166,16 @@ export default function ListToolbar<T extends string>({
     // biome-ignore lint/complexity/useMathMinMax: index is -1 when no option matches; fall back to 0.
     sortOptionRefs.current[index >= 0 ? index : 0]?.focus();
   }, [sortOpen]);
+
+  // Reports the filter sheet's open state. The ref keeps the effect keyed on
+  // open/close only, so a new `filter` object each render does not re-fire it.
+  const filterOpen = sheet === "filter";
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+
+  useEffect(() => {
+    filterRef.current?.onOpenChange?.(filterOpen);
+  }, [filterOpen]);
 
   const onSortKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!sort) return;
@@ -353,119 +365,27 @@ export default function ListToolbar<T extends string>({
       )}
 
       {filter && (
-        <ResponsiveSheet
-          variant="full"
+        <FilterSheet
+          open={filterOpen}
+          onOpenChange={(open) => setSheet(open ? "filter" : null)}
           title={t("filters")}
-          open={sheet === "filter"}
-          onClose={() => setSheet(null)}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                disabled={filter.activeCount === 0}
-                onClick={filter.onReset}
-              >
-                {t("clearAllFilters")}
-              </Button>
-              <Button onClick={() => setSheet(null)}>
-                {filter.resultCount === undefined
-                  ? t("showResults")
-                  : `${t("showResults")} (${localizeDigits(String(filter.resultCount))})`}
-              </Button>
-            </>
+          closeLabel={t("close")}
+          backLabel={t("back")}
+          fields={filter.fields}
+          resetLabel={t("resetFilters")}
+          onReset={filter.onReset}
+          resetDisabled={filter.activeCount === 0}
+          applyLabel={
+            filter.resultCount === undefined
+              ? t("showResults")
+              : t("showResultsCount").replace(
+                  "{count}",
+                  localizeDigits(String(filter.resultCount)),
+                )
           }
-        >
-          <div className="flex flex-col gap-6">{filter.children}</div>
-        </ResponsiveSheet>
+          doneLabel={t("confirm")}
+        />
       )}
     </div>
   );
-}
-
-/** Labelled group inside a filter sheet, with pill options. */
-export function FilterGroup<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: SortOption<T>[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-2 text-xs font-semibold text-muted-foreground">
-        {label}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={selected}
-              className={chipClass(selected)}
-              onClick={() => onChange(option.value)}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Like FilterGroup, but any number of options can be on; none means "all". */
-export function FilterMultiGroup<T extends string>({
-  label,
-  options,
-  values,
-  onChange,
-}: {
-  label: string;
-  options: SortOption<T>[];
-  values: T[];
-  onChange: (values: T[]) => void;
-}) {
-  return (
-    <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-2 text-xs font-semibold text-muted-foreground">
-        {label}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => {
-          const selected = values.includes(option.value);
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={selected}
-              className={chipClass(selected)}
-              onClick={() =>
-                onChange(
-                  selected
-                    ? values.filter((value) => value !== option.value)
-                    : [...values, option.value],
-                )
-              }
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-function chipClass(selected: boolean) {
-  return `min-h-11 touch-target rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
-    selected
-      ? "border-transparent bg-primary text-primary-foreground"
-      : "border-border bg-card text-muted-foreground hover:text-foreground"
-  }`;
 }
