@@ -114,8 +114,20 @@ describe("Expenses Subsystem", () => {
       "toolbar must not render the always-visible pill row",
     );
     assert.ok(
-      toolbar.includes("searchExpensesCount"),
-      "search placeholder must carry the expense count",
+      toolbar.includes('variant="framed"'),
+      "toolbar must use the framed variant: sort · search · filter",
+    );
+    assert.ok(
+      !toolbar.includes("searchExpensesCount"),
+      "search placeholder must not carry the count",
+    );
+    const page = fs.readFileSync(
+      path.resolve(__dirname, "./ExpensesPage.tsx"),
+      "utf-8",
+    );
+    assert.ok(
+      page.includes("expensesCount"),
+      "the count must sit in the page header, opposite the title",
     );
   });
 

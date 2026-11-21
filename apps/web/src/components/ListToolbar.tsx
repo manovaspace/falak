@@ -70,11 +70,25 @@ type ListToolbarProps<T extends string> = {
   chips?: ListToolbarChip[];
   /** Optional handler to clear all chips when more than one chip is present. */
   onClearChips?: () => void;
+  /**
+   * `framed`: sort (outlined) · search (bordered) · filter (filled primary), in
+   * that order. Default keeps filter · search · sort, with an unframed search.
+   */
+  variant?: "default" | "framed";
   className?: string;
 };
 
 const toolButton =
   "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
+
+const framedToolButton =
+  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-primary";
+
+const framedFilterButton =
+  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-primary";
+
+const framedSearchClass =
+  "sm:max-w-none h-11 rounded-xl border border-border bg-card transition-colors focus-within:border-primary [&>div]:h-full [&_input]:h-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:shadow-none [&_input]:focus-visible:ring-0";
 
 const CHIP_EXIT_MS = 150;
 
@@ -139,8 +153,10 @@ export default function ListToolbar<T extends string>({
   pills,
   chips,
   onClearChips,
+  variant = "default",
   className = "",
 }: ListToolbarProps<T>) {
+  const framed = variant === "framed";
   const { t, localizeDigits } = useI18n();
   const entries = useChipEntries(chips);
   const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
@@ -215,26 +231,50 @@ export default function ListToolbar<T extends string>({
     }
   };
 
+  // A framed filter is filled primary, so its count badge flips to the card surface.
+  const filterBadgeClass = framed
+    ? "bg-card text-foreground"
+    : "bg-primary text-primary-foreground";
+
+  const filterButton = filter ? (
+    <button
+      type="button"
+      className={framed ? framedFilterButton : toolButton}
+      aria-label={t("filters")}
+      aria-haspopup="dialog"
+      title={t("filters")}
+      onClick={() => setSheet("filter")}
+    >
+      <Icon name="filter" className="size-5" />
+      {filter.activeCount > 0 && (
+        <span
+          className={`absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold leading-5 tabular-nums ${filterBadgeClass}`}
+        >
+          {localizeDigits(String(filter.activeCount))}
+        </span>
+      )}
+    </button>
+  ) : null;
+
+  const sortButton = sort ? (
+    <button
+      type="button"
+      className={framed ? framedToolButton : toolButton}
+      aria-label={t("sortBy")}
+      aria-haspopup="dialog"
+      title={t("sortBy")}
+      onClick={() => setSheet("sort")}
+    >
+      <Icon name="sort" className="size-5" />
+    </button>
+  ) : null;
+
   return (
     <div className={`space-y-2 ${className}`.trim()}>
       <div className="flex touch-target-field items-center gap-2">
-        {filter && (
-          <button
-            type="button"
-            className={toolButton}
-            aria-label={t("filters")}
-            aria-haspopup="dialog"
-            title={t("filters")}
-            onClick={() => setSheet("filter")}
-          >
-            <Icon name="filter" className="size-5" />
-            {filter.activeCount > 0 && (
-              <span className="absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground tabular-nums">
-                {localizeDigits(String(filter.activeCount))}
-              </span>
-            )}
-          </button>
-        )}
+        {framed && sort && sortButton}
+
+        {!framed && filter && filterButton}
 
         <div className="min-w-0 flex-1">
           <fieldset
@@ -249,7 +289,7 @@ export default function ListToolbar<T extends string>({
               onValueChange={search.onChange}
               onClear={() => search.onChange("")}
               clearLabel={t("clearFilter")}
-              className="sm:max-w-none"
+              className={framed ? framedSearchClass : "sm:max-w-none"}
             />
           </fieldset>
           {search.note ? (
@@ -257,18 +297,9 @@ export default function ListToolbar<T extends string>({
           ) : null}
         </div>
 
-        {sort && (
-          <button
-            type="button"
-            className={toolButton}
-            aria-label={t("sortBy")}
-            aria-haspopup="dialog"
-            title={t("sortBy")}
-            onClick={() => setSheet("sort")}
-          >
-            <Icon name="sort" className="size-5" />
-          </button>
-        )}
+        {framed && filter && filterButton}
+
+        {!framed && sort && sortButton}
       </div>
 
       {pills && pills.groups.length > 0 && (
