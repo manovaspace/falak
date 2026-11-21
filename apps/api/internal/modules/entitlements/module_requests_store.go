@@ -14,7 +14,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 // moduleRequestedPayload is the outbox payload for falak.module.requested.

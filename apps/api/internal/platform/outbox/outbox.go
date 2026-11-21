@@ -2,7 +2,7 @@
 //
 // A payment writes its event in the same transaction as the ledger row, and a
 // Relay publishes committed rows to the message bus. The schema mirrors
-// orbit-message-bus/outbox so this package can be replaced by the shared one if
+// orbit-kit/messagebus/outbox so this package can be replaced by the shared one if
 // the service ever moves to a pgx.Tx-shaped transaction helper.
 package outbox
 
@@ -14,7 +14,7 @@ import (
 	"log/slog"
 	"time"
 
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 const (

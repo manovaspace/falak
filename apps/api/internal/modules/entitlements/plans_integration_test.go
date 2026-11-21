@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 // createLitePlan stores a plan that allows inventory only, so a downgrade from

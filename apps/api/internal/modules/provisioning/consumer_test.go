@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 type fakeEventStore struct {

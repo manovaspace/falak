@@ -9,8 +9,8 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	messagebus "github.com/manovaspace/orbit-message-bus"
-	"github.com/manovaspace/orbit-message-bus/transport"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
+	"github.com/manovaspace/orbit-kit/messagebus/transport"
 )
 
 // The Orbit Auth lifecycle subjects this product consumes from the

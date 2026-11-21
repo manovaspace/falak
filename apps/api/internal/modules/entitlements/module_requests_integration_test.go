@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	messagebus "github.com/manovaspace/orbit-message-bus"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
 
 // subscribeLite gives a fresh organization the lite plan (inventory only).

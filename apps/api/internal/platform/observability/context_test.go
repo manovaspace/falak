@@ -19,7 +19,7 @@ import (
 	fiberobservability "github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 // staticRoles is the narrow role reader the authenticator needs in this test.

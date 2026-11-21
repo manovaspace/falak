@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	messagebus "github.com/manovaspace/orbit-message-bus"
-	"github.com/manovaspace/orbit-message-bus/inproc"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
+	"github.com/manovaspace/orbit-kit/messagebus/inproc"
 )
 
 // TestOrgCreatedOverTheInprocBus is the end-to-end path: an auth.org.created

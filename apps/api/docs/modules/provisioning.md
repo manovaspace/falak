@@ -68,7 +68,7 @@ they read entitlements today.
 
 ## Events
 
-`Consumer` subscribes with `orbit-message-bus` (`transport.FromEnv`) to the
+`Consumer` subscribes with `orbit-kit/messagebus` (`transport.FromEnv`) to the
 three-segment subjects in the Orbit event catalog, version `1`:
 
 | Subject | Action |

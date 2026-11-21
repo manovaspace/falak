@@ -20,7 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )

@@ -21,8 +21,8 @@ PostgreSQL per product and environment.
 
 ## Orbit observability and the Fiber boundary
 
-Use `github.com/manovaspace/orbit-observability` for the shared observability
-runtime. Its [package documentation](../../../../../../../orbit/orbit-observability/README.md)
+Use `github.com/manovaspace/orbit-kit/observability` for the shared observability
+runtime. Its [package documentation](https://github.com/manovaspace/orbit-kit/tree/main/observability)
 and exported API comments own the shared API contract; this document describes
 Falak's integration.
 

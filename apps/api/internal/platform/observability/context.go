@@ -7,7 +7,7 @@ import (
 
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/orbit-auth/tenancy"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 var registerContextAttrsOnce sync.Once

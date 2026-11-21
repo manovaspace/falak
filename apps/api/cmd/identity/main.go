@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"github.com/manovaspace/falak/apps/api/internal/app"
-	orbit "github.com/manovaspace/orbit-observability"
+	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
 func main() {
