@@ -13,16 +13,16 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 -- a. Tables. bank_accounts keeps every column; its name is the only change.
--- squawk-ignore renaming-table -- intentional: the product name is account
+-- squawk-ignore renaming-table,prefer-robust-stmts -- goose wraps this migration in a transaction; intentional: the product name is account
 ALTER TABLE expenses.bank_accounts RENAME TO accounts;
--- squawk-ignore renaming-table -- intentional: the product name is provider
+-- squawk-ignore renaming-table,prefer-robust-stmts -- goose wraps this migration in a transaction; intentional: the product name is provider
 ALTER TABLE expenses.receivers RENAME TO providers;
 
 -- b. Columns on expenses. The foreign keys, partial indexes and the policy
 -- follow the column name because PostgreSQL stores them by attribute number.
--- squawk-ignore renaming-column -- intentional: payer_account_id is the account of the expense
+-- squawk-ignore renaming-column,prefer-robust-stmts -- goose wraps this migration in a transaction; intentional: payer_account_id is the account of the expense
 ALTER TABLE expenses.expenses RENAME COLUMN payer_account_id TO account_id;
--- squawk-ignore renaming-column -- intentional: receiver_id is the provider of the expense
+-- squawk-ignore renaming-column,prefer-robust-stmts -- goose wraps this migration in a transaction; intentional: receiver_id is the provider of the expense
 ALTER TABLE expenses.expenses RENAME COLUMN receiver_id TO provider_id;
 
 -- c. Constraints and indexes that carry the old names. Constraint names are
@@ -191,13 +191,13 @@ $$;
 -- +goose StatementEnd
 
 -- b (reversed). Columns back to the 00044 names.
--- squawk-ignore renaming-column -- rolling back the rename restores the 00044 column name
+-- squawk-ignore renaming-column,prefer-robust-stmts -- goose wraps this migration in a transaction; rolling back the rename restores the 00044 column name
 ALTER TABLE expenses.expenses RENAME COLUMN provider_id TO receiver_id;
--- squawk-ignore renaming-column -- rolling back the rename restores the 00044 column name
+-- squawk-ignore renaming-column,prefer-robust-stmts -- goose wraps this migration in a transaction; rolling back the rename restores the 00044 column name
 ALTER TABLE expenses.expenses RENAME COLUMN account_id TO payer_account_id;
 
 -- a (reversed). Tables back to the 00043 names.
--- squawk-ignore renaming-table -- rolling back the rename restores the 00043 table name
+-- squawk-ignore renaming-table,prefer-robust-stmts -- goose wraps this migration in a transaction; rolling back the rename restores the 00043 table name
 ALTER TABLE expenses.providers RENAME TO receivers;
--- squawk-ignore renaming-table -- rolling back the rename restores the 00043 table name
+-- squawk-ignore renaming-table,prefer-robust-stmts -- goose wraps this migration in a transaction; rolling back the rename restores the 00043 table name
 ALTER TABLE expenses.accounts RENAME TO bank_accounts;
