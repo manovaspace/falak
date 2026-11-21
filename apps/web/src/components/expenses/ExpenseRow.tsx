@@ -51,7 +51,7 @@ export function ExpenseRow({
       className="[--ui-row-gutter:0.5rem]"
       onPress={() => onOpen(expense)}
     >
-      <div className="flex w-full min-w-0 flex-col gap-1.5 py-2.5 text-start">
+      <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
         <p className="m-0 line-clamp-2 break-words text-sm font-semibold text-foreground">
           {truncateExpenseTitle(title)}
           {trailingCategory ? (
@@ -90,9 +90,9 @@ export function ExpenseRow({
               </span>
             ) : null}
           </div>
-          <p className="m-0 shrink-0 text-sm font-bold tabular-nums text-foreground">
+          <p className="m-0 shrink-0 text-base font-bold tabular-nums text-foreground">
             <PriceValue amount={expense.amount} locale={locale} />{" "}
-            <span className="text-[11px] font-normal text-muted-foreground">
+            <span className="text-xs font-normal text-muted-foreground">
               {t("toman")}
             </span>
           </p>

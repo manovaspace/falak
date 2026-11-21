@@ -118,16 +118,16 @@ describe("Expenses Subsystem", () => {
       "toolbar must use the framed variant: sort · search · filter",
     );
     assert.ok(
-      !toolbar.includes("searchExpensesCount"),
-      "search placeholder must not carry the count",
+      toolbar.includes("searchExpensesCount"),
+      "search placeholder must carry the count",
     );
     const page = fs.readFileSync(
       path.resolve(__dirname, "./ExpensesPage.tsx"),
       "utf-8",
     );
     assert.ok(
-      page.includes("expensesCount"),
-      "the count must sit in the page header, opposite the title",
+      !page.includes("count={"),
+      "the count must not sit in the page header; it lives in the search placeholder",
     );
   });
 
