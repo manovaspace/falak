@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/manovaspace/falak/compare/v0.29.0...v0.30.0) (2026-11-21)
+
+
+### Features
+
+* **web:** row-based filter sheet on the kit FilterSheet ([#334](https://github.com/manovaspace/falak/issues/334)) ([1a9a04d](https://github.com/manovaspace/falak/commit/1a9a04d987b2119417f4a6ebf48942bb31e917ce))
+
 ## [0.29.0](https://github.com/manovaspace/falak/compare/v0.28.0...v0.29.0) (2026-11-20)
 
 
