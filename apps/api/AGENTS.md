@@ -3,7 +3,7 @@ read_with:
   - handbook/docs/orbit/architecture/contracts.md
   - handbook/docs/orbit/architecture/go-toolchain.md
   - handbook/docs/orbit/architecture/library-design.md
-  - handbook/docs/orbit/decisions/002-language-selection.md
+  - handbook/docs/orbit/decisions/041-go-service-architecture.md
 ---
 
 # Falak API
