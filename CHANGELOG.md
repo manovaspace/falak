@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.2](https://github.com/manovaspace/falak/compare/v0.31.1...v0.31.2) (2026-11-21)
+
+
+### Bug Fixes
+
+* **web:** tidy version dialog spacing, title, build id and time ([#340](https://github.com/manovaspace/falak/issues/340)) ([7f6f4ff](https://github.com/manovaspace/falak/commit/7f6f4ff9df7d285c983296b7baa75353a11080c7))
+
 ## [0.31.1](https://github.com/manovaspace/falak/compare/v0.31.0...v0.31.1) (2026-11-21)
 
 
