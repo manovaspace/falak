@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/manovaspace/falak/compare/v0.31.0...v0.31.1) (2026-11-21)
+
+
+### Bug Fixes
+
+* **web:** expenses count in search placeholder, divider and type scale ([#338](https://github.com/manovaspace/falak/issues/338)) ([48fab89](https://github.com/manovaspace/falak/commit/48fab8962a2bc5bfe57e779ace3579cf8e1f6552))
+
 ## [0.31.0](https://github.com/manovaspace/falak/compare/v0.30.0...v0.31.0) (2026-11-21)
 
 
