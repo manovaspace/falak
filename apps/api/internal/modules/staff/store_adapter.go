@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
@@ -15,7 +16,18 @@ type StoreAdapter struct {
 	Entitlements *entitlements.PostgresStore
 }
 
-var _ Store = (*StoreAdapter)(nil)
+var (
+	_ Store       = (*StoreAdapter)(nil)
+	_ TenantStore = (*StoreAdapter)(nil)
+)
+
+func (a *StoreAdapter) ProvisionTenant(ctx context.Context, orgID uuid.UUID, name, slug string) (bool, error) {
+	return a.Provisioning.ProvisionOrgWithMetadataCreated(ctx, orgID, name, slug)
+}
+
+func (a *StoreAdapter) RecordStaffAudit(ctx context.Context, orgID uuid.UUID, entry iamaudit.Entry) error {
+	return a.Entitlements.RecordStaffAudit(ctx, orgID, entry)
+}
 
 func (a *StoreAdapter) GetOrg(ctx context.Context, orgID uuid.UUID) (provisioning.OrgRecord, error) {
 	return a.Provisioning.GetOrg(ctx, orgID)

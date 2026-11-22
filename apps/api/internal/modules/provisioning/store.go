@@ -123,22 +123,30 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 // ProvisionOrgWithMetadata provisions an organization while preserving its
 // human-readable display name and slug.
 func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error {
+	_, err := s.ProvisionOrgWithMetadataCreated(ctx, orgID, name, slug)
+	return err
+}
+
+// ProvisionOrgWithMetadataCreated is ProvisionOrgWithMetadata and also reports
+// whether this call created the organization's provisioning row. false means an
+// earlier call or the lifecycle consumer already provisioned it.
+func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.UUID, name, slug string) (bool, error) {
 	if orgID == uuid.Nil {
-		return errors.New("organization id is required")
+		return false, errors.New("organization id is required")
 	}
 	orgCtx := tenancy.WithOrg(ctx, orgID)
 	tx, err := database.BeginTx(orgCtx, s.db, nil)
 	if err != nil {
-		return fmt.Errorf("begin provisioning transaction: %w", err)
+		return false, fmt.Errorf("begin provisioning transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if err := identity.SyncOrganizationRolesTx(orgCtx, tx, orgID); err != nil {
-		return fmt.Errorf("sync system roles: %w", err)
+		return false, fmt.Errorf("sync system roles: %w", err)
 	}
 	enabled, err := entitlements.InsertDefaultSubscriptionTx(orgCtx, tx, orgID, s.defaultPlan, s.defaultModules)
 	if err != nil {
-		return fmt.Errorf("assign default plan: %w", err)
+		return false, fmt.Errorf("assign default plan: %w", err)
 	}
 	var wasInserted bool
 	err = tx.QueryRowContext(orgCtx, `
@@ -150,7 +158,7 @@ func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, n
 		RETURNING (xmax = 0)`,
 		orgID, eventSource, name, slug).Scan(&wasInserted)
 	if err != nil {
-		return fmt.Errorf("insert provisioning row: %w", err)
+		return false, fmt.Errorf("insert provisioning row: %w", err)
 	}
 	if wasInserted {
 		auditPayload := map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)}
@@ -167,14 +175,14 @@ func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, n
 			TargetID:     orgID.String(),
 			After:        auditPayload,
 		}); err != nil {
-			return fmt.Errorf("audit organization provisioning: %w", err)
+			return false, fmt.Errorf("audit organization provisioning: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit provisioning transaction: %w", err)
+		return false, fmt.Errorf("commit provisioning transaction: %w", err)
 	}
 	s.cache(orgID)
-	return nil
+	return wasInserted, nil
 }
 
 // UpdateOrgMetadata updates an organization's display name and vanity slug.

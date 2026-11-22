@@ -35,6 +35,13 @@ const ActionSubscriptionChanged = "subscription.changed"
 // ActionLimitsOverridden names a meter limits override for an organization.
 const ActionLimitsOverridden = "limits.overridden"
 
+// Staff actions in the platform console that create a tenant or invite its
+// owner. The contact of an invitation is never written to the audit.
+const (
+	ActionStaffTenantCreate = "staff.tenant.create"
+	ActionStaffOwnerInvite  = "staff.owner.invite"
+)
+
 // Module request actions: an organization asks for a module its plan does not
 // allow, cancels its own open request, or staff resolve it in the console.
 const (

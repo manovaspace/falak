@@ -2173,6 +2173,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/StaffTenantListResponse" }
         "400": { $ref: "#/components/responses/ApiError", description: An unknown status value (invalid_filter) }
+    post:
+      operationId: staffCreateTenant
+      summary: Create a tenant organization and invite its first owner
+      description: >-
+        Orbit Auth creates the organization and the owner invitation; Falak then provisions the tenant, sets
+        its plan and writes the audit rows. Retrying with the same idempotency_key is safe. A 502 with
+        tenant_provision_incomplete means the organization exists and the retry with the same key completes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCreateTenantRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Tenant created. invite_url is set for a phone owner when TENANT_URL_TEMPLATE is configured, invite_token otherwise.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffCreateTenantResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: name_required, invalid_name, owner_contact_invalid, invalid_idempotency_key, reason_required, invalid_body" }
+        "403": { $ref: "#/components/responses/ApiError", description: The staff account is not allowed to manage organizations }
+        "404": { $ref: "#/components/responses/ApiError", description: plan_not_found }
+        "409": { $ref: "#/components/responses/ApiError", description: "Codes: slug_taken, or conflict (plan is not active)" }
+        "429": { $ref: "#/components/responses/ApiError", description: rate_limited }
+        "502": { $ref: "#/components/responses/ApiError", description: "Codes: upstream_unavailable, or tenant_provision_incomplete (retry with the same idempotency_key)" }
+        "503": { $ref: "#/components/responses/ApiError", description: service_unavailable (organization service is not configured) }
   /api/v1/staff/tenants/{id}:
     get:
       operationId: getStaffTenant
@@ -2190,6 +2218,56 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/StaffTenantDetail" }
         "404": { $ref: "#/components/responses/ApiError", description: Tenant not found }
+  /api/v1/staff/tenants/{id}/owners:
+    get:
+      operationId: staffListTenantOwners
+      summary: List a tenant's owners and admins and its pending owner invitations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Owners and admins, and pending invitations with masked contacts
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTenantOwnersResponse" }
+        "403": { $ref: "#/components/responses/ApiError", description: The staff account is not allowed to manage organizations }
+        "404": { $ref: "#/components/responses/ApiError", description: tenant_not_found }
+        "503": { $ref: "#/components/responses/ApiError", description: service_unavailable (organization service is not configured) }
+  /api/v1/staff/tenants/{id}/owner-invites:
+    post:
+      operationId: staffInviteTenantOwner
+      summary: Invite another owner to a tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffOwnerInviteRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Owner invitation created
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffOwnerInviteResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: owner_contact_invalid, reason_required, invalid_body" }
+        "403": { $ref: "#/components/responses/ApiError", description: The staff account is not allowed to manage organizations }
+        "404": { $ref: "#/components/responses/ApiError", description: tenant_not_found }
+        "429": { $ref: "#/components/responses/ApiError", description: rate_limited }
+        "502": { $ref: "#/components/responses/ApiError", description: upstream_unavailable or tenant_provision_incomplete (the invitation was created but its audit record was not) }
+        "503": { $ref: "#/components/responses/ApiError", description: service_unavailable (organization service is not configured) }
   /api/v1/staff/tenants/{id}/subscription:
     put:
       operationId: updateStaffTenantSubscription
@@ -2683,49 +2761,43 @@ components:
           description: >-
             Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
           enum: [
-            access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
-            account_not_found, account_rename_forbidden, account_unavailable, admin_assignment_forbidden,
-            admin_role_forbidden, asset_required, asset_too_large, assignment_not_found,
+            access_not_assigned, account_fields_required, account_invalid_account_ref,
+            account_invalid_holder_subject, account_not_found, account_rename_forbidden, account_unavailable,
+            admin_assignment_forbidden, admin_role_forbidden, asset_required, asset_too_large, assignment_not_found,
             authentication_required, branding_asset_not_found, category_inactive, category_not_found,
-            color_low_contrast, conflict, date_range_required, display_name_required,
-            duplicate_code, expense_category_exists, expense_category_id_required, expense_category_not_found,
-            expense_category_unavailable, expense_field_config_invalid, expense_file_not_found, expense_invalid_account_id,
-            expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines, expense_invalid_notes,
-            expense_invalid_provider_id, expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
-            expense_lines_disabled, expense_not_found, expense_revision_not_found, expense_total_below_paid,
-            expense_version_conflict, file_required, file_too_large, forbidden,
-            gone, icon_not_square, insufficient_stock, internal_authentication_required,
-            internal_error, invalid_access_state, invalid_action, invalid_amount,
-            invalid_asset_kind, invalid_assignment, invalid_body, invalid_branding,
-            invalid_color, invalid_contact, invalid_cursor, invalid_date,
-            invalid_date_range, invalid_display_name, invalid_file, invalid_filter,
-            invalid_has_movements, invalid_id, invalid_image, invalid_invite,
-            invalid_is_active, invalid_limits, invalid_module, invalid_module_request,
-            invalid_name, invalid_optional_field, invalid_org, invalid_org_id,
-            invalid_pagination, invalid_people_record, invalid_quantity, invalid_query,
-            invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request,
-            invalid_role, invalid_scope, invalid_sort, invalid_status,
-            invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier,
-            invalid_timezone, invalid_token, invite_expired, item_logo_not_found,
-            item_not_found, last_admin, last_owner, location_not_found,
-            method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
-            module_not_in_plan, name_required, no_subscription, not_found,
-            not_owner, note_too_long, optional_field_required, org_id_required,
-            org_not_provisioned, org_required, pattern_required, payload_too_large,
-            payment_account_required, payment_actor_required, payment_already_voided, payment_exceeds_expense_total,
-            payment_exceeds_remaining, payment_idempotency_key_conflict, payment_invalid_idempotency_key, payment_invalid_method,
+            color_low_contrast, conflict, date_range_required, display_name_required, duplicate_code,
+            expense_category_exists, expense_category_id_required, expense_category_not_found,
+            expense_category_unavailable, expense_field_config_invalid, expense_file_not_found,
+            expense_invalid_account_id, expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines,
+            expense_invalid_notes, expense_invalid_provider_id, expense_invalid_title, expense_line_invalid,
+            expense_line_item_unavailable, expense_lines_disabled, expense_not_found, expense_revision_not_found,
+            expense_total_below_paid, expense_version_conflict, file_required, file_too_large, forbidden, gone,
+            icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
+            invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
+            invalid_body, invalid_branding, invalid_color, invalid_contact, invalid_cursor, invalid_date,
+            invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
+            invalid_id, invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active, invalid_limits,
+            invalid_module, invalid_module_request, invalid_name, invalid_optional_field, invalid_org,
+            invalid_org_id, invalid_pagination, invalid_people_record, invalid_quantity, invalid_query,
+            invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request, invalid_role, invalid_scope,
+            invalid_sort, invalid_status, invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier,
+            invalid_timezone, invalid_token, invite_expired, item_logo_not_found, item_not_found, last_admin,
+            last_owner, location_not_found, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
+            module_not_in_plan, name_required, no_subscription, not_found, not_owner, note_too_long,
+            optional_field_required, org_id_required, org_not_provisioned, org_required, owner_contact_invalid,
+            pattern_required, payload_too_large, payment_account_required, payment_actor_required,
+            payment_already_voided, payment_exceeds_expense_total, payment_exceeds_remaining,
+            payment_idempotency_key_conflict, payment_invalid_idempotency_key, payment_invalid_method,
             payment_invalid_note, payment_invalid_reference, payment_not_found, permission_required,
             plan_limit_reached, plan_not_found, primary_required, provider_fields_required,
             provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable,
-            rate_limited, reason_required, reference_conflict, request_already_resolved,
-            request_exists, request_failed, request_id_reused, request_not_found,
-            role_escalation, role_exists, role_in_use, role_not_found,
-            scope_id_required, scope_type_required, service_unavailable, session_expired,
-            storage_mismatch, subject_required, subjects_required, subscription_expired,
-            subscription_suspended, summary_range_too_large, system_role, tenant_not_found,
-            too_many_scopes, too_many_subjects, unknown_optional_field, unknown_permission,
-            unreadable_asset, unsupported_asset_type, unsupported_file_type, unsupported_media_type,
-            upstream_unavailable, version_conflict
+            rate_limited, reason_required, reference_conflict, request_already_resolved, request_exists,
+            request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use,
+            role_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired, slug_taken,
+            storage_mismatch, subject_required, subjects_required, subscription_expired, subscription_suspended,
+            summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete, too_many_scopes,
+            too_many_subjects, unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
+            unsupported_file_type, unsupported_media_type, upstream_unavailable, version_conflict
             ]
         message: { type: string }
         requestId: { type: string, format: uuid }
@@ -3640,6 +3712,76 @@ components:
         open_requests:
           type: array
           items: { $ref: "#/components/schemas/StaffOpenRequest" }
+    StaffCreateTenantRequest:
+      type: object
+      required: [name, idempotency_key, reason]
+      description: Exactly one of owner_phone or owner_email is required.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        slug: { type: string, description: Optional; Orbit Auth validates its format and uniqueness }
+        owner_phone: { type: string, description: E.164 phone of the first owner }
+        owner_email: { type: string, format: email }
+        plan_key: { type: string, description: Optional; must name an active plan }
+        idempotency_key: { type: string, format: uuid }
+        reason: { type: string, minLength: 3 }
+    StaffOwnerInviteRequest:
+      type: object
+      required: [reason]
+      description: Exactly one of owner_phone or owner_email is required.
+      properties:
+        owner_phone: { type: string }
+        owner_email: { type: string, format: email }
+        reason: { type: string, minLength: 3 }
+    StaffOwnerInvite:
+      type: object
+      required: [id, expires_at]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        expires_at: { type: string, format: date-time }
+    StaffCreateTenantResponse:
+      type: object
+      required: [tenant, owner_invite]
+      properties:
+        tenant: { $ref: "#/components/schemas/StaffTenantDetail" }
+        owner_invite: { $ref: "#/components/schemas/StaffOwnerInvite" }
+        invite_url: { type: string, description: "Invitation link (template with the slug, then /invite#token); set only with TENANT_URL_TEMPLATE" }
+        invite_token: { type: string, description: "Invitation token; set only without TENANT_URL_TEMPLATE. A bearer secret, returned once." }
+    StaffOwnerInviteResponse:
+      type: object
+      required: [owner_invite]
+      properties:
+        owner_invite: { $ref: "#/components/schemas/StaffOwnerInvite" }
+        invite_url: { type: string }
+        invite_token: { type: string }
+    StaffTenantOwner:
+      type: object
+      required: [subject, tier, status, joined_at]
+      properties:
+        subject: { type: string }
+        tier: { type: string, enum: [owner, admin] }
+        status: { type: string }
+        joined_at: { type: string, format: date-time }
+    StaffPendingOwnerInvite:
+      type: object
+      required: [id, channel, contact_masked, role, expires_at]
+      properties:
+        id: { type: string }
+        channel: { type: string, enum: [email, phone] }
+        contact_masked: { type: string, description: "Phone: first 4 and last 2 characters shown. Email: first character, then ***, then the domain." }
+        role: { type: string, enum: [owner, admin] }
+        expires_at: { type: string, format: date-time }
+    StaffTenantOwnersResponse:
+      type: object
+      required: [members, pending_invites]
+      properties:
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/StaffTenantOwner" }
+        pending_invites:
+          type: array
+          items: { $ref: "#/components/schemas/StaffPendingOwnerInvite" }
     StaffUpdateSubscriptionRequest:
       type: object
       required: [plan_key, status, reason]

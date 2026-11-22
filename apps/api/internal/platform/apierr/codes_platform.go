@@ -41,6 +41,12 @@ const (
 	NoSubscription       Code = "no_subscription"
 	ModuleInPlan         Code = "module_in_plan"
 	RequestExists        Code = "request_exists"
+
+	// Staff tenant creation and owner invitations.
+	OwnerContactInvalid       Code = "owner_contact_invalid"
+	SlugTaken                 Code = "slug_taken"
+	InvalidIdempotencyKey     Code = "invalid_idempotency_key"
+	TenantProvisionIncomplete Code = "tenant_provision_incomplete"
 )
 
 var platformCodes = []Code{
@@ -73,4 +79,8 @@ var platformCodes = []Code{
 	NoSubscription,
 	ModuleInPlan,
 	RequestExists,
+	OwnerContactInvalid,
+	SlugTaken,
+	InvalidIdempotencyKey,
+	TenantProvisionIncomplete,
 }

@@ -108,7 +108,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'location_not_found' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'owner_contact_invalid' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'slug_taken' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'version_conflict';
     message: string;
     requestId: string;
     timestamp: string;
@@ -1263,6 +1263,86 @@ export type StaffTenantDetail = {
     usage: StaffUsage;
     modules: Array<StaffTenantModule>;
     open_requests: Array<StaffOpenRequest>;
+};
+
+/**
+ * Exactly one of owner_phone or owner_email is required.
+ */
+export type StaffCreateTenantRequest = {
+    name: string;
+    /**
+     * Optional; Orbit Auth validates its format and uniqueness
+     */
+    slug?: string;
+    /**
+     * E.164 phone of the first owner
+     */
+    owner_phone?: string;
+    owner_email?: string;
+    /**
+     * Optional; must name an active plan
+     */
+    plan_key?: string;
+    idempotency_key: string;
+    reason: string;
+};
+
+/**
+ * Exactly one of owner_phone or owner_email is required.
+ */
+export type StaffOwnerInviteRequest = {
+    owner_phone?: string;
+    owner_email?: string;
+    reason: string;
+};
+
+export type StaffOwnerInvite = {
+    id: string;
+    email?: string;
+    phone?: string;
+    expires_at: string;
+};
+
+export type StaffCreateTenantResponse = {
+    tenant: StaffTenantDetail;
+    owner_invite: StaffOwnerInvite;
+    /**
+     * Invitation link (template with the slug, then /invite#token); set only with TENANT_URL_TEMPLATE
+     */
+    invite_url?: string;
+    /**
+     * Invitation token; set only without TENANT_URL_TEMPLATE. A bearer secret, returned once.
+     */
+    invite_token?: string;
+};
+
+export type StaffOwnerInviteResponse = {
+    owner_invite: StaffOwnerInvite;
+    invite_url?: string;
+    invite_token?: string;
+};
+
+export type StaffTenantOwner = {
+    subject: string;
+    tier: 'owner' | 'admin';
+    status: string;
+    joined_at: string;
+};
+
+export type StaffPendingOwnerInvite = {
+    id: string;
+    channel: 'email' | 'phone';
+    /**
+     * Phone: first 4 and last 2 characters shown. Email: first character, then ***, then the domain.
+     */
+    contact_masked: string;
+    role: 'owner' | 'admin';
+    expires_at: string;
+};
+
+export type StaffTenantOwnersResponse = {
+    members: Array<StaffTenantOwner>;
+    pending_invites: Array<StaffPendingOwnerInvite>;
 };
 
 export type StaffUpdateSubscriptionRequest = {
@@ -5829,6 +5909,59 @@ export type ListStaffTenantsResponses = {
 
 export type ListStaffTenantsResponse = ListStaffTenantsResponses[keyof ListStaffTenantsResponses];
 
+export type StaffCreateTenantData = {
+    body: StaffCreateTenantRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/staff/tenants';
+};
+
+export type StaffCreateTenantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type StaffCreateTenantError = StaffCreateTenantErrors[keyof StaffCreateTenantErrors];
+
+export type StaffCreateTenantResponses = {
+    /**
+     * Tenant created. invite_url is set for a phone owner when TENANT_URL_TEMPLATE is configured, invite_token otherwise.
+     */
+    201: StaffCreateTenantResponse;
+};
+
+export type StaffCreateTenantResponse2 = StaffCreateTenantResponses[keyof StaffCreateTenantResponses];
+
 export type GetStaffTenantData = {
     body?: never;
     path: {
@@ -5859,6 +5992,96 @@ export type GetStaffTenantResponses = {
 };
 
 export type GetStaffTenantResponse = GetStaffTenantResponses[keyof GetStaffTenantResponses];
+
+export type StaffListTenantOwnersData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/owners';
+};
+
+export type StaffListTenantOwnersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type StaffListTenantOwnersError = StaffListTenantOwnersErrors[keyof StaffListTenantOwnersErrors];
+
+export type StaffListTenantOwnersResponses = {
+    /**
+     * Owners and admins, and pending invitations with masked contacts
+     */
+    200: StaffTenantOwnersResponse;
+};
+
+export type StaffListTenantOwnersResponse = StaffListTenantOwnersResponses[keyof StaffListTenantOwnersResponses];
+
+export type StaffInviteTenantOwnerData = {
+    body: StaffOwnerInviteRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/owner-invites';
+};
+
+export type StaffInviteTenantOwnerErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type StaffInviteTenantOwnerError = StaffInviteTenantOwnerErrors[keyof StaffInviteTenantOwnerErrors];
+
+export type StaffInviteTenantOwnerResponses = {
+    /**
+     * Owner invitation created
+     */
+    201: StaffOwnerInviteResponse;
+};
+
+export type StaffInviteTenantOwnerResponse = StaffInviteTenantOwnerResponses[keyof StaffInviteTenantOwnerResponses];
 
 export type UpdateStaffTenantSubscriptionData = {
     body: StaffUpdateSubscriptionRequest;

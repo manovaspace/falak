@@ -71,6 +71,8 @@ type RouteDependencies struct {
 	StaffStore            staff.Store
 	StaffAudit            staff.AuditReader
 	StaffAuthenticator    *staff.StaffAuthenticator
+	// StaffTenants provisions the tenants the console creates. It is the staff store.
+	StaffTenants staff.TenantStore
 	// OrgProvisioner provisions an organization that an invitation accepted
 	// through Falak has just joined, before its Falak roles are granted.
 	OrgProvisioner identity.OrgProvisioner
@@ -278,9 +280,13 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	staffGroup := v1.Group("/staff", staff.StaffAuth(dependencies.StaffAuthenticator))
 	staff.Handler{
-		Store:  dependencies.StaffStore,
-		Audit:  dependencies.StaffAudit,
-		Usages: dependencies.PlanUsages,
+		Store:             dependencies.StaffStore,
+		Audit:             dependencies.StaffAudit,
+		Usages:            dependencies.PlanUsages,
+		Tenants:           dependencies.StaffTenants,
+		GatewayURL:        dependencies.AuthGateway,
+		Client:            dependencies.HTTPClient,
+		TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.RegisterRoutes(staffGroup)
 }
 

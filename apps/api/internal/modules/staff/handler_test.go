@@ -163,7 +163,7 @@ func (m *mockStore) ListPlans(ctx context.Context) ([]entitlements.Plan, error) 
 func (m *mockStore) GetPlan(ctx context.Context, key string) (entitlements.Plan, error) {
 	p, ok := m.plans[key]
 	if !ok {
-		return entitlements.Plan{}, fmt.Errorf("plan %s not found", key)
+		return entitlements.Plan{}, fmt.Errorf("%w: %s", entitlements.ErrPlanNotFound, key)
 	}
 	return p, nil
 }

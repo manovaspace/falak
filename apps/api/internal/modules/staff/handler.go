@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,12 +49,24 @@ type Handler struct {
 	// Usages holds the live counter of each plan meter. It is the same value
 	// the launcher handler gets, so the console shows what is enforced.
 	Usages planlimits.Usages
+	// Tenants provisions the tenants the console creates and writes their audit rows.
+	Tenants TenantStore
+	// GatewayURL and Client reach the Orbit Auth staff organization routes. An
+	// empty GatewayURL answers 503 on those routes. A nil Client gets an 8 second timeout.
+	GatewayURL string
+	Client     *http.Client
+	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
+	// https://{slug}.falak.demo.manova.space. It sets the invitation links.
+	TenantURLTemplate string
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
 func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/tenants", h.listTenants)
 	router.Get("/tenants/:id", h.getTenant)
+	router.Post("/tenants", h.createTenant)
+	router.Get("/tenants/:id/owners", h.listTenantOwners)
+	router.Post("/tenants/:id/owner-invites", h.inviteTenantOwner)
 	router.Put("/tenants/:id/subscription", h.updateSubscription)
 	router.Put("/tenants/:id/limits", h.updateLimits)
 	router.Post("/tenants/:id/modules/:key/toggle", h.toggleModule)

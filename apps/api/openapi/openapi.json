@@ -786,6 +786,7 @@
               "invalid_filter",
               "invalid_has_movements",
               "invalid_id",
+              "invalid_idempotency_key",
               "invalid_image",
               "invalid_invite",
               "invalid_is_active",
@@ -834,6 +835,7 @@
               "org_id_required",
               "org_not_provisioned",
               "org_required",
+              "owner_contact_invalid",
               "pattern_required",
               "payload_too_large",
               "payment_account_required",
@@ -872,6 +874,7 @@
               "scope_type_required",
               "service_unavailable",
               "session_expired",
+              "slug_taken",
               "storage_mismatch",
               "subject_required",
               "subjects_required",
@@ -880,6 +883,7 @@
               "summary_range_too_large",
               "system_role",
               "tenant_not_found",
+              "tenant_provision_incomplete",
               "too_many_scopes",
               "too_many_subjects",
               "unknown_optional_field",
@@ -4020,6 +4024,69 @@
         ],
         "type": "object"
       },
+      "StaffCreateTenantRequest": {
+        "description": "Exactly one of owner_phone or owner_email is required.",
+        "properties": {
+          "idempotency_key": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "owner_email": {
+            "format": "email",
+            "type": "string"
+          },
+          "owner_phone": {
+            "description": "E.164 phone of the first owner",
+            "type": "string"
+          },
+          "plan_key": {
+            "description": "Optional; must name an active plan",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          },
+          "slug": {
+            "description": "Optional; Orbit Auth validates its format and uniqueness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "idempotency_key",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffCreateTenantResponse": {
+        "properties": {
+          "invite_token": {
+            "description": "Invitation token; set only without TENANT_URL_TEMPLATE. A bearer secret, returned once.",
+            "type": "string"
+          },
+          "invite_url": {
+            "description": "Invitation link (template with the slug, then /invite#token); set only with TENANT_URL_TEMPLATE",
+            "type": "string"
+          },
+          "owner_invite": {
+            "$ref": "#/components/schemas/StaffOwnerInvite"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/StaffTenantDetail"
+          }
+        },
+        "required": [
+          "tenant",
+          "owner_invite"
+        ],
+        "type": "object"
+      },
       "StaffLimitOverrides": {
         "properties": {
           "changed_by": {
@@ -4185,6 +4252,103 @@
           "module",
           "note",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffOwnerInvite": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "StaffOwnerInviteRequest": {
+        "description": "Exactly one of owner_phone or owner_email is required.",
+        "properties": {
+          "owner_email": {
+            "format": "email",
+            "type": "string"
+          },
+          "owner_phone": {
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffOwnerInviteResponse": {
+        "properties": {
+          "invite_token": {
+            "type": "string"
+          },
+          "invite_url": {
+            "type": "string"
+          },
+          "owner_invite": {
+            "$ref": "#/components/schemas/StaffOwnerInvite"
+          }
+        },
+        "required": [
+          "owner_invite"
+        ],
+        "type": "object"
+      },
+      "StaffPendingOwnerInvite": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "phone"
+            ],
+            "type": "string"
+          },
+          "contact_masked": {
+            "description": "Phone: first 4 and last 2 characters shown. Email: first character, then ***, then the domain.",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "contact_masked",
+          "role",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -4413,6 +4577,55 @@
           "description_en",
           "icon",
           "state"
+        ],
+        "type": "object"
+      },
+      "StaffTenantOwner": {
+        "properties": {
+          "joined_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "owner",
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "tier",
+          "status",
+          "joined_at"
+        ],
+        "type": "object"
+      },
+      "StaffTenantOwnersResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/StaffTenantOwner"
+            },
+            "type": "array"
+          },
+          "pending_invites": {
+            "items": {
+              "$ref": "#/components/schemas/StaffPendingOwnerInvite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "pending_invites"
         ],
         "type": "object"
       },
@@ -10065,6 +10278,74 @@
           }
         },
         "summary": "List tenants with pagination and search"
+      },
+      "post": {
+        "description": "Orbit Auth creates the organization and the owner invitation; Falak then provisions the tenant, sets its plan and writes the audit rows. Retrying with the same idempotency_key is safe. A 502 with tenant_provision_incomplete means the organization exists and the retry with the same key completes it.",
+        "operationId": "staffCreateTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffCreateTenantResponse"
+                }
+              }
+            },
+            "description": "Tenant created. invite_url is set for a phone owner when TENANT_URL_TEMPLATE is configured, invite_token otherwise.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: name_required, invalid_name, owner_contact_invalid, invalid_idempotency_key, reason_required, invalid_body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage organizations"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "plan_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: slug_taken, or conflict (plan is not active)"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "rate_limited"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: upstream_unavailable, or tenant_provision_incomplete (retry with the same idempotency_key)"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable (organization service is not configured)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a tenant organization and invite its first owner"
       }
     },
     "/api/v1/staff/tenants/{id}": {
@@ -10218,6 +10499,136 @@
           }
         },
         "summary": "Emergency enable or disable a module for a tenant"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/owner-invites": {
+      "post": {
+        "operationId": "staffInviteTenantOwner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffOwnerInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOwnerInviteResponse"
+                }
+              }
+            },
+            "description": "Owner invitation created",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: owner_contact_invalid, reason_required, invalid_body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage organizations"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "tenant_not_found"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "rate_limited"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "upstream_unavailable or tenant_provision_incomplete (the invitation was created but its audit record was not)"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable (organization service is not configured)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Invite another owner to a tenant"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/owners": {
+      "get": {
+        "operationId": "staffListTenantOwners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTenantOwnersResponse"
+                }
+              }
+            },
+            "description": "Owners and admins, and pending invitations with masked contacts",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage organizations"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "tenant_not_found"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable (organization service is not configured)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List a tenant's owners and admins and its pending owner invitations"
       }
     },
     "/api/v1/staff/tenants/{id}/subscription": {
