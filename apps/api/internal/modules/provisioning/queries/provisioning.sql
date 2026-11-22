@@ -45,3 +45,11 @@ FROM provisioning.orgs
 WHERE (sqlc.arg(search)::text = '' OR name ILIKE '%' || sqlc.arg(search)::text || '%' OR slug ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (sqlc.narg(only_ids)::text IS NULL OR org_id = ANY(string_to_array(sqlc.narg(only_ids)::text, ',')::uuid[]))
   AND (sqlc.narg(except_ids)::text IS NULL OR NOT (org_id = ANY(string_to_array(sqlc.narg(except_ids)::text, ',')::uuid[])));
+
+-- name: SetOrgStatus :execrows
+-- Applies one organization status event. The row changes only when the event
+-- is strictly newer than the stored status_at (NULL means never set).
+UPDATE provisioning.orgs
+SET status = sqlc.arg(status)::text, status_at = sqlc.arg(status_at)::timestamptz
+WHERE org_id = sqlc.arg(org_id)::uuid
+  AND (status_at IS NULL OR status_at < sqlc.arg(status_at)::timestamptz);

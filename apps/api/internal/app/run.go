@@ -178,6 +178,9 @@ func Run(mode Mode) error {
 		FallbackOrg:     cfg.DefaultOrgID,
 		RequireOrgClaim: !cfg.TenancyFallback,
 		Provisioning:    provisioningStore,
+		// The lifecycle gate reads membership, organization and account state
+		// from the shared database in every mode, on every request.
+		States: identity.NewPostgresAccessStates(db),
 	}
 	// The identity data owner consumes the Orbit Auth lifecycle events. The
 	// in-process transport cannot receive events from another service, so the

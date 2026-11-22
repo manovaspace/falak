@@ -8,17 +8,25 @@ import (
 	"github.com/google/uuid"
 )
 
-// ownerGuardSQL counts the other organization-wide owners of one organization.
-// It is deliberately scoped to org-wide grants: a location-scoped owner
-// assignment does not confer ownership of the organization.
+// ownerGuardSQL counts the other organization-wide owners of one organization
+// who can act: a suspended or removed membership, or a disabled account, does
+// not keep the organization owned. It is deliberately scoped to org-wide grants:
+// a location-scoped owner assignment does not confer ownership of the
+// organization. The predicates match CountOtherOrgWideAdmins.
 const ownerGuardSQL = `
-	SELECT COUNT(DISTINCT subject)
-	FROM identity.role_assignments
-	WHERE org_id = $1
-	  AND role_key = $2
-	  AND scope_type = ''
-	  AND scope_id = ''
-	  AND subject <> $3`
+	SELECT COUNT(DISTINCT ra.subject)
+	FROM identity.role_assignments ra
+	WHERE ra.org_id = $1
+	  AND ra.role_key = $2
+	  AND ra.scope_type = ''
+	  AND ra.scope_id = ''
+	  AND ra.subject <> $3
+	  AND NOT EXISTS (
+	    SELECT 1 FROM identity.membership_states ms
+	    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+	  AND NOT EXISTS (
+	    SELECT 1 FROM identity.account_states a
+	    WHERE a.subject = ra.subject AND a.status = 'disabled')`
 
 // advisoryLockNamespaceIAM is the 32-bit namespace key used for PostgreSQL
 // advisory locks on IAM role definition and assignment mutations. Combined
@@ -59,14 +67,24 @@ func ensureLastOwnerRemainsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, 
 	if !holds {
 		return nil
 	}
-	var others int
-	if err := tx.QueryRowContext(ctx, ownerGuardSQL, orgID, string(RoleOwner), subject).Scan(&others); err != nil {
-		return fmt.Errorf("count organization owners: %w", err)
+	others, err := countOtherActingOwnersTx(ctx, tx, orgID, subject)
+	if err != nil {
+		return err
 	}
 	if others == 0 {
 		return ErrLastOwner
 	}
 	return nil
+}
+
+// countOtherActingOwnersTx counts the organization-wide owners other than subject
+// who can act. It runs in the caller's transaction.
+func countOtherActingOwnersTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, subject string) (int, error) {
+	var others int
+	if err := tx.QueryRowContext(ctx, ownerGuardSQL, orgID, string(RoleOwner), subject).Scan(&others); err != nil {
+		return 0, fmt.Errorf("count organization owners: %w", err)
+	}
+	return others, nil
 }
 
 // isOrgWideOwnerGrant reports whether one assignment is an organization-wide

@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -52,9 +53,17 @@ FROM provisioning.orgs
 WHERE org_id = $1
 `
 
-func (q *Queries) GetProvisionedOrg(ctx context.Context, orgID uuid.UUID) (ProvisioningOrg, error) {
+type GetProvisionedOrgRow struct {
+	OrgID         uuid.UUID
+	ProvisionedAt time.Time
+	Source        string
+	Name          string
+	Slug          string
+}
+
+func (q *Queries) GetProvisionedOrg(ctx context.Context, orgID uuid.UUID) (GetProvisionedOrgRow, error) {
 	row := q.db.QueryRowContext(ctx, getProvisionedOrg, orgID)
-	var i ProvisioningOrg
+	var i GetProvisionedOrgRow
 	err := row.Scan(
 		&i.OrgID,
 		&i.ProvisionedAt,
@@ -96,15 +105,23 @@ FROM provisioning.orgs
 ORDER BY org_id
 `
 
-func (q *Queries) ListProvisionedOrgs(ctx context.Context) ([]ProvisioningOrg, error) {
+type ListProvisionedOrgsRow struct {
+	OrgID         uuid.UUID
+	ProvisionedAt time.Time
+	Source        string
+	Name          string
+	Slug          string
+}
+
+func (q *Queries) ListProvisionedOrgs(ctx context.Context) ([]ListProvisionedOrgsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listProvisionedOrgs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProvisioningOrg
+	var items []ListProvisionedOrgsRow
 	for rows.Next() {
-		var i ProvisioningOrg
+		var i ListProvisionedOrgsRow
 		if err := rows.Scan(
 			&i.OrgID,
 			&i.ProvisionedAt,
@@ -143,12 +160,20 @@ type SearchOrgsFilteredParams struct {
 	PageLimit  int32
 }
 
+type SearchOrgsFilteredRow struct {
+	OrgID         uuid.UUID
+	ProvisionedAt time.Time
+	Source        string
+	Name          string
+	Slug          string
+}
+
 // only_ids and except_ids are comma-separated organization ids, the same
 // convention plans.sql uses for module lists, so sqlc emits no array parameter
 // (an array needs github.com/lib/pq, which this module does not depend on).
 // NULL means no restriction. An empty string in only_ids matches no
 // organization; an empty string in except_ids removes none.
-func (q *Queries) SearchOrgsFiltered(ctx context.Context, arg SearchOrgsFilteredParams) ([]ProvisioningOrg, error) {
+func (q *Queries) SearchOrgsFiltered(ctx context.Context, arg SearchOrgsFilteredParams) ([]SearchOrgsFilteredRow, error) {
 	rows, err := q.db.QueryContext(ctx, searchOrgsFiltered,
 		arg.Search,
 		arg.OnlyIds,
@@ -160,9 +185,9 @@ func (q *Queries) SearchOrgsFiltered(ctx context.Context, arg SearchOrgsFiltered
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProvisioningOrg
+	var items []SearchOrgsFilteredRow
 	for rows.Next() {
-		var i ProvisioningOrg
+		var i SearchOrgsFilteredRow
 		if err := rows.Scan(
 			&i.OrgID,
 			&i.ProvisionedAt,
@@ -181,6 +206,29 @@ func (q *Queries) SearchOrgsFiltered(ctx context.Context, arg SearchOrgsFiltered
 		return nil, err
 	}
 	return items, nil
+}
+
+const setOrgStatus = `-- name: SetOrgStatus :execrows
+UPDATE provisioning.orgs
+SET status = $1::text, status_at = $2::timestamptz
+WHERE org_id = $3::uuid
+  AND (status_at IS NULL OR status_at < $2::timestamptz)
+`
+
+type SetOrgStatusParams struct {
+	Status   string
+	StatusAt time.Time
+	OrgID    uuid.UUID
+}
+
+// Applies one organization status event. The row changes only when the event
+// is strictly newer than the stored status_at (NULL means never set).
+func (q *Queries) SetOrgStatus(ctx context.Context, arg SetOrgStatusParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOrgStatus, arg.Status, arg.StatusAt, arg.OrgID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateOrgMetadata = `-- name: UpdateOrgMetadata :exec

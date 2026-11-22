@@ -48,6 +48,9 @@ type AccessStore interface {
 	// GrantInviteRoles gives the subject the named organization-wide roles when
 	// an invitation is accepted. The organization comes from ctx.
 	GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error
+	// ActivateAcceptedMembership lifts a stored removal of the subject when an
+	// invitation is accepted without a role to grant. The organization comes from ctx.
+	ActivateAcceptedMembership(ctx context.Context, subject string) error
 }
 
 // RoleDefinition is one role as the IAM API returns it. System roles are seeded
@@ -107,7 +110,7 @@ var (
 	ErrAssignmentTargetIsAdmin = errors.New("cannot modify admin or developer role assignment")
 	// ErrLastAdmin refuses a change that would leave no admin or developer.
 	ErrLastAdmin = errors.New("at least one Falak admin must remain assigned")
-	// ErrLastOwner refuses removing, suspending or demoting the only
+	// ErrLastOwner refuses removing or demoting the only
 	// organization-wide owner.
 	ErrLastOwner = errors.New("at least one Falak owner must remain assigned")
 	// ErrRoleNotFound is returned when a role key is not visible in the

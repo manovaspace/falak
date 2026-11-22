@@ -29,7 +29,16 @@ func (q *Queries) AccessDisplayName(ctx context.Context, arg AccessDisplayNamePa
 }
 
 const accessSubjectIsAdmin = `-- name: AccessSubjectIsAdmin :one
-SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 AND role_key IN ('admin', 'developer'))
+SELECT EXISTS(
+  SELECT 1 FROM identity.role_assignments ra
+  WHERE ra.subject = $1 AND ra.org_id = $2 AND ra.role_key IN ('admin', 'developer')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+)
 `
 
 type AccessSubjectIsAdminParams struct {
@@ -37,6 +46,7 @@ type AccessSubjectIsAdminParams struct {
 	OrgID   uuid.UUID
 }
 
+// A suspended or removed membership, or a disabled account, is not an admin.
 func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, arg AccessSubjectIsAdminParams) (bool, error) {
 	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.Subject, arg.OrgID)
 	var exists bool
@@ -77,7 +87,15 @@ func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, arg ListAccess
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT DISTINCT role_key FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 ORDER BY role_key
+SELECT DISTINCT ra.role_key FROM identity.role_assignments ra
+WHERE ra.subject = $1 AND ra.org_id = $2
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.role_key
 `
 
 type ListRolesParams struct {
@@ -85,6 +103,8 @@ type ListRolesParams struct {
 	OrgID   uuid.UUID
 }
 
+// A suspended or removed membership, or a disabled account, holds no role
+// here: the request gate already refuses them, and this read is the second check.
 func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listRoles, arg.Subject, arg.OrgID)
 	if err != nil {

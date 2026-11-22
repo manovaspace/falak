@@ -50,7 +50,61 @@ Orbit Auth becomes usable in Falak without an operator.
   `identity.role_assignments` rows in one organization and one transaction. Another organization's rows and
   another subject's rows are untouched. A non-empty removal writes one
   `assignments.removed` audit row with actor `system:auth-event` and the
-  removed grants as its before value.
+  removed grants as its before value. The consumer does not call it directly;
+  `RemoveMembership` does, under the state rule below.
+
+## Lifecycle state
+
+Orbit Auth lifecycle events are recorded as state, not as role changes alone.
+Tables (migration `00054`):
+
+- `identity.membership_states` holds one row per (organization, subject): a
+  `status` (`active`, `suspended`, `removed`) with `status_at`, and an optional
+  `tier` with `tier_at`. No row means active with no tier.
+- `identity.account_states` holds one row per Orbit account: `status`
+  (`active`, `disabled`) with `status_at`. It has no tenant column and no
+  row-level security policy.
+- `provisioning.orgs` gains `status` (`active`, `suspended`) and `status_at`.
+
+Every state write takes the event's `occurred_at` (the envelope timestamp when
+the payload omits it) and applies only when that time is strictly newer than the
+stored one. A stale or repeated event changes nothing, so out-of-order and
+redelivered events converge on the same state.
+
+- A removal that applies deletes the subject's Falak role assignments and writes
+  one `assignments.removed` audit row. A stale removal changes nothing. The Falak
+  last-owner guard does not apply to an Orbit removal, so the removal is always
+  recorded and acknowledged. When the removed subject held the organization-wide
+  owner role and no other owner who can act remains, the consumer logs a Warn
+  line (`NoOwnerLeft`); Orbit Auth protects its own last owner.
+- A suspension sets the membership state only. Roles are kept and the seat is
+  still counted; the person is refused at request time (see Request gate).
+- A reactivation sets the membership back to active. No role is restored
+  because none was removed.
+- An add grants the tier role only when the stored status is not removed, and
+  the tier that decides the role is the stored one.
+- A tier change (`auth.membership.role_changed`) grants the new tier's system
+  role and revokes the previous one. The Falak guards may refuse the revoke
+  (last owner, last admin that can act); the role is then kept, the event is
+  still acknowledged, and the decision is logged.
+- `org.suspended` and `org.reactivated` write `provisioning.orgs.status`. An
+  organization with no provisioning row is logged and acknowledged.
+- `user.disabled` and `user.enabled` write `identity.account_states`.
+
+## Request gate state checks
+
+`identity.Authenticator` reads the lifecycle state on every authenticated request
+with an organization (one query, never cached), after the provisioning check:
+
+| State | Response |
+| --- | --- |
+| account disabled | `401 invalid_token` |
+| organization suspended | `403 org_suspended` |
+| membership suspended | `403 membership_suspended` |
+| membership removed | `403 membership_removed` |
+
+Verified-only routes (no organization) check the account only. A state read
+error answers `500`.
 
 ## Request gate
 
@@ -76,8 +130,14 @@ three-segment subjects in the Orbit event catalog, version `1`:
 | --- | --- |
 | `auth.org.created` | `ProvisionOrg` |
 | `auth.membership.added` | an active member with Orbit `role` `owner` (the organization's creator) gets the Falak `owner` role, and an active `admin` gets the Falak `admin` role (`GrantTierRole`); a repeated event grants nothing; any other tier only gets a log line, and no role is implied |
-| `auth.membership.removed` | remove the subject's role assignments in that organization |
-| `auth.membership.suspended` | remove the subject's role assignments in that organization |
+| `auth.membership.removed` | records the removal; deletes the subject's role assignments only when the removal is newer than the stored status |
+| `auth.membership.suspended` | records the suspension only; roles are kept |
+| `auth.membership.reactivated` | records the membership as active; no role change |
+| `auth.membership.role_changed` | records the tier; grants the new tier role and revokes the previous one |
+| `auth.org.suspended` | records the organization as suspended |
+| `auth.org.reactivated` | records the organization as active |
+| `auth.user.disabled` | records the account as disabled |
+| `auth.user.enabled` | records the account as active |
 
 A malformed or unsupported payload is logged and acknowledged; a database error
 is returned so the transport retries. Handlers are idempotent on the envelope

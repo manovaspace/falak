@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -58,19 +60,37 @@ func TestMembershipRemovedRevokesFalakGrantsOverTheBus(t *testing.T) {
 		t.Fatalf("start consumer: %v", err)
 	}
 
-	publishRemoved := func(subject string) {
+	publish := func(subjectType, status, subject string) {
 		t.Helper()
-		payload, err := json.Marshal(map[string]string{"org_id": testutil.OrgID.String(), "user_id": subject, "status": "removed"})
+		payload, err := json.Marshal(map[string]string{"org_id": testutil.OrgID.String(), "user_id": subject, "status": status})
 		if err != nil {
 			t.Fatal(err)
 		}
 		envelope := messagebus.Envelope{
-			ID: uuid.NewString(), Type: provisioning.SubjectMembershipRemoved, Timestamp: time.Now().UTC(),
+			ID: uuid.NewString(), Type: subjectType, Timestamp: time.Now().UTC(),
 			CorrelationID: uuid.NewString(), Payload: payload, Metadata: map[string]string{"version": "1"},
 		}
-		if err := bus.Publish(ctx, provisioning.SubjectMembershipRemoved, envelope); err != nil {
-			t.Fatalf("publish auth.membership.removed: %v", err)
+		if err := bus.Publish(ctx, subjectType, envelope); err != nil {
+			t.Fatalf("publish %s: %v", subjectType, err)
 		}
+	}
+	publishRemoved := func(subject string) {
+		t.Helper()
+		publish(provisioning.SubjectMembershipRemoved, "removed", subject)
+	}
+	membershipStatus := func(subject string) string {
+		t.Helper()
+		var status string
+		err := db.QueryRowContext(ctx,
+			`SELECT status FROM identity.membership_states WHERE org_id = $1 AND subject = $2`,
+			testutil.OrgID, subject).Scan(&status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ""
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status
 	}
 	grantCount := func(subject string) int {
 		t.Helper()
@@ -119,5 +139,28 @@ func TestMembershipRemovedRevokesFalakGrantsOverTheBus(t *testing.T) {
 	}
 	if got := auditCount(removed); got != 1 {
 		t.Fatalf("audit rows after replay = %d, want 1", got)
+	}
+
+	// A suspension records the state and keeps the Falak grants: the member is
+	// only refused at request time, and the roles come back on reactivation.
+	suspended := "suspended-" + uuid.NewString()
+	if err := access.ReplaceAssignment(orgCtx, identity.ReplaceAssignmentInput{
+		Subject: suspended, Roles: []string{"staff"}, ActorSubject: "integration-test", CanManageAdmins: true,
+	}); err != nil {
+		t.Fatalf("grant staff to suspended member: %v", err)
+	}
+	publish(provisioning.SubjectMembershipSuspended, "suspended", suspended)
+	deadline = time.Now().Add(3 * time.Second)
+	for membershipStatus(suspended) != "suspended" {
+		if time.Now().After(deadline) {
+			t.Fatal("membership.suspended did not record the suspended state before the deadline")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := grantCount(suspended); got != 1 {
+		t.Fatalf("suspended member's grants = %d, want 1 kept", got)
+	}
+	if got := auditCount(suspended); got != 0 {
+		t.Fatalf("assignment.removed audit rows for suspended member = %d, want 0", got)
 	}
 }

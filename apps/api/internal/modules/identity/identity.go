@@ -136,6 +136,11 @@ type Authenticator struct {
 	// Provisioning gates an organization that Orbit Auth created but Falak has
 	// not seeded yet. nil is permissive and exists for route contract tests.
 	Provisioning ProvisioningChecker
+	// States enforces the Orbit lifecycle on every authenticated request: a
+	// disabled account, a suspended organization, a suspended or removed
+	// membership. It is read on each request and never cached. nil is
+	// permissive and exists for unit tests; every process wires it.
+	States AccessStates
 }
 
 func (a Authenticator) tenancyOptions() []tenancy.Option {
@@ -163,10 +168,30 @@ func (a Authenticator) MiddlewareVerified() fiber.Handler {
 		if err != nil {
 			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 		}
+		if err := a.refuseDisabledAccount(c, claims.Subject); err != nil {
+			return err
+		}
 		c.SetContext(middleware.WithSubject(c.Context(), claims.Subject))
 		orbit.AnnotateSpan(c.Context())
 		return c.Next()
 	}
+}
+
+// refuseDisabledAccount answers 401 invalid_token, the answer of an invalid token,
+// when the Orbit account is disabled. It is the only lifecycle check the
+// verified-only routes make: they run without an active organization.
+func (a Authenticator) refuseDisabledAccount(c fiber.Ctx, subject string) error {
+	if a.States == nil {
+		return nil
+	}
+	account, err := a.States.AccountState(c.Context(), subject)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
+	}
+	if account == AccountDisabled {
+		return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
+	}
+	return nil
 }
 
 func (a Authenticator) MiddlewareAny(permissions ...authorization.Permission) fiber.Handler {
@@ -259,6 +284,22 @@ func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticat
 		}
 		if !provisioned {
 			return authenticatedRequest{}, true, middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgNotProvisioned, "organization is not provisioned")
+		}
+	}
+	if a.States != nil {
+		state, err := a.States.AccessState(c.Context(), orgID, subject)
+		if err != nil {
+			return authenticatedRequest{}, false, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
+		}
+		switch {
+		case state.Account == AccountDisabled:
+			return authenticatedRequest{}, false, apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
+		case state.Org == OrgSuspended:
+			return authenticatedRequest{}, true, middleware.RespondError(c, fiber.StatusForbidden, apierr.OrgSuspended, "organization is suspended")
+		case state.Membership == MembershipSuspended:
+			return authenticatedRequest{}, true, middleware.RespondError(c, fiber.StatusForbidden, apierr.MembershipSuspended, "membership is suspended")
+		case state.Membership == MembershipRemoved:
+			return authenticatedRequest{}, true, middleware.RespondError(c, fiber.StatusForbidden, apierr.MembershipRemoved, "not a member of this organization")
 		}
 	}
 	// Role and assignment reads are cached for this request only.

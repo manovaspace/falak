@@ -9,7 +9,9 @@ import (
 )
 
 // SeatsUsage counts the seats of an organization: the distinct subjects that
-// hold at least one Falak role in it. Removing an Orbit membership deletes the
+// hold at least one Falak role in it. A suspended member keeps the seat: the
+// suspension keeps their role assignments, and the request gate only refuses
+// them while suspended, so they are counted. A removed membership deletes the
 // subject's role assignments (RemoveSubjectAssignmentsTx), so a removed member
 // stops holding a seat. Orbit memberships without a Falak role are not counted:
 // the membership list belongs to Orbit Auth and is not stored here.
