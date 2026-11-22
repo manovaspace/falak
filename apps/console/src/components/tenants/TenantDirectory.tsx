@@ -18,12 +18,14 @@ import { useState } from "react";
 import { listStaffPlans, listStaffTenants } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { Icon } from "../Icon";
+import { CreateTenantDialog } from "./CreateTenantDialog";
 
 export function TenantDirectory() {
   const { t, locale, localizeDigits } = useI18n();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [planFilter, setPlanFilter] = useState<string>("all");
+  const [createOpen, setCreateOpen] = useState(false);
 
   const { data: plansData } = useQuery({
     queryKey: ["staff", "plans"],
@@ -86,7 +88,7 @@ export function TenantDirectory() {
   return (
     <div className="flex flex-col gap-6">
       {/* Title & Stats */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {t("nav_tenants")}
@@ -96,7 +98,17 @@ export function TenantDirectory() {
             {localizeDigits(tenantsData?.total ?? tenants.length)}
           </p>
         </div>
+        <Button
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          className="min-h-11 w-full gap-1.5 text-sm sm:w-auto"
+        >
+          <Icon name="plus" className="size-4" />
+          {t("new_tenant")}
+        </Button>
       </div>
+
+      <CreateTenantDialog open={createOpen} onOpenChange={setCreateOpen} />
 
       {/* Filter Toolbar */}
       <Card className="border-border">

@@ -16,6 +16,7 @@ import { useI18n } from "../../lib/i18n";
 import { Icon } from "../Icon";
 import { ChangeSubscriptionDialog } from "./ChangeSubscriptionDialog";
 import { OverrideLimitsDialog } from "./OverrideLimitsDialog";
+import { TenantOwnersSection } from "./TenantOwnersSection";
 import { ToggleModuleDialog } from "./ToggleModuleDialog";
 
 interface TenantDetailViewProps {
@@ -444,6 +445,9 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
           </div>
         </CardContent>
       </Card>
+
+      {/* 4b. Owners and admins, pending owner invitations */}
+      <TenantOwnersSection orgID={orgID} />
 
       {/* 5. Open Upgrade Requests for this Tenant */}
       {tenant.open_requests && tenant.open_requests.length > 0 && (

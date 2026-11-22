@@ -16,6 +16,10 @@ export type StaffWriteErrorKey = Extract<
   | "staff_module_not_in_plan"
   | "staff_limit_negative"
   | "staff_request_resolved"
+  | "staff_owner_contact_invalid"
+  | "staff_slug_taken"
+  | "staff_tenant_provision_incomplete"
+  | "staff_service_unavailable"
 >;
 
 const STAFF_CODE_KEYS = new Map<string, StaffWriteErrorKey>([
@@ -24,6 +28,9 @@ const STAFF_CODE_KEYS = new Map<string, StaffWriteErrorKey>([
   ["module_not_in_plan", "staff_module_not_in_plan"],
   ["invalid_limits", "staff_limit_negative"],
   ["request_already_resolved", "staff_request_resolved"],
+  ["owner_contact_invalid", "staff_owner_contact_invalid"],
+  ["slug_taken", "staff_slug_taken"],
+  ["tenant_provision_incomplete", "staff_tenant_provision_incomplete"],
 ]);
 
 /**
@@ -62,11 +69,26 @@ export function staffRequestError(result: {
   );
 }
 
-/** Localized copy key for a failed staff write. Any non-API error is a connection problem. */
+/** Client-side owner contact refusal, with the same code the API sends for it. */
+export function staffOwnerContactError(): OpsApiError {
+  return new OpsApiError(
+    "owner contact is not valid",
+    400,
+    undefined,
+    "owner_contact_invalid",
+  );
+}
+
+/**
+ * Localized copy key for a failed staff write. Any non-API error is a connection
+ * problem. A 503 means the organization service is not configured here, which
+ * has its own sentence because nothing was saved.
+ */
 export function staffWriteErrorKey(error: unknown): StaffWriteErrorKey {
   if (!(error instanceof OpsApiError) || error.status === 0) {
     return "staff_connection_error";
   }
+  if (error.status === 503) return "staff_service_unavailable";
   const code = apiErrorCode(error);
   const byCode = code ? STAFF_CODE_KEYS.get(code) : undefined;
   return byCode ?? "staff_write_failed";
