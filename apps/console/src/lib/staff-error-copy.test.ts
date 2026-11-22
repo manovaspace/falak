@@ -15,6 +15,7 @@ const DIALOGS = [
   "components/requests/ResolveRequestDialog.tsx",
   "components/tenants/CreateTenantDialog.tsx",
   "components/tenants/InviteOwnerDialog.tsx",
+  "components/users/UserStateDialog.tsx",
 ];
 
 describe("staff write dialogs show localized copy, never server text", () => {

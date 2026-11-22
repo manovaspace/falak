@@ -20,6 +20,9 @@ export type StaffWriteErrorKey = Extract<
   | "staff_slug_taken"
   | "staff_tenant_provision_incomplete"
   | "staff_service_unavailable"
+  | "staff_user_not_found"
+  | "staff_user_state_conflict"
+  | "reason_max_length"
 >;
 
 const STAFF_CODE_KEYS = new Map<string, StaffWriteErrorKey>([
@@ -31,6 +34,9 @@ const STAFF_CODE_KEYS = new Map<string, StaffWriteErrorKey>([
   ["owner_contact_invalid", "staff_owner_contact_invalid"],
   ["slug_taken", "staff_slug_taken"],
   ["tenant_provision_incomplete", "staff_tenant_provision_incomplete"],
+  ["user_not_found", "staff_user_not_found"],
+  ["user_state_conflict", "staff_user_state_conflict"],
+  ["invalid_reason", "reason_max_length"],
 ]);
 
 /**

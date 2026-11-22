@@ -47,6 +47,10 @@ const (
 	SlugTaken                 Code = "slug_taken"
 	InvalidIdempotencyKey     Code = "invalid_idempotency_key"
 	TenantProvisionIncomplete Code = "tenant_provision_incomplete"
+
+	// Staff console: accounts. A state change the account cannot take is a conflict.
+	UserNotFound      Code = "user_not_found"
+	UserStateConflict Code = "user_state_conflict"
 )
 
 var platformCodes = []Code{
@@ -83,4 +87,6 @@ var platformCodes = []Code{
 	SlugTaken,
 	InvalidIdempotencyKey,
 	TenantProvisionIncomplete,
+	UserNotFound,
+	UserStateConflict,
 }

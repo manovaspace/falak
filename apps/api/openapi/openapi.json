@@ -911,6 +911,8 @@
               "unsupported_file_type",
               "unsupported_media_type",
               "upstream_unavailable",
+              "user_not_found",
+              "user_state_conflict",
               "version_conflict",
               "workspace_full"
             ],
@@ -4937,6 +4939,226 @@
           "expenses_per_month",
           "storage_bytes",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "StaffUser": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled_reason": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "google_linked": {
+            "type": "boolean"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_login_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "membership_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "mobile_verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled",
+              "signup_pending"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "email_verified",
+          "mobile_verified",
+          "has_password",
+          "google_linked",
+          "created_at",
+          "membership_count"
+        ],
+        "type": "object"
+      },
+      "StaffUserDetail": {
+        "properties": {
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/StaffUserMembership"
+            },
+            "type": "array"
+          },
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          }
+        },
+        "required": [
+          "user",
+          "memberships"
+        ],
+        "type": "object"
+      },
+      "StaffUserEvent": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "invite_id": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "subject_user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "action",
+          "actor_kind",
+          "details"
+        ],
+        "type": "object"
+      },
+      "StaffUserEventPage": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/StaffUserEvent"
+            },
+            "type": "array"
+          },
+          "next_page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "events",
+          "next_page_token"
+        ],
+        "type": "object"
+      },
+      "StaffUserMembership": {
+        "properties": {
+          "joined_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "org_name": {
+            "description": "The Falak tenant name; an organization Falak does not know shows its id",
+            "type": "string"
+          },
+          "org_slug": {
+            "description": "Empty when Falak does not know the organization",
+            "type": "string"
+          },
+          "org_status": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "org_name",
+          "org_slug",
+          "org_status",
+          "role",
+          "status",
+          "joined_at"
+        ],
+        "type": "object"
+      },
+      "StaffUserPage": {
+        "properties": {
+          "next_page_token": {
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/StaffUser"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "users",
+          "next_page_token"
+        ],
+        "type": "object"
+      },
+      "StaffUserReasonRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -11299,6 +11521,350 @@
           }
         },
         "summary": "Update tenant subscription plan or status"
+      }
+    },
+    "/api/v1/staff/users": {
+      "get": {
+        "operationId": "listStaffUsers",
+        "parameters": [
+          {
+            "description": "Matches email, mobile, username or display name; at most 200 characters",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "active",
+                "disabled",
+                "signup_pending"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from next_page_token",
+            "in": "query",
+            "name": "page_token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "From 1 to 100; default 25",
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserPage"
+                }
+              }
+            },
+            "description": "One page of accounts",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_filter, invalid_pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage accounts"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable (the account service is not configured)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List accounts, oldest first, with search and state filters"
+      }
+    },
+    "/api/v1/staff/users/{id}": {
+      "get": {
+        "operationId": "getStaffUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserDetail"
+                }
+              }
+            },
+            "description": "The account and its memberships; no password, token or hash",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage accounts"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "user_not_found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get one account with its organization memberships"
+      }
+    },
+    "/api/v1/staff/users/{id}/disable": {
+      "post": {
+        "description": "Memberships are kept. The reason is audited.",
+        "operationId": "disableStaffUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUserReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUser"
+                }
+              }
+            },
+            "description": "The account as it is afterwards",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: reason_required, invalid_reason, invalid_body, invalid_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage accounts"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "user_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "user_state_conflict (for example a pending sign-up)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Disable an account; it is signed out everywhere and cannot sign in until enabled"
+      }
+    },
+    "/api/v1/staff/users/{id}/enable": {
+      "post": {
+        "description": "The reason is audited.",
+        "operationId": "enableStaffUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUserReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUser"
+                }
+              }
+            },
+            "description": "The account as it is afterwards",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: reason_required, invalid_reason, invalid_body, invalid_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage accounts"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "user_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "user_state_conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Enable a disabled account"
+      }
+    },
+    "/api/v1/staff/users/{id}/events": {
+      "get": {
+        "operationId": "listStaffUserEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserEventPage"
+                }
+              }
+            },
+            "description": "One page of audit rows, newest first",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_id, invalid_pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The staff account is not allowed to manage accounts"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the audit rows of one account"
       }
     },
     "/healthz": {

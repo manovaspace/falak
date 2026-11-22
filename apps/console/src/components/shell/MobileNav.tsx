@@ -39,6 +39,12 @@ export function MobileNav() {
       active: pathname.startsWith("/tenants"),
     },
     {
+      href: "/users",
+      label: t("nav_users"),
+      icon: "user",
+      active: pathname.startsWith("/users"),
+    },
+    {
       href: "/requests",
       label: t("nav_requests"),
       icon: "requests",

@@ -68,6 +68,23 @@ describe("Staff Console Dialogs Reason Validation", () => {
     );
   });
 
+  it("UserStateDialog requires reason >= 3 characters before disable or enable", () => {
+    const filePath = path.resolve(__dirname, "./users/UserStateDialog.tsx");
+    const content = fs.readFileSync(filePath, "utf-8");
+
+    assert.ok(
+      content.includes("trimmedReason.length < 3") ||
+        content.includes("reason.trim().length < 3"),
+      "UserStateDialog must validate reason length >= 3",
+    );
+    assert.ok(
+      content.includes(
+        "disabled={mutation.isPending || reason.trim().length < 3}",
+      ),
+      "Submit button must be disabled when reason is under 3 characters",
+    );
+  });
+
   it("ResolveRequestDialog requires reason >= 3 characters", () => {
     const filePath = path.resolve(
       __dirname,
