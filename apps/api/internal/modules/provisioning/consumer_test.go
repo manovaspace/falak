@@ -20,9 +20,15 @@ type fakeEventStore struct {
 	removals       []removalCall
 	provisionErr   error
 	removeErr      error
-	ownerCalls     []removalCall
-	ownerGranted   bool
-	ownerErr       error
+	tierCalls      []tierCall
+	tierGranted    bool
+	tierErr        error
+}
+
+type tierCall struct {
+	orgID   uuid.UUID
+	subject string
+	tier    string
 }
 
 type provisionCall struct {
@@ -68,12 +74,12 @@ func (f *fakeEventStore) RemoveSubjectAssignments(_ context.Context, orgID uuid.
 	return Removal{Scoped: 1}, nil
 }
 
-func (f *fakeEventStore) GrantFirstOwner(_ context.Context, orgID uuid.UUID, subject string) (bool, error) {
-	if f.ownerErr != nil {
-		return false, f.ownerErr
+func (f *fakeEventStore) GrantTierRole(_ context.Context, orgID uuid.UUID, subject, tier string) (bool, error) {
+	if f.tierErr != nil {
+		return false, f.tierErr
 	}
-	f.ownerCalls = append(f.ownerCalls, removalCall{orgID: orgID, subject: subject})
-	return f.ownerGranted, nil
+	f.tierCalls = append(f.tierCalls, tierCall{orgID: orgID, subject: subject, tier: tier})
+	return f.tierGranted, nil
 }
 
 func testLogger() *slog.Logger {
@@ -278,8 +284,8 @@ func withVersion(env messagebus.Envelope, version string) messagebus.Envelope {
 	return env
 }
 
-func TestOwnerMembershipAddedGrantsTheFirstOwner(t *testing.T) {
-	store := &fakeEventStore{ownerGranted: true}
+func TestOwnerMembershipAddedGrantsTheOwnerRole(t *testing.T) {
+	store := &fakeEventStore{tierGranted: true}
 	consumer := NewConsumer(nil, store, testLogger())
 	orgID := uuid.New()
 
@@ -289,40 +295,76 @@ func TestOwnerMembershipAddedGrantsTheFirstOwner(t *testing.T) {
 	if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.ownerCalls) != 1 || store.ownerCalls[0].orgID != orgID || store.ownerCalls[0].subject != "creator" {
-		t.Fatalf("owner calls = %+v, want one for creator in %s", store.ownerCalls, orgID)
+	if len(store.tierCalls) != 1 || store.tierCalls[0] != (tierCall{orgID: orgID, subject: "creator", tier: "owner"}) {
+		t.Fatalf("tier calls = %+v, want one owner grant for creator in %s", store.tierCalls, orgID)
 	}
 }
 
-func TestMembershipAddedWithoutAnActiveOwnerRoleGrantsNothing(t *testing.T) {
+func TestAdminMembershipAddedGrantsTheAdminRole(t *testing.T) {
+	store := &fakeEventStore{tierGranted: true}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+
+	env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
+		OrgID: orgID.String(), UserID: "manager", Status: "active", Role: "admin",
+	})
+	if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.tierCalls) != 1 || store.tierCalls[0] != (tierCall{orgID: orgID, subject: "manager", tier: "admin"}) {
+		t.Fatalf("tier calls = %+v, want one admin grant for manager in %s", store.tierCalls, orgID)
+	}
+}
+
+// A second owner is not refused: the tier is the source of the role, so every
+// active owner membership reaches the store. The store makes a repeat a no-op.
+func TestSecondOwnerMembershipAddedAlsoReachesTheStore(t *testing.T) {
+	store := &fakeEventStore{tierGranted: true}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+
+	for _, subject := range []string{"first-owner", "second-owner"} {
+		env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
+			OrgID: orgID.String(), UserID: subject, Status: "active", Role: "owner",
+		})
+		if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(store.tierCalls) != 2 || store.tierCalls[1].subject != "second-owner" {
+		t.Fatalf("tier calls = %+v, want a grant for both owners", store.tierCalls)
+	}
+}
+
+func TestMembershipAddedWithoutAnActiveOwnerOrAdminTierGrantsNothing(t *testing.T) {
 	for _, payload := range []membershipPayload{
 		{UserID: "member", Status: "active", Role: "member"},
-		{UserID: "admin", Status: "active", Role: "admin"},
 		{UserID: "legacy", Status: "active"},
 		{UserID: "invited-owner", Status: "invited", Role: "owner"},
 		{UserID: "suspended-owner", Status: "suspended", Role: "owner"},
+		{UserID: "invited-admin", Status: "invited", Role: "admin"},
 	} {
-		store := &fakeEventStore{ownerGranted: true}
+		store := &fakeEventStore{tierGranted: true}
 		consumer := NewConsumer(nil, store, testLogger())
 		payload.OrgID = uuid.NewString()
 		env := testEnvelope(t, SubjectMembershipAdded, payload)
 		if err := consumer.handleMembershipAdded(context.Background(), env); err != nil {
 			t.Fatal(err)
 		}
-		if len(store.ownerCalls) != 0 {
-			t.Fatalf("%+v granted an owner", payload)
+		if len(store.tierCalls) != 0 {
+			t.Fatalf("%+v granted a role: %+v", payload, store.tierCalls)
 		}
 	}
 }
 
-func TestFirstOwnerErrorsAreReturnedForRetry(t *testing.T) {
-	store := &fakeEventStore{ownerErr: errors.New("db down")}
+func TestTierRoleErrorsAreReturnedForRetry(t *testing.T) {
+	store := &fakeEventStore{tierErr: errors.New("db down")}
 	consumer := NewConsumer(nil, store, testLogger())
 	env := testEnvelope(t, SubjectMembershipAdded, membershipPayload{
 		OrgID: uuid.NewString(), UserID: "creator", Status: "active", Role: "owner",
 	})
 	if err := consumer.handleMembershipAdded(context.Background(), env); err == nil {
-		t.Fatal("a failed owner grant was acknowledged instead of retried")
+		t.Fatal("a failed role grant was acknowledged instead of retried")
 	}
 }
 

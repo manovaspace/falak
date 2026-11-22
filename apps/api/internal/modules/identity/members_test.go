@@ -44,6 +44,16 @@ func (s fakeMemberStore) ListRoleDefinitions(context.Context) ([]RoleDefinition,
 	return s.definitions, nil
 }
 
+// InviteRoles and DeleteInviteRole answer as an empty store. The invitation role
+// tests use their own fake.
+func (s fakeMemberStore) InviteRoles(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (s fakeMemberStore) DeleteInviteRole(context.Context, string) error {
+	return nil
+}
+
 func (s fakeMemberStore) MemberNames(_ context.Context, subjects []string) (map[string]string, error) {
 	if s.failNames {
 		return nil, errors.New("connection reset")
@@ -153,6 +163,12 @@ type memberFixture struct {
 // bearer token, the org fallback and the provisioning path run as in production.
 func memberApp(t *testing.T, gatewayURL string, store AccessStore) memberFixture {
 	t.Helper()
+	return memberAppWith(t, gatewayURL, store, "")
+}
+
+// memberAppWith is memberApp with a TENANT_URL_TEMPLATE for the accept link.
+func memberAppWith(t *testing.T, gatewayURL string, store AccessStore, tenantURLTemplate string) memberFixture {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +195,7 @@ func memberApp(t *testing.T, gatewayURL string, store AccessStore) memberFixture
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	MembersHandler{
 		GatewayURL: gatewayURL, Client: &http.Client{Timeout: 5 * time.Second}, Store: store,
+		TenantURLTemplate: tenantURLTemplate,
 	}.Register(app.Group("/api/v1"), authenticator)
 	return memberFixture{app: app, token: token}
 }

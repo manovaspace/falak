@@ -766,6 +766,10 @@ export type MemberInvite = {
     phone?: string;
     tier?: 'owner' | 'admin' | 'member';
     /**
+     * The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role.
+     */
+    role?: string;
+    /**
      * Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.
      */
     status: string;
@@ -782,6 +786,10 @@ export type MemberInviteInput = {
     email?: string;
     phone?: string;
     tier: 'owner' | 'admin' | 'member';
+    /**
+     * Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused.
+     */
+    role?: string;
 };
 
 export type MemberInviteCreated = {
@@ -809,6 +817,14 @@ export type InvitePreview = {
     org_slug: string;
     role: 'owner' | 'admin' | 'member';
     expires_at: string;
+    /**
+     * How the invitation reaches the recipient, as the gateway reports it. Open set: clients must tolerate other values.
+     */
+    channel?: string;
+    /**
+     * True when an account already uses the invited contact, so the person signs in and accepts instead of signing up.
+     */
+    account_exists?: boolean;
 };
 
 export type InviteSignupRequest = {
@@ -829,6 +845,18 @@ export type InviteSignupRequest = {
 export type InviteSignupAccepted = {
     user_id: string;
     org_id: string;
+    /**
+     * The accepted invitation. Absent from an older gateway, in which case no role is granted.
+     */
+    invite_id?: string;
+    /**
+     * The invitation tier. Absent from an older gateway.
+     */
+    role?: 'owner' | 'admin' | 'member';
+    /**
+     * The contact the account was created with.
+     */
+    identifier?: string;
 };
 
 export type InviteAcceptRequest = {
@@ -4864,6 +4892,14 @@ export type CreateMemberInviteErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

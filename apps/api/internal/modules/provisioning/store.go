@@ -38,10 +38,10 @@ type Removal struct {
 	Scoped int64
 }
 
-// FirstOwnerGranter makes a subject the owner of an organization that has none.
-// It reports whether it granted, and is a no-op when an owner already exists.
-type FirstOwnerGranter interface {
-	GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error)
+// TierRoleGranter gives a subject the Falak role of its Orbit organization tier.
+// It reports whether it granted a new role.
+type TierRoleGranter interface {
+	GrantTierRole(ctx context.Context, orgID uuid.UUID, subject, tier string) (bool, error)
 }
 
 // AssignmentRemover removes one subject's role assignments in one organization.
@@ -267,15 +267,26 @@ func (s *Store) ListOrgs(ctx context.Context, filter OrgFilter, limit, offset in
 	return records, total, nil
 }
 
-// GrantFirstOwner provisions the organization if it is not provisioned yet
-// (events for one organization arrive on separate subjects with no ordering
-// guarantee) and then makes subject its owner when it has none. Everything it
-// writes is idempotent.
-func (s *Store) GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error) {
+// GrantTierRole gives subject the Falak role that matches its Orbit organization
+// tier: owner gets the owner role and admin the admin role, both organization-wide.
+// Any other tier answers false and grants nothing. The organization is provisioned
+// first, because events for one organization arrive on separate subjects with no
+// ordering guarantee. A repeated event grants nothing and answers false. Everything
+// it writes is idempotent.
+func (s *Store) GrantTierRole(ctx context.Context, orgID uuid.UUID, subject, tier string) (bool, error) {
+	var roleKey string
+	switch tier {
+	case "owner":
+		roleKey = string(identity.RoleOwner)
+	case "admin":
+		roleKey = string(identity.RoleAdmin)
+	default:
+		return false, nil
+	}
 	if err := s.ProvisionOrg(ctx, orgID); err != nil {
 		return false, err
 	}
-	return identity.NewPostgresAccessStore(s.db).GrantFirstOwner(tenancy.WithOrg(ctx, orgID), subject)
+	return identity.NewPostgresAccessStore(s.db).GrantAuthEventRole(tenancy.WithOrg(ctx, orgID), subject, roleKey)
 }
 
 // RemoveSubjectAssignments deletes one subject's role assignments

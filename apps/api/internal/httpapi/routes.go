@@ -71,6 +71,12 @@ type RouteDependencies struct {
 	StaffStore            staff.Store
 	StaffAudit            staff.AuditReader
 	StaffAuthenticator    *staff.StaffAuthenticator
+	// OrgProvisioner provisions an organization that an invitation accepted
+	// through Falak has just joined, before its Falak roles are granted.
+	OrgProvisioner identity.OrgProvisioner
+	// TenantURLTemplate is TENANT_URL_TEMPLATE. It sets the accept link of a new
+	// invitation; empty sends none.
+	TenantURLTemplate string
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -153,11 +159,13 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Store: dependencies.AccessStore,
+		Store: dependencies.AccessStore, TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.Register(v1, dependencies.Authenticator)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Authenticator: dependencies.Authenticator,
+		Store:         dependencies.AccessStore,
+		Provisioner:   dependencies.OrgProvisioner,
 	}.Register(v1)
 }
 

@@ -44,9 +44,11 @@ const (
 )
 
 // Actors that are not a signed-in subject. An operator command records
-// operator:<unix user>; an Orbit lifecycle event records system:auth-event.
+// operator:<unix user>; an Orbit lifecycle event records system:auth-event; a
+// Falak role granted when an invitation is accepted records system:invite.
 const (
 	ActorSystemAuthEvent = "system:auth-event"
+	ActorSystemInvite    = "system:invite"
 	ActorOperatorPrefix  = "operator:"
 )
 

@@ -7,22 +7,17 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
-// GrantFirstOwner gives subject the owner system role organization-wide when
-// the organization has no organization-wide owner yet, and reports whether it
-// did. It exists so a new organization reaches a working administrator without
-// database access: Orbit Auth makes the creator the first owner of the
-// organization, and the creator becomes the first owner here. The audit row
-// is an ordinary assignment grant whose actor is the system auth-event actor.
-//
-// It never replaces or adds to an existing owner, so redelivery and a second
-// membership event are no-ops. The organization roles must already be
-// provisioned; a missing owner role returns ErrRoleNotFound. The organization
-// comes from the context.
-func (s *PostgresAccessStore) GrantFirstOwner(ctx context.Context, subject string) (bool, error) {
+// GrantAuthEventRole gives subject one organization-wide system role for an
+// Orbit membership event, with the system auth-event actor, and reports whether
+// the grant was new. A repeated event is a no-op. The organization roles must
+// already be provisioned; a missing role returns ErrRoleNotFound. The
+// organization comes from the context.
+func (s *PostgresAccessStore) GrantAuthEventRole(ctx context.Context, subject, roleKey string) (bool, error) {
 	subject = strings.TrimSpace(subject)
 	if subject == "" {
 		return false, errors.New("subject is required")
@@ -36,49 +31,110 @@ func (s *PostgresAccessStore) GrantFirstOwner(ctx context.Context, subject strin
 	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return false, err
 	}
-
-	var hasOwner bool
-	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS(
-			SELECT 1 FROM identity.role_assignments
-			WHERE org_id = $1 AND role_key = $2 AND scope_type = '' AND scope_id = '')`,
-		org, string(RoleOwner)).Scan(&hasOwner); err != nil {
-		return false, fmt.Errorf("check for an existing owner: %w", err)
-	}
-	if hasOwner {
-		return false, nil
-	}
-
-	queries := sqlcgen.New(tx)
-	if _, err := queries.GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: string(RoleOwner)}); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, ErrRoleNotFound
-		}
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.access_subjects (subject_id, org_id)
-		VALUES ($1, $2)
-		ON CONFLICT (org_id, subject_id) DO NOTHING`, subject, org); err != nil {
-		return false, fmt.Errorf("record the subject: %w", err)
-	}
-	id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
-		OrgID: org, Subject: subject, RoleKey: string(RoleOwner), ScopeType: "", ScopeID: "",
-	})
+	granted, err := grantOrgRolesTx(ctx, tx, org, subject, "", AuditActorSystemAuthEvent, roleKey)
 	if err != nil {
-		return false, err
-	}
-	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
-		ActorSubject: AuditActorSystemAuthEvent,
-		Action:       AuditActionAssignmentGranted,
-		TargetType:   "assignment",
-		TargetID:     id.String(),
-		After:        AssignmentEntry{ID: id, Subject: subject, Role: string(RoleOwner)},
-	}); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
-	return true, nil
+	return granted > 0, nil
+}
+
+// GrantInviteRoles gives subject each named system role organization-wide when
+// an invitation is accepted through Falak. displayName fills the subject's
+// Falak name only when none is stored yet; a name that is empty or longer than
+// the display-name rule allows is not stored. Every grant that is new writes one
+// audit row whose actor is the system invite actor. A repeated acceptance is a
+// no-op. A missing role returns ErrRoleNotFound. The organization comes from the
+// context.
+func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error {
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return errors.New("subject is required")
+	}
+	if len(roleKeys) == 0 {
+		return nil
+	}
+	name := ""
+	if normalized, err := normalizeDisplayName(displayName); err == nil {
+		name = normalized
+	}
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := lockIAMTx(ctx, tx, org); err != nil {
+		return err
+	}
+	if _, err := grantOrgRolesTx(ctx, tx, org, subject, name, AuditActorSystemInvite, roleKeys...); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// grantOrgRolesTx is the shared body of the organization-wide grants. The caller
+// holds the organization's IAM advisory lock inside tx. It checks that every
+// role exists, records the subject, fills its display name only when none is
+// stored, and inserts each missing organization-wide assignment with one audit
+// row. It returns how many assignments it created. An empty displayName stores
+// no name.
+func grantOrgRolesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, displayName, actor string, roleKeys ...string) (int, error) {
+	queries := sqlcgen.New(tx)
+	for _, key := range roleKeys {
+		if _, err := queries.GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: key}); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, ErrRoleNotFound
+			}
+			return 0, err
+		}
+	}
+
+	var name sql.NullString
+	if displayName != "" {
+		name = sql.NullString{String: displayName, Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO identity.access_subjects (subject_id, org_id, display_name)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (org_id, subject_id) DO UPDATE
+		SET display_name = EXCLUDED.display_name
+		WHERE (identity.access_subjects.display_name IS NULL OR identity.access_subjects.display_name = '')
+		  AND EXCLUDED.display_name IS NOT NULL`, subject, org, name); err != nil {
+		return 0, fmt.Errorf("record the subject: %w", err)
+	}
+
+	granted := 0
+	for _, key := range roleKeys {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM identity.role_assignments
+				WHERE org_id = $1 AND subject = $2 AND role_key = $3 AND scope_type = '' AND scope_id = '')`,
+			org, subject, key).Scan(&exists); err != nil {
+			return granted, fmt.Errorf("check for an existing grant: %w", err)
+		}
+		if exists {
+			continue
+		}
+		id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
+			OrgID: org, Subject: subject, RoleKey: key, ScopeType: "", ScopeID: "",
+		})
+		if err != nil {
+			return granted, err
+		}
+		if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+			ActorSubject: actor,
+			Action:       AuditActionAssignmentGranted,
+			TargetType:   "assignment",
+			TargetID:     id.String(),
+			After:        AssignmentEntry{ID: id, Subject: subject, Role: key},
+		}); err != nil {
+			return granted, err
+		}
+		granted++
+	}
+	return granted, nil
 }

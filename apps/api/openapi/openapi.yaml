@@ -1680,8 +1680,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MemberInviteCreated" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier; the gateway's code when it refuses a field, member_update_failed when it sends none" }
-        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not invite at this tier }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters); the gateway's code when it refuses a field, member_update_failed when it sends none" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions)" }
+        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found: the role is not in the active organization" }
+        "500": { $ref: "#/components/responses/ApiError", description: "The role cannot be stored; the invitation is revoked again, best effort" }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/members/invites/{id}:
     parameters:
@@ -3188,6 +3190,7 @@ components:
         email: { type: string }
         phone: { type: string }
         tier: { type: string, enum: [owner, admin, member] }
+        role: { type: string, description: "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role." }
         status: { type: string, description: "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values." }
         inviter_id: { type: string }
         expires_at: { type: string }
@@ -3201,6 +3204,7 @@ components:
         email: { type: string, maxLength: 320 }
         phone: { type: string, maxLength: 32 }
         tier: { type: string, enum: [owner, admin, member] }
+        role: { type: string, maxLength: 64, description: "Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused." }
     MemberInviteCreated:
       type: object
       required: [invite]
@@ -3222,6 +3226,8 @@ components:
         org_slug: { type: string }
         role: { type: string, enum: [owner, admin, member] }
         expires_at: { type: string, format: date-time }
+        channel: { type: string, description: "How the invitation reaches the recipient, as the gateway reports it. Open set: clients must tolerate other values." }
+        account_exists: { type: boolean, description: "True when an account already uses the invited contact, so the person signs in and accepts instead of signing up." }
     InviteSignupRequest:
       type: object
       required: [token, password]
@@ -3235,6 +3241,9 @@ components:
       properties:
         user_id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
+        invite_id: { type: string, description: "The accepted invitation. Absent from an older gateway, in which case no role is granted." }
+        role: { type: string, enum: [owner, admin, member], description: "The invitation tier. Absent from an older gateway." }
+        identifier: { type: string, description: "The contact the account was created with." }
     InviteAcceptRequest:
       type: object
       required: [token]

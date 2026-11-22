@@ -29,6 +29,13 @@ const (
 // caller's access tokens. trustProxy applies the TRUST_PRIVATE_PROXIES settings.
 func inviteProxyApp(t *testing.T, gatewayURL string, trustProxy bool) (*fiber.App, *rsa.PrivateKey) {
 	t.Helper()
+	return inviteProxyAppWith(t, gatewayURL, trustProxy, nil)
+}
+
+// inviteProxyAppWith is inviteProxyApp with the handler fields a test needs
+// (store, provisioner, logger) set by configure.
+func inviteProxyAppWith(t *testing.T, gatewayURL string, trustProxy bool, configure func(*InvitesHandler)) (*fiber.App, *rsa.PrivateKey) {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -51,11 +58,15 @@ func inviteProxyApp(t *testing.T, gatewayURL string, trustProxy bool) (*fiber.Ap
 		config.EnableIPValidation = true
 	}
 	app := fiber.New(config)
-	InvitesHandler{
+	handler := InvitesHandler{
 		GatewayURL:    gatewayURL,
 		Client:        &http.Client{Timeout: 5 * time.Second},
 		Authenticator: Authenticator{Verifier: verifier},
-	}.Register(app.Group("/api/v1"))
+	}
+	if configure != nil {
+		configure(&handler)
+	}
+	handler.Register(app.Group("/api/v1"))
 	return app, key
 }
 

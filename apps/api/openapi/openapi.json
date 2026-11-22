@@ -2142,6 +2142,14 @@
       },
       "InvitePreview": {
         "properties": {
+          "account_exists": {
+            "description": "True when an account already uses the invited contact, so the person signs in and accepts instead of signing up.",
+            "type": "boolean"
+          },
+          "channel": {
+            "description": "How the invitation reaches the recipient, as the gateway reports it. Open set: clients must tolerate other values.",
+            "type": "string"
+          },
           "expires_at": {
             "format": "date-time",
             "type": "string"
@@ -2189,8 +2197,25 @@
       },
       "InviteSignupAccepted": {
         "properties": {
+          "identifier": {
+            "description": "The contact the account was created with.",
+            "type": "string"
+          },
+          "invite_id": {
+            "description": "The accepted invitation. Absent from an older gateway, in which case no role is granted.",
+            "type": "string"
+          },
           "org_id": {
             "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "description": "The invitation tier. Absent from an older gateway.",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
             "type": "string"
           },
           "user_id": {
@@ -2663,6 +2688,10 @@
           "phone": {
             "type": "string"
           },
+          "role": {
+            "description": "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role.",
+            "type": "string"
+          },
           "status": {
             "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
             "type": "string"
@@ -2712,6 +2741,11 @@
           },
           "phone": {
             "maxLength": 32,
+            "type": "string"
+          },
+          "role": {
+            "description": "Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused.",
+            "maxLength": 64,
             "type": "string"
           },
           "tier": {
@@ -8109,11 +8143,19 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier; the gateway's code when it refuses a field, member_update_failed when it sends none"
+            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters); the gateway's code when it refuses a field, member_update_failed when it sends none"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The caller's tier may not invite at this tier"
+            "description": "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions)"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "role_not_found: the role is not in the active organization"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The role cannot be stored; the invitation is revoked again, best effort"
           },
           "502": {
             "$ref": "#/components/responses/ApiError",

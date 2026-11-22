@@ -89,6 +89,31 @@ invited tier, and the owner, admin and member authority rules of
   phone is marked unverified.
 - Once the SMS channel is live, accepting also requires a one-time code sent to that phone.
 
+### 5. Accepting an invitation
+
+Added 2026-11-22. Section 4 defined how an invitation is issued; this section defines how it ends in a
+person who can work.
+
+- The link opens `/invite` on the tenant host. The token is in the URL fragment, so it never reaches
+  a server log, a referrer or a proxy. The page removes the fragment at once and keeps the token in
+  memory only.
+- The page never learns the recipient. The preview returns the organization, the tier, the expiry,
+  the channel and whether an account already exists.
+- A person without an account sets a name and a password and is signed in. A person with an account
+  signs in and accepts. Both work for phone and email invitations: holding the token of an email
+  invitation proves the mailbox, so that account's email is verified.
+- An invitation email carries the acceptance link as well as the code. Orbit Auth builds the link from
+  `accept_url`, and accepts only hosts listed in `AUTH_INVITE_ACCEPT_HOSTS`.
+- Accepting through Falak also grants the Falak role. Tier owner gives `owner`, tier admin gives
+  `admin`, and tier member gives the role the inviter chose, or none until an administrator assigns
+  one. The inviter can choose only a role they may already assign, and never owner, admin or
+  developer. The organization and the role come from Orbit Auth's answer, never from the browser.
+- The membership event grants owner and admin as a fallback, so an invitation accepted outside Falak
+  ends in the same place. The event never grants a member role.
+- Staff create a tenant and invite its first owner from the console, and can invite another owner
+  later. The Falak API forwards the staff member's own Keycloak token to the gateway; Falak holds no
+  staff credential. The reason is mandatory and audited. The link is shown once.
+
 ## Consequences
 
 - The console and the tenant web share one API and one audit log. A staff action differs from a

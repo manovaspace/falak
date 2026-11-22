@@ -277,6 +277,8 @@ func Run(mode Mode) error {
 		StaffStore:            staffStore,
 		StaffAudit:            staffAudit,
 		StaffAuthenticator:    staffAuth,
+		OrgProvisioner:        provisioningStore,
+		TenantURLTemplate:     cfg.TenantURLTemplate,
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,

@@ -33,18 +33,19 @@ Orbit Auth becomes usable in Falak without an operator.
   are intersected with the plan the organization is subscribed to, so a replay
   after a plan change follows that plan. The first successful insert writes one
   `org.provisioned` audit row; a replay writes none.
-- `GrantFirstOwner(ctx, orgID, subject)` is the first-administrator bootstrap
-  (falak#142). Orbit Auth makes the creator of an organization its first
-  `owner` member and says so in `auth.membership.added` (`role: owner`). The
-  store provisions the organization first, because the events of one
-  organization arrive on separate subjects with no ordering guarantee, then in
-  one transaction under the IAM advisory lock grants the Falak `owner` system
-  role organization-wide when the organization has no organization-wide owner
-  yet: the access subject, the scoped assignment, the legacy role row the
-  request path reads, and one `assignment.granted` audit row with actor
-  `system:auth-event`. An existing owner makes it a no-op, so redelivery and a
-  later owner membership change nothing. Orbit's `owner` tier is not mapped to
-  any other Falak role.
+- `GrantTierRole(ctx, orgID, subject, tier)` gives an active member the Falak
+  role that matches its Orbit tier (falak#142; tier rule decided 2026-11-15).
+  Orbit Auth says the tier in `auth.membership.added`. `owner` grants the
+  `owner` system role and `admin` grants the `admin` system role, both
+  organization-wide; any other tier grants nothing and answers false. The store
+  provisions the organization first, because the events of one organization
+  arrive on separate subjects with no ordering guarantee, then in one
+  transaction under the IAM advisory lock grants the role: the access subject,
+  the scoped assignment, the legacy role row the request path reads, and one
+  `assignment.granted` audit row with actor `system:auth-event`. A repeated
+  event for the same subject and role is a no-op, so redelivery changes
+  nothing. A second owner membership also receives the owner role. Orbit's
+  `owner` and `admin` tiers are not mapped to any other Falak role.
 - `RemoveSubjectAssignments(ctx, orgID, subject)` deletes one subject's scoped
   `identity.role_assignments` rows in one organization and one transaction. Another organization's rows and
   another subject's rows are untouched. A non-empty removal writes one
@@ -74,7 +75,7 @@ three-segment subjects in the Orbit event catalog, version `1`:
 | Subject | Action |
 | --- | --- |
 | `auth.org.created` | `ProvisionOrg` |
-| `auth.membership.added` | an active member with Orbit `role` `owner` (the organization's creator) becomes the Falak `owner` when the organization has none (`GrantFirstOwner`); any other member only gets a log line, and no role is implied |
+| `auth.membership.added` | an active member with Orbit `role` `owner` (the organization's creator) gets the Falak `owner` role, and an active `admin` gets the Falak `admin` role (`GrantTierRole`); a repeated event grants nothing; any other tier only gets a log line, and no role is implied |
 | `auth.membership.removed` | remove the subject's role assignments in that organization |
 | `auth.membership.suspended` | remove the subject's role assignments in that organization |
 

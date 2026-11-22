@@ -222,16 +222,17 @@ func assignmentCount(t *testing.T, db *sql.DB, table, subjectColumn string, orgI
 	return count
 }
 
-// TestGrantFirstOwnerProvisionsAndGrantsOnce proves the creator of an
-// organization becomes its Falak owner without database access, that the
-// organization is provisioned first when its events arrive out of order, and
-// that nothing changes on redelivery or for a second owner membership.
-func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
+// TestGrantTierRoleProvisionsAndGrantsOnce proves an owner or admin membership
+// gives its Falak role without database access, that the organization is
+// provisioned first when its events arrive out of order, that a redelivery is a
+// no-op, that a second owner membership is granted its own role, and that a
+// member tier is granted nothing.
+func TestGrantTierRoleProvisionsAndGrantsOnce(t *testing.T) {
 	db, store := openProvisioningStore(t)
 	ctx := context.Background()
 	orgID := uuid.New()
 
-	granted, err := store.GrantFirstOwner(ctx, orgID, "creator")
+	granted, err := store.GrantTierRole(ctx, orgID, "creator", "owner")
 	if err != nil || !granted {
 		t.Fatalf("first grant = %v, %v; want granted", granted, err)
 	}
@@ -239,12 +240,12 @@ func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
 		t.Fatalf("provisioning rows = %d, the organization must be provisioned first", counts.orgs)
 	}
 
-	owners := func() []string {
+	grants := func(role string) []string {
 		t.Helper()
 		rows, err := db.QueryContext(ctx, `
 			SELECT subject FROM identity.role_assignments
-			WHERE org_id = $1 AND role_key = 'owner' AND scope_type = '' AND scope_id = ''
-			ORDER BY subject`, orgID)
+			WHERE org_id = $1 AND role_key = $2 AND scope_type = '' AND scope_id = ''
+			ORDER BY subject`, orgID, role)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +260,7 @@ func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
 		}
 		return out
 	}
-	if got := owners(); len(got) != 1 || got[0] != "creator" {
+	if got := grants("owner"); len(got) != 1 || got[0] != "creator" {
 		t.Fatalf("owners = %v, want [creator]", got)
 	}
 
@@ -268,20 +269,42 @@ func TestGrantFirstOwnerProvisionsAndGrantsOnce(t *testing.T) {
 		t.Fatalf("grant audit rows = %d, %v; want 1", audited, err)
 	}
 
-	for _, subject := range []string{"creator", "someone-else"} {
-		granted, err := store.GrantFirstOwner(ctx, orgID, subject)
-		if err != nil || granted {
-			t.Fatalf("grant for %q = %v, %v; want a no-op", subject, granted, err)
-		}
+	granted, err = store.GrantTierRole(ctx, orgID, "creator", "owner")
+	if err != nil || granted {
+		t.Fatalf("redelivery = %v, %v; want a no-op", granted, err)
 	}
-	if got := owners(); len(got) != 1 || got[0] != "creator" {
+	if got := grants("owner"); len(got) != 1 {
 		t.Fatalf("owners after redelivery = %v, want [creator]", got)
 	}
 
-	if _, err := store.GrantFirstOwner(ctx, uuid.Nil, "creator"); err == nil {
+	granted, err = store.GrantTierRole(ctx, orgID, "someone-else", "owner")
+	if err != nil || !granted {
+		t.Fatalf("second owner = %v, %v; want the role granted", granted, err)
+	}
+	if got := grants("owner"); len(got) != 2 {
+		t.Fatalf("owners = %v, want the creator and the second owner", got)
+	}
+
+	granted, err = store.GrantTierRole(ctx, orgID, "manager", "admin")
+	if err != nil || !granted {
+		t.Fatalf("admin = %v, %v; want granted", granted, err)
+	}
+	if got := grants("admin"); len(got) != 1 || got[0] != "manager" {
+		t.Fatalf("admins = %v, want [manager]", got)
+	}
+
+	granted, err = store.GrantTierRole(ctx, orgID, "member-user", "member")
+	if err != nil || granted {
+		t.Fatalf("member tier = %v, %v; want nothing granted", granted, err)
+	}
+	if got := grants("staff"); len(got) != 0 {
+		t.Fatalf("member tier granted a role: %v", got)
+	}
+
+	if _, err := store.GrantTierRole(ctx, uuid.Nil, "creator", "owner"); err == nil {
 		t.Fatal("nil organization accepted")
 	}
-	if _, err := store.GrantFirstOwner(ctx, orgID, " "); err == nil {
+	if _, err := store.GrantTierRole(ctx, orgID, " ", "owner"); err == nil {
 		t.Fatal("blank subject accepted")
 	}
 }
