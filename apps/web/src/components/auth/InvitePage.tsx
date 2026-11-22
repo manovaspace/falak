@@ -305,7 +305,9 @@ function InviteContent() {
       const key: MessageKey =
         result.reason === "not-for-account"
           ? "inviteWrongAccount"
-          : "inviteAcceptFailed";
+          : result.reason === "workspace-full"
+            ? "inviteWorkspaceFull"
+            : "inviteAcceptFailed";
       setFieldError({ field: "form", key });
       return;
     }
@@ -424,11 +426,13 @@ function InviteContent() {
       const key: MessageKey =
         created.reason === "sign-up-disabled"
           ? "inviteSignUpDisabled"
-          : created.reason === "rate-limited"
-            ? "inviteRateLimited"
-            : created.reason === "invalid"
-              ? "inviteInvalid"
-              : "inviteAcceptFailed";
+          : created.reason === "workspace-full"
+            ? "inviteWorkspaceFull"
+            : created.reason === "rate-limited"
+              ? "inviteRateLimited"
+              : created.reason === "invalid"
+                ? "inviteInvalid"
+                : "inviteAcceptFailed";
       setFieldError({ field: "form", key });
       return;
     }

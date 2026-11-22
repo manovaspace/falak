@@ -20,7 +20,9 @@ import {
   memberRowActions,
   memberSearchText,
   paginateMembers,
+  resendNeedsRole,
   shortSubjectId,
+  sortPendingInvites,
   systemRoleLabelKey,
   tierChangeOptions,
 } from "./members";
@@ -109,24 +111,62 @@ describe("memberRowActions", () => {
         target: member(),
         self: OWNER_SUBJECT,
       }),
-      { tierOptions: ["admin", "owner"], suspend: true, remove: true },
+      {
+        tierOptions: ["admin", "owner"],
+        suspend: true,
+        reactivate: false,
+        remove: true,
+      },
     );
   });
 
-  it("offers no suspend on a suspended member, since there is no reactivate", () => {
+  it("offers reactivate instead of suspend on a suspended member", () => {
     const actions = memberRowActions({
       caller: "owner",
       target: member({ status: "suspended" }),
       self: OWNER_SUBJECT,
     });
     assert.equal(actions.suspend, false);
+    assert.equal(actions.reactivate, true);
     assert.equal(actions.remove, true);
+  });
+
+  it("lets an admin reactivate a suspended plain member only", () => {
+    assert.deepEqual(
+      memberRowActions({
+        caller: "admin",
+        target: member({ status: "suspended" }),
+        self: "a-1",
+      }),
+      { tierOptions: [], suspend: false, reactivate: true, remove: true },
+    );
+    for (const tier of ["admin", "owner"] as const) {
+      const actions = memberRowActions({
+        caller: "admin",
+        target: member({ tier, status: "suspended" }),
+        self: "a-1",
+      });
+      assert.equal(actions.reactivate, false);
+    }
+  });
+
+  it("never offers reactivate on the caller's own suspended row", () => {
+    const actions = memberRowActions({
+      caller: "owner",
+      target: member({
+        subject: OWNER_SUBJECT,
+        tier: "owner",
+        status: "suspended",
+      }),
+      self: OWNER_SUBJECT,
+    });
+    assert.equal(actions.reactivate, false);
   });
 
   it("lets an admin suspend or remove a plain member but not change tiers", () => {
     assert.deepEqual(
       memberRowActions({ caller: "admin", target: member(), self: "a-1" }),
-      { tierOptions: [], suspend: true, remove: true },
+      { tierOptions: [], suspend: true, reactivate: false, remove: true },
     );
   });
 
@@ -138,7 +178,7 @@ describe("memberRowActions", () => {
           target: member({ tier }),
           self: "a-1",
         }),
-        { tierOptions: [], suspend: false, remove: false },
+        { tierOptions: [], suspend: false, reactivate: false, remove: false },
       );
     }
   });
@@ -146,7 +186,7 @@ describe("memberRowActions", () => {
   it("gives a plain member no actions", () => {
     assert.deepEqual(
       memberRowActions({ caller: "member", target: member(), self: "a-1" }),
-      { tierOptions: [], suspend: false, remove: false },
+      { tierOptions: [], suspend: false, reactivate: false, remove: false },
     );
   });
 
@@ -157,7 +197,7 @@ describe("memberRowActions", () => {
         target: member({ subject: OWNER_SUBJECT, tier: "owner" }),
         self: OWNER_SUBJECT,
       }),
-      { tierOptions: [], suspend: false, remove: false },
+      { tierOptions: [], suspend: false, reactivate: false, remove: false },
     );
   });
 });
@@ -368,6 +408,37 @@ describe("memberErrorKey", () => {
         { action: "resend", online: true },
       ),
       "memberErrorExpired",
+    );
+  });
+
+  it("maps a missing role to memberErrorRoleRequired", () => {
+    assert.equal(
+      memberErrorKey(
+        new OpsApiError(
+          "a member needs a Falak role",
+          400,
+          undefined,
+          "role_required",
+        ),
+        { action: "invite", online: true },
+      ),
+      "memberErrorRoleRequired",
+    );
+  });
+
+  it("maps a full seat count to memberErrorSeatsFull on invite and resend only", () => {
+    const full = new OpsApiError("full", 403, undefined, "plan_limit_reached");
+    assert.equal(
+      memberErrorKey(full, { action: "invite", online: true }),
+      "memberErrorSeatsFull",
+    );
+    assert.equal(
+      memberErrorKey(full, { action: "resend", online: true }),
+      "memberErrorSeatsFull",
+    );
+    assert.equal(
+      memberErrorKey(full, { action: "tier", online: true }),
+      "memberErrorForbidden",
     );
   });
 
@@ -685,5 +756,34 @@ describe("isPendingInvite and expiry", () => {
       ),
       "revoked",
     );
+  });
+});
+
+describe("sortPendingInvites and resendNeedsRole", () => {
+  const now = new Date("2026-11-22T12:00:00Z");
+  const future = "2026-12-01T00:00:00Z";
+  const past = "2026-11-01T00:00:00Z";
+
+  it("lists pending invitations before expired ones, keeping the API order", () => {
+    const sorted = sortPendingInvites(
+      [
+        invite({ id: "old-1", expires_at: past }),
+        invite({ id: "new-1", expires_at: future }),
+        invite({ id: "old-2", status: "expired" }),
+        invite({ id: "new-2", expires_at: future }),
+      ],
+      now,
+    ).map((item) => item.id);
+    assert.deepEqual(sorted, ["new-1", "new-2", "old-1", "old-2"]);
+  });
+
+  it("asks for the form when a member invitation has no stored role", () => {
+    assert.equal(resendNeedsRole(invite({ tier: "member" })), true);
+    assert.equal(
+      resendNeedsRole(invite({ tier: "member", role: "staff" })),
+      false,
+    );
+    assert.equal(resendNeedsRole(invite({ tier: "admin" })), false);
+    assert.equal(resendNeedsRole(invite({ tier: "owner" })), false);
   });
 });

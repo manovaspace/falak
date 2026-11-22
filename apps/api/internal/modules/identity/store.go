@@ -51,6 +51,15 @@ type AccessStore interface {
 	// ActivateAcceptedMembership lifts a stored removal of the subject when an
 	// invitation is accepted without a role to grant. The organization comes from ctx.
 	ActivateAcceptedMembership(ctx context.Context, subject string) error
+
+	// Invitation seats. WithSeatLock serializes the seat checks of one
+	// organization and runs fn while it is held (invite_seats_store.go).
+	// AdmitSeat checks one more seat against the plan with pending open
+	// invitations counted as seats; SubjectHoldsSeat reports whether a subject
+	// already holds a seat. The organization is passed explicitly.
+	WithSeatLock(ctx context.Context, org uuid.UUID, fn func(ctx context.Context) error) error
+	AdmitSeat(ctx context.Context, org uuid.UUID, pending int64) error
+	SubjectHoldsSeat(ctx context.Context, org uuid.UUID, subject string) (bool, error)
 }
 
 // RoleDefinition is one role as the IAM API returns it. System roles are seeded

@@ -55,6 +55,8 @@ const (
 	GoogleEmailMismatch            Code = "google_email_mismatch"
 	GoogleFailed                   Code = "google_failed"
 	SignUpDisabled                 Code = "sign_up_disabled"
+	RoleRequired                   Code = "role_required"
+	WorkspaceFull                  Code = "workspace_full"
 )
 
 // identityCodes holds codes owned by the identity module, including iam, org,
@@ -112,4 +114,6 @@ var identityCodes = []Code{
 	GoogleEmailMismatch,
 	GoogleFailed,
 	SignUpDisabled,
+	RoleRequired,
+	WorkspaceFull,
 }

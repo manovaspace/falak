@@ -44,8 +44,10 @@ func (s *PostgresAccessStore) GrantAuthEventRole(ctx context.Context, subject, r
 // Falak name only when none is stored yet; a name that is empty or longer than
 // the display-name rule allows is not stored. Every grant that is new writes one
 // audit row whose actor is the system invite actor. A repeated acceptance is a
-// no-op. A missing role returns ErrRoleNotFound. The organization comes from the
-// context.
+// no-op. A missing role returns ErrRoleNotFound. A subject without a role who
+// would take a seat the plan has no room for is refused with a
+// *planlimits.LimitError, and nothing is written. The organization comes from
+// the context.
 func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error {
 	subject = strings.TrimSpace(subject)
 	if subject == "" {
@@ -65,6 +67,13 @@ func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, dis
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := lockIAMTx(ctx, tx, org); err != nil {
+		return err
+	}
+	// A subject without a role takes a seat. The plan check runs under the IAM
+	// lock, so a refused seat leaves the grant undone; the invitation's seat check
+	// (WithSeatLock) ran before the accept, and this one closes the race with a
+	// concurrent role assignment. A refusal is a *planlimits.LimitError.
+	if err := s.admitNewSeatTx(ctx, tx, org, subject); err != nil {
 		return err
 	}
 	// The acceptance is proof the person may act now; a stored removal is lifted

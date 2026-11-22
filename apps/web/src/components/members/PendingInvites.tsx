@@ -19,14 +19,21 @@ import {
   inviteState,
   inviteTier,
   isPendingInvite,
+  type MemberTier,
   memberErrorKey,
   memberTierLabelKey,
+  resendNeedsRole,
+  sortPendingInvites,
   systemRoleLabelKey,
 } from "../../lib/members";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import { ToneBadge } from "../ui";
-import { InviteLinkDialog } from "./InviteMemberDialog";
+import {
+  InviteLinkDialog,
+  InviteMemberDialog,
+  type InvitePrefill,
+} from "./InviteMemberDialog";
 
 /** A role key's label: the translated copy for a system role, the key otherwise. */
 function roleLabel(role: string, t: (key: MessageKey) => string): string {
@@ -38,7 +45,14 @@ function roleLabel(role: string, t: (key: MessageKey) => string): string {
  * Invitations still waiting, with resend (which rotates the link) and revoke.
  * Shown to owners and admins only, since the list is theirs to manage.
  */
-export function PendingInvites({ canManage }: { canManage: boolean }) {
+export function PendingInvites({
+  canManage,
+  tiers,
+}: {
+  canManage: boolean;
+  /** The tiers the caller may invite with; a resend that needs a role opens the form with them. */
+  tiers: readonly MemberTier[];
+}) {
   const { localizeDigits, t } = useI18n();
   const { confirm } = useDialog();
   const invites = useMemberInvites(canManage);
@@ -49,8 +63,10 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
     contact: string;
     link: string | null;
   } | null>(null);
+  // A member invitation with no stored role is resent through the form, so the role is chosen first.
+  const [editing, setEditing] = useState<InvitePrefill | null>(null);
   const pending = useMemo(
-    () => (invites.data ?? []).filter(isPendingInvite),
+    () => sortPendingInvites((invites.data ?? []).filter(isPendingInvite)),
     [invites.data],
   );
   const busy = resend.isPending || revoke.isPending;
@@ -59,6 +75,15 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
 
   const resendInvite = async (invite: MemberInvite) => {
     setNotice(null);
+    if (resendNeedsRole(invite)) {
+      setEditing({
+        channel: invite.phone ? "phone" : "email",
+        contact: inviteContact(invite),
+        tier: inviteTier(invite),
+        role: "",
+      });
+      return;
+    }
     const tier = inviteTier(invite);
     // A resend keeps the access the invitation was made with.
     const roleFields =
@@ -203,6 +228,13 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
         </div>
       )}
       {notice && <FieldMessage>{notice}</FieldMessage>}
+      {editing && (
+        <InviteMemberDialog
+          tiers={tiers}
+          prefill={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {issued && (
         <InviteLinkDialog
           contact={issued.contact}

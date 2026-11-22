@@ -322,7 +322,7 @@
                 "type": "string"
               },
               "status": {
-                "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
+                "description": "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values.",
                 "type": "string"
               }
             },
@@ -885,6 +885,7 @@
               "role_exists",
               "role_in_use",
               "role_not_found",
+              "role_required",
               "scope_id_required",
               "scope_type_required",
               "service_unavailable",
@@ -910,7 +911,8 @@
               "unsupported_file_type",
               "unsupported_media_type",
               "upstream_unavailable",
-              "version_conflict"
+              "version_conflict",
+              "workspace_full"
             ],
             "type": "string"
           },
@@ -2740,7 +2742,7 @@
             "type": "string"
           },
           "status": {
-            "description": "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values.",
+            "description": "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values.",
             "type": "string"
           },
           "tier": {
@@ -8123,6 +8125,10 @@
             "$ref": "#/components/responses/ApiError",
             "description": "Access token is missing or invalid"
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "workspace_full when the plan has no free seat for the person (the invitation stays pending)"
+          },
           "404": {
             "$ref": "#/components/responses/ApiError",
             "description": "Invitation not found, expired, no longer pending, or addressed to another account"
@@ -8138,6 +8144,10 @@
           "502": {
             "$ref": "#/components/responses/ApiError",
             "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable when the seat check waits longer than 10 seconds for another seat check of the organization"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -8818,11 +8828,11 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters); the gateway's code when it refuses a field, member_update_failed when it sends none"
+            "description": "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters), role_required (a member invitation with no role); the gateway's code when it refuses a field, member_update_failed when it sends none"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions)"
+            "description": "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions); plan_limit_reached when the seats of the organization are used by subjects with a role plus open invitations (PlanLimitError)"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -8835,6 +8845,10 @@
           "502": {
             "$ref": "#/components/responses/ApiError",
             "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable when another seat check of the organization holds the lock for longer than 10 seconds"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -9940,7 +9954,7 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invite sign-up is disabled"
+            "description": "Invite sign-up is disabled, or workspace_full when the plan has no free seat for the person (no account is created)"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -9957,6 +9971,10 @@
           "502": {
             "$ref": "#/components/responses/ApiError",
             "description": "Orbit Auth is unavailable or returned an invalid response"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable when the seat check waits longer than 10 seconds for another seat check of the organization"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

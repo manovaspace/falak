@@ -321,6 +321,23 @@ describe("acceptInviteWithSignup", () => {
     }
   });
 
+  it("maps a 403 workspace_full to workspace-full and another 403 to sign-up-disabled", async () => {
+    const { impl: full } = fakeFetch(
+      json({ statusCode: 403, error: "workspace_full" }, 403),
+    );
+    assert.deepEqual(await acceptInviteWithSignup(input, full), {
+      ok: false,
+      reason: "workspace-full",
+    });
+    const { impl: disabled } = fakeFetch(
+      json({ statusCode: 403, error: "sign_up_disabled" }, 403),
+    );
+    assert.deepEqual(await acceptInviteWithSignup(input, disabled), {
+      ok: false,
+      reason: "sign-up-disabled",
+    });
+  });
+
   it("treats a network failure as unavailable", async () => {
     const { impl } = fakeFetch(new TypeError("offline"));
     assert.deepEqual(await acceptInviteWithSignup(input, impl), {
@@ -350,6 +367,21 @@ describe("acceptInviteSignedIn", () => {
     }
     const limited = async () => empty(429);
     assert.deepEqual(await acceptInviteSignedIn(TOKEN, limited), {
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("maps a 403 workspace_full to workspace-full, and another 403 to unavailable", async () => {
+    const full = async () =>
+      json({ statusCode: 403, error: "workspace_full" }, 403);
+    assert.deepEqual(await acceptInviteSignedIn(TOKEN, full), {
+      ok: false,
+      reason: "workspace-full",
+    });
+    const forbidden = async () =>
+      json({ statusCode: 403, error: "forbidden" }, 403);
+    assert.deepEqual(await acceptInviteSignedIn(TOKEN, forbidden), {
       ok: false,
       reason: "unavailable",
     });

@@ -1680,10 +1680,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MemberInviteCreated" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters); the gateway's code when it refuses a field, member_update_failed when it sends none" }
-        "403": { $ref: "#/components/responses/ApiError", description: "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions)" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_contact (exactly one of email or phone, or a value too long), invalid_tier (a role with a tier other than member), invalid_role (owner, admin, developer, or a role longer than 64 characters), role_required (a member invitation with no role); the gateway's code when it refuses a field, member_update_failed when it sends none" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller's tier may not invite at this tier, or the caller may not grant the role (forbidden without iam.assignments.manage, role_escalation for a role beyond the caller's permissions); plan_limit_reached when the seats of the organization are used by subjects with a role plus open invitations (PlanLimitError)" }
         "404": { $ref: "#/components/responses/ApiError", description: "role_not_found: the role is not in the active organization" }
         "500": { $ref: "#/components/responses/ApiError", description: "The role cannot be stored; the invitation is revoked again, best effort" }
+        "503": { $ref: "#/components/responses/ApiError", description: "service_unavailable when another seat check of the organization holds the lock for longer than 10 seconds" }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/members/invites/{id}:
     parameters:
@@ -2033,9 +2034,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/InviteSignupAccepted" }
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid JSON, the token or password is missing, or the password is shorter than 8 characters" }
-        "403": { $ref: "#/components/responses/ApiError", description: Invite sign-up is disabled }
+        "403": { $ref: "#/components/responses/ApiError", description: "Invite sign-up is disabled, or workspace_full when the plan has no free seat for the person (no account is created)" }
         "404": { $ref: "#/components/responses/ApiError", description: "Invitation not found, expired or no longer pending" }
         "409": { $ref: "#/components/responses/ApiError", description: 'An account already uses the invited number; the body is {"error":"account_exists"}' }
+        "503": { $ref: "#/components/responses/ApiError", description: "service_unavailable when the seat check waits longer than 10 seconds for another seat check of the organization" }
         "429": { $ref: "#/components/responses/ApiError", description: Rate limit exceeded }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/invites/accept:
@@ -2062,8 +2064,10 @@ paths:
               schema: { $ref: "#/components/schemas/AcceptedInviteEnvelope" }
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid JSON, or the token is missing" }
         "401": { $ref: "#/components/responses/ApiError", description: Access token is missing or invalid }
+        "403": { $ref: "#/components/responses/ApiError", description: "workspace_full when the plan has no free seat for the person (the invitation stays pending)" }
         "404": { $ref: "#/components/responses/ApiError", description: "Invitation not found, expired, no longer pending, or addressed to another account" }
         "409": { $ref: "#/components/responses/ApiError", description: Orbit Auth reports a conflict with the account or the invitation }
+        "503": { $ref: "#/components/responses/ApiError", description: "service_unavailable when the seat check waits longer than 10 seconds for another seat check of the organization" }
         "429": { $ref: "#/components/responses/ApiError", description: Rate limit exceeded }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/iam/permissions:
@@ -3004,12 +3008,13 @@ components:
             provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable,
             rate_limited, reason_required, reference_conflict, request_already_resolved, request_exists,
             request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use,
-            role_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired,
+            role_not_found, role_required,
+            scope_id_required, scope_type_required, service_unavailable, session_expired,
             sign_up_disabled, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
             subscription_expired, subscription_suspended, summary_range_too_large, system_role, tenant_not_found,
             tenant_provision_incomplete, too_many_scopes, too_many_subjects, unknown_optional_field,
             unknown_permission, unreadable_asset, unsupported_asset_type, unsupported_file_type,
-            unsupported_media_type, upstream_unavailable, version_conflict]
+            unsupported_media_type, upstream_unavailable, version_conflict, workspace_full]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -3474,7 +3479,7 @@ components:
         phone: { type: string }
         tier: { type: string, enum: [owner, admin, member] }
         role: { type: string, description: "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role." }
-        status: { type: string, description: "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values." }
+        status: { type: string, description: "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values." }
         inviter_id: { type: string }
         expires_at: { type: string }
         accepted_at: { type: string }
@@ -3546,7 +3551,7 @@ components:
             email: { type: string }
             phone: { type: string, description: "E.164 number, present only for a phone invitation." }
             role: { type: string, enum: [owner, admin, member] }
-            status: { type: string, description: "Forwarded from Orbit Auth; today pending, accepted or revoked. Open set: clients must tolerate other values." }
+            status: { type: string, description: "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values." }
             inviter_id: { type: string }
             expires_at: { type: string, format: date-time }
             accepted_at: { type: string, format: date-time }

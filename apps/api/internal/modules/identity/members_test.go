@@ -489,9 +489,10 @@ const inviteCreatedBody = `{"invite":{"id":"inv-1","org_id":"461c9ad2-afef-4f6c-
 func TestCreateInviteReturnsTokenAndInvitePath(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
-	fixture := memberApp(t, server.URL, joinFixtureStore())
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	fixture := memberApp(t, server.URL, newInviteRoleStore())
 
-	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member"}`, nil)
+	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member","role":"staff"}`, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d body %s, want 201", status, raw)
 	}
@@ -524,9 +525,10 @@ func TestCreateInviteReturnsTokenAndInvitePath(t *testing.T) {
 func TestCreateInviteEscapesTheTokenInTheFragment(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, `{"invite":{"id":"inv-3","email":"e@example.test","role":"member","status":"pending"},"token":"a/b#c?d"}`)
-	fixture := memberApp(t, server.URL, joinFixtureStore())
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	fixture := memberApp(t, server.URL, newInviteRoleStore())
 
-	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"e@example.test","tier":"member"}`, nil)
+	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"e@example.test","tier":"member","role":"staff"}`, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d body %s, want 201", status, raw)
 	}
@@ -544,9 +546,10 @@ func TestCreateInviteEscapesTheTokenInTheFragment(t *testing.T) {
 func TestCreateInviteWithoutGatewayTokenOmitsPath(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, `{"invite":{"id":"inv-2","email":"x@example.test","role":"member","status":"pending"}}`)
-	fixture := memberApp(t, server.URL, joinFixtureStore())
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	fixture := memberApp(t, server.URL, newInviteRoleStore())
 
-	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"x@example.test","tier":"member"}`, nil)
+	status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"x@example.test","tier":"member","role":"staff"}`, nil)
 	if status != http.StatusCreated || strings.Contains(string(raw), "invite_path") || strings.Contains(string(raw), `"token"`) {
 		t.Fatalf("status = %d body %s, want 201 with no token or invite_path", status, raw)
 	}
@@ -555,14 +558,15 @@ func TestCreateInviteWithoutGatewayTokenOmitsPath(t *testing.T) {
 func TestInviteTokenIsNeverLogged(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
-	fixture := memberApp(t, server.URL, joinFixtureStore())
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	fixture := memberApp(t, server.URL, newInviteRoleStore())
 
 	var logs bytes.Buffer
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	status, _ := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member"}`, nil)
+	status, _ := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member","role":"staff"}`, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d", status)
 	}
