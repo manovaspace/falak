@@ -23,6 +23,27 @@ describe("staffWriteErrorKey for tenant create and owner invites", () => {
     );
   });
 
+  it("maps the account codes to their own copy", () => {
+    assert.equal(
+      staffWriteErrorKey(
+        new OpsApiError("x", 404, undefined, "user_not_found"),
+      ),
+      "staff_user_not_found",
+    );
+    assert.equal(
+      staffWriteErrorKey(
+        new OpsApiError("x", 409, undefined, "user_state_conflict"),
+      ),
+      "staff_user_state_conflict",
+    );
+    assert.equal(
+      staffWriteErrorKey(
+        new OpsApiError("x", 400, undefined, "invalid_reason"),
+      ),
+      "reason_max_length",
+    );
+  });
+
   it("maps a 503 to the service-not-configured sentence whatever the code", () => {
     assert.equal(
       staffWriteErrorKey(

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,7 @@ const (
 type gatewayCall struct {
 	Method string
 	Path   string
+	Query  url.Values
 	Header http.Header
 	Body   map[string]any
 }
@@ -51,7 +53,7 @@ type fakeGateway struct {
 
 func (g *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
-	call := gatewayCall{Method: r.Method, Path: r.URL.Path, Header: r.Header.Clone()}
+	call := gatewayCall{Method: r.Method, Path: r.URL.Path, Query: r.URL.Query(), Header: r.Header.Clone()}
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &call.Body)
 	}

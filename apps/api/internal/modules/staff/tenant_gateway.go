@@ -101,6 +101,12 @@ type gatewayOwnerInviteBody struct {
 // and decodes a 2xx answer into out when out is not nil. Every other outcome is
 // an apierr failure with the status and code the caller sees.
 func (h Handler) gatewayCall(c fiber.Ctx, method, path string, payload, out any) error {
+	return h.gatewayCallMapped(c, method, path, payload, out, gatewayFailure)
+}
+
+// gatewayCallMapped is gatewayCall with the failure mapping of the route: the
+// account routes map a 404 to user_not_found, not to tenant_not_found.
+func (h Handler) gatewayCallMapped(c fiber.Ctx, method, path string, payload, out any, failure func(int, []byte) error) error {
 	if h.GatewayURL == "" {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, msgOrgServiceNotConfigured)
 	}
@@ -126,7 +132,7 @@ func (h Handler) gatewayCall(c fiber.Ctx, method, path string, payload, out any)
 		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, msgOrgServiceUnavailable)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return gatewayFailure(response.StatusCode, raw)
+		return failure(response.StatusCode, raw)
 	}
 	if out != nil {
 		if err := json.Unmarshal(raw, out); err != nil {
