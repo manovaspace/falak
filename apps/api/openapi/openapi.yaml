@@ -3185,8 +3185,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved] }
-        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
         after: { type: [object, "null"], description: State after the change; null when the change removed the target. }
@@ -3834,15 +3834,14 @@ components:
         reason: { type: string, minLength: 3 }
     StaffPlan:
       type: object
-      required: [key, name_fa, name_en, description_fa, description_en, modules, limits]
+      required: [key, name_fa, name_en, modules, limits, active]
       properties:
         key: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
-        description_fa: { type: string }
-        description_en: { type: string }
         modules: { type: array, items: { type: string, enum: [inventory, finance, people] } }
         limits: { $ref: "#/components/schemas/StaffLimits" }
+        active: { type: boolean, description: "An inactive plan cannot be given to a new tenant" }
     StaffAuditItem:
       type: object
       required: [id, org_id, actor_subject, action, target_type, target_id, before, after, reason, created_at]
@@ -3850,8 +3849,8 @@ components:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved] }
-        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite] }
         target_id: { type: string }
         before: { type: [object, "null"], additionalProperties: true }
         after: { type: [object, "null"], additionalProperties: true }

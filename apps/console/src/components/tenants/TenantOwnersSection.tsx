@@ -23,7 +23,7 @@ function shortSubject(subject: string): string {
  * arrive masked from the API; no invite secret is ever fetched here.
  */
 export function TenantOwnersSection({ orgID }: TenantOwnersSectionProps) {
-  const { t, locale, localizeDigits } = useI18n();
+  const { t, locale } = useI18n();
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const { data, isLoading, error } = useQuery({
@@ -140,7 +140,7 @@ export function TenantOwnersSection({ orgID }: TenantOwnersSectionProps) {
                           dir="ltr"
                           className="font-mono text-xs text-foreground"
                         >
-                          {localizeDigits(p.contact_masked)}
+                          {p.contact_masked}
                         </span>
                       </div>
                       <span className="text-xs text-muted-foreground">

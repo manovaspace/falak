@@ -1841,7 +1841,9 @@
               "limits.overridden",
               "module.requested",
               "module.request_cancelled",
-              "module.request_resolved"
+              "module.request_resolved",
+              "staff.tenant.create",
+              "staff.owner.invite"
             ],
             "type": "string"
           },
@@ -1881,7 +1883,8 @@
               "module",
               "limits",
               "subscription",
-              "org"
+              "org",
+              "invite"
             ],
             "type": "string"
           }
@@ -3958,7 +3961,9 @@
               "limits.overridden",
               "module.requested",
               "module.request_cancelled",
-              "module.request_resolved"
+              "module.request_resolved",
+              "staff.tenant.create",
+              "staff.owner.invite"
             ],
             "type": "string"
           },
@@ -4005,7 +4010,8 @@
               "module",
               "limits",
               "subscription",
-              "org"
+              "org",
+              "invite"
             ],
             "type": "string"
           }
@@ -4354,11 +4360,9 @@
       },
       "StaffPlan": {
         "properties": {
-          "description_en": {
-            "type": "string"
-          },
-          "description_fa": {
-            "type": "string"
+          "active": {
+            "description": "An inactive plan cannot be given to a new tenant",
+            "type": "boolean"
           },
           "key": {
             "type": "string"
@@ -4388,10 +4392,9 @@
           "key",
           "name_fa",
           "name_en",
-          "description_fa",
-          "description_en",
           "modules",
-          "limits"
+          "limits",
+          "active"
         ],
         "type": "object"
       },

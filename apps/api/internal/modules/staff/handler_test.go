@@ -526,6 +526,22 @@ func TestStaffHandler(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("status = %d, want 200", resp.StatusCode)
 		}
+		var body struct {
+			Items []map[string]any `json:"items"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if len(body.Items) == 0 {
+			t.Fatal("no plans listed")
+		}
+		for _, item := range body.Items {
+			for _, field := range []string{"key", "name_fa", "name_en", "modules", "limits", "active"} {
+				if _, ok := item[field]; !ok {
+					t.Fatalf("plan %v has no %q field", item, field)
+				}
+			}
+		}
 	})
 
 	t.Run("list audit", func(t *testing.T) {

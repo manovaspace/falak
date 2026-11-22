@@ -54,7 +54,7 @@ export function CreateTenantDialog({
   const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-md">
         <DialogTitle className="text-lg font-bold text-foreground">
           {t("create_tenant_title")}
         </DialogTitle>
@@ -85,7 +85,7 @@ function CreateTenantForm({
       return res.data;
     },
   });
-  const plans: StaffPlan[] = plansData?.items || [];
+  const plans: StaffPlan[] = (plansData?.items ?? []).filter((p) => p.active);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");

@@ -44,7 +44,7 @@ export function InviteOwnerDialog({
   const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-md">
         <DialogTitle className="text-lg font-bold text-foreground">
           {t("invite_owner_title")}
         </DialogTitle>

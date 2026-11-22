@@ -45,6 +45,7 @@ export function OwnerContactField({
           { value: "phone", label: t("channel_phone") },
           { value: "email", label: t("channel_email") },
         ]}
+        size="lg"
         className="w-full"
       />
 

@@ -126,6 +126,8 @@ const AUDIT_ACTION_LABEL_KEYS: Record<string, MessageKey> = {
   "module.disabled": "auditActionModuleDisabled",
   "org.provisioned": "auditActionOrgProvisioned",
   "assignments.removed": "auditActionAssignmentsRemoved",
+  "staff.tenant.create": "auditActionStaffTenantCreate",
+  "staff.owner.invite": "auditActionStaffOwnerInvite",
 };
 
 /** Copy key for a known audit action, or null so the caller can show the raw action. */

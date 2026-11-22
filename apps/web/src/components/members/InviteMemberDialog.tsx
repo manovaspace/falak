@@ -285,6 +285,7 @@ export function InviteMemberDialog({
           <div className="grid gap-5">
             <SegmentedControl
               aria-label={t("inviteContactPhone")}
+              size="lg"
               options={[
                 { value: "phone", label: t("inviteContactPhone") },
                 { value: "email", label: t("inviteContactEmail") },
@@ -325,6 +326,7 @@ export function InviteMemberDialog({
               {tiers.length > 1 ? (
                 <SegmentedControl
                   aria-label={t("inviteTierLabel")}
+                  size="lg"
                   options={tierOptions}
                   value={tier}
                   onChange={(value) => {

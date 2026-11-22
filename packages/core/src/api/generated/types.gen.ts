@@ -679,8 +679,8 @@ export type IamAssignmentInput = {
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved';
-    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite';
     target_id: string;
     /**
      * State before the change; null when the change created the target.
@@ -1393,18 +1393,20 @@ export type StaffPlan = {
     key: string;
     name_fa: string;
     name_en: string;
-    description_fa: string;
-    description_en: string;
     modules: Array<'inventory' | 'finance' | 'people'>;
     limits: StaffLimits;
+    /**
+     * An inactive plan cannot be given to a new tenant
+     */
+    active: boolean;
 };
 
 export type StaffAuditItem = {
     id: string;
     org_id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved';
-    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite';
     target_id: string;
     before: {
         [key: string]: unknown;

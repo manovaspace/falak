@@ -543,7 +543,11 @@ func (h Handler) listPlans(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list plans")
 	}
-	return c.JSON(fiber.Map{"items": plans})
+	items := make([]PlanDTO, 0, len(plans))
+	for _, plan := range plans {
+		items = append(items, planDTO(plan))
+	}
+	return c.JSON(fiber.Map{"items": items})
 }
 
 func (h Handler) listAudit(c fiber.Ctx) error {

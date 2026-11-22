@@ -221,6 +221,10 @@ describe("audit actions", () => {
       "auditActionAssignmentGranted",
     );
     assert.equal(auditActionLabelKey("role.updated"), "auditActionRoleUpdated");
+    assert.equal(
+      auditActionLabelKey("staff.owner.invite"),
+      "auditActionStaffOwnerInvite",
+    );
     assert.equal(auditActionLabelKey("future.action"), null);
   });
 });
