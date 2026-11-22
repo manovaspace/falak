@@ -4,6 +4,7 @@ import { OpsApiError } from "@falak/core";
 import type { Member, MemberInvite } from "@falak/core/api/generated";
 import {
   contactForDisplay,
+  contactText,
   DEFAULT_MEMBER_FILTER,
   filterMembers,
   invitableTiers,
@@ -785,5 +786,17 @@ describe("sortPendingInvites and resendNeedsRole", () => {
     );
     assert.equal(resendNeedsRole(invite({ tier: "admin" })), false);
     assert.equal(resendNeedsRole(invite({ tier: "owner" })), false);
+  });
+});
+
+describe("contactText", () => {
+  const fa = (value: string) =>
+    value
+      .replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹".charAt(Number(d)))
+      .replace(/\./g, "٫");
+
+  it("localizes a phone and leaves an email as written", () => {
+    assert.equal(contactText("+989121112233", fa), "۰۹۱۲۱۱۱۲۲۳۳");
+    assert.equal(contactText("a.b1@x.example", fa), "a.b1@x.example");
   });
 });

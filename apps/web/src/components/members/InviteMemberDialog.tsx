@@ -23,6 +23,7 @@ import { type MessageKey, useI18n } from "../../lib/i18n";
 import { inviteTierHelpKey } from "../../lib/invite-acceptance";
 import {
   contactForDisplay,
+  contactText,
   inviteLinkFor,
   isValidInviteEmail,
   type MemberTier,
@@ -85,7 +86,7 @@ export function InviteLinkContent({
     typeof navigator !== "undefined" && typeof navigator.share === "function";
   const sendTo = t("inviteLinkSendTo").replace(
     "{contact}",
-    localizeDigits(contactForDisplay(contact)),
+    contactText(contact, localizeDigits),
   );
 
   return (
@@ -411,7 +412,7 @@ export function InviteMemberDialog({
                     aria-describedby={
                       roleError ? "invite-access-error" : undefined
                     }
-                    className="h-11 text-sm rounded-lg border-border bg-card text-foreground"
+                    className="h-11 w-full text-sm rounded-lg border-border bg-card text-foreground"
                   >
                     <SelectValue placeholder={t("inviteRolePlaceholder")} />
                   </SelectTrigger>

@@ -352,6 +352,16 @@ export function contactForDisplay(contact: string): string {
   return /^\+989\d{9}$/.test(contact) ? `0${contact.slice(3)}` : contact;
 }
 
+/** A contact as shown: a phone in the reader's digits, an email exactly as written. */
+export function contactText(
+  contact: string,
+  localizeDigits: (value: string) => string,
+): string {
+  return contact.includes("@")
+    ? contact
+    : localizeDigits(contactForDisplay(contact));
+}
+
 /** A resend keeps the invite's tier; members are the default when the API sends none. */
 export function inviteTier(invite: MemberInvite): MemberTier {
   return invite.tier ?? "member";

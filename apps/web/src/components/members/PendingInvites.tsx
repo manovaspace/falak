@@ -13,7 +13,7 @@ import {
 } from "../../lib/data/members";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import {
-  contactForDisplay,
+  contactText,
   inviteContact,
   inviteLinkFor,
   inviteState,
@@ -115,7 +115,7 @@ export function PendingInvites({
       title: t("inviteRevokeTitle"),
       body: t("inviteRevokeBody").replace(
         "{contact}",
-        localizeDigits(contactForDisplay(inviteContact(invite))),
+        contactText(inviteContact(invite), localizeDigits),
       ),
       confirmLabel: t("inviteRevokeConfirm"),
       tone: "danger",
@@ -144,22 +144,20 @@ export function PendingInvites({
         {t("pendingInvitesTitle")}
       </h2>
       {invites.isPending ? (
-        <div className="overflow-hidden rounded-xl bg-card border border-border">
-          <RowList variant="flush" aria-busy="true">
-            <Row>
-              <div className="grid gap-1 py-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-            </Row>
-            <Row>
-              <div className="grid gap-1 py-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-            </Row>
-          </RowList>
-        </div>
+        <RowList variant="inset" aria-busy="true">
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+        </RowList>
       ) : invites.isError ? (
         <InlineLoadError
           message={t(
@@ -175,40 +173,16 @@ export function PendingInvites({
           {t("pendingInvitesEmpty")}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl bg-card border border-border">
-          <RowList variant="flush">
-            {pending.map((invite) => (
-              <Row
-                key={invite.id}
-                trailing={
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="touch-target px-3 text-xs"
-                      disabled={busy}
-                      onClick={() => void resendInvite(invite)}
-                    >
-                      {t("inviteResend")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="touch-target px-3 text-xs text-destructive"
-                      disabled={busy}
-                      onClick={() => void revokeInvite(invite)}
-                    >
-                      {t("inviteRevoke")}
-                    </Button>
-                  </div>
-                }
-              >
+        <RowList variant="inset">
+          {pending.map((invite) => (
+            <Row key={invite.id}>
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="grid min-w-0 gap-0.5">
                   <span
                     dir="ltr"
-                    className="truncate text-sm font-semibold text-foreground"
+                    className="max-w-full justify-self-start truncate text-sm font-semibold text-foreground"
                   >
-                    {localizeDigits(contactForDisplay(inviteContact(invite)))}
+                    {contactText(inviteContact(invite), localizeDigits)}
                   </span>
                   <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     {t(memberTierLabelKey(inviteTier(invite)))}
@@ -222,10 +196,30 @@ export function PendingInvites({
                     )}
                   </span>
                 </div>
-              </Row>
-            ))}
-          </RowList>
-        </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="touch-target px-3 text-xs"
+                    disabled={busy}
+                    onClick={() => void resendInvite(invite)}
+                  >
+                    {t("inviteResend")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="touch-target px-3 text-xs text-destructive"
+                    disabled={busy}
+                    onClick={() => void revokeInvite(invite)}
+                  >
+                    {t("inviteRevoke")}
+                  </Button>
+                </div>
+              </div>
+            </Row>
+          ))}
+        </RowList>
       )}
       {notice && <FieldMessage>{notice}</FieldMessage>}
       {editing && (
