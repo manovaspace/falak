@@ -8,6 +8,7 @@ import {
 } from "./access-block";
 import { normalizeBrandColor } from "./branding/palette";
 import { clearDrafts, clearSignedOut, markSignedOut } from "./drafts";
+import { isInviteRefused } from "./invite-acceptance";
 import { type ModuleName, modulesFromSession } from "./modules";
 import {
   getOrgDirectory,
@@ -656,7 +657,6 @@ export type InviteSignInResult =
   | "ok"
   | "invalid"
   | "not-for-account"
-  | "invite-invalid"
   | "joined"
   | "no-org"
   | "unavailable";
@@ -702,8 +702,7 @@ export async function acceptInviteAs(
   } catch {
     return "unavailable";
   }
-  if (accepted.status === 404) return "not-for-account";
-  if (accepted.status >= 400 && accepted.status < 500) return "invite-invalid";
+  if (isInviteRefused(accepted.status)) return "not-for-account";
   if (!accepted.ok) return "unavailable";
   let orgId: unknown;
   try {

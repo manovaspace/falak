@@ -956,7 +956,7 @@ export const messages = {
     inviteUseAnother: "ورود با حساب دیگر",
     inviteUseAnotherCode: "استفاده از کد دیگر",
     invitePasswordRequired: "رمز عبور را وارد کنید.",
-    inviteWrongAccount: "این دعوت‌نامه برای حساب دیگری فرستاده شده است.",
+    inviteWrongAccount: "این دعوت‌نامه برای حساب دیگری است یا دیگر معتبر نیست.",
     inviteSignInHint:
       "شما از قبل حساب دارید. با همان مشخصات وارد شوید تا دعوت پذیرفته شود.",
     inviteSignInSubmit: "ورود و پذیرفتن",
@@ -2094,7 +2094,8 @@ export const messages = {
     inviteUseAnother: "Use another account",
     inviteUseAnotherCode: "Use another code",
     invitePasswordRequired: "Enter your password.",
-    inviteWrongAccount: "This invitation was sent to another account.",
+    inviteWrongAccount:
+      "This invitation is for another account or is no longer valid.",
     inviteSignInHint:
       "You already have an account. Sign in with it to accept the invitation.",
     inviteSignInSubmit: "Sign in and accept",

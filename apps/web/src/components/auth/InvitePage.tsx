@@ -220,9 +220,7 @@ function InviteContent() {
       const key: MessageKey =
         result.reason === "not-for-account"
           ? "inviteWrongAccount"
-          : result.reason === "invite-invalid"
-            ? "inviteInvalid"
-            : "inviteAcceptFailed";
+          : "inviteAcceptFailed";
       setFieldError({ field: "form", key });
       return;
     }
@@ -288,8 +286,6 @@ function InviteContent() {
       setFieldError({ field: "form", key: "loginNoOrganization" });
     } else if (result === "not-for-account") {
       setFieldError({ field: "form", key: "inviteWrongAccount" });
-    } else if (result === "invite-invalid") {
-      setFieldError({ field: "form", key: "inviteInvalid" });
     } else {
       setFieldError({ field: "form", key: "loginUnavailable" });
     }

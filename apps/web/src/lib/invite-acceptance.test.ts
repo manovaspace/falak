@@ -340,16 +340,18 @@ describe("acceptInviteSignedIn", () => {
     });
   });
 
-  it("maps 404 to not-for-account and other refusals to invite-invalid", async () => {
-    const notForAccount = async () => empty(404);
-    assert.deepEqual(await acceptInviteSignedIn(TOKEN, notForAccount), {
+  it("maps 400 and 404 to not-for-account, and a rate limit to unavailable", async () => {
+    for (const status of [400, 404]) {
+      const refused = async () => empty(status);
+      assert.deepEqual(await acceptInviteSignedIn(TOKEN, refused), {
+        ok: false,
+        reason: "not-for-account",
+      });
+    }
+    const limited = async () => empty(429);
+    assert.deepEqual(await acceptInviteSignedIn(TOKEN, limited), {
       ok: false,
-      reason: "not-for-account",
-    });
-    const conflict = async () => empty(409);
-    assert.deepEqual(await acceptInviteSignedIn(TOKEN, conflict), {
-      ok: false,
-      reason: "invite-invalid",
+      reason: "unavailable",
     });
   });
 

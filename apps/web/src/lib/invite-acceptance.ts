@@ -253,10 +253,16 @@ export async function acceptInviteWithSignup(
   return { ok: true, orgId: body.org_id, identifier };
 }
 
-export type SignedInAcceptFailure =
-  | "not-for-account"
-  | "invite-invalid"
-  | "unavailable";
+export type SignedInAcceptFailure = "not-for-account" | "unavailable";
+
+/**
+ * Whether the API refused the invitation itself. Orbit Auth answers one error
+ * (400) for a wrong account, a used and an expired invitation, so that it reveals
+ * nothing about the recipient; 404 is an unknown one.
+ */
+export function isInviteRefused(status: number): boolean {
+  return status === 400 || status === 404;
+}
 
 export type SignedInAcceptResult =
   | { ok: true; orgId: string }
@@ -264,7 +270,7 @@ export type SignedInAcceptResult =
 
 /**
  * Accepts the invitation as the signed-in account, through the authenticated
- * request adapter. A 404 means the invitation is addressed to another account.
+ * request adapter.
  */
 export async function acceptInviteSignedIn(
   token: string,
@@ -279,9 +285,8 @@ export async function acceptInviteSignedIn(
   } catch {
     return { ok: false, reason: "unavailable" };
   }
-  if (response.status === 404) return { ok: false, reason: "not-for-account" };
-  if (response.status >= 400 && response.status < 500) {
-    return { ok: false, reason: "invite-invalid" };
+  if (isInviteRefused(response.status)) {
+    return { ok: false, reason: "not-for-account" };
   }
   if (!response.ok) return { ok: false, reason: "unavailable" };
   const body = (await readJson(response)) as {
