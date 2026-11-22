@@ -104,13 +104,14 @@ re-enable them.
     and sits outside the mount. It sets `DATABASE_URL`,
     `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
     `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
-  - **Host dependencies.** `demo.env` must track the ports `orbit-infra`
-    publishes after the 50-port re-block. As of 2026-11-05: Orbit Auth gateway
-    `http://host.docker.internal:10001` (health `10014`), NATS
+  - **Host dependencies.** `demo.env` must track the shared service addresses.
+    Orbit Auth gateway is `http://manova-gateway:10001` on the `manova-prod` network
+    (the gateway publishes no host port; health `10014`). As of 2026-11-05 NATS
     `nats://host.docker.internal:10006`, PostgreSQL loopback `127.0.0.1:10000`.
-    `ORBIT_JWKS_URL` must keep a `host.docker.internal`, `localhost` or
-    `127.0.0.1` hostname: `orbit-auth`'s verifier only permits plain HTTP for
-    those hosts, and the demo has no CA bundle. Splitting the services means
+    `ORBIT_JWKS_URL` is `https://api.manova.space/.well-known/jwks.json`: `orbit-auth`'s
+    verifier permits plain HTTP only for `localhost`, `127.0.0.1` and
+    `host.docker.internal`, so the services mount the host CA bundle read-only.
+    Splitting the services means
     identity, inventory and expenses all need the bus; a stale `BUS_NATS_URL`
     stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
@@ -125,10 +126,10 @@ re-enable them.
   `identity`, `api`, `expenses` and `inventory` join the external `manova-db` network, where
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
-  (`postgres://falak:…@manova-postgres:5432/falak`). `api`, `expenses` and `inventory` also
-  join the external `manova-prod` network for Garage (see the `S3_ENDPOINT`
-  note below). Orbit Auth is
-  reached at `host.docker.internal:10001`. Each service has a read-only root,
+  (`postgres://falak:…@manova-postgres:5432/falak`). `api`, `identity`, `expenses` and
+  `inventory` join the external `manova-prod` network to reach Orbit Auth at
+  `http://manova-gateway:10001`; `api` also uses it for Garage (see the `S3_ENDPOINT`
+  note below). Each service has a read-only root,
   the `current/api` mount read-only, tmpfs caches, no capabilities,
   `no-new-privileges` and a memory cap (API, identity, expenses and inventory 256 MB or 192 MB,
   migrate 128 MB).
@@ -153,9 +154,9 @@ re-enable them.
   requests committed, all within 20 s. Compose gives every container a 25 s
   stop grace period. `DB_MAX_OPEN_CONNS` and `DB_MAX_IDLE_CONNS` size each
   process's pool (default 20 and 5).
-- Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
-  gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
-  `/.well-known/jwks.json` endpoint. The gateway serves public keys from
+- Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to
+  `http://manova-gateway:10001` and `ORBIT_JWKS_URL` to
+  `https://api.manova.space/.well-known/jwks.json` (see Host dependencies). The gateway serves public keys from
   `JWT_PUBLIC_KEYS_DIR`; Falak caches the JWKS and verifies RS256 tokens by
   `kid`. Keep the signing private key only in Orbit Auth. Never commit key
   material. The product signs in with mobile number and password; phone OTP is added
@@ -186,9 +187,8 @@ re-enable them.
   `S3_REGION` (`garage`), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and
   `S3_SECRET_ACCESS_KEY` in the API env file. Garage is the
   `manova-prod-garage-1` container (Compose service `garage`) on the external
-  `manova-prod` network, with its S3 API on container port `3900`. Its host
-  publish is loopback-only (`127.0.0.1:11130`), so `host.docker.internal`
-  cannot reach it; the demo `api` service joins `manova-prod` and resolves
+  `manova-prod` network, with its S3 API on container port `3900`. It publishes
+  no host port; the demo `api` service joins `manova-prod` and resolves
   `garage` on that network, while `migrate` does not. Never commit
   these values. Keep public access disabled.
 - Expense objects use opaque `expenses/{uuid}` keys for new uploads; objects written before the rename keep their stored `receipts/{uuid}` keys. They are streamed through

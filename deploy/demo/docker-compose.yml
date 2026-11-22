@@ -30,20 +30,25 @@
 #   0.0.0.0 publish is reachable from the internet whatever ufw/nftables say.
 #   172.18.0.1 is host-local and only the shared bridge can reach it.
 #   PostgreSQL lives only on the external `manova-db` bridge
-#   (manova-postgres:5432); its host port is loopback-only, so migrate and api
-#   join that network next to the project network. Expense objects live in
-#   Garage on the external `manova-prod` bridge (`garage:3900`); that host port
-#   is loopback-only too, so only api joins `manova-prod`.
+#   (manova-postgres:5432); its host port is loopback-only, so migrate, api,
+#   identity, inventory and expenses join that network next to the project network.
+#   Expense objects live in Garage on the external `manova-prod` bridge
+#   (`garage:3900`, used by api); that host port is loopback-only too.
+#   Orbit Auth is reached as http://manova-gateway:10001 over `manova-prod` (the
+#   gateway publishes no host port); set ORBIT_AUTH_GATEWAY_URL = http://manova-gateway:10001
+#   in env/demo.env. ORBIT_JWKS_URL is the HTTPS one: `https://api.manova.space/.well-known/jwks.json`.
+#   api, identity, inventory and expenses join `manova-prod` for the gateway;
+#   api also uses Garage there.
 #
 # Base images are pinned by tag. Pin the digest here when the demo is applied:
 #   docker image inspect <image> --format '{{index .RepoDigests 0}}'
 # The Go binaries are static (CGO_ENABLED=0); they run on plain
 # alpine, whose busybox `wget` provides the health check without adding curl.
-# The demo's Postgres, Orbit Auth and S3 endpoints are internal plain-HTTP
-# addresses (manova-db, manova-prod, host.docker.internal or the demo network),
-# so alpine's missing CA bundle does not matter here. If the demo ever needs
-# HTTPS, mount the host bundle read-only at
-# /etc/ssl/certs/ca-certificates.crt.
+# Orbit Auth's verifier allows plain HTTP only for localhost, 127.0.0.1 and
+# host.docker.internal, so ORBIT_JWKS_URL is
+# `https://api.manova.space/.well-known/jwks.json` and the four Go services
+# (api, identity, inventory, expenses) mount the host CA bundle read-only at
+# /etc/ssl/certs/ca-certificates.crt. migrate does not need it.
 
 name: falak-demo
 
@@ -129,10 +134,11 @@ services:
       - "172.18.0.1:10101:10101"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     # Overrides the anchor's `networks`. Postgres is only on manova-db;
-    # `manova-prod` carries Garage (S3) for expense objects, api only.
+    # `manova-prod` carries Garage (S3) for expense objects and the Orbit gateway.
     networks:
       - demo
       - manova-db
@@ -179,11 +185,13 @@ services:
       - "172.18.0.1:10108:10108"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
     networks:
       - demo
       - manova-db
+      - manova-prod
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10108/readyz"]
       interval: 15s
@@ -220,6 +228,7 @@ services:
       - "172.18.0.1:10111:10111"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     networks:
@@ -262,6 +271,7 @@ services:
       - "172.18.0.1:10110:10110"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     networks:
@@ -285,11 +295,10 @@ networks:
   manova-db:
     external: true
     name: manova-db
-  # Created by the manova-prod stack. Garage (manova-prod-garage-1, DNS alias
-  # `garage`) serves the S3 API on container port 3900 and publishes it on a
-  # loopback-only host port (127.0.0.1:11130), so host.docker.internal cannot
-  # reach it; api joins this network and uses http://garage:3900 instead.
-  # Attached to api only: migrate needs no object storage.
+  # Created by the manova-prod stack. Garage serves the S3 API as `garage:3900`
+  # (api uses it for expense objects). The gateway is `manova-gateway:10001`
+  # (Orbit Auth; publishes no host port). api, identity, inventory and expenses
+  # join this network for the gateway; migrate does not.
   manova-prod:
     external: true
     name: manova-prod
