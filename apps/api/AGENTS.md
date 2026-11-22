@@ -1,9 +1,9 @@
 ---
-read_with:
+see_also:
   - handbook/docs/orbit/architecture/contracts.md
   - handbook/docs/orbit/architecture/go-toolchain.md
   - handbook/docs/orbit/architecture/library-design.md
-  - handbook/docs/orbit/decisions/041-go-service-architecture.md
+  - handbook/docs/orbit/decisions/072-go-backend.md
 ---
 
 # Falak API

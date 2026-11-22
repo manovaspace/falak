@@ -1,5 +1,5 @@
 ---
-read_with:
+see_also:
   - handbook/docs/clients/manova/products/falak/overview.md
   - handbook/docs/clients/manova/products/falak/web-requirements.md
 ---
