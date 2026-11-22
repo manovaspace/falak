@@ -1,6 +1,6 @@
 {
   "name": "falak",
-  "version": "0.31.2",
+  "version": "0.32.0",
   "private": true,
   "scripts": {
     "dev": "concurrently -k -n \"api,web\" -c \"magenta,cyan\" \"bun run dev:api\" \"bun run dev:web\"",
