@@ -111,8 +111,9 @@ re-enable them.
     values for these keys in `demo.env` no longer apply and should be removed. The anchor sets:
     `ORBIT_AUTH_GATEWAY_URL` = `http://manova-preview-gateway-1:10001`,
     `ORBIT_JWKS_URL` = `http://manova-preview-gateway-1:10001/.well-known/jwks.json`,
-    `BUS_NATS_URL` = `nats://manova-preview-nats-1:4222` and
-    `TENANT_URL_TEMPLATE` = `https://{slug}.falak.demo.manova.space`.
+    `BUS_NATS_URL` = `nats://manova-preview-nats-1:4222`,
+    `TENANT_URL_TEMPLATE` = `https://{slug}.falak.demo.manova.space` and
+    `GOOGLE_REDIRECT_URI` = `https://auth.falak.demo.manova.space/api/v1/sso/google/callback`.
     These come from the preview Orbit Auth stack: Compose project `manova-preview` on the
     external `manova-preview` network. Its gateway publishes no host port. Use the full container
     names; the short names `gateway` and `nats` exist on another network.
