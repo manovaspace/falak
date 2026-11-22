@@ -12,6 +12,8 @@ export type AuthShellProps = {
   children: ReactNode;
   /** Quiet footer below the content, such as the language switch. */
   footer?: ReactNode;
+  /** A page-level alert above the content, such as a refused Google sign-in. */
+  notice?: ReactNode;
 };
 
 /**
@@ -25,6 +27,7 @@ export function AuthShell({
   description,
   children,
   footer,
+  notice,
 }: AuthShellProps) {
   return (
     <main className="relative flex min-h-dvh flex-col overflow-clip bg-muted px-4 pt-16 pb-8 text-start text-foreground sm:justify-center sm:py-12">
@@ -49,6 +52,8 @@ export function AuthShell({
             <div className="text-muted-foreground">{description}</div>
           )}
         </div>
+
+        {notice && <div className="w-full">{notice}</div>}
 
         <div className="w-full">{children}</div>
 

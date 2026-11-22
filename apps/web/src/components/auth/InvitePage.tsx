@@ -27,10 +27,16 @@ import {
   signOut,
   switchOrg,
 } from "../../lib/auth-client";
+import { useAuthOptions } from "../../lib/auth-options";
 import {
   useTenantBrandingTheme,
   useTenantDocumentIdentity,
 } from "../../lib/branding/use-tenant-document";
+import { cleanAddress } from "../../lib/clean-address";
+import {
+  startGoogleSignIn,
+  takeGoogleReturnError,
+} from "../../lib/google-sign-in";
 import { I18nProvider, type MessageKey, useI18n } from "../../lib/i18n";
 import {
   acceptInviteSignedIn,
@@ -56,6 +62,7 @@ import { BootScreen } from "../loading/BootScreen";
 import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { ServerUnavailable } from "../loading/ServerUnavailable";
 import { AuthShell } from "./AuthShell";
+import { GoogleMark } from "./GoogleMark";
 import { PasswordField } from "./PasswordField";
 
 const ERROR_ID = "invite-error";
@@ -81,11 +88,93 @@ function previewFailureKey(reason: PreviewFailure): MessageKey {
   return "inviteUnavailable";
 }
 
+/**
+ * The Google action of an email invitation, with its divider. It starts the
+ * sign-in on the invitation's own tenant host; the invitation token goes in the
+ * request body only.
+ */
+function InviteGoogleAction({
+  slug,
+  inviteToken,
+}: {
+  slug: string;
+  inviteToken: string;
+}) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const refusal = await startGoogleSignIn({ slug, inviteToken });
+    if (refusal === null) return;
+    setBusy(false);
+    setError(refusal);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-12 w-full gap-3 font-medium"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        onClick={() => void start()}
+      >
+        {busy ? (
+          <LoadingSpinner size="sm" className="size-5 shrink-0" />
+        ) : (
+          <GoogleMark className="size-5 shrink-0" />
+        )}
+        <span>{t("signInWithGoogle")}</span>
+      </Button>
+      <p className="m-0 text-sm text-muted-foreground">
+        {t("inviteGoogleHint")}
+      </p>
+      {error && (
+        <FieldMessage ref={errorRef} tabIndex={-1} variant="error" role="alert">
+          {t(error)}
+        </FieldMessage>
+      )}
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        <span>{t("orDivider")}</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      </div>
+    </div>
+  );
+}
+
 function InviteContent() {
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
   const auth = useAuthState();
   const { tenant, ready: tenantReady } = useHostTenant();
+  const authOptions = useAuthOptions();
+  // A refused Google sign-in returns to this page as ?error=. It is read once
+  // and the address bar is cleaned; the copy is shown in the shell.
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const key = takeGoogleReturnError();
+    if (key) setNotice(key);
+  }, []);
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
+  const noticeNode = notice ? (
+    <FieldMessage ref={noticeRef} tabIndex={-1} variant="error" role="alert">
+      {t(notice)}
+    </FieldMessage>
+  ) : null;
 
   // Tenant branding applies before sign-in, as on the sign-in page.
   useTenantBrandingTheme(
@@ -111,11 +200,7 @@ function InviteContent() {
       const hash = window.location.hash;
       if (!hash) return;
       const next = tokenFromFragment(hash);
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${window.location.pathname}${window.location.search}`,
-      );
+      cleanAddress(`${window.location.pathname}${window.location.search}`);
       if (next) {
         setToken(next);
         setEntryError(false);
@@ -403,6 +488,7 @@ function InviteContent() {
         tenant={shellTenant}
         title={t("inviteEntryTitle")}
         footer={footer}
+        notice={noticeNode}
       >
         <form
           onSubmit={submitCode}
@@ -460,6 +546,7 @@ function InviteContent() {
         title={t("inviteEntryTitle")}
         description={<span role="status">{t("inviteChecking")}</span>}
         footer={footer}
+        notice={noticeNode}
       >
         <div className="grid w-full gap-3" aria-hidden="true">
           <Skeleton className="h-12 w-full" />
@@ -477,6 +564,7 @@ function InviteContent() {
         tenant={shellTenant}
         title={t("inviteEntryTitle")}
         footer={footer}
+        notice={noticeNode}
       >
         <div className="flex w-full flex-col gap-4">
           <FieldMessage id={ERROR_ID} variant="error" role="alert">
@@ -507,6 +595,17 @@ function InviteContent() {
 
   // Ready: the invitation is known.
   const { preview } = invite;
+  // Google is offered for an email invitation on its own tenant host only; a
+  // phone invitation and a non-tenant host keep the password form alone.
+  const googleOffered =
+    tenant !== null && invite.otherHost === null && preview.channel === "email";
+  const googleBlock = googleOffered ? (
+    authOptions.google ? (
+      <InviteGoogleAction slug={preview.org_slug} inviteToken={invite.token} />
+    ) : !authOptions.ready ? (
+      <Skeleton className="h-12 w-full" aria-hidden="true" />
+    ) : null
+  ) : null;
   const tierLine = t(inviteTierHelpKey(preview.role));
   const expiry = formatInviteExpiry(preview.expires_at, locale);
   const description = (
@@ -545,6 +644,7 @@ function InviteContent() {
         title={title}
         description={description}
         footer={footer}
+        notice={noticeNode}
       >
         <div className="flex w-full flex-col gap-4">
           <p role="status" className="m-0 text-sm text-foreground">
@@ -566,6 +666,7 @@ function InviteContent() {
         title={title}
         description={description}
         footer={footer}
+        notice={noticeNode}
       >
         <div className="flex w-full flex-col gap-3">
           {fieldError && (
@@ -613,60 +714,147 @@ function InviteContent() {
         title={title}
         description={description}
         footer={footer}
+        notice={noticeNode}
       >
+        <div className="flex w-full flex-col gap-4">
+          {googleBlock}
+          <form
+            onSubmit={(event) =>
+              void signInAsExisting(event, channel, invite.token)
+            }
+            noValidate
+            className="flex w-full flex-col gap-4"
+          >
+            <p className="m-0 text-sm text-muted-foreground">
+              {t("inviteSignInHint")}
+            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="invite-identifier">
+                {t(isPhone ? "phone" : "inviteEmailLabel")}
+              </Label>
+              {isPhone ? (
+                <MsisdnInput
+                  id="invite-identifier"
+                  ref={identifierRef}
+                  name="username"
+                  autoComplete="username"
+                  enterKeyHint="next"
+                  value={identifier}
+                  onValueChange={(value: string) => {
+                    setIdentifier(value);
+                    setFieldError(null);
+                  }}
+                  locale={locale === "fa" ? "fa-IR" : "en-US"}
+                  aria-invalid={fieldError?.field === "identifier" || undefined}
+                  aria-describedby={errorOn("identifier")}
+                />
+              ) : (
+                <Input
+                  id="invite-identifier"
+                  ref={identifierRef}
+                  type="email"
+                  size="touch"
+                  name="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  dir="ltr"
+                  value={identifier}
+                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                    setIdentifier(event.target.value);
+                    setFieldError(null);
+                  }}
+                  aria-invalid={fieldError?.field === "identifier" || undefined}
+                  aria-describedby={errorOn("identifier")}
+                />
+              )}
+              {fieldError?.field === "identifier" && (
+                <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                  {errorText}
+                </FieldMessage>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <PasswordField
+                id="invite-password"
+                label={t("password")}
+                inputRef={passwordRef}
+                value={password}
+                onValueChange={(value) => {
+                  setPassword(value);
+                  setFieldError(null);
+                }}
+                autoComplete="current-password"
+                aria-invalid={fieldError?.field === "password" || undefined}
+                aria-describedby={errorOn("password")}
+              />
+              {fieldError?.field === "password" && (
+                <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                  {errorText}
+                </FieldMessage>
+              )}
+            </div>
+            {fieldError?.field === "form" && (
+              <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                {errorText}
+              </FieldMessage>
+            )}
+            <Button
+              type="submit"
+              className="h-12 w-full font-bold"
+              disabled={submitting}
+              aria-busy={submitting || undefined}
+            >
+              {submitting && (
+                <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+              )}
+              {t("inviteSignInSubmit")}
+            </Button>
+          </form>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      tenant={shellTenant}
+      title={title}
+      description={description}
+      footer={footer}
+      notice={noticeNode}
+    >
+      <div className="flex w-full flex-col gap-4">
+        {googleBlock}
         <form
-          onSubmit={(event) =>
-            void signInAsExisting(event, channel, invite.token)
-          }
+          onSubmit={(event) => void createAccount(event, invite.token)}
           noValidate
           className="flex w-full flex-col gap-4"
         >
           <p className="m-0 text-sm text-muted-foreground">
-            {t("inviteSignInHint")}
+            {t("inviteCreateHint")}
           </p>
           <div className="space-y-1.5">
-            <Label htmlFor="invite-identifier">
-              {t(isPhone ? "phone" : "inviteEmailLabel")}
-            </Label>
-            {isPhone ? (
-              <MsisdnInput
-                id="invite-identifier"
-                ref={identifierRef}
-                name="username"
-                autoComplete="username"
-                enterKeyHint="next"
-                value={identifier}
-                onValueChange={(value: string) => {
-                  setIdentifier(value);
-                  setFieldError(null);
-                }}
-                locale={locale === "fa" ? "fa-IR" : "en-US"}
-                aria-invalid={fieldError?.field === "identifier" || undefined}
-                aria-describedby={errorOn("identifier")}
-              />
-            ) : (
-              <Input
-                id="invite-identifier"
-                ref={identifierRef}
-                type="email"
-                size="touch"
-                name="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                dir="ltr"
-                value={identifier}
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                  setIdentifier(event.target.value);
-                  setFieldError(null);
-                }}
-                aria-invalid={fieldError?.field === "identifier" || undefined}
-                aria-describedby={errorOn("identifier")}
-              />
-            )}
-            {fieldError?.field === "identifier" && (
+            <Label htmlFor="invite-name">{t("inviteNameLabel")}</Label>
+            <Input
+              id="invite-name"
+              ref={nameRef}
+              type="text"
+              size="touch"
+              name="name"
+              autoComplete="name"
+              enterKeyHint="next"
+              value={name}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                setName(event.target.value);
+                setFieldError(null);
+              }}
+              aria-invalid={fieldError?.field === "name" || undefined}
+              aria-describedby={errorOn("name")}
+            />
+            {fieldError?.field === "name" && (
               <FieldMessage id={ERROR_ID} variant="error" role="alert">
                 {errorText}
               </FieldMessage>
@@ -674,7 +862,7 @@ function InviteContent() {
           </div>
           <div className="space-y-1.5">
             <PasswordField
-              id="invite-password"
+              id="invite-new-password"
               label={t("password")}
               inputRef={passwordRef}
               value={password}
@@ -682,7 +870,7 @@ function InviteContent() {
                 setPassword(value);
                 setFieldError(null);
               }}
-              autoComplete="current-password"
+              autoComplete="new-password"
               aria-invalid={fieldError?.field === "password" || undefined}
               aria-describedby={errorOn("password")}
             />
@@ -706,89 +894,10 @@ function InviteContent() {
             {submitting && (
               <LoadingSpinner size="sm" tone="inverse" className="me-2" />
             )}
-            {t("inviteSignInSubmit")}
+            {t("inviteCreateSubmit")}
           </Button>
         </form>
-      </AuthShell>
-    );
-  }
-
-  return (
-    <AuthShell
-      tenant={shellTenant}
-      title={title}
-      description={description}
-      footer={footer}
-    >
-      <form
-        onSubmit={(event) => void createAccount(event, invite.token)}
-        noValidate
-        className="flex w-full flex-col gap-4"
-      >
-        <p className="m-0 text-sm text-muted-foreground">
-          {t("inviteCreateHint")}
-        </p>
-        <div className="space-y-1.5">
-          <Label htmlFor="invite-name">{t("inviteNameLabel")}</Label>
-          <Input
-            id="invite-name"
-            ref={nameRef}
-            type="text"
-            size="touch"
-            name="name"
-            autoComplete="name"
-            enterKeyHint="next"
-            value={name}
-            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-              setName(event.target.value);
-              setFieldError(null);
-            }}
-            aria-invalid={fieldError?.field === "name" || undefined}
-            aria-describedby={errorOn("name")}
-          />
-          {fieldError?.field === "name" && (
-            <FieldMessage id={ERROR_ID} variant="error" role="alert">
-              {errorText}
-            </FieldMessage>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <PasswordField
-            id="invite-new-password"
-            label={t("password")}
-            inputRef={passwordRef}
-            value={password}
-            onValueChange={(value) => {
-              setPassword(value);
-              setFieldError(null);
-            }}
-            autoComplete="new-password"
-            aria-invalid={fieldError?.field === "password" || undefined}
-            aria-describedby={errorOn("password")}
-          />
-          {fieldError?.field === "password" && (
-            <FieldMessage id={ERROR_ID} variant="error" role="alert">
-              {errorText}
-            </FieldMessage>
-          )}
-        </div>
-        {fieldError?.field === "form" && (
-          <FieldMessage id={ERROR_ID} variant="error" role="alert">
-            {errorText}
-          </FieldMessage>
-        )}
-        <Button
-          type="submit"
-          className="h-12 w-full font-bold"
-          disabled={submitting}
-          aria-busy={submitting || undefined}
-        >
-          {submitting && (
-            <LoadingSpinner size="sm" tone="inverse" className="me-2" />
-          )}
-          {t("inviteCreateSubmit")}
-        </Button>
-      </form>
+      </div>
     </AuthShell>
   );
 }

@@ -8,6 +8,8 @@ import type {
   Branding,
   Category,
   CategoryInput,
+  ChangePasswordData,
+  CompleteGoogleLinkData,
   CreateExpenseData,
   Expense,
   ExpenseCategory,
@@ -19,6 +21,8 @@ import type {
   ExpenseRevisionPage,
   ExpenseUpdateInput,
   GetMovementSummaryData,
+  GoogleAuthorization,
+  GoogleLinked,
   IamAssignment,
   IamAssignmentInput,
   IamAuditPage,
@@ -70,11 +74,16 @@ import type {
   RoleAssignmentPage,
   RoleAssignmentResult,
   SetMemberTierResponses,
+  SignInMethods,
+  StartGoogleLinkData,
+  StartGoogleSignInData,
   StockMovement,
   ThresholdInput,
   VoidExpensePaymentInput,
 } from "./generated";
 import {
+  changePassword,
+  completeGoogleLink,
   createAccount,
   createCategory,
   createExpense,
@@ -91,6 +100,7 @@ import {
   deleteIamAssignment,
   deleteIamRole,
   getAccount,
+  getAuthOptions,
   getBranding,
   getCategory,
   getDashboardSummary,
@@ -102,6 +112,7 @@ import {
   getPeopleDocument,
   getPlan,
   getProvider,
+  getSignInMethods,
   listAccounts,
   listCategories,
   listExpenseCategories,
@@ -127,12 +138,16 @@ import {
   replaceRoleAssignment,
   restoreExpenseRevision,
   revokeMemberInvite,
+  revokeSessions,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
   setLocationActive,
   setMemberTier,
+  startGoogleLink,
+  startGoogleSignIn,
   suspendMember,
+  unlinkGoogle,
   updateAccount,
   updateAccountDisplayName,
   updateBranding,
@@ -644,6 +659,57 @@ export class OpsApiClient {
   removeMember(subject: string): Promise<MemberStatusResult> {
     return this.read(
       removeMember({ client: this.sdkClient, path: { subject } }),
+    );
+  }
+
+  /** Public sign-in options: whether Google sign-in is on. Needs no session. */
+  getAuthOptions(): Promise<{ google: boolean }> {
+    return this.read(getAuthOptions({ client: this.sdkClient }));
+  }
+
+  /** Starts a Google sign-in for one tenant; the answer is the Google authorization URL. */
+  startGoogleSignIn(
+    body: StartGoogleSignInData["body"],
+  ): Promise<GoogleAuthorization> {
+    return this.read(startGoogleSignIn({ client: this.sdkClient, body }));
+  }
+
+  /** Starts linking Google to the signed-in account; the answer is the Google authorization URL. */
+  startGoogleLink(
+    body: StartGoogleLinkData["body"],
+  ): Promise<GoogleAuthorization> {
+    return this.read(startGoogleLink({ client: this.sdkClient, body }));
+  }
+
+  /** Completes a Google link with the code and state the return page holds. */
+  completeGoogleLink(
+    body: CompleteGoogleLinkData["body"],
+  ): Promise<GoogleLinked> {
+    return this.read(completeGoogleLink({ client: this.sdkClient, body }));
+  }
+
+  /** Removes the Google sign-in method; the last sign-in method answers 409 last_sign_in_method. */
+  unlinkGoogle(): Promise<void> {
+    return this.read(unlinkGoogle({ client: this.sdkClient }));
+  }
+
+  /** The signed-in account's sign-in methods and the identifiers it signs in with. */
+  getSignInMethods(): Promise<SignInMethods> {
+    return this.read(getSignInMethods({ client: this.sdkClient }));
+  }
+
+  /** Sets (no current password) or changes the password of the signed-in account. */
+  changePassword(body: ChangePasswordData["body"]): Promise<void> {
+    return this.read(changePassword({ client: this.sdkClient, body }));
+  }
+
+  /** Ends the account's other sessions; keep_current keeps this device signed in. */
+  revokeSessions(keepCurrent: boolean): Promise<void> {
+    return this.read(
+      revokeSessions({
+        client: this.sdkClient,
+        body: { keep_current: keepCurrent },
+      }),
     );
   }
 

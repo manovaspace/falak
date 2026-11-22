@@ -4,7 +4,15 @@
  * module gate, and an operator fixes an unprovisioned organization. The shell
  * shows a full-page state instead of a failed list.
  */
-export type AccessBlock = { kind: "module"; module: string } | { kind: "org" };
+export type AccessBlock =
+  | { kind: "module"; module: string }
+  | { kind: "org" }
+  /** The organization is paused by an operator (403 org_suspended). */
+  | { kind: "org-suspended" }
+  /** The account's access to this organization is paused (403 membership_suspended). */
+  | { kind: "membership-suspended" }
+  /** The account is no longer a member of this organization (403 membership_removed). */
+  | { kind: "membership-removed" };
 
 let block: AccessBlock | null = null;
 const listeners = new Set<() => void>();
@@ -39,6 +47,9 @@ export function parseAccessBlock(
     };
   }
   if (error === "org_not_provisioned") return { kind: "org" };
+  if (error === "org_suspended") return { kind: "org-suspended" };
+  if (error === "membership_suspended") return { kind: "membership-suspended" };
+  if (error === "membership_removed") return { kind: "membership-removed" };
   return null;
 }
 

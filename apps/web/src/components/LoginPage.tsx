@@ -8,6 +8,7 @@ import {
   Label,
   MailIcon,
   MsisdnInput,
+  Skeleton,
   UserIcon,
 } from "@manovaspace/ui";
 import Link from "next/link";
@@ -54,8 +55,15 @@ export interface LoginPageProps {
    * on a host that names no tenant, which keeps the platform brand.
    */
   tenant?: { name: string; logoUrl: string | null } | null;
-  /** Where the Google button goes. Null or absent hides the button. */
-  googleHref?: string | null;
+  /**
+   * Starts a Google sign-in. Resolves to the copy key of a refusal, or null when
+   * the browser is leaving for Google. Null or absent hides the button.
+   */
+  onGoogle?: (() => Promise<MessageKey | null>) | null;
+  /** True while the Google availability is still read; holds the button's place. */
+  googlePending?: boolean;
+  /** A sign-in error the page was opened with, read once from the address bar. */
+  notice?: MessageKey | null;
   /** Where the "I have an invitation" link goes. */
   inviteHref?: string;
 }
@@ -64,6 +72,7 @@ const METHOD_BUTTON =
   "h-12 w-full justify-start gap-3 border-border bg-card px-4 text-start text-base font-medium";
 
 const ERROR_ID = "login-error";
+const NOTICE_ID = "login-notice";
 
 function failureText(failure: Failure, t: (key: MessageKey) => string) {
   if (failure === "invalid-phone") return t("invalidPhone");
@@ -76,7 +85,9 @@ function failureText(failure: Failure, t: (key: MessageKey) => string) {
 export function LoginPage({
   onLogin,
   tenant = null,
-  googleHref = null,
+  onGoogle = null,
+  googlePending = false,
+  notice = null,
   inviteHref = "/invite",
 }: LoginPageProps) {
   const { locale, setLocale, t } = useI18n();
@@ -89,6 +100,9 @@ export function LoginPage({
   const [password, setPassword] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState<MessageKey | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const methodButtonRefs = useRef<
@@ -119,6 +133,25 @@ export function LoginPage({
       identifierRef.current?.focus();
     }
   }, [view]);
+
+  // The shown alert is the Google refusal of this click, or the one the page was
+  // opened with. Focus moves to it so a screen reader announces the refusal.
+  const shownNotice = googleError ?? notice;
+  useEffect(() => {
+    if (shownNotice) noticeRef.current?.focus();
+  }, [shownNotice]);
+
+  // Google leaves the app: the button stays busy until the browser navigates
+  // away, and a refusal comes back as copy under the notice slot.
+  const startGoogle = async () => {
+    if (!onGoogle || googleBusy) return;
+    setGoogleBusy(true);
+    setGoogleError(null);
+    const refusal = await onGoogle();
+    if (refusal === null) return;
+    setGoogleBusy(false);
+    setGoogleError(refusal);
+  };
 
   const choose = (method: LoginMethod) => {
     setIdentifier("");
@@ -196,15 +229,44 @@ export function LoginPage({
   );
 
   return (
-    <AuthShell tenant={tenant} title={title} footer={footer}>
+    <AuthShell
+      tenant={tenant}
+      title={title}
+      footer={footer}
+      notice={
+        shownNotice ? (
+          <FieldMessage
+            ref={noticeRef}
+            id={NOTICE_ID}
+            variant="error"
+            role="alert"
+            tabIndex={-1}
+          >
+            {t(shownNotice)}
+          </FieldMessage>
+        ) : null
+      }
+    >
       {view === "methods" ? (
         <div className="flex w-full flex-col gap-3">
-          {googleHref && (
-            <Button asChild variant="outline" className={METHOD_BUTTON}>
-              <a href={googleHref}>
+          {googlePending && !onGoogle && (
+            <Skeleton className="h-12 w-full" aria-hidden="true" />
+          )}
+          {onGoogle && (
+            <Button
+              type="button"
+              variant="outline"
+              className={METHOD_BUTTON}
+              disabled={googleBusy}
+              aria-busy={googleBusy || undefined}
+              onClick={() => void startGoogle()}
+            >
+              {googleBusy ? (
+                <LoadingSpinner size="sm" className="size-5 shrink-0" />
+              ) : (
                 <GoogleMark className="size-5 shrink-0" />
-                <span>{t("signInWithGoogle")}</span>
-              </a>
+              )}
+              <span>{t("signInWithGoogle")}</span>
             </Button>
           )}
           <Button

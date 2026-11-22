@@ -5,6 +5,8 @@ import { SystemVersion } from "@manovaspace/versioning";
 import { useRouter } from "next/navigation";
 import webPackage from "../../../../package.json";
 import LanguageSettings from "../../../components/LanguageSettings";
+import { AccountActions } from "../../../components/me/AccountActions";
+import { SignInMethods } from "../../../components/me/SignInMethods";
 import ProfilePage from "../../../components/ProfilePage";
 import { useShellOrg } from "../../../components/shell-org";
 import WorkspaceSwitcher from "../../../components/workspace-switcher";
@@ -12,6 +14,7 @@ import { useAuthState, useCurrentUser } from "../../../lib/auth";
 import { signOut, updateDisplayName } from "../../../lib/auth-client";
 import { useI18n } from "../../../lib/i18n";
 import { systemVersionLabels } from "../../../lib/system-version";
+import { useHostTenant } from "../../../lib/tenant/use-host-tenant";
 
 /** The account page: profile, language, organization and sign out. */
 export default function MeRoute() {
@@ -20,6 +23,7 @@ export default function MeRoute() {
   const auth = useAuthState();
   const { locale, t } = useI18n();
   const { org, orgs, onSwitchOrg } = useShellOrg();
+  const { tenant } = useHostTenant();
   if (!activeUser) return null;
 
   return (
@@ -31,6 +35,7 @@ export default function MeRoute() {
           onSaveName={updateDisplayName}
           onBack={() => router.back()}
         />
+        <SignInMethods slug={tenant?.slug ?? null} />
         <section aria-label={t("language")}>
           {/* LanguageSettings renders its own "language" heading. */}
           <LanguageSettings />
@@ -56,6 +61,7 @@ export default function MeRoute() {
             </div>
           </section>
         )}
+        <AccountActions subject={auth.session?.subject ?? null} />
         <Button
           variant="outline"
           className="min-h-11 w-full text-destructive"

@@ -51,6 +51,7 @@ import {
   useStore,
 } from "../../lib/store";
 import { tenantHostForSlug } from "../../lib/tenant/host";
+import { useHostTenant } from "../../lib/tenant/use-host-tenant";
 
 /**
  * The tenant host of the account's own organization, offered on the "not a
@@ -75,6 +76,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const authStatus = auth.status;
   const accessBlock = useAccessBlock();
   const directory = useOrgs();
+  const { tenant: hostTenant } = useHostTenant();
   const user = useCurrentUser();
   const permissions = usePermissions();
   const modules = useModules();
@@ -189,6 +191,17 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     if (!pickerScreen && pickerSwitchFailed) dismissPickerSwitch();
   }, [pickerScreen, pickerSwitchFailed, dismissPickerSwitch]);
 
+  // A removed membership reads as "not a member" on any host, as the
+  // tenant-host screen does; the other pauses have their own screen below.
+  if (block?.kind === "membership-removed") {
+    return (
+      <NotTenantMember
+        tenantName={hostTenant?.name ?? ""}
+        ownOrgHref={ownOrganizationHref(orgs)}
+        onLogout={handleLogout}
+      />
+    );
+  }
   if (gate === "blocked") {
     return (
       <AccessBlocked

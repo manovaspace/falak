@@ -32,13 +32,18 @@ describe("LoginPage component architecture", () => {
     assert.ok(shellContent.includes("pt-16"));
   });
 
-  it("keeps the public props: onLogin by method, tenant, googleHref, inviteHref", () => {
+  it("keeps the public props: onLogin by method, tenant, onGoogle, inviteHref", () => {
     assert.ok(
       fileContent.includes(
         "method: LoginMethod,\n    identifier: string,\n    password: string,",
       ),
     );
-    assert.ok(fileContent.includes("googleHref?: string | null"));
+    assert.ok(
+      fileContent.includes(
+        "onGoogle?: (() => Promise<MessageKey | null>) | null;",
+      ),
+    );
+    assert.equal(fileContent.includes("googleHref"), false);
     assert.ok(fileContent.includes('inviteHref = "/invite"'));
     assert.ok(fileContent.includes("tenant?: { name: string"));
   });
@@ -47,10 +52,25 @@ describe("LoginPage component architecture", () => {
     assert.ok(fileContent.includes('| "invalid-identifier"'));
   });
 
-  it("renders the Google button only when googleHref is a string", () => {
-    assert.ok(fileContent.includes("{googleHref && ("));
-    assert.ok(fileContent.includes("<a href={googleHref}>"));
+  it("renders the Google button only when onGoogle is given, as a busy button", () => {
+    assert.ok(fileContent.includes("{onGoogle && ("));
+    assert.ok(fileContent.includes("onClick={() => void startGoogle()}"));
+    assert.ok(fileContent.includes("aria-busy={googleBusy || undefined}"));
     assert.ok(fileContent.includes("<GoogleMark"));
+    assert.ok(fileContent.includes('t("signInWithGoogle")'));
+  });
+
+  it("holds the button place with a skeleton while the availability loads", () => {
+    assert.ok(fileContent.includes("{googlePending && !onGoogle && ("));
+    assert.ok(fileContent.includes("<Skeleton"));
+  });
+
+  it("shows a refused Google sign-in as an alert and focuses it", () => {
+    assert.ok(
+      fileContent.includes("const shownNotice = googleError ?? notice;"),
+    );
+    assert.ok(fileContent.includes("noticeRef.current?.focus()"));
+    assert.ok(fileContent.includes('role="alert"'));
   });
 
   it("has the three method views and a view-driven form", () => {
