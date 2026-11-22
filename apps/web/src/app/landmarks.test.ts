@@ -17,7 +17,7 @@ const allowedMainFiles = new Set([
   "app/tenant-unavailable/page.tsx", // proxy 503 when the tenant lookup fails, no shell
   "components/access-blocked.tsx", // full-page organization/module rejection
   "components/AppShell.tsx", // the shell's own content landmark
-  "components/LoginPage.tsx", // replaces the shell
+  "components/auth/AuthShell.tsx", // the sign-in and invitation page column, replaces the shell
   "components/NotTenantMember.tsx", // replaces the shell on a tenant the account is not a member of
   "components/org-picker.tsx", // full-screen organization picker
   "components/PendingAccess.tsx", // replaces the shell

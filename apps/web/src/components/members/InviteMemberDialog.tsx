@@ -9,10 +9,18 @@ import {
   MsisdnInput,
   ProgressiveDialog,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@manovaspace/ui";
 import { useRef, useState } from "react";
+import { usePermissions } from "../../lib/auth";
+import { useIamRoles } from "../../lib/data/iam";
 import { useCreateMemberInvite } from "../../lib/data/members";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { inviteTierHelpKey } from "../../lib/invite-acceptance";
 import {
   contactForDisplay,
   inviteLinkFor,
@@ -20,11 +28,22 @@ import {
   type MemberTier,
   memberErrorKey,
   memberTierLabelKey,
+  systemRoleLabelKey,
 } from "../../lib/members";
 import { toE164IranMobile } from "../../lib/phone";
 import { StepSection } from "../wizards/StepContent";
 
 type IssuedInvite = { contact: string; link: string | null };
+
+/** The access choice that sends no role. */
+const DECIDE_LATER = "decide-later";
+
+/** Roles the invite form never offers: the tier and the admin roles cover them. */
+const NOT_OFFERED_ROLES: ReadonlySet<string> = new Set([
+  "owner",
+  "admin",
+  "developer",
+]);
 
 /**
  * The link, shown once, with copy and (where the device has it) share. The
@@ -173,20 +192,34 @@ export function InviteMemberDialog({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [tier, setTier] = useState<MemberTier>(tiers[0] ?? "member");
+  const [role, setRole] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssuedInvite | null>(null);
+  // The access choice needs both: reading the roles and assigning them.
+  const permissions = usePermissions();
+  const canChooseRole =
+    permissions.has("iam.roles.read") &&
+    permissions.has("iam.assignments.manage");
+  const roles = useIamRoles(canChooseRole);
+  const assignableRoles = (roles.data ?? []).filter(
+    (candidate) => !NOT_OFFERED_ROLES.has(candidate.key),
+  );
+  const showRoleChoice = canChooseRole && assignableRoles.length > 0;
 
   const submit = async () => {
     setFormError(null);
     let input: MemberInviteInput;
     let contact: string;
+    // A role goes only with the member tier, and only when one was chosen.
+    const roleFields =
+      tier === "member" && showRoleChoice && role !== "" ? { role } : {};
     if (channel === "phone") {
       const e164 = toE164IranMobile(phone);
       if (!e164) {
         setFormError(t("invitePhoneInvalid"));
         return;
       }
-      input = { phone: e164, tier };
+      input = { phone: e164, tier, ...roleFields };
       contact = e164;
     } else {
       if (!isValidInviteEmail(email)) {
@@ -194,7 +227,7 @@ export function InviteMemberDialog({
         return;
       }
       const address = email.trim();
-      input = { email: address, tier };
+      input = { email: address, tier, ...roleFields };
       contact = address;
     }
     try {
@@ -304,12 +337,49 @@ export function InviteMemberDialog({
                   {t(memberTierLabelKey(tier))}
                 </p>
               )}
+              <p className="m-0 text-sm text-foreground">
+                {t(inviteTierHelpKey(tier))}
+              </p>
               {!tiers.includes("owner") && (
                 <p className="m-0 text-xs text-muted-foreground">
                   {t("inviteOnlyMemberTier")}
                 </p>
               )}
             </div>
+            {tier === "member" && showRoleChoice && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="invite-access">{t("inviteAccessLabel")}</Label>
+                <Select
+                  value={role === "" ? DECIDE_LATER : role}
+                  onValueChange={(value: string) =>
+                    setRole(value === DECIDE_LATER ? "" : value)
+                  }
+                >
+                  <SelectTrigger
+                    id="invite-access"
+                    className="h-11 text-sm rounded-lg border-border bg-card text-foreground"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={DECIDE_LATER}>
+                      {t("inviteAccessLater")}
+                    </SelectItem>
+                    {assignableRoles.map((candidate) => {
+                      const labelKey = systemRoleLabelKey(candidate.key);
+                      return (
+                        <SelectItem key={candidate.key} value={candidate.key}>
+                          {labelKey ? t(labelKey) : candidate.name}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+                <p className="m-0 text-xs text-muted-foreground">
+                  {t("inviteAccessHelp")}
+                </p>
+              </div>
+            )}
           </div>
         </StepSection>
       )}

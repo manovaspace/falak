@@ -163,20 +163,20 @@ describe("memberRowActions", () => {
 });
 
 describe("inviteLinkFor", () => {
-  it("joins the API invite path to the page origin", () => {
+  it("joins the API invite path to the page origin, keeping the fragment", () => {
     assert.equal(
       inviteLinkFor(
         "https://fryto.falak.demo.manova.space",
-        "/invite/abc_DEF-123",
+        "/invite#abc_DEF-123",
       ),
-      "https://fryto.falak.demo.manova.space/invite/abc_DEF-123",
+      "https://fryto.falak.demo.manova.space/invite#abc_DEF-123",
     );
   });
 
   it("keeps an escaped token exactly as the API escaped it", () => {
     assert.equal(
-      inviteLinkFor("https://falak.test", "/invite/a%2Fb"),
-      "https://falak.test/invite/a%2Fb",
+      inviteLinkFor("https://falak.test", "/invite#a%2Fb"),
+      "https://falak.test/invite#a%2Fb",
     );
   });
 
@@ -186,17 +186,23 @@ describe("inviteLinkFor", () => {
     assert.equal(inviteLinkFor("https://falak.test", ""), null);
   });
 
-  it("refuses any path that is not an invite acceptance page", () => {
+  it("refuses any path that is not the fragment form of the acceptance page", () => {
     assert.equal(inviteLinkFor("https://falak.test", "/team"), null);
-    assert.equal(inviteLinkFor("https://falak.test", "/invite/"), null);
+    assert.equal(inviteLinkFor("https://falak.test", "/invite#"), null);
+    assert.equal(inviteLinkFor("https://falak.test", "/invite"), null);
+    assert.equal(inviteLinkFor("https://falak.test", "/invite/abc"), null);
     assert.equal(
-      inviteLinkFor("https://falak.test", "//evil.example/invite/x"),
+      inviteLinkFor("https://falak.test", "/invite/abc#token"),
+      null,
+    );
+    assert.equal(
+      inviteLinkFor("https://falak.test", "//evil.example/invite#x"),
       null,
     );
   });
 
   it("returns null when the origin is not a URL", () => {
-    assert.equal(inviteLinkFor("", "/invite/abc"), null);
+    assert.equal(inviteLinkFor("", "/invite#abc"), null);
   });
 });
 

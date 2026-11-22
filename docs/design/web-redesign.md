@@ -40,7 +40,7 @@ Clickable reference for the home: https://claude.ai/artifact/KoLQRkUNCZJiNRtTGxB
 /org/brand                Branding
 /org/plan                 Plan and usage (+ modules)
 /me                       Profile, language, sign out
-/invite/[token]           Invite acceptance (public)
+/invite#<token>           Invite acceptance (public)
 ```
 
 Old routes (`/activity`, `/receipts`, `/catalog`, `/team`, `/settings/*`, `/profile`, `/reports`) redirect to their new homes.
@@ -90,9 +90,9 @@ Common frame: module overview (key figures + recent activity + shortcuts), secti
 - **Roles**, **Access history**, **Branding**: existing behaviour, redesigned in the same frame.
 - **Plan** (`/org/plan`): plan name, each limit with a usage meter (used / limit, critical at ≥ 100 %, warning at ≥ 80 %), modules list with their state and the same on/off/request controls as the workspace, open requests.
 
-### 3.4 Invite acceptance (`/invite/[token]`, public)
+### 3.4 Invite acceptance (`/invite#<token>`, public)
 
-Tenant-branded single card: organization mark and name, "شما به {org} دعوت شده‌اید به عنوان {tier}", expiry. Signed in with the invited number → "پیوستن"; signed in as someone else → explain and offer sign-out; no account → display name + password (≥ 8) + confirm → "ساخت حساب و پیوستن"; existing account → sign in then join. Invalid/expired/used → one neutral message "این دعوت دیگر معتبر نیست؛ از مدیر خود لینک تازه بخواهید". `Referrer-Policy: no-referrer`; token never stored.
+Tenant-branded single card: organization mark and name, "شما به {org} دعوت شده‌اید به عنوان {tier}", expiry. Signed in with the invited number → "پیوستن"; signed in as someone else → explain and offer sign-out; no account → display name + password (≥ 8) + confirm → "ساخت حساب و پیوستن"; existing account → sign in then join. Invalid/expired/used → one neutral message "این دعوت دیگر معتبر نیست؛ از مدیر خود لینک تازه بخواهید". The token stays in the URL fragment and in memory only ([ADR-061 section 5](../decisions/061-falak-platform-administration.md)); `Referrer-Policy: no-referrer`; token never stored.
 
 ### 3.5 Staff console (`apps/console`, desktop first)
 
