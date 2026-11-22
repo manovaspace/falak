@@ -29,26 +29,42 @@
 #   Docker inserts its own DNAT rules ahead of the host firewall, so a
 #   0.0.0.0 publish is reachable from the internet whatever ufw/nftables say.
 #   172.18.0.1 is host-local and only the shared bridge can reach it.
+#   The Falak containers do not use host.docker.internal: no service maps it.
 #   PostgreSQL lives only on the external `manova-db` bridge
 #   (manova-postgres:5432); its host port is loopback-only, so migrate, api,
 #   identity, inventory and expenses join that network next to the project network.
 #   Expense objects live in Garage on the external `manova-prod` bridge
-#   (`garage:3900`, used by api); it publishes no host port.
-#   Orbit Auth is reached as http://manova-gateway:10001 over `manova-prod` (the
-#   gateway publishes no host port); set ORBIT_AUTH_GATEWAY_URL = http://manova-gateway:10001
-#   in env/demo.env. ORBIT_JWKS_URL is the HTTPS one: `https://api.manova.space/.well-known/jwks.json`.
-#   api, identity, inventory and expenses join `manova-prod` for the gateway;
-#   api also uses Garage there.
+#   (`garage:3900`, used by api only); it publishes no host port.
+#
+# Sign-in uses the PREVIEW Orbit Auth stack (database auth_preview), never
+# production. The preview stack is Compose project `manova-preview` on the
+# external network `manova-preview`, reached by its full container names:
+#   gateway  http://manova-preview-gateway-1:10001  (ORBIT_AUTH_GATEWAY_URL, ORBIT_JWKS_URL)
+#   NATS     nats://manova-preview-nats-1:4222      (BUS_NATS_URL)
+# Never use the short names `gateway` or `nats`: another network has services
+# with those names. The gateway publishes no host port.
+# The wiring is the `x-preview-env` anchor below, merged into `environment:` of
+# api, identity, expenses and inventory (not migrate). `environment` takes
+# precedence over `env_file`, so these keys override the same keys in
+# env/demo.env, and the older values there (manova-gateway, host.docker.internal,
+# the HTTPS JWKS URL) no longer apply; remove them from the host file.
+# ORBIT_JWKS_URL is plain HTTP on the preview network: orbit-auth accepts a
+# single-label container name over plain HTTP (commit 345cc44 in apps/api/go.mod).
+# The Go services still mount the host CA bundle read-only at
+# /etc/ssl/certs/ca-certificates.crt for STAFF_JWKS_URL, which is HTTPS.
+# migrate does not need it.
+#
+# Networks per service:
+#   api:                 demo, manova-db, manova-prod (Garage), manova-preview
+#   identity, expenses, inventory: demo, manova-db, manova-preview
+#   migrate:             demo, manova-db
+# BUS_TRANSPORT stays as set per service: api runs inproc, the others take
+# `nats` from env/demo.env.
 #
 # Base images are pinned by tag. Pin the digest here when the demo is applied:
 #   docker image inspect <image> --format '{{index .RepoDigests 0}}'
 # The Go binaries are static (CGO_ENABLED=0); they run on plain
 # alpine, whose busybox `wget` provides the health check without adding curl.
-# Orbit Auth's verifier allows plain HTTP only for localhost, 127.0.0.1 and
-# host.docker.internal, so ORBIT_JWKS_URL is
-# `https://api.manova.space/.well-known/jwks.json` and the four Go services
-# (api, identity, inventory, expenses) mount the host CA bundle read-only at
-# /etc/ssl/certs/ca-certificates.crt. migrate does not need it.
 
 name: falak-demo
 
@@ -67,6 +83,15 @@ x-demo-common: &demo-common
   networks:
     - demo
 
+# Non-secret preview wiring. Merged into `environment:` of api, identity,
+# expenses and inventory. Compose gives `environment` precedence over `env_file`,
+# so these values win over the same keys in env/demo.env.
+x-preview-env: &preview-env
+  ORBIT_AUTH_GATEWAY_URL: "http://manova-preview-gateway-1:10001"
+  ORBIT_JWKS_URL: "http://manova-preview-gateway-1:10001/.well-known/jwks.json"
+  BUS_NATS_URL: "nats://manova-preview-nats-1:4222"
+  TENANT_URL_TEMPLATE: "https://{slug}.falak.demo.manova.space"
+
 services:
   # Applies the schema once per release before the API starts. Migrations are
   # idempotent, so a `--force-recreate` deploy re-runs this safely.
@@ -84,8 +109,6 @@ services:
       DEFAULT_ORG_ID: "461c9ad2-afef-4f6c-810c-0a828a51c23f"
     mem_limit: 128m
     pids_limit: 64
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - /srv/demo/falak/current/api:/app/api:ro
     tmpfs:
@@ -105,6 +128,7 @@ services:
     mem_limit: 256m
     pids_limit: 128
     environment:
+      <<: *preview-env
       PORT: "10101"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
@@ -117,18 +141,16 @@ services:
       # claim, so the single-tenant fallback is off. Non-secret; see
       # TENANCY_FALLBACK in the env schema.
       TENANCY_FALLBACK: "off"
-      # BUS_TRANSPORT, BUS_NATS_URL, DEFAULT_MODULES, DEFAULT_PLAN and the identity token
-      # come from env/demo.env. Compose interpolates from the project .env (which
-      # the gate does not provide), so listing them here would override the real
-      # values with defaults.
+      # DEFAULT_MODULES, DEFAULT_PLAN and the identity token come from env/demo.env.
+      # The preview wiring (gateway, JWKS, NATS, tenant URL) comes from the anchor
+      # above. Compose interpolates from the project .env (which the gate does not
+      # provide), so listing these here would override the real values with defaults.
     env_file:
       # runtime.env overrides DATABASE_URL with the non-owner role falak_app
       # (Falak ADR-045 D4): row-level security applies and the API can never
       # alter a table. migrate keeps demo.env only, so it runs as the owner.
       - ./env/demo.env
       - ./env/runtime.env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
       - "172.18.0.1:10101:10101"
@@ -138,11 +160,13 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     # Overrides the anchor's `networks`. Postgres is only on manova-db;
-    # `manova-prod` carries Garage (S3) for expense objects and the Orbit gateway.
+    # `manova-prod` carries Garage (S3) for expense objects; `manova-preview`
+    # carries the preview Orbit Auth gateway and NATS.
     networks:
       - demo
       - manova-db
       - manova-prod
+      - manova-preview
     healthcheck:
       # busybox wget ships in alpine; no extra binary or package install.
       test:
@@ -170,6 +194,7 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
+      <<: *preview-env
       PORT: "10108"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
@@ -179,8 +204,6 @@ services:
       # alter a table. migrate keeps demo.env only, so it runs as the owner.
       - ./env/demo.env
       - ./env/runtime.env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10108:10108"
     volumes:
@@ -188,10 +211,12 @@ services:
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
+    # Overrides the anchor's `networks`. No manova-prod: identity reaches the
+    # preview gateway and NATS on manova-preview only.
     networks:
       - demo
       - manova-db
-      - manova-prod
+      - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10108/readyz"]
       interval: 15s
@@ -211,6 +236,7 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
+      <<: *preview-env
       PORT: "10111"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
@@ -222,8 +248,6 @@ services:
       # alter a table. migrate keeps demo.env only, so it runs as the owner.
       - ./env/demo.env
       - ./env/runtime.env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10111:10111"
     volumes:
@@ -234,7 +258,7 @@ services:
     networks:
       - demo
       - manova-db
-      - manova-prod
+      - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10111/readyz"]
       interval: 15s
@@ -254,6 +278,7 @@ services:
     mem_limit: 192m
     pids_limit: 96
     environment:
+      <<: *preview-env
       PORT: "10110"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
@@ -265,8 +290,6 @@ services:
       # alter a table. migrate keeps demo.env only, so it runs as the owner.
       - ./env/demo.env
       - ./env/runtime.env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "172.18.0.1:10110:10110"
     volumes:
@@ -277,7 +300,7 @@ services:
     networks:
       - demo
       - manova-db
-      - manova-prod
+      - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10110/readyz"]
       interval: 15s
@@ -296,9 +319,14 @@ networks:
     external: true
     name: manova-db
   # Created by the manova-prod stack. Garage serves the S3 API as `garage:3900`
-  # (api uses it for expense objects). The gateway is `manova-gateway:10001`
-  # (Orbit Auth; publishes no host port). api, identity, inventory and expenses
-  # join this network for the gateway; migrate does not.
+  # (api uses it for expense objects). Only api joins this network.
   manova-prod:
     external: true
     name: manova-prod
+  # Created by the manova-preview stack (Compose project `manova-preview`). It
+  # carries the preview Orbit Auth gateway (`manova-preview-gateway-1:10001`) and
+  # NATS (`manova-preview-nats-1:4222`). api, identity, expenses and inventory
+  # join it; migrate does not. Demo services must use the full container names.
+  manova-preview:
+    external: true
+    name: manova-preview
