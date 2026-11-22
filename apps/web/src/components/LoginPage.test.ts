@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import {
-  DEV_QUICK_LOGIN_ACCOUNTS,
-  isDevQuickLoginEnabled,
-} from "../lib/dev-quick-login";
-import { toE164IranMobile } from "../lib/phone";
 import { LoginPage } from "./LoginPage";
 
 describe("LoginPage modern component architecture", () => {
@@ -53,89 +48,6 @@ describe("LoginPage modern component architecture", () => {
 
   it("has no PIN field", () => {
     assert.equal(fileContent.includes("maxLength={4}"), false);
-  });
-
-  it("shows dev quick-login buttons only in development and signs in through onLogin", () => {
-    assert.ok(
-      fileContent.includes("isDevQuickLoginEnabled()"),
-      "Must gate quick login on the development check",
-    );
-    assert.ok(
-      fileContent.includes("DEV_QUICK_LOGIN_ACCOUNTS.map"),
-      "Must render one button per dev account",
-    );
-    assert.ok(
-      fileContent.includes("await attempt(account.mobile"),
-      "Must sign in through the same attempt path as the form",
-    );
-    assert.equal(/quick_login|dev_login|localStorage/.test(fileContent), false);
-  });
-
-  it("only enables dev quick login in development or behind the explicit build flag", () => {
-    const devLogin = fs.readFileSync(
-      path.resolve(__dirname, "../lib/dev-quick-login.ts"),
-      "utf-8",
-    );
-    assert.ok(
-      devLogin.includes('process.env.NODE_ENV === "development"'),
-      "Must check NODE_ENV === development",
-    );
-    assert.ok(
-      devLogin.includes("process.env.NEXT_PUBLIC_DEV_QUICK_LOGIN"),
-      "Must allow the explicit build-time opt-in",
-    );
-    assert.equal(/search|location\.hostname|window\./.test(devLogin), false);
-
-    const nodeEnv = process.env.NODE_ENV;
-    const flag = process.env.NEXT_PUBLIC_DEV_QUICK_LOGIN;
-    // `process.env.NODE_ENV` is readonly in @types/node, so assign through the
-    // index signature to exercise both runtime branches.
-    const setEnv = (name: string, value: string | undefined) => {
-      const env = process.env as Record<string, string | undefined>;
-      if (value === undefined) delete env[name];
-      else env[name] = value;
-    };
-    try {
-      setEnv("NODE_ENV", "development");
-      setEnv("NEXT_PUBLIC_DEV_QUICK_LOGIN", undefined);
-      assert.equal(isDevQuickLoginEnabled(), true, "dev server shows buttons");
-
-      setEnv("NODE_ENV", "production");
-      setEnv("NEXT_PUBLIC_DEV_QUICK_LOGIN", undefined);
-      assert.equal(
-        isDevQuickLoginEnabled(),
-        false,
-        "production build hides them by default",
-      );
-
-      setEnv("NEXT_PUBLIC_DEV_QUICK_LOGIN", "1");
-      assert.equal(
-        isDevQuickLoginEnabled(),
-        true,
-        "NEXT_PUBLIC_DEV_QUICK_LOGIN=1 opts a production build in",
-      );
-
-      for (const off of ["0", "true", ""]) {
-        setEnv("NEXT_PUBLIC_DEV_QUICK_LOGIN", off);
-        assert.equal(
-          isDevQuickLoginEnabled(),
-          false,
-          `only the literal "1" opts in, not ${JSON.stringify(off)}`,
-        );
-      }
-    } finally {
-      setEnv("NODE_ENV", nodeEnv);
-      setEnv("NEXT_PUBLIC_DEV_QUICK_LOGIN", flag);
-    }
-  });
-
-  it("uses E.164-convertible mobiles for every dev account", () => {
-    for (const account of DEV_QUICK_LOGIN_ACCOUNTS) {
-      assert.ok(
-        toE164IranMobile(account.mobile),
-        `${account.role} mobile must convert to E.164`,
-      );
-    }
   });
 
   it("uses a default-variant submit button that is disabled while submitting", () => {

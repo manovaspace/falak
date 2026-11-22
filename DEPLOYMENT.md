@@ -153,20 +153,6 @@ re-enable them.
   requests committed, all within 20 s. Compose gives every container a 25 s
   stop grace period. `DB_MAX_OPEN_CONNS` and `DB_MAX_IDLE_CONNS` size each
   process's pool (default 20 and 5).
-- `NODE_ENV=production` turns the dev-only quick login off. The hosted web app
-  on Vercel opts back in with `NEXT_PUBLIC_DEV_QUICK_LOGIN=1`, because reviewers
-  need to switch between the Developer, Admin, Supervisor and Staff personas.
-  The flag is **inlined at build time**, so the Vercel project sets it before
-  its build; setting it only on a running page leaves the client bundle without
-  the buttons. Only the literal `1` enables them.
-  - The four buttons sign in as `09120000000`–`09120000003` with the fixed dev
-    password. That only works where Orbit Auth seeds `AUTH_DEMO_USERS` and each
-    subject holds its Falak role (`DEMO_MODE=true`,
-    `DEPLOYMENT_ENVIRONMENT=dev`). See
-    [`apps/api/docs/dev-data.md`](apps/api/docs/dev-data.md).
-  - Anyone who can reach the demo can sign in as Developer with one click. The
-    demo has no edge auth, so never set this flag on an environment that holds
-    real data.
 - Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to the
   gateway reachable by the API container and `ORBIT_JWKS_URL` to the gateway's
   `/.well-known/jwks.json` endpoint. The gateway serves public keys from

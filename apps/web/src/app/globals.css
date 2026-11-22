@@ -2229,56 +2229,6 @@ body.dialog-open {
   background-color: var(--primary-hover);
 }
 
-.dev-login-actions {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--line-strong);
-}
-
-.dev-login-divider {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted-foreground);
-  letter-spacing: 0.02em;
-}
-
-.dev-login-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-}
-
-.dev-login-buttons [data-slot="button"] {
-  min-height: 2.75rem;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.82rem;
-  font-weight: 700;
-  white-space: nowrap;
-  background-color: var(--secondary);
-  color: var(--secondary-foreground) !important;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.dev-login-buttons [data-slot="button"]:hover {
-  background-color: var(--secondary-hover);
-  border-color: var(--line-strong);
-}
-
-@media (max-width: 24rem) {
-  .dev-login-buttons {
-    grid-template-columns: 1fr;
-  }
-}
-
 .demo-note {
   margin: 1rem 0;
   color: var(--muted-foreground);
