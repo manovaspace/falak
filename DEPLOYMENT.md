@@ -169,10 +169,10 @@ re-enable them.
   dependencies). The gateway serves public keys from
   `JWT_PUBLIC_KEYS_DIR`; Falak caches the JWKS and verifies RS256 tokens by
   `kid`. Keep the signing private key only in Orbit Auth. Never commit key
-  material. The product signs in with mobile number and password; phone OTP is added
-  later through the same identifier and must be enabled and connected to Orbit's
-  configured SMS notifier. Falak does not implement SMS delivery. Existing Orbit
-  email/password accounts remain available.
+  material. People sign in with a username, email or mobile number and a password, or
+  with Google ([accounts and access](docs/accounts-and-access.md)). Phone one-time codes are
+  not a sign-in method until Orbit's SMS notifier is connected ([ADR-062](docs/decisions/062-central-sign-in-host.md), C7).
+  Falak does not implement SMS delivery. Existing Orbit email/password accounts remain available.
 - Provision the dedicated `falak` development database and its `falak` login
   role on the shared PostgreSQL cluster and set `DATABASE_URL` in the demo env
   file. The `migrate` service in `deploy/demo/docker-compose.yml` sets

@@ -41,7 +41,7 @@ because the branding route needed a session.
 | H7 | **One API host.** Tenancy comes from the token, never from the API host. There are no per-tenant API hosts. |
 | H8 | **Wildcard TLS** for `*.falak.demo.manova.space` is issued where the zone's DNS is controlled; the Cloudflare zone stays DNS-only. Custom domains per tenant are deferred. |
 
-> **Amendment, 2026-11-18:** [ADR-062](062-central-sign-in-host.md) (proposed) replaces H6 with one sign-in host per product and environment and an authorization-code handoff to tenant hosts. H1 to H5, H7 and H8 are unchanged.
+> **Note, 2026-11-22:** [ADR-062](062-central-sign-in-host.md) (accepted) keeps H6. Each tenant host keeps its own login. Google sign-in returns through one fixed auth host per environment, which hands the browser back to the tenant host. H1 to H8 are unchanged.
 
 ## Consequences
 

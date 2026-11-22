@@ -18,6 +18,7 @@ import {
 } from "../../lib/google-sign-in";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { checkNewPassword } from "../../lib/invite-acceptance";
+import { contactForDisplay } from "../../lib/members";
 import {
   canDisconnectGoogle,
   disconnectErrorKey,
@@ -230,7 +231,7 @@ export function SignInMethods({ slug }: { slug: string | null }) {
                 detail={
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <span dir="ltr" className="font-data tabular-nums">
-                      {formatPhone(methods.mobile, locale)}
+                      {formatPhone(contactForDisplay(methods.mobile), locale)}
                     </span>
                     {verifiedBadge(methods.mobile_verified)}
                   </span>

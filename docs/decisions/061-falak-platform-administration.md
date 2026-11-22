@@ -105,8 +105,8 @@ person who can work.
 - An invitation email carries the acceptance link as well as the code. Orbit Auth builds the link from
   `accept_url`, and accepts only hosts listed in `AUTH_INVITE_ACCEPT_HOSTS`.
 - Accepting through Falak also grants the Falak role. Tier owner gives `owner`, tier admin gives
-  `admin`, and tier member gives the role the inviter chose, or none until an administrator assigns
-  one. The inviter can choose only a role they may already assign, and never owner, admin or
+  `admin`, and tier member gives the role the inviter chose; a member invitation must name a role.
+  The inviter can choose only a role they may already assign, and never owner, admin or
   developer. The organization and the role come from Orbit Auth's answer, never from the browser.
 - The membership event grants owner and admin as a fallback, so an invitation accepted outside Falak
   ends in the same place. The event never grants a member role.
@@ -148,3 +148,4 @@ person who can work.
 - [ADR-059: IAM is a bounded context inside orbit-auth](https://github.com/manovaspace/handbook/blob/main/docs/orbit/decisions/059-iam-bounded-context-in-orbit-auth.md)
 - [ADR-060: Tenant hosts and organization slugs](060-tenant-hosts-and-slugs.md)
 - [Falak tenancy and access](https://github.com/manovaspace/handbook/blob/main/docs/clients/manova/products/falak/tenancy-and-access.md)
+- [Falak accounts and access](../accounts-and-access.md)
