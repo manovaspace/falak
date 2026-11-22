@@ -521,8 +521,14 @@ func (h AuthHandler) completeTokenResponse(c fiber.Ctx, tokens tokenResponse) er
 	if tokens.AccessToken == "" || tokens.RefreshToken == "" {
 		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth returned incomplete session tokens")
 	}
-	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: tokens.RefreshToken, Path: "/api/v1", HTTPOnly: true, Secure: h.CookieSecure, SameSite: "Strict", Expires: time.Now().Add(30 * 24 * time.Hour)})
+	setRefreshCookie(c, tokens.RefreshToken, h.CookieSecure)
 	return c.JSON(fiber.Map{"access_token": tokens.AccessToken, "expires_at": tokens.ExpiresAt})
+}
+
+// setRefreshCookie sets the HttpOnly refresh cookie that every sign-in path
+// shares: scoped to the API, strict same-site, valid for 30 days.
+func setRefreshCookie(c fiber.Ctx, refreshToken string, secure bool) {
+	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: refreshToken, Path: "/api/v1", HTTPOnly: true, Secure: secure, SameSite: "Strict", Expires: time.Now().Add(30 * 24 * time.Hour)})
 }
 
 func (h AuthHandler) request(c fiber.Ctx, path string, body []byte) (*http.Response, error) {

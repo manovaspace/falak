@@ -79,6 +79,11 @@ type RouteDependencies struct {
 	// TenantURLTemplate is TENANT_URL_TEMPLATE. It sets the accept link of a new
 	// invitation; empty sends none.
 	TenantURLTemplate string
+	// GoogleRedirectURI is GOOGLE_REDIRECT_URI. Empty turns Google sign-in off.
+	GoogleRedirectURI string
+	// SSOStates stores the Google sign-in hand-off states. nil answers 503 on the
+	// Google routes that need it.
+	SSOStates identity.SSOStore
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -169,6 +174,34 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Store:         dependencies.AccessStore,
 		Provisioner:   dependencies.OrgProvisioner,
 	}.Register(v1)
+	identity.GoogleSSO{
+		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
+		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
+		States:            dependencies.SSOStates,
+		Access:            dependencies.AccessStore,
+		Provisioner:       dependencies.OrgProvisioner,
+		Tenants:           tenantLookup(dependencies.TenantResolver),
+		RedirectURI:       dependencies.GoogleRedirectURI,
+		TenantURLTemplate: dependencies.TenantURLTemplate,
+	}.Register(v1)
+}
+
+// tenantLookup adapts the tenant resolver to the identity sign-in port. A nil
+// resolver yields a nil lookup, which answers 503 for a tenant-bound route.
+func tenantLookup(resolver tenantentry.Resolver) identity.TenantLookup {
+	if resolver == nil {
+		return nil
+	}
+	return func(ctx context.Context, slug string) (identity.SSOTenant, error) {
+		tenant, err := resolver.Resolve(ctx, slug)
+		if errors.Is(err, tenantentry.ErrTenantNotFound) {
+			return identity.SSOTenant{}, identity.ErrSSOTenantNotFound
+		}
+		if err != nil {
+			return identity.SSOTenant{}, err
+		}
+		return identity.SSOTenant{OrgID: tenant.OrgID, Retired: tenant.Retired}, nil
+	}
 }
 
 // locationValidator adapts the inventory store to the identity module's

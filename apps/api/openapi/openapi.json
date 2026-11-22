@@ -738,6 +738,7 @@
               "category_not_found",
               "color_low_contrast",
               "conflict",
+              "current_password_invalid",
               "date_range_required",
               "display_name_required",
               "duplicate_code",
@@ -765,6 +766,12 @@
               "file_too_large",
               "forbidden",
               "gone",
+              "google_already_linked",
+              "google_cancelled",
+              "google_email_mismatch",
+              "google_failed",
+              "google_identity_taken",
+              "google_not_allowed",
               "icon_not_square",
               "insufficient_stock",
               "internal_authentication_required",
@@ -816,10 +823,13 @@
               "invalid_timezone",
               "invalid_token",
               "invite_expired",
+              "invite_invalid",
+              "invite_needs_password",
               "item_logo_not_found",
               "item_not_found",
               "last_admin",
               "last_owner",
+              "last_sign_in_method",
               "location_not_found",
               "membership_removed",
               "membership_suspended",
@@ -829,6 +839,7 @@
               "module_not_found",
               "module_not_in_plan",
               "name_required",
+              "no_password_identifier",
               "no_subscription",
               "not_found",
               "not_owner",
@@ -839,6 +850,7 @@
               "org_required",
               "org_suspended",
               "owner_contact_invalid",
+              "password_too_short",
               "pattern_required",
               "payload_too_large",
               "payment_account_required",
@@ -877,7 +889,9 @@
               "scope_type_required",
               "service_unavailable",
               "session_expired",
+              "sign_up_disabled",
               "slug_taken",
+              "state_expired",
               "storage_mismatch",
               "subject_required",
               "subjects_required",
@@ -1777,6 +1791,29 @@
           "label",
           "type",
           "required"
+        ],
+        "type": "object"
+      },
+      "GoogleAuthorization": {
+        "properties": {
+          "authorization_url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "type": "object"
+      },
+      "GoogleLinked": {
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
         ],
         "type": "object"
       },
@@ -3945,6 +3982,72 @@
         ],
         "type": "object"
       },
+      "SignInMethods": {
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "google": {
+            "items": {
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "last_login_at": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "linked_at": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "email"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "mobile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mobile_verified": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "has_password",
+          "google",
+          "email_verified",
+          "mobile_verified"
+        ],
+        "type": "object"
+      },
       "StaffAuditItem": {
         "properties": {
           "action": {
@@ -5347,6 +5450,248 @@
         "summary": "Replace roles for an Orbit Auth subject"
       }
     },
+    "/api/v1/auth/google": {
+      "delete": {
+        "operationId": "unlinkGoogle",
+        "responses": {
+          "204": {
+            "description": "Google unlinked"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Google is not linked to this account"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "last_sign_in_method"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Remove the Google sign-in method from the signed-in account"
+      }
+    },
+    "/api/v1/auth/google/finish": {
+      "get": {
+        "description": "Checks the falak_sso cookie against the state, consumes the hand-off and always clears the cookie. A sign-in sets the HttpOnly refresh cookie and redirects. A link redirects to the return path with the code and state in the fragment. Failures redirect to /login or /invite with an error code. No token is ever in the answer.\n",
+        "operationId": "finishGoogleSignIn",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the return path or to a sign-in page with an error code"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Complete a Google sign-in on the tenant host"
+      }
+    },
+    "/api/v1/auth/google/link/complete": {
+      "post": {
+        "operationId": "completeGoogleLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "state": {
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "state"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleLinked"
+                }
+              }
+            },
+            "description": "The linked Google email."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "state_expired"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "google_identity_taken or google_already_linked"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Complete linking a Google account with the code from the finish redirect"
+      }
+    },
+    "/api/v1/auth/google/link/start": {
+      "post": {
+        "operationId": "startGoogleLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "return_to": {
+                    "maxLength": 1024,
+                    "type": "string"
+                  },
+                  "slug": {
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAuthorization"
+                }
+              }
+            },
+            "description": "The Google authorization URL."
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "google_already_linked"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Start linking a Google account to the signed-in account"
+      }
+    },
+    "/api/v1/auth/google/start": {
+      "post": {
+        "description": "Stores a single-use hand-off keyed by the hash of the gateway state, and sets the HttpOnly falak_sso cookie (host-only, path /api/v1/auth/google, 600 seconds). The answer is the Google authorization URL only. Answers 404 not_found while Google sign-in is off. The invitation token, when sent, is never stored or logged.\n",
+        "operationId": "startGoogleSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "invite_token": {
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "return_to": {
+                    "description": "Local path only; defaults to \"/\".",
+                    "maxLength": 1024,
+                    "type": "string"
+                  },
+                  "slug": {
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAuthorization"
+                }
+              }
+            },
+            "description": "The Google authorization URL.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_request for a bad return_to; invite_invalid for a refused invitation"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "tenant_not_found for an unknown or retired slug, or not_found while Google sign-in is off"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invite_needs_password when the invitation needs a password sign-in"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Orbit Auth is unavailable or answered an unexpected authorization URL"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Start a Google sign-in for one tenant"
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login",
@@ -5535,6 +5880,56 @@
         "summary": "Verify an Orbit Auth phone one-time code"
       }
     },
+    "/api/v1/auth/password": {
+      "put": {
+        "description": "The HttpOnly refresh cookie is sent with the change so the current session survives. Five failures per subject in 15 minutes are refused.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "current_password": {
+                    "format": "password",
+                    "type": "string"
+                  },
+                  "new_password": {
+                    "format": "password",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "new_password"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password set"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "current_password_invalid or password_too_short"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "no_password_identifier"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Too many failures"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set or change the account password"
+      }
+    },
     "/api/v1/auth/profile": {
       "put": {
         "operationId": "updateProfile",
@@ -5683,6 +6078,67 @@
           }
         },
         "summary": "Return the authenticated Orbit subject and current Falak grants"
+      }
+    },
+    "/api/v1/auth/sessions/revoke": {
+      "post": {
+        "operationId": "revokeSessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "keep_current": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "keep_current"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Sessions revoked; with keep_current false the refresh cookie is cleared"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "End the account's other sessions, or every session"
+      }
+    },
+    "/api/v1/auth/sign-in-methods": {
+      "get": {
+        "operationId": "getSignInMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            },
+            "description": "The sign-in methods.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the sign-in methods of the signed-in account"
       }
     },
     "/api/v1/balances": {
@@ -8496,6 +8952,51 @@
         }
       ]
     },
+    "/api/v1/members/{subject}/reactivate": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Lifts a suspension. The gateway owns the rules and answers the membership, as for suspend.",
+        "operationId": "reactivateMember",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberStatusResult"
+                }
+              }
+            },
+            "description": "Membership reactivated."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller's tier may not reactivate this member"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Conflict with the membership state"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reactivate a suspended member"
+      }
+    },
     "/api/v1/members/{subject}/suspend": {
       "parameters": [
         {
@@ -9369,6 +9870,45 @@
         "summary": "Update a provider; only the fields sent change (requires expenses.write)"
       }
     },
+    "/api/v1/public/auth-options": {
+      "get": {
+        "description": "Public. Google sign-in is on only when the environment sets both GOOGLE_REDIRECT_URI and TENANT_URL_TEMPLATE. Cacheable for 300 seconds.",
+        "operationId": "getAuthOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "google": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "google"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Sign-in methods that are on.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "max-age=300",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Report which sign-in methods are on"
+      }
+    },
     "/api/v1/public/invites/accept": {
       "post": {
         "description": "Public proxy of the gateway's invitation sign-up. It creates the account for a phone invitation, sets its password and display name, and joins the organization with the invited tier. The account's mobile number is the invited number. The answer does not sign the person in and carries no phone number: the person signs in with the invited number and the password. An account that already uses the number gets 409 account_exists; that person signs in and calls POST /api/v1/invites/accept instead. The token travels in the JSON body only.\n",
@@ -9996,6 +10536,54 @@
           }
         },
         "summary": "Switch the active organization for the current session"
+      }
+    },
+    "/api/v1/sso/google/callback": {
+      "get": {
+        "description": "Fixed auth-host callback for every tenant. It does not read the Host header. It redirects to the stored tenant's finish route with only the code and state, or with error=cancelled and the state. An unknown or expired state answers a small HTML page. Answers 404 not_found while Google sign-in is off.\n",
+        "operationId": "googleSignInCallback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the tenant finish route"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown or expired sign-in attempt; the body is a small HTML page, not this envelope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "Receive Google's redirect on the auth host"
       }
     },
     "/api/v1/staff/audit": {

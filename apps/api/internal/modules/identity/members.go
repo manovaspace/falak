@@ -123,6 +123,7 @@ func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
 	v1.Delete("/members/invites/:id", guard, h.revokeInvite)
 	v1.Put("/members/:subject/tier", guard, h.setTier)
 	v1.Post("/members/:subject/suspend", guard, h.suspend)
+	v1.Post("/members/:subject/reactivate", guard, h.reactivate)
 	v1.Delete("/members/:subject", guard, h.remove)
 }
 
@@ -436,6 +437,22 @@ func (h MembersHandler) suspend(c fiber.Ctx) error {
 		Status string `json:"status"`
 	}
 	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "suspend"), nil, &result); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+}
+
+// reactivate lifts a suspension. The gateway owns the rules and answers the
+// membership, as for suspend.
+func (h MembersHandler) reactivate(c fiber.Ctx) error {
+	principal, subject, err := memberTarget(c)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "reactivate"), nil, &result); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})

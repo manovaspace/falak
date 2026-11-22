@@ -69,6 +69,11 @@ type Config struct {
 	// https://{slug}.falak.demo.manova.space. Orbit Auth replaces {slug} with the
 	// organization's slug. Empty turns the invitation accept link off.
 	TenantURLTemplate string
+	// GoogleRedirectURI is GOOGLE_REDIRECT_URI: the one fixed auth-host callback
+	// Google returns to, for example
+	// https://auth.falak.demo.manova.space/api/v1/sso/google/callback. Empty
+	// turns Google sign-in off.
+	GoogleRedirectURI string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -195,7 +200,38 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.GoogleRedirectURI, err = GoogleRedirectURIFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// GoogleRedirectURIFromEnv reads GOOGLE_REDIRECT_URI. Empty is off. A set value
+// is an absolute URL with no query, fragment or userinfo, whose path is exactly
+// /api/v1/sso/google/callback. It must use https, except on localhost and
+// *.localhost hosts when DEPLOYMENT_ENVIRONMENT is local or test. Google accepts
+// only exact redirect URIs, so the value is fixed per environment.
+func GoogleRedirectURIFromEnv() (string, error) {
+	raw := strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URI"))
+	if raw == "" {
+		return "", nil
+	}
+	const message = "GOOGLE_REDIRECT_URI must be an absolute URL ending in /api/v1/sso/google/callback (https, http only for localhost in local or test deployments)"
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" || parsed.Path != "/api/v1/sso/google/callback" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+		return "", fmt.Errorf("%s", message)
+	}
+	hostname := strings.ToLower(parsed.Hostname())
+	deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")))
+	local := deployment == "local" || deployment == "test"
+	switch {
+	case parsed.Scheme == "https":
+	case parsed.Scheme == "http" && local && (hostname == "localhost" || strings.HasSuffix(hostname, ".localhost")):
+	default:
+		return "", fmt.Errorf("%s", message)
+	}
+	return raw, nil
 }
 
 // TenantURLTemplateFromEnv reads TENANT_URL_TEMPLATE. Empty is off. A set value

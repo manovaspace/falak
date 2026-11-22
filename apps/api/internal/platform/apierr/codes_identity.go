@@ -41,6 +41,20 @@ const (
 	OrgSuspended                   Code = "org_suspended"
 	MembershipSuspended            Code = "membership_suspended"
 	MembershipRemoved              Code = "membership_removed"
+	StateExpired                   Code = "state_expired"
+	GoogleAlreadyLinked            Code = "google_already_linked"
+	GoogleIdentityTaken            Code = "google_identity_taken"
+	LastSignInMethod               Code = "last_sign_in_method"
+	InviteInvalid                  Code = "invite_invalid"
+	InviteNeedsPassword            Code = "invite_needs_password"
+	CurrentPasswordInvalid         Code = "current_password_invalid"
+	PasswordTooShort               Code = "password_too_short"
+	NoPasswordIdentifier           Code = "no_password_identifier"
+	GoogleCancelled                Code = "google_cancelled"
+	GoogleNotAllowed               Code = "google_not_allowed"
+	GoogleEmailMismatch            Code = "google_email_mismatch"
+	GoogleFailed                   Code = "google_failed"
+	SignUpDisabled                 Code = "sign_up_disabled"
 )
 
 // identityCodes holds codes owned by the identity module, including iam, org,
@@ -84,4 +98,18 @@ var identityCodes = []Code{
 	OrgSuspended,
 	MembershipSuspended,
 	MembershipRemoved,
+	StateExpired,
+	GoogleAlreadyLinked,
+	GoogleIdentityTaken,
+	LastSignInMethod,
+	InviteInvalid,
+	InviteNeedsPassword,
+	CurrentPasswordInvalid,
+	PasswordTooShort,
+	NoPasswordIdentifier,
+	GoogleCancelled,
+	GoogleNotAllowed,
+	GoogleEmailMismatch,
+	GoogleFailed,
+	SignUpDisabled,
 }
