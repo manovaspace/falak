@@ -33,7 +33,7 @@
 #   (manova-postgres:5432); its host port is loopback-only, so migrate, api,
 #   identity, inventory and expenses join that network next to the project network.
 #   Expense objects live in Garage on the external `manova-prod` bridge
-#   (`garage:3900`, used by api); that host port is loopback-only too.
+#   (`garage:3900`, used by api); it publishes no host port.
 #   Orbit Auth is reached as http://manova-gateway:10001 over `manova-prod` (the
 #   gateway publishes no host port); set ORBIT_AUTH_GATEWAY_URL = http://manova-gateway:10001
 #   in env/demo.env. ORBIT_JWKS_URL is the HTTPS one: `https://api.manova.space/.well-known/jwks.json`.
