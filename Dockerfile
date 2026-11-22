@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (Falak Bun monorepo). Host port 10102.
 
-FROM node:26.13.0-alpine AS builder
+FROM node:26.13.1-alpine AS builder
 COPY --from=oven/bun:1.4.4-alpine /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 ARG API_INTERNAL_URL=http://api:10101
@@ -17,7 +17,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_STANDALONE=1
 RUN bun install --frozen-lockfile && bun run build
 
-FROM node:26.13.0-alpine AS runner
+FROM node:26.13.1-alpine AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
