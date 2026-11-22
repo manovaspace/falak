@@ -228,7 +228,7 @@ export function InviteMemberDialog({
   const memberBlocked =
     tiers.includes("member") &&
     (!canChooseRole ||
-      roles.isError ||
+      (roles.isError && !roles.data) ||
       (roles.isSuccess && assignableRoles.length === 0));
   const memberOff = memberBlocked && tier === "member";
   // When the member tier is blocked, the first other tier the caller may use stands in.
@@ -363,17 +363,23 @@ export function InviteMemberDialog({
               <p className="m-0 text-xs font-semibold text-muted-foreground">
                 {t("inviteTierLabel")}
               </p>
-              <SegmentedControl
-                aria-label={t("inviteTierLabel")}
-                size="lg"
-                options={tierOptions}
-                value={activeTier}
-                onChange={(value) => {
-                  const next = tiers.find((candidate) => candidate === value);
-                  if (next) setTier(next);
-                  setRoleError(false);
-                }}
-              />
+              {tiers.length > 1 ? (
+                <SegmentedControl
+                  aria-label={t("inviteTierLabel")}
+                  size="lg"
+                  options={tierOptions}
+                  value={activeTier}
+                  onChange={(value) => {
+                    const next = tiers.find((candidate) => candidate === value);
+                    if (next) setTier(next);
+                    setRoleError(false);
+                  }}
+                />
+              ) : (
+                <p className="m-0 text-sm text-foreground">
+                  {t(memberTierLabelKey(activeTier))}
+                </p>
+              )}
               {memberBlocked && (
                 <p className="m-0 text-xs text-muted-foreground">
                   {t("inviteRoleNeedsAccess")}
@@ -388,11 +394,12 @@ export function InviteMemberDialog({
                 </p>
               )}
             </div>
-            {showRoleChoice && assignableRoles.length > 0 && (
+            {showRoleChoice && (
               <div className="grid gap-1.5">
                 <Label htmlFor="invite-access">{t("inviteAccessLabel")}</Label>
                 <Select
                   value={role}
+                  disabled={assignableRoles.length === 0}
                   onValueChange={(value: string) => {
                     setRole(value);
                     setRoleError(false);

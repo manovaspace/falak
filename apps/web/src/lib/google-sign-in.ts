@@ -50,6 +50,8 @@ export function googleStartErrorKey(error: unknown): MessageKey {
       return "googleInviteNeedsPassword";
     case "google_already_linked":
       return "googleAlreadyLinked";
+    case "workspace_full":
+      return "inviteWorkspaceFull";
   }
   return "googleFailed";
 }

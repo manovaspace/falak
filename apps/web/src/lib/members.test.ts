@@ -628,7 +628,7 @@ describe("invite helpers", () => {
 
   it("drops invites that are finished or accepted", () => {
     assert.equal(isPendingInvite(invite({ status: "revoked" })), false);
-    assert.equal(isPendingInvite(invite({ status: "expired" })), false);
+    assert.equal(isPendingInvite(invite({ status: "expired" })), true);
     assert.equal(
       isPendingInvite(
         invite({ status: "pending", accepted_at: "2026-11-02T00:00:00Z" }),

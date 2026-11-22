@@ -48,6 +48,10 @@ describe("Google return and start copy", () => {
       googleStartErrorKey(refused("invite_invalid")),
       "googleInviteInvalid",
     );
+    assert.equal(
+      googleStartErrorKey(refused("workspace_full")),
+      "inviteWorkspaceFull",
+    );
     assert.equal(googleStartErrorKey(new Error("x")), "googleFailed");
   });
 });

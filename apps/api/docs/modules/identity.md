@@ -295,10 +295,11 @@ limit by sending links it cannot yet staff.
   another connection while the seat lock is held. The section context is bounded
   to 30 seconds; release runs on the pinned connection with a context that is
   not cancelled, and a failed or unconfirmed unlock closes that connection so the
-  server drops the lock. A section holds one pooled connection while its inner
-  calls use another, so the pool must have at least two free connections per
-  concurrent section (`database.DefaultPool` is 20). With fewer, the holder's
-  inner call times out and the request answers `503`; it never admits silently.
+  server drops the lock. Before it pins a connection, a request passes a gate
+  inside the process: one section per organization and four in all, so waiting
+  requests hold no connection. A section holds one pooled connection while its
+  inner calls use another (`database.DefaultPool` is 20); when the pool is
+  exhausted the request answers `503`, and it never admits silently.
 - **Status.** `GET /api/v1/members/invites` passes the gateway status through.
   A pending invitation whose `expires_at` is in the past is answered `expired`.
   Other gateway statuses pass through unchanged; the list is not filtered.

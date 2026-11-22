@@ -5295,6 +5295,10 @@ export type StartGoogleSignInErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -5304,6 +5308,10 @@ export type StartGoogleSignInErrors = {
      * Standard API error envelope.
      */
     502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

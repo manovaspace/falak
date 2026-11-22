@@ -5674,6 +5674,10 @@
             "$ref": "#/components/responses/ApiError",
             "description": "invalid_request for a bad return_to; invite_invalid for a refused invitation"
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "workspace_full when the plan has no free seat for the invited person (the invitation stays pending)"
+          },
           "404": {
             "$ref": "#/components/responses/ApiError",
             "description": "tenant_not_found for an unknown or retired slug, or not_found while Google sign-in is off"
@@ -5685,6 +5689,10 @@
           "502": {
             "$ref": "#/components/responses/ApiError",
             "description": "Orbit Auth is unavailable or answered an unexpected authorization URL"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "service_unavailable when the seat check waits longer than 10 seconds for another seat check of the organization"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

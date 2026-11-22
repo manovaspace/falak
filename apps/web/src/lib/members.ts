@@ -308,12 +308,13 @@ export function inviteState(
 }
 
 /**
- * Invitations the API still reports as open. One whose time has run out stays
+ * Invitations that are still open or have run out. One whose time has run out stays
  * in this list, because it can still be resent or revoked; `inviteState` tells
  * the two apart for display.
  */
 export function isPendingInvite(invite: MemberInvite): boolean {
-  return reportedInviteState(invite) === "pending";
+  const state = reportedInviteState(invite);
+  return state === "pending" || state === "expired";
 }
 
 /**
