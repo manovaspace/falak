@@ -34,7 +34,9 @@
 #   (manova-postgres:5432); its host port is loopback-only, so migrate, api,
 #   identity, inventory and expenses join that network next to the project network.
 #   Expense objects live in Garage on the external `manova-prod` bridge
-#   (`garage:3900`, used by api only); it publishes no host port.
+#   (`garage:3900`); it publishes no host port. api, inventory and expenses join
+#   that network: each opens the object store at start and its /readyz pings
+#   it, so without the network their readiness answers 503.
 #
 # Sign-in uses the PREVIEW Orbit Auth stack (database auth_preview), never
 # production. The preview stack is Compose project `manova-preview` on the
@@ -56,7 +58,8 @@
 #
 # Networks per service:
 #   api:                 demo, manova-db, manova-prod (Garage), manova-preview
-#   identity, expenses, inventory: demo, manova-db, manova-preview
+#   inventory, expenses: demo, manova-db, manova-prod (Garage), manova-preview
+#   identity:            demo, manova-db, manova-preview
 #   migrate:             demo, manova-db
 # BUS_TRANSPORT stays as set per service: api runs inproc, the others take
 # `nats` from env/demo.env.
@@ -261,6 +264,7 @@ services:
     networks:
       - demo
       - manova-db
+      - manova-prod
       - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10111/readyz"]
@@ -303,6 +307,7 @@ services:
     networks:
       - demo
       - manova-db
+      - manova-prod
       - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10110/readyz"]
@@ -322,7 +327,7 @@ networks:
     external: true
     name: manova-db
   # Created by the manova-prod stack. Garage serves the S3 API as `garage:3900`
-  # (api uses it for expense objects). Only api joins this network.
+  # for expense files and item logos. api, inventory and expenses join it.
   manova-prod:
     external: true
     name: manova-prod
