@@ -15,6 +15,8 @@ const FILES = [
   "data/accounts.ts",
   "members.ts",
   "errors.ts",
+  "sign-in-methods.ts",
+  "google-sign-in.ts",
 ];
 const MESSAGE_MATCHED_FILES = FILES.filter((file) => file !== "errors.ts");
 

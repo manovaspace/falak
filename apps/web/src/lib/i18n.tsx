@@ -231,7 +231,7 @@ export const messages = {
     changeDestination: "تغییر مقصد",
     insufficientStock: "موجودی کافی ونه.",
     loginUnavailable: "درِ ورود هنوز وا ونه. یه ذره صبر کنین.",
-    pendingAccessTitle: "دسترسی شما در انتظار تأیید است",
+    pendingAccessTitle: "دسترسی شما در حال آماده‌سازی است",
     pendingAccessBody:
       "وارد شدید، اما هنوز نقشی در فلک به حساب شما داده نشده است. از مدیر بخواهید دسترسی را تعریف کند.",
     tenantNotMemberTitle: "شما عضو این سازمان نیستید",
@@ -1144,6 +1144,73 @@ export const messages = {
     listPermissionDenied: "اجازه‌ی دیدن این فهرست را ندارید.",
     listPagination: "صفحه‌بندی",
     listOfTotal: " از ",
+    googleNotAllowed:
+      "هیچ حسابی در فلک به این حساب گوگل وصل نیست. از مدیر سازمان بخواهید شما را دعوت کند.",
+    googleEmailMismatch:
+      "از نشانی‌ای که دعوت‌نامه به آن رسیده استفاده کنید، یا یک دعوت‌نامه جدید بخواهید.",
+    googleCancelled: "ورود با گوگل لغو شد.",
+    googleInviteInvalid:
+      "این دعوت‌نامه دیگر معتبر نیست. یک دعوت‌نامه جدید بخواهید.",
+    googleStateExpired: "تلاش برای ورود با گوگل منقضی شد. دوباره امتحان کنید.",
+    googleSignUpDisabled:
+      "برای ساختن حساب به دعوت‌نامه نیاز دارید. از مدیر سازمان بخواهید شما را دعوت کند.",
+    googleFailed: "ورود با گوگل انجام نشد. دوباره امتحان کنید.",
+    googleInviteNeedsPassword:
+      "این دعوت‌نامه به رمز عبور نیاز دارد. با فرم زیر و رمز عبور ادامه دهید.",
+    inviteGoogleHint: "با همان نشانی ایمیلی که دعوت‌نامه به آن رسیده وارد شوید.",
+    orDivider: "یا",
+    orgSuspendedTitle: "این سازمان متوقف شده است",
+    orgSuspendedHint:
+      "سازمان دیگری را انتخاب کنید یا با مدیر سیستم تماس بگیرید.",
+    membershipSuspendedTitle: "دسترسی شما به این سازمان متوقف شده است",
+    membershipSuspendedHint:
+      "سازمان‌های دیگر شما باز هستند. برای فعال شدن دوباره دسترسی، با مدیر این سازمان تماس بگیرید.",
+    signInMethods: "روش‌های ورود",
+    signInMethodsLoadFailed: "روش‌های ورود بارگذاری نشد.",
+    passwordIsSet: "رمز عبور تنظیم شده است",
+    passwordNotSet: "رمز عبور تنظیم نشده است",
+    passwordSetAction: "تنظیم رمز عبور",
+    passwordChangeAction: "تغییر رمز عبور",
+    passwordCurrentLabel: "رمز عبور فعلی",
+    passwordNewLabel: "رمز عبور جدید",
+    passwordHelp: "حداقل ۸ نویسه.",
+    passwordSaved: "رمز عبور ذخیره شد.",
+    passwordSaveFailed: "رمز عبور ذخیره نشد. دوباره امتحان کنید.",
+    currentPasswordInvalid: "رمز عبور فعلی درست نیست.",
+    noPasswordIdentifier:
+      "برای تنظیم رمز عبور، اول یک ایمیل یا شماره موبایل به حساب اضافه کنید.",
+    googleAccount: "گوگل",
+    googleConnect: "اتصال گوگل",
+    googleConnected: "گوگل به حساب شما وصل شد.",
+    googleDisconnect: "قطع اتصال",
+    googleDisconnectQuestion: "اتصال گوگل قطع شود؟",
+    googleDisconnectBody:
+      "بعد از قطع اتصال، با این حساب گوگل دیگر وارد نمی‌شوید.",
+    googleDisconnected: "اتصال گوگل قطع شد.",
+    googleLastMethod: "این تنها راه ورود شماست. اول رمز عبور تنظیم کنید.",
+    googleIdentityTaken: "این حساب گوگل به حساب دیگری در فلک وصل است.",
+    googleAlreadyLinked: "این حساب از قبل به یک حساب گوگل وصل است.",
+    googleActionFailed: "انجام نشد. دوباره امتحان کنید.",
+    identifierUsername: "نام کاربری",
+    identifierEmail: "ایمیل",
+    verifiedMark: "تأیید شده",
+    unverifiedMark: "تأیید نشده",
+    sessionsTitle: "دستگاه‌ها و دسترسی",
+    signOutEverywhere: "خروج از همه دستگاه‌ها",
+    signOutEverywhereQuestion: "از همه دستگاه‌ها خارج می‌شوید؟",
+    signOutEverywhereBody:
+      "حساب شما از همه دستگاه‌ها خارج می‌شود. اگر این دستگاه را نگه ندارید، اینجا هم باید دوباره وارد شوید.",
+    keepThisDevice: "این دستگاه وارد بماند",
+    sessionsSignedOut: "از دستگاه‌های دیگر خارج شدید.",
+    sessionsRevokeFailed: "خروج از دستگاه‌ها انجام نشد. دوباره امتحان کنید.",
+    leaveWorkspace: "ترک این سازمان",
+    leaveQuestion: "سازمان {org} را ترک می‌کنید؟",
+    leaveBody:
+      "دسترسی شما به این سازمان از بین می‌رود. برای برگشت باید دوباره دعوت شوید.",
+    leaveConfirm: "ترک سازمان",
+    leaveLastOwner:
+      "شما آخرین مالک این سازمان هستید. اول مالک دیگری تعیین کنید.",
+    leaveFailed: "ترک سازمان انجام نشد. دوباره امتحان کنید.",
   },
   en: {
     appName: "Falak",
@@ -1369,7 +1436,7 @@ export const messages = {
     changeDestination: "Change destination",
     insufficientStock: "Not enough stock.",
     loginUnavailable: "Sign-in is unavailable. Try again shortly.",
-    pendingAccessTitle: "Your access is pending",
+    pendingAccessTitle: "Your access is being set up",
     pendingAccessBody:
       "You are signed in, but no Falak role has been assigned to your account yet. Ask an admin to grant access.",
     tenantNotMemberTitle: "You are not a member of this organization",
@@ -2287,6 +2354,74 @@ export const messages = {
     listPermissionDenied: "You do not have permission to view this list.",
     listPagination: "Pagination",
     listOfTotal: " of ",
+    googleNotAllowed:
+      "No Falak account uses this Google account. Ask your administrator for an invitation.",
+    googleEmailMismatch:
+      "Use the address that received the invitation, or ask for a new invitation.",
+    googleCancelled: "Google sign-in was cancelled.",
+    googleInviteInvalid:
+      "This invitation is no longer valid. Ask for a new one.",
+    googleStateExpired: "The Google sign-in attempt expired. Try again.",
+    googleSignUpDisabled:
+      "You need an invitation to create an account. Ask your administrator for one.",
+    googleFailed: "Google sign-in did not work. Try again.",
+    googleInviteNeedsPassword:
+      "This invitation needs a password. Continue with the password form below.",
+    inviteGoogleHint: "Use the email address that received the invitation.",
+    orDivider: "or",
+    orgSuspendedTitle: "This organization is paused",
+    orgSuspendedHint:
+      "Choose another organization or contact your system administrator.",
+    membershipSuspendedTitle: "Your access to this organization is paused",
+    membershipSuspendedHint:
+      "Your other organizations stay open. Contact the administrator of this organization to restore your access.",
+    signInMethods: "Sign-in methods",
+    signInMethodsLoadFailed: "Sign-in methods did not load.",
+    passwordIsSet: "A password is set",
+    passwordNotSet: "No password is set",
+    passwordSetAction: "Set a password",
+    passwordChangeAction: "Change password",
+    passwordCurrentLabel: "Current password",
+    passwordNewLabel: "New password",
+    passwordHelp: "At least 8 characters.",
+    passwordSaved: "Password saved.",
+    passwordSaveFailed: "The password could not be saved. Try again.",
+    currentPasswordInvalid: "The current password is not correct.",
+    noPasswordIdentifier:
+      "Add an email address or a phone number to the account before setting a password.",
+    googleAccount: "Google",
+    googleConnect: "Connect Google",
+    googleConnected: "Google is connected to your account.",
+    googleDisconnect: "Disconnect",
+    googleDisconnectQuestion: "Disconnect Google?",
+    googleDisconnectBody:
+      "After you disconnect, you cannot sign in with this Google account.",
+    googleDisconnected: "Google is disconnected.",
+    googleLastMethod: "This is your only way to sign in; set a password first.",
+    googleIdentityTaken:
+      "This Google account is linked to another Falak account.",
+    googleAlreadyLinked: "This account already has a linked Google account.",
+    googleActionFailed: "That did not work. Try again.",
+    identifierUsername: "Username",
+    identifierEmail: "Email",
+    verifiedMark: "Verified",
+    unverifiedMark: "Not verified",
+    sessionsTitle: "Devices and access",
+    signOutEverywhere: "Sign out everywhere",
+    signOutEverywhereQuestion: "Sign out on all devices?",
+    signOutEverywhereBody:
+      "Your account is signed out on every device. If you do not keep this device, you sign in again here too.",
+    keepThisDevice: "Keep this device signed in",
+    sessionsSignedOut: "Your other devices are signed out.",
+    sessionsRevokeFailed: "Your devices could not be signed out. Try again.",
+    leaveWorkspace: "Leave this organization",
+    leaveQuestion: "Leave {org}?",
+    leaveBody:
+      "Your access to this organization ends. You need a new invitation to come back.",
+    leaveConfirm: "Leave organization",
+    leaveLastOwner:
+      "You are the last owner of this organization. Make someone else an owner first.",
+    leaveFailed: "The organization could not be left. Try again.",
   },
 } as const;
 

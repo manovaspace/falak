@@ -5,7 +5,10 @@ access control.
 
 ## Ownership
 
-- Orbit Auth authenticates email/password or OTP and signs an RS256 access token.
+- Orbit Auth authenticates a password (username, email or mobile number) or Google, and signs an RS256
+  access token. The API also proxies the OTP routes of Orbit Auth, but no sign-in method uses them
+  ([ADR-062](../../../../docs/decisions/062-central-sign-in-host.md), C7). The Google hand-off and the
+  account rules are in [accounts and access](../../../../docs/accounts-and-access.md).
 - Falak verifies the token through the shared
   `github.com/manovaspace/orbit-auth/token` package, which fetches and caches
   the gateway's JWKS. The signing private key is mounted only into Orbit Auth.

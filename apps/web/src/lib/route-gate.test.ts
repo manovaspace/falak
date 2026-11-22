@@ -35,6 +35,20 @@ describe("shell gate ordering", () => {
     );
   });
 
+  it("blocks every membership and organization pause before routes", () => {
+    for (const kind of [
+      "org-suspended",
+      "membership-suspended",
+      "membership-removed",
+    ] as const) {
+      assert.equal(
+        shellGate({ ...READY, accessBlock: { kind } }),
+        "blocked",
+        kind,
+      );
+    }
+  });
+
   it("asks for an organization before routes or data", () => {
     assert.equal(shellGate({ ...READY, needsOrgPicker: true }), "org-picker");
   });

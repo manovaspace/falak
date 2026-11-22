@@ -1770,6 +1770,215 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not suspend this member }
         "404": { $ref: "#/components/responses/ApiError", description: Member not found }
         "409": { $ref: "#/components/responses/ApiError", description: Conflict, such as suspending the last owner }
+  /api/v1/members/{subject}/reactivate:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    post:
+      operationId: reactivateMember
+      summary: Reactivate a suspended member
+      description: Lifts a suspension. The gateway owns the rules and answers the membership, as for suspend.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Membership reactivated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberStatusResult" }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller's tier may not reactivate this member }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Conflict with the membership state }
+  /api/v1/public/auth-options:
+    get:
+      operationId: getAuthOptions
+      security: []
+      summary: Report which sign-in methods are on
+      description: Public. Google sign-in is on only when the environment sets both GOOGLE_REDIRECT_URI and TENANT_URL_TEMPLATE. Cacheable for 300 seconds.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Sign-in methods that are on.
+          headers:
+            Cache-Control: { schema: { type: string, example: "max-age=300" } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [google]
+                properties:
+                  google: { type: boolean }
+  /api/v1/auth/google/start:
+    post:
+      operationId: startGoogleSignIn
+      security: []
+      summary: Start a Google sign-in for one tenant
+      description: >
+        Stores a single-use hand-off keyed by the hash of the gateway state, and sets the
+        HttpOnly falak_sso cookie (host-only, path /api/v1/auth/google, 600 seconds). The
+        answer is the Google authorization URL only. Answers 404 not_found while Google
+        sign-in is off. The invitation token, when sent, is never stored or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string, maxLength: 64 }
+                return_to: { type: string, maxLength: 1024, description: Local path only; defaults to "/". }
+                invite_token: { type: string, maxLength: 512 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The Google authorization URL.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleAuthorization" }
+        "400": { $ref: "#/components/responses/ApiError", description: "invalid_request for a bad return_to; invite_invalid for a refused invitation" }
+        "404": { $ref: "#/components/responses/ApiError", description: "tenant_not_found for an unknown or retired slug, or not_found while Google sign-in is off" }
+        "409": { $ref: "#/components/responses/ApiError", description: "invite_needs_password when the invitation needs a password sign-in" }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or answered an unexpected authorization URL }
+  /api/v1/sso/google/callback:
+    get:
+      operationId: googleSignInCallback
+      security: []
+      summary: Receive Google's redirect on the auth host
+      description: >
+        Fixed auth-host callback for every tenant. It does not read the Host header. It
+        redirects to the stored tenant's finish route with only the code and state, or
+        with error=cancelled and the state. An unknown or expired state answers a small
+        HTML page. Answers 404 not_found while Google sign-in is off.
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string, maxLength: 2048 } }
+        - { name: state, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the tenant finish route }
+        "400": { $ref: "#/components/responses/ApiError", description: "Unknown or expired sign-in attempt; the body is a small HTML page, not this envelope" }
+        default: { $ref: "#/components/responses/ApiError" }
+  /api/v1/auth/google/finish:
+    get:
+      operationId: finishGoogleSignIn
+      security: []
+      summary: Complete a Google sign-in on the tenant host
+      description: >
+        Checks the falak_sso cookie against the state, consumes the hand-off and always
+        clears the cookie. A sign-in sets the HttpOnly refresh cookie and redirects. A link
+        redirects to the return path with the code and state in the fragment. Failures
+        redirect to /login or /invite with an error code. No token is ever in the answer.
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string, maxLength: 2048 } }
+        - { name: state, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the return path or to a sign-in page with an error code }
+        default: { $ref: "#/components/responses/ApiError" }
+  /api/v1/auth/google/link/start:
+    post:
+      operationId: startGoogleLink
+      summary: Start linking a Google account to the signed-in account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string, maxLength: 64 }
+                return_to: { type: string, maxLength: 1024 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The Google authorization URL.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleAuthorization" }
+        "409": { $ref: "#/components/responses/ApiError", description: google_already_linked }
+  /api/v1/auth/google/link/complete:
+    post:
+      operationId: completeGoogleLink
+      summary: Complete linking a Google account with the code from the finish redirect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state]
+              properties:
+                code: { type: string, maxLength: 2048 }
+                state: { type: string, maxLength: 128 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The linked Google email.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleLinked" }
+        "400": { $ref: "#/components/responses/ApiError", description: state_expired }
+        "409": { $ref: "#/components/responses/ApiError", description: "google_identity_taken or google_already_linked" }
+  /api/v1/auth/google:
+    delete:
+      operationId: unlinkGoogle
+      summary: Remove the Google sign-in method from the signed-in account
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Google unlinked }
+        "404": { $ref: "#/components/responses/ApiError", description: Google is not linked to this account }
+        "409": { $ref: "#/components/responses/ApiError", description: last_sign_in_method }
+  /api/v1/auth/sign-in-methods:
+    get:
+      operationId: getSignInMethods
+      summary: List the sign-in methods of the signed-in account
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The sign-in methods.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignInMethods" }
+  /api/v1/auth/password:
+    put:
+      operationId: changePassword
+      summary: Set or change the account password
+      description: The HttpOnly refresh cookie is sent with the change so the current session survives. Five failures per subject in 15 minutes are refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Password set }
+        "400": { $ref: "#/components/responses/ApiError", description: "current_password_invalid or password_too_short" }
+        "409": { $ref: "#/components/responses/ApiError", description: no_password_identifier }
+        "429": { $ref: "#/components/responses/ApiError", description: Too many failures }
+  /api/v1/auth/sessions/revoke:
+    post:
+      operationId: revokeSessions
+      summary: End the account's other sessions, or every session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keep_current]
+              properties:
+                keep_current: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Sessions revoked; with keep_current false the refresh cookie is cleared }
   /api/v1/public/invites/preview:
     post:
       operationId: previewPublicInvite
@@ -2761,44 +2970,46 @@ components:
           description: >-
             Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
           enum: [
-            access_not_assigned, account_fields_required, account_invalid_account_ref,
-            account_invalid_holder_subject, account_not_found, account_rename_forbidden, account_unavailable,
-            admin_assignment_forbidden, admin_role_forbidden, asset_required, asset_too_large, assignment_not_found,
-            authentication_required, branding_asset_not_found, category_inactive, category_not_found,
-            color_low_contrast, conflict, date_range_required, display_name_required, duplicate_code,
+            access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
+            account_not_found, account_rename_forbidden, account_unavailable, admin_assignment_forbidden,
+            admin_role_forbidden, asset_required, asset_too_large, assignment_not_found, authentication_required,
+            branding_asset_not_found, category_inactive, category_not_found, color_low_contrast, conflict,
+            current_password_invalid, date_range_required, display_name_required, duplicate_code,
             expense_category_exists, expense_category_id_required, expense_category_not_found,
             expense_category_unavailable, expense_field_config_invalid, expense_file_not_found,
             expense_invalid_account_id, expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines,
             expense_invalid_notes, expense_invalid_provider_id, expense_invalid_title, expense_line_invalid,
             expense_line_item_unavailable, expense_lines_disabled, expense_not_found, expense_revision_not_found,
             expense_total_below_paid, expense_version_conflict, file_required, file_too_large, forbidden, gone,
-            icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
+            google_already_linked, google_cancelled, google_email_mismatch, google_failed, google_identity_taken,
+            google_not_allowed, icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
             invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
             invalid_body, invalid_branding, invalid_color, invalid_contact, invalid_cursor, invalid_date,
-            invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
-            invalid_id, invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active, invalid_limits,
-            invalid_module, invalid_module_request, invalid_name, invalid_optional_field, invalid_org,
-            invalid_org_id, invalid_pagination, invalid_people_record, invalid_quantity, invalid_query,
-            invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request, invalid_role, invalid_scope,
-            invalid_sort, invalid_status, invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier,
-            invalid_timezone, invalid_token, invite_expired, item_logo_not_found, item_not_found, last_admin,
-            last_owner, location_not_found, membership_removed, membership_suspended, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
-            module_not_in_plan, name_required, no_subscription, not_found, not_owner, note_too_long,
-            optional_field_required, org_id_required, org_not_provisioned, org_required, org_suspended, owner_contact_invalid,
-            pattern_required, payload_too_large, payment_account_required, payment_actor_required,
-            payment_already_voided, payment_exceeds_expense_total, payment_exceeds_remaining,
+            invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements, invalid_id,
+            invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active, invalid_limits, invalid_module,
+            invalid_module_request, invalid_name, invalid_optional_field, invalid_org, invalid_org_id,
+            invalid_pagination, invalid_people_record, invalid_quantity, invalid_query, invalid_reason,
+            invalid_reason_type, invalid_recent_limit, invalid_request, invalid_role, invalid_scope, invalid_sort,
+            invalid_status, invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier, invalid_timezone,
+            invalid_token, invite_expired, invite_invalid, invite_needs_password, item_logo_not_found, item_not_found,
+            last_admin, last_owner, last_sign_in_method, location_not_found, membership_removed, membership_suspended,
+            method_not_allowed, module_in_plan, module_not_enabled, module_not_found, module_not_in_plan,
+            name_required, no_password_identifier, no_subscription, not_found, not_owner, note_too_long,
+            optional_field_required, org_id_required, org_not_provisioned, org_required, org_suspended,
+            owner_contact_invalid, password_too_short, pattern_required, payload_too_large, payment_account_required,
+            payment_actor_required, payment_already_voided, payment_exceeds_expense_total, payment_exceeds_remaining,
             payment_idempotency_key_conflict, payment_invalid_idempotency_key, payment_invalid_method,
             payment_invalid_note, payment_invalid_reference, payment_not_found, permission_required,
             plan_limit_reached, plan_not_found, primary_required, provider_fields_required,
             provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable,
             rate_limited, reason_required, reference_conflict, request_already_resolved, request_exists,
             request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use,
-            role_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired, slug_taken,
-            storage_mismatch, subject_required, subjects_required, subscription_expired, subscription_suspended,
-            summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete, too_many_scopes,
-            too_many_subjects, unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
-            unsupported_file_type, unsupported_media_type, upstream_unavailable, version_conflict
-            ]
+            role_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired,
+            sign_up_disabled, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
+            subscription_expired, subscription_suspended, summary_range_too_large, system_role, tenant_not_found,
+            tenant_provision_incomplete, too_many_scopes, too_many_subjects, unknown_optional_field,
+            unknown_permission, unreadable_asset, unsupported_asset_type, unsupported_file_type,
+            unsupported_media_type, upstream_unavailable, version_conflict]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -3345,6 +3556,35 @@ components:
       required: [tier]
       properties:
         tier: { type: string, enum: [owner, admin, member] }
+    GoogleAuthorization:
+      type: object
+      required: [authorization_url]
+      properties:
+        authorization_url: { type: string, format: uri }
+    GoogleLinked:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    SignInMethods:
+      type: object
+      required: [has_password, google, email_verified, mobile_verified]
+      properties:
+        has_password: { type: boolean }
+        google:
+          type: array
+          items:
+            type: object
+            required: [email]
+            properties:
+              email: { type: string }
+              linked_at: { type: [string, "null"], format: date-time }
+              last_login_at: { type: [string, "null"], format: date-time }
+        username: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        email_verified: { type: boolean }
+        mobile: { type: [string, "null"] }
+        mobile_verified: { type: boolean }
     MemberStatusResult:
       type: object
       required: [subject, status]

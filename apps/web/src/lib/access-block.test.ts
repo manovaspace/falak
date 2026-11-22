@@ -36,6 +36,19 @@ describe("access block mapping", () => {
     });
   });
 
+  it("maps the membership and organization pauses", () => {
+    assert.deepEqual(parseAccessBlock(403, { error: "org_suspended" }), {
+      kind: "org-suspended",
+    });
+    assert.deepEqual(parseAccessBlock(403, { error: "membership_suspended" }), {
+      kind: "membership-suspended",
+    });
+    assert.deepEqual(parseAccessBlock(403, { error: "membership_removed" }), {
+      kind: "membership-removed",
+    });
+    assert.equal(parseAccessBlock(404, { error: "membership_removed" }), null);
+  });
+
   it("ignores permission denials and other statuses", () => {
     assert.equal(
       parseAccessBlock(403, { error: "insufficient permission" }),
@@ -63,6 +76,13 @@ describe("access block mapping", () => {
     assert.equal(getAccessBlock(), null);
     reportAccessBlock({ kind: "org" });
     assert.deepEqual(getAccessBlock(), { kind: "org" });
+    clearAccessBlock();
+    assert.equal(getAccessBlock(), null);
+  });
+
+  it("records a membership pause as the current block and clears it", () => {
+    reportAccessBlock({ kind: "membership-suspended" });
+    assert.deepEqual(getAccessBlock(), { kind: "membership-suspended" });
     clearAccessBlock();
     assert.equal(getAccessBlock(), null);
   });

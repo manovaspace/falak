@@ -1,17 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import LoginPage, { type LoginResult } from "../../../components/LoginPage";
 import { BootScreen } from "../../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../../components/loading/ServerUnavailable";
 import { useAccessBlock, useAuthState } from "../../../lib/auth";
 import { AuthError, signIn } from "../../../lib/auth-client";
+import { useAuthOptions } from "../../../lib/auth-options";
 import {
   useTenantBrandingTheme,
   useTenantDocumentIdentity,
 } from "../../../lib/branding/use-tenant-document";
-import { I18nProvider, useI18n } from "../../../lib/i18n";
+import {
+  startGoogleSignIn,
+  takeGoogleReturnError,
+} from "../../../lib/google-sign-in";
+import { I18nProvider, type MessageKey, useI18n } from "../../../lib/i18n";
 import { KitLocaleBridge } from "../../../lib/kit-locale";
 import {
   type LoginMethod,
@@ -52,6 +57,14 @@ function LoginRouteContent() {
   const auth = useAuthState();
   const accessBlock = useAccessBlock();
   const { tenant, ready: tenantReady } = useHostTenant();
+  const authOptions = useAuthOptions();
+  // A refused Google sign-in comes back as ?error=; it is read once, then the
+  // address bar is cleaned, and the page keeps the copy.
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    const key = takeGoogleReturnError();
+    if (key) setNotice(key);
+  }, []);
 
   // A tenant host brands its own sign-in page before anyone has signed in: the
   // palette, the name in the tab and the icon come from the public tenant
@@ -86,10 +99,17 @@ function LoginRouteContent() {
   // The tenant host names its organization; the API binds it at sign-in.
   const onLogin = (method: LoginMethod, typed: string, password: string) =>
     handleLogin(method, typed, password, tenant?.orgId ?? null);
+  // Google is offered only on a tenant host, where the API knows the tenant.
+  const onGoogle =
+    authOptions.google && tenant
+      ? () => startGoogleSignIn({ slug: tenant.slug })
+      : null;
   return (
     <LoginPage
       onLogin={onLogin}
-      googleHref={null}
+      onGoogle={onGoogle}
+      googlePending={tenant !== null && !authOptions.ready}
+      notice={notice}
       tenant={
         tenant
           ? { name: tenant.name, logoUrl: tenant.branding.logo_url ?? null }

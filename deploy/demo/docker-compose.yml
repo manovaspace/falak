@@ -91,6 +91,9 @@ x-preview-env: &preview-env
   ORBIT_JWKS_URL: "http://manova-preview-gateway-1:10001/.well-known/jwks.json"
   BUS_NATS_URL: "nats://manova-preview-nats-1:4222"
   TENANT_URL_TEMPLATE: "https://{slug}.falak.demo.manova.space"
+  # The one Google callback of this environment (ADR-062). Google sign-in is on
+  # only when this and TENANT_URL_TEMPLATE are both set.
+  GOOGLE_REDIRECT_URI: "https://auth.falak.demo.manova.space/api/v1/sso/google/callback"
 
 services:
   # Applies the schema once per release before the API starts. Migrations are

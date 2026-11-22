@@ -26,7 +26,7 @@ One calm workspace for the business, with modules as tools inside it, added as t
 ## Operating Context
 
 - Tenants enter on their own host; the host selects and brands, the access token's organization authorizes.
-- Sign-in is a mobile number, username or email and a password through Orbit Auth; owners, admins and members are invited by phone (shareable link) or email (ADR-061).
+- Sign-in is a mobile number, username or email and a password, or Google, through Orbit Auth; owners, admins and members are invited by phone (shareable link) or email (ADR-061).
 - Access is layered: module entitlement (plan) before permission (role). Organization tiers owner/admin/member manage membership; product roles grant module permissions, optionally scoped to a location.
 - Owners turn modules on or off within their plan; outside the plan they request an upgrade, which staff resolve in the console.
 - Plans carry limits on seats, active items, expenses per month and storage.

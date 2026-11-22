@@ -3,7 +3,7 @@
 import { BuildingOffice2Icon, Button, LockIcon } from "@manovaspace/ui";
 import type { AccessBlock } from "../lib/access-block";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
-import { useI18n } from "../lib/i18n";
+import { type MessageKey, useI18n } from "../lib/i18n";
 import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 import { GateScreen } from "./GateScreen";
@@ -41,26 +41,43 @@ export default function AccessBlocked({
   const failed = switchState.kind === "failed";
   const moduleKey =
     block.kind === "module" ? moduleLabelKey(block.module) : null;
-  const orgBlocked = block.kind === "org";
-  const title = orgBlocked
-    ? t("orgNotProvisionedTitle")
-    : t("orgUnavailableTitle");
+  const buildingBlock =
+    block.kind === "org" || block.kind === "membership-removed";
+  const titleKey: MessageKey =
+    block.kind === "org-suspended"
+      ? "orgSuspendedTitle"
+      : block.kind === "membership-suspended"
+        ? "membershipSuspendedTitle"
+        : block.kind === "membership-removed"
+          ? "tenantNotMemberTitle"
+          : block.kind === "org"
+            ? "orgNotProvisionedTitle"
+            : "orgUnavailableTitle";
+  const hintKey: MessageKey =
+    block.kind === "org-suspended"
+      ? "orgSuspendedHint"
+      : block.kind === "membership-suspended"
+        ? "membershipSuspendedHint"
+        : block.kind === "membership-removed"
+          ? "tenantNotMemberBody"
+          : block.kind === "org"
+            ? "orgNotProvisionedHint"
+            : "orgUnavailableHint";
+  const title = t(titleKey);
   useDocumentPageTitle(title);
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center overflow-y-auto bg-background px-4 py-10 text-foreground">
       <GateScreen
         icon={
-          orgBlocked ? (
+          buildingBlock ? (
             <BuildingOffice2Icon className="size-7" aria-hidden="true" />
           ) : (
             <LockIcon className="size-7" aria-hidden="true" />
           )
         }
         title={title}
-        description={
-          orgBlocked ? t("orgNotProvisionedHint") : t("orgUnavailableHint")
-        }
+        description={t(hintKey)}
         actions={
           <>
             {orgs.length === 0 && onRetry && (

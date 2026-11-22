@@ -283,6 +283,8 @@ func Run(mode Mode) error {
 		StaffTenants:          staffStore,
 		OrgProvisioner:        provisioningStore,
 		TenantURLTemplate:     cfg.TenantURLTemplate,
+		GoogleRedirectURI:     cfg.GoogleRedirectURI,
+		SSOStates:             identity.NewPostgresSSOStore(db),
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,
