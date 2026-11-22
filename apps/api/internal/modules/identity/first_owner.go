@@ -28,21 +28,19 @@ func (s *PostgresAccessStore) GrantAuthEventRole(ctx context.Context, subject, r
 		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := lockIAMTx(ctx, tx, org); err != nil {
-		return false, err
-	}
-	granted, err := grantOrgRolesTx(ctx, tx, org, subject, "", AuditActorSystemAuthEvent, roleKey)
+	granted, err := GrantAuthEventRoleTx(ctx, tx, org, subject, roleKey)
 	if err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
-	return granted > 0, nil
+	return granted, nil
 }
 
 // GrantInviteRoles gives subject each named system role organization-wide when
-// an invitation is accepted through Falak. displayName fills the subject's
+// an invitation is accepted through Falak. It also lifts a stored removal of the
+// membership (see ActivateAcceptedMembership). displayName fills the subject's
 // Falak name only when none is stored yet; a name that is empty or longer than
 // the display-name rule allows is not stored. Every grant that is new writes one
 // audit row whose actor is the system invite actor. A repeated acceptance is a
@@ -67,6 +65,11 @@ func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, dis
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := lockIAMTx(ctx, tx, org); err != nil {
+		return err
+	}
+	// The acceptance is proof the person may act now; a stored removal is lifted
+	// before the Orbit event that will confirm it arrives.
+	if err := activateAcceptedMembershipTx(ctx, tx, org, subject); err != nil {
 		return err
 	}
 	if _, err := grantOrgRolesTx(ctx, tx, org, subject, name, AuditActorSystemInvite, roleKeys...); err != nil {

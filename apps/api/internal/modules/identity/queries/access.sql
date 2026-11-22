@@ -1,5 +1,15 @@
 -- name: ListRoles :many
-SELECT DISTINCT role_key FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 ORDER BY role_key;
+-- A suspended or removed membership, or a disabled account, holds no role
+-- here: the request gate already refuses them, and this read is the second check.
+SELECT DISTINCT ra.role_key FROM identity.role_assignments ra
+WHERE ra.subject = $1 AND ra.org_id = $2
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.role_key;
 
 -- name: TouchAccessSubject :exec
 INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2)
@@ -16,7 +26,17 @@ ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name;
 SELECT subject_id FROM identity.access_subjects WHERE display_name ILIKE $1 AND org_id=$2 ORDER BY subject_id;
 
 -- name: AccessSubjectIsAdmin :one
-SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject = $1 AND org_id = $2 AND role_key IN ('admin', 'developer'));
+-- A suspended or removed membership, or a disabled account, is not an admin.
+SELECT EXISTS(
+  SELECT 1 FROM identity.role_assignments ra
+  WHERE ra.subject = $1 AND ra.org_id = $2 AND ra.role_key IN ('admin', 'developer')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+);
 
 -- name: UpdateAccessDisplayName :execrows
 UPDATE identity.access_subjects SET display_name=$2 WHERE subject_id=$1 AND org_id=$3;

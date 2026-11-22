@@ -6,10 +6,19 @@ WHERE r.org_id = $1
 ORDER BY r.key, p.permission;
 
 -- name: ListAuthorizationAssignments :many
-SELECT role_key, scope_type, scope_id
-FROM identity.role_assignments
-WHERE org_id = $1 AND subject = $2
-ORDER BY role_key, scope_type, scope_id;
+-- The scoped authorizer reads these. A suspended or removed membership, or a
+-- disabled account, has no assignments for permission checks; the rows stay in
+-- identity.role_assignments for the administration reads.
+SELECT ra.role_key, ra.scope_type, ra.scope_id
+FROM identity.role_assignments ra
+WHERE ra.org_id = $1 AND ra.subject = $2
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.role_key, ra.scope_type, ra.scope_id;
 
 -- name: UpsertAuthorizationRole :exec
 INSERT INTO identity.roles (org_id, key, name, system)
@@ -72,10 +81,18 @@ DELETE FROM identity.role_assignments
 WHERE org_id = $1 AND id = $2;
 
 -- name: CountOtherOrgWideAdmins :one
+-- Counts only admins who can act: a suspended or removed membership, or a
+-- disabled account, does not keep the organization administered.
 SELECT COUNT(*)
-FROM identity.role_assignments
-WHERE org_id = $1
-  AND role_key IN ('admin', 'developer')
-  AND scope_type = ''
-  AND scope_id = ''
-  AND id <> $2;
+FROM identity.role_assignments ra
+WHERE ra.org_id = $1
+  AND ra.role_key IN ('admin', 'developer')
+  AND ra.scope_type = ''
+  AND ra.scope_id = ''
+  AND ra.id <> $2
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled');

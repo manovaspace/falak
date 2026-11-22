@@ -73,11 +73,3 @@ type InventoryOrgFieldConfig struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
-
-type ProvisioningOrg struct {
-	OrgID         uuid.UUID
-	ProvisionedAt time.Time
-	Source        string
-	Name          string
-	Slug          string
-}

@@ -148,10 +148,15 @@ derived from the admin permission set, so it always holds every admin
 permission; `users.admins.manage` is the one added grant. Developer also holds
 that permission as part of its full set, so `owner` is the only non-developer
 role that can manage admins. The last organization-wide owner cannot be
-removed, suspended, or demoted to another role: the store checks inside the same
-transaction and under the same advisory lock as the write and returns
-`ErrLastOwner`, which the HTTP layer maps to `409 last_owner`. A scoped owner
-grant does not count as an organization owner.
+removed or demoted through Falak's own HTTP paths: the store checks inside the
+same transaction and under the same advisory lock as the write and returns
+`ErrLastOwner`, which the HTTP layer maps to `409 last_owner`. The check counts
+only other owners who can act: a suspended or removed membership, or a disabled
+account, does not count. A suspension keeps the owner role, so it does not run
+this check. An Orbit Auth removal event is not refused by this guard (Orbit owns
+membership); it deletes the grants and reports an organization left without an
+acting owner, which the consumer logs. A scoped owner grant does not count as an
+organization owner.
 
 Each route names a required permission where it is registered and checks it
 through `Authorizer.Check` with the request organization. Inventory routes that
@@ -200,8 +205,11 @@ role_not_found`. `POST` and `PATCH` call `authorization.CanGrant` for the final
 role permissions, and `POST /iam/assignments` calls it for the target role and
 scope. Failure is `403 escalation`, so an Admin cannot create or hand out a role
 with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
-assignment is `409 last_admin`; removing, suspending or demoting the last
-organization-wide `owner` is `409 last_owner`. The API writes an assignment id
+assignment is `409 last_admin`; demoting the last acting organization-wide
+`owner` is `409 last_owner`. The admin count ignores people who cannot act: a
+suspended or removed membership, or a disabled account, does not count.
+Suspension keeps the grant itself, so a suspended admin still appears in grant
+lists but holds no role at request time. The API writes an assignment id
 (migration `00025`) so one scoped grant can be revoked without touching the
 others.
 

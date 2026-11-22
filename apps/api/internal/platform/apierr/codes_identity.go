@@ -38,6 +38,9 @@ const (
 	SubjectsRequired               Code = "subjects_required"
 	TooManySubjects                Code = "too_many_subjects"
 	PatternRequired                Code = "pattern_required"
+	OrgSuspended                   Code = "org_suspended"
+	MembershipSuspended            Code = "membership_suspended"
+	MembershipRemoved              Code = "membership_removed"
 )
 
 // identityCodes holds codes owned by the identity module, including iam, org,
@@ -78,4 +81,7 @@ var identityCodes = []Code{
 	SubjectsRequired,
 	TooManySubjects,
 	PatternRequired,
+	OrgSuspended,
+	MembershipSuspended,
+	MembershipRemoved,
 }

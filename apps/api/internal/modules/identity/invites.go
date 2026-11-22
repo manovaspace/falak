@@ -200,9 +200,10 @@ func (h InvitesHandler) grantSignedAccept(c fiber.Ctx, raw []byte) {
 	})
 }
 
-// grantAccepted provisions the accepted organization and grants the Falak roles
-// of the invitation: tier owner gets the owner role, tier admin the admin role,
-// and tier member the role stored with the invitation, if any. The organization
+// grantAccepted provisions the accepted organization, lifts a stored removal of
+// the subject, and grants the Falak roles of the invitation: tier owner gets the
+// owner role, tier admin the admin role, and tier member the role stored with
+// the invitation, if any. The organization
 // is the gateway's answer, never client input. An older gateway that answers no
 // invite_id or role grants nothing. Every failure is logged with the identifiers
 // only; the token and the body are never logged, and nothing is returned.
@@ -232,6 +233,12 @@ func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvi
 	orgCtx := tenancy.WithOrg(ctx, orgID)
 	if err := h.Provisioner.ProvisionOrg(orgCtx, orgID); err != nil {
 		failed("provision", err)
+		return
+	}
+	// The acceptance lifts a stored removal even when the invitation grants no
+	// Falak role; GrantInviteRoles lifts it too when it grants one.
+	if err := h.Store.ActivateAcceptedMembership(orgCtx, subject); err != nil {
+		failed("activate membership", err)
 		return
 	}
 

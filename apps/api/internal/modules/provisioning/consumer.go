@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 	"github.com/manovaspace/orbit-kit/messagebus/transport"
 )
@@ -16,19 +18,27 @@ import (
 // The Orbit Auth lifecycle subjects this product consumes from the
 // catalog. The version travels in envelope metadata.version.
 const (
-	SubjectOrgCreated          = "auth.org.created"
-	SubjectOrgRenamed          = "auth.org.renamed"
-	SubjectOrgUpdated          = "auth.org.updated"
-	SubjectMembershipAdded     = "auth.membership.added"
-	SubjectMembershipRemoved   = "auth.membership.removed"
-	SubjectMembershipSuspended = "auth.membership.suspended"
+	SubjectOrgCreated            = "auth.org.created"
+	SubjectOrgRenamed            = "auth.org.renamed"
+	SubjectOrgUpdated            = "auth.org.updated"
+	SubjectOrgSuspended          = "auth.org.suspended"
+	SubjectOrgReactivated        = "auth.org.reactivated"
+	SubjectMembershipAdded       = "auth.membership.added"
+	SubjectMembershipRemoved     = "auth.membership.removed"
+	SubjectMembershipSuspended   = "auth.membership.suspended"
+	SubjectMembershipReactivated = "auth.membership.reactivated"
+	SubjectMembershipRoleChanged = "auth.membership.role_changed"
+	SubjectUserDisabled          = "auth.user.disabled"
+	SubjectUserEnabled           = "auth.user.enabled"
 
 	eventVersion = "1"
 
-	// orbitRoleOwner and orbitStatusActive are the membership.added values that
-	// identify an organization's creator.
+	// orbitRoleOwner, orbitRoleAdmin and orbitRoleMember are the Orbit
+	// organization tiers. orbitStatusActive is the membership status that allows
+	// a tier role grant.
 	orbitRoleOwner    = "owner"
 	orbitRoleAdmin    = "admin"
+	orbitRoleMember   = "member"
 	orbitStatusActive = "active"
 	// seenLimit bounds the in-process envelope-id cache. The operations behind
 	// every handler are themselves idempotent, so clearing the cache only costs
@@ -40,10 +50,11 @@ const (
 // implements it; tests substitute a fake.
 type EventStore interface {
 	Provisioner
-	AssignmentRemover
-	TierRoleGranter
 	ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
 	UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
+	MembershipStateStore
+	OrgStatusStore
+	AccountStatusStore
 }
 
 // Consumer subscribes to the Orbit Auth organization and membership events and
@@ -96,9 +107,15 @@ func (c *Consumer) Start(ctx context.Context) error {
 		{SubjectOrgCreated, c.handleOrgCreated},
 		{SubjectOrgRenamed, c.handleOrgUpdated},
 		{SubjectOrgUpdated, c.handleOrgUpdated},
+		{SubjectOrgSuspended, c.handleOrgSuspended},
+		{SubjectOrgReactivated, c.handleOrgReactivated},
 		{SubjectMembershipAdded, c.handleMembershipAdded},
 		{SubjectMembershipRemoved, c.handleMembershipRemoved},
 		{SubjectMembershipSuspended, c.handleMembershipSuspended},
+		{SubjectMembershipReactivated, c.handleMembershipReactivated},
+		{SubjectMembershipRoleChanged, c.handleMembershipRoleChanged},
+		{SubjectUserDisabled, c.handleUserDisabled},
+		{SubjectUserEnabled, c.handleUserEnabled},
 	}
 	for _, subscription := range subscriptions {
 		if err := c.bus.Subscribe(ctx, subscription.subject, c.idempotent(subscription.handle)); err != nil {
@@ -163,6 +180,24 @@ type membershipPayload struct {
 	// member). It is not a Falak role. Events from before the tier existed
 	// leave it empty.
 	Role string `json:"role"`
+	// PreviousRole is the tier before a membership.role_changed event.
+	PreviousRole string `json:"previous_role"`
+	ActorID      string `json:"actor_id"`
+	OccurredAt   string `json:"occurred_at"`
+}
+
+type orgStatusPayload struct {
+	OrgID        string `json:"org_id"`
+	StaffSubject string `json:"staff_subject"`
+	Reason       string `json:"reason"`
+	OccurredAt   string `json:"occurred_at"`
+}
+
+type userStatusPayload struct {
+	UserID       string `json:"user_id"`
+	StaffSubject string `json:"staff_subject"`
+	Reason       string `json:"reason"`
+	OccurredAt   string `json:"occurred_at"`
 }
 
 func (c *Consumer) handleOrgCreated(ctx context.Context, env messagebus.Envelope) error {
@@ -226,37 +261,23 @@ func (c *Consumer) handleMembershipAdded(ctx context.Context, env messagebus.Env
 			"org_id", orgID.String(), "envelope_id", env.ID)
 		return nil
 	}
-	if (payload.Role == orbitRoleOwner || payload.Role == orbitRoleAdmin) && payload.Status == orbitStatusActive {
-		granted, err := c.store.GrantTierRole(ctx, orgID, subject, payload.Role)
-		if err != nil {
-			return fmt.Errorf("grant the %s role of %s: %w", payload.Role, orgID, err)
-		}
-		c.logger.Info("Orbit organization membership added",
-			"action", "membership_added_"+payload.Role,
-			"org_id", orgID.String(),
-			"subject", subject,
-			"role_granted", granted,
-			"envelope_id", env.ID)
+	tier := strings.TrimSpace(payload.Role)
+	if tier != "" && !validTier(tier) {
+		c.logger.Warn("dropping membership.added event with unknown tier",
+			"org_id", orgID.String(), "envelope_id", env.ID)
 		return nil
 	}
-	c.logger.Info("Orbit membership added; no Falak role assignment is implied",
-		"action", "membership_added",
-		"org_id", orgID.String(),
-		"subject", subject,
-		"status", payload.Status,
-		"envelope_id", env.ID)
+	// The status is active for the state write whatever the event says, and the
+	// tier role is granted only for an active event, as before.
+	result, err := c.store.AddMembership(ctx, orgID, subject, tier, payload.Status == orbitStatusActive, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("record membership added for %s in %s: %w", subject, orgID, err)
+	}
+	c.logDecision("membership_added", env, orgID, subject, result.Applied, "role_granted", result.Granted)
 	return nil
 }
 
 func (c *Consumer) handleMembershipRemoved(ctx context.Context, env messagebus.Envelope) error {
-	return c.removeMembershipAssignments(ctx, env, "membership_removed")
-}
-
-func (c *Consumer) handleMembershipSuspended(ctx context.Context, env messagebus.Envelope) error {
-	return c.removeMembershipAssignments(ctx, env, "membership_suspended")
-}
-
-func (c *Consumer) removeMembershipAssignments(ctx context.Context, env messagebus.Envelope, action string) error {
 	payload, ok := decodePayload[membershipPayload](c.logger, env)
 	if !ok {
 		return nil
@@ -268,21 +289,177 @@ func (c *Consumer) removeMembershipAssignments(ctx context.Context, env messageb
 	subject := strings.TrimSpace(payload.UserID)
 	if subject == "" {
 		c.logger.Warn("dropping membership event without user_id",
+			"action", "membership_removed", "org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
+	// A removal that is not newer than the stored status changes nothing, so the
+	// assignments of a member who was re-added later are kept.
+	removal, err := c.store.RemoveMembership(ctx, orgID, subject, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("remove membership of %s in %s: %w", subject, orgID, err)
+	}
+	if removal.NoOwnerLeft {
+		c.logger.Warn("membership removal left the organization without an acting owner",
+			"action", "membership_removed", "org_id", orgID.String(), "subject", subject, "envelope_id", env.ID)
+	}
+	c.logDecision("membership_removed", env, orgID, subject, removal.Applied, "scoped_assignments_removed", removal.Scoped)
+	return nil
+}
+
+func (c *Consumer) handleMembershipSuspended(ctx context.Context, env messagebus.Envelope) error {
+	payload, ok := decodePayload[membershipPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	orgID, ok := c.validOrgID(env, payload.OrgID)
+	if !ok {
+		return nil
+	}
+	subject := strings.TrimSpace(payload.UserID)
+	if subject == "" {
+		c.logger.Warn("dropping membership.suspended event without user_id",
+			"org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
+	// A suspension keeps the person's Falak roles; the request gate refuses them
+	// while the state is suspended.
+	applied, err := c.store.SetMembershipSuspended(ctx, orgID, subject, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("suspend membership of %s in %s: %w", subject, orgID, err)
+	}
+	c.logDecision("membership_suspended", env, orgID, subject, applied)
+	return nil
+}
+
+func (c *Consumer) handleMembershipReactivated(ctx context.Context, env messagebus.Envelope) error {
+	payload, ok := decodePayload[membershipPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	orgID, ok := c.validOrgID(env, payload.OrgID)
+	if !ok {
+		return nil
+	}
+	subject := strings.TrimSpace(payload.UserID)
+	if subject == "" {
+		c.logger.Warn("dropping membership.reactivated event without user_id",
+			"org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
+	applied, err := c.store.SetMembershipReactivated(ctx, orgID, subject, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("reactivate membership of %s in %s: %w", subject, orgID, err)
+	}
+	c.logDecision("membership_reactivated", env, orgID, subject, applied)
+	return nil
+}
+
+func (c *Consumer) handleMembershipRoleChanged(ctx context.Context, env messagebus.Envelope) error {
+	payload, ok := decodePayload[membershipPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	orgID, ok := c.validOrgID(env, payload.OrgID)
+	if !ok {
+		return nil
+	}
+	subject := strings.TrimSpace(payload.UserID)
+	tier := strings.TrimSpace(payload.Role)
+	previous := strings.TrimSpace(payload.PreviousRole)
+	if subject == "" || !validTier(tier) || (previous != "" && !validTier(previous)) {
+		c.logger.Warn("dropping membership.role_changed event without a usable user_id, role or previous_role",
+			"org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
+	change, err := c.store.ChangeMembershipTier(ctx, orgID, subject, tier, previous, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("change tier of %s in %s: %w", subject, orgID, err)
+	}
+	if change.KeptRole != "" {
+		c.logger.Warn("kept a Falak role after an Orbit tier change: the Falak guard refused its removal",
+			"action", "membership_role_changed", "org_id", orgID.String(), "subject", subject,
+			"kept_role", change.KeptRole, "reason", change.KeptReason, "envelope_id", env.ID)
+	}
+	c.logDecision("membership_role_changed", env, orgID, subject, change.Applied,
+		"role_granted", change.Granted, "role_revoked", change.Revoked, "tier", tier, "previous_tier", previous)
+	return nil
+}
+
+func (c *Consumer) handleOrgSuspended(ctx context.Context, env messagebus.Envelope) error {
+	return c.setOrgStatus(ctx, env, identity.OrgSuspended, "org_suspended")
+}
+
+func (c *Consumer) handleOrgReactivated(ctx context.Context, env messagebus.Envelope) error {
+	return c.setOrgStatus(ctx, env, identity.OrgActive, "org_reactivated")
+}
+
+func (c *Consumer) setOrgStatus(ctx context.Context, env messagebus.Envelope, status, action string) error {
+	payload, ok := decodePayload[orgStatusPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	orgID, ok := c.validOrgID(env, payload.OrgID)
+	if !ok {
+		return nil
+	}
+	change, err := c.store.SetOrgStatus(ctx, orgID, status, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("set organization %s status to %s: %w", orgID, status, err)
+	}
+	if !change.Found {
+		// The organization is not provisioned here yet. The event is acknowledged;
+		// a later event for it applies once the organization exists.
+		c.logger.Warn("organization status event for an unknown organization; acknowledged",
 			"action", action, "org_id", orgID.String(), "envelope_id", env.ID)
 		return nil
 	}
-	removed, err := c.store.RemoveSubjectAssignments(ctx, orgID, subject)
-	if err != nil {
-		return fmt.Errorf("remove role assignments for %s in %s: %w", subject, orgID, err)
-	}
-	c.logger.Info("removed Falak role assignments after Orbit membership change",
-		"action", action,
-		"org_id", orgID.String(),
-		"subject", subject,
-		"status", payload.Status,
-		"scoped_assignments_removed", removed.Scoped,
-		"envelope_id", env.ID)
+	c.logDecision(action, env, orgID, "", change.Applied, "status", status)
 	return nil
+}
+
+func (c *Consumer) handleUserDisabled(ctx context.Context, env messagebus.Envelope) error {
+	return c.setAccountStatus(ctx, env, identity.AccountDisabled, "user_disabled")
+}
+
+func (c *Consumer) handleUserEnabled(ctx context.Context, env messagebus.Envelope) error {
+	return c.setAccountStatus(ctx, env, identity.AccountActive, "user_enabled")
+}
+
+func (c *Consumer) setAccountStatus(ctx context.Context, env messagebus.Envelope, status, action string) error {
+	payload, ok := decodePayload[userStatusPayload](c.logger, env)
+	if !ok {
+		return nil
+	}
+	subject := strings.TrimSpace(payload.UserID)
+	if subject == "" {
+		c.logger.Warn("dropping user event without user_id",
+			"action", action, "envelope_id", env.ID)
+		return nil
+	}
+	applied, err := c.store.SetAccountStatus(ctx, subject, status, eventTime(payload.OccurredAt, env))
+	if err != nil {
+		return fmt.Errorf("set account %s status to %s: %w", subject, status, err)
+	}
+	c.logDecision(action, env, uuid.Nil, subject, applied, "status", status)
+	return nil
+}
+
+// logDecision records whether a state event changed the stored state. A stale or
+// repeated event is a no-op and logs at debug only.
+func (c *Consumer) logDecision(action string, env messagebus.Envelope, orgID uuid.UUID, subject string, applied bool, attrs ...any) {
+	args := []any{"action", action, "envelope_id", env.ID, "applied", applied}
+	if orgID != uuid.Nil {
+		args = append(args, "org_id", orgID.String())
+	}
+	if subject != "" {
+		args = append(args, "subject", subject)
+	}
+	args = append(args, attrs...)
+	if !applied {
+		c.logger.Debug("lifecycle event is not newer than the stored state; no change", args...)
+		return
+	}
+	c.logger.Info("applied Orbit lifecycle event", args...)
 }
 
 func (c *Consumer) validOrgID(env messagebus.Envelope, raw string) (uuid.UUID, bool) {
@@ -293,6 +470,24 @@ func (c *Consumer) validOrgID(env messagebus.Envelope, raw string) (uuid.UUID, b
 		return uuid.Nil, false
 	}
 	return orgID, true
+}
+
+// eventTime is the occurred_at of an event: the moment the change happened in
+// Orbit Auth. A missing or unparseable value falls back to the envelope time and
+// then to now, so every state write has a time to order it by.
+func eventTime(raw string, env messagebus.Envelope) time.Time {
+	if parsed, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw)); err == nil {
+		return parsed.UTC()
+	}
+	if !env.Timestamp.IsZero() {
+		return env.Timestamp.UTC()
+	}
+	return time.Now().UTC()
+}
+
+// validTier reports whether tier is one of the Orbit organization tiers.
+func validTier(tier string) bool {
+	return tier == orbitRoleOwner || tier == orbitRoleAdmin || tier == orbitRoleMember
 }
 
 // decodePayload checks the event version and decodes the body. A malformed

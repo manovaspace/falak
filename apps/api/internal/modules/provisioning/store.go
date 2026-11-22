@@ -38,17 +38,6 @@ type Removal struct {
 	Scoped int64
 }
 
-// TierRoleGranter gives a subject the Falak role of its Orbit organization tier.
-// It reports whether it granted a new role.
-type TierRoleGranter interface {
-	GrantTierRole(ctx context.Context, orgID uuid.UUID, subject, tier string) (bool, error)
-}
-
-// AssignmentRemover removes one subject's role assignments in one organization.
-type AssignmentRemover interface {
-	RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, subject string) (Removal, error)
-}
-
 // Store is the Postgres strategy for the provisioning port and the use case.
 // It reads provisioning.orgs, writes the identity role definitions through the
 // identity module and writes entitlements.org_modules through the entitlements

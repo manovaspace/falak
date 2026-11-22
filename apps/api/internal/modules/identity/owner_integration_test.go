@@ -91,14 +91,34 @@ func TestLastOwnerCannotBeSuspended(t *testing.T) {
 		t.Fatalf("grant owner: %v", err)
 	}
 
+	// The event-driven removal does not apply the Falak guard: Orbit Auth owns
+	// membership. It deletes the grant and reports that no owner is left.
 	tx, err := database.BeginTx(ctx, h.db, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RemoveSubjectAssignmentsTx(ctx, tx, testutil.OrgID, "iam-admin"); !errors.Is(err, ErrLastOwner) {
-		t.Fatalf("remove the only owner = %v, want ErrLastOwner", err)
+	sole, err := RemoveSubjectAssignmentsTx(ctx, tx, testutil.OrgID, "iam-admin")
+	if err != nil {
+		t.Fatalf("event removal of the only owner: %v", err)
+	}
+	if !sole.NoOwnerLeft || sole.Scoped == 0 {
+		t.Fatalf("sole owner removal = %+v, want NoOwnerLeft and the grant deleted", sole)
 	}
 	_ = tx.Rollback()
+	// The Falak HTTP path keeps its guard for the same grant.
+	var grantID uuid.UUID
+	entries, err := h.store.ListRoleAssignmentEntries(ctx, "iam-admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Role == string(RoleOwner) {
+			grantID = entry.ID
+		}
+	}
+	if err := h.store.DeleteRoleAssignmentEntry(ctx, grantID, "iam-developer"); !errors.Is(err, ErrLastOwner) {
+		t.Fatalf("Falak revoke of the only owner = %v, want ErrLastOwner", err)
+	}
 
 	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
 		Subject: "iam-supervisor", Role: string(RoleOwner), ActorSubject: "iam-developer",
