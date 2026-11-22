@@ -13,16 +13,27 @@ import {
 } from "../../../lib/branding/use-tenant-document";
 import { I18nProvider, useI18n } from "../../../lib/i18n";
 import { KitLocaleBridge } from "../../../lib/kit-locale";
+import {
+  type LoginMethod,
+  normalizeAccountIdentifier,
+} from "../../../lib/login-method";
 import { toE164IranMobile } from "../../../lib/phone";
 import { useHostTenant } from "../../../lib/tenant/use-host-tenant";
 
 async function handleLogin(
-  phone: string,
+  method: LoginMethod,
+  typed: string,
   password: string,
   orgId: string | null,
 ): Promise<LoginResult> {
-  const identifier = toE164IranMobile(phone);
-  if (!identifier) return "invalid-phone";
+  let identifier: string | null;
+  if (method === "mobile") {
+    identifier = toE164IranMobile(typed);
+    if (!identifier) return "invalid-phone";
+  } else {
+    identifier = normalizeAccountIdentifier(typed);
+    if (!identifier) return "invalid-identifier";
+  }
   try {
     await signIn(identifier, password, orgId);
     return "ok";
@@ -73,11 +84,12 @@ function LoginRouteContent() {
     return <BootScreen />;
   }
   // The tenant host names its organization; the API binds it at sign-in.
-  const onLogin = (phone: string, password: string) =>
-    handleLogin(phone, password, tenant?.orgId ?? null);
+  const onLogin = (method: LoginMethod, typed: string, password: string) =>
+    handleLogin(method, typed, password, tenant?.orgId ?? null);
   return (
     <LoginPage
       onLogin={onLogin}
+      googleHref={null}
       tenant={
         tenant
           ? { name: tenant.name, logoUrl: tenant.branding.logo_url ?? null }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -63,6 +64,11 @@ type Config struct {
 	// DefaultPlan is DEFAULT_PLAN: the plan key a newly provisioned organization
 	// is subscribed to. It defaults to pilot and must exist and be active.
 	DefaultPlan string
+	// TenantURLTemplate is TENANT_URL_TEMPLATE: the URL of one tenant's host with
+	// the literal {slug} placeholder, for example
+	// https://{slug}.falak.demo.manova.space. Orbit Auth replaces {slug} with the
+	// organization's slug. Empty turns the invitation accept link off.
+	TenantURLTemplate string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -185,7 +191,41 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.TenantURLTemplate, err = TenantURLTemplateFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// TenantURLTemplateFromEnv reads TENANT_URL_TEMPLATE. Empty is off. A set value
+// must contain the {slug} placeholder, use https, or http only for localhost and
+// *.localhost hosts, and carry no path, query, fragment or userinfo. A trailing
+// slash is removed. Orbit Auth refuses an accept_url whose host is not in its
+// allow list, so the value is checked here at start-up as well.
+func TenantURLTemplateFromEnv() (string, error) {
+	raw := strings.TrimSpace(os.Getenv("TENANT_URL_TEMPLATE"))
+	if raw == "" {
+		return "", nil
+	}
+	const message = "TENANT_URL_TEMPLATE must be an https URL with {slug} in its host (http only for localhost)"
+	if !strings.Contains(raw, "{slug}") {
+		return "", fmt.Errorf("%s", message)
+	}
+	template := strings.TrimRight(raw, "/")
+	// The placeholder is not a valid host character, so the probe fills it in.
+	probe, err := url.Parse(strings.ReplaceAll(template, "{slug}", "tenant"))
+	if err != nil || probe.Host == "" || probe.Path != "" || probe.RawQuery != "" || probe.Fragment != "" || probe.User != nil {
+		return "", fmt.Errorf("%s", message)
+	}
+	hostname := strings.ToLower(probe.Hostname())
+	switch {
+	case probe.Scheme == "https":
+	case probe.Scheme == "http" && (hostname == "localhost" || strings.HasSuffix(hostname, ".localhost")):
+	default:
+		return "", fmt.Errorf("%s", message)
+	}
+	return template, nil
 }
 
 // DefaultPlanFromEnv reads DEFAULT_PLAN, the plan key a newly provisioned

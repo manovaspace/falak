@@ -1,11 +1,18 @@
 package identity
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // Invitation proxies. Orbit Auth owns the invitation rules, the per-IP budgets
@@ -22,7 +29,16 @@ const (
 	inviteUpstreamMaxBody  = 1 << 20
 )
 
-// InvitesHandler proxies the invitation routes to Orbit Auth.
+// OrgProvisioner seeds an organization's Falak defaults (system roles,
+// subscription, entitlements). It is idempotent. The provisioning module supplies
+// it through route wiring, so identity never imports provisioning.
+type OrgProvisioner interface {
+	ProvisionOrg(ctx context.Context, orgID uuid.UUID) error
+}
+
+// InvitesHandler proxies the invitation routes to Orbit Auth. After a 2xx accept
+// it grants the Falak roles the invitation carries. The grant never changes the
+// answer: the membership already exists at the gateway.
 type InvitesHandler struct {
 	GatewayURL string
 	Client     *http.Client
@@ -30,6 +46,12 @@ type InvitesHandler struct {
 	// runs no organization gate, because a person invited to a first organization
 	// has no active organization yet.
 	Authenticator Authenticator
+	// Store reads the Falak role an invitation carries and grants roles on accept.
+	Store AccessStore
+	// Provisioner provisions the accepted organization before its roles are granted.
+	Provisioner OrgProvisioner
+	// Logger records grant failures. nil uses slog.Default.
+	Logger *slog.Logger
 }
 
 // Register mounts the invitation proxies on the versioned group. The two public
@@ -42,20 +64,22 @@ func (h InvitesHandler) Register(v1 fiber.Router) {
 }
 
 func (h InvitesHandler) preview(c fiber.Ctx) error {
-	return h.relay(c, invitePreviewPath, false)
+	return h.relay(c, invitePreviewPath, false, nil)
 }
 
 func (h InvitesHandler) acceptWithSignup(c fiber.Ctx) error {
-	return h.relay(c, inviteSignupAcceptPath, false)
+	return h.relay(c, inviteSignupAcceptPath, false, h.grantSignupAccept)
 }
 
 func (h InvitesHandler) acceptSigned(c fiber.Ctx) error {
-	return h.relay(c, inviteAcceptPath, true)
+	return h.relay(c, inviteAcceptPath, true, h.grantSignedAccept)
 }
 
 // relay sends the raw request body to the gateway path and writes the answer.
 // The caller's bearer token goes upstream only when forwardAuthorization is set.
-func (h InvitesHandler) relay(c fiber.Ctx, path string, forwardAuthorization bool) error {
+// afterAccept, when not nil, runs on a 2xx answer before it is written; it sees
+// the gateway body and never changes the answer.
+func (h InvitesHandler) relay(c fiber.Ctx, path string, forwardAuthorization bool, afterAccept func(fiber.Ctx, []byte)) error {
 	response, err := gatewayRequest(c, h.Client, h.GatewayURL, http.MethodPost, path, c.Body(), forwardAuthorization)
 	if err != nil {
 		return inviteUpstreamFailure(c)
@@ -70,6 +94,9 @@ func (h InvitesHandler) relay(c fiber.Ctx, path string, forwardAuthorization boo
 	status := response.StatusCode
 	switch {
 	case status >= 200 && status < 300:
+		if afterAccept != nil {
+			afterAccept(c, raw)
+		}
 		contentType := response.Header.Get(fiber.HeaderContentType)
 		if contentType == "" {
 			contentType = fiber.MIMEApplicationJSON
@@ -116,4 +143,135 @@ func inviteUpstreamMessage(status int, raw []byte) string {
 	default:
 		return "request rejected"
 	}
+}
+
+// acceptedInvite is what an accepted invitation grants: the organization and
+// invitation as the gateway answered, the tier the invitation carries, and the
+// subject that receives the roles.
+type acceptedInvite struct {
+	orgID       string
+	inviteID    string
+	tier        string
+	subject     string
+	displayName string
+}
+
+// grantSignupAccept reads the account-creating accept answer. The display name
+// is the one the request body carries; the subject is the new user_id.
+func (h InvitesHandler) grantSignupAccept(c fiber.Ctx, raw []byte) {
+	var accepted struct {
+		UserID   string `json:"user_id"`
+		OrgID    string `json:"org_id"`
+		InviteID string `json:"invite_id"`
+		Role     string `json:"role"`
+	}
+	if err := json.Unmarshal(raw, &accepted); err != nil {
+		h.logger().DebugContext(c.Context(), "accepted invitation answer is not readable; no Falak role granted")
+		return
+	}
+	// The display name is optional. A request body that does not parse gives none.
+	var request struct {
+		DisplayName string `json:"display_name"`
+	}
+	_ = json.Unmarshal(c.Body(), &request)
+	h.grantAccepted(c.Context(), acceptedInvite{
+		orgID: accepted.OrgID, inviteID: accepted.InviteID, tier: accepted.Role,
+		subject: accepted.UserID, displayName: request.DisplayName,
+	})
+}
+
+// grantSignedAccept reads the signed-in accept answer. The subject is the
+// verified principal, never a value the gateway or the client names.
+func (h InvitesHandler) grantSignedAccept(c fiber.Ctx, raw []byte) {
+	var accepted struct {
+		Invite struct {
+			ID    string `json:"id"`
+			OrgID string `json:"org_id"`
+			Role  string `json:"role"`
+		} `json:"invite"`
+	}
+	if err := json.Unmarshal(raw, &accepted); err != nil {
+		h.logger().DebugContext(c.Context(), "accepted invitation answer is not readable; no Falak role granted")
+		return
+	}
+	h.grantAccepted(c.Context(), acceptedInvite{
+		orgID: accepted.Invite.OrgID, inviteID: accepted.Invite.ID, tier: accepted.Invite.Role,
+		subject: middleware.SubjectFromContext(c.Context()),
+	})
+}
+
+// grantAccepted provisions the accepted organization and grants the Falak roles
+// of the invitation: tier owner gets the owner role, tier admin the admin role,
+// and tier member the role stored with the invitation, if any. The organization
+// is the gateway's answer, never client input. An older gateway that answers no
+// invite_id or role grants nothing. Every failure is logged with the identifiers
+// only; the token and the body are never logged, and nothing is returned.
+func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvite) {
+	logger := h.logger()
+	inviteID := strings.TrimSpace(accepted.inviteID)
+	if inviteID == "" || strings.TrimSpace(accepted.tier) == "" {
+		logger.DebugContext(ctx, "accepted invitation carries no invite_id or role; no Falak role granted")
+		return
+	}
+	subject := strings.TrimSpace(accepted.subject)
+	orgID, err := uuid.Parse(strings.TrimSpace(accepted.orgID))
+	if subject == "" || err != nil || orgID == uuid.Nil {
+		logger.WarnContext(ctx, "accepted invitation names no usable organization or subject; no Falak role granted",
+			"invite_id", inviteID)
+		return
+	}
+	failed := func(step string, err error) {
+		logger.WarnContext(ctx, "accepted invitation role grant failed",
+			"action", "invite_role_grant", "step", step,
+			"org_id", orgID.String(), "invite_id", inviteID, "subject", subject, "error", err.Error())
+	}
+	if h.Provisioner == nil || h.Store == nil {
+		failed("configure", errInviteGrantNotConfigured)
+		return
+	}
+	orgCtx := tenancy.WithOrg(ctx, orgID)
+	if err := h.Provisioner.ProvisionOrg(orgCtx, orgID); err != nil {
+		failed("provision", err)
+		return
+	}
+
+	var roleKeys []string
+	switch strings.TrimSpace(accepted.tier) {
+	case tierOwner:
+		roleKeys = []string{string(RoleOwner)}
+	case tierAdmin:
+		roleKeys = []string{string(RoleAdmin)}
+	case tierMember:
+		stored, err := h.Store.InviteRoles(orgCtx, []string{inviteID})
+		if err != nil {
+			failed("read role", err)
+			return
+		}
+		if role := stored[inviteID]; role != "" {
+			roleKeys = []string{role}
+		}
+	}
+	if len(roleKeys) == 0 {
+		logger.DebugContext(ctx, "accepted invitation grants no Falak role",
+			"org_id", orgID.String(), "invite_id", inviteID)
+		return
+	}
+	if err := h.Store.GrantInviteRoles(orgCtx, subject, accepted.displayName, roleKeys...); err != nil {
+		failed("grant", err)
+		return
+	}
+	if err := h.Store.DeleteInviteRole(orgCtx, inviteID); err != nil {
+		failed("delete invite role", err)
+	}
+}
+
+// errInviteGrantNotConfigured is logged when an accept has no store or
+// provisioner wired. It is a deployment error, not a client error.
+var errInviteGrantNotConfigured = errors.New("invitation role grant is not configured")
+
+func (h InvitesHandler) logger() *slog.Logger {
+	if h.Logger != nil {
+		return h.Logger
+	}
+	return slog.Default()
 }

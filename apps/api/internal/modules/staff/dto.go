@@ -42,6 +42,31 @@ type SubscriptionDTO struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+// PlanDTO is one plan of the catalog. An inactive plan cannot be given to a new tenant.
+type PlanDTO struct {
+	Key     string    `json:"key"`
+	NameFa  string    `json:"name_fa"`
+	NameEn  string    `json:"name_en"`
+	Modules []string  `json:"modules"`
+	Limits  LimitsDTO `json:"limits"`
+	Active  bool      `json:"active"`
+}
+
+func planDTO(plan entitlements.Plan) PlanDTO {
+	modules := make([]string, 0, len(plan.Modules))
+	for _, module := range plan.Modules {
+		modules = append(modules, string(module))
+	}
+	return PlanDTO{
+		Key:     plan.Key,
+		NameFa:  plan.NameFa,
+		NameEn:  plan.NameEn,
+		Modules: modules,
+		Limits:  FromDomainLimits(plan.Limits),
+		Active:  plan.Active,
+	}
+}
+
 // LimitsDTO is the 4 billable meters limits representation.
 type LimitsDTO struct {
 	Seats            *int64 `json:"seats"`

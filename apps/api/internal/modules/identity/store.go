@@ -39,6 +39,15 @@ type AccessStore interface {
 	MemberNames(ctx context.Context, subjects []string) (map[string]string, error)
 	MemberGrants(ctx context.Context, subjects []string) (map[string][]AssignmentEntry, error)
 	MatchMemberSubjects(ctx context.Context, subjects []string, term string) (map[string]bool, error)
+
+	// Invitation roles: the Falak role an invitation carries until it is accepted
+	// through Falak. The organization comes from ctx.
+	PutInviteRole(ctx context.Context, inviteID, roleKey, createdBy string) error
+	InviteRoles(ctx context.Context, inviteIDs []string) (map[string]string, error)
+	DeleteInviteRole(ctx context.Context, inviteID string) error
+	// GrantInviteRoles gives the subject the named organization-wide roles when
+	// an invitation is accepted. The organization comes from ctx.
+	GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error
 }
 
 // RoleDefinition is one role as the IAM API returns it. System roles are seeded

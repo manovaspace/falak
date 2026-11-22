@@ -3,6 +3,7 @@ package identity
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -29,14 +30,23 @@ const (
 	maxInviteEmail  = 320
 	maxInvitePhone  = 32
 	maxSubjectLen   = 128
+	maxInviteRole   = 64
 )
 
 // MembersHandler serves the member list and member administration routes.
 type MembersHandler struct {
 	GatewayURL string
 	Client     *http.Client
-	// Store reads the Falak display names and role grants of the members.
+	// Store reads the Falak display names and role grants of the members, and
+	// keeps the Falak role each invitation carries until it is accepted.
 	Store AccessStore
+	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
+	// https://{slug}.falak.demo.manova.space. When set, a new invitation sends
+	// accept_url = template + "/invite" and Orbit Auth replaces {slug}. Empty
+	// sends no accept_url.
+	TenantURLTemplate string
+	// Logger records best-effort failures. nil uses slog.Default.
+	Logger *slog.Logger
 }
 
 // Member is one organization membership joined with Falak data. DisplayName is
@@ -61,10 +71,13 @@ type MemberRole struct {
 
 // MemberInvite is one invitation as the member routes return it.
 type MemberInvite struct {
-	ID         string `json:"id"`
-	Email      string `json:"email,omitempty"`
-	Phone      string `json:"phone,omitempty"`
-	Tier       string `json:"tier,omitempty"`
+	ID    string `json:"id"`
+	Email string `json:"email,omitempty"`
+	Phone string `json:"phone,omitempty"`
+	Tier  string `json:"tier,omitempty"`
+	// Role is the Falak role the invitation grants on acceptance, when one was
+	// requested. Only a member-tier invitation carries one.
+	Role       string `json:"role,omitempty"`
 	Status     string `json:"status"`
 	InviterID  string `json:"inviter_id,omitempty"`
 	ExpiresAt  string `json:"expires_at,omitempty"`
@@ -190,9 +203,22 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	if err := h.gatewayCall(c, http.MethodGet, orgInvitesPath(principal.OrgID), nil, &listing); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	ids := make([]string, 0, len(listing.Invites))
+	for _, invite := range listing.Invites {
+		if invite.ID != "" {
+			ids = append(ids, invite.ID)
+		}
+	}
+	// One query for every listed invitation, not one per invitation.
+	roles, err := h.Store.InviteRoles(c.Context(), ids)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
+	}
 	invites := make([]MemberInvite, 0, len(listing.Invites))
 	for _, invite := range listing.Invites {
-		invites = append(invites, memberInviteFrom(invite))
+		member := memberInviteFrom(invite)
+		member.Role = roles[invite.ID]
+		invites = append(invites, member)
 	}
 	return c.JSON(fiber.Map{"invites": invites})
 }
@@ -208,7 +234,10 @@ type createInviteResponse struct {
 }
 
 // createInvite sends an invitation by phone or email with the requested tier.
-// The gateway may not accept phone or role yet; its error is passed through.
+// An optional role is a Falak role key granted when the invitation is accepted
+// through Falak; it is validated before the gateway is called and stored with
+// the invitation after the gateway answers. The gateway may not accept phone
+// yet; its error is passed through.
 func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
@@ -218,6 +247,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		Email string `json:"email"`
 		Phone string `json:"phone"`
 		Tier  string `json:"tier"`
+		Role  string `json:"role"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone and tier are required")
@@ -234,11 +264,16 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	roleKey, err := h.checkInviteRole(c, request.Role, tier)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	body := struct {
-		Email string `json:"email,omitempty"`
-		Phone string `json:"phone,omitempty"`
-		Role  string `json:"role"`
-	}{Email: email, Phone: phone, Role: tier}
+		Email     string `json:"email,omitempty"`
+		Phone     string `json:"phone,omitempty"`
+		Role      string `json:"role"`
+		AcceptURL string `json:"accept_url,omitempty"`
+	}{Email: email, Phone: phone, Role: tier, AcceptURL: h.acceptURL()}
 	var created struct {
 		Invite gatewayInvite `json:"invite"`
 		Token  string        `json:"token"`
@@ -246,11 +281,20 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	if err := h.gatewayCall(c, http.MethodPost, orgInvitesPath(principal.OrgID), body, &created); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if roleKey != "" {
+		if err := h.Store.PutInviteRole(c.Context(), created.Invite.ID, roleKey, principal.Subject); err != nil {
+			// No invitation may exist without the role it was created with, so the
+			// new invitation is revoked. The revoke is best effort.
+			h.revokeUnstoredInvite(c, principal, created.Invite.ID)
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to store the invitation role")
+		}
+	}
 	token := created.Invite.Token
 	if token == "" {
 		token = created.Token
 	}
 	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
+	response.Invite.Role = roleKey
 	if token != "" {
 		response.Token = token
 		response.InvitePath = "/invite#" + url.PathEscape(token)
@@ -274,7 +318,87 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	if err := h.gatewayCall(c, http.MethodDelete, orgInvitesPath(principal.OrgID, id), nil, &result); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	// The stored role goes with the invitation. A failure here leaves an orphan
+	// row that no invitation refers to; it is logged, not returned.
+	if err := h.Store.DeleteInviteRole(c.Context(), id); err != nil {
+		h.logger().WarnContext(c.Context(), "revoked invitation role was not deleted",
+			"org_id", principal.OrgID.String(), "invite_id", id, "error", err.Error())
+	}
 	return c.JSON(fiber.Map{"id": id, "status": result.Status})
+}
+
+// checkInviteRole validates the optional Falak role of a new invitation and
+// returns its key, or "" when none is requested. A role is allowed only with the
+// member tier. It must be an existing role of the organization, other than
+// owner, admin or developer, and the caller must hold iam.assignments.manage and
+// pass the same delegation check as a role assignment.
+func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, error) {
+	roleKey := strings.TrimSpace(raw)
+	if roleKey == "" {
+		return "", nil
+	}
+	if tier != tierMember {
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "a role can only be granted with the member tier"}
+	}
+	if len(roleKey) > maxInviteRole {
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role must be at most 64 characters"}
+	}
+	switch roleKey {
+	case string(RoleOwner), string(RoleAdmin), string(RoleDeveloper):
+		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
+	}
+	if !HasPermission(c, PermIAMAssignmentsManage) {
+		return "", &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.Forbidden, Message: "insufficient permission"}
+	}
+	roles, err := h.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	found := false
+	for _, candidate := range roles {
+		if candidate.Key == roleKey {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
+	}
+	if err := (Repository{Store: h.Store}).requireCanGrant(c, roles, roleKey, "", ""); err != nil {
+		return "", err
+	}
+	return roleKey, nil
+}
+
+// revokeUnstoredInvite revokes an invitation whose role could not be stored.
+// It is best effort: a failure is logged with the identifiers only.
+func (h MembersHandler) revokeUnstoredInvite(c fiber.Ctx, principal Principal, inviteID string) {
+	if inviteID == "" {
+		return
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, http.MethodDelete, orgInvitesPath(principal.OrgID, inviteID), nil, &result); err != nil {
+		h.logger().WarnContext(c.Context(), "invitation not revoked after its role failed to store",
+			"org_id", principal.OrgID.String(), "invite_id", inviteID, "error", err.Error())
+	}
+}
+
+// acceptURL is the accept_url sent to Orbit Auth, or "" when no tenant URL
+// template is configured.
+func (h MembersHandler) acceptURL() string {
+	if h.TenantURLTemplate == "" {
+		return ""
+	}
+	return h.TenantURLTemplate + "/invite"
+}
+
+func (h MembersHandler) logger() *slog.Logger {
+	if h.Logger != nil {
+		return h.Logger
+	}
+	return slog.Default()
 }
 
 // setTier changes one member's organization tier.

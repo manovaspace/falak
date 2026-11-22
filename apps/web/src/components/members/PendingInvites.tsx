@@ -11,7 +11,7 @@ import {
   useMemberInvites,
   useRevokeMemberInvite,
 } from "../../lib/data/members";
-import { useI18n } from "../../lib/i18n";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import {
   contactForDisplay,
   inviteContact,
@@ -21,11 +21,18 @@ import {
   isPendingInvite,
   memberErrorKey,
   memberTierLabelKey,
+  systemRoleLabelKey,
 } from "../../lib/members";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import { ToneBadge } from "../ui";
 import { InviteLinkDialog } from "./InviteMemberDialog";
+
+/** A role key's label: the translated copy for a system role, the key otherwise. */
+function roleLabel(role: string, t: (key: MessageKey) => string): string {
+  const labelKey = systemRoleLabelKey(role);
+  return labelKey ? t(labelKey) : role;
+}
 
 /**
  * Invitations still waiting, with resend (which rotates the link) and revoke.
@@ -53,9 +60,12 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
   const resendInvite = async (invite: MemberInvite) => {
     setNotice(null);
     const tier = inviteTier(invite);
+    // A resend keeps the access the invitation was made with.
+    const roleFields =
+      tier === "member" && invite.role ? { role: invite.role } : {};
     const input: MemberInviteInput = invite.phone
-      ? { phone: invite.phone, tier }
-      : { email: invite.email ?? "", tier };
+      ? { phone: invite.phone, tier, ...roleFields }
+      : { email: invite.email ?? "", tier, ...roleFields };
     try {
       const created = await resend.mutateAsync(input);
       setIssued({
@@ -177,6 +187,11 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
                   </span>
                   <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     {t(memberTierLabelKey(inviteTier(invite)))}
+                    {invite.role && (
+                      <ToneBadge tone="neutral">
+                        {roleLabel(invite.role, t)}
+                      </ToneBadge>
+                    )}
                     {inviteState(invite) === "expired" && (
                       <ToneBadge tone="warning">{t("inviteExpired")}</ToneBadge>
                     )}

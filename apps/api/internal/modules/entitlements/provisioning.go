@@ -80,3 +80,10 @@ func InsertDefaultSubscriptionTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUI
 	}
 	return enable, nil
 }
+
+// IsDefaultSubscription reports whether a subscription is still the row that
+// provisioning wrote for a new organization. A later change, by an operator or
+// by a staff tenant creation, replaces the actor and reason, so this turns false.
+func IsDefaultSubscription(sub Subscription) bool {
+	return sub.ChangedBy == provisioningActor && sub.Reason == provisioningReason
+}

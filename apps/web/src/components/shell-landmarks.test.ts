@@ -49,11 +49,11 @@ describe("all modules and sign-in headings", () => {
   });
 
   it("makes the sign-in welcome an h1", () => {
+    // The shared auth shell owns the page h1; the login page passes its title in.
+    const shell = read("./auth/AuthShell.tsx");
+    assert.ok(shell.includes("<h1 className="));
     const login = read("./LoginPage.tsx");
-    assert.ok(
-      login.includes('<h1 className="text-xl font-bold tracking-tight">'),
-    );
-    assert.ok(login.includes('{t("loginTitle")}'));
+    assert.ok(login.includes('t("loginTitle")'));
   });
 });
 

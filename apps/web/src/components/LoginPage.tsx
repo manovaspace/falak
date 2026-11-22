@@ -2,181 +2,331 @@
 
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
+  DevicePhoneMobileIcon,
+  FieldMessage,
   Input,
   Label,
+  MailIcon,
   MsisdnInput,
+  UserIcon,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import type React from "react";
-import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { MessageKey } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
+import {
+  type LoginMethod,
+  readLastLoginMethod,
+  writeLastLoginMethod,
+} from "../lib/login-method";
+import { AuthShell } from "./auth/AuthShell";
+import { GoogleMark } from "./auth/GoogleMark";
+import { PasswordField } from "./auth/PasswordField";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
-import TenantLogo from "./TenantLogo";
 
 export type LoginResult =
   | "ok"
   | "invalid"
   | "invalid-phone"
+  | "invalid-identifier"
   | "no-org"
   | "unavailable";
 
+type Failure = Exclude<LoginResult, "ok">;
+type View = "methods" | LoginMethod;
+
 export interface LoginPageProps {
-  onLogin: (phone: string, password: string) => Promise<LoginResult>;
+  onLogin: (
+    method: LoginMethod,
+    identifier: string,
+    password: string,
+  ) => Promise<LoginResult>;
   /**
    * The tenant of the host the page was opened on, for a branded sign-in. Absent
    * on a host that names no tenant, which keeps the platform brand.
    */
   tenant?: { name: string; logoUrl: string | null } | null;
+  /** Where the Google button goes. Null or absent hides the button. */
+  googleHref?: string | null;
+  /** Where the "I have an invitation" link goes. */
+  inviteHref?: string;
 }
 
-export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
+const METHOD_BUTTON =
+  "h-12 w-full justify-start gap-3 border-border bg-card px-4 text-start text-base font-medium";
+
+const ERROR_ID = "login-error";
+
+function failureText(failure: Failure, t: (key: MessageKey) => string) {
+  if (failure === "invalid-phone") return t("invalidPhone");
+  if (failure === "invalid-identifier") return t("invalidIdentifier");
+  if (failure === "no-org") return t("loginNoOrganization");
+  if (failure === "unavailable") return t("loginUnavailable");
+  return t("invalidLogin");
+}
+
+export function LoginPage({
+  onLogin,
+  tenant = null,
+  googleHref = null,
+  inviteHref = "/invite",
+}: LoginPageProps) {
   const { locale, setLocale, t } = useI18n();
-  const [phone, setPhone] = useState("");
+  // The method used last on this device opens its form directly; the method
+  // list is one tap away.
+  const [view, setView] = useState<View>(
+    () => readLastLoginMethod() ?? "methods",
+  );
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const methodButtonRefs = useRef<
+    Partial<Record<LoginMethod, HTMLButtonElement | null>>
+  >({});
+  const returnFocusRef = useRef<LoginMethod | null>(null);
 
   // Signing in unmounts this form while the password field still holds the
   // secret. Browsers read that as a successful sign-in and offer to save it on
-  // the next form submit, such as a expense. Empty the field as the form leaves.
+  // the next form submit, such as an expense. Empty the field as the form leaves.
   useLayoutEffect(() => {
-    const input = passwordRef.current;
     return () => {
-      if (input) input.value = "";
+      if (passwordRef.current) passwordRef.current.value = "";
     };
   }, []);
 
-  const attempt = async (identifier: string, secret: string) => {
-    setSubmitting(true);
-    setError("");
-    const result = await onLogin(identifier, secret);
-    setSubmitting(false);
-    if (result === "invalid-phone") setError(t("invalidPhone"));
-    else if (result === "no-org") setError(t("loginNoOrganization"));
-    else if (result === "unavailable") setError(t("loginUnavailable"));
-    else if (result === "invalid") setError(t("invalidLogin"));
+  // Entering a form focuses its identifier on fine pointers only, so a phone
+  // keyboard does not open by itself. Returning to the list focuses the button
+  // of the method just left.
+  useEffect(() => {
+    if (view === "methods") {
+      const method = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (method) methodButtonRefs.current[method]?.focus();
+      return;
+    }
+    if (window.matchMedia("(pointer: fine)").matches) {
+      identifierRef.current?.focus();
+    }
+  }, [view]);
+
+  const choose = (method: LoginMethod) => {
+    setIdentifier("");
+    setPassword("");
+    setFailure(null);
+    setView(method);
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (submitting) return;
-    await attempt(phone, password);
+  const leaveForm = () => {
+    if (view === "methods") return;
+    returnFocusRef.current = view;
+    setIdentifier("");
+    setPassword("");
+    setFailure(null);
+    setView("methods");
   };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || view === "methods") return;
+    const method = view;
+    setSubmitting(true);
+    setFailure(null);
+    const result = await onLogin(method, identifier, password);
+    if (result === "ok") {
+      // Stay busy: the route leaves this page once the session is in place.
+      writeLastLoginMethod(method);
+      return;
+    }
+    setSubmitting(false);
+    setFailure(result);
+    if (result === "invalid-phone" || result === "invalid-identifier") {
+      identifierRef.current?.focus();
+    } else if (result === "invalid") {
+      passwordRef.current?.focus();
+    }
+  };
+
+  const errorText = failure ? failureText(failure, t) : "";
+  const identifierRefused =
+    failure === "invalid" ||
+    failure === "invalid-phone" ||
+    failure === "invalid-identifier";
+  const passwordRefused = failure === "invalid";
+  const isMobile = view === "mobile";
+
+  const title = tenant
+    ? t("loginTitleTenant").replace("{name}", tenant.name)
+    : t("loginTitle");
+
+  const otherWays = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="h-11 w-full gap-2 shadow-none"
+      onClick={leaveForm}
+    >
+      <span className="inline-flex shrink-0 rtl:-scale-x-100">
+        <Icon name="back" />
+      </span>
+      {t("otherSignInWays")}
+    </Button>
+  );
+
+  const footer = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
+      onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
+    >
+      <Icon name="language" />
+      {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
+    </Button>
+  );
 
   return (
-    <main className="login-page">
-      <div className="login-decoration login-decoration--one" />
-      <div className="login-decoration login-decoration--two" />
-      <div className="login-panel">
-        <div className="brand brand--login justify-center">
-          {tenant && (
-            <TenantLogo
-              logoUrl={tenant.logoUrl}
-              displayName={tenant.name}
-              className="size-12"
-            />
+    <AuthShell tenant={tenant} title={title} footer={footer}>
+      {view === "methods" ? (
+        <div className="flex w-full flex-col gap-3">
+          {googleHref && (
+            <Button asChild variant="outline" className={METHOD_BUTTON}>
+              <a href={googleHref}>
+                <GoogleMark className="size-5 shrink-0" />
+                <span>{t("signInWithGoogle")}</span>
+              </a>
+            </Button>
           )}
-          <span>{tenant ? tenant.name : t("appName")}</span>
+          <Button
+            type="button"
+            variant="outline"
+            className={METHOD_BUTTON}
+            ref={(element: HTMLButtonElement | null) => {
+              methodButtonRefs.current.mobile = element;
+            }}
+            onClick={() => choose("mobile")}
+          >
+            <DevicePhoneMobileIcon
+              aria-hidden="true"
+              className="size-5 shrink-0"
+            />
+            <span>{t("signInWithMobile")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={METHOD_BUTTON}
+            ref={(element: HTMLButtonElement | null) => {
+              methodButtonRefs.current.account = element;
+            }}
+            onClick={() => choose("account")}
+          >
+            <UserIcon aria-hidden="true" className="size-5 shrink-0" />
+            <span>{t("signInWithAccount")}</span>
+          </Button>
+          <Button asChild variant="outline" className={METHOD_BUTTON}>
+            <Link href={inviteHref}>
+              <MailIcon aria-hidden="true" className="size-5 shrink-0" />
+              <span>{t("haveInvitation")}</span>
+            </Link>
+          </Button>
         </div>
-
-        <Card className="w-full border-border bg-card shadow-sm">
-          <CardHeader className="space-y-1">
-            <h1 className="text-xl font-bold tracking-tight">
-              {t("loginTitle")}
-            </h1>
-            <CardDescription className="text-sm text-muted-foreground">
-              {t("loginSubtitle")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <form onSubmit={submit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-phone">{t("phone")}</Label>
-                <MsisdnInput
-                  id="login-phone"
-                  value={phone}
-                  onValueChange={(val: string) => {
-                    setPhone(val);
-                    setError("");
-                  }}
-                  locale={locale === "fa" ? "fa-IR" : "en-US"}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="login-password">{t("password")}</Label>
-                <Input
-                  ref={passwordRef}
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    setPassword(event.target.value);
-                    setError("");
-                  }}
-                  dir="ltr"
-                  aria-invalid={Boolean(error)}
-                />
-                {error && (
-                  <p
-                    className="text-sm font-medium text-destructive"
-                    role="alert"
-                  >
-                    {error}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                variant="default"
-                disabled={submitting || !phone || !password}
-                aria-busy={submitting || undefined}
-                className="w-full font-bold shadow-[0_7px_20px_rgb(23_107_69_/_18%)] h-11 text-primary-foreground"
-              >
-                {submitting && (
-                  <LoadingSpinner size="sm" tone="inverse" className="me-2" />
-                )}
-                {t("login")}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <button
-          type="button"
-          className="language-switch mt-4 min-h-11 justify-center"
-          onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-        >
-          <Icon name="language" />
-          {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
-        </button>
-      </div>
-
-      <aside className="login-story">
-        <div className="story-visual">
-          <div className="story-box story-box--large">
-            <Icon name="box" />
+      ) : (
+        <form onSubmit={submit} className="flex w-full flex-col gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="login-identifier">
+              {t(isMobile ? "phone" : "accountIdentifierLabel")}
+            </Label>
+            {isMobile ? (
+              <MsisdnInput
+                id="login-identifier"
+                ref={identifierRef}
+                name="username"
+                autoComplete="username"
+                enterKeyHint="next"
+                required
+                value={identifier}
+                onValueChange={(value: string) => {
+                  setIdentifier(value);
+                  setFailure(null);
+                }}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                aria-invalid={identifierRefused || undefined}
+                aria-describedby={identifierRefused ? ERROR_ID : undefined}
+              />
+            ) : (
+              <Input
+                id="login-identifier"
+                ref={identifierRef}
+                type="text"
+                size="touch"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                required
+                dir="ltr"
+                value={identifier}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  setIdentifier(event.target.value);
+                  setFailure(null);
+                }}
+                aria-invalid={identifierRefused || undefined}
+                aria-describedby={identifierRefused ? ERROR_ID : undefined}
+              />
+            )}
           </div>
-          <div className="story-route">
-            <span />
-            <span />
-            <span />
+
+          <div className="space-y-1.5">
+            <PasswordField
+              id="login-password"
+              label={t("password")}
+              inputRef={passwordRef}
+              value={password}
+              onValueChange={(value: string) => {
+                setPassword(value);
+                setFailure(null);
+              }}
+              autoComplete="current-password"
+              aria-invalid={passwordRefused || undefined}
+              aria-describedby={passwordRefused ? ERROR_ID : undefined}
+            />
+            {failure && (
+              <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                {errorText}
+              </FieldMessage>
+            )}
           </div>
-          <div className="story-box story-box--small">
-            <Icon name="check" />
-          </div>
-        </div>
-        <h2>{t("appTagline")}</h2>
-        <p>{t("loginStory")}</p>
-      </aside>
-    </main>
+
+          <Button
+            type="submit"
+            variant="default"
+            className="h-12 w-full font-bold"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+          >
+            {submitting && (
+              <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+            )}
+            {t("signIn")}
+          </Button>
+
+          {otherWays}
+        </form>
+      )}
+    </AuthShell>
   );
 }
 

@@ -71,6 +71,14 @@ type RouteDependencies struct {
 	StaffStore            staff.Store
 	StaffAudit            staff.AuditReader
 	StaffAuthenticator    *staff.StaffAuthenticator
+	// StaffTenants provisions the tenants the console creates. It is the staff store.
+	StaffTenants staff.TenantStore
+	// OrgProvisioner provisions an organization that an invitation accepted
+	// through Falak has just joined, before its Falak roles are granted.
+	OrgProvisioner identity.OrgProvisioner
+	// TenantURLTemplate is TENANT_URL_TEMPLATE. It sets the accept link of a new
+	// invitation; empty sends none.
+	TenantURLTemplate string
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -153,11 +161,13 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Store: dependencies.AccessStore,
+		Store: dependencies.AccessStore, TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.Register(v1, dependencies.Authenticator)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Authenticator: dependencies.Authenticator,
+		Store:         dependencies.AccessStore,
+		Provisioner:   dependencies.OrgProvisioner,
 	}.Register(v1)
 }
 
@@ -270,9 +280,13 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	staffGroup := v1.Group("/staff", staff.StaffAuth(dependencies.StaffAuthenticator))
 	staff.Handler{
-		Store:  dependencies.StaffStore,
-		Audit:  dependencies.StaffAudit,
-		Usages: dependencies.PlanUsages,
+		Store:             dependencies.StaffStore,
+		Audit:             dependencies.StaffAudit,
+		Usages:            dependencies.PlanUsages,
+		Tenants:           dependencies.StaffTenants,
+		GatewayURL:        dependencies.AuthGateway,
+		Client:            dependencies.HTTPClient,
+		TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.RegisterRoutes(staffGroup)
 }
 

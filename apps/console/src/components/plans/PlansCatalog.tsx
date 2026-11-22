@@ -82,10 +82,6 @@ export function PlansCatalog() {
                   </Badge>
                 </div>
 
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {locale === "fa" ? p.description_fa : p.description_en}
-                </p>
-
                 {/* Modules */}
                 <div className="flex flex-col gap-2 pt-3 border-t border-border">
                   <span className="text-xs font-semibold text-foreground">

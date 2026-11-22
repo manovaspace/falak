@@ -38,10 +38,10 @@ type Removal struct {
 	Scoped int64
 }
 
-// FirstOwnerGranter makes a subject the owner of an organization that has none.
-// It reports whether it granted, and is a no-op when an owner already exists.
-type FirstOwnerGranter interface {
-	GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error)
+// TierRoleGranter gives a subject the Falak role of its Orbit organization tier.
+// It reports whether it granted a new role.
+type TierRoleGranter interface {
+	GrantTierRole(ctx context.Context, orgID uuid.UUID, subject, tier string) (bool, error)
 }
 
 // AssignmentRemover removes one subject's role assignments in one organization.
@@ -123,22 +123,30 @@ func (s *Store) ProvisionOrg(ctx context.Context, orgID uuid.UUID) error {
 // ProvisionOrgWithMetadata provisions an organization while preserving its
 // human-readable display name and slug.
 func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error {
+	_, err := s.ProvisionOrgWithMetadataCreated(ctx, orgID, name, slug)
+	return err
+}
+
+// ProvisionOrgWithMetadataCreated is ProvisionOrgWithMetadata and also reports
+// whether this call created the organization's provisioning row. false means an
+// earlier call or the lifecycle consumer already provisioned it.
+func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.UUID, name, slug string) (bool, error) {
 	if orgID == uuid.Nil {
-		return errors.New("organization id is required")
+		return false, errors.New("organization id is required")
 	}
 	orgCtx := tenancy.WithOrg(ctx, orgID)
 	tx, err := database.BeginTx(orgCtx, s.db, nil)
 	if err != nil {
-		return fmt.Errorf("begin provisioning transaction: %w", err)
+		return false, fmt.Errorf("begin provisioning transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if err := identity.SyncOrganizationRolesTx(orgCtx, tx, orgID); err != nil {
-		return fmt.Errorf("sync system roles: %w", err)
+		return false, fmt.Errorf("sync system roles: %w", err)
 	}
 	enabled, err := entitlements.InsertDefaultSubscriptionTx(orgCtx, tx, orgID, s.defaultPlan, s.defaultModules)
 	if err != nil {
-		return fmt.Errorf("assign default plan: %w", err)
+		return false, fmt.Errorf("assign default plan: %w", err)
 	}
 	var wasInserted bool
 	err = tx.QueryRowContext(orgCtx, `
@@ -150,7 +158,7 @@ func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, n
 		RETURNING (xmax = 0)`,
 		orgID, eventSource, name, slug).Scan(&wasInserted)
 	if err != nil {
-		return fmt.Errorf("insert provisioning row: %w", err)
+		return false, fmt.Errorf("insert provisioning row: %w", err)
 	}
 	if wasInserted {
 		auditPayload := map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)}
@@ -167,14 +175,14 @@ func (s *Store) ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, n
 			TargetID:     orgID.String(),
 			After:        auditPayload,
 		}); err != nil {
-			return fmt.Errorf("audit organization provisioning: %w", err)
+			return false, fmt.Errorf("audit organization provisioning: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit provisioning transaction: %w", err)
+		return false, fmt.Errorf("commit provisioning transaction: %w", err)
 	}
 	s.cache(orgID)
-	return nil
+	return wasInserted, nil
 }
 
 // UpdateOrgMetadata updates an organization's display name and vanity slug.
@@ -267,15 +275,26 @@ func (s *Store) ListOrgs(ctx context.Context, filter OrgFilter, limit, offset in
 	return records, total, nil
 }
 
-// GrantFirstOwner provisions the organization if it is not provisioned yet
-// (events for one organization arrive on separate subjects with no ordering
-// guarantee) and then makes subject its owner when it has none. Everything it
-// writes is idempotent.
-func (s *Store) GrantFirstOwner(ctx context.Context, orgID uuid.UUID, subject string) (bool, error) {
+// GrantTierRole gives subject the Falak role that matches its Orbit organization
+// tier: owner gets the owner role and admin the admin role, both organization-wide.
+// Any other tier answers false and grants nothing. The organization is provisioned
+// first, because events for one organization arrive on separate subjects with no
+// ordering guarantee. A repeated event grants nothing and answers false. Everything
+// it writes is idempotent.
+func (s *Store) GrantTierRole(ctx context.Context, orgID uuid.UUID, subject, tier string) (bool, error) {
+	var roleKey string
+	switch tier {
+	case "owner":
+		roleKey = string(identity.RoleOwner)
+	case "admin":
+		roleKey = string(identity.RoleAdmin)
+	default:
+		return false, nil
+	}
 	if err := s.ProvisionOrg(ctx, orgID); err != nil {
 		return false, err
 	}
-	return identity.NewPostgresAccessStore(s.db).GrantFirstOwner(tenancy.WithOrg(ctx, orgID), subject)
+	return identity.NewPostgresAccessStore(s.db).GrantAuthEventRole(tenancy.WithOrg(ctx, orgID), subject, roleKey)
 }
 
 // RemoveSubjectAssignments deletes one subject's role assignments

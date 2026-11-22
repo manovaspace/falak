@@ -28,6 +28,7 @@ const (
 	// orbitRoleOwner and orbitStatusActive are the membership.added values that
 	// identify an organization's creator.
 	orbitRoleOwner    = "owner"
+	orbitRoleAdmin    = "admin"
 	orbitStatusActive = "active"
 	// seenLimit bounds the in-process envelope-id cache. The operations behind
 	// every handler are themselves idempotent, so clearing the cache only costs
@@ -40,7 +41,7 @@ const (
 type EventStore interface {
 	Provisioner
 	AssignmentRemover
-	FirstOwnerGranter
+	TierRoleGranter
 	ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
 	UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
 }
@@ -225,16 +226,16 @@ func (c *Consumer) handleMembershipAdded(ctx context.Context, env messagebus.Env
 			"org_id", orgID.String(), "envelope_id", env.ID)
 		return nil
 	}
-	if payload.Role == orbitRoleOwner && payload.Status == orbitStatusActive {
-		granted, err := c.store.GrantFirstOwner(ctx, orgID, subject)
+	if (payload.Role == orbitRoleOwner || payload.Role == orbitRoleAdmin) && payload.Status == orbitStatusActive {
+		granted, err := c.store.GrantTierRole(ctx, orgID, subject, payload.Role)
 		if err != nil {
-			return fmt.Errorf("grant the first owner of %s: %w", orgID, err)
+			return fmt.Errorf("grant the %s role of %s: %w", payload.Role, orgID, err)
 		}
-		c.logger.Info("Orbit organization owner membership added",
-			"action", "membership_added_owner",
+		c.logger.Info("Orbit organization membership added",
+			"action", "membership_added_"+payload.Role,
 			"org_id", orgID.String(),
 			"subject", subject,
-			"first_owner_granted", granted,
+			"role_granted", granted,
 			"envelope_id", env.ID)
 		return nil
 	}

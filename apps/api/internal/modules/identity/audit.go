@@ -31,6 +31,7 @@ const (
 // Audit actors that are not a signed-in subject.
 const (
 	AuditActorSystemAuthEvent = iamaudit.ActorSystemAuthEvent
+	AuditActorSystemInvite    = iamaudit.ActorSystemInvite
 	AuditActorOperatorPrefix  = iamaudit.ActorOperatorPrefix
 )
 

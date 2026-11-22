@@ -87,11 +87,13 @@ export function memberRowActions(input: {
   };
 }
 
-const INVITE_PATH_PREFIX = "/invite/";
+/** The API's invite path: the acceptance page, with the token in the fragment. */
+const INVITE_PATH_PREFIX = "/invite#";
 
 /**
- * The full acceptance link: the API's `invite_path` joined to the origin the
- * page is served from. Null when the API sent no usable invite path.
+ * The full acceptance link: the API's `invite_path` (`/invite#<token>`) joined
+ * to the origin the page is served from, the fragment kept. The token is never
+ * sent to a server with the link. Null when the API sent no usable invite path.
  */
 export function inviteLinkFor(
   origin: string,

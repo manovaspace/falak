@@ -1,0 +1,807 @@
+"use client";
+
+import type { InvitePreview } from "@falak/core/api/generated";
+import {
+  Button,
+  FieldMessage,
+  Input,
+  Label,
+  MsisdnInput,
+  Skeleton,
+} from "@manovaspace/ui";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type React from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { useAuthState } from "../../lib/auth";
+import {
+  acceptInviteAs,
+  authenticatedRequest,
+  signIn,
+  signOut,
+  switchOrg,
+} from "../../lib/auth-client";
+import {
+  useTenantBrandingTheme,
+  useTenantDocumentIdentity,
+} from "../../lib/branding/use-tenant-document";
+import { I18nProvider, type MessageKey, useI18n } from "../../lib/i18n";
+import {
+  acceptInviteSignedIn,
+  acceptInviteWithSignup,
+  accountPath,
+  checkDisplayName,
+  checkNewPassword,
+  formatInviteExpiry,
+  inviteTierHelpKey,
+  otherHostInviteUrl,
+  type PreviewFailure,
+  previewInvite,
+  signInIdentifierKind,
+  tokenFromFragment,
+  tokenFromInput,
+} from "../../lib/invite-acceptance";
+import { KitLocaleBridge } from "../../lib/kit-locale";
+import { normalizeAccountIdentifier } from "../../lib/login-method";
+import { toE164IranMobile } from "../../lib/phone";
+import { useHostTenant } from "../../lib/tenant/use-host-tenant";
+import Icon from "../Icon";
+import { BootScreen } from "../loading/BootScreen";
+import { LoadingSpinner } from "../loading/LoadingSpinner";
+import { ServerUnavailable } from "../loading/ServerUnavailable";
+import { AuthShell } from "./AuthShell";
+import { PasswordField } from "./PasswordField";
+
+const ERROR_ID = "invite-error";
+
+type InviteState =
+  | { kind: "idle" }
+  | { kind: "loading"; token: string }
+  | { kind: "failed"; token: string; reason: PreviewFailure }
+  | {
+      kind: "ready";
+      token: string;
+      preview: InvitePreview;
+      /** Set when the page is on another organization's tenant host. */
+      otherHost: string | null;
+    };
+
+type FieldName = "identifier" | "password" | "name" | "form";
+type FieldError = { field: FieldName; key: MessageKey };
+
+function previewFailureKey(reason: PreviewFailure): MessageKey {
+  if (reason === "rate-limited") return "inviteRateLimited";
+  if (reason === "invalid") return "inviteInvalid";
+  return "inviteUnavailable";
+}
+
+function InviteContent() {
+  const router = useRouter();
+  const { locale, setLocale, t } = useI18n();
+  const auth = useAuthState();
+  const { tenant, ready: tenantReady } = useHostTenant();
+
+  // Tenant branding applies before sign-in, as on the sign-in page.
+  useTenantBrandingTheme(
+    tenant?.branding ?? null,
+    tenant?.orgId ?? null,
+    tenantReady,
+  );
+  useTenantDocumentIdentity(
+    tenant?.name ?? t("appName"),
+    t("inviteEntryTitle"),
+    tenant?.branding.icon_url ?? null,
+  );
+
+  // The token is read from the fragment once, then the fragment is removed
+  // from the address bar. It lives in state only.
+  const [token, setToken] = useState<string | null>(null);
+  const [invite, setInvite] = useState<InviteState>({ kind: "idle" });
+  const [code, setCode] = useState("");
+  const [entryError, setEntryError] = useState(false);
+
+  useEffect(() => {
+    const take = () => {
+      const hash = window.location.hash;
+      if (!hash) return;
+      const next = tokenFromFragment(hash);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+      if (next) {
+        setToken(next);
+        setEntryError(false);
+      }
+    };
+    take();
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
+  }, []);
+
+  // Each preview request takes a generation; an answer for an older one is dropped.
+  const previewGeneration = useRef(0);
+  const runPreview = useCallback((value: string) => {
+    previewGeneration.current += 1;
+    const generation = previewGeneration.current;
+    setInvite({ kind: "loading", token: value });
+    previewInvite(value).then((result) => {
+      if (generation !== previewGeneration.current) return;
+      if (!result.ok) {
+        setInvite({ kind: "failed", token: value, reason: result.reason });
+        return;
+      }
+      setInvite({
+        kind: "ready",
+        token: value,
+        preview: result.preview,
+        otherHost: otherHostInviteUrl({
+          protocol: window.location.protocol,
+          host: window.location.host,
+          pathname: window.location.pathname,
+          orgSlug: result.preview.org_slug,
+          token: value,
+        }),
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (token) runPreview(token);
+  }, [token, runPreview]);
+
+  // Sign-in or sign-up form state for a signed-out person.
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [forceSignIn, setForceSignIn] = useState(false);
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // Set once an accepted invite hands off to the app, so the page does not
+  // flash its own content while the router leaves.
+  const [leaving, setLeaving] = useState(false);
+  const [readyNotice, setReadyNotice] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const identifierRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // A session change (signed out) returns the person to the forms with the
+  // token still held.
+  const resetForms = () => {
+    setIdentifier("");
+    setPassword("");
+    setName("");
+    setFieldError(null);
+    setReadyNotice(false);
+    setForceSignIn(false);
+  };
+
+  const submitCode = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = tokenFromInput(code);
+    if (!next) {
+      setEntryError(true);
+      codeRef.current?.focus();
+      return;
+    }
+    setEntryError(false);
+    // The typed value is cleared: the code now lives in state only.
+    setCode("");
+    resetForms();
+    setToken(next);
+  };
+
+  const chooseAnotherCode = () => {
+    // An answer still in flight for the old code must not land after the reset.
+    previewGeneration.current += 1;
+    setToken(null);
+    setInvite({ kind: "idle" });
+    resetForms();
+  };
+
+  const acceptAsSignedIn = async () => {
+    if (submitting || invite.kind !== "ready") return;
+    setSubmitting(true);
+    setFieldError(null);
+    const result = await acceptInviteSignedIn(
+      invite.token,
+      authenticatedRequest,
+    );
+    if (!result.ok) {
+      setSubmitting(false);
+      const key: MessageKey =
+        result.reason === "not-for-account"
+          ? "inviteWrongAccount"
+          : "inviteAcceptFailed";
+      setFieldError({ field: "form", key });
+      return;
+    }
+    setLeaving(true);
+    // The membership exists now. If the organization switch fails, the app
+    // reconciles the account's organizations on arrival.
+    await switchOrg(result.orgId);
+    router.replace("/");
+  };
+
+  const switchAccount = async () => {
+    if (submitting) return;
+    await signOut();
+    resetForms();
+  };
+
+  const signInAsExisting = async (
+    event: FormEvent<HTMLFormElement>,
+    kind: "phone" | "email",
+    inviteToken: string,
+  ) => {
+    event.preventDefault();
+    if (submitting) return;
+    const typed = identifier;
+    const normalized =
+      kind === "phone"
+        ? toE164IranMobile(typed)
+        : normalizeAccountIdentifier(typed);
+    if (!normalized) {
+      setFieldError({
+        field: "identifier",
+        key: kind === "phone" ? "invalidPhone" : "invalidIdentifier",
+      });
+      identifierRef.current?.focus();
+      return;
+    }
+    if (password.length === 0) {
+      setFieldError({ field: "password", key: "invitePasswordRequired" });
+      passwordRef.current?.focus();
+      return;
+    }
+    setSubmitting(true);
+    setFieldError(null);
+    const result = await acceptInviteAs(normalized, password, inviteToken);
+    if (result === "ok") {
+      setLeaving(true);
+      router.replace("/");
+      return;
+    }
+    setSubmitting(false);
+    if (result === "invalid") {
+      setFieldError({ field: "password", key: "invalidLogin" });
+      passwordRef.current?.focus();
+      return;
+    }
+    if (result === "joined") {
+      // The membership exists; only the second sign-in failed.
+      setPassword("");
+      setReadyNotice(true);
+      return;
+    }
+    if (result === "no-org") {
+      setFieldError({ field: "form", key: "loginNoOrganization" });
+    } else if (result === "not-for-account") {
+      setFieldError({ field: "form", key: "inviteWrongAccount" });
+    } else {
+      setFieldError({ field: "form", key: "loginUnavailable" });
+    }
+  };
+
+  const createAccount = async (
+    event: FormEvent<HTMLFormElement>,
+    inviteToken: string,
+  ) => {
+    event.preventDefault();
+    if (submitting) return;
+    const nameProblem = checkDisplayName(name);
+    if (nameProblem) {
+      setFieldError({
+        field: "name",
+        key:
+          nameProblem === "required"
+            ? "inviteNameRequired"
+            : "inviteNameTooLong",
+      });
+      nameRef.current?.focus();
+      return;
+    }
+    const passwordProblem = checkNewPassword(password);
+    if (passwordProblem) {
+      setFieldError({
+        field: "password",
+        key:
+          passwordProblem === "required"
+            ? "invitePasswordRequired"
+            : "invitePasswordShort",
+      });
+      passwordRef.current?.focus();
+      return;
+    }
+    setSubmitting(true);
+    setFieldError(null);
+    const created = await acceptInviteWithSignup({
+      token: inviteToken,
+      displayName: name,
+      password,
+    });
+    if (!created.ok) {
+      setSubmitting(false);
+      if (created.reason === "account-exists") {
+        // An account already uses the invited contact: sign in instead.
+        setForceSignIn(true);
+        setPassword("");
+        return;
+      }
+      const key: MessageKey =
+        created.reason === "sign-up-disabled"
+          ? "inviteSignUpDisabled"
+          : created.reason === "rate-limited"
+            ? "inviteRateLimited"
+            : created.reason === "invalid"
+              ? "inviteInvalid"
+              : "inviteAcceptFailed";
+      setFieldError({ field: "form", key });
+      return;
+    }
+    if (!created.identifier) {
+      // An older server does not name the sign-in identifier.
+      setLeaving(true);
+      router.replace("/login");
+      return;
+    }
+    try {
+      await signIn(created.identifier, password, created.orgId);
+    } catch {
+      // The account and the membership exist; only the sign-in failed.
+      setSubmitting(false);
+      setPassword("");
+      setReadyNotice(true);
+      return;
+    }
+    setLeaving(true);
+    router.replace("/");
+  };
+
+  const errorText = fieldError ? t(fieldError.key) : null;
+  const errorOn = (field: FieldName) =>
+    fieldError?.field === field ? ERROR_ID : undefined;
+
+  const footer = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
+      onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
+    >
+      <Icon name="language" />
+      {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
+    </Button>
+  );
+
+  const shellTenant = tenant
+    ? { name: tenant.name, logoUrl: tenant.branding.logo_url ?? null }
+    : null;
+
+  if (auth.status === "unavailable") {
+    return <ServerUnavailable reason={auth.reason} />;
+  }
+  // A blocked session (not a member of this organization, for example) is not
+  // sent away: an invitation is how that person gets in, so the page shows the
+  // signed-out forms.
+  if (leaving || auth.status === "loading") {
+    return <BootScreen />;
+  }
+
+  // No token yet: the form takes a code or a pasted link.
+  if (!token) {
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={t("inviteEntryTitle")}
+        footer={footer}
+      >
+        <form
+          onSubmit={submitCode}
+          noValidate
+          className="flex w-full flex-col gap-4"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-code">{t("inviteEntryLabel")}</Label>
+            <Input
+              id="invite-code"
+              ref={codeRef}
+              type="text"
+              size="touch"
+              name="invite-code"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              dir="ltr"
+              value={code}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                setCode(event.target.value);
+                setEntryError(false);
+              }}
+              aria-invalid={entryError || undefined}
+              aria-describedby={
+                entryError ? `${ERROR_ID} invite-code-help` : "invite-code-help"
+              }
+            />
+            <p
+              id="invite-code-help"
+              className="m-0 text-sm text-muted-foreground"
+            >
+              {t("inviteEntryHelp")}
+            </p>
+            {entryError && (
+              <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                {t("inviteEntryEmpty")}
+              </FieldMessage>
+            )}
+          </div>
+          <Button type="submit" className="h-12 w-full font-bold">
+            {t("continue")}
+          </Button>
+        </form>
+      </AuthShell>
+    );
+  }
+
+  if (invite.kind === "idle" || invite.kind === "loading") {
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={t("inviteEntryTitle")}
+        description={<span role="status">{t("inviteChecking")}</span>}
+        footer={footer}
+      >
+        <div className="grid w-full gap-3" aria-hidden="true">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (invite.kind === "failed") {
+    const retryable = invite.reason !== "invalid";
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={t("inviteEntryTitle")}
+        footer={footer}
+      >
+        <div className="flex w-full flex-col gap-4">
+          <FieldMessage id={ERROR_ID} variant="error" role="alert">
+            {t(previewFailureKey(invite.reason))}
+          </FieldMessage>
+          {retryable && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-12 w-full font-bold"
+              onClick={() => runPreview(invite.token)}
+            >
+              {t("inviteRetry")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 w-full shadow-none"
+            onClick={chooseAnotherCode}
+          >
+            {t("inviteUseAnotherCode")}
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // Ready: the invitation is known.
+  const { preview } = invite;
+  const tierLine = t(inviteTierHelpKey(preview.role));
+  const expiry = formatInviteExpiry(preview.expires_at, locale);
+  const description = (
+    <div className="grid gap-1">
+      <p className="m-0">{tierLine}</p>
+      {expiry && (
+        <p className="m-0 text-sm">
+          {t("inviteExpiry").replace("{date}", expiry)}
+        </p>
+      )}
+    </div>
+  );
+  const title = t("inviteTitle").replace("{org}", preview.org_name);
+
+  if (invite.otherHost) {
+    return (
+      <AuthShell tenant={shellTenant} title={title} footer={footer}>
+        <div className="flex w-full flex-col gap-4">
+          <p className="m-0 text-sm text-foreground">
+            {t("inviteOtherHostText").replace("{org}", preview.org_name)}
+          </p>
+          <Button asChild className="h-12 w-full font-bold">
+            <a href={invite.otherHost} rel="noreferrer">
+              {t("inviteOtherHostAction").replace("{org}", preview.org_name)}
+            </a>
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (readyNotice) {
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={title}
+        description={description}
+        footer={footer}
+      >
+        <div className="flex w-full flex-col gap-4">
+          <p role="status" className="m-0 text-sm text-foreground">
+            {t("inviteReady")}
+          </p>
+          <Button asChild className="h-12 w-full font-bold">
+            <Link href="/login">{t("signIn")}</Link>
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (auth.status === "authenticated") {
+    const displayName = auth.session?.displayName.trim() ?? "";
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={title}
+        description={description}
+        footer={footer}
+      >
+        <div className="flex w-full flex-col gap-3">
+          {fieldError && (
+            <FieldMessage id={ERROR_ID} variant="error" role="alert">
+              {errorText}
+            </FieldMessage>
+          )}
+          <Button
+            type="button"
+            className="h-12 w-full font-bold"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+            onClick={() => void acceptAsSignedIn()}
+          >
+            {submitting && (
+              <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+            )}
+            {displayName
+              ? t("inviteAcceptAs").replace("{name}", displayName)
+              : t("inviteAccept")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 w-full"
+            disabled={submitting}
+            onClick={() => void switchAccount()}
+          >
+            {t("inviteUseAnother")}
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // Signed out. An existing account signs in; otherwise the person creates one.
+  const signInMode = accountPath(preview) === "sign-in" || forceSignIn;
+  const channel = signInIdentifierKind(preview.channel);
+  const isPhone = channel === "phone";
+
+  if (signInMode) {
+    return (
+      <AuthShell
+        tenant={shellTenant}
+        title={title}
+        description={description}
+        footer={footer}
+      >
+        <form
+          onSubmit={(event) =>
+            void signInAsExisting(event, channel, invite.token)
+          }
+          noValidate
+          className="flex w-full flex-col gap-4"
+        >
+          <p className="m-0 text-sm text-muted-foreground">
+            {t("inviteSignInHint")}
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-identifier">
+              {t(isPhone ? "phone" : "inviteEmailLabel")}
+            </Label>
+            {isPhone ? (
+              <MsisdnInput
+                id="invite-identifier"
+                ref={identifierRef}
+                name="username"
+                autoComplete="username"
+                enterKeyHint="next"
+                value={identifier}
+                onValueChange={(value: string) => {
+                  setIdentifier(value);
+                  setFieldError(null);
+                }}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                aria-invalid={fieldError?.field === "identifier" || undefined}
+                aria-describedby={errorOn("identifier")}
+              />
+            ) : (
+              <Input
+                id="invite-identifier"
+                ref={identifierRef}
+                type="email"
+                size="touch"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                dir="ltr"
+                value={identifier}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  setIdentifier(event.target.value);
+                  setFieldError(null);
+                }}
+                aria-invalid={fieldError?.field === "identifier" || undefined}
+                aria-describedby={errorOn("identifier")}
+              />
+            )}
+            {fieldError?.field === "identifier" && (
+              <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                {errorText}
+              </FieldMessage>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <PasswordField
+              id="invite-password"
+              label={t("password")}
+              inputRef={passwordRef}
+              value={password}
+              onValueChange={(value) => {
+                setPassword(value);
+                setFieldError(null);
+              }}
+              autoComplete="current-password"
+              aria-invalid={fieldError?.field === "password" || undefined}
+              aria-describedby={errorOn("password")}
+            />
+            {fieldError?.field === "password" && (
+              <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                {errorText}
+              </FieldMessage>
+            )}
+          </div>
+          {fieldError?.field === "form" && (
+            <FieldMessage id={ERROR_ID} variant="error" role="alert">
+              {errorText}
+            </FieldMessage>
+          )}
+          <Button
+            type="submit"
+            className="h-12 w-full font-bold"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+          >
+            {submitting && (
+              <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+            )}
+            {t("inviteSignInSubmit")}
+          </Button>
+        </form>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      tenant={shellTenant}
+      title={title}
+      description={description}
+      footer={footer}
+    >
+      <form
+        onSubmit={(event) => void createAccount(event, invite.token)}
+        noValidate
+        className="flex w-full flex-col gap-4"
+      >
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("inviteCreateHint")}
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="invite-name">{t("inviteNameLabel")}</Label>
+          <Input
+            id="invite-name"
+            ref={nameRef}
+            type="text"
+            size="touch"
+            name="name"
+            autoComplete="name"
+            enterKeyHint="next"
+            value={name}
+            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              setName(event.target.value);
+              setFieldError(null);
+            }}
+            aria-invalid={fieldError?.field === "name" || undefined}
+            aria-describedby={errorOn("name")}
+          />
+          {fieldError?.field === "name" && (
+            <FieldMessage id={ERROR_ID} variant="error" role="alert">
+              {errorText}
+            </FieldMessage>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <PasswordField
+            id="invite-new-password"
+            label={t("password")}
+            inputRef={passwordRef}
+            value={password}
+            onValueChange={(value) => {
+              setPassword(value);
+              setFieldError(null);
+            }}
+            autoComplete="new-password"
+            aria-invalid={fieldError?.field === "password" || undefined}
+            aria-describedby={errorOn("password")}
+          />
+          {fieldError?.field === "password" && (
+            <FieldMessage id={ERROR_ID} variant="error" role="alert">
+              {errorText}
+            </FieldMessage>
+          )}
+        </div>
+        {fieldError?.field === "form" && (
+          <FieldMessage id={ERROR_ID} variant="error" role="alert">
+            {errorText}
+          </FieldMessage>
+        )}
+        <Button
+          type="submit"
+          className="h-12 w-full font-bold"
+          disabled={submitting}
+          aria-busy={submitting || undefined}
+        >
+          {submitting && (
+            <LoadingSpinner size="sm" tone="inverse" className="me-2" />
+          )}
+          {t("inviteCreateSubmit")}
+        </Button>
+      </form>
+    </AuthShell>
+  );
+}
+
+/** The acceptance page: providers and the content, as the sign-in route does. */
+export function InvitePage() {
+  return (
+    <I18nProvider>
+      <KitLocaleBridge>
+        <InviteContent />
+      </KitLocaleBridge>
+    </I18nProvider>
+  );
+}
+
+export default InvitePage;

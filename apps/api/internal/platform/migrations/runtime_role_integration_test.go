@@ -256,6 +256,23 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 	if visible != 1 || visibleSlug != slugA {
 		t.Fatalf("organization A sees %d of its test categories (slug %q), want only %q", visible, visibleSlug, slugA)
 	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+
+	// e. The staff console reads provisioning.orgs without an organization. The
+	// transactions above leave app.org_id as '' on this connection, not NULL, and
+	// the policy must read that as unset too.
+	var setting sql.NullString
+	if err := conn.QueryRowContext(ctx, `SELECT current_setting('app.org_id', true)`).Scan(&setting); err != nil {
+		t.Fatal(err)
+	}
+	if !setting.Valid || setting.String != "" {
+		t.Fatalf("app.org_id = %+v after a transaction, want an empty string", setting)
+	}
+	if _, err := conn.ExecContext(ctx, `SELECT org_id FROM provisioning.orgs`); err != nil {
+		t.Fatalf("read provisioning.orgs with an empty app.org_id: %v", err)
+	}
 }
 
 // assertInsufficientPrivilege runs one statement as the current role in its own
