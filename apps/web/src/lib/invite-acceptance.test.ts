@@ -16,7 +16,7 @@ import {
   tokenFromInput,
 } from "./invite-acceptance";
 
-const TOKEN = "tok_Abc-123_xyz";
+const TOKEN = "fake-fake_FAKE";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

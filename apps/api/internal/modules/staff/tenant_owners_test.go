@@ -24,7 +24,7 @@ import (
 const (
 	testStaffToken   = "staff-bearer-token"
 	testTemplate     = "https://{slug}.falak.example.test"
-	testIdemKey      = "7d1f3c2e-6a4b-4e8e-9f0a-1b2c3d4e5f60"
+	testIdemKey      = "00000000-0000-4000-8000-000000000001"
 	testReason       = "Onboarding the new client"
 	testPhone        = "+989121234567"
 	testEmail        = "ali@example.com"

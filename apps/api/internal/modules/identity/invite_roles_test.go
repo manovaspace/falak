@@ -364,7 +364,6 @@ func TestListInvitesCarriesTheStoredRoles(t *testing.T) {
 type acceptCase struct {
 	name      string
 	reply     string
-	signed    bool
 	subject   string
 	stored    map[string]string
 	wantRoles []string
