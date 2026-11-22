@@ -12,12 +12,6 @@ import {
 } from "@manovaspace/ui";
 import type React from "react";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
-import {
-  DEV_QUICK_LOGIN_ACCOUNTS,
-  DEV_QUICK_LOGIN_PASSWORD,
-  type DevQuickLoginAccount,
-  isDevQuickLoginEnabled,
-} from "../lib/dev-quick-login";
 import { useI18n } from "../lib/i18n";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
@@ -73,15 +67,6 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
     if (submitting) return;
     await attempt(phone, password);
   };
-
-  const quickLogin = async (account: DevQuickLoginAccount) => {
-    if (submitting) return;
-    setPhone(account.mobile);
-    setPassword(DEV_QUICK_LOGIN_PASSWORD);
-    await attempt(account.mobile, DEV_QUICK_LOGIN_PASSWORD);
-  };
-
-  const showDevQuickLogin = isDevQuickLoginEnabled();
 
   return (
     <main className="login-page">
@@ -161,31 +146,6 @@ export function LoginPage({ onLogin, tenant = null }: LoginPageProps) {
                 {t("login")}
               </Button>
             </form>
-
-            {showDevQuickLogin && (
-              <div className="dev-login-actions border-t border-dashed border-border pt-4">
-                <div className="dev-login-divider flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
-                  <span className="rounded-md bg-muted px-2 py-0.5 text-foreground">
-                    {t("devOnly")}
-                  </span>
-                  <span>{t("fastLoginAs")}</span>
-                </div>
-                <div className="dev-login-buttons mt-2 grid grid-cols-2 gap-2">
-                  {DEV_QUICK_LOGIN_ACCOUNTS.map((account) => (
-                    <Button
-                      key={account.role}
-                      type="button"
-                      variant="secondary"
-                      className="min-h-11 w-full font-bold text-xs"
-                      disabled={submitting}
-                      onClick={() => quickLogin(account)}
-                    >
-                      {t(account.role)}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 

@@ -191,8 +191,8 @@ The demo Orbit Auth organization is `461c9ad2-afef-4f6c-810c-0a828a51c23f`
 ("Fryto") and each account is an active member. With `TENANCY_FALLBACK=off`, a
 token without that `org` claim is refused with `403 org_required`; the web
 client binds the single organization during sign-in. Credentials stay in the
-team password manager; the hosted demo's quick-login buttons use the shared dev
-password from `apps/web/src/lib/dev-quick-login.ts`.
+team password manager. The web login page has no shortcut buttons; sign in with
+the mobile number and password.
 
 Do not add a row for an account until its role is assigned and it has signed in
 at least once. A subject ID that is not in `identity.access_subjects` is not yet
