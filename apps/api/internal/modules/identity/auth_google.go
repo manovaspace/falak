@@ -187,7 +187,7 @@ func (h GoogleSSO) start(c fiber.Ctx) error {
 	purpose := ssoPurposeSignIn
 	body := map[string]string{"redirect_uri": h.RedirectURI, "return_to": returnTo}
 	if token != "" {
-		if err := h.beforeInviteAccept(c.Context(), token); err != nil {
+		if err := h.beforeInviteAccept(c, token); err != nil {
 			return err
 		}
 		purpose = ssoPurposeInvite
@@ -205,9 +205,32 @@ func (h GoogleSSO) start(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"authorization_url": authorizationURL})
 }
 
-// beforeInviteAccept is the seat check hook for a Google invitation. The rule
-// belongs to a later slice; until then every invitation passes.
-func (h GoogleSSO) beforeInviteAccept(_ context.Context, _ string) error {
+// beforeInviteAccept is the seat check of a Google invitation, run when the
+// sign-in starts. The subject is not known yet, so a signed-in holder of a role is
+// checked like anyone else. The check holds the seat lock only while it counts:
+// the sign-in continues after it. A Google invitation whose seat is taken
+// between this check and the finish is refused by the role grant
+// (GrantInviteRoles): the person still signs in, with membership and no Falak
+// role, and the refusal is logged at WARN with the identifiers only. A refused
+// start answers 403 workspace_full and creates no hand-off. A preview refusal
+// passes, so the gateway answers the invitation error itself.
+func (h GoogleSSO) beforeInviteAccept(c fiber.Ctx, token string) error {
+	org, checked, err := inviteSeatOrg(c, h.Client, h.GatewayURL, h.Tenants, token)
+	if err != nil {
+		return ssoUnavailable()
+	}
+	if !checked {
+		return nil
+	}
+	if h.Access == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "invitation seats are not configured")
+	}
+	err = h.Access.WithSeatLock(c.Context(), org, func(ctx context.Context) error {
+		return h.Access.AdmitSeat(ctx, org, 0)
+	})
+	if err != nil {
+		return seatFailure(err)
+	}
 	return nil
 }
 

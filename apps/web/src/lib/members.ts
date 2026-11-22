@@ -62,13 +62,15 @@ export function canManageMember(
 export type MemberRowActions = {
   tierOptions: MemberTier[];
   suspend: boolean;
+  reactivate: boolean;
   remove: boolean;
 };
 
 /**
- * The row actions a caller gets. Nobody changes their own tier, suspends or
- * removes themselves here. A suspended member gets no suspend action, because
- * the API has no reactivate call.
+ * The row actions a caller gets. Nobody changes their own tier, suspends,
+ * reactivates or removes themselves here. A suspended member gets reactivate
+ * instead of suspend; an active one gets suspend. Owners act on anyone, admins
+ * on plain members only (canManageMember).
  */
 export function memberRowActions(input: {
   caller: MemberTier | null;
@@ -77,12 +79,18 @@ export function memberRowActions(input: {
 }): MemberRowActions {
   const { caller, target, self } = input;
   if (self !== null && target.subject === self) {
-    return { tierOptions: [], suspend: false, remove: false };
+    return {
+      tierOptions: [],
+      suspend: false,
+      reactivate: false,
+      remove: false,
+    };
   }
   const manage = canManageMember(caller, target.tier);
   return {
     tierOptions: tierChangeOptions(caller, target.tier),
     suspend: manage && target.status === "active",
+    reactivate: manage && target.status === "suspended",
     remove: manage,
   };
 }
@@ -121,6 +129,7 @@ export type MemberOperation =
   | "revoke"
   | "tier"
   | "suspend"
+  | "reactivate"
   | "remove";
 
 export type MemberErrorContext = {
@@ -128,6 +137,10 @@ export type MemberErrorContext = {
   /** Read when the failure happens, so a request that died offline gets offline copy. */
   online: boolean;
 };
+
+function isInviteAction(action: MemberOperation): boolean {
+  return action === "invite" || action === "resend";
+}
 
 function lastOwnerKey(action: MemberOperation): MessageKey {
   if (action === "tier") return "memberErrorLastOwnerTier";
@@ -157,6 +170,10 @@ export function memberErrorKey(
   if (code === "invalid_tier") return "memberErrorTier";
   if (code === "invalid_contact") return "memberErrorContact";
   if (code === "invite_expired") return "memberErrorExpired";
+  if (code === "role_required") return "memberErrorRoleRequired";
+  if (code === "plan_limit_reached" && isInviteAction(context.action)) {
+    return "memberErrorSeatsFull";
+  }
   if (code === "not_owner") return "memberErrorNotOwner";
   if (code === "session_expired") return "memberErrorSession";
   if (status === 0) return context.online ? "networkError" : "offlineError";
@@ -166,7 +183,7 @@ export function memberErrorKey(
   if (status === 403) return "memberErrorForbidden";
   if (status === 404) return "memberErrorNotFound";
   if (status === 409) {
-    if (context.action === "invite" || context.action === "resend") {
+    if (isInviteAction(context.action)) {
       return "memberErrorAlreadyInvited";
     }
     return "memberErrorConflict";
@@ -291,12 +308,38 @@ export function inviteState(
 }
 
 /**
- * Invitations the API still reports as open. One whose time has run out stays
+ * Invitations that are still open or have run out. One whose time has run out stays
  * in this list, because it can still be resent or revoked; `inviteState` tells
  * the two apart for display.
  */
 export function isPendingInvite(invite: MemberInvite): boolean {
-  return reportedInviteState(invite) === "pending";
+  const state = reportedInviteState(invite);
+  return state === "pending" || state === "expired";
+}
+
+/**
+ * Pending invitations first, then the expired ones, each group in the order
+ * the API gave. Returns a new array.
+ */
+export function sortPendingInvites(
+  invites: readonly MemberInvite[],
+  now: Date = new Date(),
+): MemberInvite[] {
+  const rank = (invite: MemberInvite) =>
+    inviteState(invite, now) === "expired" ? 1 : 0;
+  return invites
+    .map((invite, index) => ({ invite, index }))
+    .sort((a, b) => rank(a.invite) - rank(b.invite) || a.index - b.index)
+    .map(({ invite }) => invite);
+}
+
+/**
+ * Whether resending needs the invite form instead of a plain resend: a member
+ * invitation carries its Falak role, and one stored without a role must get one
+ * before it is sent again.
+ */
+export function resendNeedsRole(invite: MemberInvite): boolean {
+  return inviteTier(invite) === "member" && !invite.role;
 }
 
 /** The phone or email an invite was sent to; empty when neither is set. */
@@ -307,6 +350,16 @@ export function inviteContact(invite: MemberInvite): string {
 /** A stored +98 mobile reads as people type it (09…); any other contact is returned as it is. */
 export function contactForDisplay(contact: string): string {
   return /^\+989\d{9}$/.test(contact) ? `0${contact.slice(3)}` : contact;
+}
+
+/** A contact as shown: a phone in the reader's digits, an email exactly as written. */
+export function contactText(
+  contact: string,
+  localizeDigits: (value: string) => string,
+): string {
+  return contact.includes("@")
+    ? contact
+    : localizeDigits(contactForDisplay(contact));
 }
 
 /** A resend keeps the invite's tier; members are the default when the API sends none. */

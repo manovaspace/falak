@@ -31,6 +31,7 @@ type inviteRoleStore struct {
 	grants      []inviteGrant
 	deleted     []string
 	activated   []string
+	seats       seatState
 }
 
 type inviteGrant struct {
@@ -195,6 +196,7 @@ func createInviteRoleCase(t *testing.T, store AccessStore, server string, body s
 func TestCreateInviteWithMemberRoleStoresTheRole(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
 	store := newInviteRoleStore()
 
 	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"staff"}`)
@@ -297,6 +299,7 @@ func TestCreateInviteRoleIsRefusedWhenTheCallerCannotGrantIt(t *testing.T) {
 func TestCreateInviteStoreFailureRevokesTheInvitation(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
 	gateway.reply("DELETE "+memberOrgPath+"/invites/inv-1", http.StatusOK, `{"status":"revoked"}`)
 	store := newInviteRoleStore()
 	store.putErr = errors.New("connection reset")
@@ -317,9 +320,10 @@ func TestCreateInviteStoreFailureRevokesTheInvitation(t *testing.T) {
 func TestCreateInviteSendsTheAcceptURLFromTheTemplate(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
 	fixture := memberAppWith(t, server.URL, newInviteRoleStore(), "https://{slug}.falak.demo.manova.space")
 
-	if status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member"}`, nil); status != http.StatusCreated {
+	if status, raw := fixture.do(t, http.MethodPost, "/api/v1/members/invites", `{"email":"new@example.test","tier":"member","role":"staff"}`, nil); status != http.StatusCreated {
 		t.Fatalf("status = %d %s, want 201", status, raw)
 	}
 	var sent map[string]string

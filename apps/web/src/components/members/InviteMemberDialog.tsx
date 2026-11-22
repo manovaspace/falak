@@ -23,6 +23,7 @@ import { type MessageKey, useI18n } from "../../lib/i18n";
 import { inviteTierHelpKey } from "../../lib/invite-acceptance";
 import {
   contactForDisplay,
+  contactText,
   inviteLinkFor,
   isValidInviteEmail,
   type MemberTier,
@@ -34,9 +35,6 @@ import { toE164IranMobile } from "../../lib/phone";
 import { StepSection } from "../wizards/StepContent";
 
 type IssuedInvite = { contact: string; link: string | null };
-
-/** The access choice that sends no role. */
-const DECIDE_LATER = "decide-later";
 
 /** Roles the invite form never offers: the tier and the admin roles cover them. */
 const NOT_OFFERED_ROLES: ReadonlySet<string> = new Set([
@@ -88,7 +86,7 @@ export function InviteLinkContent({
     typeof navigator !== "undefined" && typeof navigator.share === "function";
   const sendTo = t("inviteLinkSendTo").replace(
     "{contact}",
-    localizeDigits(contactForDisplay(contact)),
+    contactText(contact, localizeDigits),
   );
 
   return (
@@ -174,26 +172,48 @@ export function InviteLinkDialog({
   );
 }
 
+/** Values a resend or an edit starts from. The contact is what the invite was sent to. */
+export type InvitePrefill = {
+  channel: "phone" | "email";
+  contact: string;
+  tier: MemberTier;
+  role: string;
+};
+
 /**
- * Invite a member by phone or email. The first step takes the contact and the
- * tier; the second shows the link once. Tiers offered are the ones the caller
- * may grant.
+ * Invite a member by phone or email. The first step takes the contact, the tier
+ * and, for a member, the Falak role (required); the second shows the link once.
+ * Tiers offered are the ones the caller may grant. A member needs the caller to
+ * read and assign roles, so the member tier is disabled otherwise, with the reason.
  */
 export function InviteMemberDialog({
   tiers,
   onClose,
+  prefill,
 }: {
   tiers: readonly MemberTier[];
   onClose: () => void;
+  prefill?: InvitePrefill;
 }) {
   const { locale, t } = useI18n();
   const create = useCreateMemberInvite();
-  const [channel, setChannel] = useState<"phone" | "email">("phone");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [tier, setTier] = useState<MemberTier>(tiers[0] ?? "member");
-  const [role, setRole] = useState<string>("");
+  const [channel, setChannel] = useState<"phone" | "email">(
+    prefill?.channel ?? "phone",
+  );
+  const [phone, setPhone] = useState(
+    prefill?.channel === "phone" ? contactForDisplay(prefill.contact) : "",
+  );
+  const [email, setEmail] = useState(
+    prefill?.channel === "email" ? prefill.contact : "",
+  );
+  const [tier, setTier] = useState<MemberTier>(
+    prefill && tiers.includes(prefill.tier)
+      ? prefill.tier
+      : (tiers[0] ?? "member"),
+  );
+  const [role, setRole] = useState<string>(prefill?.role ?? "");
   const [formError, setFormError] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState(false);
   const [issued, setIssued] = useState<IssuedInvite | null>(null);
   // The access choice needs both: reading the roles and assigning them.
   const permissions = usePermissions();
@@ -204,32 +224,52 @@ export function InviteMemberDialog({
   const assignableRoles = (roles.data ?? []).filter(
     (candidate) => !NOT_OFFERED_ROLES.has(candidate.key),
   );
-  const showRoleChoice = canChooseRole && assignableRoles.length > 0;
+  // A member cannot be invited without a role: the caller must be able to
+  // choose one. While the roles load, the tier stays open.
+  const memberBlocked =
+    tiers.includes("member") &&
+    (!canChooseRole ||
+      (roles.isError && !roles.data) ||
+      (roles.isSuccess && assignableRoles.length === 0));
+  const memberOff = memberBlocked && tier === "member";
+  // When the member tier is blocked, the first other tier the caller may use stands in.
+  const activeTier: MemberTier = memberOff
+    ? (tiers.find((candidate) => candidate !== "member") ?? tier)
+    : tier;
+  const showRoleChoice = activeTier === "member" && !memberBlocked;
 
   const submit = async () => {
     setFormError(null);
     let input: MemberInviteInput;
     let contact: string;
-    // A role goes only with the member tier, and only when one was chosen.
-    const roleFields =
-      tier === "member" && showRoleChoice && role !== "" ? { role } : {};
+    if (activeTier === "member" && memberBlocked) {
+      setFormError(t("inviteRoleNeedsAccess"));
+      return;
+    }
     if (channel === "phone") {
       const e164 = toE164IranMobile(phone);
       if (!e164) {
         setFormError(t("invitePhoneInvalid"));
         return;
       }
-      input = { phone: e164, tier, ...roleFields };
       contact = e164;
     } else {
       if (!isValidInviteEmail(email)) {
         setFormError(t("inviteEmailInvalid"));
         return;
       }
-      const address = email.trim();
-      input = { email: address, tier, ...roleFields };
-      contact = address;
+      contact = email.trim();
     }
+    // A member's role is required; it is shown inline under the role field.
+    if (activeTier === "member" && role === "") {
+      setRoleError(true);
+      return;
+    }
+    const roleFields = activeTier === "member" ? { role } : {};
+    input =
+      channel === "phone"
+        ? { phone: contact, tier: activeTier, ...roleFields }
+        : { email: contact, tier: activeTier, ...roleFields };
     try {
       const created = await create.mutateAsync(input);
       setIssued({
@@ -251,6 +291,7 @@ export function InviteMemberDialog({
   const tierOptions = tiers.map((value) => ({
     value,
     label: t(memberTierLabelKey(value)),
+    disabled: value === "member" && memberBlocked,
   }));
 
   return (
@@ -328,19 +369,25 @@ export function InviteMemberDialog({
                   aria-label={t("inviteTierLabel")}
                   size="lg"
                   options={tierOptions}
-                  value={tier}
+                  value={activeTier}
                   onChange={(value) => {
                     const next = tiers.find((candidate) => candidate === value);
                     if (next) setTier(next);
+                    setRoleError(false);
                   }}
                 />
               ) : (
                 <p className="m-0 text-sm text-foreground">
-                  {t(memberTierLabelKey(tier))}
+                  {t(memberTierLabelKey(activeTier))}
+                </p>
+              )}
+              {memberBlocked && (
+                <p className="m-0 text-xs text-muted-foreground">
+                  {t("inviteRoleNeedsAccess")}
                 </p>
               )}
               <p className="m-0 text-sm text-foreground">
-                {t(inviteTierHelpKey(tier))}
+                {t(inviteTierHelpKey(activeTier))}
               </p>
               {!tiers.includes("owner") && (
                 <p className="m-0 text-xs text-muted-foreground">
@@ -348,25 +395,28 @@ export function InviteMemberDialog({
                 </p>
               )}
             </div>
-            {tier === "member" && showRoleChoice && (
+            {showRoleChoice && (
               <div className="grid gap-1.5">
                 <Label htmlFor="invite-access">{t("inviteAccessLabel")}</Label>
                 <Select
-                  value={role === "" ? DECIDE_LATER : role}
-                  onValueChange={(value: string) =>
-                    setRole(value === DECIDE_LATER ? "" : value)
-                  }
+                  value={role}
+                  disabled={assignableRoles.length === 0}
+                  onValueChange={(value: string) => {
+                    setRole(value);
+                    setRoleError(false);
+                  }}
                 >
                   <SelectTrigger
                     id="invite-access"
-                    className="h-11 text-sm rounded-lg border-border bg-card text-foreground"
+                    aria-invalid={roleError || undefined}
+                    aria-describedby={
+                      roleError ? "invite-access-error" : undefined
+                    }
+                    className="h-11 w-full text-sm rounded-lg border-border bg-card text-foreground"
                   >
-                    <SelectValue />
+                    <SelectValue placeholder={t("inviteRolePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={DECIDE_LATER}>
-                      {t("inviteAccessLater")}
-                    </SelectItem>
                     {assignableRoles.map((candidate) => {
                       const labelKey = systemRoleLabelKey(candidate.key);
                       return (
@@ -377,9 +427,15 @@ export function InviteMemberDialog({
                     })}
                   </SelectContent>
                 </Select>
-                <p className="m-0 text-xs text-muted-foreground">
-                  {t("inviteAccessHelp")}
-                </p>
+                {roleError ? (
+                  <FieldMessage id="invite-access-error">
+                    {t("memberErrorRoleRequired")}
+                  </FieldMessage>
+                ) : (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {t("inviteAccessHelp")}
+                  </p>
+                )}
               </div>
             )}
           </div>

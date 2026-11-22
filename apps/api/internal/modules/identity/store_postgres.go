@@ -22,10 +22,12 @@ type PostgresAccessStore struct {
 	// limits refuses a grant that takes a seat the plan has no room for. nil
 	// admits every grant; the production wiring always sets it (WithLimits).
 	limits planlimits.Limits
+	// seatGate keeps waiters of the invitation seat lock off the connection pool.
+	seatGate seatGate
 }
 
 func NewPostgresAccessStore(db *sql.DB) *PostgresAccessStore {
-	return &PostgresAccessStore{db: db, queries: sqlcgen.New(db)}
+	return &PostgresAccessStore{db: db, queries: sqlcgen.New(db), seatGate: newSeatGate()}
 }
 
 // WithLimits sets the plan limit port the role grants check. It returns the

@@ -889,12 +889,17 @@ export const messages = {
     memberActionsFor: "عملیات برای {name}",
     memberActionChangeTier: "تغییر سطح دسترسی",
     memberActionSuspend: "تعلیق عضویت",
+    memberActionReactivate: "فعال‌سازی عضویت",
     memberActionRemove: "حذف از سازمان",
     memberActionRoles: "مدیریت نقش‌های Falak",
     memberSuspendTitle: "این عضو تعلیق شود؟",
     memberSuspendBody:
-      "تا وقتی تعلیق است دسترسی ندارد و نقش‌های Falak او برداشته می‌شود.",
+      "تا وقتی تعلیق است دسترسی ندارد. نقش‌های Falak او می‌ماند و با فعال‌سازی دوباره برمی‌گردد.",
     memberSuspendConfirm: "تعلیق",
+    memberReactivateTitle: "این عضو دوباره فعال شود؟",
+    memberReactivateBody:
+      "دوباره می‌تواند وارد سازمان شود و نقش‌های Falak او مثل قبل برمی‌گردد.",
+    memberReactivateConfirm: "فعال‌سازی",
     memberRemoveTitle: "حذف از سازمان؟",
     memberRemoveBody:
       "{name} از این سازمان حذف می‌شود و نقش‌های Falak او برداشته می‌شود.",
@@ -923,6 +928,9 @@ export const messages = {
     memberErrorTier: "این سطح دسترسی معتبر نیست.",
     memberErrorInvalid: "اطلاعات واردشده معتبر نیست.",
     memberErrorRejected: "درخواست پذیرفته نشد.",
+    memberErrorRoleRequired: "برای این عضو یک نقش انتخاب کنید.",
+    memberErrorSeatsFull:
+      "ظرفیت اعضای طرح شما پر شده است. یکی از دعوت‌های باز را لغو کنید یا طرح را ارتقا دهید.",
     inviteMember: "دعوت عضو",
     inviteStepContact: "مشخصات",
     inviteStepLink: "لینک دعوت",
@@ -969,12 +977,16 @@ export const messages = {
     inviteSignUpDisabled:
       "ساختن حساب با این دعوت‌نامه الان ممکن نیست. از کسی که شما را دعوت کرده بخواهید دوباره دعوت کند.",
     inviteAcceptFailed: "دعوت‌نامه پذیرفته نشد. دوباره امتحان کنید.",
+    inviteWorkspaceFull:
+      "ظرفیت اعضای این سازمان پر شده است. با مدیر سازمان هماهنگ کنید و دوباره امتحان کنید.",
     inviteReady: "به سازمان پیوستید. حالا وارد شوید.",
     inviteEmailLabel: "ایمیل",
     inviteAccessLabel: "دسترسی",
-    inviteAccessLater: "بعداً تعیین می‌کنم",
+    inviteRolePlaceholder: "یک نقش انتخاب کنید",
+    inviteRoleNeedsAccess:
+      "برای دعوت عضو باید اجازهٔ دیدن و تعیین نقش‌های Falak را داشته باشید.",
     inviteAccessHelp:
-      "اگر فعلاً انتخاب نکنید، عضو بدون دسترسی وارد می‌شود تا مدیر آن را تعیین کند.",
+      "عضو با همین نقش وارد می‌شود. بعداً در بخش اعضا می‌توانید آن را تغییر دهید.",
     invitePhoneInvalid: "شماره موبایل معتبر نیست.",
     inviteEmailInvalid: "ایمیل معتبر نیست.",
     inviteSubmit: "ارسال دعوت",
@@ -2097,12 +2109,17 @@ export const messages = {
     memberActionsFor: "Actions for {name}",
     memberActionChangeTier: "Change tier",
     memberActionSuspend: "Suspend membership",
+    memberActionReactivate: "Reactivate membership",
     memberActionRemove: "Remove from organization",
     memberActionRoles: "Manage Falak roles",
     memberSuspendTitle: "Suspend this member?",
     memberSuspendBody:
-      "While suspended, they have no access and their Falak roles are removed.",
+      "While suspended, they have no access. Their Falak roles are kept and come back when you reactivate them.",
     memberSuspendConfirm: "Suspend",
+    memberReactivateTitle: "Reactivate this member?",
+    memberReactivateBody:
+      "They can use the organization again, with the Falak roles they had.",
+    memberReactivateConfirm: "Reactivate",
     memberRemoveTitle: "Remove from the organization?",
     memberRemoveBody:
       "{name} leaves this organization and their Falak roles are removed.",
@@ -2131,6 +2148,9 @@ export const messages = {
     memberErrorTier: "This tier is not valid.",
     memberErrorInvalid: "The details entered are not valid.",
     memberErrorRejected: "The request was not accepted.",
+    memberErrorRoleRequired: "Choose a role for this member.",
+    memberErrorSeatsFull:
+      "All seats are used. Revoke an open invitation or move to a larger plan.",
     inviteMember: "Invite member",
     inviteStepContact: "Details",
     inviteStepLink: "Invite link",
@@ -2177,12 +2197,16 @@ export const messages = {
     inviteSignUpDisabled:
       "An account cannot be created from this invitation right now. Ask the person who invited you to send a new one.",
     inviteAcceptFailed: "The invitation could not be accepted. Try again.",
+    inviteWorkspaceFull:
+      "This workspace is full. Ask its administrator, then try again.",
     inviteReady: "You have joined. Sign in to continue.",
     inviteEmailLabel: "Email",
     inviteAccessLabel: "Access",
-    inviteAccessLater: "Decide later",
+    inviteRolePlaceholder: "Choose a role",
+    inviteRoleNeedsAccess:
+      "To invite a member you need permission to read and assign Falak roles.",
     inviteAccessHelp:
-      "If you skip this, the member joins without access until an admin sets it.",
+      "The member joins with this role. You can change it later in Members.",
     invitePhoneInvalid: "This is not a valid mobile number.",
     inviteEmailInvalid: "This is not a valid email address.",
     inviteSubmit: "Send invite",

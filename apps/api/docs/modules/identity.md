@@ -253,3 +253,55 @@ values return the standard 400 envelope before list SQL. Optional filters are
 Pending accounts appear first, then most recently seen, with subject ID as the
 unique tie-breaker. Counts and page bounds apply to accounts, and each returned
 account includes all its roles even when filtering by one role.
+
+## Invitation seats
+
+The plan's seat limit counts the subjects that hold a Falak role in the
+organization (`SeatsUsage`, distinct subjects in `identity.role_assignments`).
+Open invitations take a seat too, so an organization cannot invite past its
+limit by sending links it cannot yet staff.
+
+- **Create** (`POST /api/v1/members/invites`): a member invitation needs a
+  Falak role (`role_required`, 400). Before the gateway call the handler counts
+  the roles plus the open invitations from the gateway list. An open invitation
+  is pending and not past `expires_at`; an invitation for the same normalised
+  email or phone is left out because the gateway replaces it. A count that
+  would exceed the limit answers `403 plan_limit_reached` with the usual
+  `PlanLimitError` body. No subscription or no seat limit admits the invite. An
+  upstream list failure answers the same upstream error as before; the invite
+  is never admitted without a count. Owner and admin invitations use the same
+  check, because they also need a seat when accepted.
+- **Accept** (`POST /api/v1/invites/accept` and the public sign-up accept):
+  the handler previews the token through the gateway's public preview to learn
+  the organization (`org_id`, or `org_slug` through the tenant lookup). A preview
+  4xx forwards the request so the gateway answers; a preview 5xx or transport
+  failure answers `502` and nothing is forwarded. Under `WithSeatLock` of the
+  organization, a signed-in subject that already holds a role skips the check.
+  Anyone else needs one free seat counted over roles only (open invitations do
+  not count on accept). A full organization answers `403 workspace_full` and the
+  gateway is not called, so the link stays valid.
+- **Google sign-in with an invitation** (`beforeInviteAccept`): the check runs at
+  start, when no subject is known, under the same lock. The race between start
+  and finish is closed by `GrantInviteRoles`, which checks the limit again under
+  the role-assignment lock. A grant refused by the limit leaves the membership
+  without a role; the handler logs it at WARN with the organization, invitation
+  and subject identifiers only, and the person sees the "access is being set
+  up" screen.
+- **Lock.** `WithSeatLock` takes the session advisory lock
+  `pg_try_advisory_lock(812442, hashtext(org_id))` on one pinned connection and
+  polls it for up to 10 seconds (`errSeatLockBusy`, answered `503
+  service_unavailable`). The key space is separate from the role-assignment lock
+  (`812441`, `pg_advisory_xact_lock`), because the grant takes that lock on
+  another connection while the seat lock is held. The section context is bounded
+  to 30 seconds; release runs on the pinned connection with a context that is
+  not cancelled, and a failed or unconfirmed unlock closes that connection so the
+  server drops the lock. Before it pins a connection, a request passes a gate
+  inside the process: one section per organization and four in all, so waiting
+  requests hold no connection. A section holds one pooled connection while its
+  inner calls use another (`database.DefaultPool` is 20); when the pool is
+  exhausted the request answers `503`, and it never admits silently.
+- **Status.** `GET /api/v1/members/invites` passes the gateway status through.
+  A pending invitation whose `expires_at` is in the past is answered `expired`.
+  Other gateway statuses pass through unchanged; the list is not filtered.
+- **Tokens.** The invitation token travels only in request bodies and is never
+  logged or placed in an error message.

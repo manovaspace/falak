@@ -200,6 +200,7 @@ export type SignUpFailure =
   | "account-exists"
   | "invalid"
   | "sign-up-disabled"
+  | "workspace-full"
   | "rate-limited"
   | "unavailable";
 
@@ -239,7 +240,14 @@ export async function acceptInviteWithSignup(
   if (response.status === 400 || response.status === 404) {
     return { ok: false, reason: "invalid" };
   }
-  if (response.status === 403) return { ok: false, reason: "sign-up-disabled" };
+  if (response.status === 403) {
+    return {
+      ok: false,
+      reason: (await isWorkspaceFull(response))
+        ? "workspace-full"
+        : "sign-up-disabled",
+    };
+  }
   if (response.status === 429) return { ok: false, reason: "rate-limited" };
   if (!response.ok) return { ok: false, reason: "unavailable" };
   const body = (await readJson(response)) as Record<string, unknown> | null;
@@ -253,7 +261,19 @@ export async function acceptInviteWithSignup(
   return { ok: true, orgId: body.org_id, identifier };
 }
 
-export type SignedInAcceptFailure = "not-for-account" | "unavailable";
+export type SignedInAcceptFailure =
+  | "not-for-account"
+  | "workspace-full"
+  | "unavailable";
+
+/**
+ * Whether a 403 says the organization has no free seat. The envelope's error
+ * is the machine code; the invitation stays pending, so the person may retry.
+ */
+async function isWorkspaceFull(response: Response): Promise<boolean> {
+  const body = (await readJson(response)) as { error?: unknown } | null;
+  return body?.error === "workspace_full";
+}
 
 /**
  * Whether the API refused the invitation itself. Orbit Auth answers one error
@@ -287,6 +307,9 @@ export async function acceptInviteSignedIn(
   }
   if (isInviteRefused(response.status)) {
     return { ok: false, reason: "not-for-account" };
+  }
+  if (response.status === 403 && (await isWorkspaceFull(response))) {
+    return { ok: false, reason: "workspace-full" };
   }
   if (!response.ok) return { ok: false, reason: "unavailable" };
   const body = (await readJson(response)) as {

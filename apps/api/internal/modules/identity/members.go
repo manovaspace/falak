@@ -1,19 +1,23 @@
 package identity
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
 // Organization members. Orbit Auth owns memberships, tiers, suspension and
@@ -215,9 +219,11 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
 	}
+	now := time.Now()
 	invites := make([]MemberInvite, 0, len(listing.Invites))
 	for _, invite := range listing.Invites {
 		member := memberInviteFrom(invite)
+		member.Status = inviteStatusAt(invite, now)
 		member.Role = roles[invite.ID]
 		invites = append(invites, member)
 	}
@@ -235,10 +241,12 @@ type createInviteResponse struct {
 }
 
 // createInvite sends an invitation by phone or email with the requested tier.
-// An optional role is a Falak role key granted when the invitation is accepted
-// through Falak; it is validated before the gateway is called and stored with
-// the invitation after the gateway answers. The gateway may not accept phone
-// yet; its error is passed through.
+// A member-tier invitation carries a Falak role key, granted when the invitation
+// is accepted through Falak; it is validated before the gateway is called and
+// stored with the invitation after the gateway answers. Before the gateway is
+// called, the invitation must fit the plan's seats: the roles and the open
+// invitations count, and a full plan answers 403 plan_limit_reached. The gateway
+// may not accept phone yet; its error is passed through.
 func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	principal, err := memberPrincipal(c)
 	if err != nil {
@@ -279,16 +287,39 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		Invite gatewayInvite `json:"invite"`
 		Token  string        `json:"token"`
 	}
-	if err := h.gatewayCall(c, http.MethodPost, orgInvitesPath(principal.OrgID), body, &created); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	if roleKey != "" {
-		if err := h.Store.PutInviteRole(c.Context(), created.Invite.ID, roleKey, principal.Subject); err != nil {
-			// No invitation may exist without the role it was created with, so the
-			// new invitation is revoked. The revoke is best effort.
-			h.revokeUnstoredInvite(c, principal, created.Invite.ID)
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to store the invitation role")
+	// The seat check counts the roles and the open invitations, and the gateway
+	// create runs under the same organization's seat lock, so two creates cannot
+	// both take the last seat. A refused create never reaches the gateway.
+	err = h.Store.WithSeatLock(c.Context(), principal.OrgID, func(ctx context.Context) error {
+		var listing struct {
+			Invites []gatewayInvite `json:"invites"`
 		}
+		if err := h.gatewayCall(c, http.MethodGet, orgInvitesPath(principal.OrgID), nil, &listing); err != nil {
+			return err
+		}
+		pending := openInviteSeats(listing.Invites, email, phone, time.Now())
+		if err := h.Store.AdmitSeat(ctx, principal.OrgID, pending); err != nil {
+			return err
+		}
+		if err := h.gatewayCall(c, http.MethodPost, orgInvitesPath(principal.OrgID), body, &created); err != nil {
+			return err
+		}
+		if roleKey != "" {
+			if err := h.Store.PutInviteRole(ctx, created.Invite.ID, roleKey, principal.Subject); err != nil {
+				// No invitation may exist without the role it was created with, so the
+				// new invitation is revoked. The revoke is best effort.
+				h.revokeUnstoredInvite(c, principal, created.Invite.ID)
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to store the invitation role")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
+		return middleware.RespondFailure(c, seatFailure(err))
 	}
 	token := created.Invite.Token
 	if token == "" {
@@ -328,14 +359,18 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"id": id, "status": result.Status})
 }
 
-// checkInviteRole validates the optional Falak role of a new invitation and
-// returns its key, or "" when none is requested. A role is allowed only with the
-// member tier. It must be an existing role of the organization, other than
+// checkInviteRole validates the Falak role of a new invitation and returns its
+// key. A member-tier invitation requires a role (role_required). Owner and admin
+// invitations carry none, and a role with them is refused. A role is allowed
+// only with the member tier. It must be an existing role of the organization, other than
 // owner, admin or developer, and the caller must hold iam.assignments.manage and
 // pass the same delegation check as a role assignment.
 func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, error) {
 	roleKey := strings.TrimSpace(raw)
 	if roleKey == "" {
+		if tier == tierMember {
+			return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
+		}
 		return "", nil
 	}
 	if tier != tierMember {

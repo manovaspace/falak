@@ -173,6 +173,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Authenticator: dependencies.Authenticator,
 		Store:         dependencies.AccessStore,
 		Provisioner:   dependencies.OrgProvisioner,
+		Tenants:       tenantLookup(dependencies.TenantResolver),
 	}.Register(v1)
 	identity.GoogleSSO{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,

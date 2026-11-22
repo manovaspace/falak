@@ -35,6 +35,14 @@ const ownerGuardSQL = `
 // never block each other.
 const advisoryLockNamespaceIAM = 812441
 
+// advisoryLockNamespaceSeats is the first key of the session advisory lock that
+// serializes the invitation seat checks of one organization (WithSeatLock). It
+// is a different key space from advisoryLockNamespaceIAM on purpose: the grant
+// that follows an accept takes the IAM lock on another connection while the
+// seat lock is held, so the two must never be the same lock. Nothing takes the
+// seat lock while it holds the IAM lock, so the two cannot deadlock.
+const advisoryLockNamespaceSeats = 812442
+
 func lockIAMTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) error {
 	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2::text))`, advisoryLockNamespaceIAM, orgID.String())
 	return err

@@ -33,6 +33,7 @@ function ActionIcon({
 export type MemberAction =
   | { kind: "tier"; tier: MemberTier }
   | { kind: "suspend" }
+  | { kind: "reactivate" }
   | { kind: "remove" }
   | { kind: "roles" };
 
@@ -96,6 +97,18 @@ export function MemberActionsSheet({
             >
               <span className="text-sm font-semibold">
                 {t("memberActionSuspend")}
+              </span>
+            </Row>
+          )}
+          {actions.reactivate && (
+            <Row
+              className="touch-target"
+              chevron
+              leading={<ActionIcon name="check" className={neutralIcon} />}
+              onPress={() => onAction({ kind: "reactivate" })}
+            >
+              <span className="text-sm font-semibold">
+                {t("memberActionReactivate")}
               </span>
             </Row>
           )}

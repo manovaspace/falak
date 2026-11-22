@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // SeatsUsage counts the seats of an organization: the distinct subjects that
@@ -40,4 +41,39 @@ func (s *PostgresAccessStore) admitNewSeatTx(ctx context.Context, tx *sql.Tx, or
 		return nil
 	}
 	return s.limits.AdmitTx(ctx, tx, org, planlimits.MeterSeats, 1, SeatsUsage)
+}
+
+// AdmitSeat checks that one more seat fits the plan when the organization's
+// open invitations also take seats. pending is the number of open invitations
+// the caller counted; an accept passes zero, because the invitation it accepts
+// is not an open seat and the subject's own seat is the one being checked. The
+// check runs outside a transaction (planlimits.Limits.Admit), so the caller holds
+// WithSeatLock for the organization. The role grant that follows an accept
+// checks again under the role-assignment lock (GrantInviteRoles). It returns a
+// *planlimits.LimitError when the seats are full, and nil when the organization
+// has no subscription, the plan has no seat limit, or the store has no limits.
+func (s *PostgresAccessStore) AdmitSeat(ctx context.Context, org uuid.UUID, pending int64) error {
+	if s.limits == nil {
+		return nil
+	}
+	return s.limits.Admit(ctx, org, planlimits.MeterSeats, 1,
+		func(ctx context.Context, q planlimits.Querier, org uuid.UUID) (int64, error) {
+			seats, err := SeatsUsage(ctx, q, org)
+			if err != nil {
+				return 0, err
+			}
+			return seats + pending, nil
+		})
+}
+
+// SubjectHoldsSeat reports whether the subject holds any role assignment in the
+// organization, which is the seat the plan counts (SeatsUsage). An accept by such
+// a subject adds no seat.
+func (s *PostgresAccessStore) SubjectHoldsSeat(ctx context.Context, org uuid.UUID, subject string) (bool, error) {
+	var holds bool
+	ctx = tenancy.WithOrg(ctx, org)
+	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE org_id=$1 AND subject=$2)`, org, subject).Scan(&holds)
+	})
+	return holds, err
 }

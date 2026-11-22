@@ -133,6 +133,7 @@ import {
   listProviders,
   listRoleAssignments,
   putPeopleDocument,
+  reactivateMember,
   recordExpensePayment,
   removeMember,
   replaceRoleAssignment,
@@ -645,6 +646,13 @@ export class OpsApiClient {
   ): Promise<SetMemberTierResponses[200]> {
     return this.read(
       setMemberTier({ client: this.sdkClient, path: { subject }, body }),
+    );
+  }
+
+  /** Reactivates one suspended membership. */
+  reactivateMember(subject: string): Promise<MemberStatusResult> {
+    return this.read(
+      reactivateMember({ client: this.sdkClient, path: { subject } }),
     );
   }
 

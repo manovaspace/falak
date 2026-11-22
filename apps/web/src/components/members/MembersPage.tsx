@@ -23,6 +23,7 @@ import { useIamRoles } from "../../lib/data/iam";
 import {
   useMemberPage,
   useMemberScan,
+  useReactivateMember,
   useRemoveMember,
   useSelfMember,
   useSetMemberTier,
@@ -125,6 +126,7 @@ export function MembersPage() {
   const roles = useIamRoles(canReadRoles);
   const setTier = useSetMemberTier();
   const suspend = useSuspendMember();
+  const reactivate = useReactivateMember();
   const remove = useRemoveMember();
 
   // A scan returns every match, so this view pages it locally; a server page
@@ -161,7 +163,10 @@ export function MembersPage() {
 
   const perform = async (
     run: () => Promise<unknown>,
-    operation: Extract<MemberOperation, "tier" | "suspend" | "remove">,
+    operation: Extract<
+      MemberOperation,
+      "tier" | "suspend" | "reactivate" | "remove"
+    >,
   ) => {
     try {
       await run();
@@ -211,6 +216,16 @@ export function MembersPage() {
       });
       if (!confirmed) return;
       await perform(() => suspend.mutateAsync(member.subject), "suspend");
+      return;
+    }
+    if (action.kind === "reactivate") {
+      const confirmed = await confirm({
+        title: t("memberReactivateTitle"),
+        body: t("memberReactivateBody"),
+        confirmLabel: t("memberReactivateConfirm"),
+      });
+      if (!confirmed) return;
+      await perform(() => reactivate.mutateAsync(member.subject), "reactivate");
       return;
     }
     const confirmed = await confirm({
@@ -361,7 +376,9 @@ export function MembersPage() {
                 aria-label={t("sectionMembers")}
               />
             ) : null}
-            {canInvite && <PendingInvites canManage={canInvite} />}
+            {canInvite && (
+              <PendingInvites canManage={canInvite} tiers={tiers} />
+            )}
           </div>
         }
       >

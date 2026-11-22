@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -50,9 +51,16 @@ type InvitesHandler struct {
 	Store AccessStore
 	// Provisioner provisions the accepted organization before its roles are granted.
 	Provisioner OrgProvisioner
+	// Tenants resolves an organization slug when the preview answers no org_id.
+	// nil leaves such an accept without a seat check, so it is refused with 502.
+	Tenants TenantLookup
 	// Logger records grant failures. nil uses slog.Default.
 	Logger *slog.Logger
 }
+
+// acceptGrant grants the Falak roles of an accepted invitation. It runs on a 2xx
+// answer, before the answer is written, and under the seat lock of the accept.
+type acceptGrant func(ctx context.Context, c fiber.Ctx, raw []byte)
 
 // Register mounts the invitation proxies on the versioned group. The two public
 // routes take no credentials and forward none. The signed-in route needs a
@@ -64,22 +72,79 @@ func (h InvitesHandler) Register(v1 fiber.Router) {
 }
 
 func (h InvitesHandler) preview(c fiber.Ctx) error {
-	return h.relay(c, invitePreviewPath, false, nil)
+	return h.relay(c.Context(), c, invitePreviewPath, false, nil)
 }
 
 func (h InvitesHandler) acceptWithSignup(c fiber.Ctx) error {
-	return h.relay(c, inviteSignupAcceptPath, false, h.grantSignupAccept)
+	return h.acceptGuarded(c, inviteSignupAcceptPath, false, "", h.grantSignupAccept)
 }
 
 func (h InvitesHandler) acceptSigned(c fiber.Ctx) error {
-	return h.relay(c, inviteAcceptPath, true, h.grantSignedAccept)
+	return h.acceptGuarded(c, inviteAcceptPath, true, middleware.SubjectFromContext(c.Context()), h.grantSignedAccept)
+}
+
+// acceptGuarded runs an accept under the seat check of its organization. The
+// token is previewed first to learn the organization. A preview refusal (4xx) is
+// forwarded, so the gateway answers it; a preview failure is a 502 and nothing is
+// forwarded. Under WithSeatLock, a signed-in subject that already holds a role
+// adds no seat and skips the check. Any other accept is refused with 403
+// workspace_full when the roles fill the plan's seats; a refused accept never
+// reaches the gateway, so the invitation stays usable. An admitted accept is
+// forwarded and granted while the lock is held. subject is empty for the
+// sign-up accept, whose account is new and holds no role.
+func (h InvitesHandler) acceptGuarded(c fiber.Ctx, path string, forwardAuthorization bool, subject string, afterAccept acceptGrant) error {
+	var request struct {
+		Token string `json:"token"`
+	}
+	// A body that does not parse has no token; it is forwarded and the gateway refuses it.
+	_ = json.Unmarshal(c.Body(), &request)
+	org, checked, err := inviteSeatOrg(c, h.Client, h.GatewayURL, h.Tenants, request.Token)
+	if err != nil {
+		return inviteUpstreamFailure(c)
+	}
+	if !checked {
+		return h.relay(c.Context(), c, path, forwardAuthorization, afterAccept)
+	}
+	if h.Store == nil {
+		return middleware.RespondFailure(c, apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "invitation seats are not configured"))
+	}
+	var answer error
+	err = h.Store.WithSeatLock(c.Context(), org, func(ctx context.Context) error {
+		if err := h.admitAccept(ctx, org, subject); err != nil {
+			answer = middleware.RespondFailure(c, seatFailure(err))
+			return nil
+		}
+		answer = h.relay(ctx, c, path, forwardAuthorization, afterAccept)
+		return nil
+	})
+	if err != nil {
+		return middleware.RespondFailure(c, seatFailure(err))
+	}
+	return answer
+}
+
+// admitAccept checks the seat of one accept: nil admits it. A signed-in subject
+// that holds a role keeps its seat; anyone else needs a free seat, counted over
+// the roles only (open invitations are not seats here). The caller holds the
+// seat lock of org.
+func (h InvitesHandler) admitAccept(ctx context.Context, org uuid.UUID, subject string) error {
+	if subject != "" {
+		holds, err := h.Store.SubjectHoldsSeat(ctx, org, subject)
+		if err != nil {
+			return err
+		}
+		if holds {
+			return nil
+		}
+	}
+	return h.Store.AdmitSeat(ctx, org, 0)
 }
 
 // relay sends the raw request body to the gateway path and writes the answer.
 // The caller's bearer token goes upstream only when forwardAuthorization is set.
-// afterAccept, when not nil, runs on a 2xx answer before it is written; it sees
-// the gateway body and never changes the answer.
-func (h InvitesHandler) relay(c fiber.Ctx, path string, forwardAuthorization bool, afterAccept func(fiber.Ctx, []byte)) error {
+// afterAccept, when not nil, runs on a 2xx answer before it is written, with ctx
+// for its own database work; it sees the gateway body and never changes the answer.
+func (h InvitesHandler) relay(ctx context.Context, c fiber.Ctx, path string, forwardAuthorization bool, afterAccept acceptGrant) error {
 	response, err := gatewayRequest(c, h.Client, h.GatewayURL, http.MethodPost, path, c.Body(), forwardAuthorization)
 	if err != nil {
 		return inviteUpstreamFailure(c)
@@ -95,7 +160,7 @@ func (h InvitesHandler) relay(c fiber.Ctx, path string, forwardAuthorization boo
 	switch {
 	case status >= 200 && status < 300:
 		if afterAccept != nil {
-			afterAccept(c, raw)
+			afterAccept(ctx, c, raw)
 		}
 		contentType := response.Header.Get(fiber.HeaderContentType)
 		if contentType == "" {
@@ -158,7 +223,7 @@ type acceptedInvite struct {
 
 // grantSignupAccept reads the account-creating accept answer. The display name
 // is the one the request body carries; the subject is the new user_id.
-func (h InvitesHandler) grantSignupAccept(c fiber.Ctx, raw []byte) {
+func (h InvitesHandler) grantSignupAccept(ctx context.Context, c fiber.Ctx, raw []byte) {
 	var accepted struct {
 		UserID   string `json:"user_id"`
 		OrgID    string `json:"org_id"`
@@ -166,7 +231,7 @@ func (h InvitesHandler) grantSignupAccept(c fiber.Ctx, raw []byte) {
 		Role     string `json:"role"`
 	}
 	if err := json.Unmarshal(raw, &accepted); err != nil {
-		h.logger().DebugContext(c.Context(), "accepted invitation answer is not readable; no Falak role granted")
+		h.logger().DebugContext(ctx, "accepted invitation answer is not readable; no Falak role granted")
 		return
 	}
 	// The display name is optional. A request body that does not parse gives none.
@@ -174,7 +239,7 @@ func (h InvitesHandler) grantSignupAccept(c fiber.Ctx, raw []byte) {
 		DisplayName string `json:"display_name"`
 	}
 	_ = json.Unmarshal(c.Body(), &request)
-	h.grantAccepted(c.Context(), acceptedInvite{
+	h.grantAccepted(ctx, acceptedInvite{
 		orgID: accepted.OrgID, inviteID: accepted.InviteID, tier: accepted.Role,
 		subject: accepted.UserID, displayName: request.DisplayName,
 	})
@@ -182,7 +247,7 @@ func (h InvitesHandler) grantSignupAccept(c fiber.Ctx, raw []byte) {
 
 // grantSignedAccept reads the signed-in accept answer. The subject is the
 // verified principal, never a value the gateway or the client names.
-func (h InvitesHandler) grantSignedAccept(c fiber.Ctx, raw []byte) {
+func (h InvitesHandler) grantSignedAccept(ctx context.Context, c fiber.Ctx, raw []byte) {
 	var accepted struct {
 		Invite struct {
 			ID    string `json:"id"`
@@ -191,10 +256,10 @@ func (h InvitesHandler) grantSignedAccept(c fiber.Ctx, raw []byte) {
 		} `json:"invite"`
 	}
 	if err := json.Unmarshal(raw, &accepted); err != nil {
-		h.logger().DebugContext(c.Context(), "accepted invitation answer is not readable; no Falak role granted")
+		h.logger().DebugContext(ctx, "accepted invitation answer is not readable; no Falak role granted")
 		return
 	}
-	h.grantAccepted(c.Context(), acceptedInvite{
+	h.grantAccepted(ctx, acceptedInvite{
 		orgID: accepted.Invite.OrgID, inviteID: accepted.Invite.ID, tier: accepted.Invite.Role,
 		subject: middleware.SubjectFromContext(c.Context()),
 	})

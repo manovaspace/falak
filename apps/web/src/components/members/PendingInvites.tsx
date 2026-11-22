@@ -13,20 +13,27 @@ import {
 } from "../../lib/data/members";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import {
-  contactForDisplay,
+  contactText,
   inviteContact,
   inviteLinkFor,
   inviteState,
   inviteTier,
   isPendingInvite,
+  type MemberTier,
   memberErrorKey,
   memberTierLabelKey,
+  resendNeedsRole,
+  sortPendingInvites,
   systemRoleLabelKey,
 } from "../../lib/members";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import { ToneBadge } from "../ui";
-import { InviteLinkDialog } from "./InviteMemberDialog";
+import {
+  InviteLinkDialog,
+  InviteMemberDialog,
+  type InvitePrefill,
+} from "./InviteMemberDialog";
 
 /** A role key's label: the translated copy for a system role, the key otherwise. */
 function roleLabel(role: string, t: (key: MessageKey) => string): string {
@@ -38,7 +45,14 @@ function roleLabel(role: string, t: (key: MessageKey) => string): string {
  * Invitations still waiting, with resend (which rotates the link) and revoke.
  * Shown to owners and admins only, since the list is theirs to manage.
  */
-export function PendingInvites({ canManage }: { canManage: boolean }) {
+export function PendingInvites({
+  canManage,
+  tiers,
+}: {
+  canManage: boolean;
+  /** The tiers the caller may invite with; a resend that needs a role opens the form with them. */
+  tiers: readonly MemberTier[];
+}) {
   const { localizeDigits, t } = useI18n();
   const { confirm } = useDialog();
   const invites = useMemberInvites(canManage);
@@ -49,8 +63,10 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
     contact: string;
     link: string | null;
   } | null>(null);
+  // A member invitation with no stored role is resent through the form, so the role is chosen first.
+  const [editing, setEditing] = useState<InvitePrefill | null>(null);
   const pending = useMemo(
-    () => (invites.data ?? []).filter(isPendingInvite),
+    () => sortPendingInvites((invites.data ?? []).filter(isPendingInvite)),
     [invites.data],
   );
   const busy = resend.isPending || revoke.isPending;
@@ -59,6 +75,15 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
 
   const resendInvite = async (invite: MemberInvite) => {
     setNotice(null);
+    if (resendNeedsRole(invite)) {
+      setEditing({
+        channel: invite.phone ? "phone" : "email",
+        contact: inviteContact(invite),
+        tier: inviteTier(invite),
+        role: "",
+      });
+      return;
+    }
     const tier = inviteTier(invite);
     // A resend keeps the access the invitation was made with.
     const roleFields =
@@ -90,7 +115,7 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
       title: t("inviteRevokeTitle"),
       body: t("inviteRevokeBody").replace(
         "{contact}",
-        localizeDigits(contactForDisplay(inviteContact(invite))),
+        contactText(inviteContact(invite), localizeDigits),
       ),
       confirmLabel: t("inviteRevokeConfirm"),
       tone: "danger",
@@ -119,22 +144,20 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
         {t("pendingInvitesTitle")}
       </h2>
       {invites.isPending ? (
-        <div className="overflow-hidden rounded-xl bg-card border border-border">
-          <RowList variant="flush" aria-busy="true">
-            <Row>
-              <div className="grid gap-1 py-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-            </Row>
-            <Row>
-              <div className="grid gap-1 py-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-            </Row>
-          </RowList>
-        </div>
+        <RowList variant="inset" aria-busy="true">
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+          <Row>
+            <div className="grid gap-1 py-1">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </Row>
+        </RowList>
       ) : invites.isError ? (
         <InlineLoadError
           message={t(
@@ -150,40 +173,16 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
           {t("pendingInvitesEmpty")}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl bg-card border border-border">
-          <RowList variant="flush">
-            {pending.map((invite) => (
-              <Row
-                key={invite.id}
-                trailing={
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="touch-target px-3 text-xs"
-                      disabled={busy}
-                      onClick={() => void resendInvite(invite)}
-                    >
-                      {t("inviteResend")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="touch-target px-3 text-xs text-destructive"
-                      disabled={busy}
-                      onClick={() => void revokeInvite(invite)}
-                    >
-                      {t("inviteRevoke")}
-                    </Button>
-                  </div>
-                }
-              >
+        <RowList variant="inset">
+          {pending.map((invite) => (
+            <Row key={invite.id}>
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="grid min-w-0 gap-0.5">
                   <span
                     dir="ltr"
-                    className="truncate text-sm font-semibold text-foreground"
+                    className="max-w-full justify-self-start truncate text-sm font-semibold text-foreground"
                   >
-                    {localizeDigits(contactForDisplay(inviteContact(invite)))}
+                    {contactText(inviteContact(invite), localizeDigits)}
                   </span>
                   <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     {t(memberTierLabelKey(inviteTier(invite)))}
@@ -197,12 +196,39 @@ export function PendingInvites({ canManage }: { canManage: boolean }) {
                     )}
                   </span>
                 </div>
-              </Row>
-            ))}
-          </RowList>
-        </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="touch-target px-3 text-xs"
+                    disabled={busy}
+                    onClick={() => void resendInvite(invite)}
+                  >
+                    {t("inviteResend")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="touch-target px-3 text-xs text-destructive"
+                    disabled={busy}
+                    onClick={() => void revokeInvite(invite)}
+                  >
+                    {t("inviteRevoke")}
+                  </Button>
+                </div>
+              </div>
+            </Row>
+          ))}
+        </RowList>
       )}
       {notice && <FieldMessage>{notice}</FieldMessage>}
+      {editing && (
+        <InviteMemberDialog
+          tiers={tiers}
+          prefill={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {issued && (
         <InviteLinkDialog
           contact={issued.contact}

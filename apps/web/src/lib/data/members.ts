@@ -135,6 +135,14 @@ export function useSetMemberTier() {
   });
 }
 
+export function useReactivateMember() {
+  const client = useQueryClient();
+  return useMutation<unknown, unknown, string>({
+    mutationFn: (subject) => opsApi.reactivateMember(subject),
+    onSuccess: () => invalidateMembers(client),
+  });
+}
+
 export function useSuspendMember() {
   const client = useQueryClient();
   return useMutation<unknown, unknown, string>({
