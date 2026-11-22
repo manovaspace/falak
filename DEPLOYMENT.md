@@ -101,17 +101,25 @@ re-enable them.
   - `/srv/demo/falak/docker-compose.yml` is rendered from
     [`deploy/demo/docker-compose.yml`](deploy/demo/docker-compose.yml).
   - `/srv/demo/falak/env/demo.env` (mode `600`) holds the API environment
-    and sits outside the mount. It sets `DATABASE_URL`,
-    `ORBIT_AUTH_GATEWAY_URL`, `ORBIT_JWKS_URL`, `CORS_ALLOWED_ORIGINS`, `S3_*`,
-    `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`. Never commit it.
-  - **Host dependencies.** `demo.env` must track the shared service addresses.
-    Orbit Auth gateway is `http://manova-gateway:10001` on the `manova-prod` network
-    (the gateway publishes no host port; health `10014`). As of 2026-11-05 NATS
-    `nats://host.docker.internal:10006`, PostgreSQL loopback `127.0.0.1:10000`.
-    `ORBIT_JWKS_URL` is `https://api.manova.space/.well-known/jwks.json`: `orbit-auth`'s
-    verifier permits plain HTTP only for `localhost`, `127.0.0.1` and
-    `host.docker.internal`, so the services mount the host CA bundle read-only.
-    Splitting the services means
+    and sits outside the mount. It sets `DATABASE_URL`, `BUS_TRANSPORT`,
+    `CORS_ALLOWED_ORIGINS`, `S3_*`, `COOKIE_SECURE` and `DEPLOYMENT_ENVIRONMENT=dev`.
+    Never commit it.
+  - **Host dependencies.** The shared service addresses are set in
+    [`deploy/demo/docker-compose.yml`](deploy/demo/docker-compose.yml), not in `demo.env`.
+    The `x-preview-env` anchor is merged into `environment:` of `api`, `identity`,
+    `expenses` and `inventory`, and `environment` overrides `env_file`, so the older
+    values for these keys in `demo.env` no longer apply and should be removed. The anchor sets:
+    `ORBIT_AUTH_GATEWAY_URL` = `http://manova-preview-gateway-1:10001`,
+    `ORBIT_JWKS_URL` = `http://manova-preview-gateway-1:10001/.well-known/jwks.json`,
+    `BUS_NATS_URL` = `nats://manova-preview-nats-1:4222` and
+    `TENANT_URL_TEMPLATE` = `https://{slug}.falak.demo.manova.space`.
+    These come from the preview Orbit Auth stack: Compose project `manova-preview` on the
+    external `manova-preview` network. Its gateway publishes no host port. Use the full container
+    names; the short names `gateway` and `nats` exist on another network.
+    `orbit-auth` at the commit pinned in `apps/api/go.mod` (345cc44) accepts plain HTTP for a
+    single-label container name, so the JWKS URL is plain HTTP. The services still mount the host
+    CA bundle read-only for `STAFF_JWKS_URL`, which is HTTPS. PostgreSQL is
+    `manova-postgres:5432` on `manova-db`. Splitting the services means
     identity, inventory and expenses all need the bus; a stale `BUS_NATS_URL`
     stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
@@ -127,9 +135,10 @@ re-enable them.
   `manova-postgres:5432` is reachable; Postgres publishes only a loopback host
   port, so `DATABASE_URL` must use the network name
   (`postgres://falak:…@manova-postgres:5432/falak`). `api`, `identity`, `expenses` and
-  `inventory` join the external `manova-prod` network to reach Orbit Auth at
-  `http://manova-gateway:10001`; `api` also uses it for Garage (see the `S3_ENDPOINT`
-  note below). Each service has a read-only root,
+  `inventory` join the external `manova-preview` network to reach the preview Orbit Auth
+  gateway (`manova-preview-gateway-1:10001`) and NATS (`manova-preview-nats-1:4222`).
+  `api` also joins `manova-prod` for Garage (see the `S3_ENDPOINT` note below); the other
+  services do not. Each service has a read-only root,
   the `current/api` mount read-only, tmpfs caches, no capabilities,
   `no-new-privileges` and a memory cap (API, identity, expenses and inventory 256 MB or 192 MB,
   migrate 128 MB).
@@ -154,9 +163,9 @@ re-enable them.
   requests committed, all within 20 s. Compose gives every container a 25 s
   stop grace period. `DB_MAX_OPEN_CONNS` and `DB_MAX_IDLE_CONNS` size each
   process's pool (default 20 and 5).
-- Orbit Auth is required for sign-in. Set `ORBIT_AUTH_GATEWAY_URL` to
-  `http://manova-gateway:10001` and `ORBIT_JWKS_URL` to
-  `https://api.manova.space/.well-known/jwks.json` (see Host dependencies). The gateway serves public keys from
+- Orbit Auth is required for sign-in. `ORBIT_AUTH_GATEWAY_URL` and `ORBIT_JWKS_URL`
+  point at the preview gateway, set in `deploy/demo/docker-compose.yml` (see Host
+  dependencies). The gateway serves public keys from
   `JWT_PUBLIC_KEYS_DIR`; Falak caches the JWKS and verifies RS256 tokens by
   `kid`. Keep the signing private key only in Orbit Auth. Never commit key
   material. The product signs in with mobile number and password; phone OTP is added
@@ -200,6 +209,15 @@ re-enable them.
   imported at cutover.
 - The API image builds from `apps/api` and uses released Go modules, including
   the Orbit Auth version in `apps/api/go.mod`; it does not require a sibling Orbit checkout.
+
+### Sign-in
+
+- The demo signs in against the **preview** Orbit Auth (database `auth_preview`), never
+  production. Demo accounts are preview accounts; do not use production accounts on the demo.
+- Preview mail goes to Mailpit, not to real mailboxes. Open an invitation from the link the
+  members page or the console offers to copy, or from the message in Mailpit.
+- The demo needs the `manova-preview` stack up (gateway and NATS) to start. The API loads the
+  JWKS when it starts, and Compose refuses to start if the `manova-preview` network is missing.
 
 ### What runs for a change
 

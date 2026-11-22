@@ -86,8 +86,8 @@ github.com/klauspost/compress v1.20.4 h1:dD0v/bvxtjCBqQu6sx1TNWkalEY5lNTIe+HY9w8
 github.com/klauspost/compress v1.20.4/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/cpuid/v2 v2.4.0 h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV913Dw=
 github.com/klauspost/cpuid/v2 v2.4.0/go.mod h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU=
-github.com/manovaspace/orbit-auth v0.10.3 h1:4cvvZAbTtkSWDQDw63QL0uHIeE5MbmUMg3S9uZF3X4g=
-github.com/manovaspace/orbit-auth v0.10.3/go.mod h1:A2HEeX/b9kmkDd1zT0APoEEqY6II3/u2SR/ZzpGb6OA=
+github.com/manovaspace/orbit-auth v0.11.1-0.20261122123923-345cc44e2e0f h1:38vI2C/4fzvZzBY47JIyVzHt3VtPE8tEtS4Epapbn0E=
+github.com/manovaspace/orbit-auth v0.11.1-0.20261122123923-345cc44e2e0f/go.mod h1:A2HEeX/b9kmkDd1zT0APoEEqY6II3/u2SR/ZzpGb6OA=
 github.com/manovaspace/orbit-kit v0.1.0 h1:Gr9qXzVt7Y4Cxe1QyP6sDqbhfb+7gzfp8XZj86XeYU0=
 github.com/manovaspace/orbit-kit v0.1.0/go.mod h1:7Oyc9gzAG/S1bq0AzqrZv1pAon2FR+EcVOOlWJX6vng=
 github.com/mattn/go-colorable v0.1.16 h1:+2YjeAe7xP1OQbZW1jERPWWCDLlNqFNCvjiqGiAt84A=
