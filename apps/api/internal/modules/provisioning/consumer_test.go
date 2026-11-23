@@ -210,6 +210,35 @@ func TestOrgCreatedPersistsNameAndSlug(t *testing.T) {
 	}
 }
 
+func TestOrgCreatedWithNoNameAndNoSlugIsDropped(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: uuid.NewString()})
+	if err := consumer.handleOrgCreated(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.provisionCalls) != 0 {
+		t.Fatalf("provision calls = %+v, want none", store.provisionCalls)
+	}
+}
+
+func TestOrgCreatedWithOnlyANameIsProvisioned(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	orgID := uuid.New()
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: orgID.String(), Name: "Cafe"})
+	if err := consumer.handleOrgCreated(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.provisionCalls) != 1 {
+		t.Fatalf("provision calls count = %d, want 1", len(store.provisionCalls))
+	}
+	call := store.provisionCalls[0]
+	if call.orgID != orgID || call.name != "Cafe" || call.slug != "" {
+		t.Fatalf("call = %+v, want org=%s name='Cafe' slug=''", call, orgID)
+	}
+}
+
 func TestOrgSlugChangedUpdatesOnlyTheSlug(t *testing.T) {
 	store := &fakeEventStore{}
 	consumer := NewConsumer(nil, store, testLogger())

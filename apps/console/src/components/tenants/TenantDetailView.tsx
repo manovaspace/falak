@@ -131,7 +131,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                {tenant.name || tenant.slug}
+                {tenant.name || tenant.slug || t("tenant_unnamed")}
               </h1>
               <Badge
                 variant={statusVariant(tenant.subscription?.status)}
@@ -147,12 +147,14 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   {tenant.org_id}
                 </span>
               </span>
-              <span>
-                {t("login_address_label")}:{" "}
-                <span className="font-mono font-medium text-primary">
-                  {tenant.slug}.falak.manova.space
+              {tenant.slug && (
+                <span>
+                  {t("login_address_label")}:{" "}
+                  <span className="font-mono font-medium text-primary">
+                    {tenant.slug}.falak.manova.space
+                  </span>
                 </span>
-              </span>
+              )}
               <span>
                 {t("created_at_label")}:{" "}
                 <span className="font-medium text-foreground">
