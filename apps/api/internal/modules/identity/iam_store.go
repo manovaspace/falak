@@ -213,6 +213,23 @@ func (s *PostgresAccessStore) ListRoleAssignmentEntries(ctx context.Context, sub
 	return entries, nil
 }
 
+// GetRoleAssignmentEntry reads one grant of the caller's organization. The
+// query filters by the organization in ctx, so another organization's id is
+// reported as not found.
+func (s *PostgresAccessStore) GetRoleAssignmentEntry(ctx context.Context, id uuid.UUID) (AssignmentEntry, error) {
+	row, err := s.queries.GetAuthorizationRoleAssignment(ctx, sqlcgen.GetAuthorizationRoleAssignmentParams{OrgID: orgID(ctx), ID: id})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return AssignmentEntry{}, ErrAssignmentNotFound
+	case err != nil:
+		return AssignmentEntry{}, err
+	}
+	return AssignmentEntry{
+		ID: row.ID, Subject: row.Subject, Role: row.RoleKey,
+		ScopeType: row.ScopeType, ScopeID: row.ScopeID,
+	}, nil
+}
+
 // CreateRoleAssignmentEntry adds one scoped grant. An existing identical grant
 // keeps its id, so the endpoint is idempotent.
 func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error) {

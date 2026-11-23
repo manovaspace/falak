@@ -1,13 +1,16 @@
 package identity
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 // Each refusal below is returned before the store is read, so a zero
@@ -45,5 +48,260 @@ func TestIAMRefusalsCarryCodes(t *testing.T) {
 			}
 			iamCodeError(t, response, tt.status, tt.code)
 		})
+	}
+}
+
+// iamEscalationStore is an in-memory AccessStore for the grant and revoke
+// matrix. Methods the matrix does not reach stay nil and panic if called.
+type iamEscalationStore struct {
+	AccessStore
+	roles       []RoleDefinition
+	assignments []AssignmentEntry
+}
+
+func (s *iamEscalationStore) ListRoleDefinitions(context.Context) ([]RoleDefinition, error) {
+	return s.roles, nil
+}
+
+func (s *iamEscalationStore) ListRoleAssignmentEntries(_ context.Context, subject string) ([]AssignmentEntry, error) {
+	var entries []AssignmentEntry
+	for _, entry := range s.assignments {
+		if entry.Subject == subject {
+			entries = append(entries, entry)
+		}
+	}
+	return entries, nil
+}
+
+func (s *iamEscalationStore) CreateRoleAssignmentEntry(_ context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error) {
+	entry := AssignmentEntry{ID: uuid.New(), Subject: input.Subject, Role: input.Role, ScopeType: input.ScopeType, ScopeID: input.ScopeID}
+	s.assignments = append(s.assignments, entry)
+	return entry, nil
+}
+
+func (s *iamEscalationStore) DeleteRoleAssignmentEntry(_ context.Context, id uuid.UUID, _ string) error {
+	for i, entry := range s.assignments {
+		if entry.ID == id {
+			s.assignments = append(s.assignments[:i], s.assignments[i+1:]...)
+			return nil
+		}
+	}
+	return ErrAssignmentNotFound
+}
+
+func (s *iamEscalationStore) GetRoleAssignmentEntry(_ context.Context, id uuid.UUID) (AssignmentEntry, error) {
+	for _, entry := range s.assignments {
+		if entry.ID == id {
+			return entry, nil
+		}
+	}
+	return AssignmentEntry{}, ErrAssignmentNotFound
+}
+
+// iamEscalationFixture is one organization: owner-user holds Owner, admin-user
+// and other-admin hold Admin, developer-user holds Developer and target-user
+// holds Staff. The grant ids are keyed by name.
+func iamEscalationFixture() (*iamEscalationStore, map[string]uuid.UUID) {
+	store := &iamEscalationStore{}
+	for _, def := range SystemRoles() {
+		store.roles = append(store.roles, RoleDefinition{Key: def.Key, Name: def.Key, System: def.System, Permissions: def.Permissions})
+	}
+	grants := make(map[string]uuid.UUID)
+	add := func(name, subject, role string) {
+		id := uuid.New()
+		grants[name] = id
+		store.assignments = append(store.assignments, AssignmentEntry{ID: id, Subject: subject, Role: role})
+	}
+	add("owner", "owner-user", string(RoleOwner))
+	add("developer", "developer-user", string(RoleDeveloper))
+	add("admin-self", "admin-user", string(RoleAdmin))
+	add("admin-other", "other-admin", string(RoleAdmin))
+	add("staff", "target-user", string(RoleStaff))
+	return store, grants
+}
+
+// iamEscalationApp mounts the two assignment routes with the caller as the
+// principal, the way the authenticator sets it.
+func iamEscalationApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		return c.Next()
+	})
+	repository := Repository{Store: store}
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
+	app.Delete("/iam/assignments/:id", repository.DeleteRoleAssignment)
+	return app
+}
+
+// TestIAMPrivilegedAssignmentsNeedUsersAdminsManage covers the Admin and Owner
+// rules: only a holder of users.admins.manage grants or revokes Owner, Admin,
+// Developer or any role with an iam.* or users.* permission, and a grant needs
+// an active member of the organization.
+func TestIAMPrivilegedAssignmentsNeedUsersAdminsManage(t *testing.T) {
+	tests := []struct {
+		name    string
+		caller  string
+		role    authorization.Role
+		method  string
+		grant   string // existing grant to delete, by fixture name
+		unknown bool   // delete an id that is not in the organization
+		body    string
+		status  int
+		code    string // empty when the status alone is the contract
+	}{
+		{"admin grants admin", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants owner", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"owner"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants developer", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"developer"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants a plain member role", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"staff"}`, http.StatusCreated, ""},
+		{"owner grants admin", "owner-user", RoleOwner, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
+		{"developer grants admin", "developer-user", RoleDeveloper, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
+		{"admin deletes another admin's grant", "admin-user", RoleAdmin, http.MethodDelete, "admin-other", false, "", http.StatusForbidden, "role_escalation"},
+		{"admin deletes an owner's grant", "admin-user", RoleAdmin, http.MethodDelete, "owner", false, "", http.StatusForbidden, "role_escalation"},
+		{"admin deletes a plain member grant", "admin-user", RoleAdmin, http.MethodDelete, "staff", false, "", http.StatusNoContent, ""},
+		{"owner deletes an admin's grant", "owner-user", RoleOwner, http.MethodDelete, "admin-other", false, "", http.StatusNoContent, ""},
+		{"delete an id outside the organization", "admin-user", RoleAdmin, http.MethodDelete, "", true, "", http.StatusNotFound, "assignment_not_found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, grants := iamEscalationFixture()
+			app := iamEscalationApp(store, tt.caller, tt.role)
+			path := "/iam/assignments"
+			if tt.grant != "" {
+				path += "/" + grants[tt.grant].String()
+			}
+			if tt.unknown {
+				path += "/" + uuid.New().String()
+			}
+			request := httptest.NewRequest(tt.method, path, strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.code == "" {
+				if response.StatusCode != tt.status {
+					t.Fatalf("status = %d, want %d", response.StatusCode, tt.status)
+				}
+				_ = response.Body.Close()
+				return
+			}
+			iamCodeError(t, response, tt.status, tt.code)
+		})
+	}
+}
+
+func (s *iamEscalationStore) CreateRoleDefinition(_ context.Context, role RoleDefinition, _ string) error {
+	s.roles = append(s.roles, role)
+	return nil
+}
+
+func (s *iamEscalationStore) UpdateRoleDefinition(_ context.Context, key, name string, permissions []authorization.Permission, _ string) error {
+	for i := range s.roles {
+		if s.roles[i].Key == key {
+			s.roles[i].Name = name
+			s.roles[i].Permissions = permissions
+			return nil
+		}
+	}
+	return ErrRoleNotFound
+}
+
+// iamRoleWriteFixture is the escalation fixture plus three custom roles: ops
+// holds one catalog permission, auditor holds only iam.audit.read and
+// role-admin holds iam.roles.manage, a privileged permission.
+func iamRoleWriteFixture() (*iamEscalationStore, map[string]uuid.UUID) {
+	store, grants := iamEscalationFixture()
+	store.roles = append(store.roles,
+		RoleDefinition{Key: "ops", Name: "Ops", Permissions: []authorization.Permission{PermInventoryCatalogRead}},
+		RoleDefinition{Key: "auditor", Name: "Auditor", Permissions: []authorization.Permission{PermIAMAuditRead}},
+		RoleDefinition{Key: "role-admin", Name: "Role admin", Permissions: []authorization.Permission{PermIAMRolesManage}},
+	)
+	return store, grants
+}
+
+// iamRoleWriteApp mounts the role and assignment writes with the caller as the
+// principal.
+func iamRoleWriteApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		return c.Next()
+	})
+	repository := Repository{Store: store}
+	app.Post("/iam/roles", repository.CreateRole)
+	app.Patch("/iam/roles/:key", repository.UpdateRole)
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
+	return app
+}
+
+// TestIAMPrivilegedPermissionsNeedUsersAdminsManage covers rule 3 and the
+// assignment of a privileged custom role: an Admin, which lacks
+// users.admins.manage, cannot put a privileged permission into a role or edit
+// one that already has it, while read-only iam.* permissions stay open.
+func TestIAMPrivilegedPermissionsNeedUsersAdminsManage(t *testing.T) {
+	tests := []struct {
+		name   string
+		caller string
+		role   authorization.Role
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"admin creates a role with users.staff.manage", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin creates a role with iam.roles.manage", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"roles-two","name":"Roles two","permissions":["iam.roles.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin creates a role with only iam.audit.read", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"audit-two","name":"Audit two","permissions":["iam.audit.read"]}`, http.StatusCreated, ""},
+		{"admin creates a role with a non-iam permission", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"catalog-two","name":"Catalog two","permissions":["inventory.catalog.read"]}`, http.StatusCreated, ""},
+		{"admin patches a harmless role to add iam.assignments.manage", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/ops", `{"permissions":["inventory.catalog.read","iam.assignments.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin patches a harmless role to add iam.audit.read", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/ops", `{"permissions":["inventory.catalog.read","iam.audit.read"]}`, http.StatusOK, ""},
+		{"admin edits an already privileged custom role", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusForbidden, "role_escalation"},
+		{"admin assigns a privileged custom role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusForbidden, "role_escalation"},
+		{"admin assigns a read-only iam role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"auditor"}`, http.StatusCreated, ""},
+		{"owner creates a role with users.staff.manage", "owner-user", RoleOwner, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"]}`, http.StatusCreated, ""},
+		{"owner edits an already privileged custom role", "owner-user", RoleOwner, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusOK, ""},
+		{"owner assigns a privileged custom role", "owner-user", RoleOwner, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusCreated, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := iamRoleWriteFixture()
+			app := iamRoleWriteApp(store, tt.caller, tt.role)
+			request := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.code == "" {
+				if response.StatusCode != tt.status {
+					t.Fatalf("status = %d, want %d", response.StatusCode, tt.status)
+				}
+				_ = response.Body.Close()
+				return
+			}
+			iamCodeError(t, response, tt.status, tt.code)
+		})
+	}
+}
+
+func TestPermissionsPrivilegedIgnoresReadOnlyIAMAndUsers(t *testing.T) {
+	tests := []struct {
+		permissions []authorization.Permission
+		want        bool
+	}{
+		{[]authorization.Permission{PermIAMAuditRead, PermIAMRolesRead}, false},
+		{[]authorization.Permission{"users.admins.read"}, false},
+		{[]authorization.Permission{PermInventoryCatalogRead, PermReportsRead}, false},
+		{[]authorization.Permission{PermIAMRolesManage}, true},
+		{[]authorization.Permission{PermIAMAssignmentsManage}, true},
+		{[]authorization.Permission{PermUsersStaffManage}, true},
+		{[]authorization.Permission{PermIAMAuditRead, PermUsersAdminsManage}, true},
+		{nil, false},
+	}
+	for _, tt := range tests {
+		if got := permissionsPrivileged(tt.permissions); got != tt.want {
+			t.Fatalf("permissionsPrivileged(%v) = %t, want %t", tt.permissions, got, tt.want)
+		}
 	}
 }

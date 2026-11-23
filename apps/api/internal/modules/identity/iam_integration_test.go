@@ -27,6 +27,7 @@ type iamHarness struct {
 	db     *sql.DB
 	store  *PostgresAccessStore
 	tokens map[string]string
+	key    *rsa.PrivateKey
 }
 
 func newIAMHarness(t *testing.T) iamHarness {
@@ -121,7 +122,18 @@ func newIAMHarness(t *testing.T) iamHarness {
 		}
 		tokens[subject] = token
 	}
-	return iamHarness{app: app, db: db, store: store, tokens: tokens}
+	return iamHarness{app: app, db: db, store: store, tokens: tokens, key: key}
+}
+
+// token signs an access token for a subject in one organization with the
+// harness key, for subjects the harness does not sign in up front.
+func (h iamHarness) token(t *testing.T, subject string, org uuid.UUID) string {
+	t.Helper()
+	token, err := orbittoken.SignAccessTokenWithOrg(h.key, "iam-key", subject, org.String(), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }
 
 type iamLocations struct{}
@@ -333,3 +345,73 @@ func containsString(values []string, want string) bool {
 func stringPointer(value string) *string { return &value }
 
 func stringSlicePointer(value []string) *[]string { return &value }
+
+// TestIAMPrivilegedGrantsAndRevokes covers the privileged-role rules against the
+// database: an Admin cannot grant or revoke Owner, Admin or Developer, an Owner
+// can, and a revoke of another organization's grant is not found.
+func TestIAMPrivilegedGrantsAndRevokes(t *testing.T) {
+	h := newIAMHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
+
+	for _, subject := range []string{"iam-owner", "iam-second"} {
+		if err := h.store.TouchSubject(ctx, subject); err != nil {
+			t.Fatalf("record subject %s: %v", subject, err)
+		}
+	}
+	ownerGrant, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "iam-owner", Role: string(RoleOwner), ActorSubject: "fixture",
+	})
+	if err != nil {
+		t.Fatalf("grant owner: %v", err)
+	}
+	h.tokens["iam-owner"] = h.token(t, "iam-owner", testutil.OrgID)
+
+	for _, role := range []string{"admin", "owner", "developer"} {
+		denied := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
+			Subject: "iam-target", Role: role,
+		})
+		iamCodeError(t, denied, http.StatusForbidden, "role_escalation")
+	}
+	plain := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
+		Subject: "iam-target", Role: "supervisor",
+	})
+	iamStatus(t, plain, http.StatusCreated)
+	_ = plain.Body.Close()
+
+	adminByOwner := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-owner", assignmentInput{
+		Subject: "iam-target", Role: "admin",
+	})
+	iamStatus(t, adminByOwner, http.StatusCreated)
+	adminGrant := iamDecode[IAMAssignment](t, adminByOwner)
+
+	adminByDeveloper := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-developer", assignmentInput{
+		Subject: "iam-second", Role: "admin",
+	})
+	iamStatus(t, adminByDeveloper, http.StatusCreated)
+	_ = adminByDeveloper.Body.Close()
+
+	supervisors, err := h.store.ListRoleAssignmentEntries(ctx, "iam-supervisor")
+	if err != nil || len(supervisors) != 1 {
+		t.Fatalf("supervisor grants = %+v, %v; want one", supervisors, err)
+	}
+	plainRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+supervisors[0].ID.String(), "iam-admin", nil)
+	iamStatus(t, plainRevoke, http.StatusNoContent)
+	_ = plainRevoke.Body.Close()
+
+	adminRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+adminGrant.ID, "iam-admin", nil)
+	iamCodeError(t, adminRevoke, http.StatusForbidden, "role_escalation")
+	ownerRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+ownerGrant.ID.String(), "iam-admin", nil)
+	iamCodeError(t, ownerRevoke, http.StatusForbidden, "role_escalation")
+
+	ownerAdminRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+adminGrant.ID, "iam-owner", nil)
+	iamStatus(t, ownerAdminRevoke, http.StatusNoContent)
+	_ = ownerAdminRevoke.Body.Close()
+
+	bGrants, err := h.store.ListRoleAssignmentEntries(ctxB, "iam-b-developer")
+	if err != nil || len(bGrants) != 1 {
+		t.Fatalf("org B grants = %+v, %v; want one", bGrants, err)
+	}
+	otherOrg := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bGrants[0].ID.String(), "iam-admin", nil)
+	iamCodeError(t, otherOrg, http.StatusNotFound, "assignment_not_found")
+}

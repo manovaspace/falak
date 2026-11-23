@@ -542,3 +542,56 @@ func TestAcceptGrantsTheOrganizationOfTheGatewayAnswer(t *testing.T) {
 		t.Fatalf("provisioned = %v, want the gateway organization", calls)
 	}
 }
+
+// An Admin cannot invite someone into a custom role carrying a privileged
+// permission, even though it holds the permission itself. The refusal happens
+// before the gateway is called.
+func TestCreateInviteRefusesAPrivilegedCustomRoleForAnAdmin(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	store := newInviteRoleStore()
+	store.definitions = append(store.definitions, RoleDefinition{
+		Key: "role-admin", Name: "Role admin", Permissions: []authorization.Permission{PermIAMRolesManage},
+	})
+	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"role-admin"}`)
+	if status != http.StatusForbidden || !strings.Contains(string(raw), "role_escalation") {
+		t.Fatalf("privileged role = %d %s, want 403 role_escalation", status, raw)
+	}
+	if gateway.count() != 0 {
+		t.Fatal("a privileged role reached the gateway")
+	}
+}
+
+// A custom role whose only iam.* permission is read-only is an ordinary role
+// for an Admin to invite into.
+func TestCreateInviteAllowsAReadOnlyIAMRoleForAnAdmin(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	store := newInviteRoleStore()
+	store.definitions = append(store.definitions, RoleDefinition{
+		Key: "auditor", Name: "Auditor", Permissions: []authorization.Permission{PermIAMAuditRead},
+	})
+	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"auditor"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("read-only role = %d %s, want 201", status, raw)
+	}
+	if store.roles["inv-1"] != "auditor" {
+		t.Fatalf("stored roles = %v, want inv-1 -> auditor", store.roles)
+	}
+}
+
+// The Owner holds users.admins.manage and may invite into a privileged role.
+func TestCreateInviteAllowsAPrivilegedCustomRoleForAnOwner(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	gateway.reply("POST "+memberOrgPath+"/invites", http.StatusOK, inviteCreatedBody)
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
+	store := newInviteRoleStore()
+	store.callerRoles = []authorization.Role{RoleOwner}
+	store.definitions = append(store.definitions, RoleDefinition{
+		Key: "role-admin", Name: "Role admin", Permissions: []authorization.Permission{PermIAMRolesManage},
+	})
+	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"role-admin"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("owner invite = %d %s, want 201", status, raw)
+	}
+}

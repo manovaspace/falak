@@ -364,7 +364,8 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 // invitations carry none, and a role with them is refused. A role is allowed
 // only with the member tier. It must be an existing role of the organization, other than
 // owner, admin or developer, and the caller must hold iam.assignments.manage and
-// pass the same delegation check as a role assignment.
+// pass the same delegation check as a role assignment, plus the privileged-role
+// check (users.admins.manage for a role with a privileged permission).
 func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, error) {
 	roleKey := strings.TrimSpace(raw)
 	if roleKey == "" {
@@ -401,6 +402,9 @@ func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, 
 		return "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
 	}
 	if err := (Repository{Store: h.Store}).requireCanGrant(c, roles, roleKey, "", ""); err != nil {
+		return "", err
+	}
+	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
 		return "", err
 	}
 	return roleKey, nil
