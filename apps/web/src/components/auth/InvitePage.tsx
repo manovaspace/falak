@@ -7,6 +7,7 @@ import {
   Input,
   Label,
   MsisdnInput,
+  OtpInput,
   Skeleton,
 } from "@manovaspace/ui";
 import Link from "next/link";
@@ -47,8 +48,10 @@ import {
   formatInviteExpiry,
   inviteTierHelpKey,
   otherHostInviteUrl,
+  type PhoneCodeFailure,
   type PreviewFailure,
   previewInvite,
+  requestInvitePhoneCode,
   signInIdentifierKind,
   tokenFromFragment,
   tokenFromInput,
@@ -79,13 +82,24 @@ type InviteState =
       otherHost: string | null;
     };
 
-type FieldName = "identifier" | "password" | "name" | "form";
+type FieldName = "identifier" | "password" | "name" | "code" | "form";
 type FieldError = { field: FieldName; key: MessageKey };
+
+/** Seconds a person waits before a new phone code may be requested. */
+const PHONE_CODE_RESEND_SECONDS = 60;
+/** Digits in a phone invitation's one-time code. */
+const PHONE_CODE_LENGTH = 6;
 
 function previewFailureKey(reason: PreviewFailure): MessageKey {
   if (reason === "rate-limited") return "inviteRateLimited";
   if (reason === "invalid") return "inviteInvalid";
   return "inviteUnavailable";
+}
+
+function phoneCodeFailureKey(reason: PhoneCodeFailure): MessageKey {
+  if (reason === "rate-limited") return "inviteCodeRateLimited";
+  if (reason === "invalid") return "inviteInvalid";
+  return "inviteCodeUnavailable";
 }
 
 /**
@@ -155,7 +169,7 @@ function InviteGoogleAction({
 
 function InviteContent() {
   const router = useRouter();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, setLocale, t, localizeDigits } = useI18n();
   const auth = useAuthState();
   const { tenant, ready: tenantReady } = useHostTenant();
   const authOptions = useAuthOptions();
@@ -253,7 +267,14 @@ function InviteContent() {
   // flash its own content while the router leaves.
   const [leaving, setLeaving] = useState(false);
   const [readyNotice, setReadyNotice] = useState(false);
+  // Phone invitations: the one-time code, whether it was sent, and the seconds
+  // left before another may be requested.
+  const [phoneCode, setPhoneCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const otpRef = useRef<HTMLInputElement>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -267,7 +288,40 @@ function InviteContent() {
     setFieldError(null);
     setReadyNotice(false);
     setForceSignIn(false);
+    setPhoneCode("");
+    setCodeSent(false);
+    setResendIn(0);
   };
+
+  // Counts the resend wait down one second at a time.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  const sendPhoneCode = async (inviteToken: string) => {
+    if (sendingCode || resendIn > 0) return;
+    setSendingCode(true);
+    setFieldError(null);
+    const result = await requestInvitePhoneCode(inviteToken);
+    setSendingCode(false);
+    if (!result.ok) {
+      setFieldError({
+        field: "code",
+        key: phoneCodeFailureKey(result.failure),
+      });
+      return;
+    }
+    setCodeSent(true);
+    setPhoneCode("");
+    setResendIn(PHONE_CODE_RESEND_SECONDS);
+  };
+
+  // The code field mounts once the code is sent; focus it then.
+  useEffect(() => {
+    if (codeSent) otpRef.current?.focus();
+  }, [codeSent]);
 
   const submitCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -381,9 +435,16 @@ function InviteContent() {
   const createAccount = async (
     event: FormEvent<HTMLFormElement>,
     inviteToken: string,
+    // The one-time code of a phone invitation; undefined for an email one.
+    code: string | undefined,
   ) => {
     event.preventDefault();
     if (submitting) return;
+    if (code !== undefined && code.length !== PHONE_CODE_LENGTH) {
+      setFieldError({ field: "code", key: "inviteCodeRequired" });
+      otpRef.current?.focus();
+      return;
+    }
     const nameProblem = checkDisplayName(name);
     if (nameProblem) {
       setFieldError({
@@ -414,6 +475,7 @@ function InviteContent() {
       token: inviteToken,
       displayName: name,
       password,
+      phoneCode: code,
     });
     if (!created.ok) {
       setSubmitting(false);
@@ -421,6 +483,21 @@ function InviteContent() {
         // An account already uses the invited contact: sign in instead.
         setForceSignIn(true);
         setPassword("");
+        return;
+      }
+      if (
+        created.reason === "code-required" ||
+        created.reason === "code-invalid"
+      ) {
+        setFieldError({
+          field: "code",
+          key:
+            created.reason === "code-required"
+              ? "inviteCodeRequired"
+              : "inviteCodeInvalid",
+        });
+        setPhoneCode("");
+        otpRef.current?.focus();
         return;
       }
       const key: MessageKey =
@@ -833,7 +910,13 @@ function InviteContent() {
       <div className="flex w-full flex-col gap-4">
         {googleBlock}
         <form
-          onSubmit={(event) => void createAccount(event, invite.token)}
+          onSubmit={(event) =>
+            void createAccount(
+              event,
+              invite.token,
+              isPhone ? phoneCode : undefined,
+            )
+          }
           noValidate
           className="flex w-full flex-col gap-4"
         >
@@ -884,6 +967,69 @@ function InviteContent() {
               </FieldMessage>
             )}
           </div>
+          {isPhone && (
+            <div className="flex w-full flex-col gap-3">
+              {!codeSent && (
+                <p className="m-0 text-sm text-muted-foreground">
+                  {t("inviteCodeIntro")}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-12 w-full font-bold"
+                disabled={sendingCode || resendIn > 0}
+                aria-busy={sendingCode || undefined}
+                onClick={() => void sendPhoneCode(invite.token)}
+              >
+                {t(codeSent ? "inviteCodeResend" : "inviteCodeSend")}
+              </Button>
+              {resendIn > 0 && (
+                // Not a live region: it changes every second.
+                <p className="m-0 text-sm text-muted-foreground">
+                  {t("inviteCodeResendIn").replace(
+                    "{seconds}",
+                    localizeDigits(String(resendIn)),
+                  )}
+                </p>
+              )}
+              {codeSent && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="invite-phone-code">
+                    {t("inviteCodeLabel")}
+                  </Label>
+                  <OtpInput
+                    id="invite-phone-code"
+                    ref={otpRef}
+                    name="one-time-code"
+                    autoComplete="one-time-code"
+                    value={phoneCode}
+                    onValueChange={(value: string) => {
+                      setPhoneCode(value);
+                      setFieldError(null);
+                    }}
+                    maxLength={PHONE_CODE_LENGTH}
+                    locale={locale}
+                    aria-invalid={fieldError?.field === "code" || undefined}
+                    aria-describedby={errorOn("code")}
+                  />
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {t("inviteCodeHelp")}
+                  </p>
+                </div>
+              )}
+              {codeSent && fieldError?.field !== "code" && (
+                <p role="status" className="m-0 text-sm text-muted-foreground">
+                  {t("inviteCodeSent")}
+                </p>
+              )}
+              {fieldError?.field === "code" && (
+                <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                  {errorText}
+                </FieldMessage>
+              )}
+            </div>
+          )}
           {fieldError?.field === "form" && (
             <FieldMessage id={ERROR_ID} variant="error" role="alert">
               {errorText}
@@ -892,7 +1038,9 @@ function InviteContent() {
           <Button
             type="submit"
             className="h-12 w-full font-bold"
-            disabled={submitting}
+            disabled={
+              submitting || (isPhone && phoneCode.length !== PHONE_CODE_LENGTH)
+            }
             aria-busy={submitting || undefined}
           >
             {submitting && (

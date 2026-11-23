@@ -811,6 +811,20 @@ export type InvitePreviewRequest = {
     token: string;
 };
 
+export type InvitePhoneCodeRequest = {
+    /**
+     * The invitation token. It travels in this body only and is never logged.
+     */
+    token: string;
+};
+
+export type InvitePhoneCodeSent = {
+    /**
+     * When the code stops working.
+     */
+    expires_at: string;
+};
+
 export type InvitePreview = {
     org_id: string;
     org_name: string;
@@ -840,6 +854,10 @@ export type InviteSignupRequest = {
      * The display name of the new account.
      */
     display_name?: string;
+    /**
+     * The six-digit one-time code sent by the phone-code request. Required for a phone invitation; a missing code is a 400 phone_code is required, a wrong or expired one is a 400 the code is wrong or expired.
+     */
+    phone_code?: string;
 };
 
 export type InviteSignupAccepted = {
@@ -5692,6 +5710,55 @@ export type PreviewPublicInviteResponses = {
 };
 
 export type PreviewPublicInviteResponse = PreviewPublicInviteResponses[keyof PreviewPublicInviteResponses];
+
+export type RequestPublicInvitePhoneCodeData = {
+    body: InvitePhoneCodeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/invites/phone-code';
+};
+
+export type RequestPublicInvitePhoneCodeErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    410: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RequestPublicInvitePhoneCodeError = RequestPublicInvitePhoneCodeErrors[keyof RequestPublicInvitePhoneCodeErrors];
+
+export type RequestPublicInvitePhoneCodeResponses = {
+    /**
+     * Code sent.
+     */
+    200: InvitePhoneCodeSent;
+};
+
+export type RequestPublicInvitePhoneCodeResponse = RequestPublicInvitePhoneCodeResponses[keyof RequestPublicInvitePhoneCodeResponses];
 
 export type AcceptPublicInviteWithSignupData = {
     body: InviteSignupRequest;

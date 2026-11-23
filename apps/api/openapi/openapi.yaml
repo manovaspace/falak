@@ -2010,6 +2010,37 @@ paths:
         "404": { $ref: "#/components/responses/ApiError", description: "Invitation not found, expired or no longer pending" }
         "429": { $ref: "#/components/responses/ApiError", description: Rate limit exceeded }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+  /api/v1/public/invites/phone-code:
+    post:
+      operationId: requestPublicInvitePhoneCode
+      summary: Send a one-time code for a phone invitation
+      description: >
+        Public proxy of the gateway's phone-code request. It sends a one-time code by text
+        message to the invited number, to be given back with the sign-up accept as phone_code.
+        The token travels in the JSON body, never in the URL. The answer carries the time the
+        code expires. A new code waits for the rate limit window; 429 until then. The answer is
+        never cached.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvitePhoneCodeRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Code sent.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitePhoneCodeSent" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid JSON, or the token is missing" }
+        "404": { $ref: "#/components/responses/ApiError", description: "Invitation not found" }
+        "409": { $ref: "#/components/responses/ApiError", description: "Phone codes are not available for this invitation" }
+        "410": { $ref: "#/components/responses/ApiError", description: "Invitation expired or no longer pending" }
+        "429": { $ref: "#/components/responses/ApiError", description: Rate limit exceeded }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/public/invites/accept:
     post:
       operationId: acceptPublicInviteWithSignup
@@ -3645,6 +3676,16 @@ components:
       required: [token]
       properties:
         token: { type: string, minLength: 1, description: "The invitation token. It travels in this body only and is never logged." }
+    InvitePhoneCodeRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1, description: "The invitation token. It travels in this body only and is never logged." }
+    InvitePhoneCodeSent:
+      type: object
+      required: [expires_at]
+      properties:
+        expires_at: { type: string, format: date-time, description: "When the code stops working." }
     InvitePreview:
       type: object
       required: [org_id, org_name, org_slug, role, expires_at]
@@ -3663,6 +3704,7 @@ components:
         token: { type: string, minLength: 1, description: "The invitation token. It travels in this body only and is never logged." }
         password: { type: string, minLength: 8, description: "At least 8 characters. A shorter password is a 400." }
         display_name: { type: string, description: "The display name of the new account." }
+        phone_code: { type: string, pattern: "^[0-9]{6}$", description: "The six-digit one-time code sent by the phone-code request. Required for a phone invitation; a missing code is a 400 phone_code is required, a wrong or expired one is a 400 the code is wrong or expired." }
     InviteSignupAccepted:
       type: object
       required: [user_id, org_id]

@@ -11,6 +11,7 @@ import {
   inviteTierHelpKey,
   otherHostInviteUrl,
   previewInvite,
+  requestInvitePhoneCode,
   signInIdentifierKind,
   tokenFromFragment,
   tokenFromInput,
@@ -404,6 +405,123 @@ describe("acceptInviteSignedIn", () => {
     assert.deepEqual(await acceptInviteSignedIn(TOKEN, failed), {
       ok: false,
       reason: "unavailable",
+    });
+  });
+});
+
+describe("requestInvitePhoneCode", () => {
+  it("returns the expiry and posts the token in the body only", async () => {
+    const { impl, calls } = fakeFetch(
+      json({ expires_at: "2026-11-23T10:01:00Z" }),
+    );
+    assert.deepEqual(await requestInvitePhoneCode(TOKEN, impl), {
+      ok: true,
+      expiresAt: "2026-11-23T10:01:00Z",
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.url, "/api/v1/public/invites/phone-code");
+    assert.ok(!calls[0]?.url.includes(TOKEN));
+    assert.equal(calls[0]?.init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+      token: TOKEN,
+    });
+    assert.equal(calls[0]?.init?.cache, "no-store");
+    assert.equal(calls[0]?.init?.referrerPolicy, "no-referrer");
+  });
+
+  it("maps 400, 404 and 410 to invalid", async () => {
+    for (const status of [400, 404, 410]) {
+      const { impl } = fakeFetch(json({ error: "x" }, status));
+      assert.deepEqual(await requestInvitePhoneCode(TOKEN, impl), {
+        ok: false,
+        failure: "invalid",
+      });
+    }
+  });
+
+  it("maps 429 to rate-limited", async () => {
+    const { impl } = fakeFetch(json({ error: "x" }, 429));
+    assert.deepEqual(await requestInvitePhoneCode(TOKEN, impl), {
+      ok: false,
+      failure: "rate-limited",
+    });
+  });
+
+  it("maps 409, 503 and network failures to unavailable", async () => {
+    for (const status of [409, 502, 503]) {
+      const { impl } = fakeFetch(json({ error: "x" }, status));
+      assert.deepEqual(await requestInvitePhoneCode(TOKEN, impl), {
+        ok: false,
+        failure: "unavailable",
+      });
+    }
+    const network = fakeFetch(new TypeError("offline"));
+    assert.deepEqual(await requestInvitePhoneCode(TOKEN, network.impl), {
+      ok: false,
+      failure: "unavailable",
+    });
+  });
+
+  it("treats an answer without expires_at as unavailable", async () => {
+    const { impl } = fakeFetch(json({ sent: true }));
+    assert.deepEqual(await requestInvitePhoneCode(TOKEN, impl), {
+      ok: false,
+      failure: "unavailable",
+    });
+  });
+});
+
+describe("acceptInviteWithSignup phone code", () => {
+  const input = { token: TOKEN, displayName: "Sara", password: "12345678" };
+
+  it("sends phone_code in the body when a code is given", async () => {
+    const { impl, calls } = fakeFetch(json({ org_id: "org-1" }, 201));
+    await acceptInviteWithSignup({ ...input, phoneCode: "482913" }, impl);
+    assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+      token: TOKEN,
+      display_name: "Sara",
+      password: "12345678",
+      phone_code: "482913",
+    });
+  });
+
+  it("omits phone_code when no code is given", async () => {
+    const { impl, calls } = fakeFetch(json({ org_id: "org-1" }, 201));
+    await acceptInviteWithSignup(input, impl);
+    assert.equal(
+      "phone_code" in JSON.parse(String(calls[0]?.init?.body)),
+      false,
+    );
+  });
+
+  it("maps the gateway's missing-code message to code-required", async () => {
+    const { impl } = fakeFetch(json({ error: "phone_code is required" }, 400));
+    assert.deepEqual(
+      await acceptInviteWithSignup({ ...input, phoneCode: "" }, impl),
+      { ok: false, reason: "code-required" },
+    );
+  });
+
+  it("maps the gateway's wrong-or-expired message to code-invalid", async () => {
+    const { impl } = fakeFetch(
+      json({ error: "the code is wrong or expired" }, 400),
+    );
+    assert.deepEqual(
+      await acceptInviteWithSignup({ ...input, phoneCode: "111111" }, impl),
+      { ok: false, reason: "code-invalid" },
+    );
+  });
+
+  it("falls back to invalid for another 400 message or an unreadable body", async () => {
+    const other = fakeFetch(json({ error: "invalid request" }, 400));
+    assert.deepEqual(await acceptInviteWithSignup(input, other.impl), {
+      ok: false,
+      reason: "invalid",
+    });
+    const unreadable = fakeFetch(new Response("<html>", { status: 400 }));
+    assert.deepEqual(await acceptInviteWithSignup(input, unreadable.impl), {
+      ok: false,
+      reason: "invalid",
     });
   });
 });

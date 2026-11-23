@@ -191,7 +191,8 @@ are `/api/v1/session/sign-in-methods`, `/api/v1/session/password`,
 **Falak** (`apps/api/internal/modules/identity`, `apps/api/internal/modules/provisioning`):
 
 - Public routes: `GET /api/v1/public/auth-options`, `POST /api/v1/public/invites/preview`,
-  `POST /api/v1/public/invites/accept`.
+  `POST /api/v1/public/invites/phone-code` (a one-time code for a phone invitation; the sign-up
+  accept then takes `phone_code`), `POST /api/v1/public/invites/accept`.
 - Google routes: `POST /api/v1/auth/google/start`, `GET /api/v1/sso/google/callback` (the fixed host),
   `GET /api/v1/auth/google/finish` (the tenant host), `POST /api/v1/auth/google/link/start`,
   `POST /api/v1/auth/google/link/complete`, `DELETE /api/v1/auth/google`.

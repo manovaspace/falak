@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	invitePreviewPathTest = "/api/v1/public/invites/preview"
-	inviteSignupPathTest  = "/api/v1/public/invites/accept"
-	inviteSignedPathTest  = "/api/v1/invites/accept"
+	invitePreviewPathTest   = "/api/v1/public/invites/preview"
+	invitePhoneCodePathTest = "/api/v1/public/invites/phone-code"
+	inviteSignupPathTest    = "/api/v1/public/invites/accept"
+	inviteSignedPathTest    = "/api/v1/invites/accept"
 )
 
 // inviteProxyApp mounts the invitation proxies with the real authenticator, so
@@ -126,6 +127,7 @@ func inviteRoutes() []inviteRoute {
 		{name: "preview", path: invitePreviewPathTest, body: `{"token":"tok-route-preview"}`},
 		{name: "signup accept", path: inviteSignupPathTest, body: `{"token":"tok-route-signup","password":"long-enough-1","display_name":"Ali"}`},
 		{name: "signed accept", path: inviteSignedPathTest, body: `{"token":"tok-route-signed"}`, signed: true},
+		{name: "phone code", path: invitePhoneCodePathTest, body: `{"token":"tok-route-code"}`},
 	}
 }
 
@@ -139,6 +141,7 @@ func TestInviteProxiesForwardTheRequestBodyUnchanged(t *testing.T) {
 		{route: inviteRoutes()[0], upstream: http.StatusOK, reply: `{"org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f","org_name":"Fryto","org_slug":"fryto","role":"member","expires_at":"2026-11-20T00:00:00Z"}`, wantStatus: http.StatusOK},
 		{route: inviteRoutes()[1], upstream: http.StatusCreated, reply: `{"user_id":"3f6c1d7e-0000-4000-8000-000000000001","org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f"}`, wantStatus: http.StatusCreated},
 		{route: inviteRoutes()[2], upstream: http.StatusOK, reply: `{"invite":{"id":"inv-9","org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f","status":"accepted"}}`, wantStatus: http.StatusOK},
+		{route: inviteRoutes()[3], upstream: http.StatusOK, reply: `{"expires_at":"2026-11-23T10:01:00Z"}`, wantStatus: http.StatusOK},
 	}
 	for _, tc := range cases {
 		t.Run(tc.route.name, func(t *testing.T) {
@@ -189,6 +192,9 @@ func TestInviteProxiesPassClientErrorsThrough(t *testing.T) {
 		{name: "signup disabled", route: inviteRoutes()[1], upstream: http.StatusForbidden, message: "invite sign-up is disabled"},
 		{name: "signed not found", route: inviteRoutes()[2], upstream: http.StatusNotFound, message: "invite not found"},
 		{name: "signed rate limited", route: inviteRoutes()[2], upstream: http.StatusTooManyRequests, message: "rate limit exceeded"},
+		{name: "phone code rate limited", route: inviteRoutes()[3], upstream: http.StatusTooManyRequests, message: "rate limit exceeded"},
+		{name: "phone code not available", route: inviteRoutes()[3], upstream: http.StatusConflict, message: "phone codes are not available"},
+		{name: "phone code invite not found", route: inviteRoutes()[3], upstream: http.StatusNotFound, message: "invite not found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,6 +216,35 @@ func TestInviteProxiesPassClientErrorsThrough(t *testing.T) {
 				t.Fatalf("Cache-Control = %q, want no-store", got)
 			}
 		})
+	}
+}
+
+// TestSignupAcceptForwardsPhoneCodeUntouched proves the sign-up accept relays
+// phone_code to the gateway exactly as the client sent it, and relays the
+// gateway's code refusals with their messages.
+func TestSignupAcceptForwardsPhoneCodeUntouched(t *testing.T) {
+	const body = `{"token":"tok-phone-accept","password":"long-enough-1","display_name":"Ali","phone_code":"482913"}`
+	gateway, server := newMemberGateway(t)
+	gateway.reply("POST "+inviteSignupPathTest, http.StatusCreated, `{"user_id":"u-1","org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f"}`)
+	app, _ := inviteProxyApp(t, server.URL, false)
+
+	status, _, raw := inviteCall(t, app, inviteSignupPathTest, body, "", nil)
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d body %s, want 201", status, raw)
+	}
+	if recorded := gateway.last(t); recorded.Body != body {
+		t.Fatalf("gateway body = %q, want the phone_code request unchanged %q", recorded.Body, body)
+	}
+
+	for _, message := range []string{"the code is wrong or expired", "phone_code is required"} {
+		gateway.reply("POST "+inviteSignupPathTest, http.StatusBadRequest, `{"error":"`+message+`"}`)
+		status, _, raw := inviteCall(t, app, inviteSignupPathTest, body, "", nil)
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d body %s, want the relayed 400", status, raw)
+		}
+		if got := inviteErrorMessage(t, raw); got != message {
+			t.Fatalf("error = %q, want %q", got, message)
+		}
 	}
 }
 
@@ -337,10 +372,11 @@ func TestPublicInviteRoutesForwardNoCredentials(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("POST "+invitePreviewPathTest, http.StatusNotFound, `{"error":"invite not found"}`)
 	gateway.reply("POST "+inviteSignupPathTest, http.StatusConflict, `{"error":"account_exists"}`)
+	gateway.reply("POST "+invitePhoneCodePathTest, http.StatusOK, `{"expires_at":"2026-11-23T10:01:00Z"}`)
 	app, key := inviteProxyApp(t, server.URL, false)
 	token := inviteSignedToken(t, key, "someone-signed-in")
 
-	for _, path := range []string{invitePreviewPathTest, inviteSignupPathTest} {
+	for _, path := range []string{invitePreviewPathTest, invitePhoneCodePathTest, inviteSignupPathTest} {
 		inviteCall(t, app, path, `{"token":"tok-public","password":"long-enough-1","display_name":"Ali"}`, token, nil)
 		if recorded := gateway.last(t); recorded.Authorization != "" {
 			t.Fatalf("%s forwarded Authorization %q, want none on a public route", path, recorded.Authorization)
