@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.33.0](https://github.com/manovaspace/falak/compare/v0.32.0...v0.33.0) (2026-11-23)
+
+
+### Features
+
+* **demo:** deploy the staff console with the demo API ([e0b8767](https://github.com/manovaspace/falak/commit/e0b876717e31e0199035ab323a585a1c6299e14b))
+* **demo:** deploy the staff console with the demo API ([d8ac982](https://github.com/manovaspace/falak/commit/d8ac98200a6c1f26eef6da660667c28dc595464d)), closes [#369](https://github.com/manovaspace/falak/issues/369)
+* **invites:** confirm phone invitations with a texted code ([f87cb6d](https://github.com/manovaspace/falak/commit/f87cb6d60ceeb699729f173eeab451805acacb6c))
+* **invites:** confirm phone invitations with a texted code ([4636b4d](https://github.com/manovaspace/falak/commit/4636b4d4c08d27330dc2e0636757bb31e569a4fa)), closes [#378](https://github.com/manovaspace/falak/issues/378)
+
+
+### Bug Fixes
+
+* **iam:** apply the privileged-role check to invites and role edits ([cc88387](https://github.com/manovaspace/falak/commit/cc88387b64185243458e100a30c94b5d3b0c6602)), closes [#375](https://github.com/manovaspace/falak/issues/375)
+* **iam:** stop admins granting or revoking admin-level roles ([181ad75](https://github.com/manovaspace/falak/commit/181ad7516d478825fabee2a15e0f9890a5995112))
+* **iam:** stop admins granting or revoking admin-level roles ([a6e382a](https://github.com/manovaspace/falak/commit/a6e382a1fdc7f720d44748264e7acb93355e7f0c)), closes [#375](https://github.com/manovaspace/falak/issues/375)
+
 ## [0.32.0](https://github.com/manovaspace/falak/compare/v0.31.2...v0.32.0) (2026-11-22)
 
 
