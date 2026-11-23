@@ -6,6 +6,19 @@ export const TENANT_SLUG_HEADER = "x-falak-tenant-slug";
 export const TENANT_ORG_HEADER = "x-falak-tenant-org";
 export const TENANT_HEADERS = [TENANT_SLUG_HEADER, TENANT_ORG_HEADER] as const;
 
+/**
+ * Public pages served on every Falak host (the bare product host, tenant hosts
+ * and reserved labels alike) with no tenant lookup and no sign-in. Google's
+ * consent screen links to /privacy, so it must answer before any tenant is known.
+ */
+export const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/privacy"]);
+
+function isPublicPath(pathAndQuery: string): boolean {
+  const path = (pathAndQuery.split("?")[0] ?? "").replace(/\/+$/, "");
+  const pathname = path || "/";
+  return PUBLIC_PATHS.has(pathname);
+}
+
 /** The answer of one tenant lookup, as the proxy sees it. */
 export type TenantLookup =
   | { status: "found"; tenant: HostTenant }
@@ -37,6 +50,7 @@ export async function decideTenant(
   protocol: string,
   lookup: (slug: string) => Promise<TenantLookup>,
 ): Promise<TenantDecision> {
+  if (isPublicPath(pathAndQuery)) return { kind: "pass" };
   const slug = tenantSlugFromHost(host);
   if (!slug || !host) return { kind: "pass" };
 

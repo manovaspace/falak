@@ -217,15 +217,23 @@ export function LoginPage({
   );
 
   const footer = (
-    <Button
-      type="button"
-      variant="ghost"
-      className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
-      onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-    >
-      <Icon name="language" />
-      {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
-    </Button>
+    <div className="flex w-full items-center justify-between gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
+        onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
+      >
+        <Icon name="language" />
+        {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
+      </Button>
+      <Link
+        href="/privacy"
+        className="inline-flex min-h-11 items-center px-3 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {t("privacyPolicy")}
+      </Link>
+    </div>
   );
 
   return (

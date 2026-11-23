@@ -31,6 +31,8 @@ const ALLOW: Record<string, string> = {
     "tenant proxy page, server component, bilingual static copy",
   "app/tenant-unavailable/page.tsx":
     "tenant proxy page, server component, bilingual static copy",
+  "app/privacy/page.tsx":
+    "public privacy policy, server component, static Persian copy, no i18n provider",
 };
 
 // Storybook stories and fixtures hold sample content, not shipped UI text.

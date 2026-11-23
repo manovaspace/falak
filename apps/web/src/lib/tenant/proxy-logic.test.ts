@@ -137,3 +137,76 @@ describe("tenant lookup response", () => {
     assert.equal(found.status, "found");
   });
 });
+
+describe("public privacy page", () => {
+  const refusingLookup = async (): Promise<TenantLookup> => {
+    throw new Error("the privacy page must not look up a tenant");
+  };
+
+  it("passes /privacy on a tenant host without a lookup", async () => {
+    assert.deepEqual(
+      await decideTenant(
+        "fryto.falak.demo.manova.space",
+        "/privacy",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "pass" },
+    );
+  });
+
+  it("passes /privacy on the reserved auth host without a lookup", async () => {
+    assert.deepEqual(
+      await decideTenant(
+        "auth.falak.demo.manova.space",
+        "/privacy",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "pass" },
+    );
+  });
+
+  it("passes /privacy on the bare product host without a lookup", async () => {
+    assert.deepEqual(
+      await decideTenant(
+        "falak.demo.manova.space",
+        "/privacy",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "pass" },
+    );
+  });
+
+  it("passes /privacy with a query string or trailing slash", async () => {
+    for (const pathAndQuery of ["/privacy?lang=fa", "/privacy/"]) {
+      assert.deepEqual(
+        await decideTenant(
+          "fryto.falak.demo.manova.space",
+          pathAndQuery,
+          "https:",
+          refusingLookup,
+        ),
+        { kind: "pass" },
+      );
+    }
+  });
+
+  it("does not exempt other paths that start with /privacy", async () => {
+    const { lookup, seen } = lookupReturning({
+      status: "found",
+      tenant: TENANT,
+    });
+    assert.deepEqual(
+      await decideTenant(
+        "fryto.falak.demo.manova.space",
+        "/privacy-settings",
+        "https:",
+        lookup,
+      ),
+      { kind: "tenant", slug: "fryto", orgId: "org-a" },
+    );
+    assert.deepEqual(seen, ["fryto"]);
+  });
+});

@@ -259,3 +259,11 @@ describe("LoginPage component architecture", () => {
     }
   });
 });
+
+describe("LoginPage privacy link", () => {
+  it("links to /privacy from the footer, next to the language switch", () => {
+    assert.ok(fileContent.includes('href="/privacy"'));
+    assert.ok(fileContent.includes('t("privacyPolicy")'));
+    assert.ok(fileContent.includes("const footer = ("));
+  });
+});
