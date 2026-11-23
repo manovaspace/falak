@@ -6,12 +6,13 @@ import LoginPage, { type LoginResult } from "../../../components/LoginPage";
 import { BootScreen } from "../../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../../components/loading/ServerUnavailable";
 import { useAccessBlock, useAuthState } from "../../../lib/auth";
-import { AuthError, signIn } from "../../../lib/auth-client";
+import { AuthError, demoSignIn, signIn } from "../../../lib/auth-client";
 import { useAuthOptions } from "../../../lib/auth-options";
 import {
   useTenantBrandingTheme,
   useTenantDocumentIdentity,
 } from "../../../lib/branding/use-tenant-document";
+import { useDemoAccounts } from "../../../lib/demo-accounts";
 import {
   startGoogleSignIn,
   takeGoogleReturnError,
@@ -43,12 +44,29 @@ async function handleLogin(
     await signIn(identifier, password, orgId);
     return "ok";
   } catch (error) {
-    if (error instanceof AuthError) {
-      if (error.kind === "invalid") return "invalid";
-      if (error.kind === "org") return "no-org";
-    }
-    return "unavailable";
+    return failureResult(error);
   }
+}
+
+/** A demo sign-in: the same outcomes as handleLogin, with no typed fields. */
+async function handleDemoLogin(
+  role: string,
+  orgId: string | null,
+): Promise<LoginResult> {
+  try {
+    await demoSignIn(role, orgId);
+    return "ok";
+  } catch (error) {
+    return failureResult(error);
+  }
+}
+
+function failureResult(error: unknown): LoginResult {
+  if (error instanceof AuthError) {
+    if (error.kind === "invalid") return "invalid";
+    if (error.kind === "org") return "no-org";
+  }
+  return "unavailable";
 }
 
 function LoginRouteContent() {
@@ -58,6 +76,7 @@ function LoginRouteContent() {
   const accessBlock = useAccessBlock();
   const { tenant, ready: tenantReady } = useHostTenant();
   const authOptions = useAuthOptions();
+  const demoRoles = useDemoAccounts();
   // A refused Google sign-in comes back as ?error=; it is read once, then the
   // address bar is cleaned, and the page keeps the copy.
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -99,6 +118,8 @@ function LoginRouteContent() {
   // The tenant host names its organization; the API binds it at sign-in.
   const onLogin = (method: LoginMethod, typed: string, password: string) =>
     handleLogin(method, typed, password, tenant?.orgId ?? null);
+  const onDemoLogin = (role: string) =>
+    handleDemoLogin(role, tenant?.orgId ?? null);
   // Google is offered only on a tenant host, where the API knows the tenant.
   const onGoogle =
     authOptions.google && tenant
@@ -109,6 +130,8 @@ function LoginRouteContent() {
       onLogin={onLogin}
       onGoogle={onGoogle}
       googlePending={tenant !== null && !authOptions.ready}
+      demoRoles={demoRoles}
+      onDemoLogin={onDemoLogin}
       notice={notice}
       tenant={
         tenant

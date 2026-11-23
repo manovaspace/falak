@@ -284,6 +284,7 @@ func Run(mode Mode) error {
 		OrgProvisioner:        provisioningStore,
 		TenantURLTemplate:     cfg.TenantURLTemplate,
 		GoogleRedirectURI:     cfg.GoogleRedirectURI,
+		DemoLoginAccounts:     cfg.DemoLoginAccounts,
 		SSOStates:             identity.NewPostgresSSOStore(db),
 	}
 	app := NewRouter(mode, RouterConfig{

@@ -74,6 +74,9 @@ type AuthHandler struct {
 	Branding BrandingProvider
 	// Limits bounds sign-in attempts. The zero value takes the defaults.
 	Limits AuthLimits
+	// DemoLogin maps each demo role to its sign-in account. When it is empty,
+	// the demo routes are not registered. Set only from DEMO_FAST_LOGIN_ACCOUNTS.
+	DemoLogin map[string]DemoAccount
 }
 
 // AuthLimits bounds the sign-in routes. Zero fields take the defaults.
@@ -180,6 +183,12 @@ func (h AuthHandler) Register(app fiber.Router) {
 	postGuarded(app, "/auth/otp/request", h.requestOTP, perIP, otpSends)
 	postGuarded(app, "/auth/otp/verify", h.verifyOTP, perIP, failures)
 	postGuarded(app, "/auth/login", h.login, perIP, failures)
+	if len(h.DemoLogin) > 0 {
+		// Demo only: the per-IP limiter applies, but demo sign-ins do not count
+		// toward the identity failure limit.
+		app.Get("/auth/demo-accounts", h.demoAccounts)
+		postGuarded(app, "/auth/demo-login", h.demoLogin, perIP)
+	}
 	app.Post("/auth/refresh", h.refresh)
 	app.Post("/auth/logout", h.logout)
 	app.Get("/auth/session", h.Authenticator.Middleware(""), h.session)

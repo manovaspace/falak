@@ -218,6 +218,14 @@ re-enable them.
   members page or the console offers to copy, or from the message in Mailpit.
 - The demo needs the `manova-preview` stack up (gateway and NATS) to start. The API loads the
   JWKS when it starts, and Compose refuses to start if the `manova-preview` network is missing.
+- Quick sign-in buttons on the demo login page come from `DEMO_FAST_LOGIN_ACCOUNTS` in
+  `/srv/demo/falak/env/demo.env`: a JSON object of role to `{identifier, password}`, for
+  example `{"owner":{"identifier":"+98…","password":"…"}}`. One button appears per role. The
+  browser names only the role; the API signs in with the stored password, so the password never
+  reaches the page. The API refuses to start with this variable set when
+  `DEPLOYMENT_ENVIRONMENT` is `production` or `prod`. Unset it, or leave it out, to remove the
+  buttons. A role needs a preview account that exists in `auth_preview` with the same
+  identifier and password.
 
 ### Staff console on the demo
 

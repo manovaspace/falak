@@ -81,6 +81,9 @@ type RouteDependencies struct {
 	TenantURLTemplate string
 	// GoogleRedirectURI is GOOGLE_REDIRECT_URI. Empty turns Google sign-in off.
 	GoogleRedirectURI string
+	// DemoLoginAccounts is DEMO_FAST_LOGIN_ACCOUNTS. Empty turns the demo fast
+	// sign-in routes off.
+	DemoLoginAccounts map[string]identity.DemoAccount
 	// SSOStates stores the Google sign-in hand-off states. nil answers 503 on the
 	// Google routes that need it.
 	SSOStates identity.SSOStore
@@ -150,9 +153,10 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
-		Modules:  moduleLister(dependencies.Entitlements),
-		Plan:     planLister(dependencies.Entitlements),
-		Branding: brandingProvider(dependencies.Branding),
+		Modules:   moduleLister(dependencies.Entitlements),
+		Plan:      planLister(dependencies.Entitlements),
+		Branding:  brandingProvider(dependencies.Branding),
+		DemoLogin: dependencies.DemoLoginAccounts,
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{

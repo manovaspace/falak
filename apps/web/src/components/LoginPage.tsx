@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Badge,
   Button,
   DevicePhoneMobileIcon,
   FieldMessage,
@@ -66,10 +67,32 @@ export interface LoginPageProps {
   notice?: MessageKey | null;
   /** Where the "I have an invitation" link goes. */
   inviteHref?: string;
+  /**
+   * Demo roles the API offers for a quick sign-in, one button each. Empty or
+   * absent hides the block.
+   */
+  demoRoles?: string[];
+  /**
+   * Signs in as a demo role. The block shows only when this is given with
+   * demoRoles.
+   */
+  onDemoLogin?: ((role: string) => Promise<LoginResult>) | null;
 }
 
 const METHOD_BUTTON =
   "h-12 w-full justify-start gap-3 border-border bg-card px-4 text-start text-base font-medium";
+
+const DEMO_BUTTON =
+  "min-h-11 grow basis-36 justify-center border-border bg-card px-3 text-sm font-medium";
+
+const DEMO_ROLE_KEYS = new Map<string, MessageKey>([
+  ["owner", "demoRoleOwner"],
+  ["admin", "demoRoleAdmin"],
+  ["supervisor", "demoRoleSupervisor"],
+  ["staff", "demoRoleStaff"],
+]);
+
+const NO_DEMO_ROLES: string[] = [];
 
 const ERROR_ID = "login-error";
 const NOTICE_ID = "login-notice";
@@ -89,6 +112,8 @@ export function LoginPage({
   googlePending = false,
   notice = null,
   inviteHref = "/invite",
+  demoRoles = NO_DEMO_ROLES,
+  onDemoLogin = null,
 }: LoginPageProps) {
   const { locale, setLocale, t } = useI18n();
   // The method used last on this device opens its form directly; the method
@@ -102,6 +127,7 @@ export function LoginPage({
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState<MessageKey | null>(null);
+  const [demoBusy, setDemoBusy] = useState<string | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -188,6 +214,18 @@ export function LoginPage({
     } else if (result === "invalid") {
       passwordRef.current?.focus();
     }
+  };
+
+  // A quick sign-in stays busy on success: the route leaves this page once the
+  // session is in place. Its failure shows in the same slot as the form's.
+  const startDemo = async (role: string) => {
+    if (demoBusy !== null || !onDemoLogin) return;
+    setDemoBusy(role);
+    setFailure(null);
+    const result = await onDemoLogin(role);
+    if (result === "ok") return;
+    setDemoBusy(null);
+    setFailure(result);
   };
 
   const errorText = failure ? failureText(failure, t) : "";
@@ -310,6 +348,49 @@ export function LoginPage({
               <span>{t("haveInvitation")}</span>
             </Link>
           </Button>
+
+          {onDemoLogin && demoRoles.length > 0 && (
+            <section
+              aria-labelledby="demo-login-heading"
+              className="mt-2 flex w-full flex-col gap-2 border-t border-border pt-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="demo-login-heading"
+                  className="text-sm font-medium text-muted-foreground"
+                >
+                  {t("demoFastLogin")}
+                </h2>
+                <Badge variant="secondary">{t("demoBadge")}</Badge>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {demoRoles.map((role) => {
+                  const key = DEMO_ROLE_KEYS.get(role);
+                  return (
+                    <Button
+                      key={role}
+                      type="button"
+                      variant="outline"
+                      className={DEMO_BUTTON}
+                      disabled={demoBusy !== null}
+                      aria-busy={demoBusy === role || undefined}
+                      onClick={() => void startDemo(role)}
+                    >
+                      {demoBusy === role && (
+                        <LoadingSpinner size="sm" className="me-2" />
+                      )}
+                      {key ? t(key) : role}
+                    </Button>
+                  );
+                })}
+              </div>
+              {failure && (
+                <FieldMessage id={ERROR_ID} variant="error" role="alert">
+                  {errorText}
+                </FieldMessage>
+              )}
+            </section>
+          )}
         </div>
       ) : (
         <form onSubmit={submit} className="flex w-full flex-col gap-4">
