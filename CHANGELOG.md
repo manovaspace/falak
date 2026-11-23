@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.34.0](https://github.com/manovaspace/falak/compare/v0.33.0...v0.34.0) (2026-11-23)
+
+
+### Features
+
+* **web:** public /privacy page on every Falak host ([8fb1492](https://github.com/manovaspace/falak/commit/8fb14927e42c3763e2f26b15d53c0495220d5c80))
+* **web:** public /privacy page on every Falak host ([be3d7bf](https://github.com/manovaspace/falak/commit/be3d7bfb88f476b025bfdb935124597fe936b3dd))
+
+
+### Bug Fixes
+
+* **console:** build sign-in redirects from the public origin ([#382](https://github.com/manovaspace/falak/issues/382)) ([b5eb17f](https://github.com/manovaspace/falak/commit/b5eb17f459c0b88130a89a3875a82fa72ed4732b))
+* **provisioning:** follow auth.org.slug_changed instead of renamed/updated ([473e8d8](https://github.com/manovaspace/falak/commit/473e8d82e877a57933e23dafb67ada092abd4a24))
+* **provisioning:** follow auth.org.slug_changed instead of renamed/updated ([d9b82be](https://github.com/manovaspace/falak/commit/d9b82be46dcadfe5ba3d2bd4438abf42ca2ed07b)), closes [#366](https://github.com/manovaspace/falak/issues/366)
+
 ## [0.33.0](https://github.com/manovaspace/falak/compare/v0.32.0...v0.33.0) (2026-11-23)
 
 
