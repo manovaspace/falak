@@ -33,6 +33,10 @@ const ALLOW: Record<string, string> = {
     "tenant proxy page, server component, bilingual static copy",
   "app/privacy/page.tsx":
     "public privacy policy, server component, static Persian copy, no i18n provider",
+  "app/falak-home/page.tsx":
+    "workspace opener, server component, static bilingual copy, no i18n provider",
+  "components/OpenWorkspaceForm.tsx":
+    "workspace opener form, static Persian copy and error text, no i18n provider",
 };
 
 // Storybook stories and fixtures hold sample content, not shipped UI text.

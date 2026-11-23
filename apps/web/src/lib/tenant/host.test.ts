@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   DEFAULT_TENANT_HOST_SUFFIXES,
   isTenantSlug,
+  productHost,
   tenantHostForSlug,
   tenantHostSuffixes,
   tenantSlugFromHost,
@@ -123,5 +124,76 @@ describe("tenant host for a slug", () => {
     assert.equal(tenantHostForSlug("falak.manova.space", "fryto"), null);
     assert.equal(tenantHostForSlug("old.falak.manova.space", "www"), null);
     assert.equal(tenantHostForSlug("old.falak.manova.space", "Bad Slug"), null);
+  });
+});
+
+describe("product host", () => {
+  it("names the bare host of a configured suffix", () => {
+    assert.deepEqual(productHost("falak.demo.manova.space"), {
+      kind: "bare",
+      bareHost: "falak.demo.manova.space",
+    });
+    assert.deepEqual(productHost("FALAK.manova.space"), {
+      kind: "bare",
+      bareHost: "falak.manova.space",
+    });
+  });
+
+  it("names one reserved label in front of a suffix", () => {
+    for (const host of [
+      "auth.falak.demo.manova.space",
+      "www.falak.manova.space",
+      "console.falak.demo.manova.space",
+    ]) {
+      assert.equal(productHost(host)?.kind, "reserved", host);
+    }
+    assert.deepEqual(productHost("auth.falak.demo.manova.space"), {
+      kind: "reserved",
+      bareHost: "falak.demo.manova.space",
+    });
+  });
+
+  it("keeps the port of the request", () => {
+    assert.deepEqual(productHost("falak.demo.manova.space:8443"), {
+      kind: "bare",
+      bareHost: "falak.demo.manova.space:8443",
+    });
+    assert.deepEqual(productHost("auth.falak.manova.space:443"), {
+      kind: "reserved",
+      bareHost: "falak.manova.space:443",
+    });
+  });
+
+  it("is null for tenant hosts, localhost and unrelated hosts", () => {
+    for (const host of [
+      "fryto.falak.demo.manova.space",
+      "fryto.falak.manova.space",
+      "localhost:10102",
+      "localhost",
+      "auth.localhost:10102",
+      "a.b.falak.manova.space",
+      "fryto.falak.manova.space.evil.example",
+      "legacy.demo.manova.space",
+      "",
+      null,
+    ]) {
+      assert.equal(productHost(host), null, String(host));
+    }
+  });
+
+  it("uses the configured suffixes and never the localhost suffix", () => {
+    assert.deepEqual(
+      productHost(
+        "falak.example.com",
+        tenantHostSuffixes(".falak.example.com"),
+      ),
+      { kind: "bare", bareHost: "falak.example.com" },
+    );
+    assert.equal(productHost("auth.localhost", [".localhost"]), null);
+  });
+
+  it("reserves console as a slug", () => {
+    assert.equal(isTenantSlug("console"), false);
+    assert.equal(tenantSlugFromHost("console.falak.manova.space"), null);
   });
 });

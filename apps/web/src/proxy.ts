@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   decideTenant,
   lookupFromResponse,
+  PRODUCT_HOME_PATH,
   TENANT_HEADERS,
   TENANT_ORG_HEADER,
   TENANT_SLUG_HEADER,
@@ -37,7 +38,11 @@ async function lookupTenant(slug: string): Promise<TenantLookup> {
  * authorizes, because every API request is still scoped by the access token's
  * org claim.
  *
- * - a host that names no tenant (the legacy host, the apex) is served as before
+ * - localhost and unknown hosts pass through (local development only); they
+ *   name no tenant and never fall back to one
+ * - the bare product host serves the workspace opener at "/" (rewritten to
+ *   PRODUCT_HOME_PATH); every other document on a product host (the bare host
+ *   or a reserved label such as auth.) redirects to the bare host's root
  * - an unknown tenant is a 404 page and a failed lookup a 503 page, never a
  *   default tenant
  * - a retired slug redirects to the organization's current host
@@ -59,6 +64,10 @@ export async function proxy(request: NextRequest) {
   switch (decision.kind) {
     case "redirect":
       return NextResponse.redirect(decision.location, 307);
+    case "product-home":
+      return NextResponse.rewrite(new URL(PRODUCT_HOME_PATH, request.url), {
+        request: { headers },
+      });
     case "not-found":
       return NextResponse.rewrite(new URL("/tenant-not-found", request.url), {
         status: 404,
