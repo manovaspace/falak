@@ -19,8 +19,7 @@ import (
 // catalog. The version travels in envelope metadata.version.
 const (
 	SubjectOrgCreated            = "auth.org.created"
-	SubjectOrgRenamed            = "auth.org.renamed"
-	SubjectOrgUpdated            = "auth.org.updated"
+	SubjectOrgSlugChanged        = "auth.org.slug_changed"
 	SubjectOrgSuspended          = "auth.org.suspended"
 	SubjectOrgReactivated        = "auth.org.reactivated"
 	SubjectMembershipAdded       = "auth.membership.added"
@@ -51,7 +50,7 @@ const (
 type EventStore interface {
 	Provisioner
 	ProvisionOrgWithMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
-	UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error
+	UpdateOrgSlug(ctx context.Context, orgID uuid.UUID, slug string) error
 	MembershipStateStore
 	OrgStatusStore
 	AccountStatusStore
@@ -105,8 +104,7 @@ func (c *Consumer) Start(ctx context.Context) error {
 		handle  messagebus.Handler
 	}{
 		{SubjectOrgCreated, c.handleOrgCreated},
-		{SubjectOrgRenamed, c.handleOrgUpdated},
-		{SubjectOrgUpdated, c.handleOrgUpdated},
+		{SubjectOrgSlugChanged, c.handleOrgSlugChanged},
 		{SubjectOrgSuspended, c.handleOrgSuspended},
 		{SubjectOrgReactivated, c.handleOrgReactivated},
 		{SubjectMembershipAdded, c.handleMembershipAdded},
@@ -166,10 +164,13 @@ type orgCreatedPayload struct {
 	Slug  string `json:"slug"`
 }
 
-type orgUpdatedPayload struct {
-	OrgID string `json:"org_id"`
-	Name  string `json:"name"`
-	Slug  string `json:"slug"`
+// orgSlugChangedPayload is the auth.org.slug_changed body. Orbit Auth sends no
+// display name with it, so the stored name is kept.
+type orgSlugChangedPayload struct {
+	OrgID        string `json:"org_id"`
+	Slug         string `json:"slug"`
+	PreviousSlug string `json:"previous_slug"`
+	ActorID      string `json:"actor_id"`
 }
 
 type membershipPayload struct {
@@ -223,8 +224,8 @@ func (c *Consumer) handleOrgCreated(ctx context.Context, env messagebus.Envelope
 	return nil
 }
 
-func (c *Consumer) handleOrgUpdated(ctx context.Context, env messagebus.Envelope) error {
-	payload, ok := decodePayload[orgUpdatedPayload](c.logger, env)
+func (c *Consumer) handleOrgSlugChanged(ctx context.Context, env messagebus.Envelope) error {
+	payload, ok := decodePayload[orgSlugChangedPayload](c.logger, env)
 	if !ok {
 		return nil
 	}
@@ -232,15 +233,18 @@ func (c *Consumer) handleOrgUpdated(ctx context.Context, env messagebus.Envelope
 	if !ok {
 		return nil
 	}
-	name := strings.TrimSpace(payload.Name)
 	slug := strings.TrimSpace(payload.Slug)
-	if err := c.store.UpdateOrgMetadata(ctx, orgID, name, slug); err != nil {
-		return fmt.Errorf("update organization metadata %s: %w", orgID, err)
+	if slug == "" {
+		c.logger.Warn("dropping org.slug_changed event without slug",
+			"action", "org_slug_changed", "org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
 	}
-	c.logger.Info("updated organization metadata from Orbit Auth",
-		"action", "org_updated",
+	if err := c.store.UpdateOrgSlug(ctx, orgID, slug); err != nil {
+		return fmt.Errorf("update organization slug %s: %w", orgID, err)
+	}
+	c.logger.Info("updated organization slug from Orbit Auth",
+		"action", "org_slug_changed",
 		"org_id", orgID.String(),
-		"org_name", name,
 		"org_slug", slug,
 		"envelope_id", env.ID)
 	return nil

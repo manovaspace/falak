@@ -10,9 +10,9 @@ ON CONFLICT (org_id) DO UPDATE
 SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE provisioning.orgs.name END,
     slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE provisioning.orgs.slug END;
 
--- name: UpdateOrgMetadata :exec
+-- name: UpdateOrgSlug :exec
 UPDATE provisioning.orgs
-SET name = $2, slug = $3
+SET slug = $2
 WHERE org_id = $1;
 
 -- name: GetProvisionedOrg :one
