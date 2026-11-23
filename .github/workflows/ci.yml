@@ -1,23 +1,23 @@
 name: CI
 
+# Dev stage (ADR-076): CI runs only on release and Renovate pull requests and manual runs.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  # Pushes to main and manual runs always run every gate. Pull requests run
-  # only the gates their changed paths need (scripts/ci/changes.sh).
+  # Release PRs and manual runs run every gate. Renovate PRs only the gates their
+  # changed paths need (scripts/ci/changes.sh).
   changes:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
@@ -26,7 +26,7 @@ jobs:
       ts: ${{ steps.detect.outputs.ts }}
     steps:
       - name: Checkout
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -36,11 +36,12 @@ jobs:
         id: detect
         env:
           EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == "pull_request" ]]; then
+          if [[ "$EVENT" == "pull_request" && "$HEAD_REF" == renovate/* ]]; then
             bash scripts/ci/changes.sh pr "$BASE" "$HEAD"
           else
             printf 'api=true\nweb=true\nts=true\n' >>"$GITHUB_OUTPUT"
@@ -48,7 +49,7 @@ jobs:
 
   check:
     needs: changes
-    if: needs.changes.outputs.ts == 'true'
+    if: (needs.changes.outputs.ts == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -63,7 +64,7 @@ jobs:
 
   go:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -79,14 +80,14 @@ jobs:
           migrations-glob: internal/platform/migrations/*.sql
 
   go-integration:
-    # Database-backed integration suite, on every push and on pull requests
-    # that change the API.
+    # Database-backed integration suite, on pull requests that change the API
+    # and on manual runs.
     # Service containers run on the self-hosted pool too: the runners are Linux
     # with Docker (orbit-infra docs/ci-runner.md). The container port is
     # published on a random host port, read back from job.services, because
     # two runners share one VM.
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:
