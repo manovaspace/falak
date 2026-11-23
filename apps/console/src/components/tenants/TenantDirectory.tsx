@@ -233,11 +233,13 @@ export function TenantDirectory() {
                   <TableCell className="py-3.5 px-4">
                     <div className="flex flex-col">
                       <span className="font-semibold text-foreground">
-                        {tenant.name || tenant.slug}
+                        {tenant.name || tenant.slug || t("tenant_unnamed")}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {tenant.slug}.falak.manova.space
-                      </span>
+                      {tenant.slug && (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {tenant.slug}.falak.manova.space
+                        </span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
@@ -315,11 +317,13 @@ export function TenantDirectory() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="font-bold text-foreground">
-                      {tenant.name || tenant.slug}
+                      {tenant.name || tenant.slug || t("tenant_unnamed")}
                     </h2>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {tenant.slug}
-                    </p>
+                    {tenant.slug && (
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {tenant.slug}
+                      </p>
+                    )}
                   </div>
                   <Badge
                     variant={statusVariant(tenant.state)}

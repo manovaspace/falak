@@ -212,6 +212,11 @@ func (c *Consumer) handleOrgCreated(ctx context.Context, env messagebus.Envelope
 	}
 	name := strings.TrimSpace(payload.Name)
 	slug := strings.TrimSpace(payload.Slug)
+	if name == "" && slug == "" {
+		c.logger.Warn("dropping organization event with no name and no slug",
+			"action", "drop_blank_org", "org_id", orgID.String(), "envelope_id", env.ID)
+		return nil
+	}
 	if err := c.store.ProvisionOrgWithMetadata(ctx, orgID, name, slug); err != nil {
 		return fmt.Errorf("provision organization %s: %w", orgID, err)
 	}
