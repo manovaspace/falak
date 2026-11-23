@@ -77,6 +77,26 @@ Schema adoption, the environment contract and the named
 `receipts-schema-rollback`, `identity-schema-rollback` and
 `inventory-schema-rollback` are in [migrations.md](migrations.md).
 
+### Demo fast sign-in: `DEMO_FAST_LOGIN_ACCOUNTS`
+
+Demo environments only. The optional `DEMO_FAST_LOGIN_ACCOUNTS` variable turns on
+`GET /api/v1/auth/demo-accounts`, which lists the configured role names, and
+`POST /api/v1/auth/demo-login`, which signs in as a role. The browser sends only
+the role name; the identifier and password stay on the server and are forwarded
+to Orbit Auth's `/api/v1/auth/login`. The response and refresh cookie are the
+same as for `/auth/login`. Unset or blank leaves both routes unregistered (404).
+
+The value is a JSON object keyed by role. Role names match
+`^[a-z][a-z0-9-]{1,23}$`; every account needs a non-empty `identifier` and
+`password`. Use placeholders in every file, never a real account:
+
+```json
+{"owner":{"identifier":"<demo-identifier>","password":"<demo-password>"}}
+```
+
+The API refuses to start when the variable is set and `DEPLOYMENT_ENVIRONMENT`
+is `production` or `prod`. Config errors never echo the value.
+
 ## Authorization contract
 
 Orbit Auth verifies credentials and signs RS256 access tokens with a `kid`.

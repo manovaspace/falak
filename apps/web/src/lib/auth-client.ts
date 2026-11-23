@@ -590,19 +590,30 @@ async function loginToken(
   password: string,
   orgId: string | null,
 ): Promise<string> {
+  return postTokenRequest(
+    `${API_BASE}/auth/login`,
+    orgId ? { identifier, password, org_id: orgId } : { identifier, password },
+  );
+}
+
+/**
+ * POSTs a sign-in body to `path` and returns the access token it answers with.
+ * Shared by the password sign-in and the demo sign-in: both answer with the same
+ * token pair and map refusals and outages the same way.
+ */
+async function postTokenRequest(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<string> {
   let response: Response;
   try {
     response = await timedFetch(
-      `${API_BASE}/auth/login`,
+      path,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(
-          orgId
-            ? { identifier, password, org_id: orgId }
-            : { identifier, password },
-        ),
+        body: JSON.stringify(body),
       },
       REQUEST_TIMEOUT_MS,
     );
@@ -637,6 +648,24 @@ export async function signIn(
   orgId?: string | null,
 ) {
   const token = await loginToken(identifier, password, orgId ?? null);
+  await adoptLoginToken(token);
+}
+
+/**
+ * Signs in as a demo role (the demo login page's quick sign-in). The API answers
+ * like `signIn`: the same token pair and refresh cookie, with no password. The
+ * `orgId` is sent only when the tenant host names one.
+ */
+export async function demoSignIn(role: string, orgId?: string | null) {
+  const token = await postTokenRequest(
+    `${API_BASE}/auth/demo-login`,
+    orgId ? { role, org_id: orgId } : { role },
+  );
+  await adoptLoginToken(token);
+}
+
+/** Adopts the token a sign-in answered with, or rejects with the login error kind. */
+async function adoptLoginToken(token: string) {
   try {
     await adoptSession(token);
     clearSignedOut();

@@ -1,9 +1,12 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -74,6 +78,10 @@ type Config struct {
 	// https://auth.falak.demo.manova.space/api/v1/sso/google/callback. Empty
 	// turns Google sign-in off.
 	GoogleRedirectURI string
+	// DemoLoginAccounts is DEMO_FAST_LOGIN_ACCOUNTS: the demo sign-in account
+	// for each role. Nil turns the demo fast sign-in off. It is refused in
+	// production.
+	DemoLoginAccounts map[string]identity.DemoAccount
 }
 
 // Load reads the configuration every deployed process needs.
@@ -204,7 +212,58 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.DemoLoginAccounts, err = DemoLoginAccountsFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// demoRolePattern is the shape of a demo role name in DEMO_FAST_LOGIN_ACCOUNTS.
+var demoRolePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,23}$`)
+
+// DemoLoginAccountsFromEnv reads DEMO_FAST_LOGIN_ACCOUNTS, a JSON object that
+// maps each role to its demo account, for example
+// {"owner":{"identifier":"<phone>","password":"<password>"}}. Unset or blank is
+// off. It is refused in production, and every error message omits the value,
+// because the value holds passwords.
+func DemoLoginAccountsFromEnv() (map[string]identity.DemoAccount, error) {
+	raw := strings.TrimSpace(os.Getenv("DEMO_FAST_LOGIN_ACCOUNTS"))
+	if raw == "" {
+		return nil, nil
+	}
+	if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); deployment == "production" || deployment == "prod" {
+		return nil, fmt.Errorf("DEMO_FAST_LOGIN_ACCOUNTS must not be set in production")
+	}
+	const shape = "DEMO_FAST_LOGIN_ACCOUNTS must be a JSON object of role to {identifier, password}"
+	var parsed map[string]struct {
+		Identifier string `json:"identifier"`
+		Password   string `json:"password"`
+	}
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return nil, fmt.Errorf("%s", shape)
+	}
+	if len(parsed) == 0 {
+		return nil, fmt.Errorf("DEMO_FAST_LOGIN_ACCOUNTS must name at least one account")
+	}
+	roles := make([]string, 0, len(parsed))
+	for role := range parsed {
+		roles = append(roles, role)
+	}
+	sort.Strings(roles)
+	accounts := make(map[string]identity.DemoAccount, len(parsed))
+	for _, role := range roles {
+		if !demoRolePattern.MatchString(role) {
+			return nil, fmt.Errorf("DEMO_FAST_LOGIN_ACCOUNTS role names must match ^[a-z][a-z0-9-]{1,23}$")
+		}
+		account := parsed[role]
+		identifier := strings.TrimSpace(account.Identifier)
+		if identifier == "" || strings.TrimSpace(account.Password) == "" {
+			return nil, fmt.Errorf("DEMO_FAST_LOGIN_ACCOUNTS every account needs a non-empty identifier and password")
+		}
+		accounts[role] = identity.DemoAccount{Identifier: identifier, Password: account.Password}
+	}
+	return accounts, nil
 }
 
 // GoogleRedirectURIFromEnv reads GOOGLE_REDIRECT_URI. Empty is off. A set value

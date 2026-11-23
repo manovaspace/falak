@@ -267,3 +267,94 @@ describe("LoginPage privacy link", () => {
     assert.ok(fileContent.includes("const footer = ("));
   });
 });
+
+describe("LoginPage quick sign-in for demo roles", () => {
+  const block = fileContent.slice(
+    fileContent.indexOf("{onDemoLogin && demoRoles.length > 0 && ("),
+    fileContent.indexOf("</section>"),
+  );
+  const demoCode = fileContent.slice(
+    fileContent.indexOf("const startDemo = async"),
+    fileContent.indexOf("const errorText ="),
+  );
+
+  it("renders the block only when demoRoles is non-empty and a handler is given", () => {
+    assert.ok(
+      fileContent.includes("{onDemoLogin && demoRoles.length > 0 && ("),
+    );
+    assert.ok(fileContent.includes("demoRoles = NO_DEMO_ROLES"));
+    assert.ok(fileContent.includes("onDemoLogin = null"));
+    assert.ok(fileContent.includes("demoRoles?: string[];"));
+    assert.ok(
+      fileContent.includes(
+        "onDemoLogin?: ((role: string) => Promise<LoginResult>) | null;",
+      ),
+    );
+  });
+
+  it("shows the heading and the demo badge from i18n keys", () => {
+    assert.ok(fileContent.includes('t("demoFastLogin")'));
+    assert.ok(fileContent.includes('t("demoBadge")'));
+    assert.ok(fileContent.includes('<Badge variant="secondary">'));
+    assert.ok(fileContent.includes("  Badge,\n"));
+  });
+
+  it("places the block in the methods view, above the footer", () => {
+    const at = fileContent.indexOf("{onDemoLogin && demoRoles.length > 0 && (");
+    const formBranch = fileContent.indexOf(") : (\n        <form");
+    assert.ok(at !== -1 && at < formBranch, "block sits in the methods view");
+    // The shell draws its children above the footer prop, so the block is a
+    // child: after the footer prop opens, before the shell closes.
+    const footerProp = fileContent.indexOf("footer={footer}");
+    const shellEnd = fileContent.indexOf("</AuthShell>");
+    assert.ok(footerProp !== -1 && at > footerProp && at < shellEnd);
+  });
+
+  it("uses one outline button per role, labelled by i18n or the raw role", () => {
+    assert.ok(fileContent.includes("{demoRoles.map((role) => {"));
+    assert.ok(fileContent.includes('["owner", "demoRoleOwner"]'));
+    assert.ok(fileContent.includes('["admin", "demoRoleAdmin"]'));
+    assert.ok(fileContent.includes('["supervisor", "demoRoleSupervisor"]'));
+    assert.ok(fileContent.includes('["staff", "demoRoleStaff"]'));
+    assert.ok(fileContent.includes("{key ? t(key) : role}"));
+    assert.ok(block.includes('variant="outline"'));
+    assert.ok(fileContent.includes("min-h-11"));
+  });
+
+  it("disables every role button while one sign-in is in flight", () => {
+    assert.ok(fileContent.includes("disabled={demoBusy !== null}"));
+    assert.ok(
+      fileContent.includes("aria-busy={demoBusy === role || undefined}"),
+    );
+    assert.ok(
+      fileContent.includes("if (demoBusy !== null || !onDemoLogin) return;"),
+    );
+  });
+
+  it("shows a failed quick sign-in through the form's failure message", () => {
+    assert.ok(
+      fileContent.includes(
+        '<FieldMessage id={ERROR_ID} variant="error" role="alert">',
+      ),
+    );
+    assert.ok(demoCode.includes("setFailure(result);"));
+    assert.ok(demoCode.includes('if (result === "ok") return;'));
+  });
+
+  it("never handles a password in the quick sign-in code", () => {
+    assert.ok(demoCode.length > 0 && block.length > 0);
+    assert.equal(/password/i.test(demoCode), false);
+    assert.equal(/password/i.test(block), false);
+  });
+
+  it("uses semantic tokens, not hard-coded colours", () => {
+    assert.equal(
+      /\b(text|bg|border)-(red|blue|green|gray|slate|zinc|neutral|white|black)-/.test(
+        block,
+      ),
+      false,
+    );
+    assert.ok(fileContent.includes("border-border"));
+    assert.ok(fileContent.includes("text-muted-foreground"));
+  });
+});
