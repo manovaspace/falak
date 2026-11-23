@@ -81,12 +81,11 @@ restarts containers that mount `current` read-only. The systemd units that ran
 the demo before the Falak rename are retired: do not start, restart or
 re-enable them.
 
-- **Branch.** There is no `demo` branch. Every push to `main` deploys once the `CI`
-  workflow on that commit succeeds. A failed or cancelled CI run deploys nothing.
+- **Branch.** There is no `demo` branch. Every push to `main` deploys. The deploy does not wait
+  for `CI` (ADR-076); a failed build deploys nothing.
 - **Build and deploy.** [`.github/workflows/demo.yml`](.github/workflows/demo.yml) runs on
-  `workflow_run` after `CI` succeeds on `main` (or as a manual run from `main`) and deploys the
-  commit CI tested.
-  It builds `apps/api` (`cmd/server` → `falak-api`, `cmd/migrate` → `falak-migrate`),
+  every push to `main` (or as a manual run from `main`) and deploys that commit, building it
+  itself. It builds `apps/api` (`cmd/server` → `falak-api`, `cmd/migrate` → `falak-migrate`),
   assembles the API-only `dist/` with
   [`scripts/build-demo-dist.sh`](scripts/build-demo-dist.sh), refuses a tree over
   200 MiB, and streams it over SSH as `falak demo <sha>`. The deploy key is
@@ -257,12 +256,12 @@ CI and the deploys skip the parts a change does not touch
 
 | Workflow | Runs when |
 | --- | --- |
-| CI `check` (TypeScript gate) | A pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `.env.schema.yaml`). |
-| CI `go` and `go-integration` | A pull request changes `apps/api/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path. |
+| CI `check` (TypeScript gate) | A Renovate pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `.env.schema.yaml`). |
+| CI `go` and `go-integration` | A Renovate pull request changes `apps/api/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path. |
 | `demo` (API and console deploy) | A run changes `apps/api/`, `apps/console/`, `packages/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path since the last commit the demo deployed. |
 | `Vercel` (web deploy) | A run changes `apps/web/`, `packages/`, `apps/api/openapi/`, `openapi-ts.config.ts` or a shared path since the last commit deployed on that branch. |
 
-Pushes to `main` run every CI gate, the release PR (it changes `package.json`) runs them all, and manual runs always run everything, deploys included.
+CI runs only on release and Renovate pull requests and on manual runs (ADR-076); a push to `main` runs no CI. Release pull requests and manual runs run every gate, deploys included. Renovate pull requests run only the gates their paths need.
 The deploys compare against the last commit actually deployed, so a skipped or failed deploy is caught up by the next one.
 
 ## Adding staging or production later

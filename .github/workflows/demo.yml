@@ -1,12 +1,12 @@
 name: demo
 
-run-name: demo ${{ github.event.workflow_run.head_sha || github.sha }}
+run-name: demo ${{ github.sha }}
 
 # ADR-044 demo runtime: GitHub builds the app and streams the output to the
-# deploy gate on the shared VPS. The workflow runs after the `CI` workflow
-# succeeds on a push to `main` and deploys that commit (`workflow_run.head_sha`).
-# A manual run (`workflow_dispatch`) is allowed from `main` only and redeploys
-# the tip of `main`. The host never runs a build toolchain.
+# deploy gate on the shared VPS. The workflow runs on every push to `main` and
+# deploys that commit (`github.sha`). It builds on its own and does not wait for
+# the `CI` workflow (ADR-076). A manual run (`workflow_dispatch`) is allowed from
+# `main` only and redeploys the tip of `main`. The host never runs a build toolchain.
 #
 # A run deploys only when the `demo` flag of `scripts/ci/changes.sh` is set: `apps/api/`,
 # `apps/console/`, `packages/`, `deploy/`, the demo build script, the Docker files or the shared
@@ -20,9 +20,7 @@ run-name: demo ${{ github.event.workflow_run.head_sha || github.sha }}
 #   DEMO_SSH_KNOWN_HOSTS  pinned host key lines (StrictHostKeyChecking=yes)
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -35,13 +33,12 @@ permissions:
   actions: read
 
 env:
-  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  DEPLOY_SHA: ${{ github.sha }}
 
 jobs:
   plan:
     # One demo job per repository; forks never receive the deploy secrets.
-    if: >-
-      github.repository == 'manovaspace/falak' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
+    if: github.repository == 'manovaspace/falak' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
@@ -54,7 +51,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Manual runs always deploy. A workflow_run deploys when the API inputs
+      # Manual runs always deploy. A push deploys when the API inputs
       # changed since the last commit this workflow deployed successfully.
       - name: Detect demo changes
         id: detect

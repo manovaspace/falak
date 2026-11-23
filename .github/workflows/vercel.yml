@@ -3,8 +3,6 @@ name: Vercel
 run-name: Vercel ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
-  pull_request:
-    branches: [main, staging]
   push:
     branches: [main, staging]
   workflow_dispatch:

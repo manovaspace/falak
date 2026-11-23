@@ -3,8 +3,8 @@
 `falak` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
 the shared workspace packages under `packages/`. A release publishes no package and no image. The
 repository ships a `Dockerfile` and a `docker-compose.yml`; no workflow builds or publishes an
-image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo after CI passes on a
-push to `main`, and `.github/workflows/vercel.yml` deploys the web app on that same push. Merging the
+image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo on every push to
+`main`, and `.github/workflows/vercel.yml` deploys the web app on that same push. Merging the
 release pull request is such a push, so it redeploys dev like any other merge; the release tag and
 its GitHub release deploy nothing.
 
@@ -22,8 +22,8 @@ The release pull request bumps the `version` field in the root `package.json` an
 the last released version; its version matches the root `package.json` version.
 
 The release branch (`release-please--branches--main`) exists only while the pull request is open.
-There is no long-lived release branch. A push to `main` deploys the dev environment: the API after CI
-passes on that commit, the web app straight away. A release tag deploys nothing and is reserved for a
+There is no long-lived release branch. A push to `main` deploys the dev environment: the API from its
+own build, the web app straight away. A release tag deploys nothing and is reserved for a
 production environment, which Falak does not have yet.
 
 ## Conventional Commit types and what bumps
@@ -70,7 +70,7 @@ calls `manovaspace/ci/.github/workflows/release-check.yml@v1` with `working-dire
 release tier: a GitHub-hosted runner starts PostgreSQL and Redis service containers plus NATS, and
 the Go tests run against them. A skipped test fails the job unless the skip is listed in
 `.github/allowed-skips.txt`. The `go-integration` job in `ci.yml` runs the same database suite on
-every push and pull request, on the self-hosted runner pool.
+every release and manual run, and on each Renovate pull request that changes the API, on the self-hosted runner pool.
 
 The same pull request also runs `.github/workflows/ci.yml`: the TypeScript gate (`lint`, `typecheck`,
 `selfcheck`, `test`, `build`) and the Go gate for `apps/api`, including squawk migration linting.
@@ -85,7 +85,7 @@ GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the
 
 Merging the release pull request publishes no image. No workflow builds or publishes an image, and no
 workflow runs on `v*` tags. The merge is itself a push to `main`, so it redeploys dev like any other
-merge: the hosted Falak demo is updated by the `demo` workflow after CI passes on `main`, as
+merge: the hosted Falak demo is updated by the `demo` workflow on that push, as
 `DEPLOYMENT.md` describes, and the web app is deployed to Vercel by `.github/workflows/vercel.yml`.
 Caddy routing is owned by `manova-infra`. The release tag does not trigger either deployment.
 
