@@ -30,6 +30,9 @@ type AccessStore interface {
 	UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission, actor string) error
 	DeleteRoleDefinition(ctx context.Context, key, actor string) error
 	ListRoleAssignmentEntries(ctx context.Context, subject string) ([]AssignmentEntry, error)
+	// GetRoleAssignmentEntry reads one grant by id. An id outside the
+	// organization in ctx returns ErrAssignmentNotFound.
+	GetRoleAssignmentEntry(ctx context.Context, id uuid.UUID) (AssignmentEntry, error)
 	CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error)
 	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error
 	ListAuditEntries(ctx context.Context, query AuditQuery) ([]IAMAuditEntry, int, error)

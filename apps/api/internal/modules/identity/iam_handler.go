@@ -216,7 +216,8 @@ func (r Repository) ListRoleAssignments(c fiber.Ctx) error {
 }
 
 // CreateRoleAssignment grants one role to one subject. The caller must be able
-// to grant every permission of that role on the same scope.
+// to grant every permission of that role on the same scope and must hold
+// users.admins.manage for a privileged role.
 func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	var request assignmentInput
 	if err := c.Bind().Body(&request); err != nil {
@@ -251,6 +252,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err := r.requireCanGrant(c, roles, roleKey, scopeType, scopeID); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
 		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
 		ActorSubject: Subject(c),
@@ -268,11 +272,30 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(iamAssignment(entry))
 }
 
-// DeleteRoleAssignment revokes one grant by id.
+// DeleteRoleAssignment revokes one grant by id. The caller must be able to grant
+// the revoked role on its scope and, for a privileged role, must hold
+// users.admins.manage. An id outside the caller's organization is not found.
 func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
 	if err != nil || id == uuid.Nil {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
+	}
+	assignment, err := r.Store.GetRoleAssignmentEntry(c.Context(), id)
+	switch {
+	case errors.Is(err, ErrAssignmentNotFound):
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
+	case err != nil:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load assignment")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	if err := r.requireCanGrant(c, roles, assignment.Role, assignment.ScopeType, assignment.ScopeID); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := requirePrivilegedGrant(c, roles, assignment.Role); err != nil {
+		return middleware.RespondFailure(c, err)
 	}
 	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id, Subject(c)); err != nil {
 		switch {
@@ -395,6 +418,41 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 	}
 	return nil
+}
+
+// privilegedRole reports whether granting or revoking roleKey needs
+// users.admins.manage on top of requireCanGrant. The Owner, Admin and Developer
+// roles are privileged, and so is any role that carries an iam.* or users.*
+// permission. A role missing from roles is privileged too, so an unknown key
+// fails closed.
+func privilegedRole(roles []RoleDefinition, roleKey string) bool {
+	switch roleKey {
+	case string(RoleOwner), string(RoleAdmin), string(RoleDeveloper):
+		return true
+	}
+	for _, role := range roles {
+		if role.Key != roleKey {
+			continue
+		}
+		for _, permission := range role.Permissions {
+			if strings.HasPrefix(string(permission), "iam.") || strings.HasPrefix(string(permission), "users.") {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// requirePrivilegedGrant refuses a privileged role unless the caller holds
+// users.admins.manage organization-wide. It reuses the escalation code, so an
+// Admin sees the same refusal for a privileged role as for a role it cannot
+// grant.
+func requirePrivilegedGrant(c fiber.Ctx, roles []RoleDefinition, roleKey string) error {
+	if !privilegedRole(roles, roleKey) || HasPermission(c, PermUsersAdminsManage) {
+		return nil
+	}
+	return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 }
 
 func iamRole(role RoleDefinition) IAMRole {

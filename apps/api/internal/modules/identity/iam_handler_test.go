@@ -1,13 +1,16 @@
 package identity
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 // Each refusal below is returned before the store is read, so a zero
@@ -42,6 +45,146 @@ func TestIAMRefusalsCarryCodes(t *testing.T) {
 			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
 			if err != nil {
 				t.Fatal(err)
+			}
+			iamCodeError(t, response, tt.status, tt.code)
+		})
+	}
+}
+
+// iamEscalationStore is an in-memory AccessStore for the grant and revoke
+// matrix. Methods the matrix does not reach stay nil and panic if called.
+type iamEscalationStore struct {
+	AccessStore
+	roles       []RoleDefinition
+	assignments []AssignmentEntry
+}
+
+func (s *iamEscalationStore) ListRoleDefinitions(context.Context) ([]RoleDefinition, error) {
+	return s.roles, nil
+}
+
+func (s *iamEscalationStore) ListRoleAssignmentEntries(_ context.Context, subject string) ([]AssignmentEntry, error) {
+	var entries []AssignmentEntry
+	for _, entry := range s.assignments {
+		if entry.Subject == subject {
+			entries = append(entries, entry)
+		}
+	}
+	return entries, nil
+}
+
+func (s *iamEscalationStore) CreateRoleAssignmentEntry(_ context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error) {
+	entry := AssignmentEntry{ID: uuid.New(), Subject: input.Subject, Role: input.Role, ScopeType: input.ScopeType, ScopeID: input.ScopeID}
+	s.assignments = append(s.assignments, entry)
+	return entry, nil
+}
+
+func (s *iamEscalationStore) DeleteRoleAssignmentEntry(_ context.Context, id uuid.UUID, _ string) error {
+	for i, entry := range s.assignments {
+		if entry.ID == id {
+			s.assignments = append(s.assignments[:i], s.assignments[i+1:]...)
+			return nil
+		}
+	}
+	return ErrAssignmentNotFound
+}
+
+func (s *iamEscalationStore) GetRoleAssignmentEntry(_ context.Context, id uuid.UUID) (AssignmentEntry, error) {
+	for _, entry := range s.assignments {
+		if entry.ID == id {
+			return entry, nil
+		}
+	}
+	return AssignmentEntry{}, ErrAssignmentNotFound
+}
+
+// iamEscalationFixture is one organization: owner-user holds Owner, admin-user
+// and other-admin hold Admin, developer-user holds Developer and target-user
+// holds Staff. The grant ids are keyed by name.
+func iamEscalationFixture() (*iamEscalationStore, map[string]uuid.UUID) {
+	store := &iamEscalationStore{}
+	for _, def := range SystemRoles() {
+		store.roles = append(store.roles, RoleDefinition{Key: def.Key, Name: def.Key, System: def.System, Permissions: def.Permissions})
+	}
+	grants := make(map[string]uuid.UUID)
+	add := func(name, subject, role string) {
+		id := uuid.New()
+		grants[name] = id
+		store.assignments = append(store.assignments, AssignmentEntry{ID: id, Subject: subject, Role: role})
+	}
+	add("owner", "owner-user", string(RoleOwner))
+	add("developer", "developer-user", string(RoleDeveloper))
+	add("admin-self", "admin-user", string(RoleAdmin))
+	add("admin-other", "other-admin", string(RoleAdmin))
+	add("staff", "target-user", string(RoleStaff))
+	return store, grants
+}
+
+// iamEscalationApp mounts the two assignment routes with the caller as the
+// principal, the way the authenticator sets it.
+func iamEscalationApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		return c.Next()
+	})
+	repository := Repository{Store: store}
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
+	app.Delete("/iam/assignments/:id", repository.DeleteRoleAssignment)
+	return app
+}
+
+// TestIAMPrivilegedAssignmentsNeedUsersAdminsManage covers the Admin and Owner
+// rules: only a holder of users.admins.manage grants or revokes Owner, Admin,
+// Developer or any role with an iam.* or users.* permission, and a grant needs
+// an active member of the organization.
+func TestIAMPrivilegedAssignmentsNeedUsersAdminsManage(t *testing.T) {
+	tests := []struct {
+		name    string
+		caller  string
+		role    authorization.Role
+		method  string
+		grant   string // existing grant to delete, by fixture name
+		unknown bool   // delete an id that is not in the organization
+		body    string
+		status  int
+		code    string // empty when the status alone is the contract
+	}{
+		{"admin grants admin", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants owner", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"owner"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants developer", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"developer"}`, http.StatusForbidden, "role_escalation"},
+		{"admin grants a plain member role", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"staff"}`, http.StatusCreated, ""},
+		{"owner grants admin", "owner-user", RoleOwner, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
+		{"developer grants admin", "developer-user", RoleDeveloper, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
+		{"admin deletes another admin's grant", "admin-user", RoleAdmin, http.MethodDelete, "admin-other", false, "", http.StatusForbidden, "role_escalation"},
+		{"admin deletes an owner's grant", "admin-user", RoleAdmin, http.MethodDelete, "owner", false, "", http.StatusForbidden, "role_escalation"},
+		{"admin deletes a plain member grant", "admin-user", RoleAdmin, http.MethodDelete, "staff", false, "", http.StatusNoContent, ""},
+		{"owner deletes an admin's grant", "owner-user", RoleOwner, http.MethodDelete, "admin-other", false, "", http.StatusNoContent, ""},
+		{"delete an id outside the organization", "admin-user", RoleAdmin, http.MethodDelete, "", true, "", http.StatusNotFound, "assignment_not_found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, grants := iamEscalationFixture()
+			app := iamEscalationApp(store, tt.caller, tt.role)
+			path := "/iam/assignments"
+			if tt.grant != "" {
+				path += "/" + grants[tt.grant].String()
+			}
+			if tt.unknown {
+				path += "/" + uuid.New().String()
+			}
+			request := httptest.NewRequest(tt.method, path, strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.code == "" {
+				if response.StatusCode != tt.status {
+					t.Fatalf("status = %d, want %d", response.StatusCode, tt.status)
+				}
+				_ = response.Body.Close()
+				return
 			}
 			iamCodeError(t, response, tt.status, tt.code)
 		})
