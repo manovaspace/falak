@@ -166,7 +166,7 @@ func TestOrgCreatedProvisionsTheOrganization(t *testing.T) {
 func TestEnvelopeIDIsHandledOnce(t *testing.T) {
 	store := &fakeEventStore{}
 	consumer := NewConsumer(nil, store, testLogger())
-	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: uuid.NewString()})
+	env := testEnvelope(t, SubjectOrgCreated, orgCreatedPayload{OrgID: uuid.NewString(), Name: "Cafe"})
 	handle := consumer.idempotent(consumer.handleOrgCreated)
 
 	for i := 0; i < 2; i++ {
