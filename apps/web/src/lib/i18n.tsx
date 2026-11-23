@@ -977,6 +977,18 @@ export const messages = {
     inviteSignUpDisabled:
       "ساختن حساب با این دعوت‌نامه الان ممکن نیست. از کسی که شما را دعوت کرده بخواهید دوباره دعوت کند.",
     inviteAcceptFailed: "دعوت‌نامه پذیرفته نشد. دوباره امتحان کنید.",
+    inviteCodeIntro:
+      "برای ساختن حساب، شماره‌تان را با کدی که پیامک می‌شود تأیید کنید.",
+    inviteCodeSend: "ارسال کد تأیید",
+    inviteCodeResend: "ارسال دوبارهٔ کد",
+    inviteCodeResendIn: "{seconds} ثانیهٔ دیگر می‌توانید دوباره کد بخواهید.",
+    inviteCodeSent: "کد ارسال شد.",
+    inviteCodeLabel: "کد تأیید",
+    inviteCodeHelp: "کد ۶ رقمی‌ای را که به این شماره پیامک شد وارد کنید.",
+    inviteCodeRateLimited: "کمی صبر کنید و دوباره کد بخواهید",
+    inviteCodeUnavailable: "ارسال کد به این شماره فعلاً ممکن نیست",
+    inviteCodeInvalid: "کد درست نیست یا منقضی شده",
+    inviteCodeRequired: "کد را وارد کنید",
     inviteWorkspaceFull:
       "ظرفیت اعضای این سازمان پر شده است. با مدیر سازمان هماهنگ کنید و دوباره امتحان کنید.",
     inviteReady: "به سازمان پیوستید. حالا وارد شوید.",
@@ -2197,6 +2209,18 @@ export const messages = {
     inviteSignUpDisabled:
       "An account cannot be created from this invitation right now. Ask the person who invited you to send a new one.",
     inviteAcceptFailed: "The invitation could not be accepted. Try again.",
+    inviteCodeIntro:
+      "To create the account, confirm your number with a code sent by text message.",
+    inviteCodeSend: "Send verification code",
+    inviteCodeResend: "Resend code",
+    inviteCodeResendIn: "You can request a new code in {seconds} seconds.",
+    inviteCodeSent: "The code was sent.",
+    inviteCodeLabel: "Verification code",
+    inviteCodeHelp: "Enter the 6-digit code sent to this number.",
+    inviteCodeRateLimited: "Wait a moment, then request a new code.",
+    inviteCodeUnavailable: "A code cannot be sent to this number right now.",
+    inviteCodeInvalid: "The code is wrong or has expired.",
+    inviteCodeRequired: "Enter the code.",
     inviteWorkspaceFull:
       "This workspace is full. Ask its administrator, then try again.",
     inviteReady: "You have joined. Sign in to continue.",

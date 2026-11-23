@@ -17,7 +17,7 @@ import (
 )
 
 // Invitation proxies. Orbit Auth owns the invitation rules, the per-IP budgets
-// and the account creation; the gateway serves the same three paths. These
+// and the account creation; the gateway serves the same paths. These
 // routes forward the request body byte for byte through gatewayRequest, so the
 // client IP and trace headers match sign-in, and relay the answer. A 2xx keeps
 // the gateway body, a 4xx keeps the gateway's {"error": ...} message, and every
@@ -25,6 +25,7 @@ import (
 // body and is never read, logged or used as a key here.
 const (
 	invitePreviewPath      = "/api/v1/public/invites/preview"
+	invitePhoneCodePath    = "/api/v1/public/invites/phone-code"
 	inviteSignupAcceptPath = "/api/v1/public/invites/accept"
 	inviteAcceptPath       = "/api/v1/invites/accept"
 	inviteUpstreamMaxBody  = 1 << 20
@@ -62,17 +63,24 @@ type InvitesHandler struct {
 // answer, before the answer is written, and under the seat lock of the accept.
 type acceptGrant func(ctx context.Context, c fiber.Ctx, raw []byte)
 
-// Register mounts the invitation proxies on the versioned group. The two public
+// Register mounts the invitation proxies on the versioned group. The public
 // routes take no credentials and forward none. The signed-in route needs a
 // verified bearer token and nothing else.
 func (h InvitesHandler) Register(v1 fiber.Router) {
 	v1.Post("/public/invites/preview", h.preview)
+	v1.Post("/public/invites/phone-code", h.phoneCode)
 	v1.Post("/public/invites/accept", h.acceptWithSignup)
 	v1.Post("/invites/accept", h.Authenticator.MiddlewareVerified(), h.acceptSigned)
 }
 
 func (h InvitesHandler) preview(c fiber.Ctx) error {
 	return h.relay(c.Context(), c, invitePreviewPath, false, nil)
+}
+
+// phoneCode relays the request for a one-time code to accept a phone invitation.
+// The body carries the token only; the gateway answers the expiry or a refusal.
+func (h InvitesHandler) phoneCode(c fiber.Ctx) error {
+	return h.relay(c.Context(), c, invitePhoneCodePath, false, nil)
 }
 
 func (h InvitesHandler) acceptWithSignup(c fiber.Ctx) error {

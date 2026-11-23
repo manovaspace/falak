@@ -199,10 +199,70 @@ export async function previewInvite(
 export type SignUpFailure =
   | "account-exists"
   | "invalid"
+  | "code-required"
+  | "code-invalid"
   | "sign-up-disabled"
   | "workspace-full"
   | "rate-limited"
   | "unavailable";
+
+/** The gateway's message for a phone sign-up without a code. */
+const PHONE_CODE_REQUIRED_MESSAGE = "phone_code is required";
+/** The gateway's message for a phone code that is wrong or expired. */
+const PHONE_CODE_INVALID_MESSAGE = "the code is wrong or expired";
+
+export type PhoneCodeFailure = "invalid" | "rate-limited" | "unavailable";
+
+export type PhoneCodeResult =
+  | { ok: true; expiresAt: string }
+  | { ok: false; failure: PhoneCodeFailure };
+
+/**
+ * Asks the API to send a one-time code to the phone of a phone invitation. The
+ * token travels in the JSON body only. expiresAt is when the code stops working.
+ */
+export async function requestInvitePhoneCode(
+  token: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<PhoneCodeResult> {
+  let response: Response;
+  try {
+    response = await fetchImpl(`${API_BASE}/public/invites/phone-code`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify({ token }),
+    });
+  } catch {
+    return { ok: false, failure: "unavailable" };
+  }
+  if (
+    response.status === 400 ||
+    response.status === 404 ||
+    response.status === 410
+  ) {
+    return { ok: false, failure: "invalid" };
+  }
+  if (response.status === 429) return { ok: false, failure: "rate-limited" };
+  // A 409 or 503 means phone codes are not available for this invitation.
+  if (!response.ok) return { ok: false, failure: "unavailable" };
+  const body = (await readJson(response)) as Record<string, unknown> | null;
+  if (!body || typeof body.expires_at !== "string" || !body.expires_at) {
+    return { ok: false, failure: "unavailable" };
+  }
+  return { ok: true, expiresAt: body.expires_at };
+}
+
+/** The gateway's {"error": ...} message from a parsed body, or null. */
+function errorMessage(body: unknown): string | null {
+  if (typeof body !== "object" || body === null) return null;
+  const error = (body as Record<string, unknown>).error;
+  return typeof error === "string" ? error : null;
+}
 
 export type SignUpResult =
   | { ok: true; orgId: string; identifier: string | null }
@@ -211,10 +271,16 @@ export type SignUpResult =
 /**
  * Creates the account and joins the organization. The answer carries the
  * identifier the person signs in with; it is null for an older server. A 409
- * means an account already uses the invited contact.
+ * means an account already uses the invited contact. A phone invitation sends
+ * the one-time code as phoneCode; an email invitation sends none.
  */
 export async function acceptInviteWithSignup(
-  input: { token: string; displayName: string; password: string },
+  input: {
+    token: string;
+    displayName: string;
+    password: string;
+    phoneCode?: string;
+  },
   fetchImpl: FetchLike = fetch,
 ): Promise<SignUpResult> {
   let response: Response;
@@ -231,15 +297,26 @@ export async function acceptInviteWithSignup(
         token: input.token,
         display_name: input.displayName.trim(),
         password: input.password,
+        ...(input.phoneCode === undefined
+          ? {}
+          : { phone_code: input.phoneCode }),
       }),
     });
   } catch {
     return { ok: false, reason: "unavailable" };
   }
   if (response.status === 409) return { ok: false, reason: "account-exists" };
-  if (response.status === 400 || response.status === 404) {
+  if (response.status === 400) {
+    const message = errorMessage(await readJson(response));
+    if (message === PHONE_CODE_REQUIRED_MESSAGE) {
+      return { ok: false, reason: "code-required" };
+    }
+    if (message === PHONE_CODE_INVALID_MESSAGE) {
+      return { ok: false, reason: "code-invalid" };
+    }
     return { ok: false, reason: "invalid" };
   }
+  if (response.status === 404) return { ok: false, reason: "invalid" };
   if (response.status === 403) {
     return {
       ok: false,
