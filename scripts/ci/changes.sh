@@ -22,16 +22,18 @@
 #
 # Flags:
 #   api  apps/api/, deploy/, scripts/build-demo-dist.sh, Dockerfile,
-#        docker-compose.yml.
+#        docker-compose.yml. Gates the Go jobs in ci.yml; do not widen it.
+#   demo the api set, plus apps/console/ and packages/. Gates the demo deploy
+#        (.github/workflows/demo.yml), which ships the API and the console.
 #   web  apps/web/, packages/, apps/api/openapi/, openapi-ts.config.ts.
 #   ts   every path not under apps/api/, plus apps/api/openapi/. The TypeScript
 #        gate also runs gitleaks over the whole repository; the Go gate scans
 #        only apps/api, so a change confined to apps/api/ does not need it.
 #   SHARED paths (.github/*, scripts/ci/*, package.json, bun.lock, bunfig.toml,
-#   .npmrc, biome.json, .env.schema.yaml) set all three flags.
-#   An empty file list sets all three flags false.
+#   .npmrc, biome.json, .env.schema.yaml) set every flag.
+#   An empty file list sets every flag false.
 #
-# Output: api=, web=, ts= and changed= on stdout. The first three are also
+# Output: api=, web=, ts=, demo= and changed= on stdout. The first four are also
 # appended to $GITHUB_OUTPUT when it is set. changed= is the changed file count,
 # or "unknown" for modes that do not compute a file list (all, fallbacks).
 #
@@ -42,6 +44,7 @@ set -euo pipefail
 FLAG_API=false
 FLAG_WEB=false
 FLAG_TS=false
+FLAG_DEMO=false
 CHANGED_COUNT=0
 DEPLOYED_SHA=""
 
@@ -60,6 +63,7 @@ classify_stdin() {
   FLAG_API=false
   FLAG_WEB=false
   FLAG_TS=false
+  FLAG_DEMO=false
   CHANGED_COUNT=0
   while IFS= read -r f || [[ -n "$f" ]]; do
     if [[ -z "$f" ]]; then
@@ -74,6 +78,10 @@ classify_stdin() {
     case "$f" in
       apps/api/* | deploy/* | scripts/build-demo-dist.sh | Dockerfile | docker-compose.yml)
         FLAG_API=true
+        FLAG_DEMO=true
+        ;;
+      apps/console/* | packages/*)
+        FLAG_DEMO=true
         ;;
     esac
     case "$f" in
@@ -96,6 +104,7 @@ classify_stdin() {
     FLAG_API=true
     FLAG_WEB=true
     FLAG_TS=true
+    FLAG_DEMO=true
   fi
 }
 
@@ -103,14 +112,15 @@ set_all() {
   FLAG_API=true
   FLAG_WEB=true
   FLAG_TS=true
+  FLAG_DEMO=true
 }
 
 # Prints the flags to stdout and, when set, to $GITHUB_OUTPUT.
 report() {
   local changed="$1"
-  printf 'api=%s\nweb=%s\nts=%s\nchanged=%s\n' "$FLAG_API" "$FLAG_WEB" "$FLAG_TS" "$changed"
+  printf 'api=%s\nweb=%s\nts=%s\ndemo=%s\nchanged=%s\n' "$FLAG_API" "$FLAG_WEB" "$FLAG_TS" "$FLAG_DEMO" "$changed"
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'api=%s\nweb=%s\nts=%s\n' "$FLAG_API" "$FLAG_WEB" "$FLAG_TS" >>"$GITHUB_OUTPUT"
+    printf 'api=%s\nweb=%s\nts=%s\ndemo=%s\n' "$FLAG_API" "$FLAG_WEB" "$FLAG_TS" "$FLAG_DEMO" >>"$GITHUB_OUTPUT"
   fi
 }
 
