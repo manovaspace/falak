@@ -125,7 +125,7 @@ re-enable them.
     stops them and Caddy then answers 502 for `/api/v1/*`.
 - **Compose project.** The demo runs as Compose project `falak-demo` on the network
   `demo-falak`; the deploy gate's service name is `falak`.
-- **Containers.** Compose project `falak-demo` defines five services that run from the same
+- **Containers.** Compose project `falak-demo` defines six services. The `console` service is described in [Staff console on the demo](#staff-console-on-the-demo). The other five run from the same
   `current/api` directory (`/app/api`, read-only): `migrate` runs `falak-migrate up` and exits
   before the others start; `api` (`falak-api`, port 10101) is the fallback process that serves branding and
   the version routes only, and publishes `172.18.0.1:10101` for shared Caddy; `identity` (`falak-identity`, port 10108) owns users,
@@ -220,6 +220,36 @@ re-enable them.
 - The demo needs the `manova-preview` stack up (gateway and NATS) to start. The API loads the
   JWKS when it starts, and Compose refuses to start if the `manova-preview` network is missing.
 
+### Staff console on the demo
+
+- Host `https://console.falak.demo.manova.space`. The container is `console` in the
+  `falak-demo` Compose project. It listens on port 10103, published on `172.18.0.1`.
+- Caddy site: manova-infra `caddy/falak-console.caddy`. It proxies to `172.18.0.1:10103`
+  and is IP-restricted like the internal hosts.
+- DNS: a DNS-only A record `console.falak.demo` points to the VPS. It overrides the
+  `*.falak.demo` Vercel wildcard.
+- The host and Keycloak are reachable only from the allowed staff addresses (`DEV_ALLOWED_IP`).
+  The console cannot run on Vercel because its server calls the Keycloak token endpoint.
+- Keycloak, realm `staff`:
+  - Public client `falak-console`, standard flow and PKCE.
+  - Redirect URI `https://console.falak.demo.manova.space/auth/callback`.
+  - Default client scopes: `profile`, `email`, `groups`.
+  - An audience mapper adds `falak-staff-api`.
+  - A realm-roles mapper writes `realm_access.roles`.
+  - Realm role `staff` is granted to group `admins`. The Falak API requires that role.
+- Falak API env, `/srv/demo/falak/env/demo.env`:
+  - `STAFF_JWKS_URL=https://identity.internal.manova.space/realms/staff/protocol/openid-connect/certs`
+  - `STAFF_ISSUER=https://identity.internal.manova.space/realms/staff`
+  - `STAFF_AUDIENCE=falak-staff-api`
+- Preview gateway env, `/srv/environments/preview/.env`:
+  - `STAFF_OIDC_ISSUER` = the same issuer.
+  - `STAFF_OIDC_AUDIENCE=falak-staff-api`
+  - `STAFF_OIDC_ALLOWED_GROUPS=admins`
+  - The API forwards the staff token to the gateway for tenant creation and owner invitations.
+- The demo deploy installs the console with the API. It comes from the same release tarball.
+- `/srv/demo/falak/docker-compose.yml` is still copied by hand when
+  `deploy/demo/docker-compose.yml` changes.
+
 ### What runs for a change
 
 CI and the deploys skip the parts a change does not touch
@@ -229,7 +259,7 @@ CI and the deploys skip the parts a change does not touch
 | --- | --- |
 | CI `check` (TypeScript gate) | A pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `.env.schema.yaml`). |
 | CI `go` and `go-integration` | A pull request changes `apps/api/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path. |
-| `demo` (API deploy) | A run changes one of the API inputs above since the last commit the demo deployed. |
+| `demo` (API and console deploy) | A run changes `apps/api/`, `apps/console/`, `packages/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path since the last commit the demo deployed. |
 | `Vercel` (web deploy) | A run changes `apps/web/`, `packages/`, `apps/api/openapi/`, `openapi-ts.config.ts` or a shared path since the last commit deployed on that branch. |
 
 Pushes to `main` run every CI gate, the release PR (it changes `package.json`) runs them all, and manual runs always run everything, deploys included.

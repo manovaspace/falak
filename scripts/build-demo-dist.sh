@@ -7,10 +7,17 @@
 #   dist/api/falak-identity   split identity service
 #   dist/api/falak-expenses   split expenses service
 #   dist/api/falak-inventory  split inventory service
-#   dist/deploy/health.sh     deploy health gate (checks /readyz on every API process)
+#   dist/deploy/health.sh     deploy health gate (checks /readyz on every API process, and the console)
+#   dist/console/apps/console/server.js
+#                             Next.js standalone server for the staff console (port 10103)
+#   dist/console/node_modules traced runtime dependencies of the standalone build
+#   dist/console/apps/console/.next/static   client assets copied from the build
+#   dist/console/apps/console/public         static files, when the app has any
+#   dist/console/apps/console/.next/cache    empty; tmpfs mount point in the container
 #
 # The workflow runs this script, then the SSH deploy. The deploy gate caps the
-# tarball at 200 MiB; this script fails before streaming when dist/ is larger.
+# gzipped tarball (`tar -C dist -cz .`) at 200 MiB; this script fails before
+# streaming when that stream is larger.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,6 +31,8 @@ fail() {
 
 command -v go >/dev/null 2>&1 || fail "go is not installed"
 command -v tar >/dev/null 2>&1 || fail "tar is not installed"
+command -v bun >/dev/null 2>&1 || fail "bun is not installed"
+command -v node >/dev/null 2>&1 || fail "node is not installed"
 
 # Link-time identity for the API binaries (read by apps/api/internal/versioning).
 version="$(sed -n 's/.*"\.": *"\([^"]*\)".*/\1/p' "$root/.release-please-manifest.json" 2>/dev/null | head -n1 || true)"
@@ -56,6 +65,26 @@ mkdir -p -- "$dist/api"
 mkdir -p -- "$dist/deploy"
 install -m 755 "$root/deploy/demo/health.sh" "$dist/deploy/health.sh"
 
+echo "build-demo-dist: building staff console"
+(
+  cd "$root"
+  bun install --frozen-lockfile
+  NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=http://api:10101 \
+    bun run --cwd apps/console build
+)
+
+console_src="$root/apps/console"
+[[ -d "$console_src/.next/standalone" ]] || fail "console build has no .next/standalone output"
+[[ -d "$console_src/.next/static" ]] || fail "console build has no .next/static output"
+mkdir -p -- "$dist/console/apps/console/.next"
+cp -a -- "$console_src/.next/standalone/." "$dist/console/"
+cp -a -- "$console_src/.next/static" "$dist/console/apps/console/.next/static"
+if [[ -d "$console_src/public" ]]; then
+  cp -a -- "$console_src/public" "$dist/console/apps/console/public"
+fi
+mkdir -p -- "$dist/console/apps/console/.next/cache"
+[[ -f "$dist/console/apps/console/server.js" ]] || fail "console build has no apps/console/server.js in the standalone output"
+
 # The tarball must not carry environment files or secrets into /srv/demo.
 while IFS= read -r -d '' env_file; do
   rm -f -- "$env_file"
@@ -64,8 +93,9 @@ done < <(find "$dist" \( -name ".env" -o -name ".env.*" \) -print0)
 # The container runs as uid 1000 and the gate extracts with --no-same-owner.
 chmod -R a+rX "$dist"
 
-size="$(du -sb -- "$dist" | cut -f1)"
+size="$(tar -C "$dist" -cz . | wc -c)"
+size="${size//[[:space:]]/}"
 if ((size > limit)); then
-  fail "dist is $size bytes, over the 200 MiB gate cap ($limit bytes)"
+  fail "compressed dist is $size bytes, over the 200 MiB gate cap ($limit bytes)"
 fi
-printf 'build-demo-dist: dist is %s bytes (%s MiB)\n' "$size" "$((size / 1024 / 1024))"
+printf 'build-demo-dist: compressed dist is %s bytes (%s MiB), under the %s byte cap\n' "$size" "$((size / 1024 / 1024))" "$limit"

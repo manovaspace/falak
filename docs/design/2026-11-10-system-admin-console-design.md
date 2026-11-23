@@ -1,5 +1,5 @@
 # Design Specification: Falak System Admin Console (`apps/console`)
-> Status (2026-11-14): console built in apps/console; staff sign-in is still a pasted token (no Keycloak flow) and the console is not deployed.
+> Status (2026-11-23): the console signs in with Keycloak and is deployed on the demo at console.falak.demo.manova.space.
 
 **Date:** 2026-11-10  
 **Status:** Reviewed 2026-11-10 (corrections applied; see section 6)  

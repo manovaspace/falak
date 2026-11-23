@@ -8,9 +8,9 @@ run-name: demo ${{ github.event.workflow_run.head_sha || github.sha }}
 # A manual run (`workflow_dispatch`) is allowed from `main` only and redeploys
 # the tip of `main`. The host never runs a build toolchain.
 #
-# A run deploys only when `apps/api/`, `deploy/`, the demo build script, the
-# Docker files or the shared CI/config files changed since the last commit this
-# workflow actually deployed (`scripts/ci/changes.sh`). A manual run always
+# A run deploys only when the `demo` flag of `scripts/ci/changes.sh` is set: `apps/api/`,
+# `apps/console/`, `packages/`, `deploy/`, the demo build script, the Docker files or the shared
+# CI/config files changed since the last commit this workflow actually deployed. A manual run always
 # deploys.
 #
 # Required repository secrets:
@@ -45,7 +45,7 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
-      api: ${{ steps.detect.outputs.api }}
+      demo: ${{ steps.detect.outputs.demo }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +56,7 @@ jobs:
 
       # Manual runs always deploy. A workflow_run deploys when the API inputs
       # changed since the last commit this workflow deployed successfully.
-      - name: Detect API changes
+      - name: Detect demo changes
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,7 +71,7 @@ jobs:
 
   deploy:
     needs: plan
-    if: needs.plan.outputs.api == 'true'
+    if: needs.plan.outputs.demo == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -94,6 +94,16 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: apps/api/go.sum
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Assemble dist
         run: bash scripts/build-demo-dist.sh

@@ -20,9 +20,10 @@
 #
 # Network and ports:
 #   Falak uses ADR-058 block 2 (10100-10149): api 10101, identity 10108,
-#   inventory 10110, expenses 10111. Each process listens on its own block port
-#   inside its container. The demo Caddy site (manova-infra caddy/falak-api.caddy)
-#   routes to these host ports.
+#   inventory 10110, expenses 10111, console 10103. Each process listens on its own
+#   block port inside its container. The demo Caddy site (manova-infra
+#   caddy/falak-api.caddy) routes to the API host ports; the console site
+#   (manova-infra caddy/falak-console.caddy) routes to 10103.
 #   Shared Caddy is itself a container. It reaches the host as
 #   host.docker.internal = 172.18.0.1, the gateway of the orbit-infra_default
 #   bridge. Publish the API host port on that address, never on 0.0.0.0:
@@ -56,10 +57,21 @@
 # /etc/ssl/certs/ca-certificates.crt for STAFF_JWKS_URL, which is HTTPS.
 # migrate does not need it.
 #
+# The staff console (console, port 10103) is a Next.js standalone server from the
+# same release tarball (`current/console`). It signs staff in with Keycloak (realm
+# staff, public client falak-console, authorization code with PKCE) and calls the
+# API at http://api:10101 on the project network. It reads no env/demo.env, so it
+# holds no database or API secrets. Caddy site console.falak.demo.manova.space
+# (manova-infra caddy/falak-console.caddy) proxies to 172.18.0.1:10103 and is
+# IP-restricted like the internal hosts. The console cannot run on Vercel: its
+# server calls the Keycloak token endpoint, which is reachable only from the
+# allowed staff addresses.
+#
 # Networks per service:
 #   api:                 demo, manova-db, manova-prod (Garage), manova-preview
 #   inventory, expenses: demo, manova-db, manova-prod (Garage), manova-preview
 #   identity:            demo, manova-db, manova-preview
+#   console:             demo
 #   migrate:             demo, manova-db
 # BUS_TRANSPORT stays as set per service: api runs inproc, the others take
 # `nats` from env/demo.env.
@@ -311,6 +323,49 @@ services:
       - manova-preview
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10110/readyz"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  # Staff console (apps/console). See the header: Keycloak sign-in, calls the API
+  # over the project network, reads no env/demo.env.
+  console:
+    <<: *demo-common
+    image: node:26.13.1-alpine
+    command: ["node", "apps/console/server.js"]
+    working_dir: /app
+    depends_on:
+      api:
+        condition: service_started
+    # Overrides the anchor's env_file: the console must not read the API env file.
+    env_file: []
+    mem_limit: 256m
+    pids_limit: 256
+    environment:
+      NODE_ENV: "production"
+      NEXT_TELEMETRY_DISABLED: "1"
+      PORT: "10103"
+      HOSTNAME: "0.0.0.0"
+      API_INTERNAL_URL: "http://api:10101"
+      FALAK_OIDC_ISSUER: "https://identity.internal.manova.space/realms/staff"
+      FALAK_OIDC_CLIENT_ID: "falak-console"
+    ports:
+      # 172.18.0.1 = shared Caddy's host.docker.internal; see the header.
+      - "172.18.0.1:10103:10103"
+    volumes:
+      - /srv/demo/falak/current/console:/app:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /app/apps/console/.next/cache:rw,noexec,nosuid,size=64m
+    networks:
+      - demo
+    healthcheck:
+      # Any HTTP status counts as up: /auth/session answers 401 without a cookie.
+      # busybox wget exits non-zero on 4xx, so the test checks the response line.
+      test:
+        - CMD-SHELL
+        - "wget -q -O /dev/null -S http://127.0.0.1:10103/auth/session 2>&1 | grep -q 'HTTP/'"
       interval: 15s
       timeout: 3s
       start_period: 15s
