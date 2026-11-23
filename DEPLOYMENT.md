@@ -232,7 +232,7 @@ re-enable them.
 - Keycloak, realm `staff`:
   - Public client `falak-console`, standard flow and PKCE.
   - Redirect URI `https://console.falak.demo.manova.space/auth/callback`.
-  - Default client scopes: `profile`, `email`, `groups`.
+  - Default client scopes: `basic`, `profile`, `email`, `groups`. `basic` adds the `sub` claim; without it the console treats every sign-in as signed out.
   - An audience mapper adds `falak-staff-api`.
   - A realm-roles mapper writes `realm_access.roles`.
   - Realm role `staff` is granted to group `admins`. The Falak API requires that role.
