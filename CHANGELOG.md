@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.32.0](https://github.com/manovaspace/falak/compare/v0.31.2...v0.32.0) (2026-11-22)
+
+
+### Features
+
+* **api:** follow membership, tenant and account states from Orbit Auth ([#367](https://github.com/manovaspace/falak/issues/367)) ([2ea0afa](https://github.com/manovaspace/falak/commit/2ea0afaad89e7ad2d0fdaa5c6d87c4168ef09f76))
+* **api:** rename expense payer/receiver to account/provider ([419c5d3](https://github.com/manovaspace/falak/commit/419c5d37b3c3531b1052df02608d352987a49de7))
+* **console:** Users page with account states ([#372](https://github.com/manovaspace/falak/issues/372)) ([79e9425](https://github.com/manovaspace/falak/commit/79e9425c5328159424677ff97d778cda4314e80e))
+* **deploy:** move the demo to the preview sign-in stack ([#365](https://github.com/manovaspace/falak/issues/365)) ([9d6b7bc](https://github.com/manovaspace/falak/commit/9d6b7bca7918795896107dd568a613ff42ff06e8))
+* finance accounts and providers (payer/receiver rename) ([86b89d7](https://github.com/manovaspace/falak/commit/86b89d77c29a497c4ec4b62b0d8810bfcae1ce30))
+* Google sign-in, sign-in methods and access screens ([#370](https://github.com/manovaspace/falak/issues/370)) ([b0095ef](https://github.com/manovaspace/falak/commit/b0095ef65c7e7bb434afd351b5e658c87c43bfe4))
+* new sign-in page, and invitations for tenant owners and members ([#360](https://github.com/manovaspace/falak/issues/360)) ([9841bf1](https://github.com/manovaspace/falak/commit/9841bf11901fe45f36ddf2faed793af8fce883ee))
+* seats on invitations, required role and reactivating members ([#371](https://github.com/manovaspace/falak/issues/371)) ([fce8a8d](https://github.com/manovaspace/falak/commit/fce8a8d0187252b97ec73eead7d1382adffffade))
+* **web:** expenses name an account and a provider ([92bdc0b](https://github.com/manovaspace/falak/commit/92bdc0b1a5e7af8468d8dd4d50bd5bf8f704620d))
+* **web:** Finance › Accounts and Finance › Providers ([62c3c36](https://github.com/manovaspace/falak/commit/62c3c363560b4c75456aaf26543451c543d3a456))
+* **web:** open finance categories on their own page ([1d35ae5](https://github.com/manovaspace/falak/commit/1d35ae5d175955304e8f8d7fd231ca4db30b3082))
+* **web:** open finance categories on their own page ([ea28164](https://github.com/manovaspace/falak/commit/ea2816494191c7935652f38954702fd43c094537)), closes [#348](https://github.com/manovaspace/falak/issues/348)
+
+
+### Bug Fixes
+
+* **deploy:** attach demo inventory and expenses to the Garage network ([#373](https://github.com/manovaspace/falak/issues/373)) ([ea11e21](https://github.com/manovaspace/falak/commit/ea11e2189364af5e12e3ff74263d82da7af43b2c))
+* **deploy:** reach Orbit Auth by Docker alias in the demo ([#354](https://github.com/manovaspace/falak/issues/354)) ([c7ab748](https://github.com/manovaspace/falak/commit/c7ab748c63defd1647716a8f9b901953539a9124))
+* **deps:** move to orbit-kit from the retired Orbit libraries ([#350](https://github.com/manovaspace/falak/issues/350)) ([2a7833c](https://github.com/manovaspace/falak/commit/2a7833c2d0a49c2ade19e70656373e797811f1d8))
+* **expenses:** mark 00051 renames as transaction-wrapped for squawk ([f0bf3b8](https://github.com/manovaspace/falak/commit/f0bf3b81f35bbed92c774f876e501b36e6e1074a))
+* move dev ports to the registry block ([#356](https://github.com/manovaspace/falak/issues/356)) ([3834ffe](https://github.com/manovaspace/falak/commit/3834ffeb12f70c16d9042029a74dc52de57d792e))
+* serve the web Storybook on 10112, away from the console's 10103 ([#345](https://github.com/manovaspace/falak/issues/345)) ([94c5617](https://github.com/manovaspace/falak/commit/94c561724e9c291667f13a96efcacf507055ca7c))
+* **web:** expenses sticky search, outlined filter, held neutral skeletons, early edit pen ([b3dd962](https://github.com/manovaspace/falak/commit/b3dd96256e1938f37f8fbaac8bc5de0435f93f42))
+* **web:** expenses sticky search, outlined filter, held neutral skeletons, early edit pen ([0446a3a](https://github.com/manovaspace/falak/commit/0446a3a2a30001bc794d24f324542936b8479b30))
+* **web:** remove the dev quick login ([#352](https://github.com/manovaspace/falak/issues/352)) ([8f16f9e](https://github.com/manovaspace/falak/commit/8f16f9e8355731dd4ceaf9ab90aaa2734e5ab094))
+
 ## [0.31.2](https://github.com/manovaspace/falak/compare/v0.31.1...v0.31.2) (2026-11-21)
 
 
