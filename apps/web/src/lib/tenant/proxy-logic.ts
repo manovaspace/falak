@@ -1,4 +1,9 @@
-import { tenantHostForSlug, tenantSlugFromHost } from "./host";
+import {
+  productHost,
+  tenantHostForSlug,
+  tenantSlugFromHost,
+  underProductSuffix,
+} from "./host";
 import { type HostTenant, parseHostTenant } from "./host-tenant";
 
 /** Headers the proxy sets for the tenant host; a client can never supply them. */
@@ -13,11 +18,22 @@ export const TENANT_HEADERS = [TENANT_SLUG_HEADER, TENANT_ORG_HEADER] as const;
  */
 export const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/privacy"]);
 
-function isPublicPath(pathAndQuery: string): boolean {
+/** The pathname of a path and query, without trailing slashes; "/" for the root. */
+function normalizedPathname(pathAndQuery: string): string {
   const path = (pathAndQuery.split("?")[0] ?? "").replace(/\/+$/, "");
-  const pathname = path || "/";
-  return PUBLIC_PATHS.has(pathname);
+  return path || "/";
 }
+
+function isPublicPath(pathAndQuery: string): boolean {
+  return PUBLIC_PATHS.has(normalizedPathname(pathAndQuery));
+}
+
+/**
+ * The workspace opener. The proxy rewrites the bare product host's root to it.
+ * A direct request on a product or tenant host redirects to that host's root;
+ * localhost serves it for local development.
+ */
+export const PRODUCT_HOME_PATH = "/falak-home";
 
 /** The answer of one tenant lookup, as the proxy sees it. */
 export type TenantLookup =
@@ -26,11 +42,19 @@ export type TenantLookup =
   | { status: "error" };
 
 export type TenantDecision =
-  /** The host names no tenant: serve the legacy single-tenant app as before. */
+  /**
+   * Localhost, an unknown host, or a public path (/privacy): served as is. This
+   * is local development, never a tenant and never a default tenant.
+   */
   | { kind: "pass" }
+  /** The bare product host at "/": rewrite to the workspace opener. */
+  | { kind: "product-home" }
   /** A tenant host: serve the app with the tenant's identity on the request. */
   | { kind: "tenant"; slug: string; orgId: string }
-  /** A retired slug: send the browser to the organization's current host. */
+  /**
+   * A retired slug, or a document on a product host other than the opener:
+   * send the browser to the bare product host's root.
+   */
   | { kind: "redirect"; location: string }
   /** No organization holds or has held this slug. */
   | { kind: "not-found" }
@@ -42,6 +66,10 @@ export type TenantDecision =
  * host only selects and brands; it never authorizes. An unknown host is a 404
  * and a failed lookup a 503: neither falls back to a default tenant.
  *
+ * Product hosts (the bare host and one reserved label in front of it) serve
+ * only the workspace opener at "/" and /privacy. Every other document there
+ * redirects to the bare host's root, and nothing signs in without a tenant.
+ *
  * `lookup` asks the API about a slug (GET /api/v1/public/tenants/{slug}).
  */
 export async function decideTenant(
@@ -51,8 +79,26 @@ export async function decideTenant(
   lookup: (slug: string) => Promise<TenantLookup>,
 ): Promise<TenantDecision> {
   if (isPublicPath(pathAndQuery)) return { kind: "pass" };
+  const pathname = normalizedPathname(pathAndQuery);
+  const product = productHost(host);
+  if (product) {
+    if (product.kind === "bare" && pathname === "/") {
+      return { kind: "product-home" };
+    }
+    return {
+      kind: "redirect",
+      location: `${protocol}//${product.bareHost}/`,
+    };
+  }
   const slug = tenantSlugFromHost(host);
-  if (!slug || !host) return { kind: "pass" };
+  if (!slug || !host) {
+    // Under a product suffix, a label that is neither a tenant slug nor a
+    // reserved name (a.b.falak.<env>, an invalid slug) belongs to no one.
+    return underProductSuffix(host) ? { kind: "not-found" } : { kind: "pass" };
+  }
+  if (pathname === PRODUCT_HOME_PATH) {
+    return { kind: "redirect", location: `${protocol}//${host}/` };
+  }
 
   const answer = await lookup(slug);
   if (answer.status === "missing") return { kind: "not-found" };

@@ -19,6 +19,12 @@ active and the person holds at least one Falak role. Each condition is checked o
 
 Platform staff do not add members to a customer's tenant, and they do not set passwords.
 
+Hosts. The bare product host (for example `falak.manova.space`) serves only the workspace opener at `/`
+and `/privacy`. Reserved hosts such as `auth.` redirect every document to the bare host, and serve only
+`/privacy` and the API (the Google callback). Any other host under a product suffix that is not a valid
+tenant slug is a 404. Nothing signs in without a tenant host. Localhost passes through for local
+development only.
+
 ## 2. States and transitions
 
 ### Account

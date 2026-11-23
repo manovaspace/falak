@@ -36,13 +36,7 @@ function lookupReturning(answer: TenantLookup) {
 describe("tenant decision", () => {
   it("passes hosts that name no tenant without a lookup", async () => {
     const { lookup, seen } = lookupReturning({ status: "error" });
-    for (const host of [
-      "legacy.demo.manova.space",
-      "falak.manova.space",
-      "www.falak.manova.space",
-      "localhost:10102",
-      null,
-    ]) {
+    for (const host of ["legacy.demo.manova.space", "localhost:10102", null]) {
       assert.deepEqual(await decideTenant(host, "/", "https:", lookup), {
         kind: "pass",
       });
@@ -208,5 +202,163 @@ describe("public privacy page", () => {
       { kind: "tenant", slug: "fryto", orgId: "org-a" },
     );
     assert.deepEqual(seen, ["fryto"]);
+  });
+});
+
+describe("product hosts", () => {
+  const refusingLookup = async (): Promise<TenantLookup> => {
+    throw new Error("a product host must not look up a tenant");
+  };
+
+  it("serves the workspace opener on the bare host at the root", async () => {
+    assert.deepEqual(
+      await decideTenant(
+        "falak.demo.manova.space",
+        "/",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "product-home" },
+    );
+    assert.deepEqual(
+      await decideTenant(
+        "falak.demo.manova.space",
+        "/?x=1",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "product-home" },
+    );
+  });
+
+  it("redirects every other document on the bare host to its root", async () => {
+    for (const pathAndQuery of ["/login", "/inventory?x=1"]) {
+      assert.deepEqual(
+        await decideTenant(
+          "falak.demo.manova.space",
+          pathAndQuery,
+          "https:",
+          refusingLookup,
+        ),
+        { kind: "redirect", location: "https://falak.demo.manova.space/" },
+        pathAndQuery,
+      );
+    }
+  });
+
+  it("redirects every path on a reserved host to the bare host", async () => {
+    for (const pathAndQuery of ["/", "/login"]) {
+      assert.deepEqual(
+        await decideTenant(
+          "auth.falak.demo.manova.space",
+          pathAndQuery,
+          "https:",
+          refusingLookup,
+        ),
+        { kind: "redirect", location: "https://falak.demo.manova.space/" },
+        pathAndQuery,
+      );
+    }
+    assert.deepEqual(
+      await decideTenant(
+        "www.falak.manova.space",
+        "/",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "redirect", location: "https://falak.manova.space/" },
+    );
+    assert.deepEqual(
+      await decideTenant(
+        "console.falak.demo.manova.space",
+        "/",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "redirect", location: "https://falak.demo.manova.space/" },
+    );
+  });
+
+  it("keeps the port in the redirect location", async () => {
+    const decision = await decideTenant(
+      "falak.demo.manova.space:8443",
+      "/login",
+      "https:",
+      refusingLookup,
+    );
+    assert.deepEqual(decision, {
+      kind: "redirect",
+      location: "https://falak.demo.manova.space:8443/",
+    });
+  });
+
+  it("passes /privacy on the bare, reserved and tenant hosts", async () => {
+    for (const host of [
+      "falak.demo.manova.space",
+      "auth.falak.demo.manova.space",
+      "fryto.falak.demo.manova.space",
+    ]) {
+      assert.deepEqual(
+        await decideTenant(host, "/privacy", "https:", refusingLookup),
+        { kind: "pass" },
+        host,
+      );
+    }
+  });
+
+  it("sends a direct /falak-home to the host's root, except on localhost", async () => {
+    const { lookup, seen } = lookupReturning({
+      status: "found",
+      tenant: TENANT,
+    });
+    const cases: Array<[string, string]> = [
+      ["falak.demo.manova.space", "https://falak.demo.manova.space/"],
+      ["auth.falak.demo.manova.space", "https://falak.demo.manova.space/"],
+      ["fryto.falak.manova.space", "https://fryto.falak.manova.space/"],
+    ];
+    for (const [host, location] of cases) {
+      assert.deepEqual(
+        await decideTenant(host, "/falak-home", "https:", lookup),
+        { kind: "redirect", location },
+        host,
+      );
+    }
+    assert.deepEqual(seen, []);
+    assert.deepEqual(
+      await decideTenant("localhost:10102", "/falak-home", "http:", lookup),
+      { kind: "pass" },
+    );
+  });
+
+  it("answers a host under a product suffix that is no tenant with not-found", async () => {
+    const { lookup, seen } = lookupReturning({ status: "error" });
+    for (const host of [
+      "a.falak.manova.space",
+      "a.b.falak.manova.space",
+      "Bad_Label.falak.demo.manova.space",
+      "x--y.falak.demo.manova.space",
+    ]) {
+      assert.deepEqual(
+        await decideTenant(host, "/login", "https:", lookup),
+        { kind: "not-found" },
+        host,
+      );
+    }
+    assert.deepEqual(seen, []);
+  });
+
+  it("passes localhost and auth.localhost, which are local development", async () => {
+    const cases: Array<{ host: string; pathAndQuery: string }> = [
+      { host: "localhost:10102", pathAndQuery: "/" },
+      { host: "localhost:10102", pathAndQuery: "/login" },
+      { host: "auth.localhost:10102", pathAndQuery: "/login" },
+    ];
+    for (const { host, pathAndQuery } of cases) {
+      assert.deepEqual(
+        await decideTenant(host, pathAndQuery, "http:", refusingLookup),
+        { kind: "pass" },
+        `${host}${pathAndQuery}`,
+      );
+    }
   });
 });

@@ -28,6 +28,7 @@ const RESERVED_LABELS: ReadonlySet<string> = new Set([
   "auth",
   "billing",
   "cdn",
+  "console",
   "dev",
   "demo",
   "docs",
@@ -111,6 +112,60 @@ export function tenantSlugFromHost(
     if (label && !label.includes(".") && isTenantSlug(label)) return label;
   }
   return null;
+}
+
+/**
+ * What kind of product host a Host header names. `bare` is the hostname of a
+ * configured suffix (falak.demo.manova.space); `reserved` is one reserved label
+ * in front of it (auth.falak.demo.manova.space). `bareHost` is that bare
+ * hostname with the request's port kept.
+ */
+export type ProductHost = {
+  kind: "bare" | "reserved";
+  bareHost: string;
+};
+
+/**
+ * The product host a Host header names, or null. The `.localhost` suffix never
+ * counts: localhost, auth.localhost and any unknown host are local development,
+ * not a product host. A tenant host (a valid slug in front of a suffix) is not a
+ * product host either.
+ */
+export function productHost(
+  host: string | null | undefined,
+  suffixes: readonly string[] = tenantHostSuffixes(),
+): ProductHost | null {
+  if (!host) return null;
+  const { hostname, port } = splitHost(host);
+  for (const suffix of suffixes) {
+    if (suffix === ".localhost") continue;
+    const bareName = suffix.slice(1);
+    if (hostname === bareName) {
+      return { kind: "bare", bareHost: `${bareName}${port}` };
+    }
+    if (!hostname.endsWith(suffix)) continue;
+    const label = hostname.slice(0, hostname.length - suffix.length);
+    if (label && !label.includes(".") && RESERVED_LABELS.has(label)) {
+      return { kind: "reserved", bareHost: `${bareName}${port}` };
+    }
+  }
+  return null;
+}
+
+/**
+ * True when the host sits under a configured product suffix other than
+ * .localhost, whatever its labels. Such a host is a tenant, a product host, or
+ * an address that belongs to no one; it is never served as local development.
+ */
+export function underProductSuffix(
+  host: string | null | undefined,
+  suffixes: readonly string[] = tenantHostSuffixes(),
+): boolean {
+  if (!host) return false;
+  const { hostname } = splitHost(host);
+  return suffixes.some(
+    (suffix) => suffix !== ".localhost" && hostname.endsWith(suffix),
+  );
 }
 
 /**
