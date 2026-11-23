@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.1](https://github.com/manovaspace/falak/compare/v0.34.0...v0.34.1) (2026-11-23)
+
+
+### Bug Fixes
+
+* **web:** product and reserved hosts never serve the tenant app ([bcb19bd](https://github.com/manovaspace/falak/commit/bcb19bdca57f9e1b8ae1b366986e6b3fac6f23e6))
+* **web:** product and reserved hosts never serve the tenant app ([8cbadee](https://github.com/manovaspace/falak/commit/8cbadeef0cac5e34cf8f064e6657f76629f21412))
+
 ## [0.34.0](https://github.com/manovaspace/falak/compare/v0.33.0...v0.34.0) (2026-11-23)
 
 
