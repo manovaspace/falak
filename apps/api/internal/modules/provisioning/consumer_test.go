@@ -16,7 +16,7 @@ import (
 type fakeEventStore struct {
 	provisioned    []uuid.UUID
 	provisionCalls []provisionCall
-	updateCalls    []updateMetadataCall
+	slugCalls      []slugCall
 	provisionErr   error
 
 	// calls records every lifecycle write in arrival order. err is returned by
@@ -49,9 +49,8 @@ type provisionCall struct {
 	slug  string
 }
 
-type updateMetadataCall struct {
+type slugCall struct {
 	orgID uuid.UUID
-	name  string
 	slug  string
 }
 
@@ -68,8 +67,11 @@ func (f *fakeEventStore) ProvisionOrgWithMetadata(_ context.Context, orgID uuid.
 	return nil
 }
 
-func (f *fakeEventStore) UpdateOrgMetadata(_ context.Context, orgID uuid.UUID, name, slug string) error {
-	f.updateCalls = append(f.updateCalls, updateMetadataCall{orgID: orgID, name: name, slug: slug})
+func (f *fakeEventStore) UpdateOrgSlug(_ context.Context, orgID uuid.UUID, slug string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.slugCalls = append(f.slugCalls, slugCall{orgID: orgID, slug: slug})
 	return nil
 }
 
@@ -208,24 +210,71 @@ func TestOrgCreatedPersistsNameAndSlug(t *testing.T) {
 	}
 }
 
-func TestOrgUpdatedUpdatesNameAndSlug(t *testing.T) {
+func TestOrgSlugChangedUpdatesOnlyTheSlug(t *testing.T) {
 	store := &fakeEventStore{}
 	consumer := NewConsumer(nil, store, testLogger())
 	orgID := uuid.New()
-	env := testEnvelope(t, SubjectOrgRenamed, orgUpdatedPayload{
-		OrgID: orgID.String(),
-		Name:  "New Org Name",
-		Slug:  "new-slug",
+	env := testEnvelope(t, SubjectOrgSlugChanged, orgSlugChangedPayload{
+		OrgID:        orgID.String(),
+		Slug:         "  new-slug  ",
+		PreviousSlug: "old-slug",
+		ActorID:      "staff-1",
 	})
-	if err := consumer.handleOrgUpdated(context.Background(), env); err != nil {
+	if err := consumer.handleOrgSlugChanged(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.updateCalls) != 1 {
-		t.Fatalf("update calls count = %d, want 1", len(store.updateCalls))
+	if len(store.slugCalls) != 1 {
+		t.Fatalf("slug calls count = %d, want 1", len(store.slugCalls))
 	}
-	call := store.updateCalls[0]
-	if call.orgID != orgID || call.name != "New Org Name" || call.slug != "new-slug" {
-		t.Fatalf("call = %+v, want org=%s name='New Org Name' slug='new-slug'", call, orgID)
+	call := store.slugCalls[0]
+	if call.orgID != orgID || call.slug != "new-slug" {
+		t.Fatalf("call = %+v, want org=%s slug='new-slug'", call, orgID)
+	}
+	// The payload carries no name, so the name is never written.
+	if len(store.provisionCalls) != 0 {
+		t.Fatalf("provision calls = %d, want none", len(store.provisionCalls))
+	}
+}
+
+func TestOrgSlugChangedWithAnEmptySlugIsAcknowledged(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectOrgSlugChanged, orgSlugChangedPayload{
+		OrgID: uuid.NewString(),
+		Slug:  "   ",
+	})
+	if err := consumer.handleOrgSlugChanged(context.Background(), env); err != nil {
+		t.Fatalf("empty slug returned an error: %v", err)
+	}
+	if len(store.slugCalls) != 0 {
+		t.Fatalf("empty slug reached the store: %+v", store.slugCalls)
+	}
+}
+
+func TestOrgSlugChangedWithAnInvalidOrgIDIsAcknowledged(t *testing.T) {
+	store := &fakeEventStore{}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectOrgSlugChanged, orgSlugChangedPayload{
+		OrgID: "not-a-uuid",
+		Slug:  "new-slug",
+	})
+	if err := consumer.handleOrgSlugChanged(context.Background(), env); err != nil {
+		t.Fatalf("invalid org id returned an error: %v", err)
+	}
+	if len(store.slugCalls) != 0 {
+		t.Fatalf("invalid org id reached the store: %+v", store.slugCalls)
+	}
+}
+
+func TestOrgSlugChangedStoreErrorIsReturned(t *testing.T) {
+	store := &fakeEventStore{err: errors.New("database unavailable")}
+	consumer := NewConsumer(nil, store, testLogger())
+	env := testEnvelope(t, SubjectOrgSlugChanged, orgSlugChangedPayload{
+		OrgID: uuid.NewString(),
+		Slug:  "new-slug",
+	})
+	if err := consumer.handleOrgSlugChanged(context.Background(), env); err == nil {
+		t.Fatal("store failure was acknowledged instead of retried")
 	}
 }
 

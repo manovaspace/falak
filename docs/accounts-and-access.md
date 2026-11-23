@@ -206,7 +206,7 @@ are `/api/v1/session/sign-in-methods`, `/api/v1/session/password`,
   the SHA-256 of the state. It keeps mirrored membership and account states (`identity.membership_states`)
   and the Falak roles in `identity.role_assignments`.
 - Falak follows these Orbit Auth events. The provisioning consumer handles each one:
-  `auth.org.created`, `auth.org.renamed`, `auth.org.updated`, `auth.org.suspended`,
+  `auth.org.created`, `auth.org.slug_changed`, `auth.org.suspended`,
   `auth.org.reactivated`, `auth.membership.added`, `auth.membership.removed`,
   `auth.membership.suspended`, `auth.membership.reactivated`, `auth.membership.role_changed`,
   `auth.user.disabled`, `auth.user.enabled`.

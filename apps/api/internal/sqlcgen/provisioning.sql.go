@@ -231,19 +231,18 @@ func (q *Queries) SetOrgStatus(ctx context.Context, arg SetOrgStatusParams) (int
 	return result.RowsAffected()
 }
 
-const updateOrgMetadata = `-- name: UpdateOrgMetadata :exec
+const updateOrgSlug = `-- name: UpdateOrgSlug :exec
 UPDATE provisioning.orgs
-SET name = $2, slug = $3
+SET slug = $2
 WHERE org_id = $1
 `
 
-type UpdateOrgMetadataParams struct {
+type UpdateOrgSlugParams struct {
 	OrgID uuid.UUID
-	Name  string
 	Slug  string
 }
 
-func (q *Queries) UpdateOrgMetadata(ctx context.Context, arg UpdateOrgMetadataParams) error {
-	_, err := q.db.ExecContext(ctx, updateOrgMetadata, arg.OrgID, arg.Name, arg.Slug)
+func (q *Queries) UpdateOrgSlug(ctx context.Context, arg UpdateOrgSlugParams) error {
+	_, err := q.db.ExecContext(ctx, updateOrgSlug, arg.OrgID, arg.Slug)
 	return err
 }

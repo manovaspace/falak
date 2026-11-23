@@ -174,14 +174,14 @@ func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.
 	return wasInserted, nil
 }
 
-// UpdateOrgMetadata updates an organization's display name and vanity slug.
-func (s *Store) UpdateOrgMetadata(ctx context.Context, orgID uuid.UUID, name, slug string) error {
+// UpdateOrgSlug updates only an organization's vanity slug and keeps its
+// stored display name.
+func (s *Store) UpdateOrgSlug(ctx context.Context, orgID uuid.UUID, slug string) error {
 	if orgID == uuid.Nil {
 		return errors.New("organization id is required")
 	}
-	return s.queries.UpdateOrgMetadata(ctx, sqlcgen.UpdateOrgMetadataParams{
+	return s.queries.UpdateOrgSlug(ctx, sqlcgen.UpdateOrgSlugParams{
 		OrgID: orgID,
-		Name:  name,
 		Slug:  slug,
 	})
 }
