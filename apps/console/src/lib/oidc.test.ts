@@ -5,6 +5,8 @@ import {
   decideCallback,
   decodeClaims,
   expireCookie,
+  failedResponse,
+  homeResponse,
   idTokenNonceMatches,
   oidcConfig,
   parseDiscovery,
@@ -12,6 +14,7 @@ import {
   parseTokenResponse,
   parseTxCookie,
   pkceChallenge,
+  publicUrl,
   randomToken,
   readCookie,
   serializeCookie,
@@ -293,6 +296,44 @@ describe("parseDiscovery and oidcConfig", () => {
     assert.throws(
       () => oidcConfig({ FALAK_OIDC_ISSUER: "not a url" }),
       /FALAK_OIDC_ISSUER/,
+    );
+  });
+});
+
+describe("public redirects", () => {
+  const forwarded = (host: string) =>
+    new Request("http://0.0.0.0:10103/auth/callback?error=x", {
+      headers: {
+        "x-forwarded-host": host,
+        "x-forwarded-proto": "https",
+      },
+    });
+
+  it("sends the home redirect to the forwarded public origin, not the bind address", () => {
+    const response = homeResponse(
+      forwarded("console.falak.demo.manova.space"),
+      [],
+    );
+    assert.equal(
+      response.headers.get("location"),
+      "https://console.falak.demo.manova.space/",
+    );
+  });
+
+  it("sends the failed-auth redirect to the forwarded public origin", () => {
+    const response = failedResponse(
+      forwarded("console.falak.demo.manova.space"),
+    );
+    assert.equal(
+      response.headers.get("location"),
+      "https://console.falak.demo.manova.space/?auth=failed",
+    );
+  });
+
+  it("builds a public path from the request origin", () => {
+    assert.equal(
+      publicUrl(forwarded("console.falak.demo.manova.space"), "/settings"),
+      "https://console.falak.demo.manova.space/settings",
     );
   });
 });
