@@ -123,6 +123,9 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if err := requirePrivilegedGrant(c, roles, key); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	if err := r.Store.CreateRoleDefinition(c.Context(), definition, Subject(c)); err != nil {
 		if errors.Is(err, ErrRoleExists) {
 			return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
@@ -175,9 +178,18 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	// A privileged role stays privileged only for users.admins.manage holders:
+	// the current definition is checked before the replacement, the new
+	// permission set after it.
+	if err := requirePrivilegedGrant(c, roles, key); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	definition := RoleDefinition{Key: key, Name: name, Permissions: permissions}
 	roles = replaceRoleDefinition(roles, definition)
 	if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := requirePrivilegedGrant(c, roles, key); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	if err := r.Store.UpdateRoleDefinition(c.Context(), key, name, permissions, Subject(c)); err != nil {
@@ -420,26 +432,43 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 	return nil
 }
 
+// privilegedPermission reports whether holding permission alone makes a role
+// privileged: any iam.* or users.* permission except a read-only one (a key
+// ending in .read).
+func privilegedPermission(permission authorization.Permission) bool {
+	value := string(permission)
+	if !strings.HasPrefix(value, "iam.") && !strings.HasPrefix(value, "users.") {
+		return false
+	}
+	return !strings.HasSuffix(value, ".read")
+}
+
+// permissionsPrivileged reports whether any permission in the set is
+// privileged. It is the permission half of privilegedRole and is also used on
+// a role's permissions before and after a create or update.
+func permissionsPrivileged(permissions []authorization.Permission) bool {
+	for _, permission := range permissions {
+		if privilegedPermission(permission) {
+			return true
+		}
+	}
+	return false
+}
+
 // privilegedRole reports whether granting or revoking roleKey needs
 // users.admins.manage on top of requireCanGrant. The Owner, Admin and Developer
-// roles are privileged, and so is any role that carries an iam.* or users.*
-// permission. A role missing from roles is privileged too, so an unknown key
-// fails closed.
+// roles are privileged, and so is any role that carries a privileged permission
+// (see privilegedPermission). A role missing from roles is privileged too, so
+// an unknown key fails closed.
 func privilegedRole(roles []RoleDefinition, roleKey string) bool {
 	switch roleKey {
 	case string(RoleOwner), string(RoleAdmin), string(RoleDeveloper):
 		return true
 	}
 	for _, role := range roles {
-		if role.Key != roleKey {
-			continue
+		if role.Key == roleKey {
+			return permissionsPrivileged(role.Permissions)
 		}
-		for _, permission := range role.Permissions {
-			if strings.HasPrefix(string(permission), "iam.") || strings.HasPrefix(string(permission), "users.") {
-				return true
-			}
-		}
-		return false
 	}
 	return true
 }

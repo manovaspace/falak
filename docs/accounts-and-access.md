@@ -94,7 +94,7 @@ active or suspended --remove--> gone
 | Set or reset a password | No one | No one | No one | Own password only |
 | Assign a Falak role | | Yes | Yes, within its own rights | |
 
-The tier rules are enforced by Orbit Auth. The Falak routes call Orbit Auth for them. An Admin cannot grant or revoke the Owner, Admin or Developer role, or any role with an `iam.*` or `users.*` permission; only an Owner or a Developer can.
+The tier rules are enforced by Orbit Auth. The Falak routes call Orbit Auth for them. An Admin cannot grant or revoke the Owner, Admin or Developer role, or any role with an `iam.*` or `users.*` permission other than a read-only one (a key ending in `.read`, such as `iam.audit.read`); only an Owner or a Developer can. The same applies to inviting someone into such a role, and to creating or editing a role so that it carries one of those permissions, or editing a role that already does.
 
 Every action in this table leaves an audit row with the actor, the action, the target, the time and, for
 platform staff, the reason. Orbit Auth writes the rows for accounts, invitations and memberships in the

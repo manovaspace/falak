@@ -190,3 +190,118 @@ func TestIAMPrivilegedAssignmentsNeedUsersAdminsManage(t *testing.T) {
 		})
 	}
 }
+
+func (s *iamEscalationStore) CreateRoleDefinition(_ context.Context, role RoleDefinition, _ string) error {
+	s.roles = append(s.roles, role)
+	return nil
+}
+
+func (s *iamEscalationStore) UpdateRoleDefinition(_ context.Context, key, name string, permissions []authorization.Permission, _ string) error {
+	for i := range s.roles {
+		if s.roles[i].Key == key {
+			s.roles[i].Name = name
+			s.roles[i].Permissions = permissions
+			return nil
+		}
+	}
+	return ErrRoleNotFound
+}
+
+// iamRoleWriteFixture is the escalation fixture plus three custom roles: ops
+// holds one catalog permission, auditor holds only iam.audit.read and
+// role-admin holds iam.roles.manage, a privileged permission.
+func iamRoleWriteFixture() (*iamEscalationStore, map[string]uuid.UUID) {
+	store, grants := iamEscalationFixture()
+	store.roles = append(store.roles,
+		RoleDefinition{Key: "ops", Name: "Ops", Permissions: []authorization.Permission{PermInventoryCatalogRead}},
+		RoleDefinition{Key: "auditor", Name: "Auditor", Permissions: []authorization.Permission{PermIAMAuditRead}},
+		RoleDefinition{Key: "role-admin", Name: "Role admin", Permissions: []authorization.Permission{PermIAMRolesManage}},
+	)
+	return store, grants
+}
+
+// iamRoleWriteApp mounts the role and assignment writes with the caller as the
+// principal.
+func iamRoleWriteApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		return c.Next()
+	})
+	repository := Repository{Store: store}
+	app.Post("/iam/roles", repository.CreateRole)
+	app.Patch("/iam/roles/:key", repository.UpdateRole)
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
+	return app
+}
+
+// TestIAMPrivilegedPermissionsNeedUsersAdminsManage covers rule 3 and the
+// assignment of a privileged custom role: an Admin, which lacks
+// users.admins.manage, cannot put a privileged permission into a role or edit
+// one that already has it, while read-only iam.* permissions stay open.
+func TestIAMPrivilegedPermissionsNeedUsersAdminsManage(t *testing.T) {
+	tests := []struct {
+		name   string
+		caller string
+		role   authorization.Role
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"admin creates a role with users.staff.manage", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin creates a role with iam.roles.manage", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"roles-two","name":"Roles two","permissions":["iam.roles.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin creates a role with only iam.audit.read", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"audit-two","name":"Audit two","permissions":["iam.audit.read"]}`, http.StatusCreated, ""},
+		{"admin creates a role with a non-iam permission", "admin-user", RoleAdmin, http.MethodPost, "/iam/roles", `{"key":"catalog-two","name":"Catalog two","permissions":["inventory.catalog.read"]}`, http.StatusCreated, ""},
+		{"admin patches a harmless role to add iam.assignments.manage", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/ops", `{"permissions":["inventory.catalog.read","iam.assignments.manage"]}`, http.StatusForbidden, "role_escalation"},
+		{"admin patches a harmless role to add iam.audit.read", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/ops", `{"permissions":["inventory.catalog.read","iam.audit.read"]}`, http.StatusOK, ""},
+		{"admin edits an already privileged custom role", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusForbidden, "role_escalation"},
+		{"admin assigns a privileged custom role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusForbidden, "role_escalation"},
+		{"admin assigns a read-only iam role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"auditor"}`, http.StatusCreated, ""},
+		{"owner creates a role with users.staff.manage", "owner-user", RoleOwner, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"]}`, http.StatusCreated, ""},
+		{"owner edits an already privileged custom role", "owner-user", RoleOwner, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusOK, ""},
+		{"owner assigns a privileged custom role", "owner-user", RoleOwner, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusCreated, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := iamRoleWriteFixture()
+			app := iamRoleWriteApp(store, tt.caller, tt.role)
+			request := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.code == "" {
+				if response.StatusCode != tt.status {
+					t.Fatalf("status = %d, want %d", response.StatusCode, tt.status)
+				}
+				_ = response.Body.Close()
+				return
+			}
+			iamCodeError(t, response, tt.status, tt.code)
+		})
+	}
+}
+
+func TestPermissionsPrivilegedIgnoresReadOnlyIAMAndUsers(t *testing.T) {
+	tests := []struct {
+		permissions []authorization.Permission
+		want        bool
+	}{
+		{[]authorization.Permission{PermIAMAuditRead, PermIAMRolesRead}, false},
+		{[]authorization.Permission{"users.admins.read"}, false},
+		{[]authorization.Permission{PermInventoryCatalogRead, PermReportsRead}, false},
+		{[]authorization.Permission{PermIAMRolesManage}, true},
+		{[]authorization.Permission{PermIAMAssignmentsManage}, true},
+		{[]authorization.Permission{PermUsersStaffManage}, true},
+		{[]authorization.Permission{PermIAMAuditRead, PermUsersAdminsManage}, true},
+		{nil, false},
+	}
+	for _, tt := range tests {
+		if got := permissionsPrivileged(tt.permissions); got != tt.want {
+			t.Fatalf("permissionsPrivileged(%v) = %t, want %t", tt.permissions, got, tt.want)
+		}
+	}
+}
