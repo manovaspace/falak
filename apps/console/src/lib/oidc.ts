@@ -376,18 +376,22 @@ export function redirectResponse(
   return new Response(null, { status, headers });
 }
 
+// A path on the public origin of the request. request.url carries the bind
+// address of the server (0.0.0.0 in the container), so redirects use the
+// forwarded origin instead.
+export function publicUrl(request: Request, path: string): string {
+  return new URL(path, requestOrigin(request)).toString();
+}
+
 export function homeResponse(request: Request, cookies: string[]): Response {
-  return redirectResponse(new URL(HOME_PATH, request.url).toString(), cookies);
+  return redirectResponse(publicUrl(request, HOME_PATH), cookies);
 }
 
 export function failedResponse(
   request: Request,
   cookies: string[] = [],
 ): Response {
-  return redirectResponse(
-    new URL(AUTH_FAILED_PATH, request.url).toString(),
-    cookies,
-  );
+  return redirectResponse(publicUrl(request, AUTH_FAILED_PATH), cookies);
 }
 
 export function jsonResponse(

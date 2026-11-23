@@ -2,6 +2,7 @@ import {
   expireCookie,
   HOME_PATH,
   isSecureRequest,
+  publicUrl,
   redirectResponse,
   SESSION_COOKIE,
   TX_COOKIE,
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const secure = isSecureRequest(request);
   return redirectResponse(
-    new URL(HOME_PATH, request.url).toString(),
+    publicUrl(request, HOME_PATH),
     [expireCookie(SESSION_COOKIE, secure), expireCookie(TX_COOKIE, secure)],
     303,
   );
