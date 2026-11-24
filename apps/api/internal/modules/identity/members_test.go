@@ -31,6 +31,7 @@ type fakeMemberStore struct {
 	AccessStore
 
 	names       map[string]string
+	contacts    map[string]MemberContact
 	grants      map[string][]AssignmentEntry
 	definitions []RoleDefinition
 	failNames   bool
@@ -62,6 +63,16 @@ func (s fakeMemberStore) MemberNames(_ context.Context, subjects []string) (map[
 	for _, subject := range subjects {
 		if name, ok := s.names[subject]; ok {
 			out[subject] = name
+		}
+	}
+	return out, nil
+}
+
+func (s fakeMemberStore) MemberContacts(_ context.Context, subjects []string) (map[string]MemberContact, error) {
+	out := make(map[string]MemberContact)
+	for _, subject := range subjects {
+		if contact, ok := s.contacts[subject]; ok {
+			out[subject] = contact
 		}
 	}
 	return out, nil
@@ -246,6 +257,43 @@ const joinFixtureMembers = `{"members":[
 	{"org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f","user_id":"admin-sub","status":"active","role":"admin","created_at":"2026-10-03T00:00:00Z","updated_at":"2026-10-03T00:00:00Z"},
 	{"org_id":"461c9ad2-afef-4f6c-810c-0a828a51c23f","user_id":"owner-sub","status":"active","role":"owner","created_at":"2026-09-01T00:00:00Z","updated_at":"2026-09-01T00:00:00Z"}
 ]}`
+
+// TestMembersListCarriesPhoneAndEmailWhenStored returns the stored contact of a
+// member and omits both fields for a member with none.
+func TestMembersListCarriesPhoneAndEmailWhenStored(t *testing.T) {
+	gateway, server := newMemberGateway(t)
+	gateway.reply("GET "+memberOrgPath+"/members", http.StatusOK, joinFixtureMembers)
+	store := joinFixtureStore()
+	store.contacts = map[string]MemberContact{
+		"staff-sub": {Phone: "+989121234567", Email: "ali@example.com"},
+		"admin-sub": {Email: "reza@example.com"},
+	}
+	fixture := memberApp(t, server.URL, store)
+
+	status, raw := fixture.do(t, http.MethodGet, "/api/v1/members", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d body %s, want 200", status, raw)
+	}
+	page := decodeMemberPage(t, raw)
+	byID := make(map[string]Member, len(page.Items))
+	for _, member := range page.Items {
+		byID[member.Subject] = member
+	}
+	both := byID["staff-sub"]
+	if both.Phone == nil || *both.Phone != "+989121234567" || both.Email == nil || *both.Email != "ali@example.com" {
+		t.Fatalf("staff-sub contact = phone %v email %v, want both stored values", both.Phone, both.Email)
+	}
+	emailOnly := byID["admin-sub"]
+	if emailOnly.Phone != nil || emailOnly.Email == nil || *emailOnly.Email != "reza@example.com" {
+		t.Fatalf("admin-sub contact = phone %v email %v, want email only", emailOnly.Phone, emailOnly.Email)
+	}
+	if strings.Contains(string(raw), `"subject":"no-role-sub","display_name":"","phone"`) {
+		t.Fatalf("member without a contact encodes a phone: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"phone":"+989121234567","email":"ali@example.com"`) || strings.Contains(string(raw), `"phone":null`) {
+		t.Fatalf("stored contact not encoded as plain strings and absent when unset: %s", raw)
+	}
+}
 
 func decodeMemberPage(t *testing.T, raw []byte) pagination.Result[Member] {
 	t.Helper()

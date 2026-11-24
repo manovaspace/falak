@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 )
@@ -15,6 +16,15 @@ import (
 const (
 	memberNamesSQL = `SELECT subject_id, display_name FROM identity.access_subjects
 		WHERE org_id = $1 AND subject_id = ANY($2::text[]) AND display_name IS NOT NULL AND display_name <> ''`
+	memberContactsSQL = `SELECT subject_id, phone, email FROM identity.access_subjects
+		WHERE org_id = $1 AND subject_id = ANY($2::text[]) AND (phone IS NOT NULL OR email IS NOT NULL)`
+	// recordInviteContactsSQL keeps a stored contact when the accepted invitation
+	// carries none: a NULL argument never overwrites a stored value.
+	recordInviteContactsSQL = `INSERT INTO identity.access_subjects (subject_id, org_id, phone, email)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (org_id, subject_id) DO UPDATE
+		SET phone = COALESCE(EXCLUDED.phone, identity.access_subjects.phone),
+		    email = COALESCE(EXCLUDED.email, identity.access_subjects.email)`
 	memberGrantsSQL = `SELECT id, subject, role_key, scope_type, scope_id FROM identity.role_assignments
 		WHERE org_id = $1 AND subject = ANY($2::text[])
 		ORDER BY subject, role_key, scope_type, scope_id`
@@ -65,6 +75,63 @@ func (s *PostgresAccessStore) MemberNames(ctx context.Context, subjects []string
 		return rows.Err()
 	})
 	return names, err
+}
+
+// MemberContact is the phone and email a member arrived with. An empty field is
+// not stored.
+type MemberContact struct {
+	Phone string
+	Email string
+}
+
+// MemberContacts returns the stored phone and email of each subject in the
+// caller's organization that has one. A subject with neither is absent from the map.
+func (s *PostgresAccessStore) MemberContacts(ctx context.Context, subjects []string) (map[string]MemberContact, error) {
+	contacts := make(map[string]MemberContact, len(subjects))
+	if len(subjects) == 0 {
+		return contacts, nil
+	}
+	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, memberContactsSQL, orgID(ctx), subjects)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var subject string
+			var phone, email sql.NullString
+			if err := rows.Scan(&subject, &phone, &email); err != nil {
+				return err
+			}
+			contacts[subject] = MemberContact{Phone: phone.String, Email: email.String}
+		}
+		return rows.Err()
+	})
+	return contacts, err
+}
+
+// RecordInviteContacts stores the phone and email of an accepted invitation on
+// the subject in the caller's organization. An empty value is stored as NULL and
+// never overwrites a stored value. With both empty it writes nothing.
+func (s *PostgresAccessStore) RecordInviteContacts(ctx context.Context, subject, phone, email string) error {
+	if phone == "" && email == "" {
+		return nil
+	}
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, recordInviteContactsSQL, subject, org, nullableText(phone), nullableText(email)); err != nil {
+		return fmt.Errorf("record the invitation contact: %w", err)
+	}
+	return tx.Commit()
+}
+
+// nullableText maps an empty string to NULL.
+func nullableText(value string) sql.NullString {
+	return sql.NullString{String: value, Valid: value != ""}
 }
 
 // MemberGrants returns every role grant of each subject in the caller's

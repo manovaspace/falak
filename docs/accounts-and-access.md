@@ -68,6 +68,7 @@ active or suspended --remove--> gone
 ```
 
 - An accepted invitation lifts a stored removal of the same person.
+- A member carries the phone or email of the invitation they accepted, when the invitation had one. The member list returns it with the name.
 - A suspended person cannot use an invitation to come back. An administrator reactivates them.
 
 ## 3. What a person sees

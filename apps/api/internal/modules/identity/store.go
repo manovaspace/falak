@@ -40,6 +40,7 @@ type AccessStore interface {
 	// Organization member list reads. Each takes the organization from ctx and
 	// reads only identity tables; the Orbit memberships come from the gateway.
 	MemberNames(ctx context.Context, subjects []string) (map[string]string, error)
+	MemberContacts(ctx context.Context, subjects []string) (map[string]MemberContact, error)
 	MemberGrants(ctx context.Context, subjects []string) (map[string][]AssignmentEntry, error)
 	MatchMemberSubjects(ctx context.Context, subjects []string, term string) (map[string]bool, error)
 
@@ -51,6 +52,10 @@ type AccessStore interface {
 	// GrantInviteRoles gives the subject the named organization-wide roles when
 	// an invitation is accepted. The organization comes from ctx.
 	GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error
+	// RecordInviteContacts stores the phone and email an accepted invitation
+	// carried on the subject. An empty value keeps the stored one. The
+	// organization comes from ctx.
+	RecordInviteContacts(ctx context.Context, subject, phone, email string) error
 	// ActivateAcceptedMembership lifts a stored removal of the subject when an
 	// invitation is accepted without a role to grant. The organization comes from ctx.
 	ActivateAcceptedMembership(ctx context.Context, subject string) error

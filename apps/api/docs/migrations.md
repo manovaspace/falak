@@ -857,6 +857,23 @@ Up and Down both run in one goose transaction each. A round trip with a revision
 that names both references is checked by
 `TestAccountProviderRenameRoundTripKeepsRevisionKeys`.
 
+## 00056 member contacts
+
+`00056_member_contacts.sql` adds two nullable columns, `phone` and `email`, to
+`identity.access_subjects`. The accept path of an invitation stores the phone or
+email the invitation carried on the accepted subject, and the member list returns
+them. Nothing is backfilled, so every existing row keeps null. The columns need no
+grant and no policy change: the table already has forced row-level security and
+the runtime role's table grants.
+
+### Named rollback: `member-contacts-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file member-contacts-before-00056.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It drops the two columns and the contacts stored in them.
+3. Deploy the previous image. Its member list does not read the columns.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" member-contacts-before-00056.dump`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

@@ -3617,6 +3617,8 @@ components:
       properties:
         subject: { type: string }
         display_name: { type: string, description: Falak display name; empty when the member has none. }
+        phone: { anyOf: [{ type: string }, { type: "null" }], description: "Phone the member arrived with, from the invitation they accepted; absent or null when none is stored." }
+        email: { anyOf: [{ type: string }, { type: "null" }], description: "Email the member arrived with, from the invitation they accepted; absent or null when none is stored." }
         tier: { type: string, enum: [owner, admin, member] }
         status: { type: string, description: "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values." }
         joined_at: { type: string, description: Orbit membership creation time. }
