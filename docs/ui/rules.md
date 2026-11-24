@@ -90,6 +90,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Do not use the `ListPage` `count` prop; no caller passes it.
 - Controls are framed on every list: a bordered search field, then an outlined filter button, then an outlined sort button (D: 2026-11-24). The filter button opens the kit `FilterSheet`, a list of rows with reset and «مشاهده N مورد» in the footer (D: 2026-11-21). The filter button shows a numeric badge with the active count.
 - Only active filters show, as removable chips in one horizontally scrolling row. Clicking a chip removes its whole filter. With two or more chips, a «پاک کردن همه» control leads the row (D: 2026-11-16, D: 2026-11-24).
+- A filter field whose options can run past one page is searchable and paged: a search box, 20 options a page, «قبلی» and «بعدی» (D: 2026-11-24). Expenses provider is the first (`components/expenses/expense-provider-filter.ts`).
 - Sort uses the same outlined style as the filter button and opens a bottom sheet. Arrow keys move focus between options; Enter selects (D: 2026-11-21, D: 2026-11-24).
 - The pill row (`FilterPillBar`) is used nowhere. Items, catalog and audit use the filter sheet with active chips; locations has no filter (manovaspace/falak#411) (D: 2026-11-24).
 - Rows are kit `Row` / `RowList`; the whole row is one press target (D: 2026-11-15).

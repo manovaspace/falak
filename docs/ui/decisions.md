@@ -201,6 +201,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Consequence:** Activity search and filter controls change from unframed to framed. Payroll gains an employee-name search, and its pay period moves into the filter sheet, the same as the staff page; the period was always visible before.
 - **Source:** Owner brief for the Falak kit list adoption (2026-11-24), kit issue manovaspace/design-system#151.
 
+### 2026-11-24 · Long filter option lists are searchable and paged
+- **Decision:** A filter field whose options can run past one page has a search box and pages of 20 with previous and next. The expenses provider filter is the first. Its search and paging run on the provider list the page already holds, so the server contract stays an unpaged array.
+- **Why:** The provider list is longer than one screen, and the owner asked for search and pages in the filter.
+- **Where applied:** `apps/web/src/components/expenses/ExpensesToolbar.tsx`, `expense-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/expenses-list.md`.
+- **Source:** owner request in chat, 2026-11-24.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

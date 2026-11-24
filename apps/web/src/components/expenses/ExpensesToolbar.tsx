@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useExpenseCategories } from "../../lib/data/expense-categories";
 import type {
   ExpenseListQuery,
@@ -14,8 +15,14 @@ import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { ListStatus } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
+import { InlineLoadError } from "../InlineLoadError";
 import type { SortOption } from "../ListToolbar";
+import { PickerPagination } from "../PickerPagination";
 import type { AppListPageFilters, AppListPageProps } from "../page/AppListPage";
+import {
+  PROVIDER_FILTER_PAGE_SIZE,
+  providerFilterPage,
+} from "./expense-provider-filter";
 
 /**
  * Search, sort, filter and chips of the expenses list, in the AppListPage
@@ -53,7 +60,20 @@ export function useExpensesListControls({
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts = [] } = useFinanceAccounts({ includeInactive: true });
-  const { data: providers = [] } = useProviders({ includeInactive: true });
+  const {
+    data: providers = [],
+    isError: providersFailed,
+    refetch: refetchProviders,
+  } = useProviders({ includeInactive: true });
+  // The provider filter is searched and paged over the list it already holds.
+  const [providerSearch, setProviderSearch] = useState("");
+  const [providerPage, setProviderPage] = useState(1);
+  const providerRows = providerFilterPage({
+    rows: providers,
+    selectedId: providerFilter,
+    search: providerSearch,
+    page: providerPage,
+  });
 
   const statusOptions: SortOption<ExpenseStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
@@ -84,9 +104,7 @@ export function useExpensesListControls({
   ];
   const providerOptions: SortOption<string>[] = [
     { value: "all", label: t("allProviders") },
-    ...providers
-      .filter((row) => row.isActive || row.id === providerFilter)
-      .map((row) => ({ value: row.id, label: row.name })),
+    ...providerRows.items.map((row) => ({ value: row.id, label: row.name })),
   ];
 
   const activeCount =
@@ -214,6 +232,28 @@ export function useExpensesListControls({
             value: providerFilter ?? "all",
             allValue: "all",
             onChange: setProvider,
+            search: {
+              placeholder: t("searchProviders"),
+              value: providerSearch,
+              onValueChange: (value) => {
+                setProviderSearch(value);
+                setProviderPage(1);
+              },
+            },
+            after: (
+              <PickerPagination
+                page={providerRows.page}
+                total={providerRows.total}
+                pageSize={PROVIDER_FILTER_PAGE_SIZE}
+                onPageChange={setProviderPage}
+              />
+            ),
+            status: providersFailed ? (
+              <InlineLoadError
+                message={t("listLoadFailed")}
+                onRetry={() => void refetchProviders()}
+              />
+            ) : undefined,
           }),
         ],
         onReset: resetFilters,
