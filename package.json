@@ -15,12 +15,16 @@
     "format": "biome format --write .",
     "clean": "bun run --filter '*' clean && rm -rf node_modules",
     "test": "bun test apps/web/src apps/console/src packages/core/src packages/people/src",
+    "ui:gallery": "node scripts/ui-gallery/gallery.mjs",
+    "test:scripts": "node --test 'scripts/**/*.test.mjs'",
     "api:codegen": "openapi-ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
     "@hey-api/openapi-ts": "^0.99.0",
+    "axe-core": "^4.14.1",
     "concurrently": "^10.0.6",
+    "playwright-core": "^1.65.1",
     "typescript": "^6.0.3"
   },
   "packageManager": "bun@1.4.4",
