@@ -28,7 +28,7 @@ export function ExpenseFile({
       <img
         src={url}
         alt={alt}
-        className={`${className ?? ""} animate-[fade-in_200ms_ease-out]`.trim()}
+        className={`${className ?? ""} animate-in fade-in duration-200`.trim()}
       />
     );
     if (!onOpen) return image;

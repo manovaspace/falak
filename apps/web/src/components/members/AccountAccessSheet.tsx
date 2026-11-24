@@ -3,6 +3,7 @@
 import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   Button,
+  EmptyState,
   FieldMessage,
   Input,
   Label,
@@ -35,7 +36,6 @@ import { useI18n } from "../../lib/i18n";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import ResponsiveSheet from "../Sheet";
-import { EmptyPanel } from "../ui";
 
 /**
  * The Falak role editor for one member: name, role grants and their scope.
@@ -300,7 +300,7 @@ export function AccountAccessSheet({
               onRetry={() => void assignments.refetch()}
             />
           ) : (assignments.data ?? []).length === 0 ? (
-            <EmptyPanel title={t("iamAssignmentsEmpty")} />
+            <EmptyState title={t("iamAssignmentsEmpty")} />
           ) : (
             <ul className="m-0 grid list-none gap-2 p-0">
               {(assignments.data ?? []).map((entry) => {

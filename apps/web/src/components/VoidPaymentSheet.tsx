@@ -108,12 +108,12 @@ export function VoidPaymentSheet({
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
-          <span className="text-[11px] text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {formatExpenseDate(payment.paidAt, locale)}
           </span>
           <span className="text-sm font-bold tabular-nums text-foreground">
             <PriceValue amount={payment.amount} locale={locale} />{" "}
-            <span className="text-[10px] font-normal text-muted-foreground">
+            <span className="text-xs font-normal text-muted-foreground">
               {t("toman")}
             </span>
           </span>
@@ -140,7 +140,7 @@ export function VoidPaymentSheet({
           />
           <p
             id="void-payment-reason-hint"
-            className="m-0 text-[11px] text-muted-foreground"
+            className="m-0 text-xs text-muted-foreground"
           >
             {t("voidReasonTooShort")}
           </p>

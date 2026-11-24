@@ -12,7 +12,7 @@ describe("ExpensePaymentProgress completion meter", () => {
       component.indexOf('return (\n    <div className={cn("grid gap-2"'),
     );
     const label = defaultBlock.indexOf("{label}");
-    const bar = defaultBlock.indexOf('role="progressbar"');
+    const bar = defaultBlock.indexOf("<Progress");
     const hint = defaultBlock.indexOf("hint &&");
     assert.ok(label !== -1 && bar !== -1 && hint !== -1, "markers missing");
     assert.ok(label < bar, "the percentage must render above the bar");
@@ -30,18 +30,33 @@ describe("ExpensePaymentProgress completion meter", () => {
     );
   });
 
-  it("exposes the meter to assistive technology", () => {
-    assert.ok(component.includes('role="progressbar"'));
-    assert.ok(component.includes("aria-valuenow={percent}"));
-    assert.ok(component.includes("aria-valuemin={0}"));
-    assert.ok(component.includes("aria-valuemax={100}"));
+  it("exposes the meter to assistive technology through the kit Progress", () => {
+    assert.ok(
+      component.includes(
+        'import { Progress } from "@manovaspace/ui/experimental"',
+      ),
+      "must use the kit Progress, which Radix renders as role=progressbar",
+    );
+    assert.ok(
+      !component.includes('role="progressbar"'),
+      "the role comes from Radix; no hand-built progressbar role",
+    );
+    assert.ok(component.includes("value={percent}"));
     assert.ok(component.includes("aria-label={label}"));
   });
 
   it("uses the brand fill while open and the success tone when settled", () => {
     assert.ok(
-      component.includes('complete ? "bg-status-success" : "bg-primary"'),
-      "an unpaid expense keeps the brand fill; a settled one turns success",
+      component.includes(
+        'complete && "[&>[data-slot=progress-indicator]]:bg-status-success"',
+      ),
+      "an unpaid expense keeps the kit brand fill; a settled one turns the indicator success",
+    );
+    assert.ok(
+      component.includes(
+        "[&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
+      ),
+      "the indicator must not animate under reduced motion",
     );
   });
 

@@ -142,7 +142,7 @@ export default function FinanceAccountsPage() {
                   {row.holderName}
                 </span>
                 {!row.isActive && (
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-xs">
                     {t("inactive")}
                   </Badge>
                 )}

@@ -2,6 +2,7 @@
 
 import {
   Button,
+  Checkbox,
   DecimalInput,
   SearchInput,
   Select,
@@ -519,12 +520,15 @@ export default function CatalogEntryDialog({
                   </SelectContent>
                 </Select>
               </div>
-              <label className="check-row">
-                <input
-                  type="checkbox"
+              <label
+                htmlFor="catalog-requires-description"
+                className="check-row"
+              >
+                <Checkbox
+                  id="catalog-requires-description"
                   checked={requiresDescription}
-                  onChange={(event) =>
-                    setRequiresDescription(event.target.checked)
+                  onCheckedChange={(checked) =>
+                    setRequiresDescription(checked === true)
                   }
                 />
                 <span>{t("requiresDescription")}</span>

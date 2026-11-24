@@ -137,7 +137,7 @@ export function ItemList({
                           <span className="text-base font-bold tabular-nums text-foreground">
                             {formatNumber(item.stock, locale)}
                           </span>
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {t(item.unit)}
                           </span>
                         </div>
@@ -173,7 +173,7 @@ export function ItemList({
               <TableRow
                 key={item.id}
                 data-row-id={item.id}
-                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
+                className="h-13 cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
                 onClick={() => onOpenItem(item.id)}
               >
                 <TableCell className="py-2.5 px-3">

@@ -194,12 +194,12 @@ export function ExpenseHistoryView({
                     {revisionVersionText(entry.revision, ctx)}
                   </span>
                   {current && (
-                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
                       {t("expenseHistoryCurrentVersion")}
                     </span>
                   )}
                 </div>
-                <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
+                <p className="m-0 text-xs text-muted-foreground tabular-nums">
                   {revisionActorText(entry.actor, t)} ·{" "}
                   {revisionDateText(entry.created_at, locale)}
                 </p>

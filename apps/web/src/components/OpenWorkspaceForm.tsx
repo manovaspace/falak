@@ -71,9 +71,9 @@ export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
           endAddon={
-            <span dir="ltr" className="font-mono text-xs">
+            <code dir="ltr" className="font-mono text-xs">
               {suffix}
-            </span>
+            </code>
           }
         />
         {invalid && (

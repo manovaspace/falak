@@ -21,7 +21,7 @@ export function BootScreen() {
   return (
     <main className="relative flex min-h-dvh items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-4">
-        <p className="text-[15px] font-bold tracking-tight text-primary">
+        <p className="text-base font-bold tracking-tight text-primary">
           {t("appName")}
         </p>
         <LoadingSpinner size="lg" />

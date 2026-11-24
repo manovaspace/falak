@@ -31,7 +31,7 @@ const LINK =
 export default function PrivacyPage() {
   return (
     <main className="min-h-dvh bg-background px-4 py-10 text-start text-foreground sm:py-16">
-      <article className="mx-auto w-full max-w-[70ch] space-y-8">
+      <article className="mx-auto w-full max-w-prose space-y-8">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             حریم خصوصی فلک

@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Button,
   EntitySearchField,
   FilterPillBar,
   type FilterPillGroup,
   FilterSheet,
   type FilterSheetField,
 } from "@manovaspace/ui";
+import { Collapse } from "@manovaspace/ui/motion";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -80,10 +82,10 @@ type ListToolbarProps<T extends string> = {
 };
 
 const toolButton =
-  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-colors hover:bg-surface-sunken/60 focus-visible:outline-2 focus-visible:outline-primary";
+  "relative rounded-xl text-foreground shadow-none hover:bg-surface-sunken/60";
 
 const framedToolButton =
-  "relative inline-grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-primary";
+  "relative rounded-xl border border-border bg-card text-foreground shadow-none hover:bg-surface-sunken";
 
 const framedSearchClass =
   "sm:max-w-none h-11 rounded-xl border border-border bg-card transition-colors focus-within:border-primary [&>div]:h-full [&_input]:h-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:shadow-none [&_input]:focus-visible:ring-0";
@@ -230,8 +232,10 @@ export default function ListToolbar<T extends string>({
   };
 
   const filterButton = filter ? (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-touch"
       className={framed ? framedToolButton : toolButton}
       aria-label={t("filters")}
       aria-haspopup="dialog"
@@ -241,17 +245,19 @@ export default function ListToolbar<T extends string>({
       <Icon name="filter" className="size-5" />
       {filter.activeCount > 0 && (
         <span
-          className={`absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground tabular-nums`}
+          className={`absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold leading-5 text-primary-foreground tabular-nums`}
         >
           {localizeDigits(String(filter.activeCount))}
         </span>
       )}
-    </button>
+    </Button>
   ) : null;
 
   const sortButton = sort ? (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-touch"
       className={framed ? framedToolButton : toolButton}
       aria-label={t("sortBy")}
       aria-haspopup="dialog"
@@ -259,7 +265,7 @@ export default function ListToolbar<T extends string>({
       onClick={() => setSheet("sort")}
     >
       <Icon name="sort" className="size-5" />
-    </button>
+    </Button>
   ) : null;
 
   return (
@@ -306,42 +312,38 @@ export default function ListToolbar<T extends string>({
 
       {chips && (
         // Collapses to 0 height when no chip is shown, so an empty filter row takes no space.
-        <div
-          data-slot="chip-row"
-          className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
-            entries.length > 0 ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-          }`}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="-mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {onClearChips && chips.length > 1 && (
-                <button
-                  type="button"
-                  className="chip-enter relative inline-flex min-h-11 shrink-0 cursor-pointer items-center text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
-                  onClick={onClearChips}
-                >
-                  {t("clearAllShort")}
-                </button>
-              )}
-              {entries.map(({ chip, leaving }) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  disabled={leaving}
-                  aria-label={`${t("clearFilter")}: ${chip.label}`}
-                  // The pseudo-element lifts the hit area to about 44 px without making the chip taller.
-                  className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${
-                    leaving ? "chip-leave" : "chip-enter"
-                  }`}
-                  onClick={chip.onRemove}
-                >
-                  <span>{chip.label}</span>
-                  <Icon name="close" className="size-3 text-muted-foreground" />
-                </button>
-              ))}
-            </div>
+        <Collapse open={entries.length > 0} data-slot="chip-row">
+          <div className="-mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-2.5 scrollbar-none">
+            {onClearChips && chips.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="chip-enter relative min-h-11 px-0 text-xs font-medium text-muted-foreground underline underline-offset-2 shadow-none hover:bg-transparent hover:text-foreground"
+                onClick={onClearChips}
+              >
+                {t("clearAllShort")}
+              </Button>
+            )}
+            {entries.map(({ chip, leaving }) => (
+              <Button
+                key={chip.id}
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={leaving}
+                aria-label={`${t("clearFilter")}: ${chip.label}`}
+                // The pseudo-element lifts the hit area to about 44 px without making the chip taller.
+                className={`relative h-auto rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-none before:absolute before:inset-x-0 before:-inset-y-2.5 hover:bg-muted ${
+                  leaving ? "chip-leave" : "chip-enter"
+                }`}
+                onClick={chip.onRemove}
+              >
+                <span>{chip.label}</span>
+                <Icon name="close" className="size-3 text-muted-foreground" />
+              </Button>
+            ))}
           </div>
-        </div>
+        </Collapse>
       )}
 
       {sort && (

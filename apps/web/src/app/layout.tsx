@@ -1,6 +1,7 @@
 import { TokenProvider } from "@manovaspace/ui";
 import type { Metadata, Viewport } from "next";
 import { Vazirmatn } from "next/font/google";
+import { DEFAULT_BRAND_PRIMARY } from "../lib/branding/palette";
 import { tokens } from "../lib/tokens.generated";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#2563eb",
+  themeColor: DEFAULT_BRAND_PRIMARY,
 };
 
 export default function RootLayout({

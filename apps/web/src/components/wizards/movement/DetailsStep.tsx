@@ -1,6 +1,12 @@
 "use client";
 
-import { DecimalInput, Label } from "@manovaspace/ui";
+import {
+  Button,
+  Combobox,
+  DecimalInput,
+  EmptyState,
+  Label,
+} from "@manovaspace/ui";
 import type { Dispatch } from "react";
 import { useInventoryLocationsPage } from "../../../lib/data/inventory";
 import { useNames } from "../../../lib/data/inventory-lookups";
@@ -23,8 +29,7 @@ import {
 import type { Store } from "../../../lib/store";
 import Icon from "../../Icon";
 import { InlineLoadError } from "../../InlineLoadError";
-import { SearchableSelect } from "../../SearchableSelect";
-import { EmptyPanel, IconButton, TextField } from "../../ui";
+import { IconButton, TextField } from "../../ui";
 import { StepSection } from "../StepContent";
 import {
   ItemAvatar,
@@ -110,7 +115,7 @@ export function DetailsStep({
             onRetry={picked.retry}
           />
         ) : (
-          <EmptyPanel title={t("loading")} />
+          <EmptyState title={t("loading")} />
         ))}
       {item && currentItemId && (
         <div className="draft-list">
@@ -190,20 +195,22 @@ export function DetailsStep({
                         <Label className="allocation-label">
                           {t("reason")}
                         </Label>
-                        <SearchableSelect
+                        <Combobox
+                          trigger="button"
+                          size="lg"
                           value={line.reason}
-                          onValueChange={(val: string) =>
+                          onChange={(val) =>
                             updateLine(itemId, index, { reason: val })
                           }
                           options={store.reasons
                             .filter((reason) => reason.type === type)
                             .map((reason) => ({
-                              id: reason.id,
+                              value: reason.id,
                               label: localized(reason, locale),
                             }))}
                           placeholder={t("chooseReason")}
                           searchPlaceholder={t("searchReasons")}
-                          className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                          className="w-full text-sm"
                         />
                       </div>
                     )}
@@ -241,9 +248,11 @@ export function DetailsStep({
                 </p>
               )}
               {rules.splitsItem && openLocationId(openIds, flow, item.id) && (
-                <button
+                <Button
                   type="button"
-                  className="text-action"
+                  variant="link"
+                  size="sm"
+                  className="mt-4 px-1 text-xs"
                   onClick={() => {
                     const open = openLocationId(openIds, flow, item.id);
                     if (open)
@@ -256,7 +265,7 @@ export function DetailsStep({
                 >
                   <Icon name="plus" />
                   {t("addAllocation")}
-                </button>
+                </Button>
               )}
             </section>
           </div>

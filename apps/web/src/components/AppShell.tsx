@@ -4,7 +4,7 @@ import {
   Avatar,
   AvatarFallback,
   Breadcrumb,
-  buttonVariants,
+  Button,
   cn,
   Popover,
   PopoverContent,
@@ -50,9 +50,9 @@ import AppDrawer from "./AppDrawer";
 import Icon from "./Icon";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
+import OrgWorkspaceSwitcher from "./org-workspace-switcher";
 import { SubscriptionNotice } from "./SubscriptionNotice";
 import TenantLogo from "./TenantLogo";
-import WorkspaceSwitcher from "./workspace-switcher";
 
 export type AppShellProps = {
   /** Overrides the route-derived page title, e.g. when access is denied. */
@@ -139,9 +139,11 @@ export default function AppShell({
   const named = hasDisplayName(user.name);
 
   const bellButton = store.balancesVisible ? (
-    <button
+    <Button
       type="button"
-      className="relative inline-flex size-11 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted"
+      variant="ghost"
+      size="icon-touch"
+      className="relative text-foreground shadow-none hover:bg-muted"
       aria-label={t("alerts")}
       title={t("alerts")}
       aria-haspopup="dialog"
@@ -150,11 +152,11 @@ export default function AppShell({
     >
       <Icon name="bell" />
       {alertCount > 0 && (
-        <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground shadow-xs">
+        <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground shadow-xs">
           {formatNumber(alertCount, locale)}
         </span>
       )}
-    </button>
+    </Button>
   ) : null;
 
   const tenantTitle = (
@@ -197,18 +199,17 @@ export default function AppShell({
             openMenuLabel={t("openMenu")}
             headerActions={
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-touch"
                   aria-label={t("allModules")}
                   onClick={() => setLauncherOpen(true)}
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "icon" }),
-                    "size-11 rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  )}
+                  className="text-foreground shadow-none hover:bg-muted"
                 >
                   <Icon name="apps" className="size-5" />
-                </button>
-                <WorkspaceSwitcher
+                </Button>
+                <OrgWorkspaceSwitcher
                   org={org}
                   orgs={orgs}
                   activeOrgId={org?.id ?? null}
@@ -217,10 +218,12 @@ export default function AppShell({
                 {bellButton}
                 <Popover>
                   <PopoverTrigger asChild>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-touch"
                       aria-label={t("me")}
-                      className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                      className="rounded-full shadow-none"
                     >
                       <Avatar className="size-9">
                         <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
@@ -231,7 +234,7 @@ export default function AppShell({
                           )}
                         </AvatarFallback>
                       </Avatar>
-                    </button>
+                    </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-56 p-1.5">
                     <div className="px-3 py-2 border-b border-border mb-1">
@@ -242,26 +245,28 @@ export default function AppShell({
                         {t(ROLE_LABEL_KEYS[user.role])}
                       </div>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => router.push("/me")}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-muted text-foreground transition-colors cursor-pointer text-start"
+                      className="w-full justify-start gap-2.5 px-3 text-start text-foreground shadow-none hover:bg-muted"
                     >
                       <Icon
                         name="user"
                         className="size-4 text-muted-foreground"
                       />
                       <span>{t("me")}</span>
-                    </button>
+                    </Button>
                     {onLogout && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={onLogout}
-                        className="flex w-full items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-destructive/10 text-destructive transition-colors cursor-pointer text-start"
+                        className="w-full justify-start gap-2.5 px-3 text-start text-destructive shadow-none hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Icon name="logout" className="size-4" />
                         <span>{t("logout")}</span>
-                      </button>
+                      </Button>
                     )}
                   </PopoverContent>
                 </Popover>
@@ -310,17 +315,16 @@ export default function AppShell({
         contentClassName="h-15"
         start={
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-touch"
               aria-label={t("menu")}
               onClick={() => setDrawerOpen(true)}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "icon" }),
-                "min-h-11 min-w-11",
-              )}
+              className="shadow-none"
             >
               <Icon name="menu" className="size-5" />
-            </button>
+            </Button>
             {location.module ? (
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Icon name={location.module.icon} className="size-4" />

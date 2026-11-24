@@ -2,6 +2,7 @@
 
 import type { IamAuditEntry } from "@falak/core/api/generated";
 import {
+  EmptyState,
   Row,
   RowList,
   TableCell,
@@ -28,7 +29,7 @@ import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { ListPage } from "../page/ListPage";
-import { EmptyPanel, ToneBadge } from "../ui";
+import { ToneBadge } from "../ui";
 
 type AuditSort = "newest";
 
@@ -200,9 +201,9 @@ export function AuditPage() {
         hasMore={Boolean(audit.hasNextPage)}
         labels={labels}
         emptyState={{
-          none: <EmptyPanel title={t("iamAuditEmpty")} />,
-          noMatch: <EmptyPanel title={t("iamAuditNoMatch")} />,
-          pageEmpty: <EmptyPanel title={t("iamAuditEmpty")} />,
+          none: <EmptyState title={t("iamAuditEmpty")} />,
+          noMatch: <EmptyState title={t("iamAuditNoMatch")} />,
+          pageEmpty: <EmptyState title={t("iamAuditEmpty")} />,
         }}
         errorState={
           <InlineLoadError
@@ -228,7 +229,7 @@ export function AuditPage() {
                   <Row key={entry.id}>
                     <div className="min-w-0 space-y-1">
                       <AuditSummary entry={entry} />
-                      <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
+                      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <span
                           dir="ltr"
                           className="min-w-0 truncate text-foreground"

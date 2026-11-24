@@ -1,7 +1,7 @@
 "use client";
 
 import type { InventoryBalance } from "@falak/core/api/generated";
-import { RowList } from "@manovaspace/ui";
+import { EmptyState, RowList } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   stockBadgeStatus,
@@ -22,7 +22,7 @@ import {
 import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
-import { EmptyPanel, IconButton, PageTitle } from "../ui";
+import { IconButton, PageTitle } from "../ui";
 import { ItemMovementRow } from "./ItemMovementRow";
 import { StockStatusBadge } from "./StockStatusBadge";
 
@@ -84,9 +84,9 @@ export function ItemDetailPage({
 
   const balanceLabels = inventoryListLabels(t, localizeDigits);
   const balanceEmptyState: ListEmptyState = {
-    none: <EmptyPanel title={t("noStockInLocation")} />,
-    noMatch: <EmptyPanel title={t("noStockInLocation")} />,
-    pageEmpty: <EmptyPanel title={t("noItemsOnPage")} />,
+    none: <EmptyState title={t("noStockInLocation")} />,
+    noMatch: <EmptyState title={t("noStockInLocation")} />,
+    pageEmpty: <EmptyState title={t("noItemsOnPage")} />,
   };
 
   return (
@@ -225,7 +225,7 @@ export function ItemDetailPage({
             ))}
           </RowList>
         ) : (
-          <EmptyPanel title={t("noActivity")} />
+          <EmptyState title={t("noActivity")} />
         )}
       </section>
     </div>

@@ -154,12 +154,12 @@ describe("AppShell Component Contract", () => {
 
   it("keeps header icon targets at least 44px at every width", () => {
     assert.ok(
-      fileContent.includes("relative inline-flex size-11"),
+      fileContent.includes('size="icon-touch"'),
       "The alerts icon button must be 44x44",
     );
     assert.ok(
-      fileContent.includes('"min-h-11 min-w-11"'),
-      "The phone menu button must reach the 44px target",
+      (fileContent.match(/size="icon-touch"/g) ?? []).length >= 4,
+      "The phone menu and header icon buttons must reach the 44px target",
     );
   });
 

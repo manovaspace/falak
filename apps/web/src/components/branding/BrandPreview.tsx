@@ -39,12 +39,12 @@ function PreviewPanel({
         <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
           {t("brandPreviewBadge")}
         </span>
-        <button
+        <Button
           type="button"
-          className="min-h-11 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground ring-2 ring-ring ring-offset-2 ring-offset-card"
+          className="min-h-11 px-3 font-semibold ring-2 ring-ring ring-offset-2 ring-offset-card"
         >
           {t("brandPreviewFocus")}
-        </button>
+        </Button>
       </div>
       <p className="mb-0 mt-3 text-xs text-muted-foreground">
         {t("brandContrast")}{" "}

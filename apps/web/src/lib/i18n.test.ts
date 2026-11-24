@@ -28,7 +28,7 @@ const SMOKE_FILES = [
   "components/access-blocked.tsx",
   "components/org-picker.tsx",
   "components/org-switch-list.tsx",
-  "components/workspace-switcher.tsx",
+  "components/org-workspace-switcher.tsx",
   "components/AlertsSheet.tsx",
   "components/HomePage.tsx",
   "components/InventoryPage.tsx",

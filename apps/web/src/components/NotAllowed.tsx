@@ -13,7 +13,7 @@ export function NotAllowed() {
     <section
       role="alert"
       aria-labelledby="not-allowed-title"
-      className="flex min-h-[52vh] w-full flex-col justify-center"
+      className="flex min-h-96 w-full flex-col justify-center"
     >
       <GateScreen
         icon={<LockIcon className="size-7" aria-hidden="true" />}

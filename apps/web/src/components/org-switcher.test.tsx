@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider, messages } from "../lib/i18n";
 import { OrgPicker } from "./org-picker";
 import { OrgSwitchList } from "./org-switch-list";
-import WorkspaceSwitcher from "./workspace-switcher";
+import OrgWorkspaceSwitcher from "./org-workspace-switcher";
 
 const ONLY = { id: "org-a", name: "Anabi" };
 const ORGS = [ONLY, { id: "org-b", name: "Saffron" }];
@@ -67,7 +67,7 @@ describe("organization switch list", () => {
 describe("header workspace switcher", () => {
   it("uses the kit control and keeps the current organization name", () => {
     const html = render(
-      createElement(WorkspaceSwitcher, {
+      createElement(OrgWorkspaceSwitcher, {
         org: ONLY,
         orgs: ORGS,
         activeOrgId: ONLY.id,
@@ -84,7 +84,7 @@ describe("header workspace switcher", () => {
 
   it("uses the Persian direction from the locale", () => {
     const html = render(
-      createElement(WorkspaceSwitcher, {
+      createElement(OrgWorkspaceSwitcher, {
         org: ONLY,
         orgs: ORGS,
         onSwitch: () => true,
@@ -95,7 +95,7 @@ describe("header workspace switcher", () => {
 
   it("renders no trigger for a single organization", () => {
     const html = render(
-      createElement(WorkspaceSwitcher, {
+      createElement(OrgWorkspaceSwitcher, {
         org: ONLY,
         orgs: [ONLY],
         onSwitch: () => true,
@@ -108,7 +108,7 @@ describe("header workspace switcher", () => {
 
   it("renders the kit empty state when the list is empty", () => {
     const html = render(
-      createElement(WorkspaceSwitcher, {
+      createElement(OrgWorkspaceSwitcher, {
         org: ONLY,
         orgs: [],
         onSwitch: () => true,
@@ -120,7 +120,7 @@ describe("header workspace switcher", () => {
 
   it("locks the trigger when there is no switch handler", () => {
     const html = render(
-      createElement(WorkspaceSwitcher, {
+      createElement(OrgWorkspaceSwitcher, {
         org: ONLY,
         orgs: ORGS,
       }),

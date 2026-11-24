@@ -101,7 +101,7 @@ describe("touch targets below the lg breakpoint", () => {
 
   it("raises the Reports period picker", () => {
     const source = read("components/ReportsPage.tsx");
-    assert.equal((source.match(/touch-target/g) ?? []).length, 2);
+    assert.equal((source.match(/size="icon-touch"/g) ?? []).length, 2);
   });
 
   it("raises the Home quick actions to 44px min-height", () => {
@@ -169,7 +169,7 @@ describe("touch targets below the lg breakpoint", () => {
     );
     assert.ok(
       selector.includes('[role="combobox"]'),
-      "SearchableSelect renders a bare combobox trigger",
+      "Combobox renders a bare combobox trigger",
     );
     assert.ok(declarations.includes("min-height: 2.75rem"));
   });
@@ -191,7 +191,7 @@ describe("touch targets below the lg breakpoint", () => {
       ),
       "LocationSearchSelect's trigger is a combobox, so the 44px field rule covers it",
     );
-    assert.ok(details.includes("<SearchableSelect"));
+    assert.ok(details.includes("<Combobox"));
 
     const adjust = read("components/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
