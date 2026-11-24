@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Badge,
-  Button,
-  EmptyState,
-  FloatingActionButton,
-  Row,
-  RowList,
-} from "@manovaspace/ui";
+import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -22,11 +15,11 @@ import { useI18n } from "../../lib/i18n";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
-import { ListPage, PageAddButton } from "../page/ListPage";
+import { AppListPage } from "../page/AppListPage";
 import ResponsiveSheet from "../Sheet";
 import { PartyFormFooter, ProviderForm } from "../wizards/ExpensePartyForms";
 import { PartyRowsSkeleton } from "./PartyRows";
-import { PartyToolbar } from "./PartyToolbar";
+import { usePartyListControls } from "./PartyToolbar";
 import { ProviderDetailSheet } from "./ProviderDetailSheet";
 import { filterPartyRowsByStatus } from "./party-list-url";
 import { usePartyListState } from "./use-party-list-state";
@@ -74,6 +67,21 @@ export default function ProvidersPage() {
     setCreateOpen(false);
     setOpenId(created.id);
   };
+
+  const listControls = usePartyListControls({
+    id: "providers",
+    placeholder: loading
+      ? t("searchProviders")
+      : t("searchProvidersCount").replace(
+          "{n}",
+          localizeDigits(String(rows.length)),
+        ),
+    searchInput: state.searchInput,
+    onSearchChange: state.setSearchInput,
+    status: state.status,
+    onStatusChange: state.setStatus,
+    resultCount: loading ? undefined : rows.length,
+  });
 
   let body: ReactNode;
   if (showSkeleton) {
@@ -167,43 +175,21 @@ export default function ProvidersPage() {
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("providers")}
-        primaryAction={
-          canWrite ? (
-            <PageAddButton label={t("addProvider")} onClick={openCreate} />
-          ) : undefined
+        addAction={
+          canWrite
+            ? {
+                label: t("addProvider"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: openCreate,
+              }
+            : undefined
         }
-        toolbar={
-          <PartyToolbar
-            id="providers"
-            placeholder={
-              loading
-                ? t("searchProviders")
-                : t("searchProvidersCount").replace(
-                    "{n}",
-                    localizeDigits(String(rows.length)),
-                  )
-            }
-            searchInput={state.searchInput}
-            onSearchChange={state.setSearchInput}
-            status={state.status}
-            onStatusChange={state.setStatus}
-            resultCount={loading ? undefined : rows.length}
-          />
-        }
+        {...listControls}
       >
         {body}
-      </ListPage>
-
-      {canWrite && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t("addProvider")}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={openCreate}
-        />
-      )}
+      </AppListPage>
 
       <ProviderDetailSheet
         providerId={state.openId}

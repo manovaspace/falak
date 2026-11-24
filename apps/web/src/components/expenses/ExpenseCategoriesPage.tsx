@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  FloatingActionButton,
   Row,
   RowList,
   Skeleton,
@@ -18,13 +17,10 @@ import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
 import { normalizeSearchText } from "../../lib/search-text";
 import Icon from "../Icon";
-import ListToolbar, {
-  type ListToolbarChip,
-  type SortOption,
-} from "../ListToolbar";
+import type { SortOption } from "../ListToolbar";
 import { useLoadingLabel } from "../loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
-import { ListPage, PageAddButton } from "../page/ListPage";
+import { AppListPage, type AppListPageFilters } from "../page/AppListPage";
 import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 
 type CategoryStatusFilter = "all" | "active" | "inactive";
@@ -59,7 +55,7 @@ export default function ExpenseCategoriesPage() {
   const resetFilters = () => setStatus("all");
 
   // One chip for the status filter; removing it resets only that filter.
-  const chips: ListToolbarChip[] = [];
+  const chips: AppListPageFilters["chips"] = [];
   if (status !== "all") {
     const statusLabel =
       statusOptions.find((option) => option.value === status)?.label ?? status;
@@ -83,38 +79,39 @@ export default function ExpenseCategoriesPage() {
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("expenseCategories")}
-        primaryAction={
-          <PageAddButton label={t("addExpenseCategory")} onClick={openCreate} />
-        }
-        toolbar={
-          <ListToolbar
-            id="expense-categories"
-            search={{
-              value: query,
-              onChange: setQuery,
-              placeholder,
-            }}
-            filter={{
-              activeCount,
-              onReset: resetFilters,
-              resultCount: isLoading ? undefined : visible.length,
-              fields: [
-                singleField<CategoryStatusFilter>({
-                  id: "status",
-                  label: t("status"),
-                  options: statusOptions,
-                  value: status,
-                  allValue: "all",
-                  onChange: setStatus,
-                }),
-              ],
-            }}
-            chips={chips}
-            onClearChips={resetFilters}
-          />
-        }
+        addAction={{
+          label: t("addExpenseCategory"),
+          icon: <Icon name="plus" className="size-5 shrink-0" />,
+          onClick: openCreate,
+        }}
+        search={{
+          id: "expense-categories",
+          placeholder,
+          value: query,
+          onValueChange: setQuery,
+        }}
+        filters={{
+          chips,
+          activeCount,
+          resultCount: isLoading ? undefined : visible.length,
+          onClearChips: resetFilters,
+          sheet: {
+            fields: [
+              singleField<CategoryStatusFilter>({
+                id: "status",
+                label: t("status"),
+                options: statusOptions,
+                value: status,
+                allValue: "all",
+                onChange: setStatus,
+              }),
+            ],
+            onReset: resetFilters,
+            resetDisabled: activeCount === 0,
+          },
+        }}
       >
         {showSkeleton ? (
           <CategoryRowsSkeleton />
@@ -144,14 +141,7 @@ export default function ExpenseCategoriesPage() {
             ))}
           </RowList>
         )}
-      </ListPage>
-
-      <FloatingActionButton
-        className="lg:hidden"
-        label={t("addExpenseCategory")}
-        icon={<Icon name="plus" className="size-6" />}
-        onClick={openCreate}
-      />
+      </AppListPage>
 
       <ExpenseCategoryDialog
         category={undefined}

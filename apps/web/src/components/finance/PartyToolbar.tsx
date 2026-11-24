@@ -2,17 +2,16 @@
 
 import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
-import ListToolbar, {
-  type ListToolbarChip,
-  type SortOption,
-} from "../ListToolbar";
+import type { SortOption } from "../ListToolbar";
+import type { AppListPageFilters, AppListPageProps } from "../page/AppListPage";
 import type { PartyStatusFilter } from "./party-list-url";
 
 /**
- * Search and status filter of the accounts and providers lists. The search
- * placeholder carries the count; the filter sheet holds the status.
+ * Search and status filter of the accounts and providers lists, in the
+ * AppListPage shape. The search placeholder carries the count; the filter
+ * sheet holds the status.
  */
-export function PartyToolbar({
+export function usePartyListControls({
   id,
   placeholder,
   searchInput,
@@ -29,14 +28,15 @@ export function PartyToolbar({
   onStatusChange: (status: PartyStatusFilter) => void;
   /** Rows matching the current filters; shown on the filter sheet's apply button. */
   resultCount?: number;
-}) {
+}): Pick<AppListPageProps, "search" | "filters"> {
   const { t } = useI18n();
   const statusOptions: SortOption<PartyStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
     { value: "active", label: t("active") },
     { value: "inactive", label: t("inactive") },
   ];
-  const chips: ListToolbarChip[] = [];
+  const activeCount = status === "all" ? 0 : 1;
+  const chips: AppListPageFilters["chips"] = [];
   if (status !== "all") {
     chips.push({
       id: "status",
@@ -45,19 +45,19 @@ export function PartyToolbar({
     });
   }
 
-  return (
-    <ListToolbar
-      id={id}
-      variant="framed"
-      search={{
-        value: searchInput,
-        onChange: onSearchChange,
-        placeholder,
-      }}
-      filter={{
-        activeCount: status === "all" ? 0 : 1,
-        onReset: () => onStatusChange("all"),
-        resultCount,
+  return {
+    search: {
+      id,
+      placeholder,
+      value: searchInput,
+      onValueChange: onSearchChange,
+    },
+    filters: {
+      chips,
+      activeCount,
+      resultCount,
+      onClearChips: () => onStatusChange("all"),
+      sheet: {
         fields: [
           singleField<PartyStatusFilter>({
             id: "status",
@@ -68,9 +68,9 @@ export function PartyToolbar({
             onChange: onStatusChange,
           }),
         ],
-      }}
-      chips={chips}
-      onClearChips={() => onStatusChange("all")}
-    />
-  );
+        onReset: () => onStatusChange("all"),
+        resetDisabled: activeCount === 0,
+      },
+    },
+  };
 }

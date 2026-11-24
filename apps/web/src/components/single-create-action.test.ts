@@ -7,11 +7,26 @@ function read(relPath: string) {
   return fs.readFileSync(path.resolve(__dirname, relPath), "utf-8");
 }
 
-// List pages that render through ListPage keep their shared shell (sticky
-// toolbar, header add button) in page/ListPage.tsx, not in the page itself.
-function listShell(source: string) {
-  return source.includes("<ListPage") ? read("./page/ListPage.tsx") : "";
+// The kit list page owns the sticky toolbar, the header add button (lg and up)
+// and the FloatingActionButton (below lg). Falak pages pass addAction to
+// AppListPage, which renders the kit ListPage.
+function kitListPage() {
+  return fs.readFileSync(
+    path.resolve(
+      __dirname,
+      "../../node_modules/@manovaspace/ui/dist/composed/page-templates/list-page.js",
+    ),
+    "utf-8",
+  );
 }
+
+const addActionPages = [
+  "./ExpensesPage.tsx",
+  "./InventoryPage.tsx",
+  "./members/MembersPage.tsx",
+  "./settings/RolesPage.tsx",
+  "./CatalogPage.tsx",
+];
 
 describe("Single create action and ListToolbar order", () => {
   it("InventoryToolbar contains no Button import and no addItem", () => {
@@ -82,47 +97,49 @@ describe("Single create action and ListToolbar order", () => {
     );
   });
 
-  it("each of the five add-capable list pages renders one FloatingActionButton below lg", () => {
-    const pages = [
-      "./ExpensesPage.tsx",
-      "./InventoryPage.tsx",
-      "./members/MembersPage.tsx",
-      "./settings/RolesPage.tsx",
-      "./CatalogPage.tsx",
-    ];
-    for (const page of pages) {
+  it("each add-capable list page passes one addAction to AppListPage and renders no page-level FloatingActionButton", () => {
+    for (const page of addActionPages) {
       const source = read(page);
+      assert.ok(
+        source.includes("<AppListPage"),
+        `${page} must render through AppListPage`,
+      );
+      assert.equal(
+        source.split("addAction={").length - 1,
+        1,
+        `${page} must pass exactly one addAction`,
+      );
       assert.equal(
         source.split("<FloatingActionButton").length - 1,
-        1,
-        `${page} must render exactly one FloatingActionButton`,
-      );
-      assert.ok(
-        source.includes('className="lg:hidden"'),
-        `${page} must hide the FloatingActionButton from lg up`,
-      );
-      assert.ok(
-        source.includes("hidden lg:inline-flex") ||
-          listShell(source).includes("hidden lg:inline-flex"),
-        `${page} must keep the header add button for lg and up only`,
+        0,
+        `${page} must not render a page-level FloatingActionButton; the kit renders it from addAction`,
       );
     }
   });
 
-  it("pages with an EntityBrowser toolbar pin it with stickyToolbar", () => {
-    for (const page of [
-      "./ExpensesPage.tsx",
-      "./InventoryPage.tsx",
-      "./members/MembersPage.tsx",
-      "./settings/RolesPage.tsx",
-    ]) {
-      const source = read(page);
-      assert.ok(
-        source.includes("stickyToolbar") ||
-          listShell(source).includes("stickyToolbar"),
-        `${page} must pass stickyToolbar to EntityBrowser`,
-      );
-    }
+  it("the kit list page shows the header add button from lg up and the FloatingActionButton below lg", () => {
+    const kit = kitListPage();
+    assert.ok(
+      kit.includes("hidden min-h-11 lg:inline-flex"),
+      "The kit header add button must be hidden below lg and 44px tall",
+    );
+    assert.ok(
+      kit.includes('className: "lg:hidden"'),
+      "The kit FloatingActionButton must be hidden from lg up",
+    );
+  });
+
+  it("the kit list page pins the toolbar with stickyToolbar for every AppListPage", () => {
+    const appListPage = read("./page/AppListPage.tsx");
+    assert.ok(
+      appListPage.includes("<ListPage") &&
+        appListPage.includes("addAction={addAction}"),
+      "AppListPage must forward addAction to the kit ListPage",
+    );
+    assert.ok(
+      kitListPage().includes("stickyToolbar: true"),
+      "The kit ListPage must pin its toolbar with stickyToolbar",
+    );
   });
 
   it("each list page exposes exactly one add control in primaryAction", () => {
@@ -132,37 +149,27 @@ describe("Single create action and ListToolbar order", () => {
     const roles = read("./settings/RolesPage.tsx");
     const staff = read("../app/(ops)/people/staff/page.tsx");
 
-    // Inventory: the header add button is the shared PageAddButton (lg and up);
-    // below lg the page shows the FloatingActionButton instead.
+    // Each page passes its add control as addAction on AppListPage; the kit
+    // renders the header button (lg and up) or the FloatingActionButton (below lg).
     assert.ok(
-      inventory.includes("<PageAddButton"),
-      "Inventory primaryAction must be the shared PageAddButton",
+      inventory.includes("<AppListPage") && inventory.includes("addAction={"),
+      "Inventory primaryAction must be the AppListPage addAction",
     );
     assert.ok(
-      read("./page/ListPage.tsx").includes("hidden lg:inline-flex min-h-11"),
-      "PageAddButton must be hidden below lg and 44px tall",
-    );
-
-    // Expenses: the header add button is the shared PageAddButton (lg and up)
-    assert.ok(
-      expenses.includes("<PageAddButton"),
-      "Expenses primaryAction must be the shared PageAddButton",
-    );
-
-    // Members and Roles: the shared PageAddButton inside ListPage
-    assert.ok(
-      members.includes("<PageAddButton") && members.includes("<ListPage"),
-      "Members primaryAction must be the shared PageAddButton inside ListPage",
+      expenses.includes("<AppListPage") && expenses.includes("addAction={{"),
+      "Expenses primaryAction must be the AppListPage addAction",
     );
     assert.ok(
-      roles.includes("<PageAddButton") && roles.includes("<ListPage"),
-      "Roles primaryAction must be the shared PageAddButton inside ListPage",
+      members.includes("<AppListPage") && members.includes("addAction={"),
+      "Members primaryAction must be the AppListPage addAction",
     );
-
-    // People staff: the shared PageAddButton opens the add-employee sheet
     assert.ok(
-      staff.includes("<PageAddButton"),
-      "Staff primaryAction must be the shared PageAddButton",
+      roles.includes("<AppListPage") && roles.includes("addAction={"),
+      "Roles primaryAction must be the AppListPage addAction",
+    );
+    assert.ok(
+      staff.includes("<AppListPage") && staff.includes("addAction={{"),
+      "Staff primaryAction must be the AppListPage addAction",
     );
   });
 });

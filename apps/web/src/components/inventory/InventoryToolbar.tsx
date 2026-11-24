@@ -8,7 +8,6 @@ import {
   type InventoryListState,
   type InventoryLocationSort,
   type InventoryStatus,
-  type InventoryTab,
   withInventoryItemSort,
   withInventoryLocationFilter,
   withInventoryLocationSort,
@@ -17,16 +16,24 @@ import {
 import { localized } from "../../lib/inventory-view";
 import { type FieldOption, singleField } from "../../lib/list/filter-fields";
 import type { NamedEntity } from "../../lib/store";
-import ListToolbar, {
-  type ListToolbarChip,
-  type SortOption,
-} from "../ListToolbar";
+import type {
+  AppListPageFilters,
+  AppListPageSearch,
+  AppListPageSort,
+} from "../page/AppListPage";
 
 /** Location filter value for every location (the sheet's no-value row). */
 const ALL_LOCATIONS = "all";
 
-export function InventoryToolbar({
-  tab,
+/** The controls one list page spreads into AppListPage. */
+export type InventoryListControls = {
+  search: AppListPageSearch;
+  sort?: AppListPageSort;
+  filters?: AppListPageFilters;
+};
+
+/** Controls for the items list: search, status and location filters, sort. */
+export function useInventoryItemControls({
   stockVisible,
   searchInput,
   onSearchChange,
@@ -36,7 +43,6 @@ export function InventoryToolbar({
   locations,
   total,
 }: {
-  tab: InventoryTab;
   stockVisible: boolean;
   searchInput: string;
   onSearchChange: (value: string) => void;
@@ -46,16 +52,14 @@ export function InventoryToolbar({
   locations?: readonly NamedEntity[];
   /** Filtered total of the active tab; undefined while loading or failed. */
   total?: number;
-}) {
+}): InventoryListControls {
   const { t, locale, localizeDigits } = useI18n();
   // The count lives in the search placeholder; loading and failed fall back to the plain label.
-  const countOf = (countKey: "searchItemsCount" | "searchLocationsCount") =>
+  const countOf = (countKey: "searchItemsCount") =>
     total === undefined
       ? undefined
       : t(countKey).replace("{n}", localizeDigits(String(total)));
   const itemPlaceholder = countOf("searchItemsCount") ?? t("searchItems");
-  const locationPlaceholder =
-    countOf("searchLocationsCount") ?? t("searchLocations");
 
   const handleFilterChange = (status: InventoryStatus) => {
     onListChange(withInventoryStatus(list, status));
@@ -63,13 +67,10 @@ export function InventoryToolbar({
   const handleItemSortChange = (sort: InventoryItemSort) => {
     onListChange(withInventoryItemSort(list, sort));
   };
-  const handleLocationSortChange = (sort: InventoryLocationSort) => {
-    onListChange(withInventoryLocationSort(list, sort));
-  };
 
   // Sort keys are the generated API values, so the control sends exactly what
   // the server expects without a translation table.
-  const itemSortOptions: SortOption<InventoryItemSort>[] = [
+  const itemSortOptions: { value: InventoryItemSort; label: string }[] = [
     { value: "name_asc", label: t("sortNameAsc") },
     { value: "name_desc", label: t("sortNameDesc") },
   ];
@@ -79,12 +80,6 @@ export function InventoryToolbar({
       { value: "stock_desc", label: t("sortStockHigh") },
     );
   }
-  const locationSortOptions: SortOption<InventoryLocationSort>[] = [
-    { value: "name_asc", label: t("sortNameAsc") },
-    { value: "name_desc", label: t("sortNameDesc") },
-    { value: "items_asc", label: t("sortItemsLow") },
-    { value: "items_desc", label: t("sortItemsHigh") },
-  ];
 
   // The status field: "all" is its no-value row, the counts ride on the labels.
   const statusFilterOptions: FieldOption<InventoryStatus>[] = [
@@ -118,7 +113,7 @@ export function InventoryToolbar({
     (list.status === DEFAULT_INVENTORY_STATUS ? 0 : 1) +
     (list.location ? 1 : 0);
   // One chip per active filter; a chip removes only its own filter.
-  const chips: ListToolbarChip[] = [];
+  const chips: AppListPageFilters["chips"] = [];
   if (list.status !== DEFAULT_INVENTORY_STATUS) {
     chips.push({
       id: "status",
@@ -135,83 +130,119 @@ export function InventoryToolbar({
     });
   }
 
-  const itemFilter = {
-    activeCount,
-    onReset: () =>
-      onListChange({
-        ...list,
-        status: DEFAULT_INVENTORY_STATUS,
-        location: undefined,
-        page: 1,
-      }),
-    resultCount: total,
-    fields: [
-      singleField<InventoryStatus>({
-        id: "status",
-        label: t("status"),
-        options: statusFilterOptions,
-        value: list.status,
-        allValue: DEFAULT_INVENTORY_STATUS,
-        onChange: handleFilterChange,
-      }),
-      // The location row is shown only when the org has locations.
-      ...(locations && locations.length > 0
-        ? [
-            singleField<string>({
-              id: "location",
-              label: t("location"),
-              options: locationFilterOptions,
-              value: list.location ?? ALL_LOCATIONS,
-              allValue: ALL_LOCATIONS,
-              search: { placeholder: t("search") },
-              onChange: (location) =>
-                onListChange(
-                  withInventoryLocationFilter(
-                    list,
-                    location === ALL_LOCATIONS ? undefined : location,
-                  ),
-                ),
-            }),
-          ]
-        : []),
-    ],
+  return {
+    search: {
+      id: "inventory",
+      placeholder: itemPlaceholder,
+      value: searchInput,
+      onValueChange: onSearchChange,
+    },
+    sort: {
+      options: itemSortOptions,
+      value: list.itemSort,
+      onValueChange: (value) =>
+        handleItemSortChange(value as InventoryItemSort),
+    },
+    filters: stockVisible
+      ? {
+          chips,
+          activeCount,
+          resultCount: total,
+          sheet: {
+            onReset: () =>
+              onListChange({
+                ...list,
+                status: DEFAULT_INVENTORY_STATUS,
+                location: undefined,
+                page: 1,
+              }),
+            resetDisabled: activeCount === 0,
+            fields: [
+              singleField<InventoryStatus>({
+                id: "status",
+                label: t("status"),
+                options: statusFilterOptions,
+                value: list.status,
+                allValue: DEFAULT_INVENTORY_STATUS,
+                onChange: handleFilterChange,
+              }),
+              // The location row is shown only when the org has locations.
+              ...(locations && locations.length > 0
+                ? [
+                    singleField<string>({
+                      id: "location",
+                      label: t("location"),
+                      options: locationFilterOptions,
+                      value: list.location ?? ALL_LOCATIONS,
+                      allValue: ALL_LOCATIONS,
+                      search: { placeholder: t("search") },
+                      onChange: (location) =>
+                        onListChange(
+                          withInventoryLocationFilter(
+                            list,
+                            location === ALL_LOCATIONS ? undefined : location,
+                          ),
+                        ),
+                    }),
+                  ]
+                : []),
+            ],
+          },
+        }
+      : undefined,
+  };
+}
+
+/** Controls for the locations list: search and sort only, no filter sheet. */
+export function useInventoryLocationControls({
+  searchInput,
+  onSearchChange,
+  list,
+  onListChange,
+  total,
+}: {
+  searchInput: string;
+  onSearchChange: (value: string) => void;
+  list: InventoryListState;
+  onListChange: (next: InventoryListState) => void;
+  /** Filtered total of the locations tab; undefined while loading or failed. */
+  total?: number;
+}): InventoryListControls {
+  const { t, localizeDigits } = useI18n();
+  // The count lives in the search placeholder; loading and failed fall back to the plain label.
+  const countOf = (countKey: "searchLocationsCount") =>
+    total === undefined
+      ? undefined
+      : t(countKey).replace("{n}", localizeDigits(String(total)));
+  const locationPlaceholder =
+    countOf("searchLocationsCount") ?? t("searchLocations");
+
+  const handleLocationSortChange = (sort: InventoryLocationSort) => {
+    onListChange(withInventoryLocationSort(list, sort));
   };
 
-  return (
-    <div>
-      {/* touch-target-tabs: removed in module navigation redesign; Locations is now a top-level section */}
-      {tab === "items" ? (
-        <ListToolbar<InventoryItemSort>
-          id="inventory"
-          search={{
-            value: searchInput,
-            onChange: onSearchChange,
-            placeholder: itemPlaceholder,
-          }}
-          sort={{
-            options: itemSortOptions,
-            value: list.itemSort,
-            onChange: handleItemSortChange,
-          }}
-          filter={stockVisible ? itemFilter : undefined}
-          chips={stockVisible ? chips : undefined}
-          variant="framed"
-        />
-      ) : (
-        <ListToolbar<InventoryLocationSort>
-          id="inventory"
-          search={{
-            value: searchInput,
-            onChange: onSearchChange,
-            placeholder: locationPlaceholder,
-          }}
-          sort={{
-            options: locationSortOptions,
-            value: list.locationSort,
-            onChange: handleLocationSortChange,
-          }}
-        />
-      )}
-    </div>
-  );
+  // Sort keys are the generated API values, so the control sends exactly what
+  // the server expects without a translation table.
+  const locationSortOptions: { value: InventoryLocationSort; label: string }[] =
+    [
+      { value: "name_asc", label: t("sortNameAsc") },
+      { value: "name_desc", label: t("sortNameDesc") },
+      { value: "items_asc", label: t("sortItemsLow") },
+      { value: "items_desc", label: t("sortItemsHigh") },
+    ];
+
+  return {
+    search: {
+      id: "inventory",
+      placeholder: locationPlaceholder,
+      value: searchInput,
+      onValueChange: onSearchChange,
+    },
+    sort: {
+      options: locationSortOptions,
+      value: list.locationSort,
+      onValueChange: (value) =>
+        handleLocationSortChange(value as InventoryLocationSort),
+    },
+  };
 }

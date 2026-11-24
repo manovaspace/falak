@@ -102,20 +102,17 @@ describe("Expenses Subsystem", () => {
       "utf-8",
     );
     assert.ok(
-      toolbar.includes("filter={{"),
+      toolbar.includes("filters: {"),
       "toolbar must open a filter sheet",
     );
-    assert.ok(
-      toolbar.includes("chips={chips}"),
-      "toolbar must show filter chips",
-    );
+    assert.ok(/^\s+chips,$/m.test(toolbar), "toolbar must show filter chips");
     assert.ok(
       !toolbar.includes("pills"),
       "toolbar must not render the always-visible pill row",
     );
     assert.ok(
-      toolbar.includes('variant="framed"'),
-      "toolbar must use the framed variant: sort · search · filter",
+      !toolbar.includes("variant="),
+      "toolbar must not pick a variant; AppListPage frames the controls",
     );
     assert.ok(
       toolbar.includes("searchExpensesCount"),
@@ -131,20 +128,27 @@ describe("Expenses Subsystem", () => {
     );
   });
 
-  it("pins the expenses toolbar with stickyToolbar", () => {
+  it("renders the expenses list through AppListPage, which renders the kit ListPage that pins the toolbar", () => {
     const page = fs.readFileSync(
       path.resolve(__dirname, "./ExpensesPage.tsx"),
       "utf-8",
     );
     assert.ok(
-      page.includes("ListPage"),
-      "ExpensesPage must render through ListPage, which pins the toolbar",
+      page.includes("<AppListPage"),
+      "ExpensesPage must render through AppListPage, which pins the toolbar",
+    );
+    assert.equal(
+      page.includes("./page/ListPage"),
+      false,
+      "ExpensesPage must not import the local ListPage shell",
+    );
+    const appListPage = fs.readFileSync(
+      path.resolve(__dirname, "./page/AppListPage.tsx"),
+      "utf-8",
     );
     assert.ok(
-      fs
-        .readFileSync(path.resolve(__dirname, "./page/ListPage.tsx"), "utf-8")
-        .includes("stickyToolbar"),
-      "ListPage must pass stickyToolbar to EntityBrowser",
+      appListPage.includes('from "@manovaspace/ui/experimental"'),
+      "AppListPage must render the kit ListPage",
     );
   });
 });

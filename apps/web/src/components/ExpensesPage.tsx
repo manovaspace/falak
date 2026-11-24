@@ -1,6 +1,5 @@
 "use client";
 
-import { FloatingActionButton } from "@manovaspace/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -19,11 +18,11 @@ import type { Expense, ExpensePayment } from "../lib/store";
 import { ExpenseDetailDialog } from "./expenses/ExpenseDetailDialog";
 import { ExpenseDirectory } from "./expenses/ExpenseDirectory";
 import { useExpenseEmptyStates } from "./expenses/ExpenseListEmpty";
-import { ExpensesToolbar } from "./expenses/ExpensesToolbar";
+import { useExpensesListControls } from "./expenses/ExpensesToolbar";
 import { useExpensesQuery } from "./expenses/use-expenses-query";
 import Icon from "./Icon";
 import { PaymentSheet } from "./PaymentSheet";
-import { ListPage, PageAddButton } from "./page/ListPage";
+import { AppListPage } from "./page/AppListPage";
 import { VoidPaymentSheet } from "./VoidPaymentSheet";
 
 export type ExpensesPageProps = {
@@ -122,35 +121,32 @@ export default function ExpensesPage({
     expensesQuery.clearFilters,
     list.refetch,
   );
+  const listControls = useExpensesListControls({
+    query,
+    searchInput: expensesQuery.searchInput,
+    setSearchInput: expensesQuery.setSearchInput,
+    statusFilter: expensesQuery.statusFilter,
+    categoryFilter: expensesQuery.categoryFilter,
+    accountFilter: expensesQuery.accountFilter,
+    providerFilter: expensesQuery.providerFilter,
+    setSort: expensesQuery.setSort,
+    setStatus: expensesQuery.setStatus,
+    setCategory: expensesQuery.setCategory,
+    setAccount: expensesQuery.setAccount,
+    setProvider: expensesQuery.setProvider,
+    list: { total: list.total, status: list.status },
+  });
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("expensesTitle")}
-        className="[&_[data-sticky=true]]:border-b [&_[data-sticky=true]]:border-border"
-        primaryAction={
-          <PageAddButton
-            label={t("addExpense")}
-            onClick={onOpenExpenseWizard}
-          />
-        }
-        toolbar={
-          <ExpensesToolbar
-            query={query}
-            searchInput={expensesQuery.searchInput}
-            setSearchInput={expensesQuery.setSearchInput}
-            statusFilter={expensesQuery.statusFilter}
-            categoryFilter={expensesQuery.categoryFilter}
-            accountFilter={expensesQuery.accountFilter}
-            providerFilter={expensesQuery.providerFilter}
-            setSort={expensesQuery.setSort}
-            setStatus={expensesQuery.setStatus}
-            setCategory={expensesQuery.setCategory}
-            setAccount={expensesQuery.setAccount}
-            setProvider={expensesQuery.setProvider}
-            list={{ total: list.total, status: list.status }}
-          />
-        }
+        addAction={{
+          label: t("addExpense"),
+          icon: <Icon name="plus" className="size-5 shrink-0" />,
+          onClick: onOpenExpenseWizard,
+        }}
+        {...listControls}
       >
         <ExpenseDirectory
           query={query}
@@ -162,14 +158,7 @@ export default function ExpensesPage({
           onOpen={openExpense}
           onPrefetch={prefetchExpense}
         />
-      </ListPage>
-
-      <FloatingActionButton
-        className="lg:hidden"
-        label={t("addExpense")}
-        icon={<Icon name="plus" className="size-6" />}
-        onClick={onOpenExpenseWizard}
-      />
+      </AppListPage>
 
       <ExpenseDetailDialog
         expense={selectedExpense}

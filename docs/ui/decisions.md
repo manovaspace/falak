@@ -194,6 +194,13 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/ui/rules.md` and the flow specs in `docs/flows/` updated the same day. Code follows in the linked issues; Q4, Q7, Q10 and Q13 need no code change.
 - **Source:** owner, 2026-11-24 ("Accept all").
 
+### 2026-11-24 · Every list uses the kit ListPage through AppListPage
+- **Decision:** All list pages render through the kit experimental `ListPage` (`@manovaspace/ui` 1.18.0), via the Falak wrapper `components/page/AppListPage.tsx`. Controls are framed on every list. Control order is search · filter · sort on every list (the old framed order was sort · search · filter). The old local `ListPage` and `PageAddButton` are deleted; `ListToolbar` is no longer used by list pages.
+- **Why:** One list shell, owned by the kit (ADR-077, kit first). Falak keeps only its strings and shell settings. Closes the gaps in manovaspace/design-system#151 (merged as #152, released as 1.18.0).
+- **Where applied:** `apps/web/src/components/page/AppListPage.tsx`; `apps/web/src/app/globals.css` (`.list-page-frame`); the list pages under `apps/web/src/app/(ops)/` and `apps/web/src/components/`; `scripts/check-ui.allow.mjs` (the `KIT_CLASH` entry for the old `page/ListPage.tsx` is removed).
+- **Consequence:** Activity search and filter controls change from unframed to framed. Payroll gains an employee-name search, and its pay period moves into the filter sheet, the same as the staff page; the period was always visible before.
+- **Source:** Owner brief for the Falak kit list adoption (2026-11-24), kit issue manovaspace/design-system#151.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

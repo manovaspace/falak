@@ -22,7 +22,7 @@ const sheets = {
 
 describe("finance list pages gate writes on expenses.write", () => {
   for (const [name, source] of Object.entries(pages)) {
-    it(`${name}: the header add button renders only with the permission`, () => {
+    it(`${name}: the add action renders only with the permission`, () => {
       assert.match(
         source,
         /canWrite\s*=\s*permissions\.has\("expenses\.write"\)/,
@@ -30,16 +30,20 @@ describe("finance list pages gate writes on expenses.write", () => {
       );
       assert.match(
         source,
-        /primaryAction=\{\s*canWrite \? \(\s*<PageAddButton/,
-        "PageAddButton must be behind canWrite",
+        /addAction=\{\s*canWrite\s*\?\s*\{/,
+        "addAction must be behind canWrite",
       );
     });
 
-    it(`${name}: the floating add button renders only with the permission`, () => {
-      assert.match(
-        source,
-        /\{canWrite && \(\s*<FloatingActionButton\s+className="lg:hidden"/,
-        "FloatingActionButton must be behind canWrite and hidden from lg",
+    it(`${name}: the page renders no floating add button of its own`, () => {
+      assert.ok(
+        source.includes("<AppListPage"),
+        "the list must render through AppListPage",
+      );
+      assert.equal(
+        source.includes("FloatingActionButton"),
+        false,
+        "addAction supplies the header button and the floating button below lg",
       );
     });
   }

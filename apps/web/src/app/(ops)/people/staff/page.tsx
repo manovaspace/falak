@@ -6,7 +6,6 @@ import {
   DataValue,
   DecimalInput,
   EntityDataTable,
-  FloatingActionButton,
   Input,
   Label,
   Row,
@@ -19,8 +18,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import Icon from "../../../../components/Icon";
-import ListToolbar from "../../../../components/ListToolbar";
-import { ListPage, PageAddButton } from "../../../../components/page/ListPage";
+import { AppListPage } from "../../../../components/page/AppListPage";
 import {
   localeTag,
   useCanManagePeople,
@@ -135,64 +133,62 @@ export default function PeoplePage() {
     </p>
   ) : (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("peopleTitle")}
         description={t("staffPageDescription")}
-        primaryAction={
-          <PageAddButton
-            label={t("peopleAddEmployee")}
-            onClick={() => setAdding(true)}
-          />
-        }
-        toolbar={
-          <ListToolbar
-            id="people"
-            search={{
-              value: query,
-              onChange: setQuery,
-              placeholder,
-            }}
-            filter={{
-              activeCount,
-              onReset: resetFilters,
-              fields: [
-                singleField<StatusFilter>({
-                  id: "status",
-                  label: t("status"),
-                  options: [
-                    { value: "active", label: t("active") },
-                    { value: "all", label: t("allStatuses") },
-                  ],
-                  value: status,
-                  onChange: setStatus,
-                }),
-                {
-                  kind: "page",
-                  id: "period",
-                  label: t("peoplePayPeriod"),
-                  summary: localizeDigits(period),
-                  active: false,
-                  children: (
-                    <div className="w-full max-w-64 space-y-1.5">
-                      <Label htmlFor="people-period">
-                        {t("peoplePayPeriod")}
-                      </Label>
-                      <Input
-                        id="people-period"
-                        type="month"
-                        lang={localeTag(locale)}
-                        value={period}
-                        onChange={(event) => setPeriod(event.target.value)}
-                      />
-                    </div>
-                  ),
-                },
-              ],
-            }}
-            chips={chips}
-            onClearChips={resetFilters}
-          />
-        }
+        addAction={{
+          label: t("peopleAddEmployee"),
+          icon: <Icon name="plus" className="size-5 shrink-0" />,
+          onClick: () => setAdding(true),
+        }}
+        search={{
+          id: "people",
+          placeholder,
+          value: query,
+          onValueChange: setQuery,
+        }}
+        filters={{
+          chips,
+          activeCount,
+          onClearChips: resetFilters,
+          sheet: {
+            onReset: resetFilters,
+            resetDisabled: activeCount === 0,
+            fields: [
+              singleField<StatusFilter>({
+                id: "status",
+                label: t("status"),
+                options: [
+                  { value: "active", label: t("active") },
+                  { value: "all", label: t("allStatuses") },
+                ],
+                value: status,
+                onChange: setStatus,
+              }),
+              {
+                kind: "page",
+                id: "period",
+                label: t("peoplePayPeriod"),
+                summary: localizeDigits(period),
+                active: false,
+                children: (
+                  <div className="w-full max-w-64 space-y-1.5">
+                    <Label htmlFor="people-period">
+                      {t("peoplePayPeriod")}
+                    </Label>
+                    <Input
+                      id="people-period"
+                      type="month"
+                      lang={localeTag(locale)}
+                      value={period}
+                      onChange={(event) => setPeriod(event.target.value)}
+                    />
+                  </div>
+                ),
+              },
+            ],
+          },
+        }}
       >
         <EntityDataTable
           colSpan={4}
@@ -331,16 +327,7 @@ export default function PeoplePage() {
             </span>
           ) : null}
         </p>
-      </ListPage>
-
-      {ready && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t("peopleAddEmployee")}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={() => setAdding(true)}
-        />
-      )}
+      </AppListPage>
 
       {adding ? (
         <ResponsiveSheet

@@ -11,7 +11,8 @@ import {
   RowList,
 } from "@manovaspace/ui";
 import Link from "next/link";
-import { ListPage } from "../../../../components/page/ListPage";
+import { useMemo, useState } from "react";
+import { AppListPage } from "../../../../components/page/AppListPage";
 import {
   localeTag,
   useCanManagePeople,
@@ -24,7 +25,32 @@ import { useI18n } from "../../../../lib/i18n";
 export default function PeoplePayrollPage() {
   const canManagePeople = useCanManagePeople();
   const { state, ready, period, setPeriod, evaluationFor } = usePeople();
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
+  const [query, setQuery] = useState("");
+
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+
+  const rows = useMemo(
+    () =>
+      (state?.employees ?? [])
+        .filter((employee) => employee.active)
+        .filter((employee) => {
+          if (!normalizedQuery) return true;
+          return `${employee.name} ${employee.nameFa ?? ""}`
+            .toLocaleLowerCase()
+            .includes(normalizedQuery);
+        })
+        .map((employee) => ({
+          employee,
+          pay: calculatePay(
+            employee,
+            state?.categories ?? [],
+            evaluationFor(employee.id),
+            period,
+          ),
+        })),
+    [state, evaluationFor, period, normalizedQuery],
+  );
 
   if (!canManagePeople) {
     return (
@@ -35,44 +61,64 @@ export default function PeoplePayrollPage() {
   }
   if (!ready || !state) return <p>{t("commonLoading")}</p>;
 
-  const rows = state.employees
-    .filter((employee) => employee.active)
-    .map((employee) => ({
-      employee,
-      pay: calculatePay(
-        employee,
-        state.categories,
-        evaluationFor(employee.id),
-        period,
-      ),
-    }));
+  const placeholder = t("searchPeopleCount").replace(
+    "{n}",
+    localizeDigits(String(rows.length)),
+  );
 
   return (
-    <ListPage
+    <AppListPage
       aria-label={t("sectionPayroll")}
-      toolbar={
-        <div className="w-full space-y-1.5 sm:max-w-64">
-          <Label htmlFor="payroll-period">{t("peoplePayPeriod")}</Label>
-          <Input
-            id="payroll-period"
-            type="month"
-            lang={localeTag(locale)}
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-          />
-        </div>
-      }
+      search={{
+        id: "payroll",
+        placeholder,
+        value: query,
+        onValueChange: setQuery,
+      }}
+      filters={{
+        chips: [],
+        activeCount: 0,
+        sheet: {
+          onReset: () => {},
+          resetDisabled: true,
+          fields: [
+            {
+              kind: "page",
+              id: "period",
+              label: t("peoplePayPeriod"),
+              summary: localizeDigits(period),
+              active: false,
+              children: (
+                <div className="w-full max-w-64 space-y-1.5">
+                  <Label htmlFor="payroll-period">{t("peoplePayPeriod")}</Label>
+                  <Input
+                    id="payroll-period"
+                    type="month"
+                    lang={localeTag(locale)}
+                    value={period}
+                    onChange={(event) => setPeriod(event.target.value)}
+                  />
+                </div>
+              ),
+            },
+          ],
+        },
+      }}
     >
       {rows.length === 0 ? (
-        <EmptyState
-          title={t("peopleEmpty")}
-          description={t("peopleEmptyHint")}
-          action={
-            <Button asChild className="min-h-11">
-              <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
-            </Button>
-          }
-        />
+        query.trim() !== "" ? (
+          <EmptyState title={t("peopleNoMatch")} />
+        ) : (
+          <EmptyState
+            title={t("peopleEmpty")}
+            description={t("peopleEmptyHint")}
+            action={
+              <Button asChild className="min-h-11">
+                <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
+              </Button>
+            }
+          />
+        )
       ) : (
         <RowList variant="flush">
           {rows.map(({ employee, pay }) => (
@@ -100,6 +146,6 @@ export default function PeoplePayrollPage() {
           ))}
         </RowList>
       )}
-    </ListPage>
+    </AppListPage>
   );
 }

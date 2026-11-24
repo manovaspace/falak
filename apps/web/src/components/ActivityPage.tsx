@@ -57,10 +57,9 @@ import { ActivityItemPicker } from "./ActivityItemPicker";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
-import ListToolbar from "./ListToolbar";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { MobileRowsSkeleton } from "./loading/Skeletons";
-import { ListPage } from "./page/ListPage";
+import { AppListPage } from "./page/AppListPage";
 import { ToneBadge } from "./ui";
 
 export const actionToneMap: Record<
@@ -578,51 +577,45 @@ export default function ActivityPage({
   );
 
   return (
-    <ListPage
+    <AppListPage
       aria-label={t("history")}
-      toolbar={
-        <>
-          <ListToolbar
-            id="activity"
-            search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: searchPlaceholder,
-            }}
-            sort={{
-              options: [
-                { value: "newest", label: t("sortNewest") },
-                { value: "oldest", label: t("sortOldest") },
-              ],
-              value: sort,
-              onChange: setSort,
-            }}
-            filter={{
-              activeCount: activeFilterCount,
-              onReset: handleResetAll,
-              resultCount: status === "ready" ? operationTotal : undefined,
-              fields: filterFields,
-              onOpenChange: setFiltersOpen,
-            }}
-            chips={
-              filterChips.length > 0
-                ? filterChips.map((chip) => ({
-                    id: chip.key,
-                    label: chip.label,
-                    onRemove: chip.onRemove,
-                  }))
-                : undefined
-            }
-            onClearChips={filterChips.length > 1 ? handleResetAll : undefined}
-          />
-          {refreshing && (
-            <div className="flex justify-end">
-              <LoadingSpinner size="sm" />
-            </div>
-          )}
-        </>
-      }
+      search={{
+        id: "activity",
+        placeholder: searchPlaceholder,
+        value: search,
+        onValueChange: setSearch,
+      }}
+      sort={{
+        options: [
+          { value: "newest", label: t("sortNewest") },
+          { value: "oldest", label: t("sortOldest") },
+        ],
+        value: sort,
+        onValueChange: (value) => setSort(value as ActivitySort),
+      }}
+      filters={{
+        activeCount: activeFilterCount,
+        resultCount: status === "ready" ? operationTotal : undefined,
+        onOpenChange: setFiltersOpen,
+        chips: filterChips.map((chip) => ({
+          id: chip.key,
+          label: chip.label,
+          onRemove: chip.onRemove,
+        })),
+        onClearChips: filterChips.length > 1 ? handleResetAll : undefined,
+        sheet: {
+          fields: filterFields,
+          onReset: handleResetAll,
+          resetDisabled: activeFilterCount === 0,
+        },
+      }}
     >
+      {refreshing && (
+        <div className="flex justify-end">
+          <LoadingSpinner size="sm" />
+        </div>
+      )}
+
       {loading && transactions.length === 0 ? (
         <AdaptiveEntityTable
           colSpan={6}
@@ -734,7 +727,7 @@ export default function ActivityPage({
           }}
         />
       )}
-    </ListPage>
+    </AppListPage>
   );
 }
 

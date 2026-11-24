@@ -14,12 +14,14 @@ import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { ListStatus } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
-import ListToolbar, {
-  type ListToolbarChip,
-  type SortOption,
-} from "../ListToolbar";
+import type { SortOption } from "../ListToolbar";
+import type { AppListPageFilters, AppListPageProps } from "../page/AppListPage";
 
-export function ExpensesToolbar({
+/**
+ * Search, sort, filter and chips of the expenses list, in the AppListPage
+ * shape. The page spreads the result into `AppListPage`.
+ */
+export function useExpensesListControls({
   query,
   searchInput,
   setSearchInput,
@@ -47,7 +49,7 @@ export function ExpensesToolbar({
   setAccount: (account: string) => void;
   setProvider: (provider: string) => void;
   list: { total: number; status: ListStatus };
-}) {
+}): Pick<AppListPageProps, "search" | "sort" | "filters"> {
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts = [] } = useFinanceAccounts({ includeInactive: true });
@@ -101,7 +103,7 @@ export function ExpensesToolbar({
   };
 
   // One chip per active filter, each removes only its own filter.
-  const chips: ListToolbarChip[] = [];
+  const chips: AppListPageFilters["chips"] = [];
   if (statusFilter !== "all") {
     const statusLabel =
       statusOptions.find((option) => option.value === statusFilter)?.label ??
@@ -143,37 +145,43 @@ export function ExpensesToolbar({
     });
   }
 
-  return (
-    <ListToolbar
-      id="expenses"
-      variant="framed"
-      search={{
-        value: searchInput,
-        onChange: setSearchInput,
-        placeholder:
-          list.status === "ready"
-            ? t("searchExpensesCount").replace(
-                "{n}",
-                localizeDigits(String(list.total)),
-              )
-            : t("searchExpenses"),
-      }}
-      sort={{
-        options: [
-          { value: "newest", label: t("sortNewest") },
-          { value: "oldest", label: t("sortOldest") },
-          { value: "amount_desc", label: t("sortAmountHigh") },
-          { value: "amount_asc", label: t("sortAmountLow") },
-          { value: "remaining_desc", label: t("sortRemainingHigh") },
-          { value: "due_asc", label: t("sortDueSoon") },
-        ],
-        value: query.sort,
-        onChange: setSort,
-      }}
-      filter={{
-        activeCount,
-        onReset: resetFilters,
-        resultCount: list.status === "ready" ? list.total : undefined,
+  const sortOptions: SortOption<ExpenseSortKey>[] = [
+    { value: "newest", label: t("sortNewest") },
+    { value: "oldest", label: t("sortOldest") },
+    { value: "amount_desc", label: t("sortAmountHigh") },
+    { value: "amount_asc", label: t("sortAmountLow") },
+    { value: "remaining_desc", label: t("sortRemainingHigh") },
+    { value: "due_asc", label: t("sortDueSoon") },
+  ];
+
+  return {
+    search: {
+      id: "expenses",
+      placeholder:
+        list.status === "ready"
+          ? t("searchExpensesCount").replace(
+              "{n}",
+              localizeDigits(String(list.total)),
+            )
+          : t("searchExpenses"),
+      value: searchInput,
+      onValueChange: setSearchInput,
+    },
+    sort: {
+      options: sortOptions,
+      value: query.sort,
+      // The kit reports the chosen value as a string; only option values are offered.
+      onValueChange: (value) => {
+        const option = sortOptions.find((item) => item.value === value);
+        if (option) setSort(option.value);
+      },
+    },
+    filters: {
+      chips,
+      activeCount,
+      resultCount: list.status === "ready" ? list.total : undefined,
+      onClearChips: resetFilters,
+      sheet: {
         fields: [
           singleField<ExpenseStatusFilter>({
             id: "status",
@@ -208,9 +216,9 @@ export function ExpensesToolbar({
             onChange: setProvider,
           }),
         ],
-      }}
-      chips={chips}
-      onClearChips={resetFilters}
-    />
-  );
+        onReset: resetFilters,
+        resetDisabled: activeCount === 0,
+      },
+    },
+  };
 }

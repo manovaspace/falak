@@ -4,7 +4,6 @@ import {
   Badge,
   type EntityListQueryState,
   EntityPagination,
-  FloatingActionButton,
   Row,
   RowList,
   TableCell,
@@ -43,8 +42,7 @@ import { useDialog } from "./Dialog";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
-import ListToolbar from "./ListToolbar";
-import { ListPage, PageAddButton } from "./page/ListPage";
+import { AppListPage } from "./page/AppListPage";
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
 /** Search placeholder copy per tab: the filtered total goes in the placeholder. */
@@ -479,68 +477,68 @@ export default function CatalogPage({
     );
   }
 
+  const statusActiveCount = statusFilter === "active" ? 0 : 1;
+
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t(catalog)}
-        primaryAction={
-          store.canManageCatalog && catalog !== "reasons" ? (
-            <PageAddButton
-              label={t(catalogTitleKeys[catalog])}
-              onClick={() => setAddingEntry(true)}
-            />
-          ) : null
+        addAction={
+          store.canManageCatalog && catalog !== "reasons"
+            ? {
+                label: t(catalogTitleKeys[catalog]),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setAddingEntry(true),
+              }
+            : undefined
         }
-        toolbar={
-          <ListToolbar
-            id="catalog"
-            search={{
-              value: searchInput,
-              onChange: setSearchInput,
-              placeholder: searchPlaceholder,
-            }}
-            sort={{
-              options: [
-                { value: "nameAsc", label: t("sortNameAsc") },
-                { value: "nameDesc", label: t("sortNameDesc") },
-              ],
-              value: sort,
-              onChange: setSort,
-            }}
-            variant="framed"
-            filter={{
-              activeCount: statusFilter === "active" ? 0 : 1,
-              // Reset puts the status back to its default, active only.
-              onReset: () => navigate({ status: "active" }, "replace"),
-              resultCount: rowsStatus === "ready" ? total : undefined,
-              fields: [
-                // Default is "active", not "no filter": every option stays and
-                // the value is never null, so the sheet has no all row.
-                singleField<StatusFilter>({
-                  id: "status",
-                  label: t("status"),
-                  options: STATUSES.map((value) => ({
-                    value,
-                    label: t(STATUS_LABEL_KEY[value]),
-                  })),
-                  value: statusFilter,
-                  onChange: (status) => navigate({ status }, "replace"),
-                }),
-              ],
-            }}
-            chips={
-              statusFilter === "active"
-                ? []
-                : [
-                    {
-                      id: "status",
-                      label: t(STATUS_LABEL_KEY[statusFilter]),
-                      onRemove: () => navigate({ status: "active" }, "replace"),
-                    },
-                  ]
-            }
-          />
-        }
+        search={{
+          id: "catalog",
+          placeholder: searchPlaceholder,
+          value: searchInput,
+          onValueChange: setSearchInput,
+        }}
+        sort={{
+          options: [
+            { value: "nameAsc", label: t("sortNameAsc") },
+            { value: "nameDesc", label: t("sortNameDesc") },
+          ],
+          value: sort,
+          onValueChange: (value) => setSort(value as NameSort),
+        }}
+        filters={{
+          activeCount: statusActiveCount,
+          resultCount: rowsStatus === "ready" ? total : undefined,
+          chips:
+            statusFilter === "active"
+              ? []
+              : [
+                  {
+                    id: "status",
+                    label: t(STATUS_LABEL_KEY[statusFilter]),
+                    onRemove: () => navigate({ status: "active" }, "replace"),
+                  },
+                ],
+          sheet: {
+            // Reset puts the status back to its default, active only.
+            onReset: () => navigate({ status: "active" }, "replace"),
+            resetDisabled: statusActiveCount === 0,
+            // Default is "active", not "no filter": every option stays and
+            // the value is never null, so the sheet has no all row.
+            fields: [
+              singleField<StatusFilter>({
+                id: "status",
+                label: t("status"),
+                options: STATUSES.map((value) => ({
+                  value,
+                  label: t(STATUS_LABEL_KEY[value]),
+                })),
+                value: statusFilter,
+                onChange: (status) => navigate({ status }, "replace"),
+              }),
+            ],
+          },
+        }}
         footer={
           totalPages > 1 ? (
             <div className="touch-target-group">
@@ -651,16 +649,7 @@ export default function CatalogPage({
                 ))}
           </AdaptiveEntityTable>
         )}
-      </ListPage>
-
-      {store.canManageCatalog && catalog !== "reasons" && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t(catalogTitleKeys[catalog])}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={() => setAddingEntry(true)}
-        />
-      )}
+      </AppListPage>
 
       {addingEntry && (
         <CatalogEntryDialog

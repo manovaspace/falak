@@ -5,13 +5,16 @@ import {
   Button,
   EmptyState,
   FieldMessage,
-  FloatingActionButton,
   Pagination,
   RowList,
   TableHead,
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import type {
+  ListPageFilterChip,
+  ListPageSortOption,
+} from "@manovaspace/ui/experimental";
 import { useEffect, useReducer, useState } from "react";
 import { OpsApiError } from "../../lib/api";
 import { useAuthState, usePermissions } from "../../lib/auth";
@@ -53,12 +56,8 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar, {
-  type ListToolbarChip,
-  type SortOption,
-} from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
-import { ListPage, PageAddButton } from "../page/ListPage";
+import { AppListPage } from "../page/AppListPage";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
 import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
@@ -239,14 +238,14 @@ export function MembersPage() {
     await perform(() => remove.mutateAsync(member.subject), "remove");
   };
 
-  const tierFilterOptions: SortOption<string>[] = [
+  const tierFilterOptions: ListPageSortOption[] = [
     { value: "all", label: t("all") },
     ...(["owner", "admin", "member"] as const).map((tier) => ({
       value: tier,
       label: t(memberTierLabelKey(tier)),
     })),
   ];
-  const statusFilterOptions: SortOption<string>[] = [
+  const statusFilterOptions: ListPageSortOption[] = [
     { value: "all", label: t("all") },
     { value: "active", label: t("active") },
     { value: "suspended", label: t("memberStatusSuspended") },
@@ -254,7 +253,7 @@ export function MembersPage() {
   const clearFilters = () => changeFilter(DEFAULT_MEMBER_FILTER);
 
   // One chip per active filter; each removes only its own filter.
-  const chips: ListToolbarChip[] = [];
+  const chips: ListPageFilterChip[] = [];
   if (filter.tier !== "all") {
     chips.push({
       id: "tier",
@@ -311,60 +310,60 @@ export function MembersPage() {
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("sectionMembers")}
         description={t("membersDescription")}
-        primaryAction={
-          canInvite ? (
-            <PageAddButton
-              label={t("inviteMember")}
-              onClick={() => dispatch({ type: "openInvite" })}
-            />
-          ) : null
+        addAction={
+          canInvite
+            ? {
+                label: t("inviteMember"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => dispatch({ type: "openInvite" }),
+              }
+            : undefined
         }
-        toolbar={
-          <ListToolbar
-            id="members"
-            search={{
-              value: search,
-              onChange: changeSearch,
-              placeholder: searchPlaceholder,
-            }}
-            filter={{
-              activeCount: memberFilterCount(filter),
-              onReset: clearFilters,
-              resultCount: active.isSuccess ? total : undefined,
-              fields: [
-                singleField<string>({
-                  id: "tier",
-                  label: t("memberFilterTier"),
-                  options: tierFilterOptions,
-                  value: filter.tier,
-                  allValue: "all",
-                  onChange: (value) =>
-                    changeFilter({
-                      ...filter,
-                      tier: value as MemberFilter["tier"],
-                    }),
-                }),
-                singleField<string>({
-                  id: "status",
-                  label: t("status"),
-                  options: statusFilterOptions,
-                  value: filter.status,
-                  allValue: "all",
-                  onChange: (value) =>
-                    changeFilter({
-                      ...filter,
-                      status: value as MemberFilter["status"],
-                    }),
-                }),
-              ],
-            }}
-            chips={chips}
-            onClearChips={clearFilters}
-          />
-        }
+        search={{
+          id: "members",
+          placeholder: searchPlaceholder,
+          value: search,
+          onValueChange: changeSearch,
+        }}
+        filters={{
+          chips,
+          activeCount: memberFilterCount(filter),
+          resultCount: active.isSuccess ? total : undefined,
+          onClearChips: clearFilters,
+          sheet: {
+            onReset: clearFilters,
+            resetDisabled: memberFilterCount(filter) === 0,
+            fields: [
+              singleField<string>({
+                id: "tier",
+                label: t("memberFilterTier"),
+                options: tierFilterOptions,
+                value: filter.tier,
+                allValue: "all",
+                onChange: (value) =>
+                  changeFilter({
+                    ...filter,
+                    tier: value as MemberFilter["tier"],
+                  }),
+              }),
+              singleField<string>({
+                id: "status",
+                label: t("status"),
+                options: statusFilterOptions,
+                value: filter.status,
+                allValue: "all",
+                onChange: (value) =>
+                  changeFilter({
+                    ...filter,
+                    status: value as MemberFilter["status"],
+                  }),
+              }),
+            ],
+          },
+        }}
         footer={
           <div className="grid gap-6">
             {total > MEMBER_PAGE_SIZE ? (
@@ -447,16 +446,7 @@ export function MembersPage() {
             ))}
           </AdaptiveEntityTable>
         )}
-      </ListPage>
-
-      {canInvite && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t("inviteMember")}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={() => dispatch({ type: "openInvite" })}
-        />
-      )}
+      </AppListPage>
 
       {inviteOpen && (
         <InviteMemberDialog

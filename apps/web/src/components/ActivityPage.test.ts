@@ -70,4 +70,16 @@ describe("ActivityPage responsive ledger", () => {
       "The count must be built once, behind the ready guard",
     );
   });
+
+  it("renders through AppListPage, not the old list shell or toolbar", () => {
+    assert.ok(
+      pageContent.includes("<AppListPage"),
+      "ActivityPage must render through AppListPage",
+    );
+    assert.doesNotMatch(
+      pageContent,
+      /<ListPage\b|<ListToolbar\b|variant="framed"/,
+      "ActivityPage must not use the old shell, its toolbar or the framed variant prop",
+    );
+  });
 });
