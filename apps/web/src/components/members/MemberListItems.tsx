@@ -2,71 +2,61 @@
 
 import type { Member } from "@falak/core/api/generated";
 import { Button, Row, TableCell, TableRow } from "@manovaspace/ui";
-import {
-  displayName,
-  hasDisplayName,
-  UNNAMED_USER,
-} from "../../lib/display-name";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import {
   type MemberTier,
+  memberDisplayName,
   memberStatusLabelKey,
   memberTierLabelKey,
-  shortSubjectId,
   systemRoleLabelKey,
 } from "../../lib/members";
 import Icon from "../Icon";
 import { ToneBadge } from "../ui";
 
-/** The member's name, or the unnamed label with the short subject id. */
+/** The member's name: display name, else phone, email or the unnamed label. Never the subject id. */
 export function MemberName({ member }: { member: Member }) {
-  const { locale, localizeDigits } = useI18n();
-  const named = displayName(member.display_name);
-  const shortId = (
-    <span
-      dir="ltr"
-      className="block min-w-0 truncate text-start text-xs text-muted-foreground"
-    >
-      {localizeDigits(shortSubjectId(member.subject))}
-    </span>
-  );
-  if (hasDisplayName(named)) {
-    return (
-      <span className="grid min-w-0 gap-0.5">
-        <strong className="block min-w-0 truncate text-sm">
-          {named[locale]}
-        </strong>
-        {shortId}
-      </span>
-    );
-  }
+  const { locale } = useI18n();
+  const named = member.display_name.trim() !== "";
   return (
-    <span className="grid min-w-0 gap-0.5">
-      <span className="truncate text-sm text-muted-foreground">
-        {UNNAMED_USER[locale]}
-      </span>
-      {shortId}
+    <span
+      className={`block min-w-0 truncate text-sm ${
+        named ? "font-semibold text-foreground" : "text-muted-foreground"
+      }`}
+    >
+      {memberDisplayName(member, locale)}
     </span>
   );
 }
 
-/** Plain-text label for a member, for dialogs and button names. */
-export function memberLabel(
-  member: Member,
-  locale: "fa" | "en",
-  localizeDigits: (value: string) => string,
-): string {
-  const named = displayName(member.display_name);
-  if (hasDisplayName(named)) return named[locale];
-  return `${UNNAMED_USER[locale]} · ${localizeDigits(shortSubjectId(member.subject))}`;
-}
-
-export function MemberTierBadge({ tier }: { tier: MemberTier }) {
+/** The organization access level as a plain value, for the tier column. */
+export function MemberTierValue({ tier }: { tier: MemberTier }) {
   const { t } = useI18n();
   return (
-    <ToneBadge tone={tier === "owner" ? "default" : "neutral"}>
+    <span className="text-sm text-muted-foreground">
       {t(memberTierLabelKey(tier))}
-    </ToneBadge>
+    </span>
+  );
+}
+
+/** The organization access level as one line of text: its label, a colon, then the tier. */
+export function memberTierText(
+  tier: MemberTier,
+  t: (key: MessageKey) => string,
+): string {
+  return `${t("memberOrgAccessLevel")}: ${t(memberTierLabelKey(tier))}`;
+}
+
+/**
+ * The organization access level as a secondary line: its label, then the tier.
+ * Falak roles stay the main badges; this line never reads as a role.
+ */
+export function MemberTierLine({ tier }: { tier: MemberTier }) {
+  const { t } = useI18n();
+  return (
+    <span className="flex min-w-0 flex-wrap gap-x-1 text-xs text-muted-foreground">
+      <span>{`${t("memberOrgAccessLevel")}:`}</span>
+      <span className="text-foreground">{t(memberTierLabelKey(tier))}</span>
+    </span>
   );
 }
 
@@ -117,7 +107,7 @@ function MemberActionsButton({
   member: Member;
   onActions: (member: Member) => void;
 }) {
-  const { locale, localizeDigits, t } = useI18n();
+  const { locale, t } = useI18n();
   return (
     <Button
       type="button"
@@ -126,7 +116,7 @@ function MemberActionsButton({
       className="touch-target"
       aria-label={t("memberActionsFor").replace(
         "{name}",
-        memberLabel(member, locale, localizeDigits),
+        memberDisplayName(member, locale),
       )}
       title={t("memberActions")}
       onClick={() => onActions(member)}
@@ -149,9 +139,9 @@ export function MemberCard({
       trailing={<MemberActionsButton member={member} onActions={onActions} />}
     >
       <div className="min-w-0 space-y-2">
-        <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+        <div className="min-w-0 space-y-0.5">
           <MemberName member={member} />
-          <MemberTierBadge tier={member.tier} />
+          <MemberTierLine tier={member.tier} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <MemberRoles member={member} />
@@ -176,7 +166,7 @@ export function MemberTableRow({
         <MemberName member={member} />
       </TableCell>
       <TableCell className="px-4 py-3">
-        <MemberTierBadge tier={member.tier} />
+        <MemberTierValue tier={member.tier} />
       </TableCell>
       <TableCell className="px-4 py-3">
         <MemberRoles member={member} />

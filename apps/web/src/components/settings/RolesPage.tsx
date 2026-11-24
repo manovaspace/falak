@@ -392,6 +392,11 @@ export function RolesPage() {
             }}
           />
         }
+        footer={
+          <p className="m-0 text-sm text-muted-foreground">
+            {t("iamRolesTierNote")}
+          </p>
+        }
       >
         {actionError && (
           <div className="border-b border-border p-3">

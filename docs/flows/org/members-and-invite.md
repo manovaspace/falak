@@ -48,8 +48,8 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - Suspend keeps Falak roles; they return on reactivate. Remove strips Falak roles («{name} از این سازمان حذف می‌شود و نقش‌های Falak او برداشته می‌شود.»).
 - Invitation links use `/invite#<token>`; the token stays in the fragment.
 - Pending list hides itself when I cannot manage members.
-- Target: the organization tier is renamed (for example «سطح دسترسی سازمان») and shown apart from product roles. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
-- A member shows as the first of name, phone and email, never an id (D: 2026-11-24, manovaspace/falak#417).
+- The organization tier is labelled «سطح دسترسی سازمان» (Organization access level) with the values «مالک سازمان» (Organization owner), «مدیر سازمان» (Organization admin) and «عضو» (Member), and is shown apart from product roles. On a member row the tier is a secondary line under the name; the Falak roles stay the main badges. The member sheet shows the tier as its subtitle. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
+- A member shows as the first non-empty of name, phone (in the reader's digits) and email. A member with none shows «عضو بدون نام» (Unnamed member). The subject id is never shown. The members list API carries the name only today, so an unnamed member shows «عضو بدون نام» until the API adds phone or email (D: 2026-11-24, manovaspace/falak#417).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance

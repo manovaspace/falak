@@ -31,8 +31,8 @@ import {
   useIamAssignments,
 } from "../../lib/data/iam";
 import { inventoryKeys } from "../../lib/data/inventory";
-import { displayName } from "../../lib/display-name";
 import { useI18n } from "../../lib/i18n";
+import { memberDisplayName } from "../../lib/members";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import ResponsiveSheet from "../Sheet";
@@ -162,7 +162,7 @@ export function AccountAccessSheet({
   const [grantSaved, setGrantSaved] = useState(false);
   const locked =
     !canManageAdmins && account.roles.some((role) => isAdminRole(role));
-  const named = displayName(account.display_name)[locale];
+  const named = memberDisplayName(account, locale);
   const locationName = (id: string) =>
     locations.find((location) => location.id === id)?.name[locale] ?? id;
 
@@ -230,7 +230,6 @@ export function AccountAccessSheet({
     <ResponsiveSheet
       variant="full"
       title={named}
-      subtitle={account.subject}
       onClose={onClose}
       footer={
         <>

@@ -1,6 +1,7 @@
 import { apiErrorCode, OpsApiError } from "@falak/core";
 import type { Member, MemberInvite } from "@falak/core/api/generated";
-import type { MessageKey } from "./i18n";
+import { type Locale, type MessageKey, messages } from "./i18n";
+import { toLatinNumerals, toPersianNumerals } from "./numerals";
 
 /** Organization tiers, least to most privileged. */
 export type MemberTier = Member["tier"];
@@ -367,9 +368,34 @@ export function inviteTier(invite: MemberInvite): MemberTier {
   return invite.tier ?? "member";
 }
 
-/** The first eight characters of a subject, without its dashes. */
-export function shortSubjectId(subject: string): string {
-  return subject.replace(/-/g, "").slice(0, 8);
+/** The contact fields a member's name can fall back to. The members list carries a name only today. */
+export type MemberIdentity = {
+  display_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+/**
+ * What to call a member: the first non-empty of display name, phone (in the
+ * locale's digits) and email; otherwise the localized unnamed-member label.
+ * The subject id is never returned, so no member or audit actor is shown as an id.
+ */
+export function memberDisplayName(
+  member: MemberIdentity,
+  locale: Locale,
+): string {
+  const name = (member.display_name ?? "").trim().replace(/\s+/g, " ");
+  if (name) return name;
+  const phone = member.phone?.trim();
+  if (phone) {
+    const readable = contactForDisplay(phone);
+    return locale === "fa"
+      ? toPersianNumerals(readable)
+      : toLatinNumerals(readable);
+  }
+  const email = member.email?.trim();
+  if (email) return email;
+  return messages[locale].memberUnnamed;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -392,7 +418,7 @@ export function memberStatusLabelKey(status: string): MessageKey {
 }
 
 const SYSTEM_ROLE_LABEL_KEYS: ReadonlyMap<string, MessageKey> = new Map([
-  ["owner", "memberTierOwner"],
+  ["owner", "roleOwner"],
   ["admin", "admin"],
   ["developer", "developer"],
   ["supervisor", "supervisor"],

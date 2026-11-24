@@ -19,11 +19,12 @@ import {
   auditEntries,
   useIamAudit,
 } from "../../lib/data/iam";
+import { useMemberScan } from "../../lib/data/members";
 import { formatDateTime } from "../../lib/format-date";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
-import { shortSubjectId } from "../../lib/members";
+import { memberDisplayName } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
@@ -85,6 +86,19 @@ export function AuditPage() {
     subject: debouncedQuery,
     enabled: canRead,
   });
+  // Actors and subjects print as the member's name. An account that is no
+  // longer a member has no row here, so it reads as the unnamed label.
+  const roster = useMemberScan(canRead ? "" : null);
+  const memberBySubject = useMemo(
+    () =>
+      new Map((roster.data ?? []).map((member) => [member.subject, member])),
+    [roster.data],
+  );
+  const subjectName = (subject: string) =>
+    memberDisplayName(
+      memberBySubject.get(subject) ?? { display_name: "" },
+      locale,
+    );
 
   const entries = useMemo(
     () => auditEntries(audit.data?.pages ?? []),
@@ -249,10 +263,10 @@ export function AuditPage() {
                       <AuditSummary entry={entry} />
                       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <span
-                          dir="ltr"
+                          dir="auto"
                           className="min-w-0 truncate text-foreground"
                         >
-                          {localizeDigits(shortSubjectId(entry.actor_subject))}
+                          {subjectName(entry.actor_subject)}
                         </span>
                         <span aria-hidden="true" className="shrink-0">
                           ·
@@ -281,18 +295,18 @@ export function AuditPage() {
                   <AuditSummary entry={entry} />
                 </TableCell>
                 <TableCell className="max-w-56 px-4 py-3 text-xs text-foreground">
-                  <span
-                    dir="ltr"
-                    title={entry.actor_subject}
-                    className="block truncate"
-                  >
-                    {entry.actor_subject}
+                  <span dir="auto" className="block truncate">
+                    {subjectName(entry.actor_subject)}
                   </span>
                 </TableCell>
                 <TableCell className="max-w-56 px-4 py-3 text-xs text-muted-foreground">
                   <span dir="ltr" className="block truncate">
                     {entry.target_type}:{" "}
-                    <span title={entry.target_id}>{entry.target_id}</span>
+                    {entry.target_type === "subject" ? (
+                      <span dir="auto">{subjectName(entry.target_id)}</span>
+                    ) : (
+                      <span title={entry.target_id}>{entry.target_id}</span>
+                    )}
                   </span>
                 </TableCell>
               </TableRow>

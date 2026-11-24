@@ -35,7 +35,7 @@ See who changed roles, grants and modules in my organization, and when.
 - Owner and admin hold `iam.audit.read` (`apps/api/internal/modules/identity/permissions.go`).
 - The page title is «رویدادهای دسترسی» (access events).
 - Filters are in the filter sheet with an active chip for the action. There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
-- A member shows as the first of name, phone and email, never an id (D: 2026-11-24, manovaspace/falak#417).
+- An actor or a subject shows as the first non-empty of name, phone (in the reader's digits) and email, read from the member list. An actor who is no longer a member shows «عضو بدون نام» (Unnamed member). The subject id is never shown (D: 2026-11-24, manovaspace/falak#417).
 
 ## Acceptance
 - Given I am a member without `iam.audit.read`, when I open `/org/audit`, then «به این بخش دسترسی ندارید» shows.

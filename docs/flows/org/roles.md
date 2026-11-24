@@ -44,7 +44,7 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - Organization tier (owner, admin, member) is separate from these Falak roles. Tiers never appear in the token; Falak roles do.
 - The role picker shows every Falak role with no filter.
 - The `iamRolesHint` copy: «نقش‌های سیستمی خواندنی‌اند؛ نقش سفارشی بسازید و دسترسی‌هایش را خودتان انتخاب کنید.» (system roles are read-only; build a custom role and choose its access yourself).
-- Target: the organization tier is renamed (for example «سطح دسترسی سازمان») and shown apart from product roles. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
+- The organization tier is labelled «سطح دسترسی سازمان» (Organization access level) and is shown apart from product roles on the members page; this page carries a note saying so. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
 
 ## Acceptance
 - Given I am an admin without `iam.roles.manage`, when I open `/org/roles`, then I see the roles with no create, edit or delete actions.

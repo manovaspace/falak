@@ -39,6 +39,7 @@ import {
   type MemberFilter,
   type MemberOperation,
   type MemberTier,
+  memberDisplayName,
   memberErrorKey,
   memberFilterCount,
   memberListPlan,
@@ -61,7 +62,7 @@ import { ListPage, PageAddButton } from "../page/ListPage";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
 import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
-import { MemberCard, MemberTableRow, memberLabel } from "./MemberListItems";
+import { MemberCard, MemberTableRow } from "./MemberListItems";
 import { PendingInvites } from "./PendingInvites";
 
 type Notice = { tone: "success" | "error"; text: string };
@@ -190,7 +191,7 @@ export function MembersPage() {
       dispatch({ type: "openRoles", member });
       return;
     }
-    const name = memberLabel(member, locale, localizeDigits);
+    const name = memberDisplayName(member, locale);
     if (action.kind === "tier") {
       const confirmed = await confirm({
         title: t("memberTierChangeTitle"),
