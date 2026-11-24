@@ -45,13 +45,15 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - Alerts sheet groups: «اقلام تمام‌شده» (Out of stock) first, then «اقلام کم‌موجود» (Low stock). Header opens `/inventory/items?filter=<value>`. Empty copy «همه‌چیز مرتبه؛ هشداری نیست.» (All clear. No alerts right now.) (`apps/web/src/components/AlertsSheet.tsx`).
 - The alert count is low plus out, from `useStockAlerts` (`apps/web/src/lib/data/inventory-lookups.ts`).
 - Module tiles use Persian labels from `apps/web/src/lib/i18n.tsx`; English is used only when the locale is `en`.
-- Target: the tile grid keeps its tiles and gets one «needs attention» strip under them, with items below stock (manovaspace/falak#413) (D: 2026-11-24). Not built yet. This supersedes the 2026-11-15 summary-page target.
+- The tile grid keeps its tiles and gets one «needs attention» strip under them (manovaspace/falak#413) (D: 2026-11-24). The strip (`components/AttentionStrip.tsx`, built by `app/(ops)/inventory/page.tsx`) has two rows: «اقلام تمام‌شده» (out of stock) opens `/inventory/items?filter=out` and «اقلام کم‌موجود» (low stock) opens `/inventory/items?filter=low`. Each row shows its count from `useStockAlerts`, in Persian digits on `fa`. A row with count 0 is hidden, and the whole strip is hidden when both are 0 or the account lacks `inventory.balance.read`. Not yet: no single row for "below minimum" (low and out together); the list has no combined filter.
+- This supersedes the 2026-11-15 summary-page target.
 
 ## Acceptance
 - Given a staff user with the inventory module on, when they open `/inventory` at 390, then the page shows the four quick operations «ورود کالا», «انتقال», «ثبت مصرف», «ثبت ضایعات» and no «اصلاح موجودی» strip.
 - Given a manager with `inventory.balance.read` and `inventory.catalog.manage`, when they open `/inventory` at 768, then the grid shows tiles «کالاها», «مکان‌ها», «تاریخچه», «کاتالوگ» and «گزارش‌ها» in that order, and no «نمای کلی» tile.
 - Given a staff user, when they open `/inventory` at 1440, then no «کاتالوگ» tile is shown.
 - Given a user without `inventory.balance.read`, when they tap the bell, then no bell is shown in the app shell and no alerts sheet opens.
+- Given stock alerts exist and the account can read balances, when `/inventory` opens at 390, then a «needs attention» strip sits under the tiles with one row per non-zero count, and no strip shows when both counts are 0.
 - Given stock alerts exist, when the user taps the bell at 390, then the sheet lists «اقلام تمام‌شده» before «اقلام کم‌موجود», and tapping the header opens `/inventory/items?filter=...`.
 - Given the inventory module is off, when the user opens `/inventory` at 1440, then «این بخش برای سازمان شما فعال نیست» is shown and no quick operations are shown.
 

@@ -39,13 +39,14 @@ See what finance offers my account and open the part I need.
 - The grid uses 3 columns below 640 px, 4 from `sm`, 5 from `lg`, 6 from `xl` (`apps/web/src/components/ModuleHomeGrid.tsx`).
 - Module availability is checked before permissions (`shellGate` order in `route-gate.ts`).
 - Staff and supervisor roles hold no `expenses.*` permission (`apps/api/internal/modules/identity/permissions.go`, system role definitions).
-- Finance keeps the tile grid with its four sections, and gets one «needs attention» strip under the tiles (manovaspace/falak#413) (D: 2026-11-24). Not built yet. Until then the module home is navigation only.
+- Finance keeps the tile grid with its four sections, and gets one «needs attention» strip under the tiles (manovaspace/falak#413) (D: 2026-11-24). The strip has one row, «خریدهای پرداخت‌نشده» (unpaid expenses), with the server count of unpaid expenses. It opens `/finance/expenses?status=unpaid`. The row needs `expenses.read`, is hidden at 0, and the strip is hidden when no row is shown (`app/(ops)/finance/page.tsx`, `lib/attention.ts`).
 
 ## Acceptance
 - Given an owner with all finance permissions and the finance module on, when they open `/finance` at 390, then four tiles show in this order: «خریدها», «حساب‌ها», «تامین‌کننده‌ها», «دسته‌بندی‌های مالی».
 - Given the same owner, when they open `/finance` at 390, 768 and 1440, then the grid has 3, 4 and 6 columns.
 - Given an account with `expenses.read` only, when it opens `/finance` at 768, then the categories tile is absent and the other three tiles show.
 - Given a staff account, when it opens `/finance` at 1440, then the screen shows «به این بخش دسترسی ندارید».
+- Given an owner with unpaid expenses, when they open `/finance` at 390, then a «needs attention» row «خریدهای پرداخت‌نشده» shows the count in Persian digits and opens `/finance/expenses?status=unpaid`.
 - Given the finance module is off for the organization, when a user opens `/finance` at 390, then the screen shows «این بخش برای سازمان شما فعال نیست» and «(مالی)».
 
 ## Screens
