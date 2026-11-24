@@ -1,0 +1,80 @@
+---
+title: Falak flow specs
+description: One spec per user flow; what the web app does today.
+---
+
+A flow spec describes one user flow: the job, the entry points, the steps, the states, the rules and the acceptance tests, as the web app does today. Before UI work on a flow, read its spec, `docs/ui/rules.md` and `docs/ui/decisions.md`. Change the spec in the same pull request as the code.
+
+## Add a spec
+
+Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `<module>/<flow>` and list the exact `routes` and `permissions`. Mark anything not read in code as "(inferred)". Put owner questions under `## Open questions` and mirror the important ones in `docs/ui/decisions.md`. Status `current` means the spec matches the code on the date of its last edit.
+
+## Index
+
+### Auth
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Sign-in (ورود) | [auth/sign-in](auth/sign-in.md) | `/login`, `/` |
+| Accept invitation (پذیرفتن دعوت‌نامه) | [auth/invite-accept](auth/invite-accept.md) | `/invite` |
+
+### Workspace
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Workspace home (خانه فضای کاری) | [workspace/home](workspace/home.md) | `/`, `/inventory`, `/falak-home` |
+
+### Inventory
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Inventory home (انبار) | [inventory/home](inventory/home.md) | `/inventory` |
+| Items list and item detail (کالاها) | [inventory/items](inventory/items.md) | `/inventory/items` |
+| Locations list and location detail (مکان‌ها) | [inventory/locations](inventory/locations.md) | `/inventory/locations` |
+| Inventory history (تاریخچه) | [inventory/history](inventory/history.md) | `/inventory/history`, `/inventory/history/[id]`, `/inventory/history/items` |
+| Catalog (کاتالوگ) | [inventory/catalog](inventory/catalog.md) | `/inventory/catalog`, `/inventory/catalog/[kind]` |
+| Reports (گزارش‌ها) | [inventory/reports](inventory/reports.md) | `/inventory/reports` |
+| Receive (Stock in) (ورود کالا) | [inventory/receive](inventory/receive.md) | `/inventory` |
+| Transfer (انتقال) | [inventory/transfer](inventory/transfer.md) | `/inventory` |
+| Consume (Record usage) (ثبت مصرف) | [inventory/consume](inventory/consume.md) | `/inventory` |
+| Waste (Record waste) (ثبت ضایعات) | [inventory/waste](inventory/waste.md) | `/inventory` |
+| Adjust stock (physical count) (اصلاح موجودی) | [inventory/adjust](inventory/adjust.md) | `/inventory` |
+
+### Finance
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Finance home (مالی) | [finance/home](finance/home.md) | `/finance` |
+| Expenses list (خریدها) | [finance/expenses-list](finance/expenses-list.md) | `/finance/expenses` |
+| Create expense (ثبت خرید) | [finance/expense-create](finance/expense-create.md) | `/finance/expenses` |
+| Expense detail, edit, history and restore (جزئیات، ویرایش، تاریخچه) | [finance/expense-edit-and-history](finance/expense-edit-and-history.md) | `/finance/expenses` |
+| Record and void payment (ثبت و ابطال پرداخت) | [finance/expense-pay](finance/expense-pay.md) | `/finance/expenses` |
+| Expense categories (دسته‌بندی‌های مالی) | [finance/categories](finance/categories.md) | `/finance/categories`, `/finance/categories/[id]` |
+| Accounts and providers (حساب‌ها و تامین‌کننده‌ها) | [finance/accounts-and-providers](finance/accounts-and-providers.md) | `/finance/accounts`, `/finance/providers` |
+
+### People
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Staff (کارکنان) | [people/staff](people/staff.md) | `/people/staff`, `/people/staff/[id]` |
+| Payroll and KPI (حقوق، ارزیابی) | [people/payroll-and-kpi](people/payroll-and-kpi.md) | `/people`, `/people/payroll`, `/people/kpi` |
+
+### Org
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Members and invitations (اعضا و دعوت) | [org/members-and-invite](org/members-and-invite.md) | `/org/members`, `/invite` |
+| Roles and access (نقش‌ها و دسترسی) | [org/roles](org/roles.md) | `/org/roles`, `/org/members` |
+| Plan and usage (طرح و مصرف) | [org/plan-and-usage](org/plan-and-usage.md) | `/org/plan` |
+| Brand (برند) | [org/brand](org/brand.md) | `/org/brand` |
+| Access history (رویدادهای دسترسی) | [org/access-history](org/access-history.md) | `/org/audit` |
+
+### Me
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| My profile (پروفایل من) | [me/profile](me/profile.md) | `/me` |
+
+## Open questions across flows
+
+Each spec ends with its own `## Open questions`. Owner decisions that affect more than one flow are listed in [`docs/ui/decisions.md`](../ui/decisions.md#open-questions-for-the-owner).

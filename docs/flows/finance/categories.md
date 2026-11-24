@@ -1,0 +1,72 @@
+---
+id: finance/categories
+module: finance
+personas: [owner, admin, developer]
+devices: [phone, tablet, desktop]
+routes: [/finance/categories, /finance/categories/[id]]
+permissions: [expenses.categories.manage, expenses.read]
+entitlement: finance
+status: current
+---
+
+# Expense categories (دسته‌بندی‌های مالی)
+
+## Job
+Keep the expense categories that the expense wizard and the expense filters offer, each with a Persian and an English name.
+
+## Entry points
+- «دسته‌بندی‌های مالی» tile on `/finance` (needs `expenses.categories.manage`), or the finance navigation item.
+- A row on `/finance/categories` opens `/finance/categories/<id>`.
+- The back button on a category page returns to `/finance/categories`.
+
+## Steps
+1. `/finance/categories` lists all categories, active and inactive. Each row shows the name in the current language, the other name below it, and an «فعال» or «غیرفعال» badge.
+2. Search («جستجو در {n} دسته‌بندی»). It matches Persian or English names, client-side. The URL does not change.
+3. Filter (sheet «فیلترها»): «وضعیت» (status) with «همه وضعیت‌ها», «فعال» or «غیرفعال». One chip shows the choice. The filter is client-side and not in the URL.
+4. Tap «افزودن دسته‌بندی» (Add category) in the header, or the floating button below `lg`. A sheet opens with «نام فارسی» and «نام انگلیسی», both required. Tap «ذخیره» (Save).
+5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields.
+6. Edit a name, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
+7. Tap «غیرفعال‌سازی» (Deactivate) or «فعال‌سازی» (Activate). Deactivating asks first. Activating does not.
+8. Section «خریدهای این دسته» (Expenses in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `expenses.read`. Tapping a row opens `/finance/expenses?expense=<id>`.
+
+## States
+- **List loading:** a row skeleton, held for a minimum time.
+- **List empty:** «هنوز موردی ثبت نشده» (Nothing has been added yet.).
+- **No match:** «چیزی پیدا نشد. یک کلمه‌ی دیگر را امتحان کنید.» with «پاک کردن همه فیلترها».
+- **Detail loading:** «در حال بارگذاری…» (Loading…).
+- **Detail error:** «اطلاعات نیومد! یه دفه دیگه امتحان کنین.» with retry.
+- **Detail not found:** the id is not in the list: «این مورد پیدا ونشد؛ شاید پاک شده.»
+- **Name conflict:** «دسته‌بندی با این نام از قبل وجود دارد.» (A category with this name already exists.). The sheet or form stays open.
+- **Save or toggle failed:** «خطایی رخ داد؛ دوباره تلاش کنید.»
+- **Expenses section:** loading text, error with retry, or «هنوز چیزی اینجا نیست.» when the category has none.
+- **No permission:** the route needs `expenses.categories.manage`. The shell shows «به این بخش دسترسی ندارید». Without `expenses.read` the detail still shows the edit form and hides the expenses section.
+- **Module off:** the shell shows «این بخش برای سازمان شما فعال نیست».
+
+## Rules
+- Both names are required on create and on edit. Values are trimmed. Save is enabled only when a name changed and both names are filled (`apps/web/src/components/expenses/ExpenseCategoryDetailPage.tsx`).
+- The UI edits the two names and the active flag only. The `slug` is not shown. Expense filters use the slug in the URL.
+- Create is a POST; edit and activate are a PATCH of `is_active` or the names (`apps/web/src/lib/data/expense-categories.ts`).
+- A name conflict comes back as `expense_category_exists`.
+- Inactive categories leave the wizard and filter pickers. A category already chosen in a filter stays in its picker.
+- Creating a category happens only on the list page. The detail page edits.
+- Save and toggle refresh both the active list and the full admin list.
+
+## Acceptance
+- Given 12 categories with 2 inactive at 390, when the owner selects «غیرفعال» in the filter sheet, then 2 rows show and a chip «غیرفعال» appears.
+- Given a search «روغن» at 768, then only categories with a matching Persian or English name show and the URL is unchanged.
+- Given the owner adds «بسته‌بندی» with an English name «Packaging» at 1440 and taps «ذخیره», then the new row appears in the list.
+- Given a name that already exists at 390, when the owner saves, then «دسته‌بندی با این نام از قبل وجود دارد.» shows and the sheet stays open.
+- Given a category detail at 390, when the owner changes the Persian name, then «ذخیره» enables; after saving, «ذخیره شد» shows.
+- Given an active category at 390, when the owner taps «غیرفعال‌سازی» and confirms, then the badge reads «غیرفعال» and «فعال‌سازی» shows on the button.
+- Given an account without `expenses.read` at 390, when it opens a category, then the edit form shows and «خریدهای این دسته» does not.
+- Given a category with 25 expenses at 768, then the section shows 20 rows and a pager. Tapping a row opens `/finance/expenses?expense=<id>` with the detail sheet.
+
+## Screens
+- `/finance/categories` at 390, 768, 1440 (list; filter sheet; add sheet)
+- `/finance/categories/<id>` at 390, 768, 1440 (active; inactive; no `expenses.read`)
+
+## Open questions
+- The deactivate confirm on the category page uses generic copy: «غیرفعال‌سازی مورد» (Deactivate entry) and «...از ثبت عملیات‌های جدید مخفی خواهد شد.». Write category-specific copy?
+- The category page lists expenses 20 per page with numbered pages. The expenses list scrolls. One pattern or two?
+- Renaming a category: does its `slug` change? The slug is in expense URLs. The server was not read.
+- Category order in the list is the server's order (inferred). Sort by name?

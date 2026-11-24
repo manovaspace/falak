@@ -34,12 +34,11 @@ One calm workspace for the business, with modules as tools inside it, added as t
 
 ## Capabilities and Constraints
 
-- Web app: Next.js 16 App Router, `@manovaspace/ui` and `@manovaspace/tokens` `^1` only; semantic tokens only, no raw colors; tenant palette applied as token variables.
-- Device priority: phone and tablet first as one group, desktop second; every screen verified at 390, 768 and 1440 px. No horizontal scroll at 390 px; full-screen sheets for multi-step flows below `md`; 44 px touch targets; keyboard-safe primary actions; safe-area insets (`docs/PRODUCT-CONSTRAINTS.md`).
-- RTL first at every width; Persian (`fa`) and English (`en`), Persian digits on Persian pages.
+- Web app: Next.js 16 App Router, `@manovaspace/ui` and `@manovaspace/tokens` `^1` only; tenant palette applied as token variables.
+- UI rules (device priority, layout, lists, sheets, states, copy, tokens, verification): [docs/ui/rules.md](docs/ui/rules.md). Owner decisions: [docs/ui/decisions.md](docs/ui/decisions.md).
 - Inventory and finance are bounded modules (ADR-052); optional fields are tenant configuration (ADR-053).
 - Errors are distinct: `module_not_enabled`, `module_not_in_plan`, `plan_limit_reached`, `forbidden`, `org_not_provisioned`.
-- No browser test suite (factory decision); visual verification is manual screenshots.
+- No browser test suite (factory decision); visual verification is screenshots at 390, 768 and 1440 px (the `bun run ui:gallery` contact sheet).
 
 ## Brand Commitments
 

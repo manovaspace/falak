@@ -1,0 +1,71 @@
+---
+id: finance/expenses-list
+module: finance
+personas: [owner, admin, developer]
+devices: [phone, tablet, desktop]
+routes: [/finance/expenses]
+permissions: [expenses.read]
+entitlement: finance
+status: current
+---
+
+# Expenses list (خریدها)
+
+## Job
+Find one purchase by search, filter or sort, and open it.
+
+## Entry points
+- «خریدها» tile on `/finance`, or the finance navigation item.
+- `/finance/expenses?account=<id>` from the account sheet («دیدن خریدهای این حساب»).
+- `/finance/expenses?provider=<id>` from the provider sheet («دیدن خریدهای این تامین‌کننده»).
+- `/finance/expenses?expense=<id>` from a row on a category page. It opens the detail sheet once.
+- No in-app link sets `category=<slug>`. The category filter is reached from the filter sheet or a typed URL.
+
+## Steps
+1. The page loads the first 20 rows, newest first. A row shows the title (two lines at most), the category, the purchase date, a status badge, «مانده» (remaining) when partly paid, and the amount in «تومان».
+2. Type in the search box («جستجو در خریدها...»). After 250 ms without typing, the trimmed text goes to the server as `q`.
+3. Tap the filter button (aria «فیلترها») to open the full-screen filter sheet. It has four single-choice fields: «وضعیت» (status), «دسته‌بندی هزینه» (category), «حساب» (account), «تامین‌کننده» (provider). Each has an «همه ...» option. The apply button shows the match count.
+4. Each active filter shows one chip under the toolbar. Removing a chip clears only that filter. The filter button shows the count of active filters.
+5. Tap the sort button (aria «مرتب‌سازی») to open a bottom sheet with six options: «جدیدترین», «قدیمی‌ترین», «بیشترین مبلغ», «کمترین مبلغ», «بیشترین مانده», «نزدیک‌ترین سررسید».
+6. Scroll to the end. The next 20 rows load and append (the trigger fires on view: inferred from the `InfiniteScrollTrigger` name, kit source not in this worktree). «بیشتر» (More) is the fallback button.
+7. Tap a row to open its detail sheet (see `finance/expense-edit-and-history`). Hovering or pressing a row warms its detail first.
+8. Tap «ثبت خرید جدید» (New Expense) in the page header, or the floating button below `lg`, to open the wizard (see `finance/expense-create`).
+
+## States
+- **Loading:** the first load shows a row skeleton for a minimum time, then rows or an empty state. A new filter or sort keeps the previous rows until the new result arrives. The search placeholder reads «جستجو در خریدها...» until the total is known.
+- **Loading more:** rows stay on screen. The trigger shows a spinner.
+- **Empty (none):** no expense exists. «هنوز خریدی ثبت نشده.» with the hint «با کلیک روی «ثبت خرید جدید» اولین خرید شعبه را ثبت کنید.». No button.
+- **No match:** a search or filter returns nothing. «خریدی پیدا نشد.» with «پاک کردن همه فیلترها» (clears the search and all four filters; sort stays).
+- **Page empty:** the total is above zero but this page has no rows. «این صفحه خالی است؛ شاید خریدهایش حذف شده‌اند.» with «تلاش دوباره» (Try again).
+- **Error:** the first load failed. «خریدها نیومدن! یه دفه دیگه امتحان کنین.» with retry. A failed next page shows retry on the trigger.
+- **No permission:** no `expenses.read`. The shell shows «به این بخش دسترسی ندارید».
+- **Module off:** no `finance` entitlement. The shell shows «این بخش برای سازمان شما فعال نیست».
+
+## Rules
+- The server gets `q`, `status`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`apps/web/src/lib/data/expenses.ts`).
+- A category slug is sent only after the category list resolves. No unfiltered rows flash in between.
+- An unknown category slug, or an account or provider id that does not resolve, is reset to «all» once its list loads. Account and provider lists include inactive rows, so a deactivated party still works as a filter.
+- URL keys: `q`, `status` (`unpaid`, `partial`, `paid`, `overdue`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`). Each change replaces the URL and never adds a history entry (`use-expenses-query.ts`).
+- `page` and `size` are never in the URL. Old links with them are ignored.
+- The `expense` key opens the detail sheet on mount. The same mount rewrites the URL without it, so a reload does not reopen the sheet (`use-expenses-query.ts`).
+- The filter sheet reset and the chip clear control both reset the four filters, not the search.
+- A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
+
+## Acceptance
+- Given 45 expenses, when the owner opens `/finance/expenses` at 390, then 20 rows show and the search placeholder reads «جستجو در ۴۵ خرید».
+- Given the first page is shown at 390, when the owner scrolls to the end, then the next 20 rows append and no row appears twice.
+- Given the owner types «روغن» at 768, when 250 ms pass, then `q=روغن` appears in the URL with no new history entry, and only matching rows show.
+- Given status «پرداخت جزئی» and category «روغن» are set at 1440, then the filter button badge reads «۲», two chips show, and removing the status chip removes only `status` from the URL.
+- Given the URL has `category=<unknown-slug>` at 390, when the categories load, then the category filter reads «همه دسته‌ها» and `category` leaves the URL.
+- Given no rows match at 390, when the owner taps «پاک کردن همه فیلترها», then the search and all four filters clear and the sort stays.
+- Given the sort is «بیشترین مبلغ» at 768, when the owner picks «جدیدترین», then the URL has no `sort` key.
+- Given the width is 390, then the floating «ثبت خرید جدید» button shows. At 1440 it is hidden.
+
+## Screens
+- `/finance/expenses` at 390, 768, 1440 (default; with filter chips; no match; none; error)
+
+## Open questions
+- The header «ثبت خرید جدید» button and the floating button show without an `expenses.write` check (`apps/web/src/components/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
+- No in-app link sets the category filter. Add one from the category page, or keep it URL-only?
+- The `expense` deep link is removed from the URL on mount. Keep, or write `expense=<id>` while the sheet is open?
+- The API has a CSV export (`expenses.export`). This page has no export control. Where should export live?
