@@ -54,7 +54,7 @@ once the owner picks them.
 | Brand asset upload and remove could overlap | `reduceAsset` phases |
 | Unsaved employee edits overwritten | Draft adopts the stored employee only when clean or a different person |
 | `/org/plan` was a stub | Plan name and the four meters from `GET /api/v1/plan` |
-| People, members, roles, audit, history, profile | See the status table in `docs/design/2026-11-14-ux-and-state-review.md` |
+| People, members, roles, audit, history, profile | See the status table in `docs/archive/2026-11-14-ux-and-state-review.md` |
 | API-8 staff issuer and audience | Staff tokens are refused while issuer or audience is unset (fail closed), with one startup warning; startup itself does not fail |
 | WEB-11 owner role | `owner` is a session role on the web and ranks above admin |
 | WEB-6 (part) | One `formatDateTime` (Persian calendar, business time zone) and one `localizedName`; the remaining `Intl.DateTimeFormat` sites are listed in the pull request |
@@ -103,7 +103,7 @@ tests) and WEB-9 (raw `<button>` / `<input>` elements).
 State-machine findings not done here (expenses overlays, expense wizard pages,
 organization switch, members overlays, branding asset, staff draft, status
 vocabulary) and the page-by-page UX review are in
-`docs/design/2026-11-14-ux-and-state-review.md`.
+`docs/archive/2026-11-14-ux-and-state-review.md`.
 
 ## Payroll behaviour (decided 2026-11-15, done in wave 5)
 

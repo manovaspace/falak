@@ -15,7 +15,7 @@ Deploy: see [DEPLOYMENT.md, Staff console on the demo](../../DEPLOYMENT.md#staff
 - Neutral theme only (`@manovaspace/tokens` neutral Orbit palette).
 - Zero raw hex colors; zero inline styles.
 - Bilingual: Persian default with English switcher.
-- Vazirmatn typography for Persian and English numbers (`DataValue`, `persianizeDigits`).
+- Vazirmatn typography for Persian and English numbers (`DataValue`, `localizeDigits`).
 - Every administrative write must require an audit reason ($\ge 3$ characters).
 - Icons strictly from `@manovaspace/ui` — never raw emoji.
 
