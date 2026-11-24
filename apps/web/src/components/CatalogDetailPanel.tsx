@@ -1,7 +1,7 @@
 "use client";
 
 import type { ListItemsData } from "@falak/core/api/generated";
-import { Button, EntityPagination } from "@manovaspace/ui";
+import { Button, EmptyState, EntityPagination } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { opsApi } from "../lib/api";
@@ -29,7 +29,7 @@ import type {
 import { useDialog } from "./Dialog";
 import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";
-import { EmptyPanel, IconButton, ToneBadge } from "./ui";
+import { IconButton, ToneBadge } from "./ui";
 
 /** Rows per page in the linked-items section of a category or location. */
 const LINKED_PAGE_SIZE = 20;
@@ -131,7 +131,7 @@ export default function CatalogDetailPanel({
             onRetry={state.retry}
           />
         )}
-        {state.status === "missing" && <EmptyPanel title={missingTitle} />}
+        {state.status === "missing" && <EmptyState title={missingTitle} />}
       </div>
     );
   }

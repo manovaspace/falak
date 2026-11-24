@@ -9,7 +9,7 @@ import { useI18n } from "../lib/i18n";
 import { useOrgSwitch } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 
-type WorkspaceSwitcherProps = {
+type OrgWorkspaceSwitcherProps = {
   org: Org | null;
   orgs: readonly Org[];
   activeOrgId?: string | null;
@@ -26,13 +26,13 @@ type WorkspaceSwitcherProps = {
  * and the failure feedback in the product; the kit owns the trigger, listbox
  * and keyboard behaviour.
  */
-export default function WorkspaceSwitcher({
+export default function OrgWorkspaceSwitcher({
   org,
   orgs,
   activeOrgId,
   onSwitch,
   disabled = false,
-}: WorkspaceSwitcherProps) {
+}: OrgWorkspaceSwitcherProps) {
   const { t, locale } = useI18n();
   const { state, switchTo } = useOrgSwitch(async (orgId) => {
     const result = await onSwitch?.(orgId);

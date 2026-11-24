@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import { countLabel } from "../../lib/count-label";
 import { useInventoryItemsPage } from "../../lib/data/inventory";
@@ -23,7 +24,7 @@ import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
 import ListToolbar from "../ListToolbar";
-import { EmptyPanel, IconButton, PageTitle } from "../ui";
+import { IconButton, PageTitle } from "../ui";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 export function LocationDetailPage({
@@ -79,7 +80,7 @@ export function LocationDetailPage({
             />
           }
         />
-        <EmptyPanel
+        <EmptyState
           title={t("stockHidden")}
           description={t("stockHiddenHint")}
         />
@@ -90,19 +91,19 @@ export function LocationDetailPage({
   const labels = inventoryListLabels(t, localizeDigits);
   const emptyState: ListEmptyState = {
     none: (
-      <EmptyPanel
+      <EmptyState
         title={t("noStockInLocation")}
         description={t("noStockInLocationHint")}
       />
     ),
     noMatch: (
-      <EmptyPanel
+      <EmptyState
         title={t("noItemsFound")}
         description={t("noItemsFoundHint")}
       />
     ),
     pageEmpty: (
-      <EmptyPanel
+      <EmptyState
         title={t("noItemsOnPage")}
         description={t("noItemsOnPageHint")}
       />

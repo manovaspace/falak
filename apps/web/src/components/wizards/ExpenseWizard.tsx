@@ -546,7 +546,7 @@ export function ExpenseWizard({
                   <button
                     type="button"
                     onClick={() => setShowFullPreview(true)}
-                    className="relative w-28 sm:w-32 aspect-[3/4] rounded-xl bg-muted/40 border border-border overflow-hidden shrink-0 group shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center"
+                    className="relative w-28 sm:w-32 aspect-3/4 rounded-xl bg-muted/40 border border-border overflow-hidden shrink-0 group shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center"
                     title={t("viewFullImage")}
                   >
                     <img
@@ -661,7 +661,7 @@ export function ExpenseWizard({
                 className={[
                   "w-full border-2 border-dashed rounded-2xl p-6 sm:p-10 text-center transition-all flex flex-col items-center justify-center bg-transparent",
                   isDragging
-                    ? "border-primary bg-primary/10 scale-[0.99]"
+                    ? "border-primary bg-primary/10 scale-99"
                     : "border-border hover:border-primary/60 hover:bg-muted/30",
                 ].join(" ")}
               >
@@ -698,22 +698,23 @@ export function ExpenseWizard({
                   {t("uploadFormatHint")}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+                    className="gap-2"
                   >
                     <Icon name="camera" className="size-3.5" />
                     <span>{t("cameraTake")}</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-card border border-border text-foreground rounded-xl text-xs font-semibold shadow-xs hover:border-primary transition-colors cursor-pointer"
+                    className="gap-2"
                   >
                     <Icon name="plus" className="size-3.5" />
                     <span>{t("uploadFile")}</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -743,19 +744,21 @@ export function ExpenseWizard({
                     <span className="text-xs font-semibold text-foreground">
                       {t("expenseImage")}
                     </span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {formatFileSize(fileSize, locale, localizeDigits, t)}
                     </span>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => setShowFullPreview(true)}
-                  className="text-xs text-primary hover:underline font-medium shrink-0 flex items-center gap-1 cursor-pointer"
+                  className="shrink-0 gap-1 px-0 text-xs font-medium"
                 >
                   <Icon name="search" className="size-3.5" />
                   <span>{t("viewFullImage")}</span>
-                </button>
+                </Button>
               </div>
             )}
 
@@ -773,32 +776,36 @@ export function ExpenseWizard({
                     <span className="text-xs font-semibold text-foreground">
                       {t("expenseDate")}
                     </span>
-                    <div className="flex items-center gap-1.5 text-[11px]">
-                      <button
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <Button
                         type="button"
+                        variant="link"
+                        size="touch"
                         onClick={() => setPurchaseDate(getTodayString())}
                         className={[
-                          "min-h-11 px-1 hover:underline cursor-pointer",
+                          "px-1 text-xs",
                           purchaseDate === getTodayString()
-                            ? "text-primary font-semibold"
+                            ? "font-semibold"
                             : "text-muted-foreground",
                         ].join(" ")}
                       >
                         {t("today")}
-                      </button>
+                      </Button>
                       <span className="text-muted-foreground/40">•</span>
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="touch"
                         onClick={() => setPurchaseDate(getYesterdayString())}
                         className={[
-                          "min-h-11 px-1 hover:underline cursor-pointer",
+                          "px-1 text-xs",
                           purchaseDate === getYesterdayString()
-                            ? "text-primary font-semibold"
+                            ? "font-semibold"
                             : "text-muted-foreground",
                         ].join(" ")}
                       >
                         {t("yesterday")}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   <WheelDatePicker

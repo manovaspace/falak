@@ -32,7 +32,7 @@ export default function ModuleUnavailable({
   const labelKey = moduleLabelKey(module);
 
   return (
-    <section className="flex min-h-[52vh] w-full flex-col justify-center">
+    <section className="flex min-h-96 w-full flex-col justify-center">
       <GateScreen
         icon={<Icon name="box" className="size-7" />}
         title={t("orgUnavailableTitle")}

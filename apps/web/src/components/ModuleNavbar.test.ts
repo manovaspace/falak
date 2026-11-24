@@ -80,13 +80,10 @@ describe("ModuleNavbar Component Contract & Architecture", () => {
       content.includes("grid grid-flow-col auto-cols-fr h-14"),
       "Phone bar slots container must be equal width with h-14 (56px)",
     );
+    assert.ok(content.includes("size-5.5"), "Phone bar must render 22px icons");
     assert.ok(
-      content.includes("size-[22px]"),
-      "Phone bar must render 22px icons",
-    );
-    assert.ok(
-      content.includes("text-[11px]"),
-      "Phone bar must render 11px labels",
+      content.includes("text-xs"),
+      "Phone bar must render 12px (text-xs) labels",
     );
     assert.ok(
       content.includes("h-0.5 rounded-full bg-primary"),

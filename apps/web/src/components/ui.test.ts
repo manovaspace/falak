@@ -50,7 +50,6 @@ describe("search fields", () => {
     "components/CatalogEntryDialog.tsx",
     "components/wizards/EntityPicker.tsx",
     "components/wizards/WizardComponents.tsx",
-    "components/SearchableSelect.tsx",
     "app/(ops)/inventory/history/items/page.tsx",
   ];
   const root = path.resolve(__dirname, "..");
@@ -78,10 +77,7 @@ describe("search fields", () => {
   });
 
   it("keeps the search-field class on the plain search boxes", () => {
-    const plain = callSites.filter(
-      (file) => !file.endsWith("SearchableSelect.tsx"),
-    );
-    for (const file of plain) {
+    for (const file of callSites) {
       const source = fs.readFileSync(path.join(root, file), "utf-8");
       assert.match(
         source,
@@ -115,7 +111,6 @@ describe("ui field source", () => {
   it("gives each error message the id the field references", () => {
     assert.match(source, /const errorId = `/);
     assert.match(source, /<FieldMessage id=\{errorId\}>/);
-    assert.match(source, /<span className="field__error" id=\{errorId\}>/);
   });
 });
 

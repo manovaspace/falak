@@ -172,10 +172,19 @@ describe("Warning tone meets WCAG AA", () => {
     const globalsPath = path.resolve(__dirname, "globals.css");
     const globals = fs.readFileSync(globalsPath, "utf-8");
     const badge = /\.badge--warning\s*\{([^}]*)\}/s.exec(globals)?.[1] ?? "";
-    const foreground = /color:\s*(#[0-9a-f]{3,6})/i.exec(badge)?.[1];
+    const root = /:root\s*\{([^}]*)\}/.exec(globals)?.[1] ?? "";
+    const usesInkToken = /color:\s*var\(--warning-ink\)/.test(badge);
+    const foreground = /--warning-ink:\s*(#[0-9a-f]{3,6})/i.exec(root)?.[1];
     const background = /--gold-soft:\s*(#[0-9a-f]{3,6})/i.exec(globals)?.[1];
 
-    assert.ok(foreground, ".badge--warning must declare a hex colour");
+    assert.ok(
+      usesInkToken,
+      ".badge--warning must colour its text with var(--warning-ink)",
+    );
+    assert.ok(
+      foreground,
+      "globals.css :root must declare --warning-ink as a hex colour",
+    );
     assert.ok(background, "globals.css must declare --gold-soft");
     const ratio = contrastRatio(foreground, background);
     assert.ok(

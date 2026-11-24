@@ -7,7 +7,9 @@ import {
   PopoverContent,
   PopoverTrigger,
   Row,
+  RowList,
   SearchInput,
+  SelectableOptionCard,
 } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
 import { useInventoryLocationsPage } from "../../lib/data/inventory";
@@ -115,23 +117,15 @@ export function LocationSelector({
       ) : (
         <div className="location-grid">
           {locations.items.map((location) => (
-            <button
-              type="button"
+            <SelectableOptionCard
               key={location.id}
-              className={
-                value === location.id
-                  ? "location-card is-selected"
-                  : "location-card"
-              }
-              aria-pressed={value === location.id}
-              onClick={() => onChange(location.id)}
-            >
-              <span>
-                <Icon name="location" />
-              </span>
-              <strong>{localized(location, locale)}</strong>
-              {value === location.id && <Icon name="check" />}
-            </button>
+              name="source-location"
+              value={location.id}
+              selected={value === location.id}
+              onSelect={() => onChange(location.id)}
+              label={localized(location, locale)}
+              icon={<Icon name="location" />}
+            />
           ))}
         </div>
       )}
@@ -195,7 +189,7 @@ export function LocationSearchSelect({
           role="combobox"
           aria-expanded={open}
           className={cn(
-            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             className ?? "h-10",
           )}
         >
@@ -212,7 +206,7 @@ export function LocationSearchSelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-[220px] p-2 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-2"
+        className="w-[var(--radix-popover-trigger-width)] min-w-55 p-2 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-2"
       >
         <SearchInput
           placeholder={t("searchLocations")}
@@ -226,32 +220,29 @@ export function LocationSearchSelect({
             onRetry={locations.retry}
           />
         ) : (
-          <div className="overflow-y-auto max-h-48 flex flex-col gap-0.5">
+          <div className="overflow-y-auto max-h-48">
             {options.length === 0 ? (
               <div className="py-3 text-center text-xs text-muted-foreground">
                 {t("noResults")}
               </div>
             ) : (
-              options.map((location) => (
-                <button
-                  key={location.id}
-                  type="button"
-                  onClick={() => {
-                    onChange(location.id);
-                    setOpen(false);
-                    setQuery("");
-                  }}
-                  className={cn(
-                    "flex items-center justify-between w-full px-2.5 py-1.5 text-sm rounded-md text-start transition-colors cursor-pointer hover:bg-muted/50",
-                    location.id === value &&
-                      "bg-muted font-medium text-foreground",
-                  )}
-                >
-                  <span className="truncate">
-                    {localized(location, locale)}
-                  </span>
-                </button>
-              ))
+              <RowList variant="flush">
+                {options.map((location) => (
+                  <Row
+                    key={location.id}
+                    selected={location.id === value}
+                    onPress={() => {
+                      onChange(location.id);
+                      setOpen(false);
+                      setQuery("");
+                    }}
+                  >
+                    <span className="truncate">
+                      {localized(location, locale)}
+                    </span>
+                  </Row>
+                ))}
+              </RowList>
             )}
           </div>
         )}

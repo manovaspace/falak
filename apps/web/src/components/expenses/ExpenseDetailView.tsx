@@ -92,14 +92,14 @@ export function ExpenseDetailView({
           <Badge
             variant="secondary"
             className={cn(
-              "text-[10px] font-semibold",
+              "text-xs font-semibold",
               EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
             )}
           >
             {t(status.labelKey)}
           </Badge>
           {expense.dueOn && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {t("dueDate")}:{" "}
               <span className="font-semibold text-foreground tabular-nums">
                 {formatExpenseDueDate(expense.dueOn, locale)}
@@ -107,7 +107,7 @@ export function ExpenseDetailView({
             </span>
           )}
           {expense.isOverdue && (
-            <Badge variant="destructive" className="text-[10px] font-semibold">
+            <Badge variant="destructive" className="text-xs font-semibold">
               {t("overdue")}
             </Badge>
           )}
@@ -133,7 +133,7 @@ export function ExpenseDetailView({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-[11px] gap-1 text-primary hover:text-primary cursor-pointer"
+                  className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary cursor-pointer"
                   onClick={() => setImageOpen(true)}
                 >
                   <Icon name="search" className="size-3.5" />
@@ -141,7 +141,7 @@ export function ExpenseDetailView({
                 </Button>
                 <ExpenseDownload
                   expense={expense}
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground h-7 px-2 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground h-7 px-2 rounded-md transition-colors"
                 >
                   <Icon name="arrowIn" className="size-3.5" />
                   <span>{t("downloadImage")}</span>
@@ -164,25 +164,25 @@ export function ExpenseDetailView({
             </span>
             <span className="text-base font-bold text-foreground tabular-nums">
               <PriceValue amount={expense.amount} locale={locale} />{" "}
-              <span className="text-[10px] font-normal text-muted-foreground">
+              <span className="text-xs font-normal text-muted-foreground">
                 {t("toman")}
               </span>
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
             <div>
-              <span className="text-[11px] text-muted-foreground block">
+              <span className="text-xs text-muted-foreground block">
                 {t("paidAmount")}
               </span>
               <span className="text-sm font-bold text-success-ink tabular-nums">
                 <PriceValue amount={expense.paid} locale={locale} />{" "}
-                <span className="text-[10px] font-normal text-muted-foreground">
+                <span className="text-xs font-normal text-muted-foreground">
                   {t("toman")}
                 </span>
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-foreground block">
+              <span className="text-xs text-muted-foreground block">
                 {t("remainingAmount")}
               </span>
               <span
@@ -192,7 +192,7 @@ export function ExpenseDetailView({
                 )}
               >
                 <PriceValue amount={expense.remaining} locale={locale} />{" "}
-                <span className="text-[10px] font-normal text-muted-foreground">
+                <span className="text-xs font-normal text-muted-foreground">
                   {t("toman")}
                 </span>
               </span>
@@ -220,7 +220,7 @@ export function ExpenseDetailView({
         {/* Metadata Key-Value Grid */}
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-[11px]">
+            <span className="text-muted-foreground block text-xs">
               {t("expenseCategory")}
             </span>
             <span className="font-semibold text-foreground mt-0.5 block">
@@ -228,7 +228,7 @@ export function ExpenseDetailView({
             </span>
           </div>
           <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-[11px]">
+            <span className="text-muted-foreground block text-xs">
               {t("expenseDate")}
             </span>
             <span className="font-semibold text-foreground mt-0.5 block tabular-nums">
@@ -236,7 +236,7 @@ export function ExpenseDetailView({
             </span>
           </div>
           <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-[11px]">
+            <span className="text-muted-foreground block text-xs">
               {t("uploadedBy")}
             </span>
             <span className="font-semibold text-foreground mt-0.5 block">
@@ -244,7 +244,7 @@ export function ExpenseDetailView({
             </span>
           </div>
           <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-[11px]">
+            <span className="text-muted-foreground block text-xs">
               {t("expenseFileSize")}
             </span>
             <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
@@ -259,7 +259,7 @@ export function ExpenseDetailView({
               className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
             >
               <span className="min-w-0">
-                <span className="text-muted-foreground block text-[11px]">
+                <span className="text-muted-foreground block text-xs">
                   {t("expenseAccount")}
                 </span>
                 <span className="font-semibold text-foreground mt-0.5 block truncate">
@@ -278,7 +278,7 @@ export function ExpenseDetailView({
               className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
             >
               <span className="min-w-0">
-                <span className="text-muted-foreground block text-[11px]">
+                <span className="text-muted-foreground block text-xs">
                   {t("provider")}
                 </span>
                 <span className="font-semibold text-foreground mt-0.5 block truncate">

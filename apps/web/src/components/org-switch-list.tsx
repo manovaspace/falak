@@ -32,7 +32,8 @@ export function OrgSwitchList({
         return (
           <Row
             key={org.id}
-            asChild
+            onPress={() => onSelect(org.id)}
+            disabled={isDisabled}
             selected={active}
             trailing={
               pending ? (
@@ -42,20 +43,9 @@ export function OrgSwitchList({
               ) : null
             }
           >
-            <button
-              type="button"
-              onClick={() => onSelect(org.id)}
-              disabled={isDisabled}
-              aria-current={active ? "true" : undefined}
-              className={[
-                "w-full text-start",
-                isDisabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
-              ].join(" ")}
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{org.name}</span>
-              </span>
-            </button>
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{org.name}</span>
+            </span>
           </Row>
         );
       })}

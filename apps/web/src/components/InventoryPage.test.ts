@@ -330,12 +330,12 @@ describe("InventoryPage server list", () => {
     );
 
     assert.ok(
-      itemList.includes("h-[52px]") &&
+      itemList.includes("h-13") &&
         itemList.includes("<ItemAvatar item={item} size={40} />"),
       "ItemList desktop row must be 52px tall with 40px avatar",
     );
     assert.ok(
-      locationList.includes("h-[52px]") &&
+      locationList.includes("h-13") &&
         locationList.includes("size-10 rounded-lg"),
       "LocationList desktop row must be 52px tall with 40px icon tile",
     );

@@ -13,7 +13,6 @@ describe("List components locale and direction consistency", () => {
       ".entity-card {",
       ".management-row {",
       ".action-grid {",
-      ".location-card {",
       ".review-context {",
       ".review-line {",
     ];
@@ -42,14 +41,15 @@ describe("List components locale and direction consistency", () => {
       ".action-card__arrow must use inset-inline-end for bidirectional alignment",
     );
 
-    // .field__control > svg should use inset-inline-start
-    const fieldIconBlock = css.slice(
-      css.indexOf(".field__control > svg {"),
-      css.indexOf(".field__control > svg {") + 200,
+    // The TextField icon sits on the logical start edge (the .field__control rule is gone).
+    const uiSource = fs.readFileSync(
+      path.resolve(__dirname, "ui.tsx"),
+      "utf-8",
     );
-    assert.ok(
-      fieldIconBlock.includes("inset-inline-start"),
-      ".field__control > svg must use inset-inline-start for bidirectional alignment",
+    assert.match(
+      uiSource,
+      /absolute start-3\b/,
+      "TextField icon must use start-3 for bidirectional alignment",
     );
   });
 

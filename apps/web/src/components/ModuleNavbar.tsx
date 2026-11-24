@@ -72,9 +72,9 @@ export default function ModuleNavbar({
                 )}
                 <Icon
                   name={section.icon ?? "box"}
-                  className="size-[22px] shrink-0"
+                  className="size-5.5 shrink-0"
                 />
-                <span className="mt-0.5 max-w-full truncate text-[11px] leading-tight">
+                <span className="mt-0.5 max-w-full truncate text-xs leading-tight">
                   {t(section.labelKey)}
                 </span>
               </Link>

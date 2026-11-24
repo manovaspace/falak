@@ -45,7 +45,7 @@ export function ExpenseLightbox({
       <DialogContent
         showCloseButton={false}
         aria-modal="true"
-        className="w-[min(94vw,72rem)] max-w-none sm:max-w-none gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out motion-reduce:data-[state=open]:[--tw-enter-scale:1]"
+        className="w-full max-w-6xl sm:max-w-6xl gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out motion-reduce:data-[state=open]:[--tw-enter-scale:1]"
       >
         <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
         <IconButton
@@ -55,7 +55,7 @@ export function ExpenseLightbox({
           onClick={() => onOpenChange(false)}
           className="absolute -top-12 end-0 bg-card text-foreground"
         />
-        <div className="relative flex min-h-[40dvh] w-full items-center justify-center">
+        <div className="relative flex min-h-96 w-full items-center justify-center">
           {view.kind !== "error" && url && (
             <img
               key={url}

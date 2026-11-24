@@ -1,6 +1,6 @@
 "use client";
 
-import { FloatingActionButton } from "@manovaspace/ui";
+import { EmptyState, FloatingActionButton } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   useInventoryItemsPage,
@@ -39,7 +39,6 @@ import { LocationDetailPage } from "./inventory/LocationDetailPage";
 import { LocationList } from "./inventory/LocationList";
 import { ListPageSkeleton } from "./loading/Skeletons";
 import { ListPage, PageAddButton } from "./page/ListPage";
-import { EmptyPanel } from "./ui";
 
 export default function InventoryPage({
   store,
@@ -151,7 +150,7 @@ export default function InventoryPage({
     return (
       <div className="page p-6">
         {status === "loading" && <ListPageSkeleton rows={3} />}
-        {status === "missing" && <EmptyPanel title={t("itemNotFound")} />}
+        {status === "missing" && <EmptyState title={t("itemNotFound")} />}
         {status === "error" && (
           <InlineLoadError message={t("loadFailed")} onRetry={retry} />
         )}
@@ -174,7 +173,7 @@ export default function InventoryPage({
     return (
       <div className="page p-6">
         {status === "loading" && <ListPageSkeleton rows={3} />}
-        {status === "missing" && <EmptyPanel title={t("locationNotFound")} />}
+        {status === "missing" && <EmptyState title={t("locationNotFound")} />}
         {status === "error" && (
           <InlineLoadError message={t("loadFailed")} onRetry={retry} />
         )}

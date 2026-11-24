@@ -1,6 +1,6 @@
 "use client";
 
-import { EditFieldSheet } from "@manovaspace/ui";
+import { Button, EditFieldSheet } from "@manovaspace/ui";
 import { useState } from "react";
 import { formatPhone } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -51,13 +51,14 @@ export default function ProfilePage({
             <div>
               <dt className="text-sm text-muted-foreground">{t("name")}</dt>
               <dd className="m-0 min-w-0 flex-1">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => {
                     setSheetOpen(true);
                     setSavedNotice(null);
                   }}
-                  className="flex w-full min-h-11 touch-target items-center justify-between gap-3 text-start rounded-md hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring px-2 -mx-2 transition-colors cursor-pointer"
+                  className="flex h-auto w-full min-h-11 touch-target items-center justify-between gap-3 whitespace-normal text-start px-2 -mx-2 shadow-none hover:bg-muted/50"
                   aria-label={`${t("name")}, ${nameSet ? currentName : t("profileNameMissing")}`}
                 >
                   <span
@@ -69,7 +70,7 @@ export default function ProfilePage({
                     name="chevron"
                     className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
                   />
-                </button>
+                </Button>
               </dd>
             </div>
             {user.phone.trim() !== "" && (

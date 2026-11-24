@@ -352,7 +352,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 function StaticBootFallback() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-      <p className="text-[15px] font-bold tracking-tight text-primary">
+      <p className="text-base font-bold tracking-tight text-primary">
         Falak · {messages.fa.appName}
       </p>
       <p className="text-sm text-muted-foreground">
