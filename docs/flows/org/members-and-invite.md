@@ -48,6 +48,9 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - Suspend keeps Falak roles; they return on reactivate. Remove strips Falak roles («{name} از این سازمان حذف می‌شود و نقش‌های Falak او برداشته می‌شود.»).
 - Invitation links use `/invite#<token>`; the token stays in the fragment.
 - Pending list hides itself when I cannot manage members.
+- Target: the organization tier is renamed (for example «سطح دسترسی سازمان») and shown apart from product roles. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
+- A member shows as the first of name, phone and email, never an id (D: 2026-11-24, manovaspace/falak#417).
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given I am an admin, when I open `/org/members`, then the invite button offers member only and no owner or admin tier.

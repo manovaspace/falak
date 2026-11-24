@@ -54,6 +54,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 - Chip for the date range is removable. Removing the default today chip gives «نمایش همه زمان‌ها».
 - Business date boundaries use `Asia/Tehran` (`apps/web/src/lib/date-presets.ts`).
 - The item picker lists items without an active filter, so inactive items appear (`apps/web/src/app/(ops)/inventory/history/items/page.tsx`).
+- Target: the item filter opens the shared picker sheet; `/inventory/history/items` stops being a page (manovaspace/falak#412) (D: 2026-11-24).
 
 ## Acceptance
 - Given a manager on `/inventory/history` at 390 with no filters, when the page opens, then rows from today appear and the date chip reads «امروز».
@@ -70,7 +71,6 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 - `/inventory/history/items` at 390, 768
 
 ## Open questions
-- U4 asks the item picker to be a full-screen sheet. Code has a full page (`apps/web/src/app/(ops)/inventory/history/items/page.tsx`). Review status says «still a page, not a sheet» (`docs/archive/2026-11-14-ux-and-state-review.md`, line 51 and 74). Owner must decide. Also `docs/ui/decisions.md` open question 2.
 - The handbook says lists cap at 50 values per filter. No such cap found in code. Owner must confirm or drop the rule.
 - Reason options are web constants. A new reason needs a code change. Owner must say whether reasons move to the catalog.
 - Reason filter hides when types include receive, transfer, consume or adjust only. Confirm this is the intended rule.

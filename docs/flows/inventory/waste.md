@@ -63,6 +63,7 @@ Reasons offered (fixed in client, `apps/web/src/lib/data/mappers.ts:31-45`):
 - Close: with nothing selected and no source, closes at once. Otherwise asks «از این عملیات خارج می‌شوید؟» (Exit this operation?).
 - Balances: stock falls at the source. All inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
 - Reasons are shown only for the waste type (`apps/web/src/components/wizards/movement/DetailsStep.tsx`, filter on `reason.type === type`).
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given a phone at 390 px and a signed-in staff user, when they pick a source, select an item, enter a quantity, choose «فاسد شده» and tap «ثبت», then «ضایعات ثبت شد؛ حیف شد!» shows and no toast appears.

@@ -57,6 +57,7 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 - Double submit: one in-flight guard (`apps/web/src/components/wizards/WizardComponents.tsx:357`). The count key is reused for a retry of the same number and cleared after success. Changing the count mints a new id (`apps/web/src/lib/movements/request-key.ts`).
 - Close: the wizard closes at once with no confirmation, even with a count typed (`apps/web/src/components/wizards/AdjustWizard.tsx:199`). Compare Receive, which asks.
 - Balances: the server sets the balance to the counted value at commit. All inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given a supervisor on a phone at 390 px, when they open «اصلاح موجودی», pick a location, pick an item and type a count below the system balance, then «اختلاف» shows «کسری» in red, and «ثبت» is enabled.

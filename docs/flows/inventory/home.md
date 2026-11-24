@@ -45,6 +45,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - Alerts sheet groups: «اقلام تمام‌شده» (Out of stock) first, then «اقلام کم‌موجود» (Low stock). Header opens `/inventory/items?filter=<value>`. Empty copy «همه‌چیز مرتبه؛ هشداری نیست.» (All clear. No alerts right now.) (`apps/web/src/components/AlertsSheet.tsx`).
 - The alert count is low plus out, from `useStockAlerts` (`apps/web/src/lib/data/inventory-lookups.ts`).
 - Module tiles use Persian labels from `apps/web/src/lib/i18n.tsx`; English is used only when the locale is `en`.
+- Target: the tile grid keeps its tiles and gets one «needs attention» strip under them, with items below stock (manovaspace/falak#413) (D: 2026-11-24). Not built yet. This supersedes the 2026-11-15 summary-page target.
 
 ## Acceptance
 - Given a staff user with the inventory module on, when they open `/inventory` at 390, then the page shows the four quick operations «ورود کالا», «انتقال», «ثبت مصرف», «ثبت ضایعات» and no «اصلاح موجودی» strip.
@@ -60,7 +61,5 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - `/inventory` with alerts sheet open at 390
 
 ## Open questions
-- Tile grid or summary page? Owner decided 2026-11-15 that module homes become summary pages (`docs/ui/decisions.md` lines 66–72, open question 3). Code still renders the tile grid through `ModuleHomeGrid`. Owner must confirm which one ships.
-- The 2026-11-14 review item U16 asks for a needs-attention area in module homes (`docs/archive/2026-11-14-ux-and-state-review.md`). Not in code.
 - Alerts are reached only from the bell, not from this page. Confirm this is intended.
 - Quick operations have no permission key of their own. Confirm whether a user with the role but without `inventory.write` should see them (inferred: they see them and the API refuses the write).

@@ -175,65 +175,27 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/components/LoginPage.tsx`; manovaspace/falak#392.
 - **Source:** owner; manovaspace/falak#392.
 
+### 2026-11-24 · Answers to the 13 open questions
+- **Decision:**
+  - Q1: Items, locations, catalog and audit lists move from the pill row to the filter sheet with active chips. One list pattern, no exceptions (manovaspace/falak#411).
+  - Q2: The history item filter opens the shared picker sheet; `/inventory/history/items` stops being a page (manovaspace/falak#412).
+  - Q3: Module homes keep the tile grid and get one "needs attention" strip under the tiles (unpaid expenses, items below stock, pending invitations). This supersedes the 2026-11-15 summary-page choice for now. Workspace cards with live figures wait for a figures endpoint per module (manovaspace/falak#413).
+  - Q4: Keep today's shell (header and module bar on desktop, pinned sections on phone). The 248 px rail and phone dock from the 2026-11-09 spec are dropped.
+  - Q5: Confirm dialogs put cancel first and the action last, like sheet footers (manovaspace/falak#414).
+  - Q6: The two role systems stay separate. The organization tier is renamed (for example «سطح دسترسی سازمان») and shown apart from product roles. A merge is revisited only if the confusion survives the rename (manovaspace/falak#415).
+  - Q7: Finance keeps its home tile grid; it has four sections. It gets the needs-attention strip from Q3.
+  - Q8: Payroll periods move to Jalali months; the domain design is scheduled now (manovaspace/falak#416).
+  - Q9: A member shows as the first of name, phone and email, never an id (manovaspace/falak#417).
+  - Q10: No undo. Stock and money mistakes are fixed by a new record that leaves a trace; success steps may link to the right correction flow.
+  - Q11: Review U14 (nested interactive controls in expense rows) is fixed now (manovaspace/falak#418). U16 is folded into the Q3 strip.
+  - Q12: The `/` launcher keeps showing enabled modules only. Owners see module states, turn modules on and off and request upgrades on `/org/plan`, with copy for `module_not_in_plan` (manovaspace/falak#419).
+  - Q13: List URLs use words for fixed values (status, sort, category) and ids for user-created parties (expenses `account` and `provider`). This is an accepted exception to the "words, never ids" rule.
+- **Why:** The owner accepted the agent's recommendation on each of the 13 questions.
+- **Where applied:** `docs/ui/rules.md` and the flow specs in `docs/flows/` updated the same day. Code follows in the linked issues; Q4, Q7, Q10 and Q13 need no code change.
+- **Source:** owner, 2026-11-24 ("Accept all").
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
 
-Each question carries the agent's recommendation (2026-11-24). A recommendation is not a decision: the owner confirms or changes it, then it becomes a dated entry above.
-
-1. **Pill row on Inventory, Catalog and Audit.** Convert items, locations, catalog and audit to the filter sheet with active chips?
-   - Context: `ListPage` rule (2026-11-16) rejects `FilterPillBar` for new pages; these pages still use it.
-   - Options: (a) convert all four to the sheet and chips; (b) keep pills on these pages only.
-   - Recommended: (a). One list pattern with no exceptions; the kit filter sheet exists, and pills take a full row on phone even when no filter is set.
-   - Shows at: `/inventory/items`, `/inventory/locations`, `/inventory/catalog`, `/org/audit`.
-2. **Item filter in history.** Keep `/inventory/history/items` as a page, or move it into a full-screen sheet?
-   - Context: review U4 asked for a sheet with a sticky confirm button; the page is the picker today.
-   - Options: (a) keep the page; (b) move into the shared picker sheet.
-   - Recommended: (b). The wizards already use the shared picker; the user stays on history and the back button cannot break.
-   - Shows at: `/inventory/history/items`.
-3. **Module homes.** Summary pages (2026-11-15 delegated choice) and workspace cards with live figures (2026-11-09 spec) are not built; homes are tile grids. Which first?
-   - Context: the spec needs `GET /api/v1/modules` figures and summary endpoints.
-   - Options: (a) summary pages first; (b) module cards with figures first; (c) keep tile grids.
-   - Recommended: (c), plus one "needs attention" strip under the tiles on each module home (unpaid expenses, items below stock, pending invitations). It gives most of a summary page and answers U16. Workspace cards with figures wait: they need a figures endpoint per module.
-   - Shows at: `/`, `/inventory`, `/finance`, `/people`.
-4. **Navigation target.** The 2026-11-09 spec drew a 248 px rail and a phone dock (Workspace, up to three modules, Me). Code has the header and module bar on desktop and the current module's pinned sections on phone. Keep today's shell or build the spec?
-   - Context: the spec was superseded in part by #230 (2026-11-11), which removed the rail and dock.
-   - Options: (a) keep today's shell; (b) build the rail and dock.
-   - Recommended: (a). #230 removed the rail and dock on purpose and today's shell works; rebuilding costs a lot for little gain.
-   - Shows at: every route (shell).
-5. **Confirm dialog order.** `components/Dialog.tsx` `ConfirmDialog` renders the action before cancel; sheet footers put the primary last. Align confirm dialogs to the sheet order?
-   - Options: (a) align to sheet order; (b) keep dialog order.
-   - Recommended: (a). One order for every button row (cancel first, action last); a small change in one component plus a test.
-   - Shows at: destructive confirms (for example `components/wizards/MovementWizard.tsx` exit confirm).
-6. **Two role systems.** Tiers (owner, admin, member) and product roles (Owner, Admin, and others) look alike on members and roles (review 4.1, U9). Merge them as the 2026-11-15 delegated choice suggests, with an ADR and migration?
-   - Options: (a) merge; (b) keep both and relabel tiers.
-   - Recommended: (b) now: rename the tier (for example «سطح دسترسی سازمان», organization access level) and show it apart from roles. Merging needs an ADR, a data migration and auth changes on a live system; revisit only if the confusion survives the rename.
-   - Shows at: `/org/members`, `/org/roles`.
-7. **Finance home.** Review U5 asked to open expenses directly because finance had one section. Finance now has four sections (expenses, accounts, providers, categories in `apps/web/src/modules/finance/manifest.ts`), so the premise is gone. Keep the home?
-   - Options: (a) keep the home tile grid; (b) open expenses directly.
-   - Recommended: (a). With four sections the tile grid earns its place; it gets the "needs attention" strip from question 3.
-   - Shows at: `/finance`.
-8. **Payroll month.** The payroll month is Gregorian; the owner chose Jalali periods. Needs a domain design. Schedule it?
-   - Options: (a) schedule the design now; (b) defer.
-   - Recommended: (a). Every payroll record saved on Gregorian months is data to convert later; the cost only grows.
-   - Shows at: `/people/payroll`.
-9. **Member names.** Members without a name show an id fragment (U8). The owner chose phone or email, which needs storage. Schedule it?
-   - Options: (a) schedule the storage change; (b) show phone only when present.
-   - Recommended: (a), showing the first of name, phone, email and never the id. Invitations go by phone, so the phone is usually known.
-   - Shows at: `/org/members`, `/org/audit`.
-10. **Undo.** The 2026-11-09 spec promised "success toast with undo". The app bans toasts and has no undo. Drop undo for good?
-    - Options: (a) drop undo; (b) add undo for the APIs that support void.
-    - Recommended: (a). Stock and money mistakes are fixed by a new record that leaves a trace (adjust, expense edit history); undo would need a banned toast and a timed reversal API. Success steps can link to the right correction flow.
-    - Shows at: wizard success steps (`components/wizards/MovementWizard.tsx`).
-11. **Open review items.** U14 (nested interactive controls in expense rows, axe) and U16 (empty area under home tiles, use it for "needs attention"). Fix now or schedule?
-    - Options: (a) fix now; (b) schedule.
-    - Recommended: fix U14 now (accessibility bug, small fix); fold U16 into question 3's "needs attention" strip.
-    - Shows at: `/finance/expenses`, `/`.
-12. **Module toggles, upgrade requests and the launcher.** The 2026-11-09 decisions say owners turn modules on and off and request upgrades, and the launcher shows every module with its state. The API has it all; the web shows only enabled modules and has no toggle, no upgrade request and no copy for `module_not_in_plan`. Build it on `/` and `/org/plan`?
-    - Options: (a) build module states, toggles and upgrade request in the web; (b) keep the launcher to enabled modules and do it only on `/org/plan`; (c) keep it console-only.
-    - Recommended: (b). Shift staff open `/` daily and should not see locked modules; owners manage modules on `/org/plan`. Add the `module_not_in_plan` copy in the same work.
-    - Shows at: `/`, `/org/plan`.
-13. **Ids in list URLs.** The expenses `account` and `provider` filters are written as ids, which breaks the "words, never ids" URL rule. Give accounts and providers slugs, or accept ids for them?
-    - Options: (a) add slugs; (b) accept ids for parties.
-    - Recommended: (b). Accounts and providers are user-created and renamed; slugs from Persian names are unreadable once encoded and need a migration. Keep words for fixed values (status, sort, category) and add the exception to the rule.
-    - Shows at: `/finance/expenses?account=…`, `/finance/expenses?provider=…`.
+None open. The 13 questions of 2026-11-24 were answered; see the entry of that date.

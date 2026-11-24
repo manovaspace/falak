@@ -47,6 +47,7 @@ Each month I score every employee against the job categories, and see what each 
 - Inactive employees get zero for every pay line.
 - Job level does not affect pay (`payroll.ts` ignores level).
 - Numbers and dates use `fa-IR` in Persian and `en-US` in English (`localeTag` in the provider).
+- Target: the payroll period is a Jalali month, not `YYYY-MM` UTC. The domain design is scheduled now (manovaspace/falak#416) (D: 2026-11-24).
 
 ## Acceptance
 - Given an owner at 1440, when they open `/people/kpi` for a month, then each active employee shows scores for every category metric, with allowed values 0, 0.5 or 1 only.
@@ -63,7 +64,6 @@ Each month I score every employee against the job categories, and see what each 
 - `/people/payroll` with a negative net pay row at 390
 
 ## Open questions
-- Payroll month is Gregorian (`YYYY-MM` UTC). Owner chose Jalali months (`docs/ui/decisions.md`, line 60 and line 207). Review U7 says periods are stored Gregorian (`docs/archive/2026-11-14-ux-and-state-review.md`, lines 54 and 77). Owner must confirm before any change.
 - Handbook says net pay subtracts insurance only. Code subtracts all deductions. Owner must confirm which rule is correct.
 - Handbook says learning gives no earned bonus at first. Code gives learning a 500,000 maximum with one metric. Owner must confirm.
 - Handbook says caps per role and level. Code has no caps (inferred from `defaults.ts` and `calculatePay`).

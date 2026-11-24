@@ -58,6 +58,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Closing (X) with no photo, no amount and no title closes at once and clears the draft, even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» clears the draft.
 - The account and provider pickers list active rows only. An inline add selects the new row.
 - With a photo attached, the photo step shows a notice about future OCR («در نسخه آینده، موتور هوشمند...»). No extraction runs in code.
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given step 2 with amount 500000 and a category, paid empty, when the owner taps «ثبت» at 390, then the success screen «خرید جا گرفت و ذخیره شد!» shows and the list refreshes.

@@ -51,6 +51,7 @@ Keep the bank accounts and the providers that expenses name, so I can pick them 
 - Provider name is required. Description and phone are optional.
 - Summary cards sum the expenses that name the account or provider: count, total, unpaid remainder and the number of open expenses.
 - Edit sends the changed fields only (`apps/web/src/components/finance/party-patch.ts`).
+- Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 
 ## Acceptance
 - Given 3 accounts with 1 inactive at 390, when the owner selects «غیرفعال» in the filter sheet, then only the inactive row shows, a chip «غیرفعال» appears, and the URL has `status=inactive`.
