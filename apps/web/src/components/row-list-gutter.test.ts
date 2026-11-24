@@ -66,11 +66,6 @@ const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
     reason:
       "ListPageSkeleton is a route or Suspense placeholder rendered outside any EntityBrowser",
   },
-  "components/expenses/ExpenseRow.stories.tsx": {
-    count: 2,
-    reason:
-      "Storybook decorator and render: the list is rendered without an EntityBrowser",
-  },
 };
 
 describe("flush RowList gutter", () => {
