@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.37.0](https://github.com/manovaspace/falak/compare/v0.36.0...v0.37.0) (2026-11-24)
+
+
+### Features
+
+* **api:** members carry the phone or email of their invitation ([#426](https://github.com/manovaspace/falak/issues/426)) ([66be8a2](https://github.com/manovaspace/falak/commit/66be8a257ed836007cce940fa30311f8c4a339b4))
+* **web:** module states, on/off switches and upgrade requests on /org/plan ([#422](https://github.com/manovaspace/falak/issues/422)) ([7007121](https://github.com/manovaspace/falak/commit/70071213d935d3b169ac906bf6e74cce478df53d))
+* **web:** name members by name, phone or email, never an id; label the organization tier ([#427](https://github.com/manovaspace/falak/issues/427)) ([daa30ec](https://github.com/manovaspace/falak/commit/daa30ec4224179e74f64236e058235fdb5ab877e))
+* **web:** needs-attention strip under the tiles on module homes ([#423](https://github.com/manovaspace/falak/issues/423)) ([1df18fa](https://github.com/manovaspace/falak/commit/1df18fac868bce6a3dcfb1fe0efb5f464bfc2c9a))
+
+
+### Bug Fixes
+
+* **ci:** run release and Renovate gates on branch pushes, not feature PRs ([#429](https://github.com/manovaspace/falak/issues/429)) ([8cf5b63](https://github.com/manovaspace/falak/commit/8cf5b63ca00cd83ea523c20623b69eb9df6873c7))
+* **web:** confirm dialogs put cancel first; guard expense rows against nested controls ([#421](https://github.com/manovaspace/falak/issues/421)) ([b6be942](https://github.com/manovaspace/falak/commit/b6be942eac0d7cedb219fa83fed17e10ea9fa528))
+
+
+### Code Refactoring
+
+* **web:** filter sheet on every list; history item filter in the shared picker ([#425](https://github.com/manovaspace/falak/issues/425)) ([c41825e](https://github.com/manovaspace/falak/commit/c41825e97638b8467f76681224c26d4329dee34f))
+* **web:** list pages render through the kit ListPage ([#430](https://github.com/manovaspace/falak/issues/430)) ([a48e1de](https://github.com/manovaspace/falak/commit/a48e1de73c5c6ded3c3c1306eb87a68717d7f460))
+
 ## [0.36.0](https://github.com/manovaspace/falak/compare/v0.35.0...v0.36.0) (2026-11-24)
 
 
