@@ -2,7 +2,6 @@
 
 import {
   cn,
-  EntityPagination,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -23,6 +22,7 @@ import { getOnlineSnapshot } from "../../lib/use-online";
 import Icon, { type IconName } from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
+import { PickerPagination } from "../PickerPagination";
 
 export { ItemAvatar };
 
@@ -41,38 +41,6 @@ export const localized = localizedName;
 
 /** Rows per page of a location picker. */
 const LOCATION_PAGE_SIZE = 10;
-
-/** Previous and next controls with "page x of y", for server-paged pickers. */
-export function PickerPagination({
-  page,
-  total,
-  pageSize,
-  onPageChange,
-}: {
-  page: number;
-  total: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-}) {
-  const { locale, t, localizeDigits } = useI18n();
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  if (totalPages <= 1) return null;
-  return (
-    <EntityPagination
-      page={Math.min(Math.max(1, page), totalPages)}
-      totalPages={totalPages}
-      prevLabel={t("paginationPrevious")}
-      nextLabel={t("paginationNext")}
-      pageOf={({ page: p, total: tot }) =>
-        t("pageOf")
-          .replace("{page}", localizeDigits(String(p)))
-          .replace("{total}", localizeDigits(String(tot)))
-      }
-      onPageChange={onPageChange}
-      locale={locale === "fa" ? "fa-IR" : "en-US"}
-    />
-  );
-}
 
 /**
  * Source location picker. Search and paging run on the server; the cards are

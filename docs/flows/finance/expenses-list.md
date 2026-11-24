@@ -24,7 +24,7 @@ Find one purchase by search, filter or sort, and open it.
 ## Steps
 1. The page loads the first 20 rows, newest first. A row shows the title (two lines at most), the category, the purchase date, a status badge, «مانده» (remaining) when partly paid, and the amount in «تومان».
 2. Type in the search box («جستجو در خریدها...»). After 250 ms without typing, the trimmed text goes to the server as `q`.
-3. Tap the filter button (aria «فیلترها») to open the full-screen filter sheet. It has four single-choice fields: «وضعیت» (status), «دسته‌بندی هزینه» (category), «حساب» (account), «تامین‌کننده» (provider). Each has an «همه ...» option. The apply button shows the match count.
+3. Tap the filter button (aria «فیلترها») to open the full-screen filter sheet. It has four single-choice fields: «وضعیت» (status), «دسته‌بندی هزینه» (category), «حساب» (account), «تامین‌کننده» (provider). Each has an «همه ...» option. The provider field also has a search box («جستجوی تامین‌کننده») and pages of 20 with «قبلی» and «بعدی» and «صفحه x از y». The apply button shows the match count.
 4. Each active filter shows one chip under the toolbar. Removing a chip clears only that filter. The filter button shows the count of active filters.
 5. Tap the sort button (aria «مرتب‌سازی») to open a bottom sheet with six options: «جدیدترین», «قدیمی‌ترین», «بیشترین مبلغ», «کمترین مبلغ», «بیشترین مانده», «نزدیک‌ترین سررسید».
 6. Scroll to the end. The next 20 rows load and append (the trigger fires on view: inferred from the `InfiniteScrollTrigger` name, kit source not in this worktree). «بیشتر» (More) is the fallback button.
@@ -52,6 +52,7 @@ Find one purchase by search, filter or sort, and open it.
 - A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
 - Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 - Expense rows have no nested interactive controls: the whole row is one button and nothing sits inside it (review U14, axe) (manovaspace/falak#418) (D: 2026-11-24).
+- The provider field lists active providers and the selected one, 20 per page. Its search matches the provider name with the same normalisation as the server (`lib/search-text.ts`). The search and paging run on the provider list the page already holds, so they make no request (`components/expenses/expense-provider-filter.ts`). A new search goes back to page 1. A failed provider list shows the list error with retry in the field (D: 2026-11-24).
 
 ## Acceptance
 - Given 45 expenses, when the owner opens `/finance/expenses` at 390, then 20 rows show and the search placeholder reads «جستجو در ۴۵ خرید».
@@ -62,6 +63,8 @@ Find one purchase by search, filter or sort, and open it.
 - Given no rows match at 390, when the owner taps «پاک کردن همه فیلترها», then the search and all four filters clear and the sort stays.
 - Given the sort is «بیشترین مبلغ» at 768, when the owner picks «جدیدترین», then the URL has no `sort` key.
 - Given the width is 390, then the floating «ثبت خرید جدید» button shows. At 1440 it is hidden.
+- Given 45 providers, when the owner opens the «تامین‌کننده» field at 390, then 20 provider rows show and the pager reads «صفحه ۱ از ۳». When the owner taps «بعدی», then rows 21 to 40 show.
+- Given the owner types «بستهبندي» in the provider search at 768, then only «بسته‌بندی نوین» shows, and the pager is gone when one page is left.
 
 ## Screens
 - `/finance/expenses` at 390, 768, 1440 (default; with filter chips; no match; none; error)

@@ -14,7 +14,7 @@ import { singleField } from "../../lib/list/filter-fields";
 import type { Item } from "../../lib/store";
 import { InlineLoadError } from "../InlineLoadError";
 import ListToolbar, { type SortOption } from "../ListToolbar";
-import { PickerPagination } from "./WizardComponents";
+import { PickerPagination } from "../PickerPagination";
 
 export interface ItemPickerProps {
   id: string;
