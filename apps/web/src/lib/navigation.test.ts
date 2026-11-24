@@ -37,7 +37,6 @@ describe("back navigation", () => {
 
   it("returns a nested page to its section", () => {
     assert.equal(parentHref("/inventory/history/abc"), "/inventory/history");
-    assert.equal(parentHref("/inventory/history/items"), "/inventory/history");
     assert.equal(parentHref("/people/staff/abc"), "/people/staff");
   });
 

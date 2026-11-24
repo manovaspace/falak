@@ -23,10 +23,11 @@ I find an item, see how much stock it has and where, and check its recent moveme
 ## Steps
 1. Land on `/inventory/items`. The list is paged; page size is read from the URL `size` key (`apps/web/src/lib/inventory-list.ts`, `PAGE_SIZES`).
 2. Search box «جستجوی کالا» (Search items) sends the query to the server.
-3. Filter pills in the toolbar (`apps/web/src/components/inventory/InventoryToolbar.tsx`):
-   - Status: «همه» (All, no value), low («کم‌موجود», Low stock), out («ناموجود», Out of stock). Each pill shows a count.
-   - Location: a menu, shown only when the org has locations. Selecting one restarts at page 1.
-   - Clear-all resets status and location, not the search or sort.
+3. The filter button (aria «فیلترها») opens the filter sheet (`apps/web/src/components/inventory/InventoryToolbar.tsx`), with two rows:
+   - Status: «همه» (All, no value), low («کم‌موجود», Low stock), out («ناموجود», Out of stock). Each row shows a count.
+   - Location: a row with search, shown only when the org has locations. Choosing one restarts at page 1.
+   - The sheet's reset clears status and location, not the search or sort. The apply button shows the match count.
+   - Each active filter shows one removable chip under the toolbar. A chip removes its whole filter. The filter button shows the count of active filters.
 4. Sort: name ascending or descending. Stock ascending or descending appears only when stock is visible.
 5. Table (`ItemList.tsx`, `AdaptiveEntityTable`) with columns item, «مجموع موجودی» (Total stock), «وضعیت» (Status). Phone shows a row with item avatar, category and a status dot.
 6. Tap a row. Item detail replaces the list in the same view. It shows the facts «مجموع موجودی» (Total stock), «حداقل موجودی» (Minimum stock, «تعیین نشده» when not set) and status.
@@ -50,14 +51,14 @@ I find an item, see how much stock it has and where, and check its recent moveme
 - The list has no active/inactive filter. Inactive items appear with the rest (`apps/web/src/lib/data/inventory.ts`, `apps/api/internal/modules/inventory/store_postgres.go`).
 - Status comes from stock: «موجود» (In stock, ok), «کم‌موجود» (Low stock), «ناموجود» (Out of stock). Badge text from `apps/web/src/components/inventory/StockStatusBadge.tsx`.
 - Stock columns and stock sort need stock visibility (`inventory.balance.read`). The route already requires it (inferred: the hidden-stock branch is not reachable through this route).
-- Filter pills, not a filter sheet, on this page today. Target: the filter sheet with active chips, no pill row (manovaspace/falak#411) (D: 2026-11-24).
+- Filters are in the filter sheet with active chips. There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
 - Status URL key is `status`. `filter` is read as a legacy alias for status when `status` is missing or invalid (`apps/web/src/lib/inventory-list.ts`).
 - Changing a filter restarts at page 1 (`withInventoryStatus`, location change). Search and sort reset rule not verified (inferred).
 
 ## Acceptance
-- Given a manager with `inventory.balance.read`, when they open `/inventory/items` at 390, then the list shows item, total stock and status per row, and the status pills show counts.
-- Given the list is open, when the user taps the «ناموجود» pill at 768, then the URL has `status=out`, the page resets to 1 and only out-of-stock items remain.
-- Given an alerts sheet row is tapped, when the page opens at 390, then `/inventory/items?filter=...` maps to the matching status pill.
+- Given a manager with `inventory.balance.read`, when they open `/inventory/items` at 390, then the list shows item, total stock and status per row, and the status rows in the filter sheet show counts.
+- Given the list is open, when the user chooses «ناموجود» in the filter sheet and applies it at 768, then the URL has `status=out`, the page resets to 1, only out-of-stock items remain and one chip «ناموجود» shows.
+- Given an alerts sheet row is tapped, when the page opens at 390, then `/inventory/items?filter=...` maps to the matching status filter and chip.
 - Given an item with no stock by location, when its detail opens at 1440, then «موجودی در هر مکان» shows «هیچی ونه دله دنیه» and no pager.
 - Given an item with 11 or more stock rows, when its detail opens at 768, then «موجودی در هر مکان» shows 10 rows and a pager.
 - Given a staff user without `inventory.balance.read`, when they open `/inventory/items` at 390, then «به این بخش دسترسی ندارید» is shown and no list is rendered.

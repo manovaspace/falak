@@ -14,8 +14,9 @@ async function redirects(): Promise<Redirect[]> {
 
 const EXPECTED: readonly [string, string][] = [
   ["/activity", "/inventory/history"],
-  ["/activity/items", "/inventory/history/items"],
+  ["/activity/items", "/inventory/history"],
   ["/activity/:id((?!items$)[^/]+)", "/inventory/history/:id"],
+  ["/inventory/history/items", "/inventory/history"],
   ["/catalog", "/inventory/catalog/items"],
   ["/catalog/:kind", "/inventory/catalog/:kind"],
   ["/receipts", "/finance/expenses"],

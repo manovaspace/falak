@@ -1,7 +1,6 @@
 "use client";
 
 import type { ItemStatusCounts } from "@falak/core/api/generated";
-import type { FilterPillGroup } from "@manovaspace/ui";
 import { useI18n } from "../../lib/i18n";
 import {
   DEFAULT_INVENTORY_STATUS,
@@ -16,8 +15,15 @@ import {
   withInventoryStatus,
 } from "../../lib/inventory-list";
 import { localized } from "../../lib/inventory-view";
+import { type FieldOption, singleField } from "../../lib/list/filter-fields";
 import type { NamedEntity } from "../../lib/store";
-import ListToolbar, { type SortOption } from "../ListToolbar";
+import ListToolbar, {
+  type ListToolbarChip,
+  type SortOption,
+} from "../ListToolbar";
+
+/** Location filter value for every location (the sheet's no-value row). */
+const ALL_LOCATIONS = "all";
 
 export function InventoryToolbar({
   tab,
@@ -61,12 +67,6 @@ export function InventoryToolbar({
     onListChange(withInventoryLocationSort(list, sort));
   };
 
-  // "all" is the status pill's allLabel (no value), so it is not an option.
-  const statusOptions: { value: InventoryStatus; label: string }[] = [
-    { value: "low", label: t("lowStock") },
-    { value: "out", label: t("outOfStock") },
-  ];
-
   // Sort keys are the generated API values, so the control sends exactly what
   // the server expects without a translation table.
   const itemSortOptions: SortOption<InventoryItemSort>[] = [
@@ -86,41 +86,96 @@ export function InventoryToolbar({
     { value: "items_desc", label: t("sortItemsHigh") },
   ];
 
-  const pillGroups: FilterPillGroup[] = [
+  // The status field: "all" is its no-value row, the counts ride on the labels.
+  const statusFilterOptions: FieldOption<InventoryStatus>[] = [
     {
-      kind: "toggle",
-      id: "status",
-      label: t("status"),
-      options: statusOptions.map((entry) => ({
-        value: entry.value,
-        label: `${entry.label} (${localizeDigits(String(filterCounts[entry.value]))})`,
-      })),
-      allLabel: `${t("all")} (${localizeDigits(String(filterCounts.all))})`,
-      value: list.status === "all" ? null : list.status,
-      onChange: (value) => {
-        const status =
-          statusOptions.find((entry) => entry.value === value)?.value ??
-          DEFAULT_INVENTORY_STATUS;
-        handleFilterChange(status);
-      },
+      value: DEFAULT_INVENTORY_STATUS,
+      label: `${t("all")} (${localizeDigits(String(filterCounts.all))})`,
+    },
+    {
+      value: "low",
+      label: `${t("lowStock")} (${localizeDigits(String(filterCounts.low))})`,
+    },
+    {
+      value: "out",
+      label: `${t("outOfStock")} (${localizeDigits(String(filterCounts.out))})`,
     },
   ];
-  if (locations && locations.length > 0) {
-    pillGroups.push({
-      kind: "menu",
-      id: "location",
-      label: t("location"),
-      options: locations.map((loc) => ({
-        value: loc.id,
-        label: localized(loc, locale),
-      })),
-      value: list.location ?? null,
-      onChange: (value) =>
-        onListChange(withInventoryLocationFilter(list, value ?? undefined)),
-      allLabel: t("all"),
-      searchPlaceholder: t("search"),
+  const locationFilterOptions: FieldOption<string>[] = [
+    { value: ALL_LOCATIONS, label: t("all") },
+    ...(locations ?? []).map((loc) => ({
+      value: loc.id,
+      label: localized(loc, locale),
+    })),
+  ];
+  // Chips carry the plain label, without the count.
+  const statusLabel = list.status === "low" ? t("lowStock") : t("outOfStock");
+  const locationLabel = list.location
+    ? (locations ?? []).find((loc) => loc.id === list.location)
+    : undefined;
+
+  const activeCount =
+    (list.status === DEFAULT_INVENTORY_STATUS ? 0 : 1) +
+    (list.location ? 1 : 0);
+  // One chip per active filter; a chip removes only its own filter.
+  const chips: ListToolbarChip[] = [];
+  if (list.status !== DEFAULT_INVENTORY_STATUS) {
+    chips.push({
+      id: "status",
+      label: statusLabel,
+      onRemove: () => handleFilterChange(DEFAULT_INVENTORY_STATUS),
     });
   }
+  if (list.location) {
+    chips.push({
+      id: "location",
+      label: locationLabel ? localized(locationLabel, locale) : t("location"),
+      onRemove: () =>
+        onListChange(withInventoryLocationFilter(list, undefined)),
+    });
+  }
+
+  const itemFilter = {
+    activeCount,
+    onReset: () =>
+      onListChange({
+        ...list,
+        status: DEFAULT_INVENTORY_STATUS,
+        location: undefined,
+        page: 1,
+      }),
+    resultCount: total,
+    fields: [
+      singleField<InventoryStatus>({
+        id: "status",
+        label: t("status"),
+        options: statusFilterOptions,
+        value: list.status,
+        allValue: DEFAULT_INVENTORY_STATUS,
+        onChange: handleFilterChange,
+      }),
+      // The location row is shown only when the org has locations.
+      ...(locations && locations.length > 0
+        ? [
+            singleField<string>({
+              id: "location",
+              label: t("location"),
+              options: locationFilterOptions,
+              value: list.location ?? ALL_LOCATIONS,
+              allValue: ALL_LOCATIONS,
+              search: { placeholder: t("search") },
+              onChange: (location) =>
+                onListChange(
+                  withInventoryLocationFilter(
+                    list,
+                    location === ALL_LOCATIONS ? undefined : location,
+                  ),
+                ),
+            }),
+          ]
+        : []),
+    ],
+  };
 
   return (
     <div>
@@ -138,21 +193,9 @@ export function InventoryToolbar({
             value: list.itemSort,
             onChange: handleItemSortChange,
           }}
-          pills={
-            stockVisible
-              ? {
-                  "aria-label": t("filters"),
-                  groups: pillGroups,
-                  onClearAll: () =>
-                    onListChange({
-                      ...list,
-                      status: DEFAULT_INVENTORY_STATUS,
-                      location: undefined,
-                      page: 1,
-                    }),
-                }
-              : undefined
-          }
+          filter={stockVisible ? itemFilter : undefined}
+          chips={stockVisible ? chips : undefined}
+          variant="framed"
         />
       ) : (
         <ListToolbar<InventoryLocationSort>

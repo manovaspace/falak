@@ -20,7 +20,7 @@ See who changed roles, grants and modules in my organization, and when.
 ## Steps
 1. Open `/org/audit`. Without `iam.audit.read` the page shows «به این بخش دسترسی ندارید» (you do not have access to this section).
 2. Read the list of events, newest first (inferred).
-3. Filter by action from the action menu. Actions: role created, updated, deleted; assignment granted, revoked, replaced; assignments removed; subject first seen; module enabled or disabled; organization provisioned.
+3. Tap the filter button and choose an action in the filter sheet. The chosen action shows as one removable chip. Actions: role created, updated, deleted; assignment granted, revoked, replaced; assignments removed; subject first seen; module enabled or disabled; organization provisioned.
 4. Search by subject to narrow to one person.
 
 ## States
@@ -34,13 +34,13 @@ See who changed roles, grants and modules in my organization, and when.
 - Member lifecycle events (invite, tier change, suspend, reactivate, remove) are not in the action list. They are not shown here.
 - Owner and admin hold `iam.audit.read` (`apps/api/internal/modules/identity/permissions.go`).
 - The page title is «رویدادهای دسترسی» (access events).
-- Target: any filter on this list uses the filter sheet with active chips, no pill row (manovaspace/falak#411) (D: 2026-11-24).
+- Filters are in the filter sheet with an active chip for the action. There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
 - A member shows as the first of name, phone and email, never an id (D: 2026-11-24, manovaspace/falak#417).
 
 ## Acceptance
 - Given I am a member without `iam.audit.read`, when I open `/org/audit`, then «به این بخش دسترسی ندارید» shows.
-- Given I am an admin, when I open `/org/audit`, then the list loads with the action menu and the subject search.
-- Given I choose the action `role.created`, when the list updates, then only role-created events remain.
+- Given I am an admin, when I open `/org/audit`, then the list loads with the filter button and the subject search.
+- Given I choose the action `role.created` in the filter sheet and apply it, when the list updates, then only role-created events remain and one chip shows.
 - Given I search a subject name, when the list updates, then only that subject's events remain.
 - Given I suspend a member, when I look at the list, then no suspend event appears (see Open questions).
 

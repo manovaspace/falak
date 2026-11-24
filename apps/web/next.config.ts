@@ -84,12 +84,18 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/activity/items",
-        destination: "/inventory/history/items",
+        destination: "/inventory/history",
         permanent: false,
       },
       {
         source: "/activity/:id((?!items$)[^/]+)",
         destination: "/inventory/history/:id",
+        permanent: false,
+      },
+      {
+        // The item filter is a sheet on /inventory/history now (manovaspace/falak#412).
+        source: "/inventory/history/items",
+        destination: "/inventory/history",
         permanent: false,
       },
       {

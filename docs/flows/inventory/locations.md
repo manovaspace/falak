@@ -22,7 +22,7 @@ I see each storage place, how many items it holds, and which items are in one pl
 
 ## Steps
 1. Land on `/inventory/locations`. The list uses paged mode with storage key `inventory.locations` (`apps/web/src/components/inventory/LocationList.tsx`).
-2. Search «جستجوی مکان» (Search locations) sends the query to the server. The toolbar on this tab has search and sort only, no filter pills (`apps/web/src/components/inventory/InventoryToolbar.tsx`).
+2. Search «جستجوی مکان» (Search locations) sends the query to the server. The toolbar on this tab has search and sort only; it has no filter button (`apps/web/src/components/inventory/InventoryToolbar.tsx`).
 3. Sort options: «نام (الف تا ی)» (Name A to Z), «نام (ی تا الف)» (Name Z to A), «کمترین تعداد کالا» (Fewest items), «بیشترین تعداد کالا» (Most items).
 4. Table columns: location and item count (`itemCount`, label «تعداد کالا», Item count). Phone shows one row per location with the same two values.
 5. Tap a row. Location detail replaces the list in the same view. Title is the location name; subtitle shows the item count.
@@ -48,7 +48,7 @@ I see each storage place, how many items it holds, and which items are in one pl
 - Item-count sort is not hidden by stock visibility in code (inferred: the route already requires `inventory.balance.read`).
 - Locations with active children or non-zero balance cannot be deactivated from the catalog (`apps/api/internal/modules/inventory/store_catalog.go`). This page does not deactivate.
 - Location detail has no add or edit action (inferred; not seen in `LocationDetailPage.tsx`).
-- Target: any filter on this list uses the filter sheet with active chips, no pill row (manovaspace/falak#411) (D: 2026-11-24).
+- The list has no filter, so it shows no filter button or chip. Any filter added later uses the filter sheet with active chips, never a pill row (manovaspace/falak#411) (D: 2026-11-24).
 
 ## Acceptance
 - Given a manager with `inventory.balance.read` and three locations, when they open `/inventory/locations` at 390, then each row shows the location name and its item count.

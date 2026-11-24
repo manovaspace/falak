@@ -131,42 +131,6 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-/** Picker placeholder: back link, search field, chips and a list of selectable rows. */
-export function ItemPickerSkeleton({ rows = 8 }: { rows?: number }) {
-  const label = useLoadingLabel();
-  return (
-    <div className="page space-y-4 p-4">
-      <span className="sr-only" role="status">
-        {label}
-      </span>
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <Skeleton className="falak-skeleton h-8 w-16 rounded-lg" />
-        <Skeleton className="falak-skeleton h-6 w-32 rounded" />
-      </div>
-      <Skeleton className="falak-skeleton h-10 w-full rounded-lg" />
-      <div className="flex gap-2">
-        <Skeleton className="falak-skeleton h-8 w-24 rounded-lg" />
-        <Skeleton className="falak-skeleton h-8 w-24 rounded-lg" />
-      </div>
-      <RowList variant="inset">
-        {Array.from({ length: rows }, (_, row) => (
-          <Row
-            key={row}
-            leading={
-              <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
-            }
-          >
-            <div className="flex-1 space-y-2">
-              <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
-              <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
-            </div>
-          </Row>
-        ))}
-      </RowList>
-    </div>
-  );
-}
-
 /** Metric card value placeholder, sized like a text-2xl figure. */
 export function MetricSkeleton() {
   return (

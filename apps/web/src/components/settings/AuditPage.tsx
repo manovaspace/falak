@@ -22,6 +22,7 @@ import {
 import { formatDateTime } from "../../lib/format-date";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
+import { singleField } from "../../lib/list/filter-fields";
 import { shortSubjectId } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
@@ -167,22 +168,39 @@ export function AuditPage() {
                 )
               : t("iamAuditSubjectPlaceholder"),
           }}
-          pills={{
-            "aria-label": t("filters"),
-            groups: [
-              {
-                kind: "menu",
+          variant="framed"
+          filter={{
+            activeCount: action ? 1 : 0,
+            onReset: () => setAction(""),
+            resultCount: audit.isSuccess ? total : undefined,
+            fields: [
+              singleField<string>({
                 id: "action",
                 label: t("iamAuditAction"),
-                options: actionOptions,
-                value: action || null,
-                onChange: (value) => setAction(value ?? ""),
-                allLabel: t("iamAuditAllActions"),
-                searchPlaceholder: t("search"),
-              },
+                options: [
+                  { value: "", label: t("iamAuditAllActions") },
+                  ...actionOptions,
+                ],
+                value: action,
+                allValue: "",
+                search: { placeholder: t("search") },
+                onChange: setAction,
+              }),
             ],
-            onClearAll: () => setAction(""),
           }}
+          chips={
+            action
+              ? [
+                  {
+                    id: "action",
+                    label:
+                      actionOptions.find((option) => option.value === action)
+                        ?.label ?? action,
+                    onRemove: () => setAction(""),
+                  },
+                ]
+              : []
+          }
         />
       }
     >

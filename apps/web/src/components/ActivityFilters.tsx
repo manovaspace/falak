@@ -2,7 +2,6 @@
 
 import { Button, type FilterSheetField, Row, RowList } from "@manovaspace/ui";
 import { WheelDatePicker } from "@manovaspace/ui/experimental";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { countLabel } from "../lib/count-label";
 import { withSelectedOption } from "../lib/data/activity-lookups";
@@ -82,7 +81,8 @@ export type ActivityFiltersProps = {
   selectedOperatorName: string | undefined;
   /** Supervisors always see a single operator, so "all" is not offered. */
   allowAllOperators: boolean;
-  itemsPickerHref: string;
+  /** Opens the shared item picker sheet over the filter sheet. */
+  onOpenItemPicker: () => void;
 };
 
 export type ActivityFilterFieldsProps = ActivityFiltersProps & {
@@ -104,10 +104,9 @@ export function useActivityFilterFields({
   showOperators,
   selectedOperatorName,
   allowAllOperators,
-  itemsPickerHref,
+  onOpenItemPicker,
   enabled,
 }: ActivityFilterFieldsProps): FilterSheetField[] {
-  const router = useRouter();
   const { locale, t, localizeDigits } = useI18n();
   const current = activePreset(dateRange, today);
   // Picking "custom" keeps the range as it is, so the preset alone cannot say
@@ -373,7 +372,7 @@ export function useActivityFilterFields({
       label: t("items"),
       summary: itemsLabel,
       active: selectedItems > 0,
-      onPress: () => router.push(itemsPickerHref),
+      onPress: onOpenItemPicker,
     },
     singleField({
       id: "location",

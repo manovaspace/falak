@@ -53,6 +53,7 @@ import {
   type User,
 } from "../lib/store";
 import { dateRangeLabel, useActivityFilterFields } from "./ActivityFilters";
+import { ActivityItemPicker } from "./ActivityItemPicker";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import Icon from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
@@ -277,7 +278,6 @@ export type ActivityPageProps = {
   onDateRangeChange: (range: DateRange) => void;
   onBack?: () => void;
   onOpenTransaction: (id: string) => void;
-  itemsPickerHref: string;
   user: User;
 };
 
@@ -289,12 +289,12 @@ export default function ActivityPage({
   onDateRangeChange,
   onBack: _onBack,
   onOpenTransaction,
-  itemsPickerHref,
   user,
 }: ActivityPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [sort, setSort] = useState<ActivitySort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [itemPickerOpen, setItemPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const today = getBusinessToday();
@@ -375,7 +375,7 @@ export default function ActivityPage({
     showOperators: !isStaff,
     selectedOperatorName: operatorLabel(effectiveUserId),
     allowAllOperators: !isSupervisor,
-    itemsPickerHref,
+    onOpenItemPicker: () => setItemPickerOpen(true),
     enabled: filtersOpen,
   });
 
@@ -723,6 +723,17 @@ export default function ActivityPage({
           </AdaptiveEntityTable>
         )}
       />
+      {itemPickerOpen && (
+        <ActivityItemPicker
+          selectedIds={filter.itemIds}
+          categoryId={filter.categoryId}
+          onClose={() => setItemPickerOpen(false)}
+          onConfirm={(itemIds) => {
+            handleFilterPatch({ itemIds });
+            setItemPickerOpen(false);
+          }}
+        />
+      )}
     </ListPage>
   );
 }

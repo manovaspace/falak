@@ -23,6 +23,7 @@ import { useCategories } from "../lib/data/inventory-lookups";
 import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { InventoryListState } from "../lib/inventory-list";
+import { singleField } from "../lib/list/filter-fields";
 import { localizedName } from "../lib/localized-name";
 import { normalizeSearchText } from "../lib/search-text";
 import { useShellTitle } from "../lib/shell-title";
@@ -506,13 +507,16 @@ export default function CatalogPage({
               value: sort,
               onChange: setSort,
             }}
-            pills={{
-              "aria-label": t("filters"),
-              groups: [
-                {
-                  // Default is "active", not "no filter": every option stays, value is never null,
-                  // and tapping the selected pill (onChange(null)) resets to the default.
-                  kind: "toggle",
+            variant="framed"
+            filter={{
+              activeCount: statusFilter === "active" ? 0 : 1,
+              // Reset puts the status back to its default, active only.
+              onReset: () => navigate({ status: "active" }, "replace"),
+              resultCount: rowsStatus === "ready" ? total : undefined,
+              fields: [
+                // Default is "active", not "no filter": every option stays and
+                // the value is never null, so the sheet has no all row.
+                singleField<StatusFilter>({
                   id: "status",
                   label: t("status"),
                   options: STATUSES.map((value) => ({
@@ -520,17 +524,21 @@ export default function CatalogPage({
                     label: t(STATUS_LABEL_KEY[value]),
                   })),
                   value: statusFilter,
-                  onChange: (value) => {
-                    const status =
-                      STATUSES.find((s) => s === value) ?? "active";
-                    navigate({ status }, "replace");
-                  },
-                },
+                  onChange: (status) => navigate({ status }, "replace"),
+                }),
               ],
-              // The default status always holds a value, so clear-all shows only off the default.
-              onClearAll:
-                statusFilter !== "active" ? handleClearAll : undefined,
             }}
+            chips={
+              statusFilter === "active"
+                ? []
+                : [
+                    {
+                      id: "status",
+                      label: t(STATUS_LABEL_KEY[statusFilter]),
+                      onRemove: () => navigate({ status: "active" }, "replace"),
+                    },
+                  ]
+            }
           />
         }
         footer={

@@ -23,7 +23,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
 
 ## Steps
 1. Open a kind. Default status filter is active only.
-2. Status pills (`apps/web/src/components/CatalogPage.tsx`): «فقط فعال‌ها» (Active only, default), «فقط غیرفعال‌ها» (Inactive only), «همه وضعیت‌ها» (All statuses). The choice is in the URL `status` key.
+2. Status is a row of the filter sheet, opened from the filter button (`apps/web/src/components/CatalogPage.tsx`): «فقط فعال‌ها» (Active only, default), «فقط غیرفعال‌ها» (Inactive only), «همه وضعیت‌ها» (All statuses). The choice is in the URL `status` key. A status other than the default shows as one removable chip.
 3. Search with placeholder by kind: «جستجو در {n} کالا», «جستجو در {n} مکان», «جستجو در {n} دسته‌بندی», «جستجو در {n} دلیل».
 4. Sort: «نام (الف تا ی)» (Name A to Z) or «نام (ی تا الف)» (Name Z to A).
 5. Tap a row or open `?id=<id>` to see the detail panel (`apps/web/src/components/CatalogDetailPanel.tsx`).
@@ -59,11 +59,11 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - Inactive items are hidden from new movements. They are still shown in the item list and in history (see the items and history specs).
 - Reasons come from web constants, not the API (`apps/web/src/lib/data/mappers.ts`): spoiled, damaged, prep error, other.
 - Pagination label reuses the shared expenses copy «صفحه {page} از {of}» (Page {page} of {of}).
-- Target: status moves from pills to the filter sheet with active chips (manovaspace/falak#411) (D: 2026-11-24).
+- Status is in the filter sheet, with a chip only when it is not the default «فقط فعال‌ها». There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
-- Given a manager with `inventory.catalog.manage` at 1440, when they open `/inventory/catalog`, then they land on `/inventory/catalog/items` with the status pill «فقط فعال‌ها» selected.
+- Given a manager with `inventory.catalog.manage` at 1440, when they open `/inventory/catalog`, then they land on `/inventory/catalog/items` with the status «فقط فعال‌ها» set and no status chip shown.
 - Given an item with stock in a location, when the manager taps deactivate and confirms at 390, then the API refuses and the conflict copy «این تغییر با اطلاعات فعلی جور نیست؛ داده‌ها را تازه کنین و دوباره امتحان کنین.» is shown and the item stays active.
 - Given the manager adds an item at 768 with a Persian name and no category, when they save, then the item is not saved and the category field is required (inferred from the dialog rule).
 - Given `/inventory/catalog/reasons` at 1440, when the user opens a reason, then the detail is read only and no «افزودن دلیل» button is shown.
