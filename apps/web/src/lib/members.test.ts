@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
 import type { Member, MemberInvite } from "@falak/core/api/generated";
+import { messages } from "./i18n";
 import {
   contactForDisplay,
   contactText,
@@ -15,6 +16,7 @@ import {
   isPendingInvite,
   isValidInviteEmail,
   type MemberFilter,
+  memberDisplayName,
   memberErrorKey,
   memberFilterCount,
   memberListPlan,
@@ -22,7 +24,6 @@ import {
   memberSearchText,
   paginateMembers,
   resendNeedsRole,
-  shortSubjectId,
   sortPendingInvites,
   systemRoleLabelKey,
   tierChangeOptions,
@@ -53,7 +54,7 @@ const OWNER_SUBJECT = "owner-subject";
 
 describe("systemRoleLabelKey", () => {
   it("maps each of the five system roles to its label key", () => {
-    assert.equal(systemRoleLabelKey("owner"), "memberTierOwner");
+    assert.equal(systemRoleLabelKey("owner"), "roleOwner");
     assert.equal(systemRoleLabelKey("admin"), "admin");
     assert.equal(systemRoleLabelKey("developer"), "developer");
     assert.equal(systemRoleLabelKey("supervisor"), "supervisor");
@@ -63,7 +64,7 @@ describe("systemRoleLabelKey", () => {
   it("ignores case and surrounding spaces", () => {
     assert.equal(systemRoleLabelKey("  Developer "), "developer");
     assert.equal(systemRoleLabelKey("SUPERVISOR"), "supervisor");
-    assert.equal(systemRoleLabelKey("Owner"), "memberTierOwner");
+    assert.equal(systemRoleLabelKey("Owner"), "roleOwner");
   });
 
   it("returns null for a custom role or an unknown name", () => {
@@ -662,12 +663,49 @@ describe("invite helpers", () => {
     assert.equal(isValidInviteEmail(`${"a".repeat(320)}@example.com`), false);
   });
 
-  it("shortens a subject to eight characters without dashes", () => {
+  it("names a member by the first non-empty of name, phone, email", () => {
     assert.equal(
-      shortSubjectId("11111111-2222-3333-4444-555555555555"),
-      "11111111",
+      memberDisplayName(
+        {
+          display_name: " Sara  Ahmadi ",
+          phone: "+989121112233",
+          email: "s@x.example",
+        },
+        "en",
+      ),
+      "Sara Ahmadi",
     );
-    assert.equal(shortSubjectId("ab"), "ab");
+    assert.equal(
+      memberDisplayName(
+        { display_name: "", phone: "+989121112233", email: "s@x.example" },
+        "en",
+      ),
+      "09121112233",
+    );
+    assert.equal(
+      memberDisplayName(
+        { display_name: null, phone: null, email: "s@x.example" },
+        "en",
+      ),
+      "s@x.example",
+    );
+  });
+
+  it("never returns the subject id, even with no name, phone or email", () => {
+    const subject = "11111111-2222-3333-4444-555555555555";
+    const member = { subject, display_name: "" } as Member;
+    for (const locale of ["fa", "en"] as const) {
+      const name = memberDisplayName(member, locale);
+      assert.equal(name, messages[locale].memberUnnamed);
+      assert.equal(name.includes("1111"), false);
+    }
+  });
+
+  it("localizes a phone to the reader's digits", () => {
+    assert.equal(
+      memberDisplayName({ display_name: "", phone: "+989121112233" }, "fa"),
+      "۰۹۱۲۱۱۱۲۲۳۳",
+    );
   });
 });
 

@@ -4,6 +4,7 @@ import { Combobox, type ComboboxOption, Label } from "@manovaspace/ui";
 import { useMemo } from "react";
 import { useAccounts } from "../../lib/data/accounts";
 import { useI18n } from "../../lib/i18n";
+import { memberDisplayName } from "../../lib/members";
 
 /** Value of the "no account" choice; account subjects are never empty. */
 const NO_ACCOUNT = "__none__";
@@ -21,7 +22,7 @@ export function EmployeeAccountField({
   subject: string | undefined;
   onChange: (subject: string | undefined) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const accounts = useAccounts(true);
 
   const options = useMemo<ComboboxOption[]>(() => {
@@ -33,17 +34,19 @@ export function EmployeeAccountField({
       seen.add(account.subject);
       rows.push({
         value: account.subject,
-        label: account.display_name || account.subject,
-        description: account.display_name ? account.subject : undefined,
+        label: memberDisplayName(account, locale),
       });
     }
     // A link to an account the list does not return (another page, removed)
     // stays visible and selectable.
     if (subject && !seen.has(subject)) {
-      rows.push({ value: subject, label: subject });
+      rows.push({
+        value: subject,
+        label: memberDisplayName({ display_name: "" }, locale),
+      });
     }
     return rows;
-  }, [accounts.data, subject, t]);
+  }, [accounts.data, subject, t, locale]);
 
   return (
     <div className="space-y-1.5">

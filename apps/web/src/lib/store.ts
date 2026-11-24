@@ -7,10 +7,10 @@ import type { MessageKey } from "./i18n";
 
 export type Role = "developer" | "owner" | "admin" | "supervisor" | "staff";
 
-/** Translation key for each product role's label. Owner reuses the owner tier label. */
+/** Translation key for each product role's label. The product role Owner is not the organization tier. */
 export const ROLE_LABEL_KEYS: Record<Role, MessageKey> = {
   developer: "developer",
-  owner: "memberTierOwner",
+  owner: "roleOwner",
   admin: "admin",
   supervisor: "supervisor",
   staff: "staff",

@@ -6,11 +6,12 @@ import { useI18n } from "../../lib/i18n";
 import {
   type MemberRowActions,
   type MemberTier,
+  memberDisplayName,
   memberTierLabelKey,
 } from "../../lib/members";
 import Icon, { type IconName } from "../Icon";
 import ResponsiveSheet from "../Sheet";
-import { memberLabel } from "./MemberListItems";
+import { memberTierText } from "./MemberListItems";
 
 const rowLeading = "grid size-10 shrink-0 place-items-center rounded-xl";
 const neutralIcon = `${rowLeading} bg-muted text-muted-foreground`;
@@ -52,13 +53,13 @@ export function MemberActionsSheet({
   onAction: (action: MemberAction) => void;
   onClose: () => void;
 }) {
-  const { locale, localizeDigits, t } = useI18n();
-  const label = memberLabel(member, locale, localizeDigits);
+  const { locale, t } = useI18n();
+  const label = memberDisplayName(member, locale);
   return (
     <ResponsiveSheet
       variant="bottom"
       title={label}
-      subtitle={member.subject}
+      subtitle={memberTierText(member.tier, t)}
       onClose={onClose}
     >
       <div className="grid gap-5">
