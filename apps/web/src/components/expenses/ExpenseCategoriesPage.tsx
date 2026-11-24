@@ -178,8 +178,8 @@ function CategoryRow({ cat }: { cat: ExpenseCategory }) {
           variant={isActive ? "default" : "secondary"}
           className={
             isActive
-              ? "border-status-success/20 bg-status-success/15 text-[11px] text-success-ink"
-              : "text-[11px]"
+              ? "border-status-success/20 bg-status-success/15 text-xs text-success-ink"
+              : "text-xs"
           }
         >
           {isActive ? t("active") : t("inactive")}

@@ -62,19 +62,20 @@ export default function AppDrawer({
   );
 
   const headerTitle = (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       aria-haspopup="dialog"
       onClick={() => {
         onOpenChange(false);
         onOpenLauncher();
       }}
-      className="flex min-w-0 min-h-11 items-center gap-2.5 rounded-lg -ms-1.5 px-1.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-auto min-h-11 min-w-0 max-w-full justify-start gap-2.5 rounded-lg -ms-1.5 px-1.5 text-start shadow-none hover:bg-muted"
     >
       {headerIdentity}
       <span className="sr-only">{t("switchModule")}</span>
       <Icon name="switch" className="size-4 text-muted-foreground shrink-0" />
-    </button>
+    </Button>
   );
 
   return (

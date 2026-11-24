@@ -40,7 +40,7 @@ describe("ProfilePage name edit sheet integration", () => {
 
   it("renders a Name row button with accessible name and min 44px height", () => {
     assert.ok(
-      profileSource.includes("<button"),
+      profileSource.includes("<Button"),
       "Name row must be rendered as a button trigger",
     );
     assert.ok(

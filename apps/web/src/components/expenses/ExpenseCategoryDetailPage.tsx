@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExpenseCategory } from "@falak/core/api/generated";
-import { Button, EntityPagination, RowList } from "@manovaspace/ui";
+import { Button, EmptyState, EntityPagination, RowList } from "@manovaspace/ui";
 import {
   type QueryClient,
   useQuery,
@@ -29,7 +29,7 @@ import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { LoadingSpinner } from "../loading/LoadingSpinner";
-import { EmptyPanel, IconButton, TextField, ToneBadge } from "../ui";
+import { IconButton, TextField, ToneBadge } from "../ui";
 import { ExpenseRow } from "./ExpenseRow";
 
 /** Expenses per page in the expenses-in-category section. */
@@ -85,7 +85,7 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
       </p>
     );
   } else {
-    body = <EmptyPanel title={t("catalogEntryNotFound")} />;
+    body = <EmptyState title={t("catalogEntryNotFound")} />;
   }
 
   return (

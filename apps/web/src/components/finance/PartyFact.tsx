@@ -18,7 +18,7 @@ export function PartyFact({
 }) {
   return (
     <div className={cn("min-w-0 rounded-lg bg-muted/40 p-2.5", className)}>
-      <span className="block text-[11px] text-muted-foreground">{label}</span>
+      <span className="block text-xs text-muted-foreground">{label}</span>
       <span className="mt-0.5 block break-words font-semibold text-foreground">
         {/* The value reads left to right but aligns with the other facts. */}
         {ltr ? (

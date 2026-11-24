@@ -191,7 +191,7 @@ export default function ResponsiveSheet({
                 {children}
               </div>
               {footer && (
-                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-[2]">
+                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2">
                   {footer}
                 </SheetFooter>
               )}

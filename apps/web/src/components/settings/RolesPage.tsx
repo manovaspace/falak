@@ -4,6 +4,7 @@ import type { IamRole } from "@falak/core/api/generated";
 import {
   Button,
   Checkbox,
+  EmptyState,
   FieldMessage,
   FloatingActionButton,
   Input,
@@ -43,7 +44,7 @@ import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
 import { ListPage, PageAddButton } from "../page/ListPage";
 import ResponsiveSheet from "../Sheet";
-import { EmptyPanel, IconButton, ToneBadge } from "../ui";
+import { IconButton, ToneBadge } from "../ui";
 
 /** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
@@ -147,7 +148,7 @@ function RoleEditor({
           <Button
             type="submit"
             form="iam-role-form"
-            className="flex-[2] touch-target"
+            className="flex-2 touch-target"
             disabled={pending}
           >
             {editing ? t("save") : t("iamRoleCreate")}
@@ -272,7 +273,7 @@ function RoleEditor({
                             dir="ltr"
                             className={
                               locale === "fa"
-                                ? "text-start text-[11px] text-muted-foreground"
+                                ? "text-start text-xs text-muted-foreground"
                                 : "text-sm font-medium text-foreground"
                             }
                           >
@@ -359,7 +360,7 @@ export function RolesPage() {
     emptyFilteredMessage: t("iamRolesNoMatch"),
     clearFiltersLabel: t("clearFilter"),
     onClearFilters: () => setQuery(""),
-    emptyContent: <EmptyPanel title={t("iamRolesEmpty")} />,
+    emptyContent: <EmptyState title={t("iamRolesEmpty")} />,
     loadingRows: 4,
   };
 

@@ -34,8 +34,8 @@ export default function GlobalError({
               صفحه اصلی بازگردید.
             </p>
             {error.digest && (
-              <p className="mt-1 font-mono text-xs text-muted-foreground/80">
-                کد رهگیری: {error.digest}
+              <p className="mt-1 text-xs text-muted-foreground/80">
+                کد رهگیری: <code className="font-mono">{error.digest}</code>
               </p>
             )}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, SegmentedControl } from "@manovaspace/ui";
 import { useState } from "react";
 import { countsByColumn, useMovementSummary } from "../lib/data/reports";
 import { useI18n } from "../lib/i18n";
@@ -82,24 +82,26 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
         </div>
       ) : null}
 
-      <div className="segmented-control">
-        {periodModes.map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            className={mode === period.mode ? "is-active" : ""}
-            aria-pressed={mode === period.mode}
-            onClick={() => setPeriod({ ...period, mode })}
-          >
-            {t(periodModeKeys[mode])}
-          </button>
-        ))}
-      </div>
+      {/* min-h-11: kit segments are 28px tall until manovaspace/design-system#132 */}
+      <SegmentedControl
+        aria-label={t("reportPeriodMode")}
+        className="h-auto [&_button]:min-h-11"
+        options={periodModes.map((mode) => ({
+          value: mode,
+          label: t(periodModeKeys[mode]),
+        }))}
+        value={period.mode}
+        onChange={(value) => {
+          const mode = periodModes.find((m) => m === value);
+          if (mode) setPeriod({ ...period, mode });
+        }}
+      />
 
       <div className="flex items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border shadow-xs">
-        <button
+        <Button
           type="button"
-          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer"
+          variant="outline"
+          size="icon-touch"
           onClick={() =>
             selectPeriod(previousPeriod(selected, period.mode, locale))
           }
@@ -107,15 +109,16 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
           title={t("previousPeriod")}
         >
           <Icon name="chevron" className="-scale-x-100 rtl:scale-x-100" />
-        </button>
+        </Button>
 
         <strong className="text-sm font-semibold text-foreground">
           {formatPeriodTitle(selected, period.mode, locale)}
         </strong>
 
-        <button
+        <Button
           type="button"
-          className="touch-target p-2 rounded-lg hover:bg-surface-sunken border border-border text-foreground transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none disabled:hover:bg-transparent"
+          variant="outline"
+          size="icon-touch"
           disabled={!canGoNext}
           onClick={() =>
             selectPeriod(nextPeriod(selected, period.mode, locale))
@@ -124,7 +127,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
           title={t("nextPeriod")}
         >
           <Icon name="chevron" className="rtl:-scale-x-100" />
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">

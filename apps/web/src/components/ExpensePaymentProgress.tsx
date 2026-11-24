@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@manovaspace/ui";
+import { Progress } from "@manovaspace/ui/experimental";
 import { progressPercent } from "../lib/expense-payments";
 import type { Locale } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
@@ -45,24 +46,16 @@ export function ExpensePaymentProgress({
   if (variant === "compact") {
     return (
       <div className={cn("grid gap-1.5 w-full", className)}>
-        <div
-          role="progressbar"
+        <Progress
+          value={percent}
           aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className={cn(
-              "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
-              complete ? "bg-status-success" : "bg-primary",
-            )}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+          className={cn(
+            "h-1.5 bg-muted [&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
+            complete && "[&>[data-slot=progress-indicator]]:bg-status-success",
+          )}
+        />
         {hint && (
-          <div className="flex items-center justify-between gap-1 text-[10px] whitespace-nowrap text-muted-foreground">
+          <div className="flex items-center justify-between gap-1 text-xs whitespace-nowrap text-muted-foreground">
             <span
               className={cn(
                 "font-semibold",
@@ -97,22 +90,14 @@ export function ExpensePaymentProgress({
       >
         {label}
       </p>
-      <div
-        role="progressbar"
+      <Progress
+        value={percent}
         aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
-      >
-        <div
-          className={cn(
-            "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
-            complete ? "bg-status-success" : "bg-primary",
-          )}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+        className={cn(
+          "h-2.5 bg-muted [&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
+          complete && "[&>[data-slot=progress-indicator]]:bg-status-success",
+        )}
+      />
       {hint && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {remaining > 0 ? (

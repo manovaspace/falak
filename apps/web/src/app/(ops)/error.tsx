@@ -20,7 +20,7 @@ export default function OpsErrorBoundary({
   return (
     <div
       role="alert"
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 py-12 text-center"
+      className="flex min-h-96 flex-col items-center justify-center gap-4 px-6 py-12 text-center"
     >
       <div className="flex flex-col items-center gap-1.5">
         <h2 className="text-xl font-bold tracking-tight text-foreground">
@@ -30,8 +30,9 @@ export default function OpsErrorBoundary({
           {t("opsErrorDesc")}
         </p>
         {error.digest && (
-          <p className="mt-1 font-mono text-xs text-muted-foreground/80">
-            {t("errorDigest")}: {error.digest}
+          <p className="mt-1 text-xs text-muted-foreground/80">
+            {t("errorDigest")}:{" "}
+            <code className="font-mono">{error.digest}</code>
           </p>
         )}
       </div>

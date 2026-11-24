@@ -29,7 +29,7 @@ export function OrbitMotif() {
           strokeWidth="1"
         />
       ))}
-      <g className="origin-center [transform-box:view-box] animate-[orbit-travel_1.2s_ease-out_1_both] motion-reduce:animate-none">
+      <g className="origin-center transform-view-box animate-orbit-travel motion-reduce:animate-none">
         <circle
           cx="87"
           cy="159"

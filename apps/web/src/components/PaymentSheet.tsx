@@ -1,7 +1,7 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
-import { Button, cn, FieldMessage, Input, Label } from "@manovaspace/ui";
+import { Button, FieldMessage, Input, Label } from "@manovaspace/ui";
 import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/expenses";
@@ -47,14 +47,6 @@ export type PaymentSheetProps = {
   /** Records the payment; a rejected promise keeps the sheet open with its message. */
   onSubmit: (input: PaymentInput) => Promise<void>;
 };
-
-const pillClass = (selected: boolean) =>
-  cn(
-    "min-h-11 inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer",
-    selected
-      ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-      : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground",
-  );
 
 /** Bottom sheet that records one payment against an expense. */
 export function PaymentSheet({
@@ -231,29 +223,35 @@ export function PaymentSheet({
             className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
+            <Button
               type="button"
-              className={pillClass(false)}
+              variant="secondary"
+              size="touch"
+              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(expense.remaining)}
             >
               {t("paymentChipFull")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={pillClass(false)}
+              variant="secondary"
+              size="touch"
+              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(expense.remaining / 2)}
             >
               {t("paymentChipHalf")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={pillClass(false)}
+              variant="secondary"
+              size="touch"
+              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(value + PLUS_ONE_MILLION)}
             >
               {t("paymentChipPlusMillion")}
-            </button>
+            </Button>
           </div>
-          <p className="m-0 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <p className="m-0 flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{t("paymentRemainingHint")}</span>
             <span className="font-semibold tabular-nums text-foreground">
               <PriceValue amount={expense.remaining} locale={locale} />{" "}
@@ -289,15 +287,17 @@ export function PaymentSheet({
           </legend>
           <div className="flex flex-wrap items-center gap-1.5">
             {METHODS.map((option) => (
-              <button
+              <Button
                 key={option}
                 type="button"
+                variant={method === option ? "default" : "secondary"}
+                size="touch"
+                className="px-3 text-xs font-medium"
                 aria-pressed={method === option}
-                className={pillClass(method === option)}
                 onClick={() => setMethod(option)}
               >
                 {t(paymentMethodLabelKeys[option])}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>

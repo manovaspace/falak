@@ -101,10 +101,10 @@ describe("Movement step components", () => {
     );
   });
 
-  it("uses SearchableSelect for movement line reasons", () => {
+  it("uses Combobox for movement line reasons", () => {
     assert.ok(
-      details.includes("<SearchableSelect") && details.includes("line.reason"),
-      "Waste reasons must be chosen with SearchableSelect",
+      details.includes("<Combobox") && details.includes("line.reason"),
+      "Waste reasons must be chosen with Combobox",
     );
   });
 

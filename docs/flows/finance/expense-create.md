@@ -1,0 +1,81 @@
+---
+id: finance/expense-create
+module: finance
+personas: [owner, admin, developer]
+devices: [phone, tablet, desktop]
+routes: [/finance/expenses]
+permissions: [expenses.read, expenses.write]
+entitlement: finance
+status: current
+---
+
+# Create expense (ثبت خرید)
+
+## Job
+Record a purchase with its receipt photo, its amount, and whatever I have already paid.
+
+## Entry points
+- «ثبت خرید جدید» in the header of `/finance/expenses`, or the floating button below `lg`.
+- Both push `/finance/expenses?action=expense` (`apps/web/src/app/(ops)/layout.tsx`, `handleAction`).
+- Staff never get the wizard. The gate is the role and the `finance` module, not `expenses.write` (`apps/web/src/lib/operations.ts`).
+
+## Steps
+1. Step «فاکتور» (Receipt). The photo is optional: «عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.». Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Tap the attached photo to view it full size, or change or remove it. Primary button: «ادامه» with a photo, «ادامه بدون تصویر» without.
+2. Step «جزئیات خرید» (Expense Details), fields in this order:
+   - «تاریخ خرید» (purchase date). Defaults to today. Quick links «امروز» and «دیروز».
+   - «دسته‌بندی هزینه» (category). Opens a picker sheet with search. Defaults to the first active category.
+   - «عنوان خرید» (title). Optional.
+   - «مبلغ هزینه» (amount), in «تومان».
+   - «حساب» (account). Picker with «بدون حساب» (no account), shown while paid is 0. «افزودن حساب» adds one inline.
+   - «تامین‌کننده» (provider). Picker with «بدون تامین‌کننده». «افزودن تامین‌کننده» adds one inline.
+   - «پرداخت‌شده» (paid), in «تومان». The checkbox «تسویه کامل» (paid in full) sets paid to the amount and follows later amount edits. Typing in paid clears the checkbox.
+   - «تاریخ سررسید» (due date). Shown only while amount > 0 and paid < amount.
+   - «توضیحات و اقلام» (notes). Optional.
+3. Tap «ثبت» (Record). It is disabled until: amount > 0, a category is set, paid is not above amount, and an account is set when paid > 0.
+4. Success shows «خرید جا گرفت و ذخیره شد!» with «بازگشت به خانه» (Return home), which closes the wizard. The list refreshes.
+
+## States
+- **Loading:** the category picker shows its loading state while categories load.
+- **Submitting:** «ثبت» shows a spinner. Further taps are ignored.
+- **Submit error:** a message appears above the actions with a retry button that resends the same values. The copy depends on the cause:
+  - no connection while offline: «دستگاه آفلاین است؛ تغییرات ذخیره نشدند.»
+  - server unreachable: «به سرور وصل نشدیم؛ ...»
+  - plan limit: «به سقف طرح رسیده.»
+  - suspended or expired subscription, and storage mismatch: their own copy
+  - anything else: «کارش جور ونشد. یه دفه دیگه امتحان کنین.»
+- **File error:** «فایل از ۱۰ مگابایت بزرگتره؛ یه فایل کوچیکتر بفرستین.» (over 10 MiB) or «فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه.» (other type). The file is not attached.
+- **Draft restored:** reopening the wizard restores the last values and step (see Rules).
+- **Success:** the success screen replaces the form.
+- **No permission:** the wizard opens for any non-staff role. Without `expenses.write` the submit fails with the generic error (inferred from the API route guard; see Open questions).
+
+## Rules
+- Amounts and paid are whole «تومان» digits.
+- The purchase time sent is 12:00 UTC of the chosen day, so the day stays stable in Tehran.
+- Only money actually paid becomes a payment. Paid of 0 sends no `paidAmount`.
+- The due date is sent only when the field is shown and set. Title and notes are trimmed; empty values are not sent.
+- Photo limits: JPEG, PNG or PDF; at most 10 MiB (`apps/web/src/components/wizards/ExpenseWizard.tsx`).
+- Draft: saved 400 ms after a change to localStorage key `falak.draft.<orgId>.expenses`, one entry per signed-in user. A photo is kept only while its data URL is at most 2,000,000 characters; a larger photo is dropped and the text stays. Empty drafts are not saved. Sign-out clears all drafts (`signOut` in `apps/web/src/lib/auth-client.ts`).
+- Closing (X) with no photo, no amount and no title closes at once and clears the draft, even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» clears the draft.
+- The account and provider pickers list active rows only. An inline add selects the new row.
+- With a photo attached, the photo step shows a notice about future OCR («در نسخه آینده، موتور هوشمند...»). No extraction runs in code.
+
+## Acceptance
+- Given step 2 with amount 500000 and a category, paid empty, when the owner taps «ثبت» at 390, then the success screen «خرید جا گرفت و ذخیره شد!» shows and the list refreshes.
+- Given paid 300000 and no account at 768, then «ثبت» is disabled and the account field shows «برای ثبت پرداخت، اول حساب رو انتخاب کن.».
+- Given paid above amount at 390, then the paid field shows «مبلغ پرداختی از مبلغ خرید بیشتر است.» and «ثبت» is disabled.
+- Given «تسویه کامل» is checked with amount 800000 at 1440, when the amount changes to 900000, then paid reads 900000.
+- Given a 12 MB photo at 390, when the owner chooses it, then «فایل از ۱۰ مگابایت بزرگتره؛ ...» shows and no photo attaches.
+- Given an amount typed and the page reloaded at 768, when the owner reopens the wizard, then the amount and the step are restored.
+- Given the server answers a plan limit on submit at 390, then «به سقف طرح رسیده.» shows with a retry button and the values stay.
+
+## Screens
+- `/finance/expenses?action=expense` at 390, 768, 1440 (photo step; details step; success)
+
+## Open questions
+- The wizard and its entry button do not check `expenses.write`. A role with only `expenses.read` sees a form that fails on submit. Gate it?
+- Closing with only notes, an account or a provider typed clears the draft with no prompt. The prompt covers only photo, amount and title. Intended?
+- A draft that names an account or provider deactivated since it was saved: the picker lists active rows only, so the label is blank while the id still submits (inferred). Drop the id or keep it?
+- «امروز» and «دیروز» use the device clock. Overdue uses the Tehran day on the server. Near midnight they can disagree. Which clock is the business clock?
+- The upload hint says «JPG، PNG، WebP یا PDF»; the code accepts only JPEG, PNG and PDF. Fix the copy or the code.
+- The notes label «توضیحات و اقلام» (Notes & Items) suggests line items, but the wizard has no line items. Keep the label?
+- The OCR notice promises a future feature. Keep it?

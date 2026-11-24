@@ -1,10 +1,14 @@
 ---
+read_with:
+  - clients/manova/falak/docs/ui/rules.md
+  - clients/manova/falak/docs/ui/decisions.md
 see_also:
   - handbook/docs/clients/manova/products/falak/overview.md
-  - handbook/docs/clients/manova/products/falak/web-requirements.md
 ---
 
 Read the repo guide first: [../../AGENTS.md](../../AGENTS.md).
+
+Before any UI work read [docs/ui/rules.md](../../docs/ui/rules.md), [docs/ui/decisions.md](../../docs/ui/decisions.md) and the flow spec in [docs/flows/](../../docs/flows/README.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

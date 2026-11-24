@@ -56,7 +56,7 @@ describe("ItemList markup", () => {
     assert.match(html, /<button\b[^>]*data-slot="row-action"/);
     assert.match(
       html,
-      /<tr\b[^>]*data-row-id="item-1"[^>]*>[\s\S]*?<button type="button"/,
+      /<tr\b[^>]*data-row-id="item-1"[^>]*>[\s\S]*?<button\b[^>]*type="button"/,
     );
     assert.doesNotMatch(html, /role="button"/);
   });

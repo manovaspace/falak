@@ -53,8 +53,13 @@ describe("PaymentSheet controls", () => {
 
   it("gives the method and amount pills a 44px hit area", () => {
     assert.ok(
-      source.includes('"min-h-11 inline-flex items-center'),
-      "pillClass base must start with min-h-11 inline-flex items-center",
+      source.includes('size="touch"'),
+      'the method and amount pills must be kit Buttons with size="touch" (44px)',
+    );
+    assert.equal(
+      /<button\b/.test(source),
+      false,
+      "the pills must not be raw buttons",
     );
   });
 });

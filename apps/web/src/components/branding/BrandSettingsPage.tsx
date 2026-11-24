@@ -481,7 +481,7 @@ function ForbiddenBrand() {
     <section
       role="alert"
       aria-labelledby="brand-forbidden-title"
-      className="mx-auto flex min-h-[52vh] w-full max-w-md flex-col items-center justify-center gap-4 text-center"
+      className="mx-auto flex min-h-96 w-full max-w-md flex-col items-center justify-center gap-4 text-center"
     >
       <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <LockIcon className="size-7" aria-hidden="true" />

@@ -157,7 +157,7 @@ export function ExpenseRevisionView({
               <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {snapshotRows(data.snapshot, ctx).map((row) => (
                   <div key={row.field} className="rounded-lg bg-muted/40 p-2.5">
-                    <dt className="block text-[11px] text-muted-foreground">
+                    <dt className="block text-xs text-muted-foreground">
                       {row.label}
                     </dt>
                     <dd className="m-0 mt-0.5 text-xs font-semibold text-foreground">

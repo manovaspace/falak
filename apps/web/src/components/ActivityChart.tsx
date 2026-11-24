@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@manovaspace/ui";
 import { useI18n } from "../lib/i18n";
 import { actionMeta } from "../lib/operations";
 import {
@@ -8,7 +9,6 @@ import {
   sumCounts,
   totalOf,
 } from "../lib/period";
-import { EmptyPanel } from "./ui";
 
 export type ChartBucket = { label: string; counts: ActionCounts };
 
@@ -35,7 +35,7 @@ export default function ActivityChart({
         <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
       </div>
       {maxTotal === 0 ? (
-        <EmptyPanel title={t("noPeriodActivity")} />
+        <EmptyState title={t("noPeriodActivity")} />
       ) : (
         <>
           <p className="chart-hint">{t("chartHint")}</p>

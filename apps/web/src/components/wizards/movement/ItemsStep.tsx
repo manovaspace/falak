@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, EmptyState } from "@manovaspace/ui";
 import { useMemo } from "react";
 import { countLabel } from "../../../lib/count-label";
 import {
@@ -15,7 +15,6 @@ import {
   itemPickerRequest,
 } from "../../../lib/item-picker";
 import type { MovementKind } from "../../../lib/movements/rules";
-import { EmptyPanel } from "../../ui";
 import { ItemPicker } from "../ItemPicker";
 import { StepSection } from "../StepContent";
 import { ItemSelectCard, localized } from "../WizardComponents";
@@ -121,12 +120,12 @@ export function ItemsStep({
         )}
         emptyState={
           picker.query || picker.categoryId ? (
-            <EmptyPanel
+            <EmptyState
               title={t("noItemsFound")}
               description={t("noItemsFoundHint")}
             />
           ) : filtersByStock ? (
-            <EmptyPanel
+            <EmptyState
               title={t("noStockInLocation")}
               description={t("noStockForOperation")}
               action={
@@ -136,7 +135,7 @@ export function ItemsStep({
               }
             />
           ) : (
-            <EmptyPanel
+            <EmptyState
               title={t("noItemsYet")}
               description={t("noItemsYetHint")}
             />

@@ -28,7 +28,7 @@ describe("no raw palette classes", () => {
           continue;
         }
         if (!/\.tsx$/.test(entry.name)) continue;
-        if (/\.(test|stories)\.tsx$/.test(entry.name)) continue;
+        if (/\.test\.tsx$/.test(entry.name)) continue;
         const source = fs.readFileSync(fullPath, "utf-8");
         if (RAW_PALETTE.test(source)) {
           offenders.push(

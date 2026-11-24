@@ -3,7 +3,6 @@ see_also:
   - handbook/docs/clients/manova/products/falak/overview.md
   - handbook/docs/clients/manova/products/falak/architecture.md
   - handbook/docs/clients/manova/products/falak/tenancy-and-access.md
-  - handbook/docs/clients/manova/products/falak/web-requirements.md
   - handbook/docs/clients/manova/products/falak/modules/inventory.md
   - handbook/docs/clients/manova/products/falak/modules/finance.md
   - handbook/docs/clients/manova/products/falak/modules/people.md
@@ -17,15 +16,22 @@ see_also:
 
 # falak
 
-Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and expenses use the Go API and PostgreSQL; People (payroll and KPI records) is a separately subscribed module stored on the API as one versioned document per organization. Follows Goldstein/Abshodeh (`~/Dev/abshodeh`) UI/UX conventions and `@manovaspace/ui` design system. Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
+Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and expenses use the Go API and PostgreSQL; People (payroll and KPI records) is a separately subscribed module stored on the API as one versioned document per organization. UI is built on the `@manovaspace/ui` kit; the UI rules are in [`docs/ui/rules.md`](docs/ui/rules.md). Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
 ## Product constraints
 
-**Mobile and tablet first, together; desktop second.** Design and verify every screen at 390 px and 768 px before 1440 px. Tables become lists/cards below `md`, multi-step flows use full-screen sheets below `md`, touch targets are ≥ 44×44 px, no hover-only affordances.
+**Mobile and tablet first, together; desktop second.** All UI rules: [`docs/ui/rules.md`](docs/ui/rules.md).
 
-**Finance and Expenses domain boundary (ADR-052, ADR-053).** `finance` owns expenses, payments, and expense categories; `inventory` owns stock, items, locations, and movements. They are two bounded modules in one deployable, interacting strictly across Go port interfaces with no direct cross-module SQL queries. Expense lines exist as a relational table (`expense_lines`), with organization capability `expense_lines_enabled` controlling UI and validation. Keep expense data access behind typed API clients, and preserve module boundaries.
+## Finance and expenses boundary (ADR-052, ADR-053)
 
-Rules, verification checklist and the expenses boundary: [`docs/PRODUCT-CONSTRAINTS.md`](docs/PRODUCT-CONSTRAINTS.md) and the handbook page `handbook/docs/clients/manova/products/falak/web-requirements.md`.
+Finance and expenses are an active, bounded module — not a pending separation. `finance` owns expenses, payments and expense categories; `inventory` owns stock, items, locations and movements. They are two bounded modules in one deployable.
+
+- **Cross-module access goes through Go port interfaces.** An expense references inventory items but never writes inventory tables. Do not query or join another module's tables directly; a new cross-module read needs a port method and a contract test.
+- **The `inventory` and `finance` entitlement keys are the product boundary.** They gate screens and routes. Service extraction remains a later deploy decision, made possible by the ports, not a rewrite.
+- **Expense data access stays behind typed API clients** — `apps/web/src/lib/data/expenses.ts` in the web app. Inventory, expenses and identity remain API/PostgreSQL-backed.
+- **`expense_lines` is a real relational table.** Expense lines alter totals, tax calculations, reports and inventory movements, so they are not stored in the optional `extras` JSON. The organization capability `expense_lines_enabled` toggles UI presentation and API line-item validation; the table stays intact for every tenant.
+- **Optional fields are configuration, not schema.** Required fields stay relational columns; optional fields live in a validated `extras` JSON column carrying a schema version, checked against a per-organization allowlist. No per-tenant DDL.
+- **Expense work is active.** Do not describe expenses as paused or pending separation.
 
 ## Commands
 
@@ -49,7 +55,7 @@ Dev server runs on **port 10102**.
 
 ## Stack
 
-- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. English is a labelled beta: login, shell and navigation, Home, the inventory list, the movement wizard, Activity and Settings are translated; catalog editing, People, Reports, Team internals and expenses stay Persian.
+- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n.test.ts`).
 - `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the API-backed People document. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permission `people.manage`). The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
@@ -59,12 +65,14 @@ Dev server runs on **port 10102**.
 
 ## Non-negotiables
 
-1. **Zero raw inline styles or hex codes** — never use `style={{ color: ... }}` or hardcoded hex. Use Tailwind semantic tokens (`bg-card`, `border-border`, `text-foreground`).
-2. **Import UI from `@manovaspace/ui` only** — never import raw primitives or third-party icons (`lucide-react`, `react-icons`) directly in apps. Before writing UI, read `apps/web/node_modules/@manovaspace/ui/dist/agents/index.md`.
-3. **Bilingual Persian/English consistency** — all user-visible numerals on `fa` pages must render in Persian (`۰-۹`) via `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`.
-4. **Adaptive Shell (Desktop + Mobile)** — mobile and tablet first, verified at 390 px and 768 px before 1440 px. `NavRail` appears from `lg`, `ShellHeader` at every width, and thumb navigation in the bottom bar below `lg`. No phone mock-up frame on desktop.
-5. **Entity Browser standard** — all directories, tables, movement ledgers, catalog screens, and employee lists must use `EntityBrowser` with search, filter chips, and empty states.
-6. **Persistence boundaries** — Inventory, expenses, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema, one versioned document per organization) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
+1. **Read the UI truth first.** Before any UI work read [`docs/ui/rules.md`](docs/ui/rules.md), [`docs/ui/decisions.md`](docs/ui/decisions.md) and the flow spec in [`docs/flows/`](docs/flows/README.md). Record every new owner decision in `docs/ui/decisions.md` the day it is made, then update the rule.
+2. **Code and rules agree.** When code and `docs/ui/rules.md` disagree, fix one of them in the same pull request. `docs/archive/` is history, never a spec.
+3. **Kit first.** A UI gap is fixed in `@manovaspace/ui`, released, then adopted. Import UI only from `@manovaspace/ui`, icons only through `components/Icon.tsx`; read `apps/web/node_modules/@manovaspace/ui/dist/agents/index.md` before writing UI.
+4. **Tokens only.** Semantic Tailwind tokens; no hex, no raw palette classes, no inline `style` except computed widths.
+5. **Phone and tablet first.** Verify at 390 and 768 px before 1440 px, RTL at every width, 44 px touch targets.
+6. **Copy lives in the catalogs.** Every string is in `apps/web/src/lib/i18n.tsx` in `fa` and `en`; Persian digits on `fa` pages via `DataValue` / `localizeDigits`.
+7. **One pattern per page type.** Lists render through `components/page/ListPage.tsx`; flows open in sheets; no toasts.
+8. **Persistence boundaries** — Inventory, expenses, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema, one versioned document per organization) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
 
 ## Engineering gotchas
 
@@ -125,12 +133,15 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 
 | Topic | Path |
 | --- | --- |
-| Frontend architecture (current implementation, under redesign) | `docs/FRONTEND_ARCHITECTURE.md` |
+| Frontend architecture (current implementation) | `docs/FRONTEND_ARCHITECTURE.md` |
 | Accounts, invitations and access | `docs/accounts-and-access.md` |
 | Falak overview | `handbook/docs/clients/manova/products/falak/overview.md` |
 | Falak architecture | `handbook/docs/clients/manova/products/falak/architecture.md` |
 | Tenancy and access | `handbook/docs/clients/manova/products/falak/tenancy-and-access.md` |
-| Web requirements | `handbook/docs/clients/manova/products/falak/web-requirements.md` |
+| UI rules | `docs/ui/rules.md` |
+| UI and product decisions (dated) | `docs/ui/decisions.md` |
+| Flow specs | `docs/flows/README.md` |
+| Archived plans and specs (history only) | `docs/archive/` |
 | Inventory module | `handbook/docs/clients/manova/products/falak/modules/inventory.md` |
 | Finance module | `handbook/docs/clients/manova/products/falak/modules/finance.md` |
 | People module | `handbook/docs/clients/manova/products/falak/modules/people.md` |
@@ -166,19 +177,14 @@ falak/
 - [ ] `bun run typecheck` exits 0
 - [ ] `bun run lint` exits 0
 - [ ] `bun run build` exits 0
-- [ ] Docs updated in `handbook/docs/clients/manova/products/falak/` if specs or UX changed
+- [ ] `bun run check:ui` exits 0
+- [ ] UI changes: attach the `bun run ui:gallery` contact sheet for changed routes
+- [ ] UI or flow changed: `docs/ui/rules.md`, `docs/ui/decisions.md` and the flow spec in `docs/flows/` updated in the same pull request
 
 ## Do / don't
 
 
-- **UI System & Design Tokens (Abshodeh / Goldstein standard)**:
-  - Always import UI from `@manovaspace/ui` and tokens from `@manovaspace/tokens`.
-  - **Zero Raw Inline Styles**: Never use ad-hoc `style={{ color: "var(--primary)" }}` or `style={{ borderColor: ... }}`. Always use standard Tailwind semantic tokens: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-surface-sunken`, `bg-primary`.
-  - **Adaptive Shell (Desktop + Mobile)**: Mobile and tablet first, verified at 390 px and 768 px before 1440 px. `ShellHeader` sits at every width; from `lg` it pairs with the `@manovaspace/ui` `NavRail` and a wide fluid content area (`max-w-7xl`), and below `lg` the layout adds greasy-thumb bottom navigation and the 4-Action Wizard. Never frame desktop as a phone mock-up.
-  - **Entity Browser Standard**: All directories, balance tables, movement audit logs, and catalog screens MUST follow the `EntityBrowser` pattern (`@manovaspace/ui`): search toolbar, filter chips, responsive data table, and empty states.
-  - **Persian/Bilingual Conventions**: All user-visible numerals on `fa` pages MUST render in Persian numerals (`۰-۹`) using `<DataValue>`, `DecimalInput`, and `formatLocaleNumber`, with clean Latin numbers (`0-9`) in API and state.
-  - **Typography Tokens**: Vazirmatn is the only webfont loaded. Every `--font-*` role in `public/theme.json` must resolve to `var(--font-vazirmatn)`; `--font-mono` is only for machine-readable ASCII. Never apply `font-mono` to labels, numbers, dates or Persian text — an unloaded family falls back to the system font and breaks consistency.
-  - **Storage Compatibility**: Cold-chain storage requirements (`icebox` ❄️, `fridge` 🧊, `ambient` 📦) must be verified when assigning items to storage capabilities.
+- **Storage compatibility:** items carry a storage condition (`icebox`, `fridge`, `ambient`); the API refuses a movement into a location that cannot hold it (`StorageMismatch`, `apps/api/internal/modules/inventory/movement_batches.go`).
 - Import domain/storage from `@falak/core` — not duplicated under the app.
 - Expense, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f APP_DB_ROLE=falak go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; The People document is API-backed; the client never decides authorization.
@@ -197,8 +203,6 @@ bun run lint
 bun run build
 cd apps/api && GOWORK=off go build ./...
 ```
-
-History (`/inventory/history`) filters live in the URL; item selection uses the dedicated `/inventory/history/items` picker page.
 
 <!-- manova:conventions v1 — generated from manovaspace/ci conventions/core.md; edit it there -->
 ## Shared conventions

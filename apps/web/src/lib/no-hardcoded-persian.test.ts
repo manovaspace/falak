@@ -39,9 +39,6 @@ const ALLOW: Record<string, string> = {
     "workspace opener form, static Persian copy and error text, no i18n provider",
 };
 
-// Storybook stories and fixtures hold sample content, not shipped UI text.
-const STORY_FILE = /^stories\/|\.stories\.tsx?$/;
-
 const ROOT = path.resolve(__dirname, "..");
 
 function sourceFiles(directory: string, out: string[] = []): string[] {
@@ -69,7 +66,7 @@ describe("no hard-coded Persian outside the i18n catalog", () => {
   it("has no Persian script outside the allow-lists", () => {
     const violations: string[] = [];
     for (const rel of sourceFiles(ROOT)) {
-      if (STORY_FILE.test(rel) || rel in ALLOW) continue;
+      if (rel in ALLOW) continue;
       const lines = fs.readFileSync(path.join(ROOT, rel), "utf-8").split("\n");
       lines.forEach((line, index) => {
         if (PERSIAN_SCRIPT.test(line)) {

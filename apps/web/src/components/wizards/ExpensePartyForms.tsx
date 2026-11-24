@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@manovaspace/ui";
+import { Button, Input } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import type { FinanceAccountInput } from "../../lib/data/finance-accounts";
 import type { ProviderInput } from "../../lib/data/providers";
@@ -32,7 +32,7 @@ function PartyTextField({
         <span>{label}</span>
         {required && <span className="text-destructive ms-1">*</span>}
       </label>
-      <input
+      <Input
         id={id}
         type="text"
         value={value}

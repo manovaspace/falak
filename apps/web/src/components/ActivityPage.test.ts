@@ -46,7 +46,7 @@ describe("ActivityPage responsive ledger", () => {
       "The load-more footer must stay outside the breakpoint switch",
     );
     assert.ok(
-      pageContent.includes("<button") &&
+      pageContent.includes("<Button") &&
         !pageContent.includes('role="button"') &&
         !pageContent.includes("rowKeyActivates(event)"),
       "Table rows keep keyboard activation through a button action, not a role on the row",

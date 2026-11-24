@@ -4,6 +4,21 @@
 @source "../../node_modules/@manovaspace/ui/dist";
 @source "../../../../packages";
 
+@theme {
+  --animate-orbit-travel: orbit-travel 1.2s ease-out 1 both;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility transform-view-box {
+  transform-box: view-box;
+}
+
 @theme inline {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -62,6 +77,22 @@
   --google-red: #ea4335;
   --google-yellow: #fbbc05;
   --google-green: #34a853;
+  /* Ink on a soft tint for each item avatar tone, the warning chips and the
+     count on a danger badge. Each pair is one tone class. */
+  --avatar-green-ink: #385041;
+  --avatar-green-soft: #e4eadf;
+  --avatar-gold-ink: #8c6018;
+  --avatar-sand-ink: #765e34;
+  --avatar-sand-soft: #eee6d7;
+  --avatar-blue-ink: #396b77;
+  --avatar-blue-soft: #e1eef1;
+  --avatar-rose-ink: #855767;
+  --avatar-rose-soft: #f3e5e9;
+  --avatar-clay-ink: #8a553a;
+  --avatar-clay-soft: #f1e3da;
+  --warning-ink: #805618;
+  --warning-icon-ink: #875c15;
+  --danger-foreground: #fff;
   --shadow-sm: 0 1px 2px rgb(26 26 26 / 5%), 0 5px 18px rgb(26 26 26 / 4%);
   --shadow-md: 0 18px 60px rgb(26 26 26 / 14%);
   --radius-sm: 0.5rem;
@@ -155,11 +186,9 @@ html[dir="rtl"] .action-card__copy,
 html[dir="rtl"] .activity-row__copy,
 html[dir="rtl"] .entity-card__copy,
 html[dir="rtl"] .management-row > span:nth-child(2),
-html[dir="rtl"] .location-card > strong,
 html[dir="rtl"] .review-context > span,
 html[dir="rtl"] .review-line > span,
-html[dir="rtl"] .filter-pill,
-html[dir="rtl"] .segmented-control button {
+html[dir="rtl"] .filter-pill {
   direction: rtl;
   text-align: right;
 }
@@ -239,7 +268,7 @@ html[dir="rtl"] .dialog {
   height: 1.2rem;
   padding-inline: 0.3rem;
   border-radius: 999px;
-  color: #fff;
+  color: var(--danger-foreground);
   background: var(--danger);
   box-shadow: 0 0 0 2px var(--surface);
   font-size: 0.66rem;
@@ -331,7 +360,7 @@ html[dir="rtl"] .management-row--action > svg {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 1rem;
-  color: #4a5750;
+  color: var(--slate-ink);
   background: var(--slate-soft);
 }
 
@@ -509,7 +538,6 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .section-heading button,
-.text-action,
 .row-action {
   color: var(--brand);
   background: transparent;
@@ -877,7 +905,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .sheet-option__icon--neutral {
-  color: var(--muted-foreground, #4a5750);
+  color: var(--muted-foreground);
   background: var(--slate-soft);
 }
 
@@ -916,20 +944,6 @@ html[dir="rtl"] .management-row--action > svg {
   font-weight: 650;
 }
 
-.field__control {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.field__control > svg {
-  position: absolute;
-  z-index: 1;
-  inset-inline-start: 1rem;
-  color: var(--faint);
-  pointer-events: none;
-}
-
 .field input,
 .field select {
   width: 100%;
@@ -945,10 +959,6 @@ html[dir="rtl"] .management-row--action > svg {
     box-shadow 150ms ease;
 }
 
-.field__control > svg + input {
-  padding-inline-start: 3rem;
-}
-
 .field input:focus,
 .field select:focus {
   border-color: var(--brand);
@@ -959,11 +969,6 @@ html[dir="rtl"] .management-row--action > svg {
 .field input::placeholder {
   /* Placeholder text is text: use the AA muted role, not the decorative faint. */
   color: var(--muted-foreground);
-}
-
-.field__error {
-  color: var(--danger);
-  font-size: 0.76rem;
 }
 
 /* The class sits on the kit SearchInput wrapper, which is the bordered box. */
@@ -997,7 +1002,7 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .badge--warning {
-  color: #805618;
+  color: var(--warning-ink);
   background: var(--gold-soft);
 }
 
@@ -1055,10 +1060,6 @@ html[dir="rtl"] .management-row--action > svg {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.segmented-control.inventory-tabs {
-  margin-bottom: 0.75rem;
 }
 
 .inventory-toolbar {
@@ -1127,8 +1128,8 @@ html[dir="rtl"] .management-row--action > svg {
 .item-avatar {
   display: grid;
   place-items: center;
-  color: #385041;
-  background: #e4eadf;
+  color: var(--avatar-green-ink);
+  background: var(--avatar-green-soft);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -1141,24 +1142,24 @@ html[dir="rtl"] .management-row--action > svg {
 }
 
 .item-avatar--gold {
-  color: #8c6018;
-  background: #fbefd3;
+  color: var(--avatar-gold-ink);
+  background: var(--gold-soft);
 }
 .item-avatar--sand {
-  color: #765e34;
-  background: #eee6d7;
+  color: var(--avatar-sand-ink);
+  background: var(--avatar-sand-soft);
 }
 .item-avatar--blue {
-  color: #396b77;
-  background: #e1eef1;
+  color: var(--avatar-blue-ink);
+  background: var(--avatar-blue-soft);
 }
 .item-avatar--rose {
-  color: #855767;
-  background: #f3e5e9;
+  color: var(--avatar-rose-ink);
+  background: var(--avatar-rose-soft);
 }
 .item-avatar--clay {
-  color: #8a553a;
-  background: #f1e3da;
+  color: var(--avatar-clay-ink);
+  background: var(--avatar-clay-soft);
 }
 
 .balance-value {
@@ -1193,15 +1194,6 @@ html[dir="rtl"] .management-row--action > svg {
   border-color: var(--brand);
   color: white;
   background: var(--brand);
-}
-
-.empty-state {
-  display: grid;
-  min-height: 12rem;
-  place-items: center;
-  align-content: center;
-  gap: 0.75rem;
-  color: var(--muted-foreground);
 }
 
 .filter-row {
@@ -1296,7 +1288,7 @@ html[dir="rtl"] .management-row--action > svg {
 
 .filter-pill__count--low {
   background: var(--gold-soft);
-  color: #805618;
+  color: var(--warning-ink);
 }
 
 .filter-pill__count--out {
@@ -1309,40 +1301,6 @@ html[dir="rtl"] .management-row--action > svg {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin-bottom: 1.25rem;
-}
-
-.segmented-control {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 0.7rem;
-  max-width: 32rem;
-  margin-bottom: 1.5rem;
-  padding: 0.35rem;
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-}
-
-.segmented-control button {
-  display: flex;
-  min-width: 0;
-  min-height: 3.1rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding-inline: 0.5rem;
-  border-radius: 0.75rem;
-  font-size: 0.85rem;
-  text-align: center;
-  color: var(--muted-foreground);
-  background: transparent;
-  font-weight: 650;
-}
-
-.segmented-control button.is-active {
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .report-card {
@@ -1838,48 +1796,6 @@ html[dir="rtl"] .period-picker__button svg {
   margin-top: 1.25rem;
 }
 
-.location-card {
-  display: grid;
-  min-height: 7rem;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  text-align: start;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.location-card > span {
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  place-items: center;
-  border-radius: 0.75rem;
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.location-card > span svg {
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
-.location-card > svg {
-  color: transparent;
-}
-
-.location-card.is-selected {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
-}
-
-.location-card.is-selected > svg {
-  color: var(--brand);
-}
-
 .draft-list,
 .review-list {
   display: grid;
@@ -1978,19 +1894,6 @@ html[dir="rtl"] .period-picker__button svg {
   .allocation-head {
     display: none;
   }
-}
-
-.text-action {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 1rem;
-  padding: 0.25rem;
-  font-size: 0.78rem;
-}
-
-.text-action svg {
-  width: 1rem;
 }
 
 .review-context {
@@ -2146,7 +2049,7 @@ body.dialog-open {
 }
 
 .dialog__symbol--warning {
-  color: #875c15;
+  color: var(--warning-icon-ink);
   background: var(--gold-soft);
 }
 
@@ -2273,10 +2176,6 @@ body.dialog-open {
 
   .location-grid {
     grid-template-columns: 1fr;
-  }
-
-  .location-card {
-    min-height: 5.5rem;
   }
 
   .allocation-row {

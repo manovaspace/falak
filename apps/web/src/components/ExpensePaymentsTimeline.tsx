@@ -42,7 +42,7 @@ export function ExpensePaymentsTimeline({
           {t("payments")}
         </span>
         {payments.length > 0 && (
-          <span className="text-[11px] text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {localizeDigits(String(activeCount))}
           </span>
         )}
@@ -50,7 +50,7 @@ export function ExpensePaymentsTimeline({
 
       {error && (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
-          <p className="m-0 text-[11px] text-destructive">
+          <p className="m-0 text-xs text-destructive">
             {t("paymentsLoadFailed")}
           </p>
           {onRetry && (
@@ -69,7 +69,7 @@ export function ExpensePaymentsTimeline({
 
       {payments.length === 0 ? (
         error ? null : (
-          <p className="m-0 rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">
+          <p className="m-0 rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
             {loading ? t("commonLoading") : t("noPaymentsYet")}
           </p>
         )
@@ -105,21 +105,21 @@ export function ExpensePaymentsTimeline({
                     </span>
                     <Badge
                       variant="secondary"
-                      className="py-0 px-1.5 text-[10px] font-normal"
+                      className="py-0 px-1.5 text-xs font-normal"
                     >
                       {t(paymentMethodLabelKeys[payment.method])}
                     </Badge>
                     {voided && (
                       <Badge
                         variant="outline"
-                        className="py-0 px-1.5 text-[10px] font-normal text-muted-foreground"
+                        className="py-0 px-1.5 text-xs font-normal text-muted-foreground"
                       >
                         {t("voidedPayment")}
                       </Badge>
                     )}
                   </div>
 
-                  <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                  <div className="space-y-0.5 text-xs text-muted-foreground">
                     {payment.recordedByName && (
                       <p className="m-0">
                         {t("operator")}:{" "}

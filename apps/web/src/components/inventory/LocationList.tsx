@@ -137,7 +137,7 @@ export function LocationList({
               <TableRow
                 key={location.id}
                 data-row-id={location.id}
-                className="h-[52px] cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
+                className="h-13 cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
                 onClick={() => onOpenLocation(location.id)}
               >
                 <TableCell className="py-2.5 px-3">

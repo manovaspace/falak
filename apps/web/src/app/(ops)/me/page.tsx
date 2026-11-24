@@ -7,9 +7,9 @@ import webPackage from "../../../../package.json";
 import LanguageSettings from "../../../components/LanguageSettings";
 import { AccountActions } from "../../../components/me/AccountActions";
 import { SignInMethods } from "../../../components/me/SignInMethods";
+import OrgWorkspaceSwitcher from "../../../components/org-workspace-switcher";
 import ProfilePage from "../../../components/ProfilePage";
 import { useShellOrg } from "../../../components/shell-org";
-import WorkspaceSwitcher from "../../../components/workspace-switcher";
 import { useAuthState, useCurrentUser } from "../../../lib/auth";
 import { signOut, updateDisplayName } from "../../../lib/auth-client";
 import { useI18n } from "../../../lib/i18n";
@@ -52,7 +52,7 @@ export default function MeRoute() {
               {t("orgTitle")}
             </h2>
             <div className="rounded-xl border border-border bg-card p-3">
-              <WorkspaceSwitcher
+              <OrgWorkspaceSwitcher
                 org={org}
                 orgs={orgs}
                 activeOrgId={org.id}

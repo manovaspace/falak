@@ -1,24 +1,24 @@
 "use client";
 
+import { EmptyState } from "@manovaspace/ui";
 import type { MessageKey } from "../../lib/i18n";
 import type { ListEmptyState } from "../../lib/list";
-import { EmptyPanel } from "../ui";
 
 type Translate = (key: MessageKey) => string;
 
 export function inventoryItemsEmptyState(t: Translate): ListEmptyState {
   return {
     none: (
-      <EmptyPanel title={t("noItemsYet")} description={t("noItemsYetHint")} />
+      <EmptyState title={t("noItemsYet")} description={t("noItemsYetHint")} />
     ),
     noMatch: (
-      <EmptyPanel
+      <EmptyState
         title={t("noItemsFound")}
         description={t("noItemsFoundHint")}
       />
     ),
     pageEmpty: (
-      <EmptyPanel
+      <EmptyState
         title={t("noItemsOnPage")}
         description={t("noItemsOnPageHint")}
       />
@@ -28,8 +28,8 @@ export function inventoryItemsEmptyState(t: Translate): ListEmptyState {
 
 export function inventoryLocationsEmptyState(t: Translate): ListEmptyState {
   return {
-    none: <EmptyPanel title={t("noLocationsYet")} />,
-    noMatch: <EmptyPanel title={t("noLocationsFound")} />,
-    pageEmpty: <EmptyPanel title={t("noLocationsOnPage")} />,
+    none: <EmptyState title={t("noLocationsYet")} />,
+    noMatch: <EmptyState title={t("noLocationsFound")} />,
+    pageEmpty: <EmptyState title={t("noLocationsOnPage")} />,
   };
 }

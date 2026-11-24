@@ -1,6 +1,11 @@
 "use client";
 
-import { InfiniteScrollTrigger, Row, RowList } from "@manovaspace/ui";
+import {
+  EmptyState,
+  InfiniteScrollTrigger,
+  Row,
+  RowList,
+} from "@manovaspace/ui";
 import { type AlertStatus, useStockAlertItems } from "../lib/data/alerts";
 import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -9,7 +14,6 @@ import Icon, { type IconName } from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import ResponsiveSheet from "./Sheet";
-import { EmptyPanel } from "./ui";
 
 const alertGroups: {
   filter: AlertStatus;
@@ -88,7 +92,7 @@ export default function AlertsSheet({
       )}
 
       {!loading && !failed && total === 0 && (
-        <EmptyPanel title={t("noAlerts")} />
+        <EmptyState title={t("noAlerts")} />
       )}
 
       {groups.map(({ filter, title, icon, tone, source }) => {

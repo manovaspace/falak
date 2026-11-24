@@ -1,0 +1,65 @@
+---
+id: org/roles
+module: org
+personas: [owner, admin, developer]
+devices: [desktop, tablet]
+routes: [/org/roles, /org/members]
+permissions: [iam.roles.read, iam.roles.manage, iam.assignments.manage, users.admins.manage]
+entitlement: none
+status: current
+---
+
+# Roles and access (نقش‌ها و دسترسی)
+
+## Job
+See the Falak roles and permissions, make custom roles, and give or take roles from members.
+
+## Entry points
+- Shell navigation to `/org/roles`.
+- «roles» row action on a member, which opens the account access sheet (`/org/members`).
+
+## Steps
+1. Open `/org/roles`. The list shows system roles (read-only) and custom roles.
+2. Open a role to see its permissions, grouped by module.
+3. To make a custom role, tap the create action. Enter a name and a key. The key must match `^[a-z][a-z0-9_.-]*$`. Choose permissions from the grouped list.
+4. Save. Editing an existing role keeps its key; the key is editable only on create.
+5. To delete a custom role, confirm «حذف نقش» (delete role). The body says the role is removed for good, and that a role still granted to someone cannot be deleted until its grants are removed.
+6. To grant a role to a member, open the member's «roles» sheet on `/org/members`. Pick a role (all Falak roles are listed) and a scope: the whole organization or one location. Revoke removes a grant.
+7. A member with an admin or developer role cannot be changed by someone without `users.admins.manage`. The locked row says «فقط توسعه‌دهنده می‌تواند نقش مدیر یا توسعه‌دهنده را تعیین یا حذف کند.» (only a developer can assign or remove the admin or developer role).
+
+## States
+- **No permission:** without `iam.roles.read` the page shows `NotAllowed` («به این بخش دسترسی ندارید»).
+- **Read-only:** with `iam.roles.read` but without `iam.roles.manage`, the list shows with no create, edit or delete actions.
+- **Empty:** no custom roles yet; system roles still show (inferred).
+- **Delete refused:** a role still granted to someone cannot be deleted. The error is `iamErrorInvalidRole` for a bad name or key («نام یا کلید نقش درست نیست.»).
+- **Locked grant:** admin and developer grants are read-only for a caller without `users.admins.manage`.
+
+## Rules
+- System roles are read-only: developer, owner, admin, supervisor, staff.
+- Custom role keys follow `^[a-z][a-z0-9_.-]*$`. Permission keys are `<module>.<resource>.<action>`.
+- Role API: `GET /api/v1/iam/roles`, `POST /api/v1/iam/roles`, `PATCH|DELETE /api/v1/iam/roles/{key}`. Permission list: `GET /api/v1/iam/permissions`.
+- Grant API: `GET /api/v1/iam/assignments`, `POST /api/v1/iam/assignments`, `DELETE /api/v1/iam/assignments/{id}`. Grants need `iam.assignments.manage`.
+- Permission keys checked by the API, per route: read roles `iam.roles.read`; write roles `iam.roles.manage`; grants `iam.assignments.manage`; audit `iam.audit.read`.
+- Owner holds the admin set plus `users.admins.manage` and `settings.modules.manage`. Admin holds `users.staff.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read`, `settings.branding.manage`, but not `users.admins.manage` or `settings.modules.manage` (`apps/api/internal/modules/identity/permissions.go`).
+- Organization tier (owner, admin, member) is separate from these Falak roles. Tiers never appear in the token; Falak roles do.
+- The role picker shows every Falak role with no filter.
+- The `iamRolesHint` copy: «نقش‌های سیستمی خواندنی‌اند؛ نقش سفارشی بسازید و دسترسی‌هایش را خودتان انتخاب کنید.» (system roles are read-only; build a custom role and choose its access yourself).
+
+## Acceptance
+- Given I am an admin without `iam.roles.manage`, when I open `/org/roles`, then I see the roles with no create, edit or delete actions.
+- Given I create a role with key `Stock Keeper`, when I save, then the key error shows and no role is created.
+- Given I create a role with key `stock_keeper` and one permission, when I save, then it appears in the list.
+- Given a role is granted to a member, when I try to delete it, then the delete is refused and the grant must be removed first.
+- Given I am an admin, when I open a developer's roles sheet, then the admin or developer grant is read-only.
+- Given I open `/org/roles` without `iam.roles.read`, when the page loads, then «به این بخش دسترسی ندارید» shows.
+
+## Screens
+- `/org/roles` list at 390, 768, 1440
+- Role editor at 390, 768, 1440
+- Account access sheet on `/org/members` at 390, 1440
+
+## Open questions
+- The owner's `users.admins.manage` and admin's lack of it is set in code. The accounts doc §4 says only developers manage admin roles; the code also gives owner that power. Decide the rule.
+- `accountRoleForbidden` copy says only developer can assign the admin role. Owner also holds `users.admins.manage`. Decide whether the copy changes.
+- Confirm whether the session `roles` list includes custom role keys (see `auth/sign-in.md`).
+- Confirm the empty state for custom roles.
