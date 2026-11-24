@@ -50,6 +50,15 @@ describe("describeSubmitError", () => {
     );
   });
 
+  it("maps module_not_in_plan to its own message key", () => {
+    assert.equal(
+      apiErrorMessageKey(
+        new OpsApiError("refused", 409, undefined, "module_not_in_plan"),
+      ),
+      "moduleNotInPlanError",
+    );
+  });
+
   it("uses localized network copy for fetch failures", () => {
     assert.equal(
       describeSubmitError(new TypeError("Failed to fetch"), copy),

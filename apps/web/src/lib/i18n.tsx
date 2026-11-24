@@ -67,6 +67,21 @@ export const messages = {
     planLimitReached: "به سقف طرح رسیده.",
     planLoadFailed: "طرح نیومد! یه دفه دیگه امتحان کنین.",
     planNone: "هنوز طرحی برای این سازمان ثبت نشده است.",
+    modulesTitle: "ماژول‌ها",
+    modulesLoadFailed: "ماژول‌ها نیومد! یه دفه دیگه امتحان کنین.",
+    moduleStateEnabled: "روشن",
+    moduleStateAvailable: "خاموش",
+    moduleStateNotInPlan: "در طرح فعلی نیست",
+    moduleRequestUpgrade: "درخواست ارتقا",
+    moduleRequestSent: "درخواست ارسال شد",
+    moduleToggleLabel: "روشن و خاموش کردن {module}",
+    moduleDisableQuestion: "{module} خاموش بشه؟",
+    moduleDisableBody:
+      "اطلاعات این ماژول نگه داشته می‌شود؛ فقط دسترسی به آن بسته می‌شود. هر وقت خواستید دوباره روشنش کنید.",
+    moduleDisableConfirm: "خاموش کن",
+    moduleManageNote: "فقط مالک سازمان می‌تواند ماژول‌ها را روشن یا خاموش کند.",
+    moduleNotInPlanError:
+      "این ماژول در طرح سازمان نیست. برای افزودنش درخواست ارتقا بدهید.",
     planPlaceholder: "مدیریت طرح و سهمیه‌ها به‌زودی در این صفحه می‌آید.",
     subscriptionReadOnlyTitle: "حساب شما فقط‌خواندنی است",
     subscriptionSuspendedBody:
@@ -1299,6 +1314,21 @@ export const messages = {
     planLimitReached: "Plan limit reached.",
     planLoadFailed: "Could not load the plan. Try again.",
     planNone: "This organization has no plan yet.",
+    modulesTitle: "Modules",
+    modulesLoadFailed: "Could not load modules. Try again.",
+    moduleStateEnabled: "On",
+    moduleStateAvailable: "Off",
+    moduleStateNotInPlan: "Not in your plan",
+    moduleRequestUpgrade: "Request upgrade",
+    moduleRequestSent: "Request sent",
+    moduleToggleLabel: "Turn {module} on or off",
+    moduleDisableQuestion: "Turn off {module}?",
+    moduleDisableBody:
+      "The module's data is kept. Only access to it is switched off; you can turn it on again at any time.",
+    moduleDisableConfirm: "Turn off",
+    moduleManageNote: "Only the organization owner can turn modules on or off.",
+    moduleNotInPlanError:
+      "This module is not in the organization's plan. Request an upgrade to add it.",
     planPlaceholder: "Plan limits and changes will appear on this page soon.",
     subscriptionReadOnlyTitle: "Your account is read-only",
     subscriptionSuspendedBody:

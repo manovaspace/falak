@@ -138,7 +138,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Suspended or expired subscription: reads stay, writes are refused, and a read-only notice links to the plan page (`SubscriptionNotice.tsx`) (D: 2026-11-15).
 - Not a member and pending access each have their own screen (`NotTenantMember.tsx`, `PendingAccess.tsx`). Offline shows a banner (`use-online.ts`).
 - Pick copy by API error code. Never show server text (D: 2026-11-15).
-- Codes handled: `module_not_enabled`, `module_not_in_plan` (the API defines it; the web has no copy for it yet; copy is added with manovaspace/falak#419), `plan_limit_reached`, `forbidden`, `subscription_suspended`, `subscription_expired`, `org_not_provisioned`.
+- Codes handled: `module_not_enabled`, `module_not_in_plan` (copy: «این ماژول در طرح سازمان نیست. برای افزودنش درخواست ارتقا بدهید.»; the plan page's module list shows it), `plan_limit_reached`, `forbidden`, `subscription_suspended`, `subscription_expired`, `org_not_provisioned`.
 
 ## 7. Copy and locale
 

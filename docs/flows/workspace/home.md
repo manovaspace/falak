@@ -36,7 +36,7 @@ See the modules I can use in my organization and open one.
 - **Org not provisioned, suspended or membership suspended:** the gate screens described in `auth/sign-in.md` replace the launcher.
 
 ## Rules
-- Tiles show only enabled and visible modules. Off or not-in-plan modules are hidden, not greyed out (D: 2026-11-24). Module states, toggles and upgrade requests live on `/org/plan` (manovaspace/falak#419).
+- Tiles show only enabled and visible modules. Off or not-in-plan modules are hidden, not greyed out (D: 2026-11-24). Module states, switches and upgrade requests live on `/org/plan`.
 - Tile target is the first visible section. No tile opens a section I cannot read.
 - Module entitlement: inventory, finance, people. The organization tile has no entitlement.
 - Section permissions (from the module manifests):

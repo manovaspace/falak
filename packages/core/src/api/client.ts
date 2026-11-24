@@ -56,6 +56,9 @@ import type {
   MemberPage,
   MemberStatusResult,
   MemberTierInput,
+  ModuleEntry,
+  ModuleLauncher,
+  ModuleRequest,
   MovementBatch,
   MovementBatchInput,
   MovementOperatorPage,
@@ -99,6 +102,8 @@ import {
   deleteBrandingLogo,
   deleteIamAssignment,
   deleteIamRole,
+  disableModule,
+  enableModule,
   getAccount,
   getAuthOptions,
   getBranding,
@@ -128,6 +133,7 @@ import {
   listLocations,
   listMemberInvites,
   listMembers,
+  listModules,
   listMovementOperators,
   listMovements,
   listProviders,
@@ -137,6 +143,7 @@ import {
   recordExpensePayment,
   removeMember,
   replaceRoleAssignment,
+  requestModule,
   restoreExpenseRevision,
   revokeMemberInvite,
   revokeSessions,
@@ -535,6 +542,29 @@ export class OpsApiClient {
    */
   getPlanStatus(): Promise<PlanStatus> {
     return this.read(getPlan({ client: this.sdkClient }));
+  }
+
+  /**
+   * Every module with its state for the active organization. Any member may
+   * read it; `can_manage` says whether the caller may change the switches.
+   */
+  listModules(): Promise<ModuleLauncher> {
+    return this.read(listModules({ client: this.sdkClient }));
+  }
+
+  /** Turn an in-plan module on. Needs `settings.modules.manage`. */
+  enableModule(key: ModuleEntry["key"]): Promise<ModuleEntry> {
+    return this.read(enableModule({ client: this.sdkClient, path: { key } }));
+  }
+
+  /** Turn a module off; its data is kept. Needs `settings.modules.manage`. */
+  disableModule(key: ModuleEntry["key"]): Promise<ModuleEntry> {
+    return this.read(disableModule({ client: this.sdkClient, path: { key } }));
+  }
+
+  /** Ask staff to add a module outside the plan. Needs `settings.modules.manage`. */
+  requestModule(key: ModuleEntry["key"]): Promise<ModuleRequest> {
+    return this.read(requestModule({ client: this.sdkClient, path: { key } }));
   }
 
   /** The active organization's branding metadata. Any member may read it. */
