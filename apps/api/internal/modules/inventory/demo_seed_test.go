@@ -188,6 +188,27 @@ func TestDemoSeedIsIdempotent(t *testing.T) {
 	}
 }
 
+// A developer re-seeds a dev database on a later day. The history is anchored to
+// the first run, so the second run must add nothing; before the batch keys were
+// day-relative, it repeated the whole history.
+func TestDemoSeedIsIdempotentOnALaterDay(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	if err := seedDemoCatalog(ctx, db, demoTestToday); err != nil {
+		t.Fatalf("first seed: %v", err)
+	}
+	first := demoRowCounts(ctx, t, db)
+	if err := seedDemoCatalog(ctx, db, demoTestToday.AddDate(0, 0, 1)); err != nil {
+		t.Fatalf("seed on a later day: %v", err)
+	}
+	if second := demoRowCounts(ctx, t, db); second != first {
+		t.Fatalf("seed on a later day added rows: before %+v, after %+v", first, second)
+	}
+}
+
 type demoCounts struct {
 	items, pars, batches, movements, reasons int
 }
