@@ -31,7 +31,16 @@ type inviteRoleStore struct {
 	grants      []inviteGrant
 	deleted     []string
 	activated   []string
+	contacts    []inviteContact
 	seats       seatState
+}
+
+// inviteContact is one RecordInviteContacts call.
+type inviteContact struct {
+	org     uuid.UUID
+	subject string
+	phone   string
+	email   string
 }
 
 type inviteGrant struct {
@@ -115,6 +124,20 @@ func (s *inviteRoleStore) ActivateAcceptedMembership(_ context.Context, subject 
 	defer s.mu.Unlock()
 	s.activated = append(s.activated, subject)
 	return nil
+}
+
+// RecordInviteContacts records the contact the accept path stores on the subject.
+func (s *inviteRoleStore) RecordInviteContacts(ctx context.Context, subject, phone, email string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.contacts = append(s.contacts, inviteContact{org: tenancy.MustOrg(ctx), subject: subject, phone: phone, email: email})
+	return nil
+}
+
+func (s *inviteRoleStore) contactsSnapshot() []inviteContact {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]inviteContact(nil), s.contacts...)
 }
 
 func (s *inviteRoleStore) GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error {
@@ -422,6 +445,57 @@ func TestSignedAcceptGrantsTheRoleOfTheTier(t *testing.T) {
 			}
 			if _, stillStored := store.roles["inv-m"]; tc.name == "member with a stored role" && stillStored {
 				t.Fatal("the stored invitation role was not deleted after the grant")
+			}
+		})
+	}
+}
+
+// TestSignedAcceptRecordsTheInvitationContact stores the phone or email the gateway
+// answer names for the invitation on the accepted subject, and writes nothing when
+// the answer names neither.
+func TestSignedAcceptRecordsTheInvitationContact(t *testing.T) {
+	cases := []struct {
+		name     string
+		reply    string
+		wantRows []inviteContact
+	}{
+		{
+			name:     "phone and email",
+			reply:    `{"invite":{"id":"inv-c","org_id":"` + inviteRoleOrgID + `","role":"member","status":"accepted","phone":"+989121234567","email":"sara@example.com"}}`,
+			wantRows: []inviteContact{{subject: "contact-sub", phone: "+989121234567", email: "sara@example.com"}},
+		},
+		{
+			name:     "email only",
+			reply:    `{"invite":{"id":"inv-e","org_id":"` + inviteRoleOrgID + `","role":"admin","status":"accepted","email":"reza@example.com"}}`,
+			wantRows: []inviteContact{{subject: "contact-sub", email: "reza@example.com"}},
+		},
+		{
+			name:     "no contact in the answer",
+			reply:    `{"invite":{"id":"inv-n","org_id":"` + inviteRoleOrgID + `","role":"admin","status":"accepted"}}`,
+			wantRows: nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway, server := newMemberGateway(t)
+			gateway.reply("POST "+inviteAcceptPath, http.StatusOK, tc.reply)
+			store := newInviteRoleStore()
+			app, key := inviteProxyAppWith(t, server.URL, false, func(h *InvitesHandler) {
+				h.Store = store
+				h.Provisioner = &inviteProvisioner{}
+			})
+			status, _, _ := inviteCall(t, app, inviteSignedPathTest, `{"token":"tok-contact"}`, inviteSignedToken(t, key, "contact-sub"), nil)
+			if status != http.StatusOK {
+				t.Fatalf("status = %d, want 200", status)
+			}
+			rows := store.contactsSnapshot()
+			if len(rows) != len(tc.wantRows) {
+				t.Fatalf("contacts = %+v, want %+v", rows, tc.wantRows)
+			}
+			for i, want := range tc.wantRows {
+				if rows[i].subject != want.subject || rows[i].phone != want.phone || rows[i].email != want.email || rows[i].org.String() != inviteRoleOrgID {
+					t.Fatalf("contact %d = %+v, want %+v in the gateway organization", i, rows[i], want)
+				}
 			}
 		})
 	}

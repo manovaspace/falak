@@ -2711,9 +2711,31 @@
             "description": "Falak display name; empty when the member has none.",
             "type": "string"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email the member arrived with, from the invitation they accepted; absent or null when none is stored."
+          },
           "joined_at": {
             "description": "Orbit membership creation time.",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phone the member arrived with, from the invitation they accepted; absent or null when none is stored."
           },
           "roles": {
             "items": {

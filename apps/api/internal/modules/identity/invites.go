@@ -227,6 +227,10 @@ type acceptedInvite struct {
 	tier        string
 	subject     string
 	displayName string
+	// phone and email are the contact the invitation carried, when the gateway
+	// answer names one. They are stored on the subject, never used for sign-in.
+	phone string
+	email string
 }
 
 // grantSignupAccept reads the account-creating accept answer. The display name
@@ -237,6 +241,8 @@ func (h InvitesHandler) grantSignupAccept(ctx context.Context, c fiber.Ctx, raw 
 		OrgID    string `json:"org_id"`
 		InviteID string `json:"invite_id"`
 		Role     string `json:"role"`
+		// Identifier is the invited phone (E.164) or email the account signs in with.
+		Identifier string `json:"identifier"`
 	}
 	if err := json.Unmarshal(raw, &accepted); err != nil {
 		h.logger().DebugContext(ctx, "accepted invitation answer is not readable; no Falak role granted")
@@ -250,6 +256,7 @@ func (h InvitesHandler) grantSignupAccept(ctx context.Context, c fiber.Ctx, raw 
 	h.grantAccepted(ctx, acceptedInvite{
 		orgID: accepted.OrgID, inviteID: accepted.InviteID, tier: accepted.Role,
 		subject: accepted.UserID, displayName: request.DisplayName,
+		phone: phoneOrEmpty(accepted.Identifier), email: emailOrEmpty(accepted.Identifier),
 	})
 }
 
@@ -261,6 +268,8 @@ func (h InvitesHandler) grantSignedAccept(ctx context.Context, c fiber.Ctx, raw 
 			ID    string `json:"id"`
 			OrgID string `json:"org_id"`
 			Role  string `json:"role"`
+			Phone string `json:"phone"`
+			Email string `json:"email"`
 		} `json:"invite"`
 	}
 	if err := json.Unmarshal(raw, &accepted); err != nil {
@@ -270,6 +279,8 @@ func (h InvitesHandler) grantSignedAccept(ctx context.Context, c fiber.Ctx, raw 
 	h.grantAccepted(ctx, acceptedInvite{
 		orgID: accepted.Invite.OrgID, inviteID: accepted.Invite.ID, tier: accepted.Invite.Role,
 		subject: middleware.SubjectFromContext(c.Context()),
+		phone:   accepted.Invite.Phone,
+		email:   accepted.Invite.Email,
 	})
 }
 
@@ -314,6 +325,16 @@ func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvi
 		failed("activate membership", err)
 		return
 	}
+	// The contact the invitation carried is kept for the member list. The accept
+	// has already succeeded, so a failure here is logged and does not stop the
+	// role grant.
+	if phone, email := strings.TrimSpace(accepted.phone), strings.TrimSpace(accepted.email); phone != "" || email != "" {
+		if err := h.Store.RecordInviteContacts(orgCtx, subject, phone, email); err != nil {
+			logger.WarnContext(ctx, "accepted invitation contact record failed",
+				"action", "invite_contact_record",
+				"org_id", orgID.String(), "invite_id", inviteID, "subject", subject, "error", err.Error())
+		}
+	}
 
 	var roleKeys []string
 	switch strings.TrimSpace(accepted.tier) {
@@ -354,4 +375,22 @@ func (h InvitesHandler) logger() *slog.Logger {
 		return h.Logger
 	}
 	return slog.Default()
+}
+
+// phoneOrEmpty returns identifier when it is an E.164 phone number.
+func phoneOrEmpty(identifier string) string {
+	identifier = strings.TrimSpace(identifier)
+	if strings.HasPrefix(identifier, "+") {
+		return identifier
+	}
+	return ""
+}
+
+// emailOrEmpty returns identifier when it is an email address.
+func emailOrEmpty(identifier string) string {
+	identifier = strings.TrimSpace(identifier)
+	if strings.Contains(identifier, "@") {
+		return identifier
+	}
+	return ""
 }

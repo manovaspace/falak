@@ -55,10 +55,13 @@ type MembersHandler struct {
 
 // Member is one organization membership joined with Falak data. DisplayName is
 // empty when the member has no Falak name; Roles is empty when the member has no
-// Falak role.
+// Falak role. Phone and Email are the contact the member arrived with, from the
+// invitation they accepted; they are absent (null in the spec) when none is stored.
 type Member struct {
 	Subject     string       `json:"subject"`
 	DisplayName string       `json:"display_name"`
+	Phone       *string      `json:"phone,omitempty"`
+	Email       *string      `json:"email,omitempty"`
 	Tier        string       `json:"tier"`
 	Status      string       `json:"status"`
 	JoinedAt    string       `json:"joined_at"`
@@ -158,6 +161,10 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
+	contacts, err := h.Store.MemberContacts(ctx, subjects)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
+	}
 	grants, err := h.Store.MemberGrants(ctx, subjects)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
@@ -184,7 +191,7 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 		if subject == "" || (term != "" && !matched[subject]) {
 			continue
 		}
-		members = append(members, joinMember(membership, subject, names[subject], grants[subject], roleNames))
+		members = append(members, joinMember(membership, subject, names[subject], contacts[subject], grants[subject], roleNames))
 	}
 	sortMembers(members)
 
@@ -683,7 +690,7 @@ func memberSubjects(memberships []gatewayMembership) []string {
 	return subjects
 }
 
-func joinMember(membership gatewayMembership, subject, name string, grants []AssignmentEntry, roleNames map[string]string) Member {
+func joinMember(membership gatewayMembership, subject, name string, contact MemberContact, grants []AssignmentEntry, roleNames map[string]string) Member {
 	roles := make([]MemberRole, 0, len(grants))
 	for _, grant := range grants {
 		role := MemberRole{Key: grant.Role, Name: roleNames[grant.Role]}
@@ -698,11 +705,21 @@ func joinMember(membership gatewayMembership, subject, name string, grants []Ass
 	return Member{
 		Subject:     subject,
 		DisplayName: name,
+		Phone:       optionalText(contact.Phone),
+		Email:       optionalText(contact.Email),
 		Tier:        membership.Role,
 		Status:      membership.Status,
 		JoinedAt:    membership.CreatedAt,
 		Roles:       roles,
 	}
+}
+
+// optionalText returns a pointer to value, or nil when value is empty.
+func optionalText(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 // sortMembers orders owners, then admins, then members, then by display name

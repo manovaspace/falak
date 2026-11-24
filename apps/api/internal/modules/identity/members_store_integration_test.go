@@ -201,3 +201,50 @@ func TestMemberReadsRunUnderRowLevelSecurity(t *testing.T) {
 		t.Fatalf("another organization saw names %v, want none", names)
 	}
 }
+
+// TestInviteContactsRoundTripKeepsStoredValues proves the accept path stores the
+// invitation's phone and email on the subject, that an empty value never
+// overwrites a stored one, and that member reads return the stored contact.
+func TestInviteContactsRoundTripKeepsStoredValues(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	store := NewPostgresAccessStore(db)
+
+	subject := "contact-" + uuid.NewString()
+	if err := store.TouchSubject(ctx, subject); err != nil {
+		t.Fatal(err)
+	}
+	subjects := []string{subject}
+
+	contacts, err := store.MemberContacts(ctx, subjects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := contacts[subject]; ok {
+		t.Fatalf("contact present before any was recorded: %v", contacts)
+	}
+
+	if err := store.RecordInviteContacts(ctx, subject, "+989121234567", "sara@example.com"); err != nil {
+		t.Fatalf("record both: %v", err)
+	}
+	// A later accept that carries only an email keeps the stored phone.
+	if err := store.RecordInviteContacts(ctx, subject, "", "reza@example.com"); err != nil {
+		t.Fatalf("record email only: %v", err)
+	}
+	// An accept with neither value writes nothing.
+	if err := store.RecordInviteContacts(ctx, subject, "", ""); err != nil {
+		t.Fatalf("record nothing: %v", err)
+	}
+
+	contacts, err = store.MemberContacts(ctx, subjects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := MemberContact{Phone: "+989121234567", Email: "reza@example.com"}
+	if contacts[subject] != want {
+		t.Fatalf("contact = %+v, want %+v", contacts[subject], want)
+	}
+}

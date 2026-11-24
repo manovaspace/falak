@@ -732,6 +732,14 @@ export type Member = {
      * Falak display name; empty when the member has none.
      */
     display_name: string;
+    /**
+     * Phone the member arrived with, from the invitation they accepted; absent or null when none is stored.
+     */
+    phone?: string | null;
+    /**
+     * Email the member arrived with, from the invitation they accepted; absent or null when none is stored.
+     */
+    email?: string | null;
     tier: 'owner' | 'admin' | 'member';
     /**
      * Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values.
