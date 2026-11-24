@@ -28,9 +28,6 @@ function ActivityRouteContent() {
   const activeUser = useCurrentUser();
   if (!activeUser) return null;
 
-  const currentQuery = serializeActivityQuery({ filter, dateRange });
-  const itemsPickerHref = `/inventory/history/items${currentQuery ? `?${currentQuery}` : ""}`;
-
   const writeQuery = (next: ActivityQuery) => {
     const params = new URLSearchParams(paramsString);
     for (const key of ACTIVITY_QUERY_KEYS) params.delete(key);
@@ -49,7 +46,6 @@ function ActivityRouteContent() {
       onFilterChange={(next) => writeQuery({ filter: next, dateRange })}
       dateRange={dateRange}
       onDateRangeChange={(next) => writeQuery({ filter, dateRange: next })}
-      itemsPickerHref={itemsPickerHref}
       onBack={() => router.back()}
       onOpenTransaction={(id) => router.push(transactionHref(id))}
       user={activeUser}

@@ -46,17 +46,16 @@ describe("prefers-reduced-motion", () => {
     );
   });
 
-  it("covers dialogs, hover lifts, chip press scale and fade-in utilities", () => {
+  it("covers dialogs, hover lifts and fade-in utilities", () => {
     const motionBlock = blocks.find(
       (block) =>
         block.includes(".dialog-backdrop") &&
         block.includes(".action-card:hover") &&
-        block.includes(".filter-pill:active") &&
         block.includes('[class*="animate-[fade-in"]'),
     );
     assert.ok(
       motionBlock,
-      "reduced motion must cover the dialog, card lift, chip scale and fade-in utilities",
+      "reduced motion must cover the dialog, card lift and fade-in utilities",
     );
     assert.match(motionBlock, /transform: none/, "hover lifts must not move");
     assert.match(motionBlock, /animation-duration|animation: none/);

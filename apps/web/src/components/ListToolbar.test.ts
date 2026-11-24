@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { I18nProvider, messages } from "../lib/i18n";
+import ListToolbar from "./ListToolbar";
 
 describe("ListToolbar sort sheet", () => {
   const content = fs.readFileSync(
@@ -56,6 +60,52 @@ describe("ListToolbar sort sheet", () => {
         "sortOptionRefs.current[index >= 0 ? index : 0]?.focus()",
       ),
       "The sheet must focus the checked option when it opens",
+    );
+  });
+});
+
+describe("ListToolbar filters", () => {
+  const render = (
+    chips: { id: string; label: string; onRemove: () => void }[],
+  ) =>
+    renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        null,
+        createElement(ListToolbar, {
+          id: "test",
+          search: { value: "", onChange: () => undefined, placeholder: "x" },
+          filter: {
+            activeCount: chips.length,
+            onReset: () => undefined,
+            fields: [],
+          },
+          chips,
+        }),
+      ),
+    );
+
+  it("renders the filter button and no inline pill row", () => {
+    const html = render([]);
+    assert.ok(
+      html.includes(`aria-label="${messages.fa.filters}"`),
+      "the filter button must be rendered",
+    );
+    assert.ok(!html.includes("filter-pill"), "no pill row may be rendered");
+  });
+
+  it("renders a removable chip for each active filter only", () => {
+    const none = render([]);
+    assert.ok(
+      !none.includes(`${messages.fa.clearFilter}:`),
+      "no chip may show without an active filter",
+    );
+    const one = render([
+      { id: "status", label: "ناموجود", onRemove: () => undefined },
+    ]);
+    assert.ok(
+      one.includes(`aria-label="${messages.fa.clearFilter}: ناموجود"`),
+      "an active filter must show as a removable chip",
     );
   });
 });

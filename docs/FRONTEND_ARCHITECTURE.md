@@ -34,7 +34,6 @@ apps/web/src/app/
     │   │   └── [kind]/page.tsx    # /inventory/catalog/:kind -> CatalogPage
     │   ├── history/
     │   │   ├── page.tsx           # /inventory/history -> ActivityPage (filters stored in the URL)
-    │   │   ├── items/page.tsx     # /inventory/history/items -> ActivityItemsPage (item picker)
     │   │   └── [id]/page.tsx      # /inventory/history/:id -> TransactionPage
     │   └── reports/page.tsx       # /inventory/reports -> ReportsPage
     ├── people/

@@ -41,16 +41,4 @@ describe("B3c: Catalog and people row migration", () => {
     );
     assert.ok(source.includes("<Row"), "people/payroll must render Row");
   });
-
-  it("inventory/history/items/page renders items within RowList and Row", () => {
-    const source = read("../app/(ops)/inventory/history/items/page.tsx");
-    assert.ok(
-      source.includes("<RowList"),
-      "inventory/history/items must render RowList",
-    );
-    assert.ok(
-      source.includes("<Row"),
-      "inventory/history/items must render Row",
-    );
-  });
 });

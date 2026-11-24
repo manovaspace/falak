@@ -115,7 +115,6 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/inventory/items", allowed: [true, true, true, false] },
   { path: "/inventory/locations", allowed: [true, true, true, false] },
   { path: "/inventory/history", allowed: [true, true, true, true] },
-  { path: "/inventory/history/items", allowed: [true, true, true, true] },
   { path: "/inventory/catalog/items", allowed: [true, true, false, false] },
   { path: "/inventory/catalog/locations", allowed: [true, true, false, false] },
   { path: "/inventory/reports", allowed: [true, true, false, false] },
@@ -191,7 +190,6 @@ describe("access manifest prefix matching", () => {
       true,
     );
     assert.equal(canAccess("/people/staff/abc", staff), false);
-    assert.equal(canAccess("/inventory/history/items", staff), true);
   });
 
   it("gives owner every admin permission plus admin assignment", () => {
@@ -355,7 +353,6 @@ describe("module-gated routes", () => {
     assert.equal(routeModuleFor("/inventory"), "inventory");
     assert.equal(routeModuleFor("/inventory/locations"), "inventory");
     assert.equal(routeModuleFor("/inventory/catalog/items"), "inventory");
-    assert.equal(routeModuleFor("/inventory/history/items"), "inventory");
     assert.equal(routeModuleFor("/finance/expenses"), "finance");
     assert.equal(routeModuleFor("/people"), "people");
     assert.equal(routeModuleFor("/people/staff/abc"), "people");

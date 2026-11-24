@@ -66,19 +66,19 @@ describe("Single create action and ListToolbar order", () => {
     );
   });
 
-  it("Audit pill group carries only the action filter, not the search text", () => {
+  it("Audit filter sheet carries only the action filter, not the search text", () => {
     const source = read("./settings/AuditPage.tsx");
     assert.ok(
       !source.includes("query.trim()"),
-      "Audit pills must exclude search query text",
+      "Audit filter must exclude search query text",
     );
     assert.ok(
-      source.includes("value: action || null"),
-      "Audit action pill value should only be the action filter",
+      source.includes("value: action,") && source.includes('allValue: ""'),
+      "Audit filter value must be only the action filter",
     );
     assert.ok(
-      !source.includes("activeCount"),
-      "Audit must not pass activeCount once the filter sheet is gone",
+      !source.includes("pills={{"),
+      "Audit must not render the inline pill row",
     );
   });
 

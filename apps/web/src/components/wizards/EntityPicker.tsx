@@ -10,7 +10,31 @@ export type EntityPickerOption = {
   id: string;
   label: string;
   description?: string;
-  icon: IconName;
+  /** Leading icon of a single-choice row. Multi-select rows show a check instead. */
+  icon?: IconName;
+};
+
+/**
+ * Multi-select mode of the picker. Rows toggle, and a sticky confirm button at
+ * the foot of the sheet commits the choice. Single-choice props and
+ * `noneOption` are not used in this mode.
+ */
+export type EntityPickerMulti = {
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+  /** Select-all and clear actions above the list, when present. */
+  onSelectAll?: () => void;
+  onClear?: () => void;
+  selectAllLabel?: string;
+  clearLabel?: string;
+  /** Sticky confirm button label, for example the done key with the selected count. */
+  confirmLabel: string;
+  onConfirm: () => void;
+  /** A load-more button under the list while more rows exist on the server. */
+  hasMore?: boolean;
+  isFetchingMore?: boolean;
+  onLoadMore?: () => void;
+  loadMoreLabel?: string;
 };
 
 export type EntityPickerSheetProps = {
@@ -21,14 +45,18 @@ export type EntityPickerSheetProps = {
   query: string;
   onQueryChange: (query: string) => void;
   options: EntityPickerOption[];
-  /** Null when nothing is chosen; with `noneOption` that selects the none row. */
-  selectedId: string | null;
-  /** Receives null when the none row is chosen. */
-  onSelect: (id: string | null) => void;
-  /** Offered first when present; choosing it clears the field. */
+  /** Null when nothing is chosen; with `noneOption` that selects the none row. Single-choice only. */
+  selectedId?: string | null;
+  /** Receives null when the none row is chosen. Single-choice only. */
+  onSelect?: (id: string | null) => void;
+  /** Offered first when present; choosing it clears the field. Single-choice only. */
   noneOption?: { label: string; description?: string };
+  /** Turns the rows into a multi-select list with a sticky confirm button. */
+  multi?: EntityPickerMulti;
   isLoading?: boolean;
   isError?: boolean;
+  /** Shown with the load error; defaults to the party copy. */
+  errorMessage?: string;
   /** Shown with the load error; refetches the list. */
   onRetry?: () => void;
   /** Create action. While `isAdding`, `addForm` replaces the list. */
@@ -51,11 +79,13 @@ export function EntityPickerSheet({
   query,
   onQueryChange,
   options,
-  selectedId,
+  selectedId = null,
   onSelect,
   noneOption,
+  multi,
   isLoading,
   isError,
+  errorMessage,
   onRetry,
   addLabel,
   onAdd,
@@ -70,6 +100,18 @@ export function EntityPickerSheet({
       title={isAdding && addLabel ? addLabel : title}
       open={open}
       onClose={onClose}
+      // The confirm stays pinned under the rows while the list scrolls.
+      footer={
+        multi && !isAdding ? (
+          <Button
+            type="button"
+            className="min-h-11 w-full"
+            onClick={multi.onConfirm}
+          >
+            {multi.confirmLabel}
+          </Button>
+        ) : undefined
+      }
     >
       {isAdding ? (
         addForm
@@ -84,7 +126,7 @@ export function EntityPickerSheet({
           {isError ? (
             <div className="flex flex-col items-center gap-2 py-4">
               <p role="alert" className="text-center text-sm text-destructive">
-                {t("partyLoadFailed")}
+                {errorMessage ?? t("partyLoadFailed")}
               </p>
               {onRetry && (
                 <Button
@@ -106,39 +148,97 @@ export function EntityPickerSheet({
               {t("noResults")}
             </p>
           ) : null}
-          {(noneOption || options.length > 0) && (
-            <RowList variant="inset">
-              {noneOption && (
-                <Row
-                  selected={selectedId === null}
-                  onPress={() => onSelect(null)}
+          {multi && (multi.onSelectAll || multi.onClear) && (
+            <div className="flex gap-2">
+              {multi.onSelectAll && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={options.length === 0}
+                  onClick={multi.onSelectAll}
                 >
-                  <EntityPickerRowText
-                    label={noneOption.label}
-                    description={noneOption.description}
-                  />
-                </Row>
+                  {multi.selectAllLabel}
+                </Button>
               )}
-              {options.map((option) => (
-                <Row
-                  key={option.id}
-                  selected={selectedId === option.id}
-                  onPress={() => onSelect(option.id)}
-                  leading={
-                    <span className="sheet-option__icon">
-                      <Icon name={option.icon} />
-                    </span>
-                  }
+              {multi.onClear && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={multi.onClear}
                 >
-                  <EntityPickerRowText
-                    label={option.label}
-                    description={option.description}
-                  />
-                </Row>
-              ))}
-            </RowList>
+                  {multi.clearLabel}
+                </Button>
+              )}
+            </div>
           )}
-          {onAdd && (
+          {multi
+            ? options.length > 0 && (
+                <RowList variant="inset">
+                  {options.map((option) => (
+                    <Row
+                      key={option.id}
+                      pressed={multi.selectedIds.includes(option.id)}
+                      onPress={() => multi.onToggle(option.id)}
+                    >
+                      <EntityPickerRowText
+                        label={option.label}
+                        description={option.description}
+                      />
+                    </Row>
+                  ))}
+                </RowList>
+              )
+            : (noneOption || options.length > 0) && (
+                <RowList variant="inset">
+                  {noneOption && (
+                    <Row
+                      selected={selectedId === null}
+                      onPress={() => onSelect?.(null)}
+                    >
+                      <EntityPickerRowText
+                        label={noneOption.label}
+                        description={noneOption.description}
+                      />
+                    </Row>
+                  )}
+                  {options.map((option) => (
+                    <Row
+                      key={option.id}
+                      selected={selectedId === option.id}
+                      onPress={() => onSelect?.(option.id)}
+                      leading={
+                        option.icon ? (
+                          <span className="sheet-option__icon">
+                            <Icon name={option.icon} />
+                          </span>
+                        ) : undefined
+                      }
+                    >
+                      <EntityPickerRowText
+                        label={option.label}
+                        description={option.description}
+                      />
+                    </Row>
+                  ))}
+                </RowList>
+              )}
+          {multi?.hasMore && multi.onLoadMore && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={multi.isFetchingMore}
+              onClick={multi.onLoadMore}
+            >
+              {multi.loadMoreLabel}
+            </Button>
+          )}
+          {onAdd && !multi && (
             <Button
               type="button"
               variant="outline"

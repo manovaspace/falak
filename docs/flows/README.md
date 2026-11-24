@@ -31,7 +31,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Inventory home (انبار) | [inventory/home](inventory/home.md) | `/inventory` |
 | Items list and item detail (کالاها) | [inventory/items](inventory/items.md) | `/inventory/items` |
 | Locations list and location detail (مکان‌ها) | [inventory/locations](inventory/locations.md) | `/inventory/locations` |
-| Inventory history (تاریخچه) | [inventory/history](inventory/history.md) | `/inventory/history`, `/inventory/history/[id]`, `/inventory/history/items` |
+| Inventory history (تاریخچه) | [inventory/history](inventory/history.md) | `/inventory/history`, `/inventory/history/[id]` |
 | Catalog (کاتالوگ) | [inventory/catalog](inventory/catalog.md) | `/inventory/catalog`, `/inventory/catalog/[kind]` |
 | Reports (گزارش‌ها) | [inventory/reports](inventory/reports.md) | `/inventory/reports` |
 | Receive (Stock in) (ورود کالا) | [inventory/receive](inventory/receive.md) | `/inventory` |

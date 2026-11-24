@@ -42,7 +42,6 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 /inventory/locations
 /inventory/history
 /inventory/history/[id]
-/inventory/history/items    to be removed: the item filter becomes the shared picker sheet (manovaspace/falak#412)
 /inventory/catalog
 /inventory/catalog/[kind]
 /inventory/reports
@@ -92,7 +91,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Filters: an outlined filter button beside search opens the kit `FilterSheet`, a list of rows with reset and «مشاهده N مورد» in the footer (D: 2026-11-21).
 - Only active filters show, as removable chips in one horizontally scrolling row. Clicking a chip removes its whole filter (D: 2026-11-16).
 - Sort uses the same outlined style as the filter button (D: 2026-11-21).
-- The always-visible pill row (`FilterPillBar`) is rejected on every page. Items, locations, catalog and audit move to the filter sheet with active chips (manovaspace/falak#411) (D: 2026-11-24).
+- The pill row (`FilterPillBar`) is used nowhere. Items, catalog and audit use the filter sheet with active chips; locations has no filter (manovaspace/falak#411) (D: 2026-11-24).
 - Rows are kit `Row` / `RowList`; the whole row is one press target (D: 2026-11-15).
 - Returning from a detail focuses the row's action (D: 2026-11-15).
 - Paging is scroll-to-load, with a "load more" fallback and a retry after a failed page (D: 2026-11-15).
@@ -113,7 +112,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Centred dialogs only from `md`; the kit `ProgressiveDialog` switches at 768 px.
 - Sheet footer: secondary action first, primary last. Cancel is `secondary`; exactly one primary; destructive for void (D: 2026-11-20).
 - One close control: the header X (D: 2026-11-15).
-- Pickers are one shared bottom-sheet picker, not a separate page (D: 2026-11-20). `/inventory/history/items` moves to the shared picker (manovaspace/falak#412) (D: 2026-11-24).
+- Pickers are one shared bottom-sheet picker, not a separate page (D: 2026-11-20). The history item filter opens the shared picker sheet with a sticky confirm; the old `/inventory/history/items` page is gone (manovaspace/falak#412) (D: 2026-11-24).
 - A wizard's title equals the label of the button that opened it. Stock-in is «ورود کالا» (D: 2026-11-20).
 - A record's detail, edit, history and revision are one sheet with in-sheet navigation; closing resets to detail (D: 2026-11-20).
 - The edit control shows from the first frame of the sheet, not after the detail request (D: 2026-11-21).

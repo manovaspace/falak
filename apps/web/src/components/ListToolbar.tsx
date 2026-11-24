@@ -3,8 +3,6 @@
 import {
   Button,
   EntitySearchField,
-  FilterPillBar,
-  type FilterPillGroup,
   FilterSheet,
   type FilterSheetField,
 } from "@manovaspace/ui";
@@ -56,17 +54,6 @@ type ListToolbarProps<T extends string> = {
     fields: FilterSheetField[];
     /** Called with true when the sheet opens and false when it closes. */
     onOpenChange?: (open: boolean) => void;
-  };
-  /**
-   * Inline filters: one horizontally scrollable pill row under the search.
-   * Use instead of `filter` and `chips`; the pills show the active filters.
-   * Lists with multi-select filters keep the `filter` sheet.
-   */
-  pills?: {
-    "aria-label": string;
-    groups: FilterPillGroup[];
-    /** Resets every group; shows a clear-all pill while any filter is set. */
-    onClearAll?: () => void;
   };
   /** Active filter chips rendered below the toolbar row. */
   chips?: ListToolbarChip[];
@@ -142,15 +129,15 @@ function useChipEntries(chips: ListToolbarChip[] | undefined): ChipEntry[] {
 
 /**
  * Standard list toolbar: filter (start) · search (fill) · sort (end), with
- * an optional pill row of inline filters under it. Filter opens a full-screen
- * sheet and sort a bottom one, so the pattern stays one row on phones.
+ * the active filters as removable chips under it. Filter opens a full-screen
+ * sheet and sort a bottom one, so the pattern stays one row on phones. There
+ * is no inline pill row (manovaspace/falak#411).
  */
 export default function ListToolbar<T extends string>({
   id,
   search,
   sort,
   filter,
-  pills,
   chips,
   onClearChips,
   variant = "default",
@@ -300,15 +287,6 @@ export default function ListToolbar<T extends string>({
 
         {!framed && sort && sortButton}
       </div>
-
-      {pills && pills.groups.length > 0 && (
-        <FilterPillBar
-          aria-label={pills["aria-label"]}
-          groups={pills.groups}
-          clearLabel={t("clearAllFilters")}
-          onClearAll={pills.onClearAll}
-        />
-      )}
 
       {chips && (
         // Collapses to 0 height when no chip is shown, so an empty filter row takes no space.

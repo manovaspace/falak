@@ -26,9 +26,11 @@ type ResponsiveSheetProps = {
   onClose: () => void;
   children: ReactNode;
   /**
-   * Pinned below the scrolling body; only the `full` variant renders it. Pass
-   * the secondary action first and the primary action last: the footer sizes
-   * them 1:2 (a lone button fills the row), so callers add no width classes.
+   * Pinned below the scrolling body. `full` always renders it; `bottom` renders
+   * it when given, and then the body scrolls above a fixed footer (used by the
+   * multi-select picker). Pass the secondary action first and the primary
+   * action last: the footer sizes them 1:2 (a lone button fills the row), so
+   * callers add no width classes.
    */
   footer?: ReactNode;
   /**
@@ -148,6 +150,9 @@ export default function ResponsiveSheet({
 
   if (variant === "bottom" || variant === "full") {
     const full = variant === "full";
+    // A pinned footer needs the body to scroll on its own, so the bottom sheet
+    // becomes a flex column capped at 85dvh instead of scrolling as a whole.
+    const pinned = full || Boolean(footer);
     return (
       <SheetRoot open={open} onOpenChange={onOpenChange}>
         <SheetContent
@@ -159,7 +164,9 @@ export default function ResponsiveSheet({
           className={
             full
               ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-md:h-dvh"
-              : "max-h-[85dvh] gap-0 overflow-y-auto p-0"
+              : pinned
+                ? "flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0"
+                : "max-h-[85dvh] gap-0 overflow-y-auto p-0"
           }
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
@@ -182,7 +189,7 @@ export default function ResponsiveSheet({
             )}
             {closeButton}
           </div>
-          {full ? (
+          {pinned ? (
             <>
               <div
                 ref={bodyRef}

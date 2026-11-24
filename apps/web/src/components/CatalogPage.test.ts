@@ -198,19 +198,18 @@ describe("CatalogPage server-backed lists", () => {
     );
   });
 
-  it("filters by status through inline pills, keeping every option and no allLabel", () => {
+  it("filters by status in the filter sheet, keeping every option and no allLabel", () => {
     assert.ok(
-      !content.includes("filter={{") && !content.includes("chips="),
-      "CatalogPage must not use the filter sheet or chips",
+      !content.includes("pills={{"),
+      "CatalogPage must not render the always-visible pill row",
     );
     assert.ok(
-      content.includes('kind: "toggle"') &&
-        content.includes('"aria-label": t("filters")'),
-      "CatalogPage must pass a toggle status group through pills",
+      content.includes("filter={{") && content.includes("chips={"),
+      "CatalogPage must open status in the filter sheet and show it as a chip",
     );
     assert.ok(
       content.includes("value: statusFilter,"),
-      "Catalog status pill value must stay the non-null statusFilter (default active)",
+      "Catalog status value must stay the non-null statusFilter (default active)",
     );
     assert.ok(
       !content.includes("allLabel"),

@@ -50,7 +50,6 @@ describe("search fields", () => {
     "components/CatalogEntryDialog.tsx",
     "components/wizards/EntityPicker.tsx",
     "components/wizards/WizardComponents.tsx",
-    "app/(ops)/inventory/history/items/page.tsx",
   ];
   const root = path.resolve(__dirname, "..");
 

@@ -240,32 +240,25 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("renders status and location as inline filter pills, with the all state as allLabel", () => {
+  it("renders status and location in the filter sheet, with chips for active filters only", () => {
     const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
     assert.ok(
-      !toolbarContent.includes("chips") && !toolbarContent.includes("filter={"),
-      "InventoryToolbar must use pills, not chips or the filter sheet",
+      !toolbarContent.includes("pills"),
+      "InventoryToolbar must not render the always-visible pill row",
     );
     assert.ok(
-      toolbarContent.includes('"aria-label": t("filters")') &&
-        toolbarContent.includes('id: "status"') &&
+      toolbarContent.includes("filter={stockVisible ? itemFilter : undefined}"),
+      "InventoryToolbar must open status and location in the filter sheet",
+    );
+    assert.ok(
+      toolbarContent.includes('id: "status"') &&
         toolbarContent.includes('id: "location"'),
-      "InventoryToolbar must pass status and location as pill groups",
+      "InventoryToolbar must pass status and location as sheet fields",
     );
     assert.ok(
-      toolbarContent.includes('kind: "menu"') &&
-        toolbarContent.includes('searchPlaceholder: t("search")'),
-      "Location pill must be a searchable menu group",
-    );
-    assert.ok(
-      toolbarContent.includes(
-        'value: list.status === "all" ? null : list.status',
-      ) &&
-        toolbarContent.includes("allLabel: `") &&
-        toolbarContent.includes(
-          "withInventoryLocationFilter(list, value ?? undefined)",
-        ),
-      "Status clears to all (null) and location clears via value ?? undefined",
+      toolbarContent.includes("chips.push({") &&
+        toolbarContent.includes("onRemove: () =>"),
+      "Each active filter must be a removable chip",
     );
   });
 

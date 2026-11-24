@@ -187,8 +187,7 @@ html[dir="rtl"] .activity-row__copy,
 html[dir="rtl"] .entity-card__copy,
 html[dir="rtl"] .management-row > span:nth-child(2),
 html[dir="rtl"] .review-context > span,
-html[dir="rtl"] .review-line > span,
-html[dir="rtl"] .filter-pill {
+html[dir="rtl"] .review-line > span {
   direction: rtl;
   text-align: right;
 }
@@ -1211,89 +1210,6 @@ html[dir="rtl"] .management-row--action > svg {
 .inventory-filters {
   margin-bottom: 1rem;
   padding-bottom: 0.25rem;
-}
-
-.filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.5rem;
-  flex: 0 0 auto;
-  padding: 0.4rem 0.95rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted-foreground);
-  background: var(--surface);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    transform 0.1s ease,
-    box-shadow 0.15s ease;
-}
-
-.filter-pill:hover:not(.is-active) {
-  border-color: var(--line-strong);
-  color: var(--ink);
-  background: var(--surface-soft);
-}
-
-.filter-pill:active {
-  transform: scale(0.97);
-}
-
-.filter-pill:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.filter-pill.is-active {
-  border-color: var(--ink);
-  color: white;
-  background: var(--ink);
-  box-shadow: 0 2px 6px rgb(26 26 26 / 14%);
-}
-
-.filter-pill__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding-inline: 0.35rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-  background: var(--surface-soft);
-  color: var(--muted-foreground);
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.filter-pill:hover:not(.is-active) .filter-pill__count {
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.filter-pill.is-active .filter-pill__count {
-  background: rgb(255 255 255 / 18%);
-  color: white;
-}
-
-.filter-pill__count--low {
-  background: var(--gold-soft);
-  color: var(--warning-ink);
-}
-
-.filter-pill__count--out {
-  background: var(--coral-soft);
-  color: var(--danger);
 }
 
 .activity-filters {
@@ -2376,8 +2292,7 @@ body.dialog-open {
 
   /* Keep the colour change on hover/press, drop the movement. */
   .action-card:hover,
-  .entity-card:hover,
-  .filter-pill:active {
+  .entity-card:hover {
     transform: none;
   }
 }
