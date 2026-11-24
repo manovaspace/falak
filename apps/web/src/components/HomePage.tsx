@@ -1,18 +1,22 @@
 "use client";
 
 import { visibleSections } from "../lib/access";
+import type { AttentionEntry } from "../lib/attention";
 import { usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { actionMeta, operationTitles } from "../lib/operations";
 import type { ActionType, User } from "../lib/store";
 import inventory from "../modules/inventory/manifest";
 import type { ModuleSection } from "../modules/types";
+import AttentionStrip from "./AttentionStrip";
 import Icon from "./Icon";
 import ModuleHomeGrid, { ModuleHome } from "./ModuleHomeGrid";
 
 export type HomePageProps = {
   user: User;
   sections?: readonly ModuleSection[];
+  /** «Needs attention» rows under the tiles; the route computes them. */
+  attention?: readonly AttentionEntry[];
   onAction: (action: ActionType) => void;
   onViewActivity?: () => void;
   onOpenTransaction?: (id: string) => void;
@@ -28,6 +32,7 @@ const quickOperations: Exclude<ActionType, "adjust">[] = [
 export default function HomePage({
   user,
   sections,
+  attention,
   onAction,
   onViewActivity: _onViewActivity,
   onOpenTransaction: _onOpenTransaction,
@@ -82,6 +87,7 @@ export default function HomePage({
       }
     >
       <ModuleHomeGrid manifest={inventory} sections={moduleSections} />
+      <AttentionStrip entries={attention ?? []} />
     </ModuleHome>
   );
 }

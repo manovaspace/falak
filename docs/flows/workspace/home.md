@@ -48,7 +48,8 @@ See the modules I can use in my organization and open one.
   - people sections: `people.manage`.
   - organization sections: members `users.staff.manage`, roles `iam.roles.read`, audit `iam.audit.read`, brand `settings.branding.manage`, plan none.
 - Falak roles decide the sections; organization tiers (owner, admin, member) decide member management only (see `org/members-and-invite.md`).
-- The launcher reads the same access rules as the navigation. A section hidden here is also blocked by the API.
+- The launcher reads the same access rules as the navigation.
+- Not yet (manovaspace/falak#413): the launcher has no «needs attention» strip. Module homes have one (`/finance`, `/inventory`, `/people`); whether the launcher gets one is an open question. A section hidden here is also blocked by the API.
 
 ## Acceptance
 - Given I have two enabled modules I can read, when I open `/`, then I see exactly those two tiles plus the organization tile and «{n} ماژول فعال» with n=2.

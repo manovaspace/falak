@@ -72,7 +72,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 
 - Workspace launcher (`/`): one tile per enabled module (D: 2026-11-09).
 - Module home: a tile grid today. The inventory home adds quick actions «ورود کالا»، انتقال، مصرف، ضایعات.
-- Module home target: the tile grid plus one «needs attention» strip under the tiles (unpaid expenses, items below stock, pending invitations). Workspace cards with live figures wait for a figures endpoint per module. This supersedes the 2026-11-15 summary-page target (D: 2026-11-24, manovaspace/falak#413).
+- Module home: the tile grid plus one «needs attention» strip under the tiles (`AttentionStrip`). Each row is a tappable kit row (at least 44 px tall) with a count that opens its filtered list; the strip is hidden when no row has a count, and a row the account cannot read is not shown. `/finance` shows unpaid expenses; `/inventory` shows out-of-stock and low-stock items; `/people` shows pending invitations (to `/org/members`). Workspace cards with live figures wait for a figures endpoint per module. This supersedes the 2026-11-15 summary-page target (D: 2026-11-24, manovaspace/falak#413). Not yet: the `/` launcher has no strip.
 - List page: renders through `ListPage`; see section 4.
 - Record detail: one sheet with in-sheet navigation; closing resets to detail (D: 2026-11-20). Routes that are pages today stay pages.
 - Flow: a wizard in a sheet; see section 5.

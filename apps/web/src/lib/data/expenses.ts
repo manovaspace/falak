@@ -392,6 +392,20 @@ export function useExpensesInfiniteList(
 }
 
 /**
+ * Unpaid expenses on the server, read as the total of a one-row page. It sits
+ * under the list keys, so every expense write refreshes it. Zero until loaded.
+ */
+export function useUnpaidExpenseCount(enabled = true): number {
+  const result = useQuery({
+    queryKey: [...expenseKeys.list, "unpaid-count"] as const,
+    queryFn: () =>
+      opsApi.listExpenses({ status: "unpaid", page: 1, page_size: 1 }),
+    enabled,
+  });
+  return result.data?.total ?? 0;
+}
+
+/**
  * One expense with its payment ledger. List rows omit the ledger, so the
  * timeline reads from here; roles without `expenses.read` never fire it.
  */
