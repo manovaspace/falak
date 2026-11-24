@@ -1,14 +1,15 @@
 name: release-check
 
+# Runs on pushes to the release branches only (ADR-076), so feature pull requests get no check row.
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: ["changeset-release/main", "release-please--**"]
 
 permissions: { contents: read }
 
 jobs:
   release-check:
-    if: github.head_ref == 'changeset-release/main' || startsWith(github.head_ref, 'release-please--')
+    if: github.ref_name == 'changeset-release/main' || startsWith(github.ref_name, 'release-please--')
     uses: manovaspace/ci/.github/workflows/release-check.yml@v1
     with:
       working-directory: apps/api

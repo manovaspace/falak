@@ -1,13 +1,16 @@
 name: CI
 
-# Dev stage (ADR-076): CI runs only on release and Renovate pull requests and manual runs.
+# Dev stage (ADR-076): CI runs only on release and Renovate branches and manual runs. It is
+# triggered by pushes to those branches, not by pull_request, so feature pull requests get no
+# CI rows. A push to a release or Renovate branch still attaches its check runs to the open
+# pull request's head commit.
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: ["release-please--**", "changeset-release/**", "renovate/**"]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.head_ref || github.run_id }}
+  group: ci-${{ github.event_name == 'push' && github.ref_name || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -17,7 +20,7 @@ jobs:
   # Release PRs and manual runs run every gate. Renovate PRs only the gates their
   # changed paths need (scripts/ci/changes.sh).
   changes:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
@@ -26,7 +29,7 @@ jobs:
       ts: ${{ steps.detect.outputs.ts }}
     steps:
       - name: Checkout
-        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/')
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'renovate/')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -36,12 +39,13 @@ jobs:
         id: detect
         env:
           EVENT: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          HEAD: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == "pull_request" && "$HEAD_REF" == renovate/* ]]; then
+          if [[ "$EVENT" == "push" && "$REF_NAME" == renovate/* ]]; then
+            # Base is the merge base with main, so a force-pushed Renovate branch still diffs cleanly.
+            BASE="$(git merge-base origin/main "$HEAD")"
             bash scripts/ci/changes.sh pr "$BASE" "$HEAD"
           else
             printf 'api=true\nweb=true\nts=true\n' >>"$GITHUB_OUTPUT"
@@ -49,7 +53,7 @@ jobs:
 
   check:
     needs: changes
-    if: (needs.changes.outputs.ts == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
+    if: (needs.changes.outputs.ts == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -64,7 +68,7 @@ jobs:
 
   go:
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -87,7 +91,7 @@ jobs:
     # published on a random host port, read back from job.services, because
     # two runners share one VM.
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || startsWith(github.head_ref, 'changeset-release/') || startsWith(github.head_ref, 'renovate/'))
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:
