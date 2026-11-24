@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.36.0](https://github.com/manovaspace/falak/compare/v0.35.0...v0.36.0) (2026-11-24)
+
+
+### Features
+
+* **scripts:** add ui:gallery screenshot contact sheet ([#409](https://github.com/manovaspace/falak/issues/409)) ([c2b6a7b](https://github.com/manovaspace/falak/commit/c2b6a7b11c495af77178a8476c335db2dade57fd))
+* **web:** enforce UI rules with check:ui and clear all violations ([#410](https://github.com/manovaspace/falak/issues/410)) ([b623e5b](https://github.com/manovaspace/falak/commit/b623e5b1c3d2b364f6f7affdfc46e0925db92093))
+
+
+### Bug Fixes
+
+* **seed:** key demo stock batches by day offset so later runs add nothing ([57b8ee0](https://github.com/manovaspace/falak/commit/57b8ee04e4b674c5074c9847be0c76501f09fa9f))
+* **seed:** key demo stock batches by day offset so later runs add nothing ([1fb13de](https://github.com/manovaspace/falak/commit/1fb13de6e83700d053916aefc8907c787867f878))
+
 ## [0.35.0](https://github.com/manovaspace/falak/compare/v0.34.1...v0.35.0) (2026-11-23)
 
 
