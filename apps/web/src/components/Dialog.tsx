@@ -144,6 +144,9 @@ function ConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-6 flex-row gap-2 sm:gap-2 justify-center">
+          <AlertDialogCancel className="flex-1" onClick={() => onClose(false)}>
+            {options.cancelLabel || t("cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             className={`flex-1 ${
               options.tone === "danger"
@@ -156,9 +159,6 @@ function ConfirmDialog({
           >
             {options.confirmLabel || t("confirm")}
           </AlertDialogAction>
-          <AlertDialogCancel className="flex-1" onClick={() => onClose(false)}>
-            {options.cancelLabel || t("cancel")}
-          </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

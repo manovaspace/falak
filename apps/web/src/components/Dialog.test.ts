@@ -26,6 +26,28 @@ describe("Dialog confirmation tone styling", () => {
   });
 });
 
+describe("Dialog confirm order", () => {
+  const content = fs.readFileSync(
+    path.resolve(__dirname, "./Dialog.tsx"),
+    "utf-8",
+  );
+  const footer = content.slice(
+    content.indexOf("<AlertDialogFooter"),
+    content.indexOf("</AlertDialogFooter>"),
+  );
+
+  it("renders cancel before the action in the footer, like sheet footers", () => {
+    const cancelAt = footer.indexOf("<AlertDialogCancel");
+    const actionAt = footer.indexOf("<AlertDialogAction");
+    assert.ok(cancelAt > -1, "footer must contain AlertDialogCancel");
+    assert.ok(actionAt > -1, "footer must contain AlertDialogAction");
+    assert.ok(
+      cancelAt < actionAt,
+      "AlertDialogCancel must come before AlertDialogAction (DOM order, so RTL puts cancel first)",
+    );
+  });
+});
+
 describe("Dialog modal semantics and focus lifecycle", () => {
   const dialogPath = path.resolve(__dirname, "./Dialog.tsx");
   const content = fs.readFileSync(dialogPath, "utf-8");
