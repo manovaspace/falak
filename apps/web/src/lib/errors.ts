@@ -129,6 +129,7 @@ export type ApiErrorMessageKey =
   | "subscriptionSuspendedError"
   | "subscriptionExpiredError"
   | "planLimitReached"
+  | "moduleNotInPlanError"
   | "expenseVersionConflict"
   | "expenseRevisionNotFound"
   | "expenseAccountRequired";
@@ -147,6 +148,7 @@ const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
   ["subscription_suspended", "subscriptionSuspendedError"],
   ["subscription_expired", "subscriptionExpiredError"],
   ["plan_limit_reached", "planLimitReached"],
+  ["module_not_in_plan", "moduleNotInPlanError"],
   ["expense_version_conflict", "expenseVersionConflict"],
   ["expense_revision_not_found", "expenseRevisionNotFound"],
   ["payment_account_required", "expenseAccountRequired"],

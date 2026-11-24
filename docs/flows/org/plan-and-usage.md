@@ -36,13 +36,13 @@ See my organization's plan and how close each limit is.
 - Meter levels come from `meterLevel` in `lib/data/plan.ts`.
 - Meters: seats (members), active items, expenses per month, storage bytes. The members page does not show the seats meter (see `org/members-and-invite.md`).
 - A full seat count blocks new invitations with `plan_limit_reached` (see `org/members-and-invite.md`).
-- A module not included in the plan returns `module_not_in_plan` (409) from the API. The web app has no handler for this code yet; the copy is added with manovaspace/falak#419 (D: 2026-11-24).
-- Module list, module toggles and upgrade requests exist only in the API:
-  - `GET /api/v1/modules`, returning `can_manage`.
-  - `POST /api/v1/modules/{key}/enable|disable|requests`.
-  - `DELETE /api/v1/modules/{key}/requests/{id}`.
-  - Enable and disable need `settings.modules.manage`, which only the owner holds.
-  The web app calls none of them yet. Target (D: 2026-11-24, manovaspace/falak#419): owners see module states, turn modules on and off and request upgrades on this page.
+- A module not included in the plan returns `module_not_in_plan` (409) from the API. The web maps it to «این ماژول در طرح سازمان نیست. برای افزودنش درخواست ارتقا بدهید.» (`apiErrorMessageKey`, shown under the module list) (D: 2026-11-24).
+- Module list, switches and upgrade requests are on this page, through `lib/data/modules.ts`:
+  - `GET /api/v1/modules`, returning each module's `state` (`enabled`, `available`, `not_in_plan`), the open `request` and `can_manage`.
+  - `POST /api/v1/modules/{key}/enable|disable` and `POST /api/v1/modules/{key}/requests`.
+  - Enable and disable need `settings.modules.manage`, which only the owner holds. The web reads the permission from the session.
+  - A change invalidates the module list and re-reads the session, so the `/` launcher and the shell follow.
+  - `DELETE /api/v1/modules/{key}/requests/{id}` (cancel) has no web control yet.
 
 ## Acceptance
 - Given I am a plain member, when I open `/org/plan`, then the page loads with the plan line and four meters.
@@ -50,6 +50,9 @@ See my organization's plan and how close each limit is.
 - Given the organization's member seats are full, when I open `/org/plan`, then the members meter shows «به سقف طرح رسیده.»
 - Given the organization has no plan on record, when I open `/org/plan`, then «هنوز طرحی برای این سازمان ثبت نشده است.» shows.
 - Given the subscription is expired, when I open `/org/plan`, then «حساب شما فقط‌خواندنی است» shows in the shell.
+- Given I hold `settings.modules.manage` and a module is in the plan and on, when I turn it off, then a confirm dialog says the data is kept, and only confirming turns it off.
+- Given I hold `settings.modules.manage` and a module is outside the plan, when I tap «درخواست ارتقا», then the request is posted and the row shows «درخواست ارسال شد» instead of the button.
+- Given I am a plain member, when I open `/org/plan`, then each module shows its state with no switch or request button, and «فقط مالک سازمان می‌تواند ماژول‌ها را روشن یا خاموش کند.» shows.
 
 ## Screens
 - `/org/plan` at 390, 768, 1440

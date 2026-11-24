@@ -162,3 +162,35 @@ describe("OpsApiError code and details", () => {
     assert.equal(apiErrorCode(undefined), undefined);
   });
 });
+
+describe("module launcher paths", () => {
+  it("lists modules with GET /modules", async () => {
+    const { client, calls } = recordingClient({
+      modules: [],
+      can_manage: false,
+    });
+    await client.listModules();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.path, "/modules");
+    assert.equal(calls[0]?.init?.method, "GET");
+  });
+
+  it("turns a module on and off with POST to its enable and disable routes", async () => {
+    const { client, calls } = recordingClient({ key: "finance" });
+    await client.enableModule("finance");
+    await client.disableModule("finance");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0]?.path, "/modules/finance/enable");
+    assert.equal(calls[0]?.init?.method, "POST");
+    assert.equal(calls[1]?.path, "/modules/finance/disable");
+    assert.equal(calls[1]?.init?.method, "POST");
+  });
+
+  it("requests an upgrade with POST to the module's requests route", async () => {
+    const { client, calls } = recordingClient({ id: "r1", status: "open" });
+    await client.requestModule("people");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.path, "/modules/people/requests");
+    assert.equal(calls[0]?.init?.method, "POST");
+  });
+});

@@ -15,6 +15,7 @@ import { formatNumber } from "../../lib/format";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { planName } from "../../lib/plan";
 import { InlineLoadError } from "../InlineLoadError";
+import { ModulesSection } from "./ModulesSection";
 
 const METER_LABEL_KEY = {
   seats: "planMeterSeats",
@@ -68,6 +69,8 @@ export function PlanPage() {
           </ul>
         )}
       </section>
+
+      <ModulesSection />
     </div>
   );
 }
