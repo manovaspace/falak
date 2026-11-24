@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.35.0](https://github.com/manovaspace/falak/compare/v0.34.1...v0.35.0) (2026-11-23)
+
+
+### Features
+
+* **demo:** server-side quick sign-in buttons on the demo login page ([53feff9](https://github.com/manovaspace/falak/commit/53feff9d473fdaff89b17c0a6cfd3b0e2ffb85a0))
+* **demo:** server-side quick sign-in buttons on the demo login page ([c571cdc](https://github.com/manovaspace/falak/commit/c571cdca442d3ab11133039e7b9326516bbe0bcc))
+
+
+### Bug Fixes
+
+* **provisioning:** drop org events with no name and no slug ([db6b456](https://github.com/manovaspace/falak/commit/db6b4565cf78baad95f29852f77d5aec122a405c))
+* **provisioning:** drop org events with no name and no slug ([b4da1b0](https://github.com/manovaspace/falak/commit/b4da1b0afc10a964987f994a030926ceb3ea193f))
+
 ## [0.34.1](https://github.com/manovaspace/falak/compare/v0.34.0...v0.34.1) (2026-11-23)
 
 
