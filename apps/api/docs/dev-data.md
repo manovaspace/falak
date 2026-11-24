@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Falak role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20. Migration 00051 renames the tables below (`expenses.accounts`, `expenses.providers`) and the expense columns; this page is updated for the new names but has not been re-run with `cmd/seed` since.
+Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20; account table and quick sign-in section checked against the demo on 2026-11-24. Migration 00051 renames the tables below (`expenses.accounts`, `expenses.providers`) and the expense columns; this page is updated for the new names but has not been re-run with `cmd/seed` since.
 
 ## What migrations create
 
@@ -109,8 +109,10 @@ months, all categories and methods, quantities, providers and
 accounts, both voided rows, and every payment state including due-today and
 overdue.
 
-The command never resets data. Every row has a stable ID, so running it again
-adds nothing. It does not import anything from a browser.
+The command never resets data. Every row has a stable ID, so running it again,
+on the same day or a later one, adds nothing. Stock batches are keyed by the
+number of days from the run's day, not by timestamp, so a run on another day
+resolves to the same batches. It does not import anything from a browser.
 
 ## What is never seeded
 
@@ -180,19 +182,35 @@ documents. Link to this file instead.
 Keep passwords out of this repository. Record only the mapping below, and keep
 the credentials in the team password manager.
 
-| Purpose | Orbit sign-in (mobile) | Falak role | Orbit subject ID |
-| --- | --- | --- | --- |
-| Admin walkthrough | +989120000001 | `admin` | `9cde3cbd-c0c6-4bf0-9fdc-fba2775aedf1` |
-| Supervisor check | +989120000003 | `supervisor` | `0900c9c2-df23-4f97-8060-857f20cf5933` |
-| Staff check | +989120000002 | `staff` | `f51dc556-e01e-4bf9-8919-92832abddc09` |
-| Developer | +989120000000 | `developer` | `ff885a7c-c912-4aa0-a88f-953a28e676d4` |
+| Purpose | Orbit username | Orbit sign-in (mobile) | Falak role | Orbit subject ID |
+| --- | --- | --- | --- | --- |
+| Owner and developer | `fryto.owner` | +989120000001 | `developer` | `ff885a7c-c912-4aa0-a88f-953a28e676d4` |
+| Admin walkthrough | `fryto.admin` | +989120000002 | `admin` | `9cde3cbd-c0c6-4bf0-9fdc-fba2775aedf1` |
+| Supervisor check | `fryto.supervisor` | +989120000003 | `supervisor` | `0900c9c2-df23-4f97-8060-857f20cf5933` |
+| Staff check | `fryto.staff` | +989120000004 | `staff` | `f51dc556-e01e-4bf9-8919-92832abddc09` |
 
 The demo Orbit Auth organization is `461c9ad2-afef-4f6c-810c-0a828a51c23f`
 ("Fryto") and each account is an active member. With `TENANCY_FALLBACK=off`, a
 token without that `org` claim is refused with `403 org_required`; the web
 client binds the single organization during sign-in. Credentials stay in the
-team password manager. The web login page has no shortcut buttons; sign in with
-the mobile number and password.
+team password manager.
+
+The table is the mapping a fully populated dev environment uses. The shared
+**demo** environment was trimmed on 2026-11-24 and now keeps only the Fryto
+owner (`fryto.owner`, role `developer`); the other three accounts and their
+role assignments were removed. Re-create an account in the preview Orbit Auth
+and assign its role (see above) to bring it back.
+
+### Quick sign-in on the demo
+
+The demo login page shows one button per role listed in the API's
+`DEMO_FAST_LOGIN_ACCOUNTS` setting, so a walkthrough does not need typed
+credentials. The browser asks `GET /auth/demo-accounts` for the role names and
+sends only a role name to `POST /auth/demo-login`; the API holds the passwords
+and signs in through Orbit Auth. An unknown role gets a plain `401`. The routes
+exist only when the setting is non-empty, and the API refuses to start with it
+in production. The password never reaches the browser or the repository. The
+demo currently lists the `owner` role only. See `DEPLOYMENT.md` for the setting.
 
 Do not add a row for an account until its role is assigned and it has signed in
 at least once. A subject ID that is not in `identity.access_subjects` is not yet

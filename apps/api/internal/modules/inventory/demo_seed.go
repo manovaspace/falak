@@ -307,12 +307,21 @@ func (p *demoPlanner) at(offset, hour int) time.Time {
 	return time.Date(p.today.Year(), p.today.Month(), p.today.Day()+offset, hour, 0, 0, 0, time.UTC)
 }
 
+// dayOffset is the number of calendar days from the plan's day to at. Batch keys
+// use it instead of the timestamp, so a later run of the seed resolves to the
+// same batches and adds nothing.
+func (p *demoPlanner) dayOffset(at time.Time) int {
+	planDay := time.Date(p.today.Year(), p.today.Month(), p.today.Day(), 0, 0, 0, 0, time.UTC)
+	day := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC)
+	return int(day.Sub(planDay) / (24 * time.Hour))
+}
+
 // add splits entries into batches of at most demoBatchLimit rows.
 func (p *demoPlanner) add(action string, operator demoOperator, at time.Time, label string, entries []demoMovement) {
 	for chunk := 0; chunk*demoBatchLimit < len(entries); chunk++ {
 		end := min((chunk+1)*demoBatchLimit, len(entries))
 		p.batches = append(p.batches, demoBatch{
-			key:      fmt.Sprintf("%s|%s|%s|%d", action, at.Format(time.RFC3339), label, chunk),
+			key:      fmt.Sprintf("%s|%+d|%02d|%s|%d", action, p.dayOffset(at), at.Hour(), label, chunk),
 			action:   action,
 			operator: operator,
 			at:       at,
