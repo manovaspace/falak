@@ -70,6 +70,74 @@
       "tailwindDirectives": true
     }
   },
+  "overrides": [
+    {
+      "includes": ["apps/web/src/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noTailwindArbitraryValue": {
+              "level": "error",
+              "options": {
+                "allowedClasses": [
+                  "bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))]",
+                  "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]",
+                  "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]",
+                  "pb-[env(safe-area-inset-bottom,0px)]",
+                  "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                  "pt-[calc(3.75rem+env(safe-area-inset-top,0px))]",
+                  "[--entity-browser-sticky-top:calc(3.75rem+env(safe-area-inset-top,0px))]",
+                  "w-[var(--radix-popover-trigger-width)]",
+                  "[--entity-browser-sticky-top:4.5625rem]",
+                  "[--fab-bottom-offset:4rem]",
+                  "[--fab-bottom-offset:0px]",
+                  "[--page-gutter:0px]",
+                  "[--ui-row-gutter:0.5rem]",
+                  "[--tw-enter-scale:1]",
+                  "max-h-[70vh]",
+                  "max-h-[75vh]",
+                  "max-h-[80dvh]",
+                  "max-h-[85dvh]",
+                  "h-[min(100dvh,52rem)]"
+                ]
+              }
+            }
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "lucide-react": "Icons come from @manovaspace/ui/icons (or the app's components/Icon.tsx). Do not import icon libraries directly.",
+                  "react-icons": "Icons come from @manovaspace/ui/icons (or the app's components/Icon.tsx). Do not import icon libraries directly.",
+                  "radix-ui": "Use the @manovaspace/ui component that wraps this primitive (Dialog, Sheet, Popover, Select, Tabs, Tooltip, DropdownMenu, …). If the kit lacks it, open an issue in manovaspace/design-system.",
+                  "framer-motion": "Use @manovaspace/ui/motion (FadeIn, SlideUp, Collapse, AnimatePresence, RevealOnScroll).",
+                  "motion": "Use @manovaspace/ui/motion (FadeIn, SlideUp, Collapse, AnimatePresence, RevealOnScroll).",
+                  "motion/react": "Use @manovaspace/ui/motion (FadeIn, SlideUp, Collapse, AnimatePresence, RevealOnScroll).",
+                  "class-variance-authority": "Use cn() from @manovaspace/ui or compose kit variants; do not build a local variant system.",
+                  "clsx": "Use cn() from @manovaspace/ui or compose kit variants; do not build a local variant system.",
+                  "tailwind-merge": "Use cn() from @manovaspace/ui or compose kit variants; do not build a local variant system.",
+                  "next-themes": "Use ThemeProvider / ThemeSwitcher from @manovaspace/ui.",
+                  "react-multi-date-picker": "Use DatePicker / DateTimePicker / WheelDatePicker from @manovaspace/ui/experimental.",
+                  "react-date-object": "Use DatePicker / DateTimePicker / WheelDatePicker from @manovaspace/ui/experimental."
+                },
+                "patterns": [
+                  {
+                    "group": ["react-icons/*"],
+                    "message": "Icons come from @manovaspace/ui/icons (or the app's components/Icon.tsx). Do not import icon libraries directly."
+                  },
+                  {
+                    "group": ["@radix-ui/*"],
+                    "message": "Use the @manovaspace/ui component that wraps this primitive (Dialog, Sheet, Popover, Select, Tabs, Tooltip, DropdownMenu, …). If the kit lacks it, open an issue in manovaspace/design-system."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "assist": {
     "actions": {
       "source": {
