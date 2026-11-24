@@ -65,6 +65,42 @@ describe("ExpenseRow markup", () => {
     assert.doesNotMatch(html, /data-slot="row-leading"/);
   });
 
+  it("has no interactive element nested inside an interactive element (axe nested-interactive)", () => {
+    const html = renderRow();
+    const interactive = /<(a|button|input|select|textarea|details|summary)\b/;
+    const actions = [
+      ...html.matchAll(
+        /<button\b[^>]*data-slot="row-action"[^>]*>([\s\S]*?)<\/button>/g,
+      ),
+    ];
+    assert.equal(
+      actions.length,
+      1,
+      "the row must have exactly one action button",
+    );
+    const inner = actions[0]?.[1] ?? "";
+    assert.doesNotMatch(
+      inner,
+      interactive,
+      "the row action must not contain another control",
+    );
+    assert.doesNotMatch(
+      inner,
+      /tabindex="0"/,
+      "the row action must not contain a focusable child",
+    );
+    assert.doesNotMatch(
+      inner,
+      /role="(button|link)"/,
+      "the row action must not contain role button or link",
+    );
+    assert.equal(
+      (html.match(/<(a|button|input|select|textarea)\b/g) ?? []).length,
+      1,
+      "the row must contain no interactive element outside its action button",
+    );
+  });
+
   it("clamps the title to two lines on its own line", () => {
     const html = renderRow();
     assert.match(html, /<p\b[^>]*line-clamp-2[^>]*>Dairy order<\/p>/);

@@ -122,7 +122,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - An item card shows its logo, localized name and category, and its balance only for users who can read balances.
 - Single-select pickers continue on tap; multi-select pickers have a continue action. Selected entities stay visible where quantities or destinations are assigned.
 - Success is shown inline: a success step or a saved notice. No toasts (`no-toasts.test.ts`). No undo (D: 2026-11-24). Success steps may link to the right correction flow.
-- Confirm dialogs: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
+- Confirm dialogs put cancel first and the action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 - The app update notice is a modal dialog (D: 2026-11-20).
 
 ## 6. States
