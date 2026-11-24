@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref_name }}
+  group: ci-${{ github.event_name == 'push' && github.ref_name || github.run_id }}
   cancel-in-progress: true
 
 permissions:
