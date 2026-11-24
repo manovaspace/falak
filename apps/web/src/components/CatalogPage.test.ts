@@ -178,7 +178,7 @@ describe("CatalogPage server-backed lists", () => {
     );
     assert.ok(
       content.includes("value: searchInput"),
-      "ListToolbar search must show the typed value",
+      "AppListPage search must show the typed value",
     );
   });
 
@@ -198,13 +198,30 @@ describe("CatalogPage server-backed lists", () => {
     );
   });
 
+  it("renders through AppListPage with no ListPage, ListToolbar or framed variant", () => {
+    assert.ok(
+      content.includes("<AppListPage"),
+      "CatalogPage must render through AppListPage",
+    );
+    assert.doesNotMatch(
+      content,
+      /<ListPage\b|<ListToolbar\b|<PageAddButton\b|variant="framed"/,
+      "CatalogPage must not use the old list shell",
+    );
+    assert.equal(
+      content.includes("<FloatingActionButton"),
+      false,
+      "The list add action comes from addAction, not a page-level FloatingActionButton",
+    );
+  });
+
   it("filters by status in the filter sheet, keeping every option and no allLabel", () => {
     assert.ok(
       !content.includes("pills={{"),
       "CatalogPage must not render the always-visible pill row",
     );
     assert.ok(
-      content.includes("filter={{") && content.includes("chips={"),
+      content.includes("filters={{") && content.includes("chips:"),
       "CatalogPage must open status in the filter sheet and show it as a chip",
     );
     assert.ok(

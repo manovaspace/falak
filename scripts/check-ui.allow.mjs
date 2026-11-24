@@ -87,12 +87,6 @@ export const RAW_ELEMENT = {
   },
 };
 export const KIT_CLASH = {
-  "components/page/ListPage.tsx": {
-    count: 1,
-    reason:
-      "list shell takes a composed toolbar; the kit ListPage lacks clear-all chips, framed variant, count badge, sort keyboard, chip motion and page width",
-    issue: "https://github.com/manovaspace/design-system/issues/151",
-  },
   "components/Sheet.tsx": {
     count: 1,
     reason:

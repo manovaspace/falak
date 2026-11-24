@@ -9,6 +9,18 @@ function read(relativePath: string) {
   return fs.readFileSync(path.resolve(srcRoot, relativePath), "utf-8");
 }
 
+// The kit list page owns the header add button (44px, lg and up) and the FAB
+// (below lg). Falak pages pass addAction to AppListPage, which renders it.
+function kitListPage() {
+  return fs.readFileSync(
+    path.resolve(
+      srcRoot,
+      "../node_modules/@manovaspace/ui/dist/composed/page-templates/list-page.js",
+    ),
+    "utf-8",
+  );
+}
+
 function block(source: string, opener: string, length = 240) {
   const start = source.indexOf(opener);
   assert.notEqual(start, -1, `Expected to find ${opener}`);
@@ -69,24 +81,18 @@ describe("touch targets below the lg breakpoint", () => {
 
   it("raises the People link, filter trigger, toggle, add action and fields", () => {
     const source = read("app/(ops)/people/staff/page.tsx");
-    // The filter trigger and add action come from ListToolbar and PageAddButton,
-    // which carry the 44px rules themselves.
+    // The filter trigger and add action come from AppListPage (filters= and
+    // addAction=), which carry the 44px rules themselves.
     assert.ok(
-      source.includes("ListToolbar") && source.includes("PageAddButton"),
-      "The People filter trigger and add action use the shared list controls",
+      source.includes("<AppListPage") &&
+        source.includes("filters={{") &&
+        source.includes("addAction={{"),
+      "The People filter trigger and add action use the shared AppListPage controls",
     );
     assert.ok(
       source.includes("touch-target-text font-medium"),
       "The employee name link needs the text target rule",
     );
-  });
-
-  it("raises the Inventory tabs", () => {
-    const source = [
-      read("components/InventoryPage.tsx"),
-      read("components/inventory/InventoryToolbar.tsx"),
-    ].join("\n");
-    assert.ok(source.includes("touch-target-tabs"));
   });
 
   it("raises the Catalog pagination", () => {
@@ -109,9 +115,12 @@ describe("touch targets below the lg breakpoint", () => {
     assert.ok(source.includes("min-h-11 touch-target"));
   });
 
-  it("keeps Activity search on the shared ListToolbar", () => {
+  it("keeps Activity search on the shared AppListPage", () => {
     const source = read("components/ActivityPage.tsx");
-    assert.ok(source.includes("<ListToolbar"));
+    assert.ok(
+      source.includes("<AppListPage") && source.includes("search={{"),
+      "Activity search is the AppListPage search prop",
+    );
   });
 
   it("keeps the shared page-size and pagination controls at 44px", () => {
@@ -202,9 +211,12 @@ describe("touch targets below the lg breakpoint", () => {
   it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {
     const expenses = read("components/ExpensesPage.tsx");
     assert.ok(
-      expenses.includes("PageAddButton") &&
-        read("components/page/ListPage.tsx").includes("min-h-11"),
-      "ExpensesPage add expense button must meet 44px touch target",
+      expenses.includes("<AppListPage") && expenses.includes("addAction={{"),
+      "ExpensesPage add expense button is the AppListPage addAction",
+    );
+    assert.ok(
+      kitListPage().includes("hidden min-h-11 lg:inline-flex"),
+      "The kit header add button must meet 44px touch target from lg up",
     );
     const timeline = read("components/ExpensePaymentsTimeline.tsx");
     assert.ok(

@@ -297,6 +297,18 @@ html[dir="rtl"] .dialog {
   padding-block: 3rem 2rem;
 }
 
+/* Gutter and bottom spacing the list shell hands to the kit ListPage (inset="shell"). */
+.list-page-frame {
+  --list-page-gutter: 1rem;
+  --list-page-bottom-padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .list-page-frame {
+    --list-page-gutter: 1.5rem;
+  }
+}
+
 .page-title {
   display: flex;
   align-items: flex-start;

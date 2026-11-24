@@ -73,7 +73,7 @@ describe("InventoryPage server list", () => {
     );
     assert.ok(
       content.includes(
-        'total={activeStatus === "ready" ? activeTotal : undefined}',
+        'total: activeStatus === "ready" ? activeTotal : undefined,',
       ),
       "The search placeholder count follows the API total, behind the ready guard",
     );
@@ -211,8 +211,10 @@ describe("InventoryPage server list", () => {
       "InventoryPage must not hide search behind a count threshold",
     );
     assert.ok(
-      content.includes("<ListToolbar"),
-      "InventoryPage must render search through ListToolbar",
+      content.includes("<AppListPage") &&
+        content.includes("useInventoryItemControls(") &&
+        content.includes("useInventoryLocationControls("),
+      "InventoryPage must render search through AppListPage with both list control builders",
     );
   });
 
@@ -231,12 +233,17 @@ describe("InventoryPage server list", () => {
 
   it("enforces single control row with search, sort, filter, and single header add button", () => {
     assert.ok(
-      content.includes("<ListToolbar"),
-      "Toolbar renders search, sort, and filter through ListToolbar",
+      content.includes("search: {") && content.includes("sort: {"),
+      "Controls carry search and sort in the AppListPage shape",
     );
     assert.ok(
-      content.includes("<ListPage") && content.includes("<PageAddButton"),
-      "Header primaryAction renders the shared ListPage add button",
+      content.includes("<AppListPage") && content.includes("addAction={"),
+      "Header add action is the AppListPage addAction",
+    );
+    assert.ok(
+      !readInventory("InventoryPage.tsx").includes("<PageAddButton") &&
+        !readInventory("InventoryPage.tsx").includes("<ListToolbar"),
+      "InventoryPage must not render PageAddButton or ListToolbar",
     );
   });
 
@@ -247,7 +254,7 @@ describe("InventoryPage server list", () => {
       "InventoryToolbar must not render the always-visible pill row",
     );
     assert.ok(
-      toolbarContent.includes("filter={stockVisible ? itemFilter : undefined}"),
+      toolbarContent.includes("filters: stockVisible"),
       "InventoryToolbar must open status and location in the filter sheet",
     );
     assert.ok(
@@ -262,11 +269,16 @@ describe("InventoryPage server list", () => {
     );
   });
 
-  it("renders through the shared ListPage shell, which owns the page padding", () => {
+  it("renders through the shared AppListPage shell, which owns the page padding", () => {
+    const pageContent = readInventory("InventoryPage.tsx");
     assert.ok(
-      content.includes("<ListPage") &&
-        !content.includes('className="page !pt-2'),
+      pageContent.includes("<AppListPage") &&
+        !pageContent.includes('className="page !pt-2'),
       "InventoryPage must not carry its own page padding classes",
+    );
+    assert.ok(
+      !pageContent.includes("<FloatingActionButton"),
+      "The list add action comes from addAction, not a page-level FloatingActionButton",
     );
   });
 
@@ -381,7 +393,7 @@ describe("InventoryPage server list", () => {
     const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
 
     assert.ok(
-      pageContent.includes("locations={locationOptions.items}"),
+      pageContent.includes("locations: locationOptions.items"),
       "InventoryPage must pass server location options to InventoryToolbar",
     );
     assert.ok(

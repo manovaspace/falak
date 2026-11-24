@@ -8,15 +8,23 @@ function read(relPath: string) {
 }
 
 describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
-  it("ExpenseCategoriesPage renders the catalog with ListPage, ListToolbar and a RowList", () => {
+  it("ExpenseCategoriesPage renders the catalog with AppListPage, its search and filters props and a RowList", () => {
     const source = read("./ExpenseCategoriesPage.tsx");
-    assert.ok(source.includes("ListPage"), "must use the ListPage shell");
+    assert.ok(source.includes("AppListPage"), "must use the AppListPage shell");
     assert.equal(
       source.includes("EntityBrowser"),
       false,
       "must not render its own EntityBrowser",
     );
-    assert.ok(source.includes("ListToolbar"), "must use the search toolbar");
+    assert.equal(
+      source.includes("<ListToolbar"),
+      false,
+      "must not render the old ListToolbar",
+    );
+    assert.ok(
+      source.includes("search={{") && source.includes("filters={{"),
+      "search and filters must be passed as AppListPage props",
+    );
     assert.ok(source.includes("RowList"), "must import and use RowList");
     assert.ok(
       source.includes("normalizeSearchText"),
@@ -107,8 +115,13 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
     assert.equal(source.includes("TableRow"), false, "no TableRow");
     assert.equal(source.includes("TableCell"), false, "no TableCell");
     assert.ok(
+      source.includes("addAction={{"),
+      "the add action must be the AppListPage addAction (header button, floating button below lg)",
+    );
+    assert.equal(
       source.includes("FloatingActionButton"),
-      "mobile add action must be the FloatingActionButton",
+      false,
+      "the page must not render its own FloatingActionButton next to addAction",
     );
     assert.equal(
       source.includes('size="sm"'),

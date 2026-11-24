@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, FloatingActionButton } from "@manovaspace/ui";
+import { EmptyState } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   useInventoryItemsPage,
@@ -32,13 +32,16 @@ import {
   inventoryItemsEmptyState,
   inventoryLocationsEmptyState,
 } from "./inventory/EmptyStates";
-import { InventoryToolbar } from "./inventory/InventoryToolbar";
+import {
+  useInventoryItemControls,
+  useInventoryLocationControls,
+} from "./inventory/InventoryToolbar";
 import { ItemDetailPage } from "./inventory/ItemDetailPage";
 import { ItemList } from "./inventory/ItemList";
 import { LocationDetailPage } from "./inventory/LocationDetailPage";
 import { LocationList } from "./inventory/LocationList";
 import { ListPageSkeleton } from "./loading/Skeletons";
-import { ListPage, PageAddButton } from "./page/ListPage";
+import { AppListPage } from "./page/AppListPage";
 
 export default function InventoryPage({
   store,
@@ -122,6 +125,26 @@ export default function InventoryPage({
   // filter and page bounds, so they never collapse to the loaded rows.
   const filterCounts = itemsPage.statusCounts;
 
+  // Both control builders run before any early return; only the active tab's
+  // controls are spread into AppListPage below.
+  const itemControls = useInventoryItemControls({
+    stockVisible,
+    searchInput,
+    onSearchChange: setSearchInput,
+    list,
+    onListChange,
+    filterCounts,
+    locations: locationOptions.items,
+    total: activeStatus === "ready" ? activeTotal : undefined,
+  });
+  const locationControls = useInventoryLocationControls({
+    searchInput,
+    onSearchChange: setSearchInput,
+    list,
+    onListChange,
+    total: activeStatus === "ready" ? activeTotal : undefined,
+  });
+
   const openRow = (nextView: InventoryView, rowId: string) => {
     lastOpenedRowId.current = rowId;
     setReturnFocusId(null);
@@ -200,29 +223,18 @@ export default function InventoryPage({
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("inventory")}
-        primaryAction={
-          tab === "items" && store.canManageCatalog ? (
-            <PageAddButton
-              label={t("addItem")}
-              onClick={() => setAddingItem(true)}
-            />
-          ) : null
+        addAction={
+          tab === "items" && store.canManageCatalog
+            ? {
+                label: t("addItem"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setAddingItem(true),
+              }
+            : undefined
         }
-        toolbar={
-          <InventoryToolbar
-            tab={tab}
-            stockVisible={stockVisible}
-            searchInput={searchInput}
-            onSearchChange={setSearchInput}
-            list={list}
-            onListChange={onListChange}
-            filterCounts={filterCounts}
-            locations={locationOptions.items}
-            total={activeStatus === "ready" ? activeTotal : undefined}
-          />
-        }
+        {...(tab === "items" ? itemControls : locationControls)}
       >
         {tab === "items" ? (
           <ItemList
@@ -256,16 +268,7 @@ export default function InventoryPage({
             onRetry={locationsPage.retry}
           />
         )}
-      </ListPage>
-
-      {tab === "items" && store.canManageCatalog && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t("addItem")}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={() => setAddingItem(true)}
-        />
-      )}
+      </AppListPage>
 
       {addingItem && (
         <AddItemDialog

@@ -28,9 +28,8 @@ import { memberDisplayName } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
-import { ListPage } from "../page/ListPage";
+import { AppListPage } from "../page/AppListPage";
 import { ToneBadge } from "../ui";
 
 type AuditSort = "newest";
@@ -166,57 +165,53 @@ export function AuditPage() {
   );
 
   return (
-    <ListPage
+    <AppListPage
       aria-label={t("iamAuditTitle")}
       description={t("iamAuditHint")}
-      toolbar={
-        <ListToolbar
-          id="iam-audit"
-          search={{
-            value: query,
-            onChange: setQuery,
-            placeholder: audit.isSuccess
-              ? t("iamAuditSearchCount").replace(
-                  "{n}",
-                  localizeDigits(String(total)),
-                )
-              : t("iamAuditSubjectPlaceholder"),
-          }}
-          variant="framed"
-          filter={{
-            activeCount: action ? 1 : 0,
-            onReset: () => setAction(""),
-            resultCount: audit.isSuccess ? total : undefined,
-            fields: [
-              singleField<string>({
+      search={{
+        id: "iam-audit",
+        value: query,
+        onValueChange: setQuery,
+        placeholder: audit.isSuccess
+          ? t("iamAuditSearchCount").replace(
+              "{n}",
+              localizeDigits(String(total)),
+            )
+          : t("iamAuditSubjectPlaceholder"),
+      }}
+      filters={{
+        activeCount: action ? 1 : 0,
+        resultCount: audit.isSuccess ? total : undefined,
+        chips: action
+          ? [
+              {
                 id: "action",
-                label: t("iamAuditAction"),
-                options: [
-                  { value: "", label: t("iamAuditAllActions") },
-                  ...actionOptions,
-                ],
-                value: action,
-                allValue: "",
-                search: { placeholder: t("search") },
-                onChange: setAction,
-              }),
-            ],
-          }}
-          chips={
-            action
-              ? [
-                  {
-                    id: "action",
-                    label:
-                      actionOptions.find((option) => option.value === action)
-                        ?.label ?? action,
-                    onRemove: () => setAction(""),
-                  },
-                ]
-              : []
-          }
-        />
-      }
+                label:
+                  actionOptions.find((option) => option.value === action)
+                    ?.label ?? action,
+                onRemove: () => setAction(""),
+              },
+            ]
+          : [],
+        sheet: {
+          onReset: () => setAction(""),
+          resetDisabled: !action,
+          fields: [
+            singleField<string>({
+              id: "action",
+              label: t("iamAuditAction"),
+              options: [
+                { value: "", label: t("iamAuditAllActions") },
+                ...actionOptions,
+              ],
+              value: action,
+              allValue: "",
+              search: { placeholder: t("search") },
+              onChange: setAction,
+            }),
+          ],
+        },
+      }}
     >
       <ListResults<IamAuditEntry, AuditSort>
         mode="load-more"
@@ -314,7 +309,7 @@ export function AuditPage() {
           </AdaptiveEntityTable>
         )}
       />
-    </ListPage>
+    </AppListPage>
   );
 }
 

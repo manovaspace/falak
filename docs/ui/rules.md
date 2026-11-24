@@ -80,17 +80,17 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 
 ## 4. Lists
 
-- Every list page renders through `components/page/ListPage.tsx` (`ListPage`, `PageAddButton`) (D: 2026-11-20).
+- Every list page renders through `components/page/AppListPage.tsx` (`AppListPage`), a thin Falak wrapper over the kit experimental `ListPage` (`@manovaspace/ui/experimental`). It takes kit-shaped `search`, `sort`, `filters` and `addAction`, fills the Falak strings and sets the framed controls and the shell inset (D: 2026-11-24; supersedes D: 2026-11-20 `ListPage`/`PageAddButton`).
 - Below `lg`, the add action is the kit `FloatingActionButton` at the bottom inline-end, which is bottom-left in RTL (D: 2026-11-16).
-- From `lg`, the labelled header button is the add action (`hidden lg:inline-flex`) (D: 2026-11-16).
+- From `lg`, the labelled header button is the add action; the kit renders it from `addAction` (D: 2026-11-16, D: 2026-11-24).
 - One create action per page (`single-create-action.test.ts`).
 - Search is always visible, including on short lists; no count threshold (D: 2026-10-28).
 - Search is sticky (`EntityBrowser stickyToolbar`), 16 px under the header at rest and when pinned (D: 2026-11-21).
 - No count line under the title. The count lives in the search placeholder, for example «جستجو در {n} خرید», and follows the filtered total (D: 2026-11-16).
 - Do not use the `ListPage` `count` prop; no caller passes it.
-- Filters: an outlined filter button beside search opens the kit `FilterSheet`, a list of rows with reset and «مشاهده N مورد» in the footer (D: 2026-11-21).
-- Only active filters show, as removable chips in one horizontally scrolling row. Clicking a chip removes its whole filter (D: 2026-11-16).
-- Sort uses the same outlined style as the filter button (D: 2026-11-21).
+- Controls are framed on every list: a bordered search field, then an outlined filter button, then an outlined sort button (D: 2026-11-24). The filter button opens the kit `FilterSheet`, a list of rows with reset and «مشاهده N مورد» in the footer (D: 2026-11-21). The filter button shows a numeric badge with the active count.
+- Only active filters show, as removable chips in one horizontally scrolling row. Clicking a chip removes its whole filter. With two or more chips, a «پاک کردن همه» control leads the row (D: 2026-11-16, D: 2026-11-24).
+- Sort uses the same outlined style as the filter button and opens a bottom sheet. Arrow keys move focus between options; Enter selects (D: 2026-11-21, D: 2026-11-24).
 - The pill row (`FilterPillBar`) is used nowhere. Items, catalog and audit use the filter sheet with active chips; locations has no filter (manovaspace/falak#411) (D: 2026-11-24).
 - Rows are kit `Row` / `RowList`; the whole row is one press target (D: 2026-11-15).
 - Returning from a detail focuses the row's action (D: 2026-11-15).

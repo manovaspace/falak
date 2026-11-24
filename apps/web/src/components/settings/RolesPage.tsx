@@ -6,7 +6,6 @@ import {
   Checkbox,
   EmptyState,
   FieldMessage,
-  FloatingActionButton,
   Input,
   Label,
   Row,
@@ -40,9 +39,8 @@ import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import ListToolbar from "../ListToolbar";
 import NotAllowed from "../NotAllowed";
-import { ListPage, PageAddButton } from "../page/ListPage";
+import { AppListPage } from "../page/AppListPage";
 import ResponsiveSheet from "../Sheet";
 import { IconButton, ToneBadge } from "../ui";
 
@@ -366,32 +364,29 @@ export function RolesPage() {
 
   return (
     <>
-      <ListPage
+      <AppListPage
         aria-label={t("iamRolesTitle")}
         description={t("iamRolesHint")}
-        primaryAction={
-          canManage ? (
-            <PageAddButton
-              label={t("iamRoleNew")}
-              onClick={() => setEditing({ mode: "create" })}
-            />
-          ) : null
+        addAction={
+          canManage
+            ? {
+                label: t("iamRoleNew"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setEditing({ mode: "create" }),
+              }
+            : undefined
         }
-        toolbar={
-          <ListToolbar
-            id="iam-roles"
-            search={{
-              value: query,
-              onChange: setQuery,
-              placeholder: roles.isSuccess
-                ? t("iamRolesSearchCount").replace(
-                    "{n}",
-                    localizeDigits(String(roles.data?.length ?? 0)),
-                  )
-                : t("iamRoleSearchPlaceholder"),
-            }}
-          />
-        }
+        search={{
+          id: "iam-roles",
+          value: query,
+          onValueChange: setQuery,
+          placeholder: roles.isSuccess
+            ? t("iamRolesSearchCount").replace(
+                "{n}",
+                localizeDigits(String(roles.data?.length ?? 0)),
+              )
+            : t("iamRoleSearchPlaceholder"),
+        }}
         footer={
           <p className="m-0 text-sm text-muted-foreground">
             {t("iamRolesTierNote")}
@@ -518,16 +513,7 @@ export function RolesPage() {
             </TableRow>
           ))}
         </AdaptiveEntityTable>
-      </ListPage>
-
-      {canManage && (
-        <FloatingActionButton
-          className="lg:hidden"
-          label={t("iamRoleNew")}
-          icon={<Icon name="plus" className="size-6" />}
-          onClick={() => setEditing({ mode: "create" })}
-        />
-      )}
+      </AppListPage>
 
       {editing && (
         <RoleEditor target={editing} onClose={() => setEditing(null)} />
