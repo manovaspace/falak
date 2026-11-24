@@ -59,6 +59,8 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - Inactive items are hidden from new movements. They are still shown in the item list and in history (see the items and history specs).
 - Reasons come from web constants, not the API (`apps/web/src/lib/data/mappers.ts`): spoiled, damaged, prep error, other.
 - Pagination label reuses the shared expenses copy «صفحه {page} از {of}» (Page {page} of {of}).
+- Target: status moves from pills to the filter sheet with active chips (manovaspace/falak#411) (D: 2026-11-24).
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given a manager with `inventory.catalog.manage` at 1440, when they open `/inventory/catalog`, then they land on `/inventory/catalog/items` with the status pill «فقط فعال‌ها» selected.
@@ -78,7 +80,6 @@ I set up what the business stocks and where it is kept: items, locations, catego
 
 ## Open questions
 - Refused deactivation shows generic conflict copy only. Owner must decide whether to show the stock reason (for example «این کالا هنوز در انبار موجود است»).
-- Status pills stay on catalog (list rule of 2026-11-16 keeps pills on inventory, catalog and audit). Confirm.
 - Reasons are web constants with no add path, so the reasons add button is unreachable (inferred). Owner must say whether reasons become editable data.
 - Handbook says deactivation rules match code. Confirm the category rule (refused with active children or items) is intended.
 - Staff deactivate has no confirm dialog (inferred; staff cannot open the catalog route).

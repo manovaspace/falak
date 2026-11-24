@@ -39,7 +39,7 @@ See what finance offers my account and open the part I need.
 - The grid uses 3 columns below 640 px, 4 from `sm`, 5 from `lg`, 6 from `xl` (`apps/web/src/components/ModuleHomeGrid.tsx`).
 - Module availability is checked before permissions (`shellGate` order in `route-gate.ts`).
 - Staff and supervisor roles hold no `expenses.*` permission (`apps/api/internal/modules/identity/permissions.go`, system role definitions).
-- The module home has no totals or summary numbers. It is navigation only.
+- Finance keeps the tile grid with its four sections, and gets one «needs attention» strip under the tiles (manovaspace/falak#413) (D: 2026-11-24). Not built yet. Until then the module home is navigation only.
 
 ## Acceptance
 - Given an owner with all finance permissions and the finance module on, when they open `/finance` at 390, then four tiles show in this order: «خریدها», «حساب‌ها», «تامین‌کننده‌ها», «دسته‌بندی‌های مالی».
@@ -52,4 +52,5 @@ See what finance offers my account and open the part I need.
 - `/finance` at 390, 768, 1440 (owner; read-only account; module off; no permission)
 
 ## Open questions
-- The manifest pins an `overview` section, but its page is the same tile grid and the tile is hidden. Confirm no dashboard with totals is wanted here.
+
+None.

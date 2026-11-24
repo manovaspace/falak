@@ -55,6 +55,7 @@ I move items from the place I am at to another location, with a quantity for eac
 - Close: with nothing selected and no source, the wizard closes at once. Otherwise it asks «از این عملیات خارج می‌شوید؟» (Exit this operation?).
 - Balances: stock falls at source and rises at destination; all inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
 - Changing the source keeps selected items and their rows. Rows above the new source stock block «ادامه» (`apps/web/src/lib/movements/flow.ts:178-179`).
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given a phone at 390 px and a signed-in staff user, when they pick a source, select an item, enter a quantity and a different destination, then tap «ثبت», then «کالاها جابه‌جا شدن و ثبت شدن!» shows and no toast appears.

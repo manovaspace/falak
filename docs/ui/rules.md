@@ -26,10 +26,10 @@ This file owns UI rules. `docs/ui/decisions.md` owns the dated owner decisions b
 - Phone menu: `AppDrawer` opens as a sheet with the module switcher; its body lists only the current module's sections.
 - Phone module bar: `ModuleNavbar` shows the current module's pinned sections, and only when at least 3 are pinned.
 - Desktop (`lg` and up): `ShellHeader` at the top, with the module bar under it.
-- The rail and dock in the 2026-11-09 spec were not built; see open questions.
+- The rail and phone dock from the 2026-11-09 spec are dropped (D: 2026-11-24). The shell is the header and module bar on desktop and the pinned sections on phone.
 - The page title lives in the shell header (`useShellTitle`). Pages never draw their own `h1` (D: 2026-11-15).
 - Child pages show a back action. Today it is `router.back()`; `parentHref` in `lib/navigation.ts` has no caller.
-- `/` is the module launcher: one tile per enabled module the user can see, then the organization tile. Off and not-in-plan modules are not shown today (open question 12).
+- `/` is the module launcher: one tile per enabled module the user can see, then the organization tile. Off and not-in-plan modules are not shown. Module states, toggles and upgrade requests live on `/org/plan` (manovaspace/falak#419) (D: 2026-11-24).
 - Each module has its own navigation. Organization settings and profile (`/me`) are reachable from every module.
 - When a route moves, add a redirect in `next.config.ts`. `lib/legacy-routes.test.ts` holds the expected redirect list.
 
@@ -42,7 +42,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 /inventory/locations
 /inventory/history
 /inventory/history/[id]
-/inventory/history/items    page today (open question 2)
+/inventory/history/items    to be removed: the item filter becomes the shared picker sheet (manovaspace/falak#412)
 /inventory/catalog
 /inventory/catalog/[kind]
 /inventory/reports
@@ -72,7 +72,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 
 - Workspace launcher (`/`): one tile per enabled module (D: 2026-11-09).
 - Module home: a tile grid today. The inventory home adds quick actions «ورود کالا»، انتقال، مصرف، ضایعات.
-- Module home target: a summary page (kit `Stat`, attention list, section rows). Not built yet (D: 2026-11-15).
+- Module home target: the tile grid plus one «needs attention» strip under the tiles (unpaid expenses, items below stock, pending invitations). Workspace cards with live figures wait for a figures endpoint per module. This supersedes the 2026-11-15 summary-page target (D: 2026-11-24, manovaspace/falak#413).
 - List page: renders through `ListPage`; see section 4.
 - Record detail: one sheet with in-sheet navigation; closing resets to detail (D: 2026-11-20). Routes that are pages today stay pages.
 - Flow: a wizard in a sheet; see section 5.
@@ -92,7 +92,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Filters: an outlined filter button beside search opens the kit `FilterSheet`, a list of rows with reset and «مشاهده N مورد» in the footer (D: 2026-11-21).
 - Only active filters show, as removable chips in one horizontally scrolling row. Clicking a chip removes its whole filter (D: 2026-11-16).
 - Sort uses the same outlined style as the filter button (D: 2026-11-21).
-- The always-visible pill row (`FilterPillBar`) is rejected for new pages. Inventory items and locations, Catalog and Audit still use it (open question 1).
+- The always-visible pill row (`FilterPillBar`) is rejected on every page. Items, locations, catalog and audit move to the filter sheet with active chips (manovaspace/falak#411) (D: 2026-11-24).
 - Rows are kit `Row` / `RowList`; the whole row is one press target (D: 2026-11-15).
 - Returning from a detail focuses the row's action (D: 2026-11-15).
 - Paging is scroll-to-load, with a "load more" fallback and a retry after a failed page (D: 2026-11-15).
@@ -105,7 +105,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - A slug that matches no loaded category is dropped from the URL, not shown as an unfiltered list.
 - The API still receives ids. The web resolves the slug to `category_id`; a filtered list requests no data until the category resolves.
 - Expenses: page and page size are not in the URL; search, filters and sort are (D: 2026-11-15).
-- Exception today: the expenses `account` and `provider` filters are written as ids (open question 13).
+- Accepted exception: user-created parties (expenses `account`, `provider`) use ids; fixed values (status, sort, category) use words (D: 2026-11-24).
 
 ## 5. Sheets, dialogs and wizards
 
@@ -113,7 +113,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Centred dialogs only from `md`; the kit `ProgressiveDialog` switches at 768 px.
 - Sheet footer: secondary action first, primary last. Cancel is `secondary`; exactly one primary; destructive for void (D: 2026-11-20).
 - One close control: the header X (D: 2026-11-15).
-- Pickers are one shared bottom-sheet picker, not a separate page (D: 2026-11-20). `/inventory/history/items` is a page today (open question 2).
+- Pickers are one shared bottom-sheet picker, not a separate page (D: 2026-11-20). `/inventory/history/items` moves to the shared picker (manovaspace/falak#412) (D: 2026-11-24).
 - A wizard's title equals the label of the button that opened it. Stock-in is «ورود کالا» (D: 2026-11-20).
 - A record's detail, edit, history and revision are one sheet with in-sheet navigation; closing resets to detail (D: 2026-11-20).
 - The edit control shows from the first frame of the sheet, not after the detail request (D: 2026-11-21).
@@ -121,8 +121,8 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Entity pickers (items, locations, categories, parties) use one search pattern: server search, results as cards with a full-width hit area.
 - An item card shows its logo, localized name and category, and its balance only for users who can read balances.
 - Single-select pickers continue on tap; multi-select pickers have a continue action. Selected entities stay visible where quantities or destinations are assigned.
-- Success is shown inline: a success step or a saved notice. No toasts (`no-toasts.test.ts`). No undo (open question 10).
-- Confirm dialogs render the action before cancel today; sheets put the primary last. Alignment is open question 5.
+- Success is shown inline: a success step or a saved notice. No toasts (`no-toasts.test.ts`). No undo (D: 2026-11-24). Success steps may link to the right correction flow.
+- Confirm dialogs: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 - The app update notice is a modal dialog (D: 2026-11-20).
 
 ## 6. States
@@ -138,7 +138,7 @@ Route map (`apps/web/src/app/(ops)/**/page.tsx`, plus public pages):
 - Suspended or expired subscription: reads stay, writes are refused, and a read-only notice links to the plan page (`SubscriptionNotice.tsx`) (D: 2026-11-15).
 - Not a member and pending access each have their own screen (`NotTenantMember.tsx`, `PendingAccess.tsx`). Offline shows a banner (`use-online.ts`).
 - Pick copy by API error code. Never show server text (D: 2026-11-15).
-- Codes handled: `module_not_enabled`, `module_not_in_plan` (the API defines it; the web has no copy for it yet, open question 12), `plan_limit_reached`, `forbidden`, `subscription_suspended`, `subscription_expired`, `org_not_provisioned`.
+- Codes handled: `module_not_enabled`, `module_not_in_plan` (the API defines it; the web has no copy for it yet; copy is added with manovaspace/falak#419), `plan_limit_reached`, `forbidden`, `subscription_suspended`, `subscription_expired`, `org_not_provisioned`.
 
 ## 7. Copy and locale
 

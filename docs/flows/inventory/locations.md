@@ -48,6 +48,7 @@ I see each storage place, how many items it holds, and which items are in one pl
 - Item-count sort is not hidden by stock visibility in code (inferred: the route already requires `inventory.balance.read`).
 - Locations with active children or non-zero balance cannot be deactivated from the catalog (`apps/api/internal/modules/inventory/store_catalog.go`). This page does not deactivate.
 - Location detail has no add or edit action (inferred; not seen in `LocationDetailPage.tsx`).
+- Target: any filter on this list uses the filter sheet with active chips, no pill row (manovaspace/falak#411) (D: 2026-11-24).
 
 ## Acceptance
 - Given a manager with `inventory.balance.read` and three locations, when they open `/inventory/locations` at 390, then each row shows the location name and its item count.

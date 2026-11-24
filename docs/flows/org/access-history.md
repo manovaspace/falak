@@ -34,6 +34,8 @@ See who changed roles, grants and modules in my organization, and when.
 - Member lifecycle events (invite, tier change, suspend, reactivate, remove) are not in the action list. They are not shown here.
 - Owner and admin hold `iam.audit.read` (`apps/api/internal/modules/identity/permissions.go`).
 - The page title is «رویدادهای دسترسی» (access events).
+- Target: any filter on this list uses the filter sheet with active chips, no pill row (manovaspace/falak#411) (D: 2026-11-24).
+- A member shows as the first of name, phone and email, never an id (D: 2026-11-24, manovaspace/falak#417).
 
 ## Acceptance
 - Given I am a member without `iam.audit.read`, when I open `/org/audit`, then «به این بخش دسترسی ندارید» shows.

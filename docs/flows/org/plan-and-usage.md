@@ -36,13 +36,13 @@ See my organization's plan and how close each limit is.
 - Meter levels come from `meterLevel` in `lib/data/plan.ts`.
 - Meters: seats (members), active items, expenses per month, storage bytes. The members page does not show the seats meter (see `org/members-and-invite.md`).
 - A full seat count blocks new invitations with `plan_limit_reached` (see `org/members-and-invite.md`).
-- A module not included in the plan returns `module_not_in_plan` (409) from the API. The web app has no handler for this code (see Open questions).
+- A module not included in the plan returns `module_not_in_plan` (409) from the API. The web app has no handler for this code yet; the copy is added with manovaspace/falak#419 (D: 2026-11-24).
 - Module list, module toggles and upgrade requests exist only in the API:
   - `GET /api/v1/modules`, returning `can_manage`.
   - `POST /api/v1/modules/{key}/enable|disable|requests`.
   - `DELETE /api/v1/modules/{key}/requests/{id}`.
   - Enable and disable need `settings.modules.manage`, which only the owner holds.
-  The web app calls none of them.
+  The web app calls none of them yet. Target (D: 2026-11-24, manovaspace/falak#419): owners see module states, turn modules on and off and request upgrades on this page.
 
 ## Acceptance
 - Given I am a plain member, when I open `/org/plan`, then the page loads with the plan line and four meters.
@@ -56,7 +56,5 @@ See my organization's plan and how close each limit is.
 - `/org/plan` with a near-limit meter at 390, 1440
 
 ## Open questions
-- Handbook `tenancy-and-access.md` and `PRODUCT.md` say owners turn modules on and off and request upgrades from the plan. The web plan page has no module list, no toggle and no upgrade request. Decide whether to build them (the API exists) or update the docs.
-- `module_not_in_plan` (409) has no web message. Decide the copy and where it shows.
 - The page has no gate, so every member sees plan and usage. Confirm this is intended.
 - Decide where the plan-limit errors point: the plan page, the owner's contact, or nothing.

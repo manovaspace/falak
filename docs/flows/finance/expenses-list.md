@@ -50,6 +50,8 @@ Find one purchase by search, filter or sort, and open it.
 - The `expense` key opens the detail sheet on mount. The same mount rewrites the URL without it, so a reload does not reopen the sheet (`use-expenses-query.ts`).
 - The filter sheet reset and the chip clear control both reset the four filters, not the search.
 - A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
+- Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
+- Target: expense rows have no nested interactive controls (review U14, axe) (manovaspace/falak#418) (D: 2026-11-24).
 
 ## Acceptance
 - Given 45 expenses, when the owner opens `/finance/expenses` at 390, then 20 rows show and the search placeholder reads «جستجو در ۴۵ خرید».

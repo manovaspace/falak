@@ -54,6 +54,8 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Balances: every inventory query is invalidated on success, so item stock and balances refetch (`apps/web/src/lib/data/inventory.ts:147-149`).
 - The draft lives in component state. A reload loses it (`apps/web/src/components/wizards/MovementWizard.tsx:74`).
 - Cost fields are out of scope (handbook, `modules/inventory.md`).
+- No undo (D: 2026-11-24). A stock mistake is fixed by a new record that leaves a trace; the success step may link to the right correction flow.
+- Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
 - Given a phone at 390 px and a signed-in staff user, when they tap «ورود کالا» on `/inventory`, pick two items, enter a quantity and destination for each and tap «ثبت», then «کالاها رسیدن و سر جاشون نشستن!» and «بازگشت به خانه» show, and no toast appears.
@@ -75,4 +77,3 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Empty-state hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» is shown to staff, who hold `inventory.catalog.read` only (`apps/api/internal/modules/identity/permissions.go:188-194`). Change the copy for staff?
 - Errors stay visible after Back and after edits until the next submit. Only a storage mismatch clears them (`apps/web/src/components/wizards/MovementWizard.tsx:127-132`). Intended?
 - Quick row order: handbook lists Receive, Transfer, Waste, Consume; code shows Receive, Transfer, Consume, Waste (`apps/web/src/components/HomePage.tsx:21-26`).
-- Old design doc `docs/archive/web-redesign.md` (§3.2, historic) asks for a success toast with undo. Code has no toast and no undo. Owner decides.
