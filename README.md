@@ -66,8 +66,8 @@ S3 settings and requires `IDENTITY_INTERNAL_TOKEN`; `cmd/inventory` requires the
 S3 settings for item logos. A split expenses or inventory process sets
 `IDENTITY_MODE=http`, `IDENTITY_URL` and the same token. The split Compose
 services are opt-in: `docker compose --profile split up`. The root `docker-compose.yml`
-reads `FALAK_DATABASE_URL` and the `FALAK_S3_*` settings from `.env` (see `.env.example`)
-and passes them to the API as `DATABASE_URL` and `S3_*`. The named schema
+reads `DATABASE_URL` and the `S3_*` settings from `.env` (see `.env.example`)
+and passes them to the API. The named schema
 rollbacks are in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 
 ### Authentication and roles

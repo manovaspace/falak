@@ -30,7 +30,7 @@
 #        gate also runs gitleaks over the whole repository; the Go gate scans
 #        only apps/api, so a change confined to apps/api/ does not need it.
 #   SHARED paths (.github/*, scripts/ci/*, package.json, bun.lock, bunfig.toml,
-#   .npmrc, biome.json, .env.schema.yaml) set every flag.
+#   .npmrc, biome.json, apps/api/.env.schema.yaml) set every flag.
 #   An empty file list sets every flag false.
 #
 # Output: api=, web=, ts=, demo= and changed= on stdout. The first four are also
@@ -71,7 +71,7 @@ classify_stdin() {
     fi
     CHANGED_COUNT=$((CHANGED_COUNT + 1))
     case "$f" in
-      .github/* | scripts/ci/* | package.json | bun.lock | bunfig.toml | .npmrc | biome.json | .env.schema.yaml)
+      .github/* | scripts/ci/* | package.json | bun.lock | bunfig.toml | .npmrc | biome.json | apps/api/.env.schema.yaml)
         shared=true
         ;;
     esac

@@ -12,4 +12,4 @@ migrate:                       # every setup, after the database exists
 seed:                          # only when the database was just created
   - go -C apps/api run ./cmd/seed
 env:                           # which files the env part writes
-  - { schema: .env.schema.yaml, write: apps/api/.env }
+  - { schema: apps/api/.env.schema.yaml, write: apps/api/.env }

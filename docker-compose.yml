@@ -11,7 +11,7 @@ services:
       - "127.0.0.1:10101:10101"
     environment:
       PORT: "10101"
-      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       # Used by the one-off /usr/local/bin/falak-migrate command while 00019 is pending,
       # and as the tenancy fallback until Orbit Auth issues the org claim.
       DEFAULT_ORG_ID: ${DEFAULT_ORG_ID:-461c9ad2-afef-4f6c-810c-0a828a51c23f}
@@ -25,11 +25,11 @@ services:
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FALAK_S3_REGION:-auto}
-      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
-      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       RECEIPT_MAX_BYTES: ${RECEIPT_MAX_BYTES:-10485760}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
@@ -49,7 +49,7 @@ services:
       - "10108"
     environment:
       PORT: "10108"
-      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
@@ -80,15 +80,15 @@ services:
       - "10111"
     environment:
       PORT: "10111"
-      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FALAK_S3_REGION:-auto}
-      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
-      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       RECEIPT_MAX_BYTES: ${RECEIPT_MAX_BYTES:-10485760}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
@@ -115,15 +115,15 @@ services:
       - "10110"
     environment:
       PORT: "10110"
-      DATABASE_URL: ${FALAK_DATABASE_URL:?set FALAK_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       ORBIT_AUTH_GATEWAY_URL: ${ORBIT_AUTH_GATEWAY_URL:?set ORBIT_AUTH_GATEWAY_URL}
       ORBIT_JWKS_URL: ${ORBIT_JWKS_URL:?set ORBIT_JWKS_URL to the Orbit JWKS endpoint}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-      S3_ENDPOINT: ${FALAK_S3_ENDPOINT:?set FALAK_S3_ENDPOINT to Manova's private S3-compatible endpoint}
-      S3_REGION: ${FALAK_S3_REGION:-auto}
-      S3_BUCKET: ${FALAK_S3_BUCKET:?set FALAK_S3_BUCKET for this Falak environment}
-      S3_ACCESS_KEY_ID: ${FALAK_S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
-      S3_SECRET_ACCESS_KEY: ${FALAK_S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT to Manova's private S3-compatible endpoint}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET for this Falak environment}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set a bucket-scoped access key}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set the matching bucket-scoped secret}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
       IDENTITY_MODE: http

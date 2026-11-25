@@ -264,7 +264,7 @@ CI and the deploys skip the parts a change does not touch
 
 | Workflow | Runs when |
 | --- | --- |
-| CI `check` (TypeScript gate) | A Renovate pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `.env.schema.yaml`). |
+| CI `check` (TypeScript gate) | A Renovate pull request changes a path outside `apps/api/`, anything under `apps/api/openapi/`, or a shared path (`.github/`, `scripts/ci/`, root `package.json`, `bun.lock`, `bunfig.toml`, `.npmrc`, `biome.json`, `apps/api/.env.schema.yaml`). |
 | CI `go` and `go-integration` | A Renovate pull request changes `apps/api/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path. |
 | `demo` (API and console deploy) | A run changes `apps/api/`, `apps/console/`, `packages/`, `deploy/`, `scripts/build-demo-dist.sh`, `Dockerfile`, `docker-compose.yml` or a shared path since the last commit the demo deployed. |
 | `Vercel` (web deploy) | A run changes `apps/web/`, `packages/`, `apps/api/openapi/`, `openapi-ts.config.ts` or a shared path since the last commit deployed on that branch. |

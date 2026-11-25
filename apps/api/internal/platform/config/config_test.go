@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -403,5 +405,116 @@ func TestDBPoolFromEnv(t *testing.T) {
 				t.Fatalf("got open=%d idle=%d, want open=%d idle=%d", open, idle, tt.wantOpen, tt.wantIdle)
 			}
 		})
+	}
+}
+
+func TestLoad_LocalAllowsMissingS3(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+	t.Setenv("DEPLOYMENT_ENVIRONMENT", "LOCAL")
+
+	t.Run("all S3 credentials empty", func(t *testing.T) {
+		for _, name := range []string{"S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"} {
+			t.Setenv(name, "")
+		}
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() failed in local mode with missing S3: %v", err)
+		}
+		if cfg.S3Endpoint != "" {
+			t.Fatalf("S3Endpoint = %q, want empty", cfg.S3Endpoint)
+		}
+	})
+
+	t.Run("endpoint set without keys still disables S3", func(t *testing.T) {
+		t.Setenv("S3_ENDPOINT", "http://localhost:9000")
+		t.Setenv("S3_ACCESS_KEY_ID", "")
+		t.Setenv("S3_SECRET_ACCESS_KEY", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() failed in local mode with partial S3: %v", err)
+		}
+		if cfg.S3Endpoint != "" {
+			t.Fatalf("S3Endpoint = %q, want empty when S3 keys are missing", cfg.S3Endpoint)
+		}
+	})
+}
+
+func TestLoad_DevelopmentAndProductionRequireS3(t *testing.T) {
+	for _, env := range []string{"development", "production"} {
+		t.Run(env, func(t *testing.T) {
+			setRequiredEnvs(t)
+			t.Setenv("DEPLOYMENT_ENVIRONMENT", env)
+			t.Setenv("ORBIT_JWKS_URL", startJWKSServer(t))
+			for _, name := range []string{"S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"} {
+				t.Setenv(name, "")
+			}
+			if _, err := Load(); err == nil {
+				t.Fatalf("Load() must fail in %s when S3 is missing", env)
+			}
+		})
+	}
+}
+
+func TestLoad_LocalAllowsUnreachableJWKS(t *testing.T) {
+	setRequiredEnvs(t)
+	t.Setenv("DEPLOYMENT_ENVIRONMENT", "local")
+	for _, name := range []string{"S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"} {
+		t.Setenv(name, "")
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed in local mode with unreachable JWKS: %v", err)
+	}
+	if cfg.JWTVerifier == nil {
+		t.Fatal("JWTVerifier must be non-nil fail-closed verifier in local mode")
+	}
+	if _, err := cfg.JWTVerifier.ParseAccessToken("not.a.token"); err == nil {
+		t.Fatal("ParseAccessToken must fail closed when JWKS is unreachable")
+	}
+}
+
+func TestLoad_LocalLazyJWKSVerifierRecoversWhenEndpointStarts(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate RSA key: %v", err)
+	}
+	token, err := orbittoken.SignAccessToken(key, "orbit-test-1", "sub-1", time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatalf("sign access token: %v", err)
+	}
+
+	var ready atomic.Bool
+	keySet := orbittoken.KeySet{"orbit-test-1": &key.PublicKey}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !ready.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	defer server.Close()
+
+	setRequiredEnvs(t)
+	t.Setenv("DEPLOYMENT_ENVIRONMENT", "local")
+	t.Setenv("ORBIT_JWKS_URL", server.URL)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed in local mode: %v", err)
+	}
+	if _, err := cfg.JWTVerifier.ParseAccessToken(token); err == nil {
+		t.Fatal("ParseAccessToken must fail closed while JWKS returns 503")
+	}
+
+	ready.Store(true)
+	claims, err := cfg.JWTVerifier.ParseAccessToken(token)
+	if err != nil {
+		t.Fatalf("ParseAccessToken failed after JWKS became reachable: %v", err)
+	}
+	if claims.Subject != "sub-1" {
+		t.Fatalf("Subject = %q, want sub-1", claims.Subject)
 	}
 }
