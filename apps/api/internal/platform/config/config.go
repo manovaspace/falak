@@ -3,12 +3,14 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	// The demo runtime image is plain alpine without tzdata; embed the database so
 	// time.LoadLocation("Asia/Tehran") keeps working in the static binaries.
@@ -20,12 +22,46 @@ import (
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
+// AccessTokenVerifier verifies Orbit access tokens. *orbittoken.RemoteVerifier
+// satisfies it, as does the local-dev lazy verifier when JWKS is unreachable
+// at boot.
+type AccessTokenVerifier interface {
+	ParseAccessToken(raw string) (*orbittoken.AccessClaims, error)
+}
+
+// lazyRemoteVerifier defers JWKS initialization when Orbit Auth is unreachable
+// at boot in local development. Protected routes fail closed until the JWKS
+// endpoint becomes reachable, while non-auth routes like /healthz can still serve.
+type lazyRemoteVerifier struct {
+	jwksURL       string
+	cacheLifetime time.Duration
+
+	mu       sync.Mutex
+	verifier *orbittoken.RemoteVerifier
+}
+
+func (v *lazyRemoteVerifier) ParseAccessToken(raw string) (*orbittoken.AccessClaims, error) {
+	v.mu.Lock()
+	verifier := v.verifier
+	if verifier == nil {
+		var err error
+		verifier, err = orbittoken.NewRemoteVerifier(v.jwksURL, v.cacheLifetime)
+		if err != nil {
+			v.mu.Unlock()
+			return nil, fmt.Errorf("orbit JWKS unavailable: %w", err)
+		}
+		v.verifier = verifier
+	}
+	v.mu.Unlock()
+	return verifier.ParseAccessToken(raw)
+}
+
 type Config struct {
 	DatabaseURL           string
 	Port                  string
 	AllowedOrigins        []string
 	AuthGatewayURL        string
-	JWTVerifier           *orbittoken.RemoteVerifier
+	JWTVerifier           AccessTokenVerifier
 	S3Endpoint            string
 	S3Region              string
 	S3Bucket              string
@@ -133,10 +169,14 @@ func load(requireObjectStorage bool) (Config, error) {
 		return Config{}, fmt.Errorf("ORBIT_AUTH_GATEWAY_URL is required")
 	}
 	if requireObjectStorage {
-		if cfg.S3Endpoint == "" || cfg.S3Bucket == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" {
+		if isLocalDeployment() && (cfg.S3Endpoint == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "") {
+			// Local dev without S3 credentials: leave S3Endpoint empty so run.go
+			// wires a disabled ObjectStore that fails on use instead of at boot.
+			cfg.S3Endpoint = ""
+		} else if cfg.S3Endpoint == "" || cfg.S3Bucket == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" {
 			return Config{}, fmt.Errorf("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required")
 		}
-		if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(cfg.S3Endpoint), "https://") {
+		if deployment := deploymentEnvironment(); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(cfg.S3Endpoint), "https://") {
 			return Config{}, fmt.Errorf("S3_ENDPOINT must use HTTPS in production")
 		}
 	}
@@ -147,12 +187,21 @@ func load(requireObjectStorage bool) (Config, error) {
 	if jwksURL == "" {
 		return Config{}, fmt.Errorf("ORBIT_JWKS_URL is required")
 	}
-	if deployment := strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT"))); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(jwksURL), "https://") {
+	if deployment := deploymentEnvironment(); (deployment == "production" || deployment == "prod") && !strings.HasPrefix(strings.ToLower(jwksURL), "https://") {
 		return Config{}, fmt.Errorf("ORBIT_JWKS_URL must use HTTPS in production")
 	}
-	cfg.JWTVerifier, err = orbittoken.NewRemoteVerifier(jwksURL, 5*time.Minute)
+	verifier, err := orbittoken.NewRemoteVerifier(jwksURL, 5*time.Minute)
 	if err != nil {
-		return Config{}, fmt.Errorf("create Orbit JWT verifier: %w", err)
+		if !isLocalDeployment() {
+			return Config{}, fmt.Errorf("create Orbit JWT verifier: %w", err)
+		}
+		slog.Warn("Orbit JWKS unreachable in local mode; protected routes will fail closed until JWKS is reachable", "jwks_url", jwksURL, "error", err)
+		cfg.JWTVerifier = &lazyRemoteVerifier{
+			jwksURL:       jwksURL,
+			cacheLifetime: 5 * time.Minute,
+		}
+	} else {
+		cfg.JWTVerifier = verifier
 	}
 	cfg.StaffJWKSURL = strings.TrimSpace(os.Getenv("STAFF_JWKS_URL"))
 	cfg.StaffIssuer = strings.TrimSpace(os.Getenv("STAFF_ISSUER"))
@@ -484,4 +533,12 @@ func splitList(value string) []string {
 		}
 	}
 	return result
+}
+
+func deploymentEnvironment() string {
+	return strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")))
+}
+
+func isLocalDeployment() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")), "local")
 }

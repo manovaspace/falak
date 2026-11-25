@@ -1,0 +1,15 @@
+version: 1
+toolchains: [go, bun]          # versions come from go.mod / package.json
+services:
+  postgres:
+    databases:                 # orbit creates the role and the database
+      - { name: falak_dev, role: falak }
+prepare:                       # run after clone and when lockfiles change
+  - bun install --frozen-lockfile
+  - go -C apps/api mod download
+migrate:                       # every setup, after the database exists
+  - go -C apps/api run ./cmd/migrate up
+seed:                          # only when the database was just created
+  - go -C apps/api run ./cmd/seed
+env:                           # which files the env part writes
+  - { schema: apps/api/.env.schema.yaml, write: apps/api/.env }

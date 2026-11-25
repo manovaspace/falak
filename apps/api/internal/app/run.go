@@ -116,16 +116,11 @@ func Run(mode Mode) error {
 	// The identity service serves no expense files and is started without the
 	// object-storage settings every other mode requires. Inventory serves item
 	// logos from object storage, so it uses the default configuration that
-	// requires the S3 settings.
-	var objectStore storage.ObjectStore
-	if mode != ModeIdentity {
-		objectStore, err = storage.NewS3Store(ctx, storage.S3Config{
-			Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, Bucket: cfg.S3Bucket,
-			AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
-		})
-		if err != nil {
-			return errors.New("object storage initialization failed")
-		}
+	// requires the S3 settings. In local mode, empty S3Endpoint selects a
+	// disabled ObjectStore that fails on use instead of at boot.
+	objectStore, err := newObjectStore(ctx, mode, cfg)
+	if err != nil {
+		return err
 	}
 
 	evaluator, err := identity.NewEvaluator()
@@ -335,4 +330,22 @@ func Run(mode Mode) error {
 	}
 	orbit.Logger().Info("HTTP server stopped", "mode", string(mode))
 	return serveErr
+}
+
+func newObjectStore(ctx context.Context, mode Mode, cfg config.Config) (storage.ObjectStore, error) {
+	if mode == ModeIdentity {
+		return nil, nil
+	}
+	if cfg.S3Endpoint == "" {
+		orbit.Logger().Warn("object storage not configured in local dev; storage operations will fail until S3_* are set")
+		return storage.NewDisabledStore("object storage not configured in local dev"), nil
+	}
+	store, err := storage.NewS3Store(ctx, storage.S3Config{
+		Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, Bucket: cfg.S3Bucket,
+		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
+	})
+	if err != nil {
+		return nil, errors.New("object storage initialization failed")
+	}
+	return store, nil
 }
