@@ -11,3 +11,4 @@ next-env.d.ts
 .venv-img
 .dev-secrets/
 .ui-gallery/
+storybook-static/

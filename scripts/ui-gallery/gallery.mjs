@@ -53,12 +53,20 @@ import {
   saveSession,
   sessionFile,
 } from "./session.mjs";
+import { readStorybookStories, serveStorybookStatic } from "./storybook.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SCRIPT_DIR, "..", "..");
 const APP_DIR = join(ROOT, "apps", "web", "src", "app");
+const STORYBOOK_STATIC_DIR = join(
+  ROOT,
+  "apps",
+  "storybook",
+  "storybook-static",
+);
 const OUT_ROOT = join(ROOT, ".ui-gallery");
 const DEFAULT_BASELINE = join(SCRIPT_DIR, "baseline.json");
+const STORYBOOK_BASELINE = join(SCRIPT_DIR, "baseline.storybook.json");
 const AXE_SOURCE = join(ROOT, "node_modules", "axe-core", "axe.min.js");
 const EXIT = { ok: 0, newFailures: 1, usage: 2, internal: 3 };
 const PRINT_KEYS = 10;
@@ -87,6 +95,7 @@ async function main(argv) {
 }
 
 async function run(opts) {
+  if (opts.storybook) return runStorybook(opts);
   const startedAt = new Date();
   const stamp = runStamp(startedAt);
   const runDir = join(OUT_ROOT, stamp);
@@ -198,7 +207,14 @@ async function expandItem(ctx, page, item) {
   return [route];
 }
 
-async function captureEntry(ctx, page, route, isPublic, template) {
+async function captureEntry(
+  ctx,
+  page,
+  route,
+  isPublic,
+  template,
+  storybook = false,
+) {
   const captures = [];
   for (const width of ctx.widths) {
     captures.push(
@@ -211,6 +227,7 @@ async function captureEntry(ctx, page, route, isPublic, template) {
         warnings: ctx.warnings,
         axeSource: AXE_SOURCE,
         isPublic,
+        storybook,
       }),
     );
   }
@@ -220,6 +237,85 @@ async function captureEntry(ctx, page, route, isPublic, template) {
     url: new URL(route, ctx.base).href,
     captures,
   });
+}
+
+async function runStorybook(opts) {
+  const startedAt = new Date();
+  const stamp = runStamp(startedAt);
+  const runDir = join(OUT_ROOT, stamp);
+  const shotsDir = join(runDir, "shots");
+  const baselinePath = opts.baseline
+    ? resolve(process.cwd(), opts.baseline)
+    : STORYBOOK_BASELINE;
+  const known = await readBaseline(baselinePath);
+  if (known === null && opts.baseline && !opts.writeBaseline) {
+    throw new GalleryError(`baseline file not found: ${baselinePath}`);
+  }
+
+  const stories = await readStorybookStories(STORYBOOK_STATIC_DIR, {
+    prefix: opts.storyPrefix,
+    filter: opts.routes,
+  });
+  if (stories.length === 0) {
+    throw new GalleryError(
+      `no stories match prefix "${opts.storyPrefix}"${opts.routes ? ` and filter "${opts.routes}"` : ""}`,
+    );
+  }
+  await mkdir(shotsDir, { recursive: true });
+
+  const server = await serveStorybookStatic(STORYBOOK_STATIC_DIR);
+  const ctx = {
+    base: server.origin,
+    widths: opts.widths,
+    shotsDir,
+    warnings: [],
+    routes: [],
+  };
+  const session = { mode: "not needed" };
+  const browser = await launchBrowser();
+  try {
+    const context = await browser.newContext({
+      deviceScaleFactor: 1,
+      locale: "fa-IR",
+    });
+    const page = await context.newPage();
+    for (const story of stories) {
+      await captureEntry(ctx, page, story.route, false, story.template, true);
+    }
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+
+  const failures = ctx.routes.flatMap((entry) =>
+    entry.captures.flatMap((capture) => failuresOf(entry.template, capture)),
+  );
+  const keys = sortedUnique(failures.map((f) => f.key));
+  if (opts.writeBaseline) await writeBaseline(baselinePath, keys);
+  const newFailures = opts.writeBaseline
+    ? []
+    : newFailureKeys(keys, known ?? new Set());
+
+  const metrics = {
+    base: `storybook:${STORYBOOK_STATIC_DIR}`,
+    startedAt: startedAt.toISOString(),
+    widths: opts.widths,
+    session: describeSession(session),
+    routes: ctx.routes,
+    skipped: [],
+    warnings: ctx.warnings,
+    newFailures,
+    totals: {
+      byCheck: countByCheck(failures),
+      newFailures: newFailures.length,
+    },
+  };
+  await writeRunFiles(runDir, metrics);
+  await updateLatest(OUT_ROOT, stamp);
+  printSummary({ runDir, metrics, keys, baselinePath, opts });
+  return opts.noFail || opts.writeBaseline || newFailures.length === 0
+    ? EXIT.ok
+    : EXIT.newFailures;
 }
 
 function describeSession(session) {
