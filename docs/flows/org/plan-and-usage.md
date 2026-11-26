@@ -57,6 +57,7 @@ See my organization's plan and how close each limit is.
 ## Screens
 - `/org/plan` at 390, 768, 1440
 - `/org/plan` with a near-limit meter at 390, 1440
+- Storybook: `pages-organdpeople--plan`
 
 ## Open questions
 - The page has no gate, so every member sees plan and usage. Confirm this is intended.

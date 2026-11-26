@@ -51,6 +51,7 @@ See what finance offers my account and open the part I need.
 
 ## Screens
 - `/finance` at 390, 768, 1440 (owner; read-only account; module off; no permission)
+- Storybook: `pages-finance--home`, `components-attentionstrip--finance-unpaid`
 
 ## Open questions
 

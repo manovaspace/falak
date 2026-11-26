@@ -58,6 +58,7 @@ I keep the list of employees, their pay settings and their job level, so payroll
 - `/people/staff` empty at 390
 - `/people/staff/[id]` at 390, 1440
 - `/people` as non-manager at 390 (shows «فقط مدیر.»)
+- Storybook: `pages-organdpeople--people-staff`
 
 ## Open questions
 - Handbook says account linking to Orbit Auth is planned. Code ships the link (`EmployeeAccountField.tsx`). Owner must confirm the linked account is the final model.

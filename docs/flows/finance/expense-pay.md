@@ -65,6 +65,7 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 ## Screens
 - `/finance/expenses` with the detail sheet open, at 390, 768, 1440
 - Record payment sheet and void payment sheet, at 390 and 1440
+- Storybook: `components-expensedetaildialog--partial-expense`, `components-pricevalue--amounts-and-progress`
 
 ## Open questions
 - The record sheet has no account check. An expense without an account can take a payment here. `payment_account_required` is defined in `apps/api/internal/platform/apierr/codes_expenses.go` but no raise site was found. Confirm the rule.

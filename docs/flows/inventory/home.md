@@ -61,6 +61,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - `/inventory` at 390, 768, 1440
 - `/inventory` as staff at 390
 - `/inventory` with alerts sheet open at 390
+- Storybook: `pages-inventory--home`, `components-attentionstrip--inventory-alerts`
 
 ## Open questions
 - Alerts are reached only from the bell, not from this page. Confirm this is intended.

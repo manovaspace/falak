@@ -64,6 +64,7 @@ See the modules I can use in my organization and open one.
 - `/` on the bare host (opener) at 390, 1440
 - Module-unavailable state at 390, 1440
 - Alerts sheet from the header bell at 390, 1440
+- Storybook: `pages-workspace-launcher--default`, `pages-workspace-launcher--fryto`
 
 ## Open questions
 - The empty-grid copy placement is inferred; confirm where «هنوز ماژولی فعال نشده است» appears.
